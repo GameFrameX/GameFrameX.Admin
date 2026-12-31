@@ -1,3 +1,4 @@
+using GameFrameX.Client.Api.GamePlayer.Services;
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Core.Middleware;
 using GameFrameX.Client.Api.GamePlayerOrder.WeChatMiniGame;
@@ -86,8 +87,8 @@ internal static class Program
         GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment.FulfillmentClient.RegisterTransport(builder.Services);
         builder.Services.AddGameLoginProviders();
         builder.Services.AddScoped<GameSessionLogin>();
-        builder.Services.AddScoped<GamePlayerService>();
-        builder.Services.AddHttpClient(nameof(GamePlayerService), client => client.Timeout = TimeSpan.FromSeconds(8))
+        builder.Services.AddScoped<GamePlayerSessionService>();
+        builder.Services.AddHttpClient(nameof(GamePlayerSessionService), client => client.Timeout = TimeSpan.FromSeconds(8))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         // 共享 MVC 装配（请求/响应日志两件套 + PascalCase JSON， 收敛至 Core）；
         // Client 特有：登录阻断异常（处罚事实源命中）→ HttpJsonResultData<BaseOperationAckResponse>.Error（不进共享层）

@@ -4,7 +4,7 @@ namespace GameFrameX.Application.ClientDelivery.AdvertisementReward.Dto;
 
 /// <summary>
 /// 广告奖励发放账本分页/导出查询输入参数（后端跟进）。
-/// <para>过滤字段对齐前端检索表单：Provider/Status/RoleId 常用 + TransactionId/AdvertisementUnit/AreaId/时间范围 高级。</para>
+/// <para>过滤字段对齐前端检索表单：Provider/Status/PlayerId 常用 + TransactionId/AdvertisementUnit/AreaId/时间范围 高级。</para>
 /// </summary>
 public class PageGameAdvertisementRewardEntityRequest : BaseAreaPageRequest
 {
@@ -21,7 +21,7 @@ public class PageGameAdvertisementRewardEntityRequest : BaseAreaPageRequest
     /// <summary>
     /// 角色 Id（等值匹配）。
     /// </summary>
-    public string RoleId { get; set; } = null!;
+    public string PlayerId { get; set; } = null!;
 
     /// <summary>
     /// 用户 Id。

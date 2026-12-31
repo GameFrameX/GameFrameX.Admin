@@ -20,7 +20,7 @@ public sealed class MainDatabaseAdvertisementLedgerTests
                 database.SeedPackage(6001, "ledger.fixture", GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.ApplicationId);
                 database.MainDb.Insertable(new GameAdvertisementRewardEntity
                 {
-                    Id = 100, Provider = "TopOn", TransactionId = "transaction-100", RoleId = "role-100",
+                    Id = 100, Provider = "TopOn", TransactionId = "transaction-100", PlayerId = "player-100",
                     IdempotencyKey = "adreward:6001:topon:transaction-100", AreaId = 10, PackageId = 6001,
                 }).ExecuteCommand();
                 var service = new GameAdvertisementRewardService(
@@ -47,7 +47,7 @@ public sealed class MainDatabaseAdvertisementLedgerTests
 
                 var additional = Enumerable.Range(101, 1000).Select(identifier => new GameAdvertisementRewardEntity
                 {
-                    Id = identifier, Provider = "TopOn", TransactionId = $"transaction-{identifier}", RoleId = "role-100",
+                    Id = identifier, Provider = "TopOn", TransactionId = $"transaction-{identifier}", PlayerId = "player-100",
                     IdempotencyKey = $"adreward:6001:topon:transaction-{identifier}", AreaId = 10, PackageId = 6001,
                 }).ToList();
                 database.MainDb.Insertable(additional).ExecuteCommand();

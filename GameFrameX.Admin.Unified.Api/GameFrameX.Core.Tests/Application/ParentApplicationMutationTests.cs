@@ -16,7 +16,7 @@ namespace GameFrameX.Core.Tests.Application;
 [Collection("MenuSeedCatalog")]
 public sealed class ParentApplicationMutationTests
 {
-    private sealed record PenaltyParents(GameAreaEntity Area, GameRoleEntity Role, GamePenaltyEntity Penalty);
+    private sealed record PenaltyParents(GameAreaEntity Area, GamePlayerEntity Player, GamePenaltyEntity Penalty);
 
     private sealed class Fixture : AuthorizationPipelineTestSuite.PipelineFixture
     {
@@ -26,9 +26,9 @@ public sealed class ParentApplicationMutationTests
         {
             await InitializeAsync();
             EnsureAvailable();
-            Database.Db.CodeFirst.InitTables(typeof(GameAreaEntity), typeof(GameRoleEntity), typeof(GamePenaltyEntity),
+            Database.Db.CodeFirst.InitTables(typeof(GameAreaEntity), typeof(GamePlayerEntity), typeof(GamePenaltyEntity),
                 typeof(GamePenaltyAppealEntity), typeof(GameRedeemCodeEntity), typeof(GameRedeemCodeUseRecordEntity), typeof(GameAppPlayerProfileEntity));
-            foreach (var controller in new[] { "gameRole", "gamePenaltyAppeal", "gameRedeemCodeUseRecord" })
+            foreach (var controller in new[] { "gamePlayer", "gamePenaltyAppeal", "gameRedeemCodeUseRecord" })
                 { foreach (var action in new[] { "add", "update", "delete" })
                     { await Database.BindEndpointAsync("POST", $"api/{controller}/{action}".ToLowerInvariant(), AuthorizationPipelineDatabase.MailButton); } }
             await ReloadEndpointCatalogAsync();
@@ -54,8 +54,8 @@ public sealed class ParentApplicationMutationTests
     }
 
     [SkippableTheory]
-    [InlineData(false, "role")]
-    [InlineData(true, "role")]
+    [InlineData(false, "player")]
+    [InlineData(true, "player")]
     [InlineData(false, "appeal")]
     [InlineData(true, "appeal")]
     [InlineData(false, "redemption")]
@@ -69,8 +69,8 @@ public sealed class ParentApplicationMutationTests
             var db = fixture.Database.Db;
             var a = await ParentsAsync(db, fixture.ApplicationA);
             var b = await ParentsAsync(db, fixture.ApplicationB);
-            if (kind == "role")
-                { await CheckAsync(db, fixture, "gameRole", a.Role, b.Role,
+            if (kind == "player")
+                { await CheckAsync(db, fixture, "gamePlayer", a.Player, b.Player,
                     new ChangeRequest { AreaId = a.Area.Id }, new ChangeRequest { AreaId = b.Area.Id }); }
             else { if (kind == "appeal")
             {
@@ -81,10 +81,10 @@ public sealed class ParentApplicationMutationTests
             }
             else
             {
-                var first = await InsertAsync(db, new GameRedeemCodeUseRecordEntity { AreaId = a.Area.Id, PlayerId = a.Role.Id, Code = "code" });
-                var second = await InsertAsync(db, new GameRedeemCodeUseRecordEntity { AreaId = b.Area.Id, PlayerId = b.Role.Id, Code = "code" });
+                var first = await InsertAsync(db, new GameRedeemCodeUseRecordEntity { AreaId = a.Area.Id, PlayerId = a.Player.Id, Code = "code" });
+                var second = await InsertAsync(db, new GameRedeemCodeUseRecordEntity { AreaId = b.Area.Id, PlayerId = b.Player.Id, Code = "code" });
                 await CheckAsync(db, fixture, "gameRedeemCodeUseRecord", first, second,
-                    new ChangeRequest { AreaId = a.Area.Id, PlayerId = a.Role.Id }, new ChangeRequest { AreaId = b.Area.Id, PlayerId = b.Role.Id });
+                    new ChangeRequest { AreaId = a.Area.Id, PlayerId = a.Player.Id }, new ChangeRequest { AreaId = b.Area.Id, PlayerId = b.Player.Id });
             } }
         }
         finally { await fixture.DisposeAsync(); }
@@ -93,7 +93,7 @@ public sealed class ParentApplicationMutationTests
     [SkippableTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ActualInheritedRoleCreate_ValidatesExactParentBeforeInsert(bool postgres)
+    public async Task ActualInheritedPlayerCreate_ValidatesExactParentBeforeInsert(bool postgres)
     {
         var fixture = new Fixture(postgres);
         try
@@ -106,26 +106,26 @@ public sealed class ParentApplicationMutationTests
             {
                 foreach (var pair in new[] { new { ApplicationId = fixture.ApplicationA, a.Area.Id }, new { ApplicationId = fixture.ApplicationB, b.Area.Id } })
                 {
-                    using (var response = await fixture.SendAsync(client, "api/gameRole/add", AuthorizationPipelineDatabase.OperatorA,
-                        new { AreaId = pair.Id, UserId = 77, Name = "created-role", Description = "created", RoleId = "77" }, applicationId: pair.ApplicationId))
+                    using (var response = await fixture.SendAsync(client, "api/gamePlayer/add", AuthorizationPipelineDatabase.OperatorA,
+                        new { AreaId = pair.Id, UserId = 77, Name = "created-player", Description = "created", PlayerId = "77" }, applicationId: pair.ApplicationId))
                     {
                         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
                         var payload = JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsStringAsync());
-                        var row = await RowAsync<GameRoleEntity>(db, payload.GetProperty("data").GetProperty("id").GetInt64());
+                        var row = await RowAsync<GamePlayerEntity>(db, payload.GetProperty("data").GetProperty("id").GetInt64());
                         Assert.Equal(pair.Id, row.AreaId);
-                        Assert.Equal("created-role", row.Name);
+                        Assert.Equal("created-player", row.Name);
                     }
                 }
-                var before = await db.Queryable<GameRoleEntity>().CountAsync();
+                var before = await db.Queryable<GamePlayerEntity>().CountAsync();
                 foreach (var areaId in new[] { b.Area.Id, long.MaxValue })
                 {
-                    using (var denied = await fixture.SendAsync(client, "api/gameRole/add", AuthorizationPipelineDatabase.Member,
-                        new { AreaId = areaId, UserId = 77, Name = "rejected-role", Description = "rejected", RoleId = "77" }, applicationId: fixture.ApplicationA))
+                    using (var denied = await fixture.SendAsync(client, "api/gamePlayer/add", AuthorizationPipelineDatabase.Member,
+                        new { AreaId = areaId, UserId = 77, Name = "rejected-player", Description = "rejected", PlayerId = "77" }, applicationId: fixture.ApplicationA))
                     {
                         Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
                     }
                 }
-                Assert.Equal(before, await db.Queryable<GameRoleEntity>().CountAsync());
+                Assert.Equal(before, await db.Queryable<GamePlayerEntity>().CountAsync());
             }
         }
         finally { await fixture.DisposeAsync(); }
@@ -144,7 +144,7 @@ public sealed class ParentApplicationMutationTests
             await fixture.PrepareAsync();
             var db = fixture.Database.Db;
             var a = await ParentsAsync(db, fixture.ApplicationA);
-            var original = JsonSerializer.Serialize(await RowAsync<GameRoleEntity>(db, a.Role.Id));
+            var original = JsonSerializer.Serialize(await RowAsync<GamePlayerEntity>(db, a.Player.Id));
             await using (var other = new Npgsql.NpgsqlConnection(db.CurrentConnectionConfig.ConnectionString))
             {
                 await other.OpenAsync();
@@ -153,8 +153,8 @@ public sealed class ParentApplicationMutationTests
                     await db.Ado.BeginTranAsync();
                     try
                     {
-                        await new Writer<GameRoleEntity>(db, "gameRole").UpdateAsync(new ChangeRequest
-                            { Id = a.Role.Id, AreaId = a.Area.Id, RowVersion = a.Role.RowVersion }, fixture.ApplicationA, AuthorizationPipelineDatabase.Member);
+                        await new Writer<GamePlayerEntity>(db, "gamePlayer").UpdateAsync(new ChangeRequest
+                            { Id = a.Player.Id, AreaId = a.Area.Id, RowVersion = a.Player.RowVersion }, fixture.ApplicationA, AuthorizationPipelineDatabase.Member);
                         await using (var move = new Npgsql.NpgsqlCommand("UPDATE game_area_entity SET application_id=@app, row_version = row_version + 1 WHERE id=@id", other))
                         {
                             move.Parameters.AddWithValue("app", fixture.ApplicationB);
@@ -171,7 +171,7 @@ public sealed class ParentApplicationMutationTests
                 }
             }
 
-            Assert.Equal(original, JsonSerializer.Serialize(await RowAsync<GameRoleEntity>(db, a.Role.Id)));
+            Assert.Equal(original, JsonSerializer.Serialize(await RowAsync<GamePlayerEntity>(db, a.Player.Id)));
             Assert.Equal(fixture.ApplicationB, (await RowAsync<GameAreaEntity>(db, a.Area.Id)).ApplicationId);
         }
         finally { await fixture.DisposeAsync(); }
@@ -211,7 +211,7 @@ public sealed class ParentApplicationMutationTests
         Assert.Equal(successfulEvents, events);
 
         // 外层混批调用必须整体回滚，内部写内核不能提前提交成功项。
-        requestA.AreaId = (a as GameRoleEntity)?.AreaId ?? (a as GameRedeemCodeUseRecordEntity)?.AreaId ?? 0;
+        requestA.AreaId = (a as GamePlayerEntity)?.AreaId ?? (a as GameRedeemCodeUseRecordEntity)?.AreaId ?? 0;
         requestA.PenaltyId = (a as GamePenaltyAppealEntity)?.PenaltyId ?? 0;
         requestA.RowVersion = updatedA.RowVersion;
         requestA.Reason = requestA.Name = "batch-change";
@@ -263,18 +263,18 @@ public sealed class ParentApplicationMutationTests
         Assert.Equal(20000001, error.Code);
     }
 
-    private static string? Text(object value) => value is GameRoleEntity role ? role.Name : value is GamePenaltyAppealEntity appeal ? appeal.Reason : ((GameRedeemCodeUseRecordEntity)value).Code;
+    private static string? Text(object value) => value is GamePlayerEntity player ? player.Name : value is GamePenaltyAppealEntity appeal ? appeal.Reason : ((GameRedeemCodeUseRecordEntity)value).Code;
     private static Task<T> RowAsync<T>(ISqlSugarClient db, long id) where T : class, new() => db.Queryable<T>().ClearFilter().InSingleAsync(id);
 
     private static async Task<PenaltyParents> ParentsAsync(ISqlSugarClient db, long app)
     {
         var area = await InsertAsync(db, new GameAreaEntity { ApplicationId = app });
-        var role = await InsertAsync(db, new GameRoleEntity { AreaId = area.Id, UserId = 77, Name = "original" });
+        var player = await InsertAsync(db, new GamePlayerEntity { AreaId = area.Id, UserId = 77, Name = "original" });
         var penalty = await InsertAsync(db, new GamePenaltyEntity { ApplicationId = app, Status = PenaltyStatusEnum.Active });
         await InsertAsync(db, new GameRedeemCodeEntity { ApplicationId = app, AreaId = area.Id, Code = "code" });
         await InsertAsync(db, new GameRedeemCodeEntity { ApplicationId = app, AreaId = area.Id, Code = "changed" });
         await InsertAsync(db, new GameAppPlayerProfileEntity { ApplicationId = app, UserId = 77 });
-        return new PenaltyParents(area, role, penalty);
+        return new PenaltyParents(area, player, penalty);
     }
 
     private static async Task<T> InsertAsync<T>(ISqlSugarClient db, T entity) where T : class, new()

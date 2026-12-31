@@ -62,7 +62,7 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
             "gameWebShopOrder:add,delete,redo,update", "onlineAssetGrantCommand:grant,revoke",
             "onlineControlledCommand:execute", "gameOnlineConfigRollout:publish,rollback", "onlineLiveOpsDispatch:dispatch",
             "onlinePenaltyLinkCommand:execute", "onlineReportCase:handle", "gamePenaltyAppeal:add,delete,review,update",
-            "gameRole:add,delete,sync,update,updateToSandBox,updateToUnSandBox",
+            "gamePlayer:add,delete,sync,update,updateToSandBox,updateToUnSandBox",
         };
         foreach (var group in groups)
         {
@@ -128,17 +128,17 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
     {
         _host.EnsureAvailable();
         var before = await _host.Db.Queryable<GameMailEntity>().CountAsync();
-        var mixedRecipients = Mail(_host.AreaA, $"[\"{_host.RoleA}\",\"{_host.RoleB}\"]", "[]");
+        var mixedRecipients = Mail(_host.AreaA, $"[\"{_host.PlayerA}\",\"{_host.PlayerB}\"]", "[]");
         using (var recipients = await _host.Post("api/gameMail/add", ApplicationTestHost.Member, _host.A, mixedRecipients))
         {
             Assert.Equal(HttpStatusCode.NotFound, recipients.StatusCode);
             using (var goods = await _host.Post("api/gameMail/add", ApplicationTestHost.Member, _host.A,
-                Mail(_host.AreaA, $"[\"{_host.RoleA}\"]", $"[{{\"id\":{_host.GoodsA},\"count\":1}},{{\"id\":{_host.GoodsB},\"count\":1}}]")))
+                Mail(_host.AreaA, $"[\"{_host.PlayerA}\"]", $"[{{\"id\":{_host.GoodsA},\"count\":1}},{{\"id\":{_host.GoodsB},\"count\":1}}]")))
             {
                 Assert.Equal(HttpStatusCode.NotFound, goods.StatusCode);
                 Assert.Equal(before, await _host.Db.Queryable<GameMailEntity>().CountAsync());
                 using (var accepted = await _host.Post("api/gameMail/add", ApplicationTestHost.Member, _host.A,
-                    Mail(_host.AreaA, $"[\"{_host.RoleA}\"]", $"[{{\"id\":{_host.GoodsA},\"count\":1}}]")))
+                    Mail(_host.AreaA, $"[\"{_host.PlayerA}\"]", $"[{{\"id\":{_host.GoodsA},\"count\":1}}]")))
                 {
                     Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
                     var row = await _host.Db.Queryable<GameMailEntity>().OrderByDescending(u => u.Id).FirstAsync();
@@ -301,7 +301,7 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
     {
         _host.EnsureAvailable();
         var order = new GamePlayerOrderEntity { ApplicationId = _host.A, AreaId = _host.AreaB,
-            PlayerId = _host.RoleB.ToString(), Status = GamePlayerOrderStatusEnum.NotShipped, Content = "{}",
+            PlayerId = _host.PlayerB.ToString(), Status = GamePlayerOrderStatusEnum.NotShipped, Content = "{}",
             AppleTransactionId = Guid.NewGuid().ToString("N"), ProviderTransactionId = Guid.NewGuid().ToString("N") };
         await OrderPackageFixture.BindAsync(_host.Db, order);
         await _host.Insert(order);
@@ -358,8 +358,8 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
     }
 
     [SkippableTheory]
-    [InlineData("gameRole", false)]
-    [InlineData("gameRole", true)]
+    [InlineData("gamePlayer", false)]
+    [InlineData("gamePlayer", true)]
     [InlineData("gameWebShopOrder", false)]
     [InlineData("gameWebShopOrder", true)]
     [InlineData("gameRedeemCodeUseRecord", false)]
@@ -371,7 +371,7 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
         _host.EnsureAvailable();
         var applicationId = foreign ? _host.B : _host.A;
         var areaId = foreign ? _host.AreaB : _host.AreaA;
-        var roleId = foreign ? _host.RoleB : _host.RoleA;
+        var playerId = foreign ? _host.PlayerB : _host.PlayerA;
         var penalty = new GamePenaltyEntity { ApplicationId = applicationId, AreaId = areaId, TargetId = _host.Player.ToString() };
         var ownPenalty = new GamePenaltyEntity { ApplicationId = _host.A, AreaId = _host.AreaA, TargetId = _host.Player.ToString() };
         await _host.Insert(penalty); await _host.Insert(ownPenalty);
@@ -383,18 +383,18 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
         Func<Task<EntityBase>> read;
         switch (group)
         {
-            case "gameRole":
-                var role = new GameRoleEntity { AreaId = areaId, UserId = _host.Player, Name = "parent-role" };
-                await _host.Insert(role); entity = role;
-                read = async () => await _host.Db.Queryable<GameRoleEntity>().InSingleAsync(role.Id);
+            case "gamePlayer":
+                var player = new GamePlayerEntity { AreaId = areaId, UserId = _host.Player, Name = "parent-player" };
+                await _host.Insert(player); entity = player;
+                read = async () => await _host.Db.Queryable<GamePlayerEntity>().InSingleAsync(player.Id);
                 break;
             case "gameWebShopOrder":
-                var order = new GameWebShopOrderEntity { AreaId = areaId, RoleId = roleId, GameShopId = shop.Id };
+                var order = new GameWebShopOrderEntity { AreaId = areaId, PlayerId = playerId, GameShopId = shop.Id };
                 await _host.Insert(order); entity = order;
                 read = async () => await _host.Db.Queryable<GameWebShopOrderEntity>().InSingleAsync(order.Id);
                 break;
             case "gameRedeemCodeUseRecord":
-                var record = new GameRedeemCodeUseRecordEntity { AreaId = areaId, PlayerId = roleId, Code = redeem.Code };
+                var record = new GameRedeemCodeUseRecordEntity { AreaId = areaId, PlayerId = playerId, Code = redeem.Code };
                 await _host.Insert(record); entity = record;
                 read = async () => await _host.Db.Queryable<GameRedeemCodeUseRecordEntity>().InSingleAsync(record.Id);
                 break;
@@ -407,8 +407,8 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
         var body = new Dictionary<string, object>
         {
             ["id"] = entity.Id, ["rowVersion"] = entity.RowVersion ?? 0, ["areaId"] = _host.AreaA,
-            ["roleId"] = group == "gameRole" ? (object)entity.Id.ToString() : _host.RoleA,
-            ["userId"] = _host.Player, ["playerId"] = _host.RoleA, ["gameShopId"] = shop.Id,
+            ["playerId"] = group == "gamePlayer" ? (object)entity.Id.ToString() : _host.PlayerA,
+            ["userId"] = _host.Player, ["gameShopId"] = shop.Id,
             ["penaltyId"] = ownPenalty.Id, ["code"] = redeem.Code, ["reason"] = "updated", ["name"] = "updated-parent",
         };
         using (var update = await _host.Post($"api/{group}/update", ApplicationTestHost.Member, _host.A, body))
@@ -444,8 +444,8 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
         public long B { get; private set; }
         public long AreaA { get; private set; }
         public long AreaB { get; private set; }
-        public long RoleA { get; private set; }
-        public long RoleB { get; private set; }
+        public long PlayerA { get; private set; }
+        public long PlayerB { get; private set; }
         public long GoodsA { get; private set; }
         public long GoodsB { get; private set; }
         public long Player { get; private set; }
@@ -494,9 +494,9 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
             await Insert(player); Player = player.Id;
             await Insert(new GameAppPlayerProfileEntity { ApplicationId = A, UserId = Player });
             await Insert(new GameAppPlayerProfileEntity { ApplicationId = B, UserId = Player });
-            var roleA = new GameRoleEntity { AreaId = AreaA, UserId = Player, Name = "ops-role-a" };
-            var roleB = new GameRoleEntity { AreaId = AreaB, UserId = Player, Name = "ops-role-b" };
-            await Insert(roleA); await Insert(roleB); RoleA = roleA.Id; RoleB = roleB.Id;
+            var playerA = new GamePlayerEntity { AreaId = AreaA, UserId = Player, Name = "ops-player-a" };
+            var playerB = new GamePlayerEntity { AreaId = AreaB, UserId = Player, Name = "ops-player-b" };
+            await Insert(playerA); await Insert(playerB); PlayerA = playerA.Id; PlayerB = playerB.Id;
             var goodsA = new GameGoodsEntity { ApplicationId = A, Name = "ops-good-a", ConfigId = 101 };
             var goodsB = new GameGoodsEntity { ApplicationId = B, Name = "ops-good-b", ConfigId = 102 };
             await Insert(goodsA); await Insert(goodsB); GoodsA = goodsA.Id; GoodsB = goodsB.Id;

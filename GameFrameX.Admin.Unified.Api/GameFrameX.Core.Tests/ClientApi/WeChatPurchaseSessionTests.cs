@@ -126,9 +126,9 @@ public sealed class WeChatPurchaseSessionTests
                 var session = await db.MainDb.Queryable<GameWeChatMiniGameSessionEntity>().SingleAsync();
                 Assert.Equal(7001, session.PackageId);
                 Assert.Equal(packagePolicy.AppId, session.WechatApplicationId);
-                var roles = data.GetProperty("Roles").EnumerateArray().ToArray();
-                Assert.Contains(roles, role => role.GetProperty("PlayerId").GetString() == "3001" && role.GetProperty("AreaId").GetString() == "2001");
-                Assert.DoesNotContain(roles, role => role.GetProperty("PlayerId").GetString() == GamePlayerOrderTestContext.ForeignPlayerId.ToString());
+                var players = data.GetProperty("Players").EnumerateArray().ToArray();
+                Assert.Contains(players, player => player.GetProperty("PlayerId").GetString() == "3001" && player.GetProperty("AreaId").GetString() == "2001");
+                Assert.DoesNotContain(players, player => player.GetProperty("PlayerId").GetString() == GamePlayerOrderTestContext.ForeignPlayerId.ToString());
                 var token = data.GetProperty("AccessToken").GetString()!;
                 var kid = data.GetProperty("SessionKeyId").GetString()!;
                 var secret = data.GetProperty("SessionKeySecret").GetString()!;

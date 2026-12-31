@@ -106,7 +106,7 @@ import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
 import MultiSelect from 'primevue/multiselect'
 import { gameMailAddPost, gameMailUpdatePost } from '../../../../../api/gameMail'
-import { gameRolePagePost } from '../../../../../api/gameRole'
+import { gamePlayerPagePost } from '../../../../../api/gamePlayer'
 import { gameMailTemplatePagePost } from '../../../../../api/gameMailTemplate'
 import {systemEnumEnumDataListGet} from '../../../../../api/systemEnum';
 import { gameAreaSelectStringPost } from '../../../../../api/gameArea'
@@ -229,7 +229,7 @@ const loadPlayerOptions = async (areaId?: number) => {
     playerOptions.value = []
     return
   }
-  const res = await gameRolePagePost({areaId, page: 1, pageSize: 100})
+  const res = await gamePlayerPagePost({areaId, page: 1, pageSize: 100})
   playerOptions.value = (res.data.data?.items ?? []).map((item: any) => ({id: String(item.id), label: item.name ?? String(item.id)}))
 }
 

@@ -21,16 +21,16 @@ public sealed class MainDatabaseRedeemCodeServiceTests
             });
             var created = await database.CallAsync("gameRedeemCodeChannel/add", () => service.AddAsync(new AddGameRedeemCodeChannelEntityRequest
             {
-                Name = "launch", Description = "launch", RoleUsageLimit = 2,
+                Name = "launch", Description = "launch", PlayerUsageLimit = 2,
             }));
             await database.AssertDeniedAsync("gameRedeemCodeChannel/page", () => service.PageAsync(new() { Name = "launch" }));
             var row = Assert.Single((await database.CallAsync("gameRedeemCodeChannel/page", () => service.PageAsync(new() { Name = "launch" }))).Items);
             Assert.Equal(created.Id, row.Id);
-            Assert.Equal(2, row.RoleUsageLimit);
+            Assert.Equal(2, row.PlayerUsageLimit);
             Assert.Empty((await database.CallAsync("gameRedeemCodeChannel/page", () => service.PageAsync(new() { Name = "missing" }))).Items);
             await Assert.ThrowsAsync<BusinessException>(() => database.CallAsync("gameRedeemCodeChannel/add", () => service.AddAsync(new AddGameRedeemCodeChannelEntityRequest
             {
-                Name = "invalid", Description = "invalid", RoleUsageLimit = -1,
+                Name = "invalid", Description = "invalid", PlayerUsageLimit = -1,
             })));
             await Assert.ThrowsAsync<BusinessException>(() => database.CallAsync("gameRedeemCodeChannel/update", () => service.UpdateAsync(new UpdateGameRedeemCodeChannelEntityRequest
             {

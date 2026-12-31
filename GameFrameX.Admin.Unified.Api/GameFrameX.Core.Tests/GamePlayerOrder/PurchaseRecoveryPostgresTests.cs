@@ -34,7 +34,7 @@ public sealed class PurchaseRecoveryPostgresTests
             config.AopEvents = new global::SqlSugar.AopEvents { DataExecuting = GameFrameX.Core.SqlSugar.SqlSugarAopHelper.HandleBaseAudit };
             using (var db = new SqlSugarScope(config))
             {
-                db.CodeFirst.InitTables<GameAreaEntity, GameRoleEntity, GamePlayerOrderEntity, GamePlayerOrderFulfillmentEntity, GamePlayerOrderChannelTransactionEntity>();
+                db.CodeFirst.InitTables<GameAreaEntity, GamePlayerEntity, GamePlayerOrderEntity, GamePlayerOrderFulfillmentEntity, GamePlayerOrderChannelTransactionEntity>();
                 var clock = new MutableTimeProvider(1_800_000_000);
                 var gameServer = new FakeGameServerHandler(clock);
                 var intents = new GamePlayerOrderFulfillmentIntentService(db, clock);
@@ -47,7 +47,7 @@ public sealed class PurchaseRecoveryPostgresTests
                 var table = fault switch
                 {
                     "before-order" => "game_player_order_entity",
-                    "before-recharge" => "game_role_entity",
+                    "before-recharge" => "game_player_entity",
                     "before-ledger-success" => "game_player_order_fulfillment_entity",
                     _ => null,
                 };
@@ -63,13 +63,13 @@ public sealed class PurchaseRecoveryPostgresTests
                 {
                     var ledger = await db.Queryable<GamePlayerOrderFulfillmentEntity>().SingleAsync();
                     var order = await db.Queryable<GamePlayerOrderEntity>().SingleAsync();
-                    var role = await db.Queryable<GameRoleEntity>().SingleAsync();
+                    var player = await db.Queryable<GamePlayerEntity>().SingleAsync();
                     var transaction = await db.Queryable<GamePlayerOrderChannelTransactionEntity>().SingleAsync();
-                    _output.WriteLine($"{fault}: ledger={ledger.Status} attempts={ledger.AttemptCount} order={order.Status} recharge={role.AllRecharge} grants={gameServer.GrantCalls} queries={gameServer.QueryCalls}");
+                    _output.WriteLine($"{fault}: ledger={ledger.Status} attempts={ledger.AttemptCount} order={order.Status} recharge={player.AllRecharge} grants={gameServer.GrantCalls} queries={gameServer.QueryCalls}");
                     Assert.Equal(status, ledger.Status);
                     Assert.Equal(shipped, ledger.ReceiptId != null);
                     Assert.Equal(shipped ? GamePlayerOrderStatusEnum.Shipped : GamePlayerOrderStatusEnum.NotShipped, order.Status);
-                    Assert.Equal(shipped ? 100 : 0, role.AllRecharge);
+                    Assert.Equal(shipped ? 100 : 0, player.AllRecharge);
                     Assert.Equal(grants, gameServer.GrantCalls);
                     Assert.Equal(1, gameServer.ReceiptCount);
                     Assert.Equal(queries, gameServer.QueryCalls);

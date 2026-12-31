@@ -1,14 +1,14 @@
-namespace GameFrameX.Application.PlayerCenter.GameRole.Dto;
+namespace GameFrameX.Application.PlayerCenter.GamePlayer.Dto;
 
 /// <summary>
 /// 游戏角色基础输入参数
 /// </summary>
-public class GameRoleBaseRequest : BaseAddRequest
+public class GamePlayerWriteRequest : BaseAddRequest
 {
     /// <summary>
     /// 角色Id
     /// </summary>
-    public string RoleId { get; set; } = null!;
+    public string PlayerId { get; set; } = null!;
 
     /// <summary>
     /// 用户ID

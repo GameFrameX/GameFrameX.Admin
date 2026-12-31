@@ -13,7 +13,7 @@ namespace GameFrameX.Application.CommerceCenter.GamePlayerOrder.Dto;
     nameof(GamePlayerOrderEntity.AreaId), nameof(GamePlayerOrderEntity.PlayerId), nameof(GamePlayerOrderEntity.AccountId),
     nameof(GamePlayerOrderEntity.Content), nameof(GamePlayerOrderEntity.PayChannel), nameof(GamePlayerOrderEntity.ProductId),
     nameof(GamePlayerOrderEntity.Channel), nameof(GamePlayerOrderEntity.IsSandbox), nameof(GamePlayerOrderEntity.AdventureSuffix),
-    nameof(GamePlayerOrderEntity.OrderId), nameof(GamePlayerOrderEntity.SubChannel), nameof(GamePlayerOrderEntity.RoleRegisterTime),
+    nameof(GamePlayerOrderEntity.OrderId), nameof(GamePlayerOrderEntity.SubChannel), nameof(GamePlayerOrderEntity.PlayerRegisterTime),
     nameof(GamePlayerOrderEntity.CreatedTime))]
 public class GamePlayerOrderDetailResponse : GamePlayerOrderEntity, IBasePageResponse<GamePlayerOrderEntity>
 {

@@ -142,7 +142,7 @@ public class GamePlayerOrderEntity : EntityBasic
     /// 角色注册时间
     /// </summary>
     [SugarColumn(ColumnDescription = "角色注册时间")]
-    public long? RoleRegisterTime { get; set; }
+    public long? PlayerRegisterTime { get; set; }
 
     /// <summary>
     /// Apple 交易ID

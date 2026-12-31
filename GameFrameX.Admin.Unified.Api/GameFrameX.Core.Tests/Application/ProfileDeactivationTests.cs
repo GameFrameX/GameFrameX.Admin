@@ -108,7 +108,7 @@ public sealed class ProfileDeactivationTests
     }
 
     [Fact]
-    public async Task Sqlite_RealGuard_StoppedProfileCannotBeReactivatedOrRediscoveredThroughRoles()
+    public async Task Sqlite_RealGuard_StoppedProfileCannotBeReactivatedOrRediscoveredThroughPlayers()
     {
         using (var host = new ApplicationTestHost())
         {
@@ -145,14 +145,14 @@ public sealed class ProfileDeactivationTests
             var role = await host.SeedTemplateRoleAsync("PROFILE_OPERATOR", menuIds.ToArray());
             await host.GrantFromSuperAdministratorAsync(a, ApplicationTestHost.Member, role);
             await host.GrantFromSuperAdministratorAsync(b, ApplicationTestHost.Member, role);
-            host.Db.CodeFirst.InitTables<GameUserEntity, GameAppPlayerProfileEntity, GameRoleEntity, GameAreaEntity>();
+            host.Db.CodeFirst.InitTables<GameUserEntity, GameAppPlayerProfileEntity, GamePlayerEntity, GameAreaEntity>();
             var user = new GameUserEntity { Id = 77101, Name = "profile-player", UserName = "profile-player", Status = GameUserStatus.Active };
             await Insert(host.Db, user);
             await Insert(host.Db, new GameAppPlayerProfileEntity { ApplicationId = a, UserId = user.Id });
             await Insert(host.Db, new GameAppPlayerProfileEntity { ApplicationId = b, UserId = user.Id });
             var area = new GameAreaEntity { Id = 77102, ApplicationId = a, Name = "profile-area" };
             await Insert(host.Db, area);
-            await Insert(host.Db, new GameRoleEntity { AreaId = area.Id, UserId = user.Id, Name = "retained-role" });
+            await Insert(host.Db, new GamePlayerEntity { AreaId = area.Id, UserId = user.Id, Name = "retained-player" });
             var service = new GameUserService(new SqlSugarRepository<GameUserEntity>(host.Db));
             var globalBefore = JsonSerializer.Serialize(await host.Db.Queryable<GameUserEntity>().InSingleAsync(user.Id));
             var otherBefore = JsonSerializer.Serialize(await RawProfile(host.Db, b, user.Id));
@@ -190,12 +190,12 @@ public sealed class ProfileDeactivationTests
                 }
                 Assert.Equal(stoppedBefore, JsonSerializer.Serialize(await RawProfile(host.Db, a, user.Id)));
                 Assert.Equal(2, await host.Db.Queryable<GameAppPlayerProfileEntity>().ClearFilter().CountAsync(p => p.UserId == user.Id));
-                Assert.True(await host.Db.Queryable<GameRoleEntity>().AnyAsync(r => r.UserId == user.Id));
+                Assert.True(await host.Db.Queryable<GamePlayerEntity>().AnyAsync(r => r.UserId == user.Id));
                 Assert.Equal(globalBefore, JsonSerializer.Serialize(await host.Db.Queryable<GameUserEntity>().InSingleAsync(user.Id)));
                 Assert.Equal(otherBefore, JsonSerializer.Serialize(await RawProfile(host.Db, b, user.Id)));
                 _output.WriteLine(JsonSerializer.Serialize(new { provider = "SQLite", applicationId = a, userId = user.Id,
                     stopped.Id, stopped.IsDeleted, stopped.Status, stopped.DeleteTime, stopped.DeletedId, stopped.DeletedName,
-                    globalAccountUnchanged = true, otherApplicationUnchanged = true, roleRetainedWithoutRevival = true, retainedProfileCount = 2 }));
+                    globalAccountUnchanged = true, otherApplicationUnchanged = true, playerRetainedWithoutRevival = true, retainedProfileCount = 2 }));
                 SetContext(b, "detail");
                 Assert.Equal(user.Id, (await service.GetAsync(new BaseIdRequest { Id = user.Id })).Id);
             }

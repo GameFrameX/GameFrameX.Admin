@@ -82,7 +82,7 @@ public sealed class GamePlayerOrderQueryTests
     }
 
     [Fact]
-    public async Task QueryOrder_WrongRole_UnknownOrder_AndForeignAccount_ReturnIdenticalInvisibleResponse()
+    public async Task QueryOrder_WrongPlayer_UnknownOrder_AndForeignAccount_ReturnIdenticalInvisibleResponse()
     {
         using (var db = ClientApiTestDb.CreatePostgres())
         {
@@ -92,12 +92,12 @@ public sealed class GamePlayerOrderQueryTests
             var foreignController = GamePlayerOrderTestContext.CreateController(db, userId: GamePlayerOrderTestContext.ForeignUserId);
 
             var missing = ClientApiResultReader.Read(await controller.QueryOrder(Query("PO261217MISSINGMISSINGMISSING00")));
-            var wrongRole = ClientApiResultReader.Read(await controller.QueryOrder(Query(orderId, playerId: "3003")));
+            var wrongPlayer = ClientApiResultReader.Read(await controller.QueryOrder(Query(orderId, playerId: "3003")));
             var wrongArea = ClientApiResultReader.Read(await controller.QueryOrder(Query(orderId, areaId: "2002")));
             var foreignAccount = ClientApiResultReader.Read(await foreignController.QueryOrder(Query(orderId)));
 
             Assert.Equal((int)GamePlayerOrderErrorCode.OrderNotFound, ClientApiResultReader.Code(missing));
-            foreach (var response in new[] { wrongRole, wrongArea, foreignAccount })
+            foreach (var response in new[] { wrongPlayer, wrongArea, foreignAccount })
             {
                 Assert.Equal(ClientApiResultReader.Code(missing), ClientApiResultReader.Code(response));
                 Assert.Equal(ClientApiResultReader.Message(missing), ClientApiResultReader.Message(response));
@@ -119,7 +119,7 @@ public sealed class GamePlayerOrderQueryTests
                 .Where(row => row.Id == 910001)
                 .ExecuteCommand();
 
-            db.MainDb.Updateable<GameRoleEntity>().SetColumns(x => x.IsSandbox == false)
+            db.MainDb.Updateable<GamePlayerEntity>().SetColumns(x => x.IsSandbox == false)
                 .Where(x => x.Id == GamePlayerOrderTestContext.PlayerId).ExecuteCommand();
             var root = ClientApiResultReader.Read(await controller.QueryOrder(Query(orderId)));
 
@@ -137,7 +137,7 @@ public sealed class GamePlayerOrderQueryTests
             await GamePlayerOrderTestContext.SeedAsync(db);
             var controller = GamePlayerOrderTestContext.CreateController(db);
             var id = GamePlayerOrderTestContext.OrderIdOf(await controller.Create(GamePlayerOrderTestContext.Create(db.TestApplication.Id)));
-            db.MainDb.Updateable<GameRoleEntity>().SetColumns(x => x.IsSandbox == false)
+            db.MainDb.Updateable<GamePlayerEntity>().SetColumns(x => x.IsSandbox == false)
                 .Where(x => x.Id == GamePlayerOrderTestContext.PlayerId).ExecuteCommand();
             db.SeedPackage(8003, "purchase.other");
             GameApi.PlayerBusinessTestContext.Attach(controller, db, GamePlayerOrderTestContext.UserId, packageId: 8003);

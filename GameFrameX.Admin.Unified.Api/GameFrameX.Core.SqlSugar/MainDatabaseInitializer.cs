@@ -41,6 +41,7 @@ public static class MainDatabaseInitializer
                     db.Ado.BeginTran(IsolationLevel.Serializable);
                     try
                     {
+                        GamePlayerSchemaMigration.Apply(db);
                         foreach (var type in typeof(ApplicationEntity).Assembly.GetTypes()
                                      .Where(type => type.IsClass && !type.IsAbstract && type.IsDefined(typeof(SugarTable), false)))
                             { db.CodeFirst.InitTables(type); }

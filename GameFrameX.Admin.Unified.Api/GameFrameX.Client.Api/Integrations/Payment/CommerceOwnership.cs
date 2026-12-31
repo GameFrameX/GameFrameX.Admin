@@ -74,9 +74,9 @@ internal static class CommerceOwnership
     {
         if (order == null || order.ApplicationId <= 0 || !long.TryParse(order.PlayerId, out var playerId)) { return false; }
         var area = await db.Queryable<GameAreaEntity>().FirstAsync(x => x.Id == order.AreaId && x.IsDeleted == false);
-        var role = await db.Queryable<GameRoleEntity>().FirstAsync(x => x.Id == playerId && x.IsDeleted == false);
+        var player = await db.Queryable<GamePlayerEntity>().FirstAsync(x => x.Id == playerId && x.IsDeleted == false);
         return area != null && area.ApplicationId == order.ApplicationId
-            && role != null && role.AreaId == area.Id
-            && role.UserId.ToString() == order.AccountId;
+            && player != null && player.AreaId == area.Id
+            && player.UserId.ToString() == order.AccountId;
     }
 }

@@ -25,13 +25,13 @@ public class GamePenaltyEntity : EntityBasic
     public long? AreaId { get; set; }
 
     /// <summary>
-    /// 处罚对象类型（Account / Role / Device / Ip）。
+    /// 处罚对象类型（Account / Player / Device / Ip）。
     /// </summary>
     [SugarColumn(ColumnDescription = "处罚对象类型", DefaultValue = "0")]
     public PenaltyTargetTypeEnum TargetType { get; set; }
 
     /// <summary>
-    /// 对象标识（AccountId / RoleId / 设备标识 / IP）。
+    /// 对象标识（AccountId / PlayerId / 设备标识 / IP）。
     /// </summary>
     [SugarColumn(ColumnDescription = "对象标识", Length = EntityStringLength.Length256)]
     public string TargetId { get; set; } = null!;

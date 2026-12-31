@@ -31,9 +31,9 @@ public enum GamePlayerOrderErrorCode
     /// 角色、区服或应用与当前登录身份不一致。
     /// </summary>
     /// <remarks>
-    /// Role, area or application does not match the current login identity.
+    /// Player, area or application does not match the current login identity.
     /// </remarks>
-    [ErrorText("角色、区服或应用与当前登录身份不一致", "Role, area or application does not match the current identity")]
+    [ErrorText("角色、区服或应用与当前登录身份不一致", "Player, area or application does not match the current identity")]
     ScopeMismatch = 70200003,
 
     /// <summary>

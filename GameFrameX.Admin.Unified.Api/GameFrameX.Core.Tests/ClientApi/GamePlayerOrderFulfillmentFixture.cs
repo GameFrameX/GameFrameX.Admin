@@ -81,9 +81,9 @@ internal sealed class GamePlayerOrderFulfillmentFixture : IDisposable
         return Db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().SingleAsync(row => row.OrderId == order.Id && row.Type == GamePlayerOrderFulfillmentTypeEnum.Purchase);
     }
 
-    public Task<GameRoleEntity> RoleAsync(long roleId)
+    public Task<GamePlayerEntity> PlayerAsync(long playerId)
     {
-        return Db.MainDb.Queryable<GameRoleEntity>().SingleAsync(row => row.Id == roleId);
+        return Db.MainDb.Queryable<GamePlayerEntity>().SingleAsync(row => row.Id == playerId);
     }
 
     public static GamePlayerOrderPaymentFact Fact(GamePlayerOrderEntity order, long? amountMinor = null, string? transactionId = null)

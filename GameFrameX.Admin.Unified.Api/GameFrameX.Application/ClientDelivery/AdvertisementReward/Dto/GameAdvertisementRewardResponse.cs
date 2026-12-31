@@ -5,7 +5,7 @@ namespace GameFrameX.Application.ClientDelivery.AdvertisementReward.Dto;
 
 /// <summary>
 /// 广告奖励发放账本输出参数（后端跟进）。投影暴露实体全字段：
-/// Provider/TransactionId/AdvertisementUnit/RoleId/UserId/AreaId/RewardItem/RewardAmount/Status/IdempotencyKey/FailureReason/IsSandbox + 审计列。
+/// Provider/TransactionId/AdvertisementUnit/PlayerId/UserId/AreaId/RewardItem/RewardAmount/Status/IdempotencyKey/FailureReason/IsSandbox + 审计列。
 /// </summary>
 public class GameAdvertisementRewardResponse : IBasePageResponse<Entity.Business.Game.GameAdvertisementRewardEntity>
 {
@@ -31,9 +31,9 @@ public class GameAdvertisementRewardResponse : IBasePageResponse<Entity.Business
     public string AdvertisementUnit { get; set; } = null!;
 
     /// <summary>
-    /// 角色 Id。反查自 GameRoleEntity。
+    /// 角色 Id。反查自 GamePlayerEntity。
     /// </summary>
-    public string RoleId { get; set; } = null!;
+    public string PlayerId { get; set; } = null!;
 
     /// <summary>
     /// 用户 Id。来自平台 userId 参数。

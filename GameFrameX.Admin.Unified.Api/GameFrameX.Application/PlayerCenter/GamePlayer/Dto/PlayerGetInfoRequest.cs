@@ -1,4 +1,4 @@
-namespace GameFrameX.Application.PlayerCenter.GameRole.Dto;
+namespace GameFrameX.Application.PlayerCenter.GamePlayer.Dto;
 
 /// <summary>
 /// 请求获取玩家信息

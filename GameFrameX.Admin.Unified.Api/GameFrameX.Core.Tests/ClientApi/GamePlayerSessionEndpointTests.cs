@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using GameFrameX.Application.PlayerCenter.GameUser;
+using GameFrameX.Client.Api.GamePlayer.Services;
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Client.Api.Services.ClientApiOptions;
 using GameFrameX.Client.Api.Services.GameLoginTicket;
@@ -37,14 +38,14 @@ namespace GameFrameX.Core.Tests.ClientApi;
 /// 改名回执判据、同角色串行化与行版本前置条件的回归见各 <c>ChangeName_*</c> 用例注释（独验 independent-http.log / independent-probe.log 复现）。
 /// </summary>
 [Collection("MenuSeedCatalog")]
-public sealed class GamePlayerRoleEndpointTests : IDisposable
+public sealed class GamePlayerSessionEndpointTests : IDisposable
 {
     private readonly string? originalSecretKey = Environment.GetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable);
 
-    public GamePlayerRoleEndpointTests()
+    public GamePlayerSessionEndpointTests()
     {
         // 主库公钥验签用例走真实 GameLoginTicketKeyResolver，私钥落库经 SecretCrypto 加密，需要进程级密钥环境变量。
-        Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, "game-player-role-test-secret");
+        Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, "game-player-player-test-secret");
     }
 
     public void Dispose()
@@ -56,11 +57,11 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
     private const long Package = 801;
     private const long Area = 903;
     private const long OtherArea = 904;
-    private const string SigningKey = "game-player-role-test-signing-key";
+    private const string SigningKey = "game-player-player-test-signing-key";
     private const string DeviceSecret = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     private const string OtherDeviceSecret = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
     private const string ChangeNamePath = "/game/api/req_player_change_name";
-    private static readonly string[] LegacyRoleActions =
+    private static readonly string[] RetiredActions =
     {
         "ChangePlayerName", "Add", "Delete", "Update", "GetList", "Login", "Get", "GetById",
     };
@@ -134,7 +135,7 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
 
                 case Reply.RejectedCode:
                 {
-                    return Json(HttpStatusCode.OK, HttpJsonResultData<string>.Error((int)GameRoleErrorCode.RoleNotFound, "角色不存在").ToString());
+                    return Json(HttpStatusCode.OK, HttpJsonResultData<string>.Error((int)GamePlayerErrorCode.PlayerNotFound, "角色不存在").ToString());
                 }
 
                 case Reply.EmptyBody:
@@ -193,7 +194,7 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
 
         public SigningKeys(RSA rsa)
         {
-            SigningKey = GameLoginTicketSigningKey.CreateRsa("game-player-role-test", rsa.ExportPkcs8PrivateKeyPem(), rsa.ExportSubjectPublicKeyInfoPem());
+            SigningKey = GameLoginTicketSigningKey.CreateRsa("game-player-player-test", rsa.ExportPkcs8PrivateKeyPem(), rsa.ExportSubjectPublicKeyInfoPem());
         }
 
         public Task<GameLoginTicketSigningKey> ResolveSigningKeyAsync()
@@ -227,7 +228,7 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
     }
 
     [Fact]
-    public async Task LegacyGameRoleRoutes_StayRemoved_WithOrWithoutBearer()
+    public async Task RetiredRoutes_StayRemoved_WithOrWithoutBearer()
     {
         using (var database = ClientApiTestDb.CreatePostgres())
         using (var rsa = RSA.Create(2048))
@@ -240,7 +241,7 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
                 var login = await LoginAsync(client);
                 var endpoints = host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().ToArray();
                 var routes = endpoints.Select(endpoint => endpoint.RoutePattern.RawText!.TrimStart('/')).ToArray();
-                foreach (var action in LegacyRoleActions)
+                foreach (var action in RetiredActions)
                 {
                     var legacy = "api/GameRole/" + action;
                     Assert.DoesNotContain(routes, route => string.Equals(route, legacy, StringComparison.OrdinalIgnoreCase));
@@ -265,7 +266,7 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
     }
 
     [Fact]
-    public async Task Get_WithoutPlayerId_ReturnsOnlyOwnAvailableRolesInTheFixedArea()
+    public async Task Get_WithoutPlayerId_ReturnsOnlyOwnAvailablePlayersInTheFixedArea()
     {
         using (var database = ClientApiTestDb.CreatePostgres())
         using (var rsa = RSA.Create(2048))
@@ -278,14 +279,14 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
                 var login = await LoginAsync(client);
                 var account = login.AccountId;
                 var other = (await LoginAsync(client, OtherDeviceSecret)).AccountId;
-                database.SeedRole(7001, account, Area, "甲角色");
-                database.SeedRole(7002, account, Area, "停用");
-                database.SeedRole(7003, account, Area, "已删");
-                database.SeedRole(7004, account, OtherArea, "别的区");
-                database.SeedRole(7101, other, Area, "他人");
-                await database.MainDb.Updateable<GameRoleEntity>().SetColumns(row => row.IsEnabled == false).Where(row => row.Id == 7002).ExecuteCommandAsync();
-                await database.MainDb.Updateable<GameRoleEntity>().SetColumns(row => row.IsDeleted == true).Where(row => row.Id == 7003).ExecuteCommandAsync();
-                await database.MainDb.Updateable<GameRoleEntity>().SetColumns(row => new GameRoleEntity
+                database.SeedPlayer(7001, account, Area, "甲角色");
+                database.SeedPlayer(7002, account, Area, "停用");
+                database.SeedPlayer(7003, account, Area, "已删");
+                database.SeedPlayer(7004, account, OtherArea, "别的区");
+                database.SeedPlayer(7101, other, Area, "他人");
+                await database.MainDb.Updateable<GamePlayerEntity>().SetColumns(row => row.IsEnabled == false).Where(row => row.Id == 7002).ExecuteCommandAsync();
+                await database.MainDb.Updateable<GamePlayerEntity>().SetColumns(row => row.IsDeleted == true).Where(row => row.Id == 7003).ExecuteCommandAsync();
+                await database.MainDb.Updateable<GamePlayerEntity>().SetColumns(row => new GamePlayerEntity
                 {
                     Level = 7, State = 1, Avatar = 3, AvatarFrame = 4, Gender = true, CurrentLevelConfigId = 9, CurrentExp = 1234567890123,
                     IsSandbox = true, LastLoginTime = 1700000000, OnlineTime = 42,
@@ -317,7 +318,7 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
     }
 
     [Fact]
-    public async Task Get_WithPlayerId_ReturnsOnlyThatRole_AndHidesEverythingOutsideTheAvailableSet()
+    public async Task Get_WithPlayerId_ReturnsOnlyThatPlayer_AndHidesEverythingOutsideTheAvailableSet()
     {
         using (var database = ClientApiTestDb.CreatePostgres())
         using (var rsa = RSA.Create(2048))
@@ -329,11 +330,11 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
                 var login = await LoginAsync(client);
                 var account = login.AccountId;
                 var other = (await LoginAsync(client, OtherDeviceSecret)).AccountId;
-                database.SeedRole(7001, account, Area, "甲角色");
-                database.SeedRole(7002, account, Area, "停用");
-                database.SeedRole(7004, account, OtherArea, "别的区");
-                database.SeedRole(7101, other, Area, "他人");
-                await database.MainDb.Updateable<GameRoleEntity>().SetColumns(row => row.IsEnabled == false).Where(row => row.Id == 7002).ExecuteCommandAsync();
+                database.SeedPlayer(7001, account, Area, "甲角色");
+                database.SeedPlayer(7002, account, Area, "停用");
+                database.SeedPlayer(7004, account, OtherArea, "别的区");
+                database.SeedPlayer(7101, other, Area, "他人");
+                await database.MainDb.Updateable<GamePlayerEntity>().SetColumns(row => row.IsEnabled == false).Where(row => row.Id == 7002).ExecuteCommandAsync();
 
                 var own = await PostAsync(client, "/api/GamePlayer/Get", Session(7001), login.AccessToken);
                 Assert.Equal(HttpStatusCode.OK, own.Status);
@@ -406,7 +407,7 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
             await using (var host = await StartHostAsync(database, new GameServer(), new SigningKeys(rsa)))
             using (var client = host.GetTestClient())
             {
-                database.SeedRole(7001, 1, Area);
+                database.SeedPlayer(7001, 1, Area);
                 var anonymous = await PostAsync(client, "/api/GamePlayer/Get", Session(7001));
                 Assert.Equal(HttpStatusCode.Unauthorized, anonymous.Status);
                 Assert.Equal((int)AuthErrorCode.Unauthorized, anonymous.Code);
@@ -434,8 +435,8 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
             {
                 var login = await LoginAsync(client);
                 var account = login.AccountId;
-                database.SeedRole(7001, account, Area, "Old");
-                var before = await database.MainDb.Queryable<GameRoleEntity>().SingleAsync(row => row.Id == 7001);
+                database.SeedPlayer(7001, account, Area, "Old");
+                var before = await database.MainDb.Queryable<GamePlayerEntity>().SingleAsync(row => row.Id == 7001);
 
                 var response = await PostAsync(client, "/api/GamePlayer/ChangeName", Session(7001, "  新名字  "), login.AccessToken);
 
@@ -445,7 +446,7 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
                 var player = Assert.Single(response.Data.GetProperty("Players").EnumerateArray());
                 Assert.Equal("7001", player.GetProperty("PlayerId").GetString());
                 Assert.Equal("新名字", player.GetProperty("Name").GetString());
-                var saved = await database.MainDb.Queryable<GameRoleEntity>().SingleAsync(row => row.Id == 7001);
+                var saved = await database.MainDb.Queryable<GamePlayerEntity>().SingleAsync(row => row.Id == 7001);
                 Assert.Equal("新名字", saved.Name);
                 Assert.Equal((before.RowVersion ?? 0) + 1, saved.RowVersion);
                 Assert.True(saved.UpdateTime > 0);
@@ -479,13 +480,13 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
             using (var client = host.GetTestClient())
             {
                 var login = await LoginAsync(client);
-                database.SeedRole(7001, login.AccountId, Area, "Old");
+                database.SeedPlayer(7001, login.AccountId, Area, "Old");
 
                 var response = await PostAsync(client, "/api/GamePlayer/ChangeName", Session(7001, "New"), login.AccessToken);
 
                 AssertOk(response);
                 Assert.Equal(0, response.Code);
-                Assert.Equal("New", (await database.MainDb.Queryable<GameRoleEntity>().SingleAsync(row => row.Id == 7001)).Name);
+                Assert.Equal("New", (await database.MainDb.Queryable<GamePlayerEntity>().SingleAsync(row => row.Id == 7001)).Name);
             }
         }
     }
@@ -508,15 +509,15 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
             using (var client = host.GetTestClient())
             {
                 var login = await LoginAsync(client);
-                database.SeedRole(7001, login.AccountId, Area, "Old");
-                var before = await database.MainDb.Queryable<GameRoleEntity>().SingleAsync(row => row.Id == 7001);
+                database.SeedPlayer(7001, login.AccountId, Area, "Old");
+                var before = await database.MainDb.Queryable<GamePlayerEntity>().SingleAsync(row => row.Id == 7001);
 
                 var response = await PostAsync(client, "/api/GamePlayer/ChangeName", Session(7001, "New"), login.AccessToken);
 
                 Assert.Equal(HttpStatusCode.ServiceUnavailable, response.Status);
                 Assert.Equal((int)SystemErrorCode.InnerError, response.Code);
                 Assert.Equal(JsonValueKind.Null, response.Data.ValueKind);
-                var saved = await database.MainDb.Queryable<GameRoleEntity>().SingleAsync(row => row.Id == 7001);
+                var saved = await database.MainDb.Queryable<GamePlayerEntity>().SingleAsync(row => row.Id == 7001);
                 Assert.Equal("Old", saved.Name);
                 Assert.Equal(before.RowVersion, saved.RowVersion);
                 Assert.Single(server.Requests);
@@ -536,11 +537,11 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
             using (var client = host.GetTestClient())
             {
                 var login = await LoginAsync(client);
-                database.SeedRole(7001, login.AccountId, Area, "Old");
+                database.SeedPlayer(7001, login.AccountId, Area, "Old");
 
-                // 实测列长度：PG information_schema 中 game_role_entity.name 的 character_maximum_length。
+                // 实测列长度：PG information_schema 中 game_player_entity.name 的 character_maximum_length。
                 var columnLength = await database.MainDb.Ado.GetIntAsync(
-                    "SELECT character_maximum_length FROM information_schema.columns WHERE table_name = 'game_role_entity' AND column_name = 'name'");
+                    "SELECT character_maximum_length FROM information_schema.columns WHERE table_name = 'game_player_entity' AND column_name = 'name'");
                 Assert.Equal(256, columnLength);
                 foreach (var invalid in new[] { "", "   ", new string('名', (int)columnLength + 1) })
                 {
@@ -554,7 +555,7 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
                 var accepted = await PostAsync(client, "/api/GamePlayer/ChangeName", Session(7001, exact), login.AccessToken);
                 Assert.Equal(HttpStatusCode.OK, accepted.Status);
                 Assert.Equal(0, accepted.Code);
-                Assert.Equal(exact, (await database.MainDb.Queryable<GameRoleEntity>().SingleAsync(row => row.Id == 7001)).Name);
+                Assert.Equal(exact, (await database.MainDb.Queryable<GamePlayerEntity>().SingleAsync(row => row.Id == 7001)).Name);
             }
         }
     }
@@ -562,7 +563,7 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
     [Theory]
     [InlineData(PenaltyActionTypeEnum.Ban)]
     [InlineData(PenaltyActionTypeEnum.RestrictLogin)]
-    public async Task ChangeName_BannedRole_Returns403AndNeverCallsGameServer(PenaltyActionTypeEnum action)
+    public async Task ChangeName_BannedPlayer_Returns403AndNeverCallsGameServer(PenaltyActionTypeEnum action)
     {
         using (var database = ClientApiTestDb.CreatePostgres())
         using (var rsa = RSA.Create(2048))
@@ -573,18 +574,18 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
             using (var client = host.GetTestClient())
             {
                 var login = await LoginAsync(client);
-                database.SeedRole(7001, login.AccountId, Area, "Old");
+                database.SeedPlayer(7001, login.AccountId, Area, "Old");
                 var penalty = await database.MainDb.Insertable(new GamePenaltyEntity
                 {
-                    ApplicationId = Application, TargetType = PenaltyTargetTypeEnum.Role, TargetId = "7001", ActionType = action,
+                    ApplicationId = Application, TargetType = PenaltyTargetTypeEnum.Player, TargetId = "7001", ActionType = action,
                     Status = PenaltyStatusEnum.Active, Reason = "改名阻断", RevokeReason = string.Empty, AreaId = Area,
                 }).ExecuteReturnEntityAsync();
 
                 var rejected = await PostAsync(client, "/api/GamePlayer/ChangeName", Session(7001, "New"), login.AccessToken);
                 Assert.Equal(HttpStatusCode.Forbidden, rejected.Status);
-                Assert.Equal((int)GameRoleErrorCode.RoleBanned, rejected.Code);
+                Assert.Equal((int)GamePlayerErrorCode.PlayerBanned, rejected.Code);
                 Assert.Empty(server.Requests);
-                Assert.Equal("Old", (await database.MainDb.Queryable<GameRoleEntity>().SingleAsync(row => row.Id == 7001)).Name);
+                Assert.Equal("Old", (await database.MainDb.Queryable<GamePlayerEntity>().SingleAsync(row => row.Id == 7001)).Name);
 
                 // 已过期或限定别的区服的处罚不阻断改名。
                 await database.MainDb.Updateable<GamePenaltyEntity>().SetColumns(row => row.ExpireTime == 1).Where(row => row.Id == penalty.Id).ExecuteCommandAsync();
@@ -600,7 +601,7 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
     }
 
     [Fact]
-    public async Task ChangeName_OtherUsersRole_Returns403WithoutGameServerCall()
+    public async Task ChangeName_OtherUsersPlayer_Returns403WithoutGameServerCall()
     {
         using (var database = ClientApiTestDb.CreatePostgres())
         using (var rsa = RSA.Create(2048))
@@ -612,14 +613,14 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
             {
                 var login = await LoginAsync(client);
                 var other = (await LoginAsync(client, OtherDeviceSecret)).AccountId;
-                database.SeedRole(7101, other, Area, "他人");
+                database.SeedPlayer(7101, other, Area, "他人");
 
                 var rejected = await PostAsync(client, "/api/GamePlayer/ChangeName", Session(7101, "New"), login.AccessToken);
 
                 Assert.Equal(HttpStatusCode.Forbidden, rejected.Status);
                 Assert.Equal((int)AuthErrorCode.AuthorizeInvalid, rejected.Code);
                 Assert.Empty(server.Requests);
-                Assert.Equal("他人", (await database.MainDb.Queryable<GameRoleEntity>().SingleAsync(row => row.Id == 7101)).Name);
+                Assert.Equal("他人", (await database.MainDb.Queryable<GamePlayerEntity>().SingleAsync(row => row.Id == 7101)).Name);
             }
         }
     }
@@ -636,7 +637,7 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
             using (var client = host.GetTestClient())
             {
                 var login = await LoginAsync(client);
-                database.SeedRole(7001, login.AccountId, Area, "Old");
+                database.SeedPlayer(7001, login.AccountId, Area, "Old");
 
                 var anonymous = await PostAsync(client, "/api/GamePlayer/ChangeName", Session(7001, "New"));
                 Assert.Equal(HttpStatusCode.Unauthorized, anonymous.Status);
@@ -663,8 +664,8 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
                 var login = await LoginAsync(client);
                 var account = login.AccountId;
                 var other = (await LoginAsync(client, OtherDeviceSecret)).AccountId;
-                database.SeedRole(7001, account, Area, "Old");
-                database.SeedRole(7101, other, Area, "他人");
+                database.SeedPlayer(7001, account, Area, "Old");
+                database.SeedPlayer(7101, other, Area, "他人");
 
                 // 正文的 UserId / AccountId / AreaId 不是身份来源：仍只改本人角色，响应对应 Bearer 账号。
                 var response = await PostAsync(client, "/api/GamePlayer/ChangeName", new
@@ -675,8 +676,8 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
 
                 AssertOk(response);
                 Assert.Equal(account.ToString(), response.Data.GetProperty("AccountId").GetString());
-                Assert.Equal("New", (await database.MainDb.Queryable<GameRoleEntity>().SingleAsync(row => row.Id == 7001)).Name);
-                Assert.Equal("他人", (await database.MainDb.Queryable<GameRoleEntity>().SingleAsync(row => row.Id == 7101)).Name);
+                Assert.Equal("New", (await database.MainDb.Queryable<GamePlayerEntity>().SingleAsync(row => row.Id == 7001)).Name);
+                Assert.Equal("他人", (await database.MainDb.Queryable<GamePlayerEntity>().SingleAsync(row => row.Id == 7101)).Name);
             }
         }
     }
@@ -713,13 +714,13 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
             using (var client = host.GetTestClient())
             {
                 var login = await LoginAsync(client);
-                database.SeedRole(7001, login.AccountId, Area, "Old");
-                var before = await database.MainDb.Queryable<GameRoleEntity>().SingleAsync(row => row.Id == 7001);
+                database.SeedPlayer(7001, login.AccountId, Area, "Old");
+                var before = await database.MainDb.Queryable<GamePlayerEntity>().SingleAsync(row => row.Id == 7001);
 
                 var response = await PostAsync(client, "/api/GamePlayer/ChangeName", Session(7001, "New"), login.AccessToken);
 
                 Assert.Single(server.Requests);
-                var saved = await database.MainDb.Queryable<GameRoleEntity>().SingleAsync(row => row.Id == 7001);
+                var saved = await database.MainDb.Queryable<GamePlayerEntity>().SingleAsync(row => row.Id == 7001);
                 var evidence = $"receipt={reply} {raw} HTTP={(int)response.Status} code={response.Code} stored={saved.Name} version={saved.RowVersion}";
                 if (accepted)
                 {
@@ -742,7 +743,7 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
     /// 进程内串行化只是缩小窗口，多实例一致性仍由行版本前置条件（下一用例）保证。
     /// </summary>
     [Fact]
-    public async Task ChangeName_SameRoleOverlappingRequests_AreSerializedSoTheLastRemoteAcceptanceWins()
+    public async Task ChangeName_SamePlayerOverlappingRequests_AreSerializedSoTheLastRemoteAcceptanceWins()
     {
         using (var database = ClientApiTestDb.CreatePostgres())
         using (var rsa = RSA.Create(2048))
@@ -765,7 +766,7 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
                     }
 
                     // Second 到达对端时读库：串行化生效则 First 已登记（First / 1），否则仍是 Old / 0（修前复现值）。
-                    var row = await database.MainDb.Queryable<GameRoleEntity>().SingleAsync(item => item.Id == 7001);
+                    var row = await database.MainDb.Queryable<GamePlayerEntity>().SingleAsync(item => item.Id == 7001);
                     nameWhenSecondArrived = row.Name;
                     versionWhenSecondArrived = row.RowVersion;
                     secondArrived.TrySetResult();
@@ -775,7 +776,7 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
             using (var client = host.GetTestClient())
             {
                 var login = await LoginAsync(client);
-                database.SeedRole(7001, login.AccountId, Area, "Old");
+                database.SeedPlayer(7001, login.AccountId, Area, "Old");
 
                 var first = PostAsync(client, "/api/GamePlayer/ChangeName", Session(7001, "First"), login.AccessToken);
                 await firstArrived.Task.WaitAsync(TimeSpan.FromSeconds(10));
@@ -785,7 +786,7 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
                 releaseFirst.TrySetResult();
                 var replies = await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(30));
 
-                var saved = await database.MainDb.Queryable<GameRoleEntity>().SingleAsync(row => row.Id == 7001);
+                var saved = await database.MainDb.Queryable<GamePlayerEntity>().SingleAsync(row => row.Id == 7001);
                 // 失败消息汇总全部观测值（修前复现：whenSecondArrived=Old/0 first=200 second=200 stored=First/2）。
                 var evidence = $"whenSecondArrived={nameWhenSecondArrived}/{versionWhenSecondArrived} first={(int)replies[0].Status} second={(int)replies[1].Status} stored={saved.Name}/{saved.RowVersion}";
                 Assert.True(nameWhenSecondArrived == "First" && versionWhenSecondArrived == 1, evidence);
@@ -814,18 +815,18 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
             using (var client = host.GetTestClient())
             {
                 var login = await LoginAsync(client);
-                database.SeedRole(7001, login.AccountId, Area, "Old");
+                database.SeedPlayer(7001, login.AccountId, Area, "Old");
                 server.BeforeReply = async _ =>
                 {
-                    await database.MainDb.Updateable<GameRoleEntity>().SetColumns(row => new GameRoleEntity { Name = "Second", RowVersion = 1 })
+                    await database.MainDb.Updateable<GamePlayerEntity>().SetColumns(row => new GamePlayerEntity { Name = "Second", RowVersion = 1 })
                         .Where(row => row.Id == 7001).ExecuteCommandAsync();
-                    await database.MainDb.Updateable<GameRoleEntity>().SetColumns(row => new GameRoleEntity { Name = "Third", RowVersion = 2 })
+                    await database.MainDb.Updateable<GamePlayerEntity>().SetColumns(row => new GamePlayerEntity { Name = "Third", RowVersion = 2 })
                         .Where(row => row.Id == 7001).ExecuteCommandAsync();
                 };
 
                 var response = await PostAsync(client, "/api/GamePlayer/ChangeName", Session(7001, "First"), login.AccessToken);
 
-                var saved = await database.MainDb.Queryable<GameRoleEntity>().SingleAsync(row => row.Id == 7001);
+                var saved = await database.MainDb.Queryable<GamePlayerEntity>().SingleAsync(row => row.Id == 7001);
                 var evidence = $"HTTP={(int)response.Status} code={response.Code} stored={saved.Name}/{saved.RowVersion}";
                 Assert.True(response.Status == HttpStatusCode.Conflict && response.Code == (int)CommonErrorCode.ConcurrencyConflict, evidence);
                 Assert.True(saved.Name == "Third" && saved.RowVersion == 2, evidence);
@@ -846,16 +847,16 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
             using (var client = host.GetTestClient())
             {
                 var login = await LoginAsync(client);
-                database.SeedRole(7001, login.AccountId, Area, "Old");
+                database.SeedPlayer(7001, login.AccountId, Area, "Old");
                 // 远端已改名的同时本地角色被软删：条件更新含 IsDeleted=0，影响 0 行，必须回 409 而不是成功。
-                server.BeforeReply = _ => database.MainDb.Updateable<GameRoleEntity>().SetColumns(row => row.IsDeleted == true)
+                server.BeforeReply = _ => database.MainDb.Updateable<GamePlayerEntity>().SetColumns(row => row.IsDeleted == true)
                     .Where(row => row.Id == 7001).ExecuteCommandAsync();
 
                 var response = await PostAsync(client, "/api/GamePlayer/ChangeName", Session(7001, "New"), login.AccessToken);
 
                 Assert.Equal(HttpStatusCode.Conflict, response.Status);
                 Assert.Equal((int)CommonErrorCode.ConcurrencyConflict, response.Code);
-                var saved = await database.MainDb.Queryable<GameRoleEntity>().ClearFilter().SingleAsync(row => row.Id == 7001);
+                var saved = await database.MainDb.Queryable<GamePlayerEntity>().ClearFilter().SingleAsync(row => row.Id == 7001);
                 Assert.True(saved.IsDeleted);
                 Assert.Equal("Old", saved.Name);
                 Assert.Single(server.Requests);
@@ -876,7 +877,7 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
             using (var client = host.GetTestClient())
             {
                 var login = await LoginAsync(client);
-                database.SeedRole(7001, login.AccountId, Area, "Old");
+                database.SeedPlayer(7001, login.AccountId, Area, "Old");
 
                 var first = await PostAsync(client, "/api/GamePlayer/ChangeName", Session(7001, "First"), login.AccessToken);
                 server.ChangeNameReply = GameServer.Reply.RejectedCode;
@@ -884,7 +885,7 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
 
                 AssertOk(first);
                 Assert.Equal(HttpStatusCode.ServiceUnavailable, second.Status);
-                var saved = await database.MainDb.Queryable<GameRoleEntity>().SingleAsync(row => row.Id == 7001);
+                var saved = await database.MainDb.Queryable<GamePlayerEntity>().SingleAsync(row => row.Id == 7001);
                 Assert.True(saved.Name == "First" && saved.RowVersion == 1, $"stored={saved.Name}/{saved.RowVersion}");
                 Assert.Equal(2, server.Requests.Count);
             }
@@ -896,7 +897,7 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
     /// （7001 / 7002 落在不同的串行槽）。
     /// </summary>
     [Fact]
-    public async Task ChangeName_DifferentRoles_DoNotBlockEachOther_AndKeepTheirOwnNames()
+    public async Task ChangeName_DifferentPlayers_DoNotBlockEachOther_AndKeepTheirOwnNames()
     {
         using (var database = ClientApiTestDb.CreatePostgres())
         using (var rsa = RSA.Create(2048))
@@ -919,8 +920,8 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
             using (var client = host.GetTestClient())
             {
                 var login = await LoginAsync(client);
-                database.SeedRole(7001, login.AccountId, Area, "Old");
-                database.SeedRole(7002, login.AccountId, Area, "Old");
+                database.SeedPlayer(7001, login.AccountId, Area, "Old");
+                database.SeedPlayer(7002, login.AccountId, Area, "Old");
 
                 var held = PostAsync(client, "/api/GamePlayer/ChangeName", Session(7001, "Hold"), login.AccessToken);
                 await arrived.Task.WaitAsync(TimeSpan.FromSeconds(10));
@@ -931,7 +932,7 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
 
                 AssertOk(other);
                 AssertOk(heldReply);
-                var rows = await database.MainDb.Queryable<GameRoleEntity>().Where(row => row.Id == 7001 || row.Id == 7002).ToListAsync();
+                var rows = await database.MainDb.Queryable<GamePlayerEntity>().Where(row => row.Id == 7001 || row.Id == 7002).ToListAsync();
                 var first = Assert.Single(rows, row => row.Id == 7001);
                 var second = Assert.Single(rows, row => row.Id == 7002);
                 Assert.True(first.Name == "Hold" && first.RowVersion == 1, $"7001={first.Name}/{first.RowVersion}");
@@ -990,7 +991,7 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
     public void JudgeRenameReceipt_OnlyExplicitContractSuccessIsAccepted(string? body, string expected)
     {
         // 判定枚举为 internal（经 InternalsVisibleTo 可调用），公开测试方法签名用枚举名比较。
-        Assert.Equal(expected, GamePlayerService.JudgeRenameReceipt(body, "New").ToString());
+        Assert.Equal(expected, GamePlayerSessionService.JudgeRenameReceipt(body, "New").ToString());
     }
 
     [Fact]
@@ -1005,7 +1006,7 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
             using (var client = host.GetTestClient())
             {
                 var login = await LoginAsync(client);
-                database.SeedRole(7001, login.AccountId, Area, "Old");
+                database.SeedPlayer(7001, login.AccountId, Area, "Old");
 
                 var response = await PostAsync(client, "/api/GamePlayer/Login", Session(7001), login.AccessToken);
 
@@ -1064,21 +1065,21 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
             using (var client = host.GetTestClient())
             {
                 var login = await LoginAsync(client);
-                database.SeedRole(7001, login.AccountId, Area, "被软删");
-                await database.MainDb.Updateable<GameRoleEntity>().SetColumns(row => row.IsDeleted == true).Where(row => row.Id == 7001).ExecuteCommandAsync();
+                database.SeedPlayer(7001, login.AccountId, Area, "被软删");
+                await database.MainDb.Updateable<GamePlayerEntity>().SetColumns(row => row.IsDeleted == true).Where(row => row.Id == 7001).ExecuteCommandAsync();
 
                 var list = await PostAsync(client, "/api/GamePlayer/List", Session(), login.AccessToken);
                 var register = await PostAsync(client, "/api/GamePlayer/Register", Session(), login.AccessToken);
 
-                // 该账号在本应用已有（被软删的）角色记录，ExecuteAsync 把「有角色但无一可用」判为 RoleBanned 409：既列不出也建不了，且不会外呼游戏服。
+                // 该账号在本应用已有（被软删的）角色记录，ExecuteAsync 把「有角色但无一可用」判为 PlayerBanned 409：既列不出也建不了，且不会外呼游戏服。
                 Assert.Equal(HttpStatusCode.Conflict, list.Status);
-                Assert.Equal((int)GameRoleErrorCode.RoleBanned, list.Code);
+                Assert.Equal((int)GamePlayerErrorCode.PlayerBanned, list.Code);
                 Assert.Equal(HttpStatusCode.Conflict, register.Status);
-                Assert.Equal((int)GameRoleErrorCode.RoleBanned, register.Code);
+                Assert.Equal((int)GamePlayerErrorCode.PlayerBanned, register.Code);
                 Assert.Empty(server.Requests);
-                var saved = await database.MainDb.Queryable<GameRoleEntity>().ClearFilter().SingleAsync(row => row.Id == 7001);
+                var saved = await database.MainDb.Queryable<GamePlayerEntity>().ClearFilter().SingleAsync(row => row.Id == 7001);
                 Assert.True(saved.IsDeleted);
-                Assert.Equal(1, await database.MainDb.Queryable<GameRoleEntity>().ClearFilter().CountAsync());
+                Assert.Equal(1, await database.MainDb.Queryable<GamePlayerEntity>().ClearFilter().CountAsync());
             }
         }
     }
@@ -1091,7 +1092,7 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
     private static async Task SeedAsync(ClientApiTestDb database)
     {
         database.InitBusinessTables(typeof(GameUserEntity), typeof(GameLoginIdentityEntity), typeof(SessionKeyEntity), typeof(GameAppPlayerProfileEntity),
-            typeof(GamePenaltyEntity), typeof(GameWeChatMiniGameBindingEntity), typeof(GameRoleEntity));
+            typeof(GamePenaltyEntity), typeof(GameWeChatMiniGameBindingEntity), typeof(GamePlayerEntity));
         database.SeedApplication(Application, "game-player");
         database.SeedAreaClassify(803, Application);
         database.SeedArea(Area, 803);
@@ -1126,9 +1127,9 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
         builder.Services.AddSingleton(new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy(SigningKey, 60)));
         builder.Services.AddScoped<IGameLoginProvider, DeviceLoginProvider>();
         builder.Services.AddScoped<IGameLoginProvider, SessionLoginProvider>();
-        builder.Services.AddHttpClient(nameof(GamePlayerService)).ConfigurePrimaryHttpMessageHandler(() => server);
+        builder.Services.AddHttpClient(nameof(GamePlayerSessionService)).ConfigurePrimaryHttpMessageHandler(() => server);
         builder.Services.AddMainDatabase(database.MainDb);
-        builder.Services.AddScoped<GamePlayerService>();
+        builder.Services.AddScoped<GamePlayerSessionService>();
         builder.Services.AddScoped<GameSessionLogin>();
         builder.Services.AddHostControllers().AddApplicationPart(typeof(GameLoginTicketKeyController).Assembly);
         builder.Services.AddScoped(_ => new ClientApiSessionKeyIssuer(database.Repository<SessionKeyEntity>()));

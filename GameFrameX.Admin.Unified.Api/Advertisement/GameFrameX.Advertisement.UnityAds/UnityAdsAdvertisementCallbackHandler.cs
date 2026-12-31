@@ -17,7 +17,7 @@ public sealed class UnityAdsAdvertisementCallbackHandler : AdvertisementCallback
         get { return "UnityAds"; }
     }
 
-    public UnityAdsAdvertisementCallbackHandler(SqlSugarRepository<GameRoleEntity> roleRepository) : base(roleRepository)
+    public UnityAdsAdvertisementCallbackHandler(SqlSugarRepository<GamePlayerEntity> playerRepository) : base(playerRepository)
     {
     }
 
@@ -55,14 +55,14 @@ public sealed class UnityAdsAdvertisementCallbackHandler : AdvertisementCallback
         });
     }
 
-    public Task<RoleResolution?> ResolveRoleAsync(object option, IQueryCollection query)
+    public Task<PlayerResolution?> ResolvePlayerAsync(object option, IQueryCollection query)
     {
         var typed = option as UnityAdsAdvertisementCallbackOption;
         if (typed == null)
         {
-            return Task.FromResult<RoleResolution?>(null);
+            return Task.FromResult<PlayerResolution?>(null);
         }
 
-        return ResolveRoleByIdAsync(query, typed.sidParam);
+        return ResolvePlayerByIdAsync(query, typed.sidParam);
     }
 }

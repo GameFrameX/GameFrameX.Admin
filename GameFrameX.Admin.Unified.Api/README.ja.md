@@ -501,7 +501,7 @@ Admin API の独立した JSON 設定はすべて `GameFrameX.Application/Config
 | 機能 | サービスクラス | 説明 |
 |------|--------|--------|
 | ゲームアカウント | `GameUserEntityService` | メール登録、凍結 / 解除 |
-| ゲームキャラクター | `GameRoleEntityService` | キャラクター管理、サンドボックスモード切替、ゲームサーバーからのデータ同期 |
+| ゲームキャラクター | `GamePlayerService` | キャラクター管理、サンドボックスモード切替、ゲームサーバーからのデータ同期 |
 | ゲームサーバー（区服） | `GameAreaEntityService` | サーバー管理、Docker コンテナのライフサイクル（作成 / 起動 / 停止 / 再起動） |
 | サーバー分類 | `GameAreaClassifyEntityService` | サーバークラスタの分類 |
 | 注文管理 | `GamePlayerOrderEntityService` | 決済注文、多軸フィルタ（状態 / キャラクター / サーバー / チャネル / プラットフォーム / 日付） |

@@ -13,9 +13,9 @@ public enum PenaltyTargetTypeEnum
     [Description("账号")] Account = 1,
 
     /// <summary>
-    /// 游戏角色（GameRoleEntity.Id）。
+    /// 游戏角色（GamePlayerEntity.Id）。
     /// </summary>
-    [Description("角色")] Role = 2,
+    [Description("角色")] Player = 2,
 
     /// <summary>
     /// 设备（GameAppDeviceEntity 设备标识）。

@@ -63,6 +63,6 @@ public class ClientApiTokenIssuerTests
         Assert.Equal(expectedExpireTime, ClientApiPlatformDefaults.NormalizeGameLoginTicketExpireTime(configuredExpireTime, now));
     }
 
-    // GamePlayer 票据的 claims、≤120 秒有效期与主库公钥验签在 GamePlayerRoleEndpointTests.Login_TicketCarriesSessionClaims_AndVerifiesWithPublishedMainDatabasePublicKey；
-    // 旧 GamePlayerLoginRequest 对未知身份字段的拒绝随 GameRoleController 删除，正文身份字段现在被忽略（ChangeName_IgnoresBodyIdentityFields）。
+    // GamePlayer 票据的 claims、≤120 秒有效期与主库公钥验签在 GamePlayerSessionEndpointTests.Login_TicketCarriesSessionClaims_AndVerifiesWithPublishedMainDatabasePublicKey；
+    // 旧 GamePlayerLoginRequest 对未知身份字段的拒绝随旧角色控制器删除，正文身份字段现在被忽略（ChangeName_IgnoresBodyIdentityFields）。
 }

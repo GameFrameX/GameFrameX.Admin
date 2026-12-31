@@ -49,7 +49,7 @@ def snapshot(config):
         db.row_factory = dict_row
         return {name: [dict(row) for row in db.execute(query)] for name, query in {
             'mails': 'select id,application_id,status from game_mail_entity order by id',
-            'recharge': 'select coalesce(all_recharge, 0) as amount from game_role_entity where id=941500102',
+            'recharge': 'select coalesce(all_recharge, 0) as amount from game_player_entity where id=941500102',
             'fulfillments': 'select application_id,order_id,status,operator_id,type,pay_channel,failure_reason,attempt_count from game_player_order_fulfillment_entity order by id',
             'orders': 'select id,application_id,status from game_player_order_entity order by id',
             'files': 'select id,application_id,file_scope,source_module,file_path,file_name,suffix,url from file_entity order by id',
@@ -88,7 +88,7 @@ def command():
                     order_id=941500401 + index, player_id='941500102', account_id=str(941500201 + index),
                     type=1, status=1, pay_channel='ledger', items_json='[]', idempotency_key='delivery-ledger-' + label))
                 insert(db, 'game_advertisement_reward_entity', dict(**common, package_id=941500801 + index,
-                    provider='TopOn', transaction_id='transaction-' + label, role_id='941500102',
+                    provider='TopOn', transaction_id='transaction-' + label, player_id='941500102',
                     user_id=9007199254740992 + index, idempotency_key='reward-ledger-' + label))
         return
     if action == 'seed-reconciliation':
@@ -324,7 +324,7 @@ def run():
                 application = int(config['applications'][label])
                 area, player = 941500001 + index, 941500101 + index
                 insert(db, 'game_area_entity', {'id': area, 'application_id': application, 'name': 'Business area ' + label, 'is_enabled': 1, 'is_deleted': 0, 'http_manage_url': f'http://127.0.0.1:{receiver.server_port}/{label}', 'fulfillment_api_prefix': 'game/api'})
-                insert(db, 'game_role_entity', {'id': player, 'area_id': area, 'user_id': 941500201 + index, 'name': 'Business player ' + label, 'is_deleted': 0, 'is_sandbox': 1})
+                insert(db, 'game_player_entity', {'id': player, 'area_id': area, 'user_id': 941500201 + index, 'name': 'Business player ' + label, 'is_deleted': 0, 'is_sandbox': 1})
                 insert(db, 'game_mail_entity', {'id': 941500301 + index, 'application_id': application, 'area_id': area, 'title': 'Business mail ' + label, 'body': 'Isolated acceptance', 'status': 0, 'player_id_list_json': json.dumps([str(player)]), 'is_all_post': 0, 'expiration_time': int(time.time()) + 86400, 'is_deleted': 0, 'attachments_json': '[]'})
                 if os.environ.get('E2E_BUSINESS_CLIENT_API') == '1':
                     continue

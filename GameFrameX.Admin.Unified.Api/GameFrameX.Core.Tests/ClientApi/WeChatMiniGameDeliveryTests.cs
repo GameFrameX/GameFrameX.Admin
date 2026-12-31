@@ -334,7 +334,7 @@ public sealed class WeChatMiniGameDeliveryTests
         var handler = gameServer ?? new ClientApiRecordingHttpHandler();
         var intents = new GamePlayerOrderFulfillmentIntentService(db.MainDb, TimeProvider.System);
         var dispatcher = new GamePlayerOrderFulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler), FulfillmentTestOptions.Signed), new FulfillmentOptions(), TimeProvider.System, intents);
-        return new GamePlayerOrderController(db.Repository<GamePlayerOrderEntity>(), db.Repository<GameRoleEntity>(), new HttpClient(handler, false), dispatcher,
+        return new GamePlayerOrderController(db.Repository<GamePlayerOrderEntity>(), db.Repository<GamePlayerEntity>(), new HttpClient(handler, false), dispatcher,
             new GamePlayerOrderRefundService(db.MainDb, intents, dispatcher, TimeProvider.System), null!, null!, null!, Array.Empty<GameFrameX.Payment.Abstract.IPurchasePaymentPayloadProvider>(),
             Microsoft.Extensions.Options.Options.Create(new GamePlayerOrderOptions()), TimeProvider.System, new ClientApiTestHttpClientFactory(handler),
             new StubOptionsProvider(options ?? Options(applicationId: db.TestApplication.Id)),

@@ -1,6 +1,6 @@
 using GameFrameX.Application.PlayerCenter.GameUser;
-using GameFrameX.Application.PlayerCenter.GameRole;
-using GameFrameX.Application.PlayerCenter.GameRole.Dto;
+using GameFrameX.Application.PlayerCenter.GamePlayer;
+using GameFrameX.Application.PlayerCenter.GamePlayer.Dto;
 using GameFrameX.Core.Exceptions;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Core.Tests.Application;
@@ -31,32 +31,32 @@ public sealed class MainDatabasePlayerServiceTests
     }
 
     [Fact]
-    public async Task RolePage_FiltersAreaAndUpdatePreservesConcurrencyCheck()
+    public async Task PlayerPage_FiltersAreaAndUpdatePreservesConcurrencyCheck()
     {
-        using (var database = new LegacyAdminTestDatabase("gameRole/page", "gameRole/update"))
+        using (var database = new LegacyAdminTestDatabase("gamePlayer/page", "gamePlayer/update"))
         { using (var client = new HttpClient())
         {
             database.SeedAreaClassify(300);
             database.SeedArea(10, 300);
             database.SeedArea(11, 300);
             database.SeedUser(100);
-            var role = database.SeedRole(201, 100, 10, name: "one");
-            database.SeedRole(202, 100, 11, name: "two");
-            var service = new GameRoleService(new SqlSugarRepository<GameRoleEntity>
+            var player = database.SeedPlayer(201, 100, 10, name: "one");
+            database.SeedPlayer(202, 100, 11, name: "two");
+            var service = new GamePlayerService(new SqlSugarRepository<GamePlayerEntity>
             {
                 Context = database.MainDb,
             }, client);
-            var row = Assert.Single((await database.CallAsync("gameRole/page", () => service.PageAsync(new() { AreaId = 10 }))).Items);
-            Assert.Equal(role.Id.ToString(), row.RoleId);
-            var update = new UpdateGameRoleEntityRequest
+            var row = Assert.Single((await database.CallAsync("gamePlayer/page", () => service.PageAsync(new() { AreaId = 10 }))).Items);
+            Assert.Equal(player.Id.ToString(), row.PlayerId);
+            var update = new GamePlayerUpdateRequest
             {
-                RoleId = row.RoleId, Name = "changed", UserId = 100, AreaId = 10, RowVersion = row.RowVersion,
+                PlayerId = row.PlayerId, Name = "changed", UserId = 100, AreaId = 10, RowVersion = row.RowVersion,
             };
-            await database.AssertDeniedAsync("gameRole/update", () => service.UpdateAsync(update));
-            await database.CallAsync("gameRole/update", () => service.UpdateAsync(update));
-            Assert.Equal("changed", (await database.MainDb.Queryable<GameRoleEntity>().InSingleAsync(role.Id)).Name);
-            await Assert.ThrowsAnyAsync<Exception>(() => database.CallAsync("gameRole/update", () => service.UpdateAsync(update)));
-            await Assert.ThrowsAsync<BusinessException>(() => database.CallAsync("gameRole/update", () => service.UpdateAsync(new() { RoleId = "999" })));
+            await database.AssertDeniedAsync("gamePlayer/update", () => service.UpdateAsync(update));
+            await database.CallAsync("gamePlayer/update", () => service.UpdateAsync(update));
+            Assert.Equal("changed", (await database.MainDb.Queryable<GamePlayerEntity>().InSingleAsync(player.Id)).Name);
+            await Assert.ThrowsAnyAsync<Exception>(() => database.CallAsync("gamePlayer/update", () => service.UpdateAsync(update)));
+            await Assert.ThrowsAsync<BusinessException>(() => database.CallAsync("gamePlayer/update", () => service.UpdateAsync(new() { PlayerId = "999" })));
         } }
     }
 }

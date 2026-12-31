@@ -64,7 +64,7 @@ internal sealed class WireBodies
         ApplicationId = _target.ApplicationId,
         AreaId = _target.AreaId,
         AccountId = AccountId,
-        RoleId = PlayerId,
+        PlayerId = PlayerId,
         IsRecharge = true,
         ProductId = productId,
         OrderId = orderId,

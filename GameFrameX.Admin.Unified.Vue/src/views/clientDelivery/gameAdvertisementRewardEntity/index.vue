@@ -90,7 +90,7 @@ const statusDesc = (v: number) => {
 const searchFields = computed(() => [
   { key: 'provider', label: t('message.gameBusiness.advertisementReward.provider'), type: 'select', options: providerOptions.value, optionLabel: 'label', optionValue: 'value', placeholder: t('message.gameBusiness.advertisementReward.pleaseSelectProvider') },
   { key: 'status', label: t('message.gameBusiness.advertisementReward.status'), type: 'select', options: statusOptions.value, optionLabel: 'label', optionValue: 'value', placeholder: t('message.gameBusiness.advertisementReward.pleaseSelectStatus') },
-  { key: 'roleId', label: t('message.gameBusiness.advertisementReward.roleId'), type: 'input', placeholder: t('message.gameBusiness.advertisementReward.pleaseEnterRoleId') },
+  { key: 'playerId', label: t('message.gameBusiness.advertisementReward.playerId'), type: 'input', placeholder: t('message.gameBusiness.advertisementReward.pleaseEnterPlayerId') },
   { key: 'transactionId', label: t('message.gameBusiness.advertisementReward.transactionId'), type: 'input', placeholder: t('message.gameBusiness.advertisementReward.pleaseEnterTransactionId'), advanced: true },
   { key: 'advertisementUnit', label: t('message.gameBusiness.advertisementReward.advertisementUnit'), type: 'input', placeholder: t('message.gameBusiness.advertisementReward.pleaseEnterAdvertisementUnit'), advanced: true },
   { key: 'areaId', label: t('message.gameBusiness.advertisementReward.areaId'), type: 'select', options: areaOptions.value, optionLabel: 'label', optionValue: 'id', placeholder: t('message.gameBusiness.advertisementReward.pleaseSelectArea'), advanced: true },
@@ -120,7 +120,7 @@ const columns = computed<CrudColumnConfig[]>(() => [
   {field: 'status', header: t('message.gameBusiness.advertisementReward.status'), width: '110px', bodyKey: 'status'},
   {field: 'rewardItem', header: t('message.gameBusiness.advertisementReward.rewardItem'), width: '120px', bodyKey: 'rewardItem'},
   {field: 'rewardAmount', header: t('message.gameBusiness.advertisementReward.rewardAmount'), width: '100px', bodyKey: 'rewardAmount'},
-  {field: 'roleId', header: t('message.gameBusiness.advertisementReward.roleId'), width: '120px'},
+  {field: 'playerId', header: t('message.gameBusiness.advertisementReward.playerId'), width: '120px'},
   {field: 'userId', header: t('message.gameBusiness.advertisementReward.userId'), width: '110px'},
   {field: 'areaId', header: t('message.gameBusiness.advertisementReward.areaId'), width: '120px', bodyKey: 'areaId'},
   {field: 'isSandBox', exportable: false, header: t('message.gameBusiness.advertisementReward.isSandBox'), width: '90px', align: 'center', bodyKey: 'isSandBox'},

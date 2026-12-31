@@ -30,7 +30,7 @@ export enum AntiCheatTargetTypeEnum {
   /** 账号 */
   Account = 1,
   /** 角色 */
-  Role = 2,
+  Player = 2,
   /** 设备 */
   Device = 3,
   /** IP */

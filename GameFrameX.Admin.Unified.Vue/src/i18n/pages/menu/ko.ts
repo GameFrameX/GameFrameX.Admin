@@ -171,7 +171,7 @@ export default {
         player: '플레이어',
         rewardTemplate: '보상 템플릿',
         announcement: '공지',
-        gameRoleEntity: '게임 캐릭터',
+        gamePlayerEntity: '게임 캐릭터',
         gameAnnouncementEntity: '게임 공지',
         gameBannerAnnouncementEntity: '게임 내 배너 공지',
         gameUserEntity: '게임 사용자',

@@ -372,13 +372,13 @@ internal sealed class ClientApiTestDb : IDisposable
         return entity;
     }
 
-    public GameRoleEntity SeedRole(long roleId, long userId, long areaId, string name = "Role", bool isSandbox = false)
+    public GamePlayerEntity SeedPlayer(long playerId, long userId, long areaId, string name = "Player", bool isSandbox = false)
     {
-        InitBusinessTables(typeof(GameRoleEntity));
+        InitBusinessTables(typeof(GamePlayerEntity));
         AreaApplication(areaId);
-        var entity = WithSelect(new GameRoleEntity
+        var entity = WithSelect(new GamePlayerEntity
         {
-            Id = roleId,
+            Id = playerId,
             UserId = userId,
             AreaId = areaId,
             Name = name,
@@ -440,13 +440,13 @@ internal sealed class ClientApiTestDb : IDisposable
         return entity;
     }
 
-    public GamePlayerOrderEntity SeedOrder(long orderId, long roleId, long areaId, string payChannel = "google", GamePlayerOrderStatusEnum status = GamePlayerOrderStatusEnum.Unpaid, decimal amount = 100m, string productId = "1", string? providerTransactionId = null, string? orderProviderId = null, bool isSandbox = false, long packageId = 6001)
+    public GamePlayerOrderEntity SeedOrder(long orderId, long playerId, long areaId, string payChannel = "google", GamePlayerOrderStatusEnum status = GamePlayerOrderStatusEnum.Unpaid, decimal amount = 100m, string productId = "1", string? providerTransactionId = null, string? orderProviderId = null, bool isSandbox = false, long packageId = 6001)
     {
         InitBusinessTables(typeof(GamePlayerOrderEntity));
         // 奖励快照与建单方摘要同源计算，投递器只放行摘要一致的快照。
         var content = JsonHelper.Serialize(new GamePlayerOrderRewardSnapshot
         {
-            RoleId = roleId,
+            PlayerId = playerId,
             ProductId = productId,
             Amount = (uint)amount,
             IsNeedPay = true,
@@ -462,7 +462,7 @@ internal sealed class ClientApiTestDb : IDisposable
             SourcePackageId = packageId,
             EffectivePackageId = packageId,
             Status = status,
-            PlayerId = roleId.ToString(),
+            PlayerId = playerId.ToString(),
             Amount = (uint)amount,
             Content = content,
             GrantDigest = FulfillmentItems.CanonicalDigest(content),
@@ -475,8 +475,8 @@ internal sealed class ClientApiTestDb : IDisposable
             Platform = "ios",
             IsSandbox = isSandbox,
             AdventureSuffix = string.Empty,
-            AccountId = $"account-{roleId}",
-            RoleRegisterTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+            AccountId = $"account-{playerId}",
+            PlayerRegisterTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
             AppleTransactionId = string.Empty,
             AppleOriginalTransactionId = string.Empty,
             AppleReceiptEnvironment = string.Empty,
@@ -509,7 +509,7 @@ internal sealed class ClientApiTestDb : IDisposable
         return entity;
     }
 
-    public GameRedeemCodeChannelEntity SeedChannel(long channelId, string name, int roleUsageLimit = 0, long? applicationId = null)
+    public GameRedeemCodeChannelEntity SeedChannel(long channelId, string name, int playerUsageLimit = 0, long? applicationId = null)
     {
         InitBusinessTables(typeof(GameRedeemCodeChannelEntity));
         var entity = WithSelect(new GameRedeemCodeChannelEntity
@@ -517,7 +517,7 @@ internal sealed class ClientApiTestDb : IDisposable
             Id = channelId,
             ApplicationId = RequireApplication(applicationId ?? TestApplication.Id),
             Name = name,
-            RoleUsageLimit = roleUsageLimit,
+            PlayerUsageLimit = playerUsageLimit,
         });
         MainDb.Insertable(entity).ExecuteCommand();
         return entity;

@@ -8,7 +8,7 @@ namespace GameFrameX.Entity.Business.Game;
 /// </summary>
 [SugarTable(null, "游戏角色广告")]
 [IncrementTable]
-public class GameRoleAdvertisementEntity : EntityBase
+public class GamePlayerAdvertisementEntity : EntityBase
 {
 
     /// <summary>
@@ -46,5 +46,5 @@ public class GameRoleAdvertisementEntity : EntityBase
     /// 角色ID
     /// </summary>
     [SugarColumn(ColumnDescription = "角色ID")]
-    public string RoleId { get; set; } = null!;
+    public string PlayerId { get; set; } = null!;
 }

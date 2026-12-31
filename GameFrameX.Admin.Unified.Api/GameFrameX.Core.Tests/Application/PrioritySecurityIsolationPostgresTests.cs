@@ -325,7 +325,7 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                 {
                     var areaA = await InsertAsync(new GameAreaEntity { ApplicationId = a, Name = $"exp-area-a-{marker}", HttpManageUrl = gameServerStub.Url, IsEnabled = true });
                     var areaB = await InsertAsync(new GameAreaEntity { ApplicationId = b, Name = $"exp-area-b-{marker}", HttpManageUrl = gameServerStub.Url, IsEnabled = true });
-                    var roleB = await InsertAsync(new GameRoleEntity { AreaId = areaB.Id, UserId = 9001, Name = $"player-b-{marker}", IsSandbox = true, AllRecharge = 0 });
+                    var playerB = await InsertAsync(new GamePlayerEntity { AreaId = areaB.Id, UserId = 9001, Name = $"player-b-{marker}", IsSandbox = true, AllRecharge = 0 });
                     // 快照与建单方摘要同源计算：投递器只放行摘要一致的订单内容。
                     const string snapshot = "{\"RewardsItem\":[{\"Id\":1,\"Count\":1}]}";
                     var snapshotDigest = FulfillmentItems.CanonicalDigest(snapshot);
@@ -337,7 +337,7 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                     var orderB = await InsertAsync(new GamePlayerOrderEntity
                     {
                         ApplicationId = b, AreaId = areaB.Id, OrderId = $"EXPORT-VISIBLE-B-{marker}", Amount = 600,
-                        Status = GamePlayerOrderStatusEnum.NotShipped, PlayerId = roleB.Id.ToString(), AccountId = "9001", IsSandbox = true,
+                        Status = GamePlayerOrderStatusEnum.NotShipped, PlayerId = playerB.Id.ToString(), AccountId = "9001", IsSandbox = true,
                         Content = snapshot, GrantDigest = snapshotDigest, ProductId = "941500501",
                     });
 
@@ -485,7 +485,7 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                                 Assert.Equal(operatorUser, ledger.OperatorId);
                                 Assert.False(string.IsNullOrEmpty(ledger.ReceiptId));
                                 Assert.Equal(GamePlayerOrderStatusEnum.NotShipped, (await db.Queryable<GamePlayerOrderEntity>().InSingleAsync(orderB.Id)).Status);
-                                Assert.Equal(0, (await db.Queryable<GameRoleEntity>().InSingleAsync(roleB.Id)).AllRecharge);
+                                Assert.Equal(0, (await db.Queryable<GamePlayerEntity>().InSingleAsync(playerB.Id)).AllRecharge);
 
                                 // 5) 撤销应用 B 成员授权：同一旧会话重取新旧文件与发货均 404。
                                 await _fixture.Database.RevokeMembershipAsync(b, operatorUser);

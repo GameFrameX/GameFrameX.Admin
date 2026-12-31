@@ -12,6 +12,7 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 using GameFrameX.Application.PlayerCenter.GameUser;
+using GameFrameX.Client.Api.GamePlayer.Services;
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Client.Api.Services.GameLoginTicket;
 using GameFrameX.Core.Middleware;
@@ -150,7 +151,7 @@ public sealed class GameSessionLoginTests
         using (var signing = RSA.Create(2048))
         {
             database.InitBusinessTables(typeof(GameUserEntity), typeof(GameLoginIdentityEntity), typeof(SessionKeyEntity), typeof(GameAppPlayerProfileEntity),
-                typeof(GamePenaltyEntity), typeof(GameWeChatMiniGameBindingEntity), typeof(GameRoleEntity));
+                typeof(GamePenaltyEntity), typeof(GameWeChatMiniGameBindingEntity), typeof(GamePlayerEntity));
             var fixture = Environment.GetEnvironmentVariable("GAME_SESSION_TEST_OUTPUT");
             var application = database.SeedApplication(12001, "game").Id;
             database.SeedAreaClassify(801, application);
@@ -205,9 +206,9 @@ public sealed class GameSessionLoginTests
                     AppKey = "fixture", ZoneId = "1", OfferId = "100", Platform = "android" }));
             builder.Configuration["GameSessionLogin:701:AreaId"] = "901";
             var transport = new RegistrationTransport();
-            builder.Services.AddHttpClient(nameof(GamePlayerService)).ConfigurePrimaryHttpMessageHandler(() => transport);
+            builder.Services.AddHttpClient(nameof(GamePlayerSessionService)).ConfigurePrimaryHttpMessageHandler(() => transport);
             builder.Services.AddMainDatabase(database.MainDb);
-            builder.Services.AddScoped<GamePlayerService>();
+            builder.Services.AddScoped<GamePlayerSessionService>();
             var additional = new FixtureLoginProvider();
             builder.Services.AddGameLoginProviders();
             builder.Services.AddSingleton<IGameLoginProvider>(additional);
@@ -424,36 +425,36 @@ public sealed class GameSessionLoginTests
                             }
                         }
                     }
-                    Assert.Equal(0, database.MainDb.Queryable<GameRoleEntity>().Count());
+                    Assert.Equal(0, database.MainDb.Queryable<GamePlayerEntity>().Count());
                     Assert.Empty((await Player(fresh, "List")).GetProperty("PlayerIds").EnumerateArray());
                     await Player(fresh, "Register", expected: HttpStatusCode.ServiceUnavailable);
                     Assert.Single(transport.Observed);
-                    Assert.Equal(0, database.MainDb.Queryable<GameRoleEntity>().Count());
+                    Assert.Equal(0, database.MainDb.Queryable<GamePlayerEntity>().Count());
                     // 游戏服已完成，模拟主库登记时约束失败。重试仍须复用第一个 PlayerId。
-                    var table = database.MainDb.EntityMaintenance.GetTableName<GameRoleEntity>();
+                    var table = database.MainDb.EntityMaintenance.GetTableName<GamePlayerEntity>();
                     database.MainDb.Ado.ExecuteCommand($@"
-                        CREATE FUNCTION reject_role() RETURNS trigger LANGUAGE plpgsql AS $$
+                        CREATE FUNCTION reject_player() RETURNS trigger LANGUAGE plpgsql AS $$
                         BEGIN
                             RAISE unique_violation USING MESSAGE = 'fixture';
                         END;
                         $$;
-                        CREATE TRIGGER reject_role BEFORE INSERT ON {table}
-                            FOR EACH ROW EXECUTE FUNCTION reject_role();");
+                        CREATE TRIGGER reject_player BEFORE INSERT ON {table}
+                            FOR EACH ROW EXECUTE FUNCTION reject_player();");
                     try
                     {
                         await Player(fresh, "Register", expected: HttpStatusCode.Conflict);
-                        Assert.Equal(0, database.MainDb.Queryable<GameRoleEntity>().Count());
+                        Assert.Equal(0, database.MainDb.Queryable<GamePlayerEntity>().Count());
                     }
                     finally
                     {
-                        database.MainDb.Ado.ExecuteCommand($"DROP TRIGGER reject_role ON {table}; DROP FUNCTION reject_role();");
+                        database.MainDb.Ado.ExecuteCommand($"DROP TRIGGER reject_player ON {table}; DROP FUNCTION reject_player();");
                     }
                     var results = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Player(fresh, "Register")));
                     var playerId = results[0].GetProperty("PlayerId").GetString()!;
                     Assert.NotEqual(fresh.AccountId, playerId);
                     Assert.All(results, result => Assert.Equal(playerId, result.GetProperty("PlayerId").GetString()));
                     Assert.All(transport.Observed, value => Assert.Equal(playerId, value));
-                    Assert.Equal(1, database.MainDb.Queryable<GameRoleEntity>().Count());
+                    Assert.Equal(1, database.MainDb.Queryable<GamePlayerEntity>().Count());
                     var calls = transport.Observed.Count;
                     await Player(fresh, "Register");
                     Assert.Equal(calls, transport.Observed.Count);
@@ -467,7 +468,7 @@ public sealed class GameSessionLoginTests
                     var repeatTicket = (await Player(repeat, "Login", original)).GetProperty("Token").GetString();
                     var resumeTicket = (await Player(resume, "Login", original)).GetProperty("Token").GetString();
                     async Task<JsonElement> Order(string operation, GameAccountLoginResponse? account,
-                        string? orderId = null, HttpStatusCode expected = HttpStatusCode.OK, string role = "501",
+                        string? orderId = null, HttpStatusCode expected = HttpStatusCode.OK, string player = "501",
                         long app = 12001, string? ownerId = null, long price = 600, string area = "901", long package = 701, string environment = "release")
                     {
                         using (var request = new HttpRequestMessage(HttpMethod.Post, "/api/GamePlayerOrder/" + operation + "WithSession"))
@@ -476,11 +477,11 @@ public sealed class GameSessionLoginTests
                             request.Content = JsonContent.Create(new
                             {
                                 PackageId = package, Channel = account == device ? "device" : "wechatminigame",
-                                PlayerId = role, AreaId = area, OrderId = orderId,
+                                PlayerId = player, AreaId = area, OrderId = orderId,
                                 ExpectedEnvironment = operation == "Create" ? environment : null,
                                 Order = operation != "Create" ? null : new
                                 {
-                                    AppId = app, PackageId = package, AccountId = ownerId ?? old.AccountId, PlayerId = role,
+                                    AppId = app, PackageId = package, AccountId = ownerId ?? old.AccountId, PlayerId = player,
                                     AreaId = area, ProductId = "100001", Price = price, Channel = "wechatminigame"
                                 }
                             }, options: new JsonSerializerOptions());
@@ -495,7 +496,7 @@ public sealed class GameSessionLoginTests
                         }
                     }
                     await Order("Create", null, expected: HttpStatusCode.Unauthorized);
-                    await Order("Create", device, expected: HttpStatusCode.Forbidden, role: "502");
+                    await Order("Create", device, expected: HttpStatusCode.Forbidden, player: "502");
                     await Order("Create", fresh, expected: HttpStatusCode.Forbidden);
                     await Order("Create", old, expected: HttpStatusCode.Forbidden, app: 12002);
                     await Order("Create", old, expected: HttpStatusCode.Forbidden, area: "902");
@@ -519,14 +520,14 @@ public sealed class GameSessionLoginTests
                     Assert.Equal(number, queried.GetProperty("OrderId").GetString());
                     Assert.Equal(JsonValueKind.Null, queried.GetProperty("PayPayload").ValueKind);
                     await Order("QueryOrder", fresh, number, HttpStatusCode.NotFound, playerId);
-                    Assert.Empty((await Order("ListPendingOrders", fresh, role: playerId)).GetProperty("data").GetProperty("Items").EnumerateArray());
+                    Assert.Empty((await Order("ListPendingOrders", fresh, player: playerId)).GetProperty("data").GetProperty("Items").EnumerateArray());
                     Assert.Single((await Order("ListPendingOrders", repeat)).GetProperty("data").GetProperty("Items").EnumerateArray());
-                    database.SeedRole(750, existing.Id, 901);
+                    database.SeedPlayer(750, existing.Id, 901);
                     calls = transport.Observed.Count;
                     Assert.Equal(new[] { "501", "750" }, (await Player(old, "List")).GetProperty("PlayerIds").Deserialize<string[]>());
                     Assert.Equal("501", (await Player(old, "Register")).GetProperty("PlayerId").GetString());
                     Assert.Equal(calls, transport.Observed.Count);
-                    await database.MainDb.Updateable<GameRoleEntity>().SetColumns(row => row.IsEnabled == false)
+                    await database.MainDb.Updateable<GamePlayerEntity>().SetColumns(row => row.IsEnabled == false)
                         .Where(row => row.UserId == existing.Id).ExecuteCommandAsync();
                     await Player(old, "List", expected: HttpStatusCode.Conflict);
                     await Player(old, "Register", expected: HttpStatusCode.Conflict);

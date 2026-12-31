@@ -20,7 +20,7 @@ public class GameWebShopOrderEntity : EntityBasicSelect
     /// 角色id
     /// </summary>
     [SugarColumn(ColumnDescription = "角色id", DefaultValue = "0")]
-    public long RoleId { get; set; }
+    public long PlayerId { get; set; }
 
     /// <summary>
     /// 区服id

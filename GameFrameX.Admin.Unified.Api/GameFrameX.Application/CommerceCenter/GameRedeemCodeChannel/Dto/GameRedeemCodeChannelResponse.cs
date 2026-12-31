@@ -24,7 +24,7 @@ public class GameRedeemCodeChannelResponse : IBasePageResponse<Entity.Business.G
     /// <summary>
     /// 每角色可用次数（兑换码分组角色限制）。0 = 不限制，1 = 每角色一次，N = 每角色最多 N 次。
     /// </summary>
-    public int RoleUsageLimit { get; set; }
+    public int PlayerUsageLimit { get; set; }
 
     /// <summary>
     /// 是否启用

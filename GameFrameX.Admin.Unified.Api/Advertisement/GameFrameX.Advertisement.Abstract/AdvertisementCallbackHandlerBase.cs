@@ -7,15 +7,15 @@ using Microsoft.AspNetCore.Http;
 namespace GameFrameX.Advertisement.Abstract;
 
 /// <summary>
-/// 广告回调处理器基类：提供 Option 反序列化、query 取值、按 roleId 解析角色等共用工具。
+/// 广告回调处理器基类：提供 Option 反序列化、query 取值、按 playerId 解析角色等共用工具。
 /// </summary>
 public abstract class AdvertisementCallbackHandlerBase
 {
-    protected readonly SqlSugarRepository<GameRoleEntity> RoleRepository;
+    protected readonly SqlSugarRepository<GamePlayerEntity> PlayerRepository;
 
-    protected AdvertisementCallbackHandlerBase(SqlSugarRepository<GameRoleEntity> roleRepository)
+    protected AdvertisementCallbackHandlerBase(SqlSugarRepository<GamePlayerEntity> playerRepository)
     {
-        RoleRepository = roleRepository;
+        PlayerRepository = playerRepository;
     }
 
     /// <summary>
@@ -60,22 +60,22 @@ public abstract class AdvertisementCallbackHandlerBase
     }
 
     /// <summary>
-    /// 按 roleId 查角色（TopOn user_id / UnityAds sid 共用）。
+    /// 按 playerId 查角色（TopOn user_id / UnityAds sid 共用）。
     /// </summary>
-    protected async Task<RoleResolution?> ResolveRoleByIdAsync(IQueryCollection query, string roleIdParam)
+    protected async Task<PlayerResolution?> ResolvePlayerByIdAsync(IQueryCollection query, string playerIdParam)
     {
-        var roleIdRaw = QueryValue(query, roleIdParam);
-        if (!long.TryParse(roleIdRaw, out var roleId))
+        var playerIdRaw = QueryValue(query, playerIdParam);
+        if (!long.TryParse(playerIdRaw, out var playerId))
         {
             return null;
         }
 
-        var role = await RoleRepository.GetByIdAsync(roleId);
-        if (role == null)
+        var player = await PlayerRepository.GetByIdAsync(playerId);
+        if (player == null)
         {
             return null;
         }
 
-        return new RoleResolution { Role = role, UserId = role.UserId, };
+        return new PlayerResolution { Player = player, UserId = player.UserId, };
     }
 }

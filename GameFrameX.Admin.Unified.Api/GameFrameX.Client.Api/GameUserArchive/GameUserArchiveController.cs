@@ -1,5 +1,5 @@
 using GameFrameX.Foundation.Json;
-using GameFrameX.Client.Api.GameRole.Services;
+using GameFrameX.Client.Api.GamePlayer.Services;
 using System.Text.Json;
 using GameFrameX.Client.Api.GameUserArchive.Dto;
 using GameFrameX.Core.Service;

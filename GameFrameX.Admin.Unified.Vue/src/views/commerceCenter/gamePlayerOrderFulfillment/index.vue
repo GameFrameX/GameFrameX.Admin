@@ -123,7 +123,7 @@ const parseItems = (itemsJson: unknown) => parseRewardItems(itemsJson)
 const searchFields = computed(() => [
   { key: 'type', label: t('message.gameBusiness.orderFulfillment.type'), type: 'select', options: typeOptions.value, optionLabel: 'label', optionValue: 'value', placeholder: t('message.gameBusiness.orderFulfillment.pleaseSelectType') },
   { key: 'status', label: t('message.gameBusiness.orderFulfillment.status'), type: 'select', options: statusOptions.value, optionLabel: 'label', optionValue: 'value', placeholder: t('message.gameBusiness.orderFulfillment.pleaseSelectStatus') },
-  { key: 'playerId', label: t('message.gameBusiness.orderFulfillment.roleId'), type: 'input', placeholder: t('message.gameBusiness.orderFulfillment.pleaseEnterRoleId') },
+  { key: 'playerId', label: t('message.gameBusiness.orderFulfillment.playerId'), type: 'input', placeholder: t('message.gameBusiness.orderFulfillment.pleaseEnterPlayerId') },
   { key: 'orderId', label: t('message.gameBusiness.orderFulfillment.orderId'), type: 'input', placeholder: t('message.gameBusiness.orderFulfillment.pleaseEnterOrderId'), advanced: true },
   { key: 'payChannel', label: t('message.gameBusiness.orderFulfillment.payChannel'), type: 'input', placeholder: t('message.gameBusiness.orderFulfillment.pleaseEnterPayChannel'), advanced: true },
   { key: 'providerTransactionId', label: t('message.gameBusiness.orderFulfillment.providerTransactionId'), type: 'input', placeholder: t('message.gameBusiness.orderFulfillment.pleaseEnterProviderTransactionId'), advanced: true },
@@ -192,7 +192,7 @@ const columns = computed<CrudColumnConfig[]>(() => [
   {field: 'providerTransactionId', header: t('message.gameBusiness.orderFulfillment.providerTransactionId'), width: '160px', bodyKey: 'providerTransactionId'},
   {field: 'productId', numeric: true, header: t('message.gameBusiness.orderFulfillment.productId'), width: '120px'},
   {field: 'amount', numeric: true, header: t('message.gameBusiness.orderFulfillment.amountCents'), width: '100px', bodyKey: 'amount'},
-  {field: 'playerId', numeric: true, header: t('message.gameBusiness.orderFulfillment.roleId'), width: '120px'},
+  {field: 'playerId', numeric: true, header: t('message.gameBusiness.orderFulfillment.playerId'), width: '120px'},
   {field: 'areaId', header: t('message.gameBusiness.orderFulfillment.areaId'), width: '100px', bodyKey: 'areaId'},
   {field: 'accountId', numeric: true, header: t('message.gameBusiness.orderFulfillment.accountId'), width: '130px', bodyKey: 'accountId'},
   {field: 'itemsJson', exportable: false, header: t('message.gameBusiness.orderFulfillment.itemsJson'), width: '200px', bodyKey: 'itemsJson'},

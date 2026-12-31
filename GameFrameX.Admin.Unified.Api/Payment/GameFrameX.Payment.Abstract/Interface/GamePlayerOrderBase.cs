@@ -27,7 +27,7 @@ public sealed class GamePlayerOrderBase : IGamePlayerOrderBase
     /// 角色ID。必须设置，表示下单用户的角色标识。
     /// </summary>
     /// <remarks>
-    /// Gets or sets the player ID. It must be set and identifies the role that placed the order; defaults to an empty string.
+    /// Gets or sets the player ID. It must be set and identifies the player that placed the order; defaults to an empty string.
     /// </remarks>
     /// <value>角色 ID / Player ID</value>
     public string PlayerId { get; set; } = string.Empty;

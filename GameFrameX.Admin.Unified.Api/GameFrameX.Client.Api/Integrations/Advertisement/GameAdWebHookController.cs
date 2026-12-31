@@ -17,23 +17,23 @@ namespace GameFrameX.Client.Api.Integrations.Advertisement;
 /// <para>无法解析包或包未配置验签材料时安全拒绝，禁止全表扫描或回落到进程级 key。</para>
 /// <para>TopOn / AdMob / UnityAds 的验签 + 幂等账本 + 发奖链路由 <see cref="GameAdvertisementRewardService"/> 统一处理；Pangle 验签由 <see cref="PangleAdvertisementCallbackHandler"/> 处理（仅验签，不进发奖链路）。</para>
 /// </summary>
-public class GameAdWebHookController : BaseController<GameRoleAdvertisementEntity>
+public class GameAdWebHookController : BaseController<GamePlayerAdvertisementEntity>
 {
     private readonly IClientApiOptionsProvider _optionsProvider;
-    private readonly SqlSugarRepository<GameRoleEntity> _roleRepository;
+    private readonly SqlSugarRepository<GamePlayerEntity> _playerRepository;
     private readonly GameAdvertisementRewardService _advertisementRewardService;
     private readonly IAdvertisementCallbackFactory _advertisementCallbackFactory;
 
     /// <summary>
     /// </summary>
-    public GameAdWebHookController(SqlSugarRepository<GameRoleAdvertisementEntity> service,
-        SqlSugarRepository<GameRoleEntity> roleRepository,
+    public GameAdWebHookController(SqlSugarRepository<GamePlayerAdvertisementEntity> service,
+        SqlSugarRepository<GamePlayerEntity> playerRepository,
         IClientApiOptionsProvider optionsProvider,
         GameAdvertisementRewardService advertisementRewardService,
         IAdvertisementCallbackFactory advertisementCallbackFactory) : base(service)
     {
         _optionsProvider = optionsProvider;
-        _roleRepository = roleRepository;
+        _playerRepository = playerRepository;
         _advertisementRewardService = advertisementRewardService;
         _advertisementCallbackFactory = advertisementCallbackFactory;
     }
@@ -88,7 +88,7 @@ public class GameAdWebHookController : BaseController<GameRoleAdvertisementEntit
     /// <summary>
     /// Google AdMob奖励视频广告回调通知。
     /// <para>验签 + 幂等账本 + 发奖由 <see cref="GameAdvertisementRewardService.ReceiveAdMobAsync"/> 处理。</para>
-    /// <para>发放成功后保留对 <see cref="GameRoleAdvertisementEntity"/> 的写入（应用作用域事实，范围外不动）。</para>
+    /// <para>发放成功后保留对 <see cref="GamePlayerAdvertisementEntity"/> 的写入（应用作用域事实，范围外不动）。</para>
     /// </summary>
     [PublicCallbackEndpoint("admob", "ad")]
     [HttpGet("{packageId:long}")]
@@ -102,7 +102,7 @@ public class GameAdWebHookController : BaseController<GameRoleAdvertisementEntit
         }
 
         // 发放成功后，依据已验签并完成奖励发放的角色补写广告事实。
-        await WriteAdMobRoleAdvertisementFactAsync(input);
+        await WriteAdMobPlayerAdvertisementFactAsync(input);
 
         return Json(result.ToAnonymous());
     }
@@ -121,9 +121,9 @@ public class GameAdWebHookController : BaseController<GameRoleAdvertisementEntit
     }
 
     /// <summary>
-    /// 发放成功后写入 <see cref="GameRoleAdvertisementEntity"/> 角色广告事实（应用作用域，保留不改）。
+    /// 发放成功后写入 <see cref="GamePlayerAdvertisementEntity"/> 角色广告事实（应用作用域，保留不改）。
     /// </summary>
-    private async Task WriteAdMobRoleAdvertisementFactAsync(AdMobCallbackRequest input)
+    private async Task WriteAdMobPlayerAdvertisementFactAsync(AdMobCallbackRequest input)
     {
         try
         {
@@ -135,10 +135,10 @@ public class GameAdWebHookController : BaseController<GameRoleAdvertisementEntit
                 return;
             }
 
-            var gameRoleEntity = await _roleRepository.GetByIdAsync(playerId);
+            var gamePlayerEntity = await _playerRepository.GetByIdAsync(playerId);
             var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
-            if (gameRoleEntity == null || package == null || gameRoleEntity.UserId != userId
-                || !await ApplicationResourceQuery.ContainsAreaAsync(PRepository.AsSugarClient(), package.ApplicationId, gameRoleEntity.AreaId))
+            if (gamePlayerEntity == null || package == null || gamePlayerEntity.UserId != userId
+                || !await ApplicationResourceQuery.ContainsAreaAsync(PRepository.AsSugarClient(), package.ApplicationId, gamePlayerEntity.AreaId))
             {
                 return;
             }
@@ -155,25 +155,25 @@ public class GameAdWebHookController : BaseController<GameRoleAdvertisementEntit
             var packageId = PaymentOptionSettingProvider.GetCurrentPackageId(HttpContext);
             if (!packageId.HasValue)
             {
-                LogHelper.Error($"AdMob GameRoleAdvertisementEntity 写入跳过：回调路由缺少 packageId，TransId={input.TransactionId}");
+                LogHelper.Error($"AdMob GamePlayerAdvertisementEntity 写入跳过：回调路由缺少 packageId，TransId={input.TransactionId}");
                 return;
             }
 
-            var gameRoleAdvertisementEntity = new GameRoleAdvertisementEntity
+            var gamePlayerAdvertisementEntity = new GamePlayerAdvertisementEntity
             {
                 TransId = input.TransactionId,
                 PackageId = packageId.Value,
                 UserId = userId,
-                RoleId = playerId.ToString(),
-                AreaId = gameRoleEntity.AreaId,
+                PlayerId = playerId.ToString(),
+                AreaId = gamePlayerEntity.AreaId,
                 IsSendSuccess = true,
                 CreatedTime = TimerHelper.UnixTimeSeconds(),
             };
-            await PRepository.InsertAsync(gameRoleAdvertisementEntity);
+            await PRepository.InsertAsync(gamePlayerAdvertisementEntity);
         }
         catch (Exception ex)
         {
-            LogHelper.Error($"AdMob GameRoleAdvertisementEntity 写入异常: {ex.Message}", ex);
+            LogHelper.Error($"AdMob GamePlayerAdvertisementEntity 写入异常: {ex.Message}", ex);
         }
     }
 
@@ -195,7 +195,7 @@ public class GameAdWebHookController : BaseController<GameRoleAdvertisementEntit
         /// <summary>
         /// 角色ID
         /// </summary>
-        public long RoleId { get; set; }
+        public long PlayerId { get; set; }
 
         /// <summary>
         /// 是否测试

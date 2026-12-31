@@ -72,7 +72,7 @@ public sealed class GamePlayerOrderCatalogItem
     /// 是否允许同一角色重复购买。
     /// </summary>
     /// <remarks>
-    /// Whether the same role may purchase repeatedly.
+    /// Whether the same player may purchase repeatedly.
     /// </remarks>
     public bool Repeatable { get; init; }
 
@@ -80,7 +80,7 @@ public sealed class GamePlayerOrderCatalogItem
     /// 是否为按角色加期次的一次性权益。
     /// </summary>
     /// <remarks>
-    /// Whether the item is a one-time entitlement per role and season.
+    /// Whether the item is a one-time entitlement per player and season.
     /// </remarks>
     public bool OncePerSeason { get; init; }
 

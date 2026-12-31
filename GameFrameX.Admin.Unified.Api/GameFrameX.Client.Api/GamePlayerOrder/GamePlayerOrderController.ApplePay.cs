@@ -187,8 +187,8 @@ public partial class GamePlayerOrderController
                             return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         }
 
-                        var gameRoleEntity = await _gameRoleService.GetAsync(m => m.Id == long.Parse(gamePlayerOrder.PlayerId));
-                        if (gameRoleEntity == null)
+                        var gamePlayerEntity = await _gamePlayerService.GetAsync(m => m.Id == long.Parse(gamePlayerOrder.PlayerId));
+                        if (gamePlayerEntity == null)
                         {
                             // 用户角色ID不存在
                             // Response.StatusCode = 400;

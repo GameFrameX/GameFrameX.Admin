@@ -4,7 +4,7 @@ namespace GameFrameX.Core.Tests.GameBusiness;
 /// <summary>
 /// 业务分页 SearchKey 重复过滤删除守护。B佬 2026-09-10 拍板：业务分页查询
 /// 只保留明确条件字段，与同列明确字段（Name/Title 等）模糊查询等价的 SearchKey 分支全部删除
-/// （16 个 Service + GameRole/GameUser 分页 DTO 去遮蔽 + TimeJob 补 Name 明确条件，main eec47f0d 落地）。
+/// （16 个 Service + GamePlayer/GameUser 分页 DTO 去遮蔽 + TimeJob 补 Name 明确条件，main eec47f0d 落地）。
 /// <para>与日志侧 <c>LogPageSearchKeyFilterTests</c>（日志页 searchKey 是唯一模糊条件，保留）
 /// 合成完整策略锁定。本守护为源码扫描：防止新增/复制 Service 时同列重复的 SearchKey 过滤回潮。</para>
 /// <para>保留项不受本守护约束：3 个 Service 的 SelectAsync 下拉搜索 searchKey（GameAppAssetPackage /
@@ -29,7 +29,7 @@ public sealed class BusinessPageSearchKeyRemovalGuardTests
         "GamePlayerOrderService",
         "GamePlayerOrderFulfillmentService",
         "GameRedeemCodeChannelService",
-        "GameRoleService",
+        "GamePlayerService",
         "GameTimeJobService",
         "GameUserService",
     };
@@ -69,10 +69,10 @@ public sealed class BusinessPageSearchKeyRemovalGuardTests
     }
 
     [Fact]
-    public void RoleAndUserPageRequests_HaveNoSearchKeyShadowing()
+    public void PlayerAndUserPageRequests_HaveNoSearchKeyShadowing()
     {
         // 回归 BasePageRequest.SearchKey 基类字段后，分页 DTO 本地不得再出现任何 SearchKey 声明（含 new 遮蔽）。
-        var source = ReadSource("PageGameRoleEntityRequest") + "\n" + ReadSource("PageGameUserEntityRequest");
+        var source = ReadSource("GamePlayerPageRequest") + "\n" + ReadSource("PageGameUserEntityRequest");
         Assert.DoesNotContain("SearchKey", source, StringComparison.Ordinal);
     }
 

@@ -13,13 +13,13 @@ public class AddGamePenaltyEntityRequest : BaseAddRequest
     public long? AreaId { get; set; }
 
     /// <summary>
-    /// 处罚对象类型（Account / Role / Device / Ip）。
+    /// 处罚对象类型（Account / Player / Device / Ip）。
     /// </summary>
     [Required(ErrorMessage = "处罚对象类型不能为空")]
     public PenaltyTargetTypeEnum TargetType { get; set; }
 
     /// <summary>
-    /// 对象标识（AccountId / RoleId / 设备标识 / IP）。
+    /// 对象标识（AccountId / PlayerId / 设备标识 / IP）。
     /// </summary>
     [Required(ErrorMessage = "对象标识不能为空")]
     [MaxLength(EntityStringLength.Length256)]

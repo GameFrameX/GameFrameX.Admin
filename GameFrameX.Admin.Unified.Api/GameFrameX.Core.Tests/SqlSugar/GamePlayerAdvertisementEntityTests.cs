@@ -5,18 +5,14 @@ using SqlSugar;
 namespace GameFrameX.Core.Tests.SqlSugar;
 
 /// <summary>角色广告索引必须在无作用域列的真实表上成功创建。</summary>
-public sealed class GameRoleAdvertisementEntityTests : IDisposable
+public sealed class GamePlayerAdvertisementEntityTests : IDisposable
 {
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"role_ad_index_{Guid.NewGuid():N}.db");
+    private readonly PostgresTestDatabase _database = PostgresTestDatabase.CreateRequired();
     private readonly SqlSugarScope _db;
 
-    public GameRoleAdvertisementEntityTests()
+    public GamePlayerAdvertisementEntityTests()
     {
-        var config = new ConnectionConfig
-        {
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
-        };
+        var config = _database.BuildDbConfig("main", false);
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _db = new SqlSugarScope(config);
     }
@@ -24,18 +20,15 @@ public sealed class GameRoleAdvertisementEntityTests : IDisposable
     [Fact]
     public void InitTables_AcceptsBusinessIndexesWithoutLegacyScopeColumns()
     {
-        _db.CodeFirst.InitTables(typeof(GameRoleAdvertisementEntity));
+        _db.CodeFirst.InitTables(typeof(GamePlayerAdvertisementEntity));
 
-        var columns = _db.EntityMaintenance.GetEntityInfo<GameRoleAdvertisementEntity>().Columns;
+        var columns = _db.EntityMaintenance.GetEntityInfo<GamePlayerAdvertisementEntity>().Columns;
         Assert.DoesNotContain(columns, c => c.PropertyName is "AppId"); // c406-keep（负向断言：旧应用作用域字段不得回归）
     }
 
     public void Dispose()
     {
-        _db?.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _db.Dispose();
+        _database.Dispose();
     }
 }

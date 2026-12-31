@@ -29,7 +29,7 @@ namespace GameFrameX.Core.Tests.Application;
 [Collection("MenuSeedCatalog")]
 public sealed class OwnerOpsParentMutationTests
 {
-    private sealed record AreaAndRole(GameAreaEntity Area, GameRoleEntity Role);
+    private sealed record AreaAndPlayer(GameAreaEntity Area, GamePlayerEntity Player);
 
     private sealed record PaidShopOrder(GamePlayerOrderEntity Order, GamePlayerOrderFulfillmentEntity Ledger);
 
@@ -41,7 +41,7 @@ public sealed class OwnerOpsParentMutationTests
         public async Task Prepare()
         {
             await InitializeAsync(); EnsureAvailable();
-            Database.Db.CodeFirst.InitTables(typeof(GameAreaEntity), typeof(GameRoleEntity), typeof(GameAppPlayerProfileEntity),
+            Database.Db.CodeFirst.InitTables(typeof(GameAreaEntity), typeof(GamePlayerEntity), typeof(GameAppPlayerProfileEntity),
                 typeof(GamePenaltyEntity), typeof(GamePenaltyAppealEntity), typeof(GameWebShopEntity), typeof(GameWebShopOrderEntity), typeof(GameAppPackageEntity),
                 typeof(GameGoodsEntity), typeof(GameRedeemCodeEntity), typeof(GameRedeemCodeUseRecordEntity),
                 typeof(GamePlayerOrderEntity), typeof(GamePlayerOrderFulfillmentEntity), typeof(GamePlayerOrderChannelTransactionEntity),
@@ -49,7 +49,7 @@ public sealed class OwnerOpsParentMutationTests
                 typeof(GameAppRemoteConfigEntity));
             var buttons = new List<long>();
             long next = 780000;
-            foreach (var group in new[] { "gameRole:add,update,delete,updateToSandBox,updateToUnSandBox,sync",
+            foreach (var group in new[] { "gamePlayer:add,update,delete,updateToSandBox,updateToUnSandBox,sync",
                          "gamePenaltyAppeal:add,update,delete,review", "gameWebShopOrder:update,delete,redo", "gamePlayerOrderFulfillment:resend",
                          "gameRedeemCodeUseRecord:update,delete", "gameOnlineConfigRollout:publish,rollback" })
             {
@@ -98,7 +98,7 @@ public sealed class OwnerOpsParentMutationTests
     [InlineData("updateToSandBox")]
     [InlineData("updateToUnSandBox")]
     [InlineData("sync")]
-    public async Task AuthorizedRoleRemoteAction_CommitsClaimBeforeHttp_ThenUpdatesOnlyOriginalRole(string action)
+    public async Task AuthorizedPlayerRemoteAction_CommitsClaimBeforeHttp_ThenUpdatesOnlyOriginalPlayer(string action)
     {
         var fixture = new Fixture();
         try
@@ -111,38 +111,38 @@ public sealed class OwnerOpsParentMutationTests
                 var b = await Parents(db, fixture.ApplicationB, remote.Url);
                 using (var client = fixture.CreateClient())
                 {
-                    using (var reader = await fixture.SendAsync(client, "api/gameRole/" + action, AuthorizationPipelineDatabase.Member,
-                        new { roleId = b.Role.Id.ToString() }, applicationId: fixture.ApplicationB))
+                    using (var reader = await fixture.SendAsync(client, "api/gamePlayer/" + action, AuthorizationPipelineDatabase.Member,
+                        new { playerId = b.Player.Id.ToString() }, applicationId: fixture.ApplicationB))
                     {
                         Assert.Equal(HttpStatusCode.Forbidden, reader.StatusCode);
                         Assert.Equal(0, remote.Calls);
                         Assert.Equal(0, await db.Queryable<OperationsParentMutationEntity>().CountAsync());
-                        var pending = fixture.SendAsync(client, "api/gameRole/" + action, AuthorizationPipelineDatabase.Member,
-                            new { roleId = a.Role.Id.ToString(), rowVersion = a.Role.RowVersion }, applicationId: fixture.ApplicationA);
+                        var pending = fixture.SendAsync(client, "api/gamePlayer/" + action, AuthorizationPipelineDatabase.Member,
+                            new { playerId = a.Player.Id.ToString(), rowVersion = a.Player.RowVersion }, applicationId: fixture.ApplicationA);
                         await remote.Entered.Task.WaitAsync(TimeSpan.FromSeconds(20));
                         using (var observer = db.CopyNew())
                         {
                             var claim = await observer.Queryable<OperationsParentMutationEntity>().SingleAsync();
                             Assert.False(claim.Completed); Assert.Equal(fixture.ApplicationA, claim.ApplicationId);
-                            Assert.Equal(a.Role.Id, claim.TargetId); Assert.Contains(a.Area.Id.ToString(), claim.SnapshotJson);
+                            Assert.Equal(a.Player.Id, claim.TargetId); Assert.Contains(a.Area.Id.ToString(), claim.SnapshotJson);
                         }
                         remote.Release.TrySetResult();
                         using (var response = await pending)
                         {
                             await Success(response);
-                            var role = await db.Queryable<GameRoleEntity>().InSingleAsync(a.Role.Id);
-                            if (action == "sync") { Assert.Equal(42, role.Level); }
-                            else { Assert.Equal(action == "updateToSandBox", role.IsSandbox); }
+                            var player = await db.Queryable<GamePlayerEntity>().InSingleAsync(a.Player.Id);
+                            if (action == "sync") { Assert.Equal(42, player.Level); }
+                            else { Assert.Equal(action == "updateToSandBox", player.IsSandbox); }
                             Assert.True((await db.Queryable<OperationsParentMutationEntity>().SingleAsync()).Completed);
-                            Assert.Null((await db.Queryable<GameRoleEntity>().InSingleAsync(b.Role.Id)).IsSandbox);
+                            Assert.Null((await db.Queryable<GamePlayerEntity>().InSingleAsync(b.Player.Id)).IsSandbox);
                             Assert.Equal(1, remote.Calls);
-                            using (var otherApplication = await fixture.SendAsync(client, "api/gameRole/" + action, AuthorizationPipelineDatabase.OperatorA,
-                                new { roleId = b.Role.Id.ToString(), rowVersion = b.Role.RowVersion }, applicationId: fixture.ApplicationB))
+                            using (var otherApplication = await fixture.SendAsync(client, "api/gamePlayer/" + action, AuthorizationPipelineDatabase.OperatorA,
+                                new { playerId = b.Player.Id.ToString(), rowVersion = b.Player.RowVersion }, applicationId: fixture.ApplicationB))
                             {
                                 await Success(otherApplication);
-                                var otherRole = await db.Queryable<GameRoleEntity>().InSingleAsync(b.Role.Id);
-                                if (action == "sync") { Assert.Equal(42, otherRole.Level); }
-                                else { Assert.Equal(action == "updateToSandBox", otherRole.IsSandbox); }
+                                var otherPlayer = await db.Queryable<GamePlayerEntity>().InSingleAsync(b.Player.Id);
+                                if (action == "sync") { Assert.Equal(42, otherPlayer.Level); }
+                                else { Assert.Equal(action == "updateToSandBox", otherPlayer.IsSandbox); }
                                 Assert.Equal(2, remote.Calls);
                                 Assert.True((await db.Queryable<OperationsParentMutationEntity>().SingleAsync(row => row.ApplicationId == fixture.ApplicationB)).Completed);
                             }
@@ -155,7 +155,7 @@ public sealed class OwnerOpsParentMutationTests
     }
 
     [SkippableFact]
-    public async Task RoleNetworkInterruption_KeepsOriginalState_AndBlocksAnotherActionUntilReconciled()
+    public async Task PlayerNetworkInterruption_KeepsOriginalState_AndBlocksAnotherActionUntilReconciled()
     {
         var fixture = new Fixture();
         try
@@ -167,19 +167,19 @@ public sealed class OwnerOpsParentMutationTests
             var a = await Parents(db, fixture.ApplicationA, remote.Url);
             using (var client = fixture.CreateClient())
             {
-                using (var interrupted = await fixture.SendAsync(client, "api/gameRole/updateToSandBox", AuthorizationPipelineDatabase.Member,
-                    new { roleId = a.Role.Id.ToString(), rowVersion = a.Role.RowVersion }, applicationId: fixture.ApplicationA))
+                using (var interrupted = await fixture.SendAsync(client, "api/gamePlayer/updateToSandBox", AuthorizationPipelineDatabase.Member,
+                    new { playerId = a.Player.Id.ToString(), rowVersion = a.Player.RowVersion }, applicationId: fixture.ApplicationA))
                 {
                     Assert.NotEqual(HttpStatusCode.OK, interrupted.StatusCode);
-                    using (var followup = await fixture.SendAsync(client, "api/gameRole/sync", AuthorizationPipelineDatabase.Member,
-                        new { roleId = a.Role.Id.ToString(), rowVersion = a.Role.RowVersion }, applicationId: fixture.ApplicationA))
+                    using (var followup = await fixture.SendAsync(client, "api/gamePlayer/sync", AuthorizationPipelineDatabase.Member,
+                        new { playerId = a.Player.Id.ToString(), rowVersion = a.Player.RowVersion }, applicationId: fixture.ApplicationA))
                     {
                         Assert.NotEqual(HttpStatusCode.OK, followup.StatusCode); Assert.Equal(1, remote.Calls);
-                        var role = await db.Queryable<GameRoleEntity>().InSingleAsync(a.Role.Id);
-                        Assert.Null(role.IsSandbox); Assert.Equal(a.Role.RowVersion, role.RowVersion);
+                        var player = await db.Queryable<GamePlayerEntity>().InSingleAsync(a.Player.Id);
+                        Assert.Null(player.IsSandbox); Assert.Equal(a.Player.RowVersion, player.RowVersion);
                         var operation = await db.Queryable<OperationsParentMutationEntity>().SingleAsync();
                         Assert.False(operation.Completed); Assert.Equal(fixture.ApplicationA, operation.ApplicationId);
-                        Assert.Equal("api/gameRole/updateToSandBox", operation.Route);
+                        Assert.Equal("api/gamePlayer/updateToSandBox", operation.Route);
                     }
                 }
             }
@@ -207,15 +207,15 @@ public sealed class OwnerOpsParentMutationTests
                 var paid = await InsertPaidShopOrder(db, fixture.ApplicationA, a, shop);
                 var order = paid.Order;
                 var ledger = paid.Ledger;
-                var orderRow = await Insert(db, new GameWebShopOrderEntity { AreaId = a.Area.Id, RoleId = a.Role.Id, GameShopId = shop.Id, OrderId = order.OrderId });
-                var unlinked = await Insert(db, new GameWebShopOrderEntity { AreaId = a.Area.Id, RoleId = a.Role.Id, GameShopId = shop.Id, OrderId = "missing-" + Guid.NewGuid().ToString("N") });
+                var orderRow = await Insert(db, new GameWebShopOrderEntity { AreaId = a.Area.Id, PlayerId = a.Player.Id, GameShopId = shop.Id, OrderId = order.OrderId });
+                var unlinked = await Insert(db, new GameWebShopOrderEntity { AreaId = a.Area.Id, PlayerId = a.Player.Id, GameShopId = shop.Id, OrderId = "missing-" + Guid.NewGuid().ToString("N") });
                 await InsertOrder(db, new GamePlayerOrderEntity
                 {
                     ApplicationId = fixture.ApplicationA, SourcePackageId = (await Package(db, fixture.ApplicationA)).Id, EffectivePackageId = (await Package(db, fixture.ApplicationA)).Id,
-                    AreaId = a.Area.Id, PlayerId = a.Role.Id.ToString(), AccountId = "77", OrderId = "shop-unledgred",
+                    AreaId = a.Area.Id, PlayerId = a.Player.Id.ToString(), AccountId = "77", OrderId = "shop-unledgred",
                     Amount = 100, Status = GamePlayerOrderStatusEnum.NotShipped, Content = Snapshot(), GrantDigest = FulfillmentItems.CanonicalDigest(Snapshot()), PayChannel = "网页支付",
                 });
-                var unledgred = await Insert(db, new GameWebShopOrderEntity { AreaId = a.Area.Id, RoleId = a.Role.Id, GameShopId = shop.Id, OrderId = "shop-unledgred" });
+                var unledgred = await Insert(db, new GameWebShopOrderEntity { AreaId = a.Area.Id, PlayerId = a.Player.Id, GameShopId = shop.Id, OrderId = "shop-unledgred" });
                 using (var client = fixture.CreateClient())
                 {
                     async Task<HttpResponseMessage> Redo(GameWebShopOrderEntity row, long actor = AuthorizationPipelineDatabase.Member, long? applicationId = null)
@@ -225,12 +225,14 @@ public sealed class OwnerOpsParentMutationTests
                     }
                     using (var success = await Redo(orderRow))
                     {
+                        var dispatched = await db.Queryable<GamePlayerOrderFulfillmentEntity>().InSingleAsync(ledger.Id);
+                        Assert.True(success.IsSuccessStatusCode, $"派发次数 {remote.Calls}，账本状态 {dispatched.Status}，原因 {dispatched.FailureReason}");
                         await Success(success);
                         // 与账本页「重发」同一服务方法：发送前失败耗尽的采购行复位重投恰一次，订单已发货、累充入账、失败单标记已补发。
                         Assert.Equal(1, remote.Calls);
                         Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Success, (await db.Queryable<GamePlayerOrderFulfillmentEntity>().InSingleAsync(ledger.Id)).Status);
                         Assert.Equal(GamePlayerOrderStatusEnum.Shipped, (await db.Queryable<GamePlayerOrderEntity>().InSingleAsync(order.Id)).Status);
-                        Assert.Equal(100, (await db.Queryable<GameRoleEntity>().InSingleAsync(a.Role.Id)).AllRecharge);
+                        Assert.Equal(100, (await db.Queryable<GamePlayerEntity>().InSingleAsync(a.Player.Id)).AllRecharge);
                         Assert.True((await db.Queryable<GameWebShopOrderEntity>().InSingleAsync(orderRow.Id)).OrderStatus);
                     }
                     using (var repeated = await Redo(orderRow))
@@ -243,7 +245,7 @@ public sealed class OwnerOpsParentMutationTests
                     Assert.Equal(1, remote.Calls);
                     // 结果不明（超时未查到回执）的行：重做被 70100004 拒绝，不请求游戏服，账本行、订单、累充与侧表标记都不变。
                     var paidUnknown = await InsertPaidShopOrder(db, fixture.ApplicationA, a, shop, "overdue");
-                    var unknownRow = await Insert(db, new GameWebShopOrderEntity { AreaId = a.Area.Id, RoleId = a.Role.Id, GameShopId = shop.Id, OrderId = paidUnknown.Order.OrderId, Reason = "overdue" });
+                    var unknownRow = await Insert(db, new GameWebShopOrderEntity { AreaId = a.Area.Id, PlayerId = a.Player.Id, GameShopId = shop.Id, OrderId = paidUnknown.Order.OrderId, Reason = "overdue" });
                     using (var unknown = await Redo(unknownRow))
                     {
                         await AssertOutcomeUnknown(unknown); Assert.Equal(1, remote.Calls);
@@ -252,38 +254,38 @@ public sealed class OwnerOpsParentMutationTests
                         Assert.Equal(GamePlayerOrderStatusEnum.NotShipped, (await db.Queryable<GamePlayerOrderEntity>().InSingleAsync(paidUnknown.Order.Id)).Status);
                         Assert.False((await db.Queryable<GameWebShopOrderEntity>().InSingleAsync(unknownRow.Id)).OrderStatus);
                     }
-                    Assert.Equal(100, (await db.Queryable<GameRoleEntity>().InSingleAsync(a.Role.Id)).AllRecharge);
+                    Assert.Equal(100, (await db.Queryable<GamePlayerEntity>().InSingleAsync(a.Player.Id)).AllRecharge);
                     // 跨应用：B 的失败单不能被 A 的操作员重做；B 自己的操作员重做成功且只动 B 的订单、账本与角色。
                     var b = await Parents(db, fixture.ApplicationB, remote.Url);
                     var shopB = await Insert(db, new GameWebShopEntity { ApplicationId = fixture.ApplicationB, Name = "other-shop", ItemJson = "[]" });
                     var paidB = await InsertPaidShopOrder(db, fixture.ApplicationB, b, shopB);
                     var orderB = paidB.Order;
                     var ledgerB = paidB.Ledger;
-                    var orderRowB = await Insert(db, new GameWebShopOrderEntity { AreaId = b.Area.Id, RoleId = b.Role.Id, GameShopId = shopB.Id, OrderId = orderB.OrderId });
+                    var orderRowB = await Insert(db, new GameWebShopOrderEntity { AreaId = b.Area.Id, PlayerId = b.Player.Id, GameShopId = shopB.Id, OrderId = orderB.OrderId });
                     using (var foreign = await Redo(orderRowB))
                     {
                         Assert.NotEqual(HttpStatusCode.OK, foreign.StatusCode); Assert.Equal(1, remote.Calls);
                         Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Review, (await db.Queryable<GamePlayerOrderFulfillmentEntity>().InSingleAsync(ledgerB.Id)).Status);
-                        Assert.Equal(0, (await db.Queryable<GameRoleEntity>().InSingleAsync(b.Role.Id)).AllRecharge ?? 0);
+                        Assert.Equal(0, (await db.Queryable<GamePlayerEntity>().InSingleAsync(b.Player.Id)).AllRecharge ?? 0);
                     }
                     using (var otherApplication = await Redo(orderRowB, AuthorizationPipelineDatabase.OperatorA, fixture.ApplicationB))
                     {
                         await Success(otherApplication); Assert.Equal(2, remote.Calls);
                         Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Success, (await db.Queryable<GamePlayerOrderFulfillmentEntity>().InSingleAsync(ledgerB.Id)).Status);
                         Assert.True((await db.Queryable<GameWebShopOrderEntity>().InSingleAsync(orderRowB.Id)).OrderStatus);
-                        Assert.Equal(100, (await db.Queryable<GameRoleEntity>().InSingleAsync(b.Role.Id)).AllRecharge);
-                        Assert.Equal(100, (await db.Queryable<GameRoleEntity>().InSingleAsync(a.Role.Id)).AllRecharge);
+                        Assert.Equal(100, (await db.Queryable<GamePlayerEntity>().InSingleAsync(b.Player.Id)).AllRecharge);
+                        Assert.Equal(100, (await db.Queryable<GamePlayerEntity>().InSingleAsync(a.Player.Id)).AllRecharge);
                     }
                     // 合法重发后对端中断：账本行转待核对、订单与累充不变，重做按已受理标记；该行从此只能核对，再经账本页重发会被 70100004 拒绝。
                     remote.Unknown = true;
                     var paidInterrupted = await InsertPaidShopOrder(db, fixture.ApplicationA, a, shop);
-                    var interruptedRow = await Insert(db, new GameWebShopOrderEntity { AreaId = a.Area.Id, RoleId = a.Role.Id, GameShopId = shop.Id, OrderId = paidInterrupted.Order.OrderId, Reason = "second" });
+                    var interruptedRow = await Insert(db, new GameWebShopOrderEntity { AreaId = a.Area.Id, PlayerId = a.Player.Id, GameShopId = shop.Id, OrderId = paidInterrupted.Order.OrderId, Reason = "second" });
                     using (var interrupted = await Redo(interruptedRow))
                     {
                         await Success(interrupted); Assert.Equal(3, remote.Calls);
                         Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.AwaitingReceipt, (await db.Queryable<GamePlayerOrderFulfillmentEntity>().InSingleAsync(paidInterrupted.Ledger.Id)).Status);
                         Assert.Equal(GamePlayerOrderStatusEnum.NotShipped, (await db.Queryable<GamePlayerOrderEntity>().InSingleAsync(paidInterrupted.Order.Id)).Status);
-                        Assert.Equal(100, (await db.Queryable<GameRoleEntity>().InSingleAsync(a.Role.Id)).AllRecharge);
+                        Assert.Equal(100, (await db.Queryable<GamePlayerEntity>().InSingleAsync(a.Player.Id)).AllRecharge);
                         Assert.True((await db.Queryable<GameWebShopOrderEntity>().InSingleAsync(interruptedRow.Id)).OrderStatus);
                     }
                     using (var afterUnknown = await Redo(interruptedRow))
@@ -314,7 +316,7 @@ public sealed class OwnerOpsParentMutationTests
     }
 
     /// <summary>网页商城已认领未发货订单及其转人工的采购账本行（账本键沿用公开单号）；原因缺省为发送前失败耗尽（可重传）。</summary>
-    private static async Task<PaidShopOrder> InsertPaidShopOrder(ISqlSugarClient db, long application, AreaAndRole parents, GameWebShopEntity shop, string reason = "not-sent-exhausted")
+    private static async Task<PaidShopOrder> InsertPaidShopOrder(ISqlSugarClient db, long application, AreaAndPlayer parents, GameWebShopEntity shop, string reason = "not-sent-exhausted")
     {
         var publicId = "shop-" + Guid.NewGuid().ToString("N");
         // PostgreSQL 上订单的分包列有正数 CHECK 与 (application_id, 分包) 组合外键：按应用登记一张真实分包。
@@ -322,14 +324,15 @@ public sealed class OwnerOpsParentMutationTests
         var order = await InsertOrder(db, new GamePlayerOrderEntity
         {
             ApplicationId = application, SourcePackageId = package.Id, EffectivePackageId = package.Id,
-            AreaId = parents.Area.Id, PlayerId = parents.Role.Id.ToString(), AccountId = "77", OrderId = publicId,
+            AreaId = parents.Area.Id, PlayerId = parents.Player.Id.ToString(), AccountId = "77", OrderId = publicId,
             Amount = 100, Status = GamePlayerOrderStatusEnum.NotShipped, Content = Snapshot(), GrantDigest = FulfillmentItems.CanonicalDigest(Snapshot()),
             PayChannel = "网页支付", ProviderTransactionId = "txn-" + publicId, ProductId = shop.Id.ToString(global::System.Globalization.CultureInfo.InvariantCulture),
         });
+        await GameFrameX.Core.Tests.GamePlayerOrder.FulfillmentTestSeed.SeedConfirmedTransactionAsync(db, order.Id);
         var ledger = await Insert(db, new GamePlayerOrderFulfillmentEntity
         {
             ApplicationId = application, OrderId = order.Id, PayChannel = "网页支付", ProviderTransactionId = "txn-" + publicId, ProductId = shop.Id.ToString(global::System.Globalization.CultureInfo.InvariantCulture),
-            PlayerId = parents.Role.Id.ToString(), AreaId = parents.Area.Id, AccountId = "77", Amount = 100, ItemsJson = "[]", Type = GamePlayerOrderFulfillmentTypeEnum.Purchase,
+            PlayerId = parents.Player.Id.ToString(), AreaId = parents.Area.Id, AccountId = "77", Amount = 100, ItemsJson = "[]", Type = GamePlayerOrderFulfillmentTypeEnum.Purchase,
             Status = GamePlayerOrderFulfillmentStatusEnum.Review, FailureReason = reason, IdempotencyKey = "purchase:" + application + ":" + publicId, AttemptCount = 4,
         });
         return new PaidShopOrder(order, ledger);
@@ -485,7 +488,7 @@ public sealed class OwnerOpsParentMutationTests
     }
 
     [SkippableTheory]
-    [InlineData("gameRole")]
+    [InlineData("gamePlayer")]
     [InlineData("gamePenaltyAppeal")]
     [InlineData("gameWebShopOrder")]
     [InlineData("gameRedeemCodeUseRecord")]
@@ -505,16 +508,16 @@ public sealed class OwnerOpsParentMutationTests
             EntityBase entity;
             switch (group)
             {
-                case "gameRole": entity = a.Role; break;
+                case "gamePlayer": entity = a.Player; break;
                 case "gamePenaltyAppeal": entity = await Insert(db, new GamePenaltyAppealEntity { PenaltyId = penalty.Id, Reason = "before" }); break;
-                case "gameWebShopOrder": entity = await Insert(db, new GameWebShopOrderEntity { AreaId = a.Area.Id, RoleId = a.Role.Id, GameShopId = shop.Id }); break;
-                default: entity = await Insert(db, new GameRedeemCodeUseRecordEntity { AreaId = a.Area.Id, PlayerId = a.Role.Id, Code = code.Code }); break;
+                case "gameWebShopOrder": entity = await Insert(db, new GameWebShopOrderEntity { AreaId = a.Area.Id, PlayerId = a.Player.Id, GameShopId = shop.Id }); break;
+                default: entity = await Insert(db, new GameRedeemCodeUseRecordEntity { AreaId = a.Area.Id, PlayerId = a.Player.Id, Code = code.Code }); break;
             }
             async Task<EntityBase> Read()
             {
                 return group switch
                 {
-                    "gameRole" => await db.Queryable<GameRoleEntity>().ClearFilter().InSingleAsync(entity.Id),
+                    "gamePlayer" => await db.Queryable<GamePlayerEntity>().ClearFilter().InSingleAsync(entity.Id),
                     "gamePenaltyAppeal" => await db.Queryable<GamePenaltyAppealEntity>().ClearFilter().InSingleAsync(entity.Id),
                     "gameWebShopOrder" => await db.Queryable<GameWebShopOrderEntity>().ClearFilter().InSingleAsync(entity.Id),
                     _ => await db.Queryable<GameRedeemCodeUseRecordEntity>().ClearFilter().InSingleAsync(entity.Id),
@@ -525,8 +528,8 @@ public sealed class OwnerOpsParentMutationTests
                 var body = new Dictionary<string, object>
                 {
                     ["id"] = entity.Id, ["rowVersion"] = entity.RowVersion ?? 0,
-                    ["roleId"] = group == "gameRole" ? (object)entity.Id.ToString() : a.Role.Id,
-                    ["areaId"] = a.Area.Id, ["userId"] = 77, ["playerId"] = a.Role.Id,
+                    ["playerId"] = group == "gamePlayer" ? (object)entity.Id.ToString() : a.Player.Id,
+                    ["areaId"] = a.Area.Id, ["userId"] = 77,
                     ["gameShopId"] = shop.Id, ["penaltyId"] = penalty.Id, ["code"] = code.Code,
                     ["reason"] = "normal edit", ["name"] = "normal edit",
                 };
@@ -555,12 +558,12 @@ public sealed class OwnerOpsParentMutationTests
         finally { await fixture.DisposeAsync(); }
     }
 
-    private static async Task<AreaAndRole> Parents(ISqlSugarClient db, long application, string url)
+    private static async Task<AreaAndPlayer> Parents(ISqlSugarClient db, long application, string url)
     {
         var area = await Insert(db, new GameAreaEntity { ApplicationId = application, HttpManageUrl = url, ServerStatus = GameServerStatus.Online });
-        var role = await Insert(db, new GameRoleEntity { AreaId = area.Id, UserId = 77, Name = "role", IsSandbox = null });
+        var player = await Insert(db, new GamePlayerEntity { AreaId = area.Id, UserId = 77, Name = "player", IsSandbox = null });
         await Insert(db, new GameAppPlayerProfileEntity { ApplicationId = application, UserId = 77 });
-        return new AreaAndRole(area, role);
+        return new AreaAndPlayer(area, player);
     }
 
     private static async Task<T> Insert<T>(ISqlSugarClient db, T entity) where T : class, new()

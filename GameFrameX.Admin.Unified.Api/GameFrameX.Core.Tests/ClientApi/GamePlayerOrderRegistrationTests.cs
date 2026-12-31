@@ -28,7 +28,7 @@ public sealed class GamePlayerOrderRegistrationTests
             services.AddHttpContextAccessor();
             services.AddSingleton<global::SqlSugar.ISqlSugarClient>(database.MainDb);
             services.AddSingleton<SqlSugarRepository<GamePlayerOrderEntity>>(database.Repository<GamePlayerOrderEntity>());
-            services.AddSingleton(database.Repository<GameRoleEntity>());
+            services.AddSingleton(database.Repository<GamePlayerEntity>());
             services.AddScoped<IWeChatMiniGameSessionStore, WeChatMiniGameSessionStore>();
             services.AddGamePlayerOrder(new ConfigurationBuilder().Build());
             services.AddTransient<GamePlayerOrderController>();

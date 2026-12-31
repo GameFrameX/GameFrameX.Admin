@@ -838,7 +838,7 @@ test('账本导出仅包含当前应用的授权列并保留长标识', async ({
       expect(result.headers()['x-export-file-id']).toMatch(/^\d+$/);
       const request = result.request().postDataJSON();
       expect(request.columns).toHaveLength(count);
-      expect(request.query[service === 'gamePlayerOrderFulfillment' ? 'playerId' : 'roleId']).toBe('941500102');
+      expect(request.query.playerId).toBe('941500102');
       const file = info.outputPath(service + '.xlsx');
       await (await download).saveAs(file);
       const workbook = XLSX.read(readFileSync(file), { type: 'buffer' });

@@ -4,9 +4,9 @@
 import type { BaseSelectPageResponse, BaseSelectPageStringResponse } from "../_shared/data-contracts";
 
 /** 游戏角色增加输入参数 */
-export interface AddGameRoleEntityRequest {
+export interface GamePlayerCreateRequest {
   /** 角色Id */
-  roleId?: string | null;
+  playerId?: string | null;
   /** 用户ID */
   userId?: string;
   /** 区服Id */
@@ -27,10 +27,57 @@ export interface AddGameRoleEntityRequest {
   lastLoginTime?: number | null;
 }
 
+/** 游戏角色分页查询输入参数 */
+export interface GamePlayerPageRequest {
+  searchKey?: string | null;
+  /**
+   * @format int32
+   * @min 1
+   * @max 2147483647
+   */
+  page?: number;
+  /**
+   * @format int32
+   * @min 1
+   * @max 100
+   */
+  pageSize?: number;
+  orderBy?: string | null;
+  isDescending?: boolean;
+  areaId?: string | null;
+  /** 用户ID */
+  userId?: string | null;
+  /** 角色ID */
+  playerId?: string | null;
+  /** 是否是沙盒账户 */
+  isSandbox?: boolean | null;
+  /** 名称 */
+  name?: string | null;
+  /**
+   * 角色当前的等级
+   * @format int64
+   */
+  level?: number | null;
+  /** 注册时间范围 */
+  registerTime?: number[] | null;
+  /** 最后登录时间范围 */
+  lastLoginTime?: number[] | null;
+  /**
+   * 累充最小值(分)
+   * @format int32
+   */
+  rechargeMin?: number | null;
+  /**
+   * 累充最大值(分)
+   * @format int32
+   */
+  rechargeMax?: number | null;
+}
+
 /** 游戏角色输出参数 */
-export interface GameRoleResponse {
+export interface GamePlayerPageResponse {
   /** 角色Id */
-  roleId?: string | null;
+  playerId?: string | null;
   /** 主键Id */
   id?: string;
   /** 用户ID */
@@ -82,7 +129,7 @@ export interface GameRoleResponse {
   rowVersion?: string | null;
 }
 
-export interface GameRoleResponseSqlSugarPagedList {
+export interface GamePlayerPageResponseSqlSugarPagedList {
   /** @format int32 */
   page?: number;
   /** @format int32 */
@@ -91,60 +138,15 @@ export interface GameRoleResponseSqlSugarPagedList {
   total?: number;
   /** @format int32 */
   totalPages?: number;
-  items?: GameRoleResponse[] | null;
+  items?: GamePlayerPageResponse[] | null;
   hasPrevPage?: boolean;
   hasNextPage?: boolean;
 }
 
-/** 游戏角色分页查询输入参数 */
-export interface PageGameRoleEntityRequest {
-  searchKey?: string | null;
-  /**
-   * @format int32
-   * @min 1
-   * @max 2147483647
-   */
-  page?: number;
-  /**
-   * @format int32
-   * @min 1
-   * @max 100
-   */
-  pageSize?: number;
-  orderBy?: string | null;
-  isDescending?: boolean;
-  areaId?: string | null;
-  /** 用户ID */
-  userId?: string | null;
-  /** 角色ID */
-  id?: string | null;
-  /** 是否是沙盒账户 */
-  isSandbox?: boolean | null;
-  /** 名称 */
-  name?: string | null;
-  /**
-   * 角色当前的等级
-   * @format int64
-   */
-  level?: number | null;
-  /** 注册时间范围 */
-  registerTime?: number[] | null;
-  /** 最后登录时间范围 */
-  logoutTime?: number[] | null;
-  /**
-   * 累充最小值(分)
-   * @format int32
-   */
-  rechargeMin?: number | null;
-  /**
-   * 累充最大值(分)
-   * @format int32
-   */
-  rechargeMax?: number | null;
-}
-
 /** 游戏角色更新输入参数 */
-export interface UpdateGameRoleEntityRequest {
+export interface GamePlayerUpdateRequest {
+  /** 角色Id */
+  playerId?: string | null;
   /** 用户ID */
   userId?: string;
   /** 区服Id */
@@ -171,11 +173,9 @@ export interface UpdateGameRoleEntityRequest {
    * @max 9223372036854776000
    */
   rowVersion: string;
-  /** 角色Id */
-  roleId?: string | null;
 }
 
-export interface GameRoleAddPostData {
+export interface GamePlayerAddPostData {
   /**
    * 响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）
    * @format int32
@@ -184,7 +184,7 @@ export interface GameRoleAddPostData {
   /** 错误或提示信息 */
   message: string;
   /** 游戏角色输出参数 */
-  data: GameRoleResponse;
+  data: GamePlayerPageResponse;
   /** 链路追踪标识，未启用追踪时为 null */
   trackId: string | null;
   /** 响应类型（success/warning/error） */
@@ -197,9 +197,9 @@ export interface GameRoleAddPostData {
   extras: object | null;
 }
 
-export type GameRoleDeletePostData = any;
+export type GamePlayerDeletePostData = any;
 
-export interface GameRoleDetailGetData {
+export interface GamePlayerDetailGetData {
   /**
    * 响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）
    * @format int32
@@ -208,7 +208,7 @@ export interface GameRoleDetailGetData {
   /** 错误或提示信息 */
   message: string;
   /** 游戏角色输出参数 */
-  data: GameRoleResponse;
+  data: GamePlayerPageResponse;
   /** 链路追踪标识，未启用追踪时为 null */
   trackId: string | null;
   /** 响应类型（success/warning/error） */
@@ -221,7 +221,7 @@ export interface GameRoleDetailGetData {
   extras: object | null;
 }
 
-export interface GameRolePagePostData {
+export interface GamePlayerPagePostData {
   /**
    * 响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）
    * @format int32
@@ -229,7 +229,7 @@ export interface GameRolePagePostData {
   code: number;
   /** 错误或提示信息 */
   message: string;
-  data: GameRoleResponseSqlSugarPagedList;
+  data: GamePlayerPageResponseSqlSugarPagedList;
   /** 链路追踪标识，未启用追踪时为 null */
   trackId: string | null;
   /** 响应类型（success/warning/error） */
@@ -242,7 +242,7 @@ export interface GameRolePagePostData {
   extras: object | null;
 }
 
-export interface GameRoleSelectPostData {
+export interface GamePlayerSelectPostData {
   /**
    * 响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）
    * @format int32
@@ -263,7 +263,7 @@ export interface GameRoleSelectPostData {
   extras: object | null;
 }
 
-export interface GameRoleSelectStringPostData {
+export interface GamePlayerSelectStringPostData {
   /**
    * 响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）
    * @format int32
@@ -284,10 +284,10 @@ export interface GameRoleSelectStringPostData {
   extras: object | null;
 }
 
-export type GameRoleSyncPostData = any;
+export type GamePlayerSyncPostData = any;
 
-export type GameRoleUpdatePostData = any;
+export type GamePlayerUpdatePostData = any;
 
-export type GameRoleUpdateToSandBoxPostData = any;
+export type GamePlayerUpdateToSandBoxPostData = any;
 
-export type GameRoleUpdateToUnSandBoxPostData = any;
+export type GamePlayerUpdateToUnSandBoxPostData = any;

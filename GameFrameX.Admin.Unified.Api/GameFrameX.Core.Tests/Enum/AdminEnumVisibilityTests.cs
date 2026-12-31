@@ -56,7 +56,7 @@ public class AdminEnumVisibilityTests
         "GameFrameX.Core.Enum.Errors.AuthErrorCode",
         "GameFrameX.Core.Enum.Errors.ProtocolErrorCode",
         "GameFrameX.Core.Enum.Errors.AccountErrorCode",
-        "GameFrameX.Core.Enum.Errors.GameRoleErrorCode",
+        "GameFrameX.Core.Enum.Errors.GamePlayerErrorCode",
         "GameFrameX.Core.Enum.Errors.AreaErrorCode",
         "GameFrameX.Core.Enum.Errors.ArchiveErrorCode",
         "GameFrameX.Core.Enum.Errors.GameHomeErrorCode",

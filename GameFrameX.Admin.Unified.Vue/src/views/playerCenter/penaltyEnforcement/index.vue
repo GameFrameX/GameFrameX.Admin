@@ -151,7 +151,7 @@ const gotoAppeal = (row: any) => {
 }
 
 const columns = computed<CrudColumnConfig[]>(() => [
-  {field: 'areaId', header: t('message.gameBusiness.role.areaName'), width: '130px', bodyKey: 'areaId'},
+  {field: 'areaId', header: t('message.gameBusiness.player.areaName'), width: '130px', bodyKey: 'areaId'},
   {field: 'targetType', header: t('message.gameBusiness.penaltyEnforcement.targetType.label'), width: '110px', bodyKey: 'targetType'},
   {field: 'targetId', header: t('message.gameBusiness.penaltyEnforcement.targetId'), width: '200px'},
   {field: 'actionType', header: t('message.gameBusiness.penaltyEnforcement.actionType.label'), width: '130px', bodyKey: 'actionType'},

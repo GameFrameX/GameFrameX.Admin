@@ -35,13 +35,13 @@ public sealed class GameMailDeliveryJobTests : IDisposable
 
     public GameMailDeliveryJobTests()
     {
-        _database.InitBusinessTables(typeof(GameMailEntity), typeof(GameAreaEntity), typeof(GameRoleEntity), typeof(GameTimeJobEntity));
+        _database.InitBusinessTables(typeof(GameMailEntity), typeof(GameAreaEntity), typeof(GamePlayerEntity), typeof(GameTimeJobEntity));
         ApplicationJobTestIdentity.Seed(_database);
         SeedArea(91);
-        _database.SeedRole(701, 801, 91);
+        _database.SeedPlayer(701, 801, 91);
         SeedArea(92);
         _database.MainDb.Updateable<GameAreaEntity>().SetColumns(row => row.ApplicationId == 102).Where(row => row.Id == 92).ExecuteCommand();
-        _database.SeedRole(702, 801, 92);
+        _database.SeedPlayer(702, 801, 92);
         GameTimeJobDispatchJob.ResetTrackingForTests();
 
         var services = new ServiceCollection();
@@ -86,7 +86,7 @@ public sealed class GameMailDeliveryJobTests : IDisposable
                 Assert.Equal("http://127.0.0.1:21991/game/api/post_mail", request.RequestUri!.ToString());
                 Assert.Contains("\"Title\":\"GameMailDeliveryJob 正向测试\"", request.Body!, StringComparison.Ordinal);
                 var payload = JsonHelper.Deserialize<PostMailRequest>(request.Body!);
-                Assert.Equal(new[] { 701L }, payload.Roles);
+                Assert.Equal(new[] { 701L }, payload.Players);
                 Assert.Equal("body", payload.Content);
                 Assert.False(payload.PostType);
                 var replay = await task.ExecuteAsync(CancellationToken.None);
@@ -97,7 +97,7 @@ public sealed class GameMailDeliveryJobTests : IDisposable
     }
 
     [Fact]
-    public async Task AllPost_ContainsOnlyRolesInTheSelectedApplicationArea()
+    public async Task AllPost_ContainsOnlyPlayersInTheSelectedApplicationArea()
     {
         InsertMail(606, GameMailStatus.Draft, true, "[]");
         using (var scope = _provider.CreateScope())
@@ -108,7 +108,7 @@ public sealed class GameMailDeliveryJobTests : IDisposable
                 if (inner != null) { await inner; }
                 var payload = JsonHelper.Deserialize<PostMailRequest>(Assert.Single(_httpHandler.Requests).Body!);
                 Assert.True(payload.PostType);
-                Assert.Equal(new[] { 701L }, payload.Roles);
+                Assert.Equal(new[] { 701L }, payload.Players);
                 Assert.Equal(GameMailStatus.Sent, _database.MainDb.Queryable<GameMailEntity>().Single(row => row.Id == 606).Status);
             }
         }
@@ -141,8 +141,8 @@ public sealed class GameMailDeliveryJobTests : IDisposable
         Assert.Equal(2, _httpHandler.Requests.Count);
         Assert.Empty(_database.MainDb.Queryable<GameTimeJobEntity>().ToList());
         Assert.All(_database.MainDb.Queryable<GameMailEntity>().ToList(), row => Assert.Equal(GameMailStatus.Sent, row.Status));
-        Assert.Contains(_httpHandler.Requests, request => JsonHelper.Deserialize<PostMailRequest>(request.Body!).Roles.SequenceEqual(new[] { 701L }));
-        Assert.Contains(_httpHandler.Requests, request => JsonHelper.Deserialize<PostMailRequest>(request.Body!).Roles.SequenceEqual(new[] { 702L }));
+        Assert.Contains(_httpHandler.Requests, request => JsonHelper.Deserialize<PostMailRequest>(request.Body!).Players.SequenceEqual(new[] { 701L }));
+        Assert.Contains(_httpHandler.Requests, request => JsonHelper.Deserialize<PostMailRequest>(request.Body!).Players.SequenceEqual(new[] { 702L }));
         now = now.AddSeconds(5);
         await dispatcher.ExecuteAsync(new GameFrameX.Core.Job.JobExecutingContext(), CancellationToken.None);
         Assert.Equal(2, _httpHandler.Requests.Count);

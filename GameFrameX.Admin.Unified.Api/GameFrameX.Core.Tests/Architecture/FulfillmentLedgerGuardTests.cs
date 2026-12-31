@@ -99,7 +99,7 @@ public sealed class FulfillmentLedgerGuardTests
             .ToList();
 
         Assert.True(offenders.Count == 0,
-            "GameRoleEntity.AllRecharge 写入只允许 GamePlayerOrderFulfillmentDispatcher（账本结算）：" + Environment.NewLine + string.Join(Environment.NewLine, offenders));
+            "GamePlayerEntity.AllRecharge 写入只允许 GamePlayerOrderFulfillmentDispatcher（账本结算）：" + Environment.NewLine + string.Join(Environment.NewLine, offenders));
     }
 
     [Fact]

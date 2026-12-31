@@ -117,9 +117,9 @@ public sealed class GamePlayerOrderContractTests
         Assert.Contains("\"PlayerId\":\"3001\"", wire);
         Assert.Equal(GamePlayerOrderIntentParser.Parse(GamePlayerOrderTestContext.Create(1)),
             GamePlayerOrderIntentParser.Parse(JsonSerializer.Deserialize<GamePlayerOrderCreateRequest>(wire, HostJson)!));
-        foreach (var json in new[] { wire.Replace("\"PlayerId\"", "\"roleId\""), wire.Insert(1, "\"RoleId\":\"3001\",") })
+        foreach (var json in new[] { wire.Replace("\"PlayerId\"", "\"playerId\""), wire.Insert(1, "\"PlayerId\":\"3001\",") })
             { Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<GamePlayerOrderCreateRequest>(json, HostJson)); }
-        const string old = "{\"roleId\":\"3001\"}";
+        const string old = "{\"playerId\":\"3001\"}";
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<GamePlayerOrderPageRequest>(old, HostJson));
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<GamePlayerOrderFulfillmentPageRequest>(old, HostJson));
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<GamePlayerOrderQueryRequest>(old, HostJson));
@@ -143,7 +143,7 @@ public sealed class GamePlayerOrderContractTests
         Assert.Equal("PO1", wire.GetProperty("OrderId").GetString());
         Assert.Equal(JsonValueKind.Number, wire.GetProperty("PlayerId").ValueKind);
         Assert.Equal(3001, wire.GetProperty("PlayerId").GetInt64());
-        Assert.False(wire.TryGetProperty("RoleId", out _));
+        Assert.False(wire.TryGetProperty("PlayerId", out _));
         Assert.False(wire.TryGetProperty("Payload", out _));
         Assert.All(wire.EnumerateObject(), property => Assert.True(char.IsUpper(property.Name[0]), property.Name));
         var item = Assert.Single(wire.GetProperty("Items").EnumerateArray());
@@ -164,7 +164,7 @@ public sealed class GamePlayerOrderContractTests
             {
                 var columns = db.MainDb.DbMaintenance.GetColumnInfosByTableName(table, false).Select(column => column.DbColumnName).ToList();
                 Assert.Contains("player_id", columns);
-                Assert.DoesNotContain("role_id", columns);
+                Assert.DoesNotContain("player_id", columns);
                 Assert.DoesNotContain("historical_credit", columns);
                 Assert.DoesNotContain("recharge_evidence", columns);
             }
@@ -219,7 +219,7 @@ public sealed class GamePlayerOrderContractTests
 
                 Assert.Equal(JsonValueKind.String, data.GetProperty("OrderId").ValueKind);
                 Assert.Equal(JsonValueKind.String, data.GetProperty("PlayerId").ValueKind);
-                Assert.False(data.TryGetProperty("roleId", out _));
+                Assert.False(data.TryGetProperty("playerId", out _));
                 Assert.Equal(JsonValueKind.String, data.GetProperty("AreaId").ValueKind);
                 Assert.Equal(JsonValueKind.Number, data.GetProperty("AmountMinor").ValueKind);
                 Assert.Equal(JsonValueKind.Number, data.GetProperty("ExpiresAt").ValueKind);
@@ -380,7 +380,7 @@ public sealed class GamePlayerOrderContractTests
             // 缺少不可变发放规格。
             await Assert.ThrowsAsync<GamePlayerOrderCatalogException>(() => publisher.PublishAsync(db.TestApplication.Id,
                 GamePlayerOrderTestContext.CatalogContent.Replace(
-                    "\"grantSpec\": { \"roleId\": 0, \"priceId\": 0, \"amount\": 0, \"isNeedPay\": false, \"rewardsItem\": [{ \"id\": 9101, \"count\": 1, \"itemId\": 9101, \"star\": 0 }], \"maxBuyCount\": 0, \"adventureSuffix\": \"\" }", "\"grantSpec\": null")));
+                    "\"grantSpec\": { \"playerId\": 0, \"priceId\": 0, \"amount\": 0, \"isNeedPay\": false, \"rewardsItem\": [{ \"id\": 9101, \"count\": 1, \"itemId\": 9101, \"star\": 0 }], \"maxBuyCount\": 0, \"adventureSuffix\": \"\" }", "\"grantSpec\": null")));
             // 非 ISO 三字母币种。
             await Assert.ThrowsAsync<GamePlayerOrderCatalogException>(() => publisher.PublishAsync(db.TestApplication.Id,
                 GamePlayerOrderTestContext.CatalogContent.Replace("\"currency\": \"CNY\", \"channels\"", "\"currency\": \"人民币\", \"channels\"")));

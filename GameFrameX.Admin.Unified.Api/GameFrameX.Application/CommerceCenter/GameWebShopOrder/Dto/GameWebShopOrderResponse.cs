@@ -28,7 +28,7 @@ public class GameWebShopOrderResponse : IBasePageResponse<Entity.Business.Game.G
     /// <summary>
     /// 角色id
     /// </summary>
-    public string RoleId { get; set; } = null!;
+    public string PlayerId { get; set; } = null!;
 
     /// <summary>
     /// 区服id

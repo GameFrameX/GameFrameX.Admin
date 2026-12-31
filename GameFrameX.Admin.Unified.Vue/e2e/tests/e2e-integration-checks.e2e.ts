@@ -315,7 +315,7 @@ paymentTest('f 支付配置回调地址为应用和分包固定路径', async ({
   await page.locator('.p-confirmdialog-accept-button, .p-dialog-footer button', { hasText: '确定' }).last().click();
   await expect(page.locator('.p-datatable-tbody')).not.toContainText(packageName);
 
-  if (process.env.E2E_C424_ROLE_FIXTURES) {
+  if (process.env.E2E_C424_PLAYER_FIXTURES) {
     await page.getByRole('button', { name: '新增' }).first().click();
     await paymentDialog.getByRole('combobox').nth(1).click();
     const schema = waitForApiResponse(page, 'gamePaymentConfig/schema', 'GET', response => response.ok());
@@ -667,10 +667,10 @@ paymentTest('C424 窄屏从抽屉菜单进入玩家订单', async ({ page }) => 
 });
 
 paymentTest('C424 游戏角色沙盒标记与原订单提示', async ({ page }) => {
-  test.skip(!process.env.E2E_C424_ROLE_FIXTURES, '需同一区服两个角色 C424-visible 和 C424-release，分别为沙盒与正式');
+  test.skip(!process.env.E2E_C424_PLAYER_FIXTURES, '需同一区服两个角色 C424-visible 和 C424-release，分别为沙盒与正式');
   await page.goto('/');
   await expectOverview(page);
-  const pending = waitForApiResponse(page, 'gameRole/page', 'POST', response => response.ok());
+  const pending = waitForApiResponse(page, 'gamePlayer/page', 'POST', response => response.ok());
   await navigateByMenu(page, '游戏角色', '玩家');
   const result = (await (await pending).json()).data;
   const items = readField(result, 'items') as unknown[];
@@ -685,6 +685,26 @@ paymentTest('C424 游戏角色沙盒标记与原订单提示', async ({ page }) 
     await checkPaymentWidths(page, name, '.p-dialog:visible');
     await dialog.getByRole('button', { name: '取消' }).click();
   }
+  const player = items.find(item => readField(item, 'name') === 'C424-visible');
+  const playerId = String(readField(player, 'playerId'));
+  expect(playerId).toMatch(/^[1-9][0-9]*$/);
+  expect(readField(player, 'roleId')).toBeUndefined();
+  const view = page.locator('.gamePlayerEntity-container');
+  await view.getByPlaceholder('请输入角色ID').fill(playerId);
+  const filtered = waitForApiResponse(page, 'gamePlayer/page', 'POST', response => response.ok());
+  await view.getByRole('button', { name: '查询', exact: true }).click();
+  const response = await filtered;
+  expect(String(readField(response.request().postDataJSON(), 'playerId'))).toBe(playerId);
+  const rows = view.locator('.p-datatable-tbody tr');
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText(playerId);
+  await expect(rows).toContainText('C424-visible');
+  await shot(page, 'player-identifier-filter');
+  await page.getByRole('button', { name: '深色模式' }).click();
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  await page.setViewportSize({ width: 768, height: 960 });
+  await expect(rows).toContainText(playerId);
+  await shot(page, 'player-identifier-filter-dark');
 });
 
 paymentTest('玩家订单和玩家订单履约只展示允许的写入入口', async ({ page }) => {

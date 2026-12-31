@@ -136,10 +136,10 @@ internal sealed class LegacyAdminTestDatabase : IDisposable
         return user;
     }
 
-    public GameRoleEntity SeedRole(long id, long userId, long areaId, string name)
+    public GamePlayerEntity SeedPlayer(long id, long userId, long areaId, string name)
     {
-        InitBusinessTables(typeof(GameRoleEntity));
-        return Insert(new GameRoleEntity { Id = id, UserId = userId, AreaId = areaId, Name = name });
+        InitBusinessTables(typeof(GamePlayerEntity));
+        return Insert(new GamePlayerEntity { Id = id, UserId = userId, AreaId = areaId, Name = name });
     }
 
     public void Dispose()

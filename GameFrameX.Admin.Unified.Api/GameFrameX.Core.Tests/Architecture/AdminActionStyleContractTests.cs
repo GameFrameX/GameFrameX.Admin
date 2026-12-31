@@ -65,7 +65,7 @@ public sealed class AdminActionStyleContractTests
         "GamePlayerOrderFulfillmentService",
         "GamePaymentConfigService",
         "GameRedeemCodeUseRecordService",
-        "GameRoleService",
+        "GamePlayerService",
         "GameUserService",
         "GameWebShopOrderService",
         "ObjectStorageConfigService",

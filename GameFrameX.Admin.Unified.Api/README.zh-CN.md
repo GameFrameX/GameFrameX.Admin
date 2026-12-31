@@ -556,7 +556,7 @@ Admin API 的独立 JSON 配置都在 `GameFrameX.Application/Configuration/`，
 | 功能 | 服务类 | 干啥的 |
 |------|--------|--------|
 | 游戏账号 | `GameUserEntityService` | 邮箱注册、封禁 / 解封 |
-| 游戏角色 | `GameRoleEntityService` | 角色管理、沙盒模式切换、从游戏服同步数据 |
+| 游戏角色 | `GamePlayerService` | 角色管理、沙盒模式切换、从游戏服同步数据 |
 | 游戏区服 | `GameAreaEntityService` | 区服管理、Docker 容器生命周期（创建 / 启动 / 停止 / 重启） |
 | 区服分类 | `GameAreaClassifyEntityService` | 区服集群分类 |
 | 订单管理 | `GamePlayerOrderEntityService` | 支付订单、多维度筛选（状态 / 角色 / 区服 / 渠道 / 平台 / 日期） |

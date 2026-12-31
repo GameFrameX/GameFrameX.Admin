@@ -37425,6 +37425,1175 @@
         }
       }
     },
+    "/api/gamePlayer/add": {
+      "post": {
+        "tags": [
+          "gamePlayer"
+        ],
+        "summary": "新增",
+        "operationId": "GamePlayerAddPost",
+        "parameters": [
+          {
+            "name": "X-Application-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerCreateRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerCreateRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerPageResponse"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerPageResponse"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerPageResponse"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gamePlayer/delete": {
+      "post": {
+        "tags": [
+          "gamePlayer"
+        ],
+        "summary": "删除",
+        "operationId": "GamePlayerDeletePost",
+        "parameters": [
+          {
+            "name": "X-Application-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BaseDeleteRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BaseDeleteRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/BaseDeleteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/gamePlayer/detail": {
+      "get": {
+        "tags": [
+          "gamePlayer"
+        ],
+        "summary": "获取游戏角色",
+        "operationId": "GamePlayerDetailGet",
+        "parameters": [
+          {
+            "name": "Id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "maximum": 9.223372036854776E+18,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "X-Application-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerPageResponse"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerPageResponse"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerPageResponse"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gamePlayer/page": {
+      "post": {
+        "tags": [
+          "gamePlayer"
+        ],
+        "summary": "分页查询游戏角色（含 PlayerId 回填）",
+        "operationId": "GamePlayerPagePost",
+        "parameters": [
+          {
+            "name": "X-Application-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerPageRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerPageRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerPageRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerPageResponseSqlSugarPagedList"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerPageResponseSqlSugarPagedList"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerPageResponseSqlSugarPagedList"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gamePlayer/select": {
+      "post": {
+        "tags": [
+          "gamePlayer"
+        ],
+        "summary": "获取选择器列表",
+        "operationId": "GamePlayerSelectPost",
+        "parameters": [
+          {
+            "name": "X-Application-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BaseSelectPageRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BaseSelectPageRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/BaseSelectPageRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BaseSelectPageResponse"
+                      }
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BaseSelectPageResponse"
+                      }
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BaseSelectPageResponse"
+                      }
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gamePlayer/selectString": {
+      "post": {
+        "tags": [
+          "gamePlayer"
+        ],
+        "summary": "获取选择器列表（字符串 ID）",
+        "operationId": "GamePlayerSelectStringPost",
+        "parameters": [
+          {
+            "name": "X-Application-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BaseSelectPageRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BaseSelectPageRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/BaseSelectPageRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BaseSelectPageStringResponse"
+                      }
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BaseSelectPageStringResponse"
+                      }
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BaseSelectPageStringResponse"
+                      }
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gamePlayer/sync": {
+      "post": {
+        "tags": [
+          "gamePlayer"
+        ],
+        "summary": "同步游戏角色",
+        "operationId": "GamePlayerSyncPost",
+        "parameters": [
+          {
+            "name": "X-Application-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerUpdateRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerUpdateRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/gamePlayer/update": {
+      "post": {
+        "tags": [
+          "gamePlayer"
+        ],
+        "summary": "更新游戏角色",
+        "operationId": "GamePlayerUpdatePost",
+        "parameters": [
+          {
+            "name": "X-Application-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerUpdateRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerUpdateRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/gamePlayer/updateToSandBox": {
+      "post": {
+        "tags": [
+          "gamePlayer"
+        ],
+        "summary": "更新游戏角色为沙盒用户",
+        "operationId": "GamePlayerUpdateToSandBoxPost",
+        "parameters": [
+          {
+            "name": "X-Application-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerUpdateRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerUpdateRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/gamePlayer/updateToUnSandBox": {
+      "post": {
+        "tags": [
+          "gamePlayer"
+        ],
+        "summary": "更新游戏角色为非沙盒用户",
+        "operationId": "GamePlayerUpdateToUnSandBoxPost",
+        "parameters": [
+          {
+            "name": "X-Application-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerUpdateRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerUpdateRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/gamePlayerOrder/delete": {
       "post": {
         "tags": [
@@ -44545,1175 +45714,6 @@
             "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/UpdateGameRewardTemplateGroupEntityRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/gameRole/add": {
-      "post": {
-        "tags": [
-          "gameRole"
-        ],
-        "summary": "新增",
-        "operationId": "GameRoleAddPost",
-        "parameters": [
-          {
-            "name": "X-Application-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "pattern": "^[1-9][0-9]*$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddGameRoleEntityRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddGameRoleEntityRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddGameRoleEntityRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/GameRoleResponse"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/GameRoleResponse"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/GameRoleResponse"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/gameRole/delete": {
-      "post": {
-        "tags": [
-          "gameRole"
-        ],
-        "summary": "删除",
-        "operationId": "GameRoleDeletePost",
-        "parameters": [
-          {
-            "name": "X-Application-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "pattern": "^[1-9][0-9]*$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BaseDeleteRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BaseDeleteRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/BaseDeleteRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/gameRole/detail": {
-      "get": {
-        "tags": [
-          "gameRole"
-        ],
-        "summary": "获取游戏角色",
-        "operationId": "GameRoleDetailGet",
-        "parameters": [
-          {
-            "name": "Id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "maximum": 9.223372036854776E+18,
-              "minimum": 1,
-              "type": "integer",
-              "format": "int64"
-            }
-          },
-          {
-            "name": "X-Application-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "pattern": "^[1-9][0-9]*$",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/GameRoleResponse"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/GameRoleResponse"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/GameRoleResponse"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/gameRole/page": {
-      "post": {
-        "tags": [
-          "gameRole"
-        ],
-        "summary": "分页查询游戏角色（含 RoleId 回填）",
-        "operationId": "GameRolePagePost",
-        "parameters": [
-          {
-            "name": "X-Application-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "pattern": "^[1-9][0-9]*$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PageGameRoleEntityRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PageGameRoleEntityRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/PageGameRoleEntityRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/GameRoleResponseSqlSugarPagedList"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/GameRoleResponseSqlSugarPagedList"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/GameRoleResponseSqlSugarPagedList"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/gameRole/select": {
-      "post": {
-        "tags": [
-          "gameRole"
-        ],
-        "summary": "获取选择器列表",
-        "operationId": "GameRoleSelectPost",
-        "parameters": [
-          {
-            "name": "X-Application-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "pattern": "^[1-9][0-9]*$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BaseSelectPageRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BaseSelectPageRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/BaseSelectPageRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/BaseSelectPageResponse"
-                      }
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/BaseSelectPageResponse"
-                      }
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/BaseSelectPageResponse"
-                      }
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/gameRole/selectString": {
-      "post": {
-        "tags": [
-          "gameRole"
-        ],
-        "summary": "获取选择器列表（字符串 ID）",
-        "operationId": "GameRoleSelectStringPost",
-        "parameters": [
-          {
-            "name": "X-Application-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "pattern": "^[1-9][0-9]*$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BaseSelectPageRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BaseSelectPageRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/BaseSelectPageRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/BaseSelectPageStringResponse"
-                      }
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/BaseSelectPageStringResponse"
-                      }
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/BaseSelectPageStringResponse"
-                      }
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/gameRole/sync": {
-      "post": {
-        "tags": [
-          "gameRole"
-        ],
-        "summary": "同步游戏角色",
-        "operationId": "GameRoleSyncPost",
-        "parameters": [
-          {
-            "name": "X-Application-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "pattern": "^[1-9][0-9]*$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "description": "",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateGameRoleEntityRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateGameRoleEntityRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateGameRoleEntityRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/gameRole/update": {
-      "post": {
-        "tags": [
-          "gameRole"
-        ],
-        "summary": "更新游戏角色",
-        "operationId": "GameRoleUpdatePost",
-        "parameters": [
-          {
-            "name": "X-Application-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "pattern": "^[1-9][0-9]*$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "description": "",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateGameRoleEntityRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateGameRoleEntityRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateGameRoleEntityRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/gameRole/updateToSandBox": {
-      "post": {
-        "tags": [
-          "gameRole"
-        ],
-        "summary": "更新游戏角色为沙盒用户",
-        "operationId": "GameRoleUpdateToSandBoxPost",
-        "parameters": [
-          {
-            "name": "X-Application-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "pattern": "^[1-9][0-9]*$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "description": "",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateGameRoleEntityRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateGameRoleEntityRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateGameRoleEntityRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/gameRole/updateToUnSandBox": {
-      "post": {
-        "tags": [
-          "gameRole"
-        ],
-        "summary": "更新游戏角色为非沙盒用户",
-        "operationId": "GameRoleUpdateToUnSandBoxPost",
-        "parameters": [
-          {
-            "name": "X-Application-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "pattern": "^[1-9][0-9]*$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "description": "",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateGameRoleEntityRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateGameRoleEntityRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateGameRoleEntityRequest"
               }
             }
           }
@@ -76308,7 +76308,7 @@
             "maxLength": 256,
             "minLength": 1,
             "type": "string",
-            "description": "对象标识（AccountId / RoleId / 设备标识 / IP）。"
+            "description": "对象标识（AccountId / PlayerId / 设备标识 / IP）。"
           },
           "ActionType": {
             "$ref": "#/components/schemas/PenaltyActionTypeEnum"
@@ -76356,7 +76356,7 @@
             "type": "string",
             "description": "详细描述"
           },
-          "RoleUsageLimit": {
+          "PlayerUsageLimit": {
             "maximum": 2147483647,
             "minimum": 0,
             "type": "integer",
@@ -76571,48 +76571,6 @@
         },
         "additionalProperties": false,
         "description": "奖励模板分组增加输入参数。"
-      },
-      "AddGameRoleEntityRequest": {
-        "type": "object",
-        "properties": {
-          "RoleId": {
-            "type": "string",
-            "description": "角色Id",
-            "nullable": true
-          },
-          "UserId": {
-            "type": "string",
-            "description": "用户ID"
-          },
-          "AreaId": {
-            "type": "string",
-            "description": "区服Id"
-          },
-          "Name": {
-            "type": "string",
-            "description": "名称",
-            "nullable": true
-          },
-          "Description": {
-            "type": "string",
-            "description": "详细描述",
-            "nullable": true
-          },
-          "Level": {
-            "type": "integer",
-            "description": "角色当前的等级",
-            "format": "int64",
-            "nullable": true
-          },
-          "LastLoginTime": {
-            "type": "integer",
-            "description": "角色最后一次登录时间",
-            "format": "int64",
-            "nullable": true
-          }
-        },
-        "additionalProperties": false,
-        "description": "游戏角色增加输入参数"
       },
       "AddGameTimeJobEntityRequest": {
         "required": [
@@ -77963,7 +77921,7 @@
         "format": "int32",
         "x-enum-varnames": [
           "Account",
-          "Role",
+          "Player",
           "Device",
           "Ip"
         ],
@@ -79883,9 +79841,9 @@
             "description": "广告位/单元。UnityAds 无则空。",
             "nullable": true
           },
-          "RoleId": {
+          "PlayerId": {
             "type": "string",
-            "description": "角色 Id。反查自 GameRoleEntity。",
+            "description": "角色 Id。反查自 GamePlayerEntity。",
             "nullable": true
           },
           "UserId": {
@@ -79951,7 +79909,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "广告奖励发放账本输出参数（后端跟进）。投影暴露实体全字段：\nProvider/TransactionId/AdvertisementUnit/RoleId/UserId/AreaId/RewardItem/RewardAmount/Status/IdempotencyKey/FailureReason/IsSandbox + 审计列。"
+        "description": "广告奖励发放账本输出参数（后端跟进）。投影暴露实体全字段：\nProvider/TransactionId/AdvertisementUnit/PlayerId/UserId/AreaId/RewardItem/RewardAmount/Status/IdempotencyKey/FailureReason/IsSandbox + 审计列。"
       },
       "GameAdvertisementRewardResponseSqlSugarPagedList": {
         "type": "object",
@@ -84547,7 +84505,7 @@
           },
           "TargetId": {
             "type": "string",
-            "description": "对象标识（AccountId / RoleId / 设备标识 / IP）。",
+            "description": "对象标识（AccountId / PlayerId / 设备标识 / IP）。",
             "nullable": true
           },
           "ActionType": {
@@ -84666,6 +84624,48 @@
           }
         },
         "additionalProperties": false
+      },
+      "GamePlayerCreateRequest": {
+        "type": "object",
+        "properties": {
+          "PlayerId": {
+            "type": "string",
+            "description": "角色Id",
+            "nullable": true
+          },
+          "UserId": {
+            "type": "string",
+            "description": "用户ID"
+          },
+          "AreaId": {
+            "type": "string",
+            "description": "区服Id"
+          },
+          "Name": {
+            "type": "string",
+            "description": "名称",
+            "nullable": true
+          },
+          "Description": {
+            "type": "string",
+            "description": "详细描述",
+            "nullable": true
+          },
+          "Level": {
+            "type": "integer",
+            "description": "角色当前的等级",
+            "format": "int64",
+            "nullable": true
+          },
+          "LastLoginTime": {
+            "type": "integer",
+            "description": "角色最后一次登录时间",
+            "format": "int64",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "游戏角色增加输入参数"
       },
       "GamePlayerOrderChannelBreakdownResponse": {
         "type": "object",
@@ -84848,7 +84848,7 @@
             "type": "string",
             "nullable": true
           },
-          "RoleRegisterTime": {
+          "PlayerRegisterTime": {
             "type": "integer",
             "format": "int64",
             "nullable": true
@@ -85720,6 +85720,269 @@
         "additionalProperties": false,
         "description": "游戏支付订单更新输入参数"
       },
+      "GamePlayerPageRequest": {
+        "type": "object",
+        "properties": {
+          "SearchKey": {
+            "type": "string",
+            "nullable": true
+          },
+          "Page": {
+            "maximum": 2147483647,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "PageSize": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "OrderBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "IsDescending": {
+            "type": "boolean"
+          },
+          "AreaId": {
+            "type": "string",
+            "nullable": true
+          },
+          "UserId": {
+            "type": "string",
+            "description": "用户ID",
+            "nullable": true
+          },
+          "PlayerId": {
+            "type": "string",
+            "description": "角色ID",
+            "nullable": true
+          },
+          "IsSandbox": {
+            "type": "boolean",
+            "description": "是否是沙盒账户",
+            "nullable": true
+          },
+          "Name": {
+            "type": "string",
+            "description": "名称",
+            "nullable": true
+          },
+          "Level": {
+            "type": "integer",
+            "description": "角色当前的等级",
+            "format": "int64",
+            "nullable": true
+          },
+          "RegisterTime": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "注册时间范围",
+            "nullable": true
+          },
+          "LastLoginTime": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "最后登录时间范围",
+            "nullable": true
+          },
+          "RechargeMin": {
+            "type": "integer",
+            "description": "累充最小值(分)",
+            "format": "int32",
+            "nullable": true
+          },
+          "RechargeMax": {
+            "type": "integer",
+            "description": "累充最大值(分)",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "游戏角色分页查询输入参数"
+      },
+      "GamePlayerPageResponse": {
+        "type": "object",
+        "properties": {
+          "PlayerId": {
+            "type": "string",
+            "description": "角色Id",
+            "nullable": true
+          },
+          "Id": {
+            "type": "string",
+            "description": "主键Id"
+          },
+          "UserId": {
+            "type": "string",
+            "description": "用户ID"
+          },
+          "AreaId": {
+            "type": "string",
+            "description": "区服Id"
+          },
+          "Name": {
+            "type": "string",
+            "description": "名称",
+            "nullable": true
+          },
+          "Description": {
+            "type": "string",
+            "description": "详细描述",
+            "nullable": true
+          },
+          "Level": {
+            "type": "integer",
+            "description": "角色当前的等级",
+            "format": "int64",
+            "nullable": true
+          },
+          "IsSandbox": {
+            "type": "boolean",
+            "description": "是否是沙盒账户",
+            "nullable": true
+          },
+          "LastLoginTime": {
+            "type": "integer",
+            "description": "角色最后一次登录时间",
+            "format": "int64",
+            "nullable": true
+          },
+          "CreateTime": {
+            "type": "integer",
+            "description": "角色注册时间",
+            "format": "int64",
+            "nullable": true
+          },
+          "OnlineTime": {
+            "type": "integer",
+            "description": "在先时长",
+            "format": "int64"
+          },
+          "CurrentLevelConfigId": {
+            "type": "integer",
+            "description": "当前关卡",
+            "format": "int32"
+          },
+          "AllRecharge": {
+            "type": "integer",
+            "description": "累充",
+            "format": "int32"
+          },
+          "CreatedTime": {
+            "type": "integer",
+            "description": "创建时间",
+            "format": "int64"
+          },
+          "RowVersion": {
+            "type": "string",
+            "description": "行版本（乐观锁）",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "游戏角色输出参数"
+      },
+      "GamePlayerPageResponseSqlSugarPagedList": {
+        "type": "object",
+        "properties": {
+          "Page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "PageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "Total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "TotalPages": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "Items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GamePlayerPageResponse"
+            },
+            "nullable": true
+          },
+          "HasPrevPage": {
+            "type": "boolean"
+          },
+          "HasNextPage": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "GamePlayerUpdateRequest": {
+        "required": [
+          "Id",
+          "RowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "PlayerId": {
+            "type": "string",
+            "description": "角色Id",
+            "nullable": true
+          },
+          "UserId": {
+            "type": "string",
+            "description": "用户ID"
+          },
+          "AreaId": {
+            "type": "string",
+            "description": "区服Id"
+          },
+          "Name": {
+            "type": "string",
+            "description": "名称",
+            "nullable": true
+          },
+          "Description": {
+            "type": "string",
+            "description": "详细描述",
+            "nullable": true
+          },
+          "Level": {
+            "type": "integer",
+            "description": "角色当前的等级",
+            "format": "int64",
+            "nullable": true
+          },
+          "LastLoginTime": {
+            "type": "integer",
+            "description": "角色最后一次登录时间",
+            "format": "int64",
+            "nullable": true
+          },
+          "Id": {
+            "type": "string",
+            "description": "主键Id"
+          },
+          "RowVersion": {
+            "maximum": 9.223372036854776E+18,
+            "minimum": 0,
+            "type": "string",
+            "description": "客户端读取记录时的版本号。"
+          }
+        },
+        "additionalProperties": false,
+        "description": "游戏角色更新输入参数"
+      },
       "GameRedeemCodeChannelResponse": {
         "type": "object",
         "properties": {
@@ -85737,7 +86000,7 @@
             "description": "详细描述",
             "nullable": true
           },
-          "RoleUsageLimit": {
+          "PlayerUsageLimit": {
             "type": "integer",
             "description": "每角色可用次数（兑换码分组角色限制）。0 = 不限制，1 = 每角色一次，N = 每角色最多 N 次。",
             "format": "int32"
@@ -86405,123 +86668,6 @@
         "additionalProperties": false,
         "description": "奖励模板快照输出。"
       },
-      "GameRoleResponse": {
-        "type": "object",
-        "properties": {
-          "RoleId": {
-            "type": "string",
-            "description": "角色Id",
-            "nullable": true
-          },
-          "Id": {
-            "type": "string",
-            "description": "主键Id"
-          },
-          "UserId": {
-            "type": "string",
-            "description": "用户ID"
-          },
-          "AreaId": {
-            "type": "string",
-            "description": "区服Id"
-          },
-          "Name": {
-            "type": "string",
-            "description": "名称",
-            "nullable": true
-          },
-          "Description": {
-            "type": "string",
-            "description": "详细描述",
-            "nullable": true
-          },
-          "Level": {
-            "type": "integer",
-            "description": "角色当前的等级",
-            "format": "int64",
-            "nullable": true
-          },
-          "IsSandbox": {
-            "type": "boolean",
-            "description": "是否是沙盒账户",
-            "nullable": true
-          },
-          "LastLoginTime": {
-            "type": "integer",
-            "description": "角色最后一次登录时间",
-            "format": "int64",
-            "nullable": true
-          },
-          "CreateTime": {
-            "type": "integer",
-            "description": "角色注册时间",
-            "format": "int64",
-            "nullable": true
-          },
-          "OnlineTime": {
-            "type": "integer",
-            "description": "在先时长",
-            "format": "int64"
-          },
-          "CurrentLevelConfigId": {
-            "type": "integer",
-            "description": "当前关卡",
-            "format": "int32"
-          },
-          "AllRecharge": {
-            "type": "integer",
-            "description": "累充",
-            "format": "int32"
-          },
-          "CreatedTime": {
-            "type": "integer",
-            "description": "创建时间",
-            "format": "int64"
-          },
-          "RowVersion": {
-            "type": "string",
-            "description": "行版本（乐观锁）",
-            "nullable": true
-          }
-        },
-        "additionalProperties": false,
-        "description": "游戏角色输出参数"
-      },
-      "GameRoleResponseSqlSugarPagedList": {
-        "type": "object",
-        "properties": {
-          "Page": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "PageSize": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "Total": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "TotalPages": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "Items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/GameRoleResponse"
-            },
-            "nullable": true
-          },
-          "HasPrevPage": {
-            "type": "boolean"
-          },
-          "HasNextPage": {
-            "type": "boolean"
-          }
-        },
-        "additionalProperties": false
-      },
       "GameServerStatus": {
         "enum": [
           0,
@@ -86802,7 +86948,7 @@
             "type": "string",
             "description": "网页商城商品id"
           },
-          "RoleId": {
+          "PlayerId": {
             "type": "string",
             "description": "角色id",
             "nullable": true
@@ -91270,7 +91416,7 @@
             "description": "平台交易号（等值匹配）。",
             "nullable": true
           },
-          "RoleId": {
+          "PlayerId": {
             "type": "string",
             "description": "角色 Id（等值匹配）。",
             "nullable": true
@@ -91300,7 +91446,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "广告奖励发放账本分页/导出查询输入参数（后端跟进）。\n\n过滤字段对齐前端检索表单：Provider/Status/RoleId 常用 + TransactionId/AdvertisementUnit/AreaId/时间范围 高级。"
+        "description": "广告奖励发放账本分页/导出查询输入参数（后端跟进）。\n\n过滤字段对齐前端检索表单：Provider/Status/PlayerId 常用 + TransactionId/AdvertisementUnit/AreaId/时间范围 高级。"
       },
       "PageGameAdvertisementRewardEntityRequestDataExportRequest": {
         "type": "object",
@@ -93146,96 +93292,6 @@
         "additionalProperties": false,
         "description": "奖励模板分组分页查询输入参数。"
       },
-      "PageGameRoleEntityRequest": {
-        "type": "object",
-        "properties": {
-          "SearchKey": {
-            "type": "string",
-            "nullable": true
-          },
-          "Page": {
-            "maximum": 2147483647,
-            "minimum": 1,
-            "type": "integer",
-            "format": "int32"
-          },
-          "PageSize": {
-            "maximum": 100,
-            "minimum": 1,
-            "type": "integer",
-            "format": "int32"
-          },
-          "OrderBy": {
-            "type": "string",
-            "nullable": true
-          },
-          "IsDescending": {
-            "type": "boolean"
-          },
-          "AreaId": {
-            "type": "string",
-            "nullable": true
-          },
-          "UserId": {
-            "type": "string",
-            "description": "用户ID",
-            "nullable": true
-          },
-          "Id": {
-            "type": "string",
-            "description": "角色ID",
-            "nullable": true
-          },
-          "IsSandbox": {
-            "type": "boolean",
-            "description": "是否是沙盒账户",
-            "nullable": true
-          },
-          "Name": {
-            "type": "string",
-            "description": "名称",
-            "nullable": true
-          },
-          "Level": {
-            "type": "integer",
-            "description": "角色当前的等级",
-            "format": "int64",
-            "nullable": true
-          },
-          "RegisterTime": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int64"
-            },
-            "description": "注册时间范围",
-            "nullable": true
-          },
-          "LogoutTime": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int64"
-            },
-            "description": "最后登录时间范围",
-            "nullable": true
-          },
-          "RechargeMin": {
-            "type": "integer",
-            "description": "累充最小值(分)",
-            "format": "int32",
-            "nullable": true
-          },
-          "RechargeMax": {
-            "type": "integer",
-            "description": "累充最大值(分)",
-            "format": "int32",
-            "nullable": true
-          }
-        },
-        "additionalProperties": false,
-        "description": "游戏角色分页查询输入参数"
-      },
       "PageGameTimeJobEntityRequest": {
         "type": "object",
         "properties": {
@@ -94269,7 +94325,7 @@
         "format": "int32",
         "x-enum-varnames": [
           "Account",
-          "Role",
+          "Player",
           "Device",
           "Ip"
         ],
@@ -99464,7 +99520,7 @@
             "type": "string",
             "description": "详细描述"
           },
-          "RoleUsageLimit": {
+          "PlayerUsageLimit": {
             "maximum": 2147483647,
             "minimum": 0,
             "type": "integer",
@@ -99643,62 +99699,6 @@
         },
         "additionalProperties": false,
         "description": "奖励模板分组更新输入参数。"
-      },
-      "UpdateGameRoleEntityRequest": {
-        "required": [
-          "Id",
-          "RowVersion"
-        ],
-        "type": "object",
-        "properties": {
-          "UserId": {
-            "type": "string",
-            "description": "用户ID"
-          },
-          "AreaId": {
-            "type": "string",
-            "description": "区服Id"
-          },
-          "Name": {
-            "type": "string",
-            "description": "名称",
-            "nullable": true
-          },
-          "Description": {
-            "type": "string",
-            "description": "详细描述",
-            "nullable": true
-          },
-          "Level": {
-            "type": "integer",
-            "description": "角色当前的等级",
-            "format": "int64",
-            "nullable": true
-          },
-          "LastLoginTime": {
-            "type": "integer",
-            "description": "角色最后一次登录时间",
-            "format": "int64",
-            "nullable": true
-          },
-          "Id": {
-            "type": "string",
-            "description": "主键Id"
-          },
-          "RowVersion": {
-            "maximum": 9.223372036854776E+18,
-            "minimum": 0,
-            "type": "string",
-            "description": "客户端读取记录时的版本号。"
-          },
-          "RoleId": {
-            "type": "string",
-            "description": "角色Id",
-            "nullable": true
-          }
-        },
-        "additionalProperties": false,
-        "description": "游戏角色更新输入参数"
       },
       "UpdateGameTimeJobEntityRequest": {
         "required": [
@@ -101540,6 +101540,10 @@
       "description": "申诉事实源管理服务。路由前缀 /api/gamePenaltyAppealEntity。\n\nAddAsync：校验关联处罚生效中 + 同一处罚不存在待审申诉；服务端强制 Status=Pending。\nReviewAsync：通过→同步撤销关联处罚（写 RevokeAsync* + SourceAppealId 审计链）；驳回→写 Rejected。同一申诉不可重复 ReviewAsync。"
     },
     {
+      "name": "gamePlayer",
+      "description": "游戏角色服务"
+    },
+    {
       "name": "gamePlayerOrder",
       "description": "游戏支付订单服务"
     },
@@ -101570,10 +101574,6 @@
     {
       "name": "gameRewardTemplateGroup",
       "description": "奖励模板分组服务。"
-    },
-    {
-      "name": "gameRole",
-      "description": "游戏角色服务"
     },
     {
       "name": "gameTimeJob",

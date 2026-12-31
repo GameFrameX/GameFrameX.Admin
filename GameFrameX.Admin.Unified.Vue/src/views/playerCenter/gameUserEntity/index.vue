@@ -94,7 +94,7 @@ const onAddGameUserEntity = () => {
   mailDialogRef.value.openDialog({})
 }
 
-const onBanGameRoleEntity = async (row: any) => {
+const onBanGamePlayerEntity = async (row: any) => {
   const confirmed = await showConfirm(t('message.gameBusiness.user.confirmBan'), t('message.common.message.tip'))
   if (!confirmed) return
   await gameUserBanPost({id: row.id})
@@ -102,7 +102,7 @@ const onBanGameRoleEntity = async (row: any) => {
   showSuccess(t('message.gameBusiness.user.banSuccess'))
 }
 
-const onUnsealGameRoleEntity = async (row: any) => {
+const onUnsealGamePlayerEntity = async (row: any) => {
   const confirmed = await showConfirm(t('message.gameBusiness.user.confirmUnban'), t('message.common.message.tip'))
   if (!confirmed) return
   await gameUserUnsealPost({id: row.id})
@@ -122,14 +122,14 @@ const customActions: CrudAction[] = [
     auth: 'ban',
     label: t('message.gameBusiness.user.ban'),
     icon: 'fa-solid fa-pen-to-square',
-    onClick: onBanGameRoleEntity,
+    onClick: onBanGamePlayerEntity,
     visible: (row: any) => row.status == 2,
   },
   {
     auth: 'unseal',
     label: t('message.gameBusiness.user.unban'),
     icon: 'fa-solid fa-pen-to-square',
-    onClick: onUnsealGameRoleEntity,
+    onClick: onUnsealGamePlayerEntity,
     visible: (row: any) => row.status != 2,
   },
 ]

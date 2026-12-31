@@ -66,14 +66,14 @@ export const REVIEW_TARGET_OPTIONS = [
 
 export const ANTI_CHEAT_TARGET_TYPE = {
     Account: 1,
-    Role: 2,
+    Player: 2,
     Device: 3,
     Ip: 4,
 } as const;
 
 export const ANTI_CHEAT_TARGET_TYPE_OPTIONS = [
     { value: ANTI_CHEAT_TARGET_TYPE.Account, label: 'message.gameBusiness.antiCheat.targetType.account' },
-    { value: ANTI_CHEAT_TARGET_TYPE.Role, label: 'message.gameBusiness.antiCheat.targetType.role' },
+    { value: ANTI_CHEAT_TARGET_TYPE.Player, label: 'message.gameBusiness.antiCheat.targetType.player' },
     { value: ANTI_CHEAT_TARGET_TYPE.Device, label: 'message.gameBusiness.antiCheat.targetType.device' },
     { value: ANTI_CHEAT_TARGET_TYPE.Ip, label: 'message.gameBusiness.antiCheat.targetType.ip' },
 ];

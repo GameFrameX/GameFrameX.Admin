@@ -1,7 +1,7 @@
 namespace GameFrameX.Client.Api.GamePlayerOrder.Dto;
 
 /// <summary>当前微信玩家在已启用区服可选择的角色及其订单目录版本。</summary>
-public sealed class GamePlayerOrderRoleOptionResponse
+public sealed class GamePlayerOrderPlayerOptionResponse
 {
     /// <summary>角色白名单标记，仅供展示。</summary>
     public bool? IsSandbox { get; set; }

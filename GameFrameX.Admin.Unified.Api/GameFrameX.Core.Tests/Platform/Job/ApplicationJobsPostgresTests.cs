@@ -51,7 +51,7 @@ public sealed class ApplicationJobsPostgresTests
             var db = database.Db;
             Assert.IsType<SqlSugarScope>(db);
             Assert.Equal(DbType.PostgreSQL, db.CurrentConnectionConfig.DbType);
-            db.CodeFirst.InitTables(typeof(GameMailEntity), typeof(GameAreaEntity), typeof(GameRoleEntity), typeof(GameTimeJobEntity));
+            db.CodeFirst.InitTables(typeof(GameMailEntity), typeof(GameAreaEntity), typeof(GamePlayerEntity), typeof(GameTimeJobEntity));
             await database.SeedBusinessUserAsync(UserA, "pg-job-a");
             await database.SeedBusinessUserAsync(UserB, "pg-job-b");
             var appA = await database.SeedApplicationAsync("pg-job-a");
@@ -100,8 +100,8 @@ public sealed class ApplicationJobsPostgresTests
             await BindAsync("api/gameTimeJob/add", ScheduleButton);
             await InsertAsync(new GameAreaEntity { Id = 91, ApplicationId = appA, Name = "area-a", HttpManageUrl = "http://application-a.test:21991" });
             await InsertAsync(new GameAreaEntity { Id = 92, ApplicationId = appB, Name = "area-b", HttpManageUrl = "http://application-b.test:21992" });
-            await InsertAsync(new GameRoleEntity { Id = 701, AreaId = 91, UserId = 801, Name = "recipient-a" });
-            await InsertAsync(new GameRoleEntity { Id = 702, AreaId = 92, UserId = 802, Name = "recipient-b" });
+            await InsertAsync(new GamePlayerEntity { Id = 701, AreaId = 91, UserId = 801, Name = "recipient-a" });
+            await InsertAsync(new GamePlayerEntity { Id = 702, AreaId = 92, UserId = 802, Name = "recipient-b" });
             await SeedMailAndJobAsync(601, appA, UserA, 91, 701);
             await SeedMailAndJobAsync(602, appB, UserB, 92, 702);
 
@@ -269,7 +269,7 @@ public sealed class ApplicationJobsPostgresTests
                         Assert.Equal(host, request.Uri.Host);
                         Assert.Equal("/game/api/post_mail", request.Uri.AbsolutePath);
                         var payload = JsonHelper.Deserialize<PostMailRequest>(request.Body);
-                        Assert.Equal(new[] { recipient }, payload.Roles);
+                        Assert.Equal(new[] { recipient }, payload.Players);
                         Assert.Equal("mail-" + mailId, payload.Title);
                         Assert.Equal("body-" + mailId, payload.Content);
                     }

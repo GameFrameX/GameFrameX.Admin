@@ -29,13 +29,13 @@ internal static class WebShopTestContext
     {
         db.SeedAreaClassify(10);
         db.SeedArea(2001, 10);
-        db.SeedRole(3001, 1001, 2001);
+        db.SeedPlayer(3001, 1001, 2001);
         db.SeedGoods(11, configId: 90011);
         db.SeedWebShop(5001, "6.50", ItemJson());
         db.SeedSystemConfig("web_shop_params:" + CommerceTestContext.PackageId, ConfigJson());
         db.InitBusinessTables(
             typeof(GameWebShopEntity),
-            typeof(GameRoleEntity),
+            typeof(GamePlayerEntity),
             typeof(GameAreaEntity),
             typeof(GamePlayerOrderEntity),
             typeof(GameGoodsEntity),
@@ -62,7 +62,7 @@ internal static class WebShopTestContext
         var controller = new GameWebShopController(
             new HttpClient(handler, false),
             db.Repository<GameWebShopEntity>(),
-            db.Repository<GameRoleEntity>(),
+            db.Repository<GamePlayerEntity>(),
             db.Repository<GameAreaEntity>(),
             db.Repository<GamePlayerOrderEntity>(),
             db.Repository<SystemConfigEntity>(),
@@ -105,11 +105,11 @@ internal static class WebShopTestContext
     }
 
     /// <summary>预创建订单的奖励快照原文（与 Buy 写入形状一致）。</summary>
-    public static string SnapshotJson(long roleId = 3001, long configId = 90011, long count = 2)
+    public static string SnapshotJson(long playerId = 3001, long configId = 90011, long count = 2)
     {
         return JsonHelper.Serialize(new GamePlayerOrderRewardSnapshot
         {
-            RoleId = roleId,
+            PlayerId = playerId,
             ProductId = "5001",
             Amount = 650,
             IsNeedPay = true,
@@ -129,7 +129,7 @@ internal static class WebShopTestContext
             Name = "Shop-5001",
             Money = money,
             TradeStatus = tradeStatus,
-            Param = "{\"RoleId\":\"3001\",\"AreaId\":\"2001\",\"ShopId\":\"5001\"}",
+            Param = "{\"PlayerId\":\"3001\",\"AreaId\":\"2001\",\"ShopId\":\"5001\"}",
             SignType = "MD5",
         };
         request.Sign = overrideSign ?? GameWebShopController.CreateMd5Sign(SignParameters(request), SignKey);

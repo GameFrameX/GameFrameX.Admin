@@ -36,7 +36,7 @@ public interface IPaymentCreateOrderResponse
     /// 角色 ID（下单用户的角色标识）。
     /// </summary>
     /// <remarks>
-    /// Gets or sets the player ID (the identifier of the role that placed the order).
+    /// Gets or sets the player ID (the identifier of the player that placed the order).
     /// </remarks>
     /// <value>角色 ID / Player ID</value>
     string PlayerId { get; set; }

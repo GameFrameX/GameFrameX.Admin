@@ -1,9 +1,9 @@
-namespace GameFrameX.Application.PlayerCenter.GameRole.Dto;
+namespace GameFrameX.Application.PlayerCenter.GamePlayer.Dto;
 
 /// <summary>
 /// 游戏角色更新输入参数
 /// </summary>
-public class UpdateGameRoleEntityRequest : GameRoleBaseRequest, ICrudUpdateRequest
+public class GamePlayerUpdateRequest : GamePlayerWriteRequest, ICrudUpdateRequest
 {
     /// <summary>
     /// 主键Id
@@ -17,9 +17,4 @@ public class UpdateGameRoleEntityRequest : GameRoleBaseRequest, ICrudUpdateReque
     [Required(ErrorMessage = "版本号不能为空")]
     [Range(0, long.MaxValue, ErrorMessage = "版本号不能小于0")]
     public long? RowVersion { get; set; }
-
-    /// <summary>
-    /// 角色Id
-    /// </summary>
-    public new string RoleId { get; set; } = null!;
 }

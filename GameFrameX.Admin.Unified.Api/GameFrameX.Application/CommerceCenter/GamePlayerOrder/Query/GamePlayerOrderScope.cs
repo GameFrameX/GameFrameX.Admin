@@ -4,7 +4,7 @@ namespace GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 /// 已认证的玩家订单作用域：应用、账号、角色、区服与服务端环境。所有订单读写都必须带上完整作用域。
 /// </summary>
 /// <remarks>
-/// Authenticated player order scope: application, account, role, area and the server environment.
+/// Authenticated player order scope: application, account, player, area and the server environment.
 /// Every order read or write must carry the complete scope.
 /// </remarks>
 public sealed record GamePlayerOrderScope
@@ -35,7 +35,7 @@ public sealed record GamePlayerOrderScope
     /// 角色的十进制字符串。
     /// </summary>
     /// <remarks>
-    /// Decimal string of the role.
+    /// Decimal string of the player.
     /// </remarks>
     public string PlayerId { get; init; } = string.Empty;
 

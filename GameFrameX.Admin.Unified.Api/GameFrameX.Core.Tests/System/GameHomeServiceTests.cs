@@ -293,7 +293,7 @@ public class GameHomeServiceTests : IDisposable
             Platform = "test",
             Country = string.Empty,
             IsSandbox = false,
-            RoleRegisterTime = 0,
+            PlayerRegisterTime = 0,
             AppleVerifiedTime = 0,
             RealMoney = 0,
             Level = 0,

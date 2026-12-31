@@ -47,7 +47,7 @@ import {usePrimeTablePage} from '../../../composables'
 
 
 const searchFields = computed(() => [
-  { key: 'areaId', label: t('message.gameBusiness.role.areaName'), type: 'select', options: areaList.value, optionLabel: 'value', optionValue: 'id', placeholder: t('message.gameBusiness.order.pleaseSelectArea') },
+  { key: 'areaId', label: t('message.gameBusiness.player.areaName'), type: 'select', options: areaList.value, optionLabel: 'value', optionValue: 'id', placeholder: t('message.gameBusiness.order.pleaseSelectArea') },
   { key: 'channelId', label: t('message.gameBusiness.redeemcode.channelId'), type: 'select', options: redeemCodeChannelList.value, optionLabel: 'value', optionValue: 'id', placeholder: t('message.gameBusiness.redeemcode.pleaseSelectChannelId'), advanced: true },
   { key: 'code', label: t('message.gameBusiness.redeemcode.code'), type: 'input', placeholder: t('message.gameBusiness.redeemcode.pleaseEnterCode'), advanced: true },
   { key: 'playerId', label: t('message.gameBusiness.redeemcode.playerId'), type: 'input', placeholder: t('message.gameBusiness.redeemcode.pleaseEnterPlayerId'), advanced: true },
@@ -67,7 +67,7 @@ const {
 })
 
 const columns = computed<CrudColumnConfig[]>(() => [
-  {field: 'areaId', header: t('message.gameBusiness.role.areaName'), width: '200px', bodyKey: 'areaId'},
+  {field: 'areaId', header: t('message.gameBusiness.player.areaName'), width: '200px', bodyKey: 'areaId'},
   {field: 'code', header: t('message.gameBusiness.redeemcode.code'), width: '300px', sensitive: true},
   {field: 'channelId', header: t('message.gameBusiness.redeemcode.channelId'), width: '150px', bodyKey: 'channelId'},
   {field: 'playerIdString', header: t('message.gameBusiness.redeemcode.playerId'), width: '200px'},

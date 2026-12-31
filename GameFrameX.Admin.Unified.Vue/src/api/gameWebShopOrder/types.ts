@@ -67,7 +67,7 @@ export interface GameWebShopOrderResponse {
   /** 网页商城商品id */
   gameShopId?: string;
   /** 角色id */
-  roleId?: string | null;
+  playerId?: string | null;
   /** 区服id */
   areaId?: string;
   /** 失败原因 */

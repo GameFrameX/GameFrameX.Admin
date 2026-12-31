@@ -18,7 +18,7 @@ public sealed record GamePlayerOrderIntent
     /// 角色内部主键。
     /// </summary>
     /// <remarks>
-    /// Role internal primary key.
+    /// Player internal primary key.
     /// </remarks>
     public long PlayerId { get; init; }
 

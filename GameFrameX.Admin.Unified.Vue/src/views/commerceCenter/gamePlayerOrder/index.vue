@@ -114,7 +114,7 @@
           <template #body-isSandbox="{ data }">
             <Tag :value="data.isSandbox ? t('message.gameBusiness.yes') : t('message.gameBusiness.no')" :severity="data.isSandbox ? 'warn' : undefined" />
           </template>
-          <template #body-roleRegisterTime="{ data }">{{ formatUnix(data.roleRegisterTime) }}</template>
+          <template #body-playerRegisterTime="{ data }">{{ formatUnix(data.playerRegisterTime) }}</template>
           <template #body-createdTime="{ data }">{{ formatUnix(data.createdTime) }}</template>
         </CrudDataTable>
         <detailDialog ref="detailDialogRef" :areaList="areaList" :statusOptions="statusOptions" />
@@ -174,7 +174,7 @@ const searchFields = computed(() => [
   { key: 'sourcePackageId', label: t('message.gameBusiness.order.sourcePackageId'), type: 'input', placeholder: t('message.gameBusiness.order.sourcePackageId') },
   { key: 'playerId', label: t('message.gameBusiness.order.user'), type: 'input', placeholder: t('message.gameBusiness.redeemcode.pleaseEnterPlayerId') },
   { key: 'amount', label: t('message.gameBusiness.order.moneyAmount'), type: 'number', placeholder: t('message.gameBusiness.order.pleaseEnterMoneyAmount') },
-  { key: 'areaId', label: t('message.gameBusiness.role.areaName'), type: 'select', options: areaOptions.value, optionLabel: 'label', optionValue: 'id', placeholder: t('message.gameBusiness.order.pleaseSelectArea'), advanced: true },
+  { key: 'areaId', label: t('message.gameBusiness.player.areaName'), type: 'select', options: areaOptions.value, optionLabel: 'label', optionValue: 'id', placeholder: t('message.gameBusiness.order.pleaseSelectArea'), advanced: true },
   { key: 'orderId', label: t('message.gameBusiness.order.thirdPartyOrderId'), type: 'input', placeholder: t('message.gameBusiness.order.pleaseEnterThirdPartyOrderId'), advanced: true },
   { key: 'productId', label: t('message.gameBusiness.order.commodityProductId'), type: 'input', placeholder: t('message.gameBusiness.order.pleaseEnterProductId'), advanced: true },
   { key: 'payChannel', label: t('message.gameBusiness.order.payChannel'), type: 'input', placeholder: t('message.gameBusiness.order.pleaseEnterPayChannel'), advanced: true },
@@ -265,7 +265,7 @@ const sendShowButton = (row: any) => {
 const columns = computed<CrudColumnConfig[]>(() => [
   {field: 'status', header: t('message.gameBusiness.order.orderStatus'), width: '100px', bodyKey: 'status'},
   {field: 'amount', numeric: true, header: t('message.gameBusiness.order.moneyAmountCents'), width: '100px', bodyKey: 'amount'},
-  {field: 'areaId', header: t('message.gameBusiness.role.areaName'), width: '140px', bodyKey: 'areaId'},
+  {field: 'areaId', header: t('message.gameBusiness.player.areaName'), width: '140px', bodyKey: 'areaId'},
   {field: 'playerId', numeric: true, header: t('message.gameBusiness.redeemcode.playerId'), width: '120px'},
   {field: 'accountId', numeric: true, header: t('message.gameBusiness.user.userId'), width: '140px'},
   {field: 'content', header: t('message.gameBusiness.order.orderContent'), width: '200px', bodyKey: 'content'},
@@ -279,7 +279,7 @@ const columns = computed<CrudColumnConfig[]>(() => [
   {field: 'adventureSuffix', header: t('message.gameBusiness.order.adventureSuffix'), width: '80px'},
   {field: 'orderId', header: t('message.gameBusiness.order.thirdPartyOrderId'), width: '140px'},
   {field: 'subChannel', header: t('message.gameBusiness.order.subChannel'), width: '100px'},
-  {field: 'roleRegisterTime', header: t('message.gameBusiness.order.roleRegisterTime'), width: '140px', bodyKey: 'roleRegisterTime'},
+  {field: 'playerRegisterTime', header: t('message.gameBusiness.order.playerRegisterTime'), width: '140px', bodyKey: 'playerRegisterTime'},
   {field: 'createdTime', header: t('common.label.createTime'), width: '160px', bodyKey: 'createdTime'},
 ])
 

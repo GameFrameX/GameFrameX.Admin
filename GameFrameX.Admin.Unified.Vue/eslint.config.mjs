@@ -128,7 +128,7 @@ const frozenMultiWordComponentFiles = [
     'src/views/serverCenter/gameDockerTagEntity/index.vue',
     'src/views/commerceCenter/gamePlayerOrder/index.vue',
     'src/views/commerceCenter/gamePlayerOrderFulfillment/index.vue',
-    'src/views/playerCenter/gameRoleEntity/index.vue',
+    'src/views/playerCenter/gamePlayerEntity/index.vue',
     'src/views/playerCenter/gameUserEntity/index.vue',
     'src/views/commerceCenter/gameRedeemCodeChannelEntity/index.vue',
     'src/views/commerceCenter/gameRedeemCodeEntity/index.vue',

@@ -10,13 +10,13 @@ namespace GameFrameX.Entity.Business.Game;
 
 /// <summary>
 /// 游戏兑换码渠道角色使用累计。承载兑换码分组（渠道）下每个角色的成功兑换次数，是组级角色限制额度的事实源。
-/// <para>幂等：ux_redeem_channel_role_usage 在数据库层保证 (ChannelId, RoleId) 全局唯一，并发兑换只产生一行累计，重复回调/并发请求不会插入重复行。</para>
+/// <para>幂等：ux_redeem_channel_player_usage 在数据库层保证 (ChannelId, PlayerId) 全局唯一，并发兑换只产生一行累计，重复回调/并发请求不会插入重复行。</para>
 /// <para>边界：该表只承担组级额度累计与并发兜底；兑换流水仍由 <see cref="GameRedeemCodeUseRecordEntity"/> 记录，不在此表保存兑换码快照之外的审计字段。</para>
 /// </summary>
 [SugarTable(null, "游戏兑换码渠道角色使用累计")]
-[SugarIndex("ux_redeem_channel_role_usage", nameof(ChannelId), OrderByType.Asc, nameof(RoleId), OrderByType.Asc, true)]
+[SugarIndex("ux_redeem_channel_player_usage", nameof(ChannelId), OrderByType.Asc, nameof(PlayerId), OrderByType.Asc, true)]
 [IncrementTable]
-public class GameRedeemCodeChannelRoleUsageEntity : EntityBasic
+public class GameRedeemCodeChannelPlayerUsageEntity : EntityBasic
 {
 
     /// <summary>
@@ -26,13 +26,13 @@ public class GameRedeemCodeChannelRoleUsageEntity : EntityBasic
     public long ChannelId { get; set; }
 
     /// <summary>
-    /// 角色 Id，对齐 Client API 兑换输入 <c>RoleId</c> 与使用记录 <c>PlayerId</c>。
+    /// 角色 Id，对齐 Client API 兑换输入 <c>PlayerId</c> 与使用记录 <c>PlayerId</c>。
     /// </summary>
     [SugarColumn(ColumnDescription = "角色Id", DefaultValue = "0")]
-    public long RoleId { get; set; }
+    public long PlayerId { get; set; }
 
     /// <summary>
-    /// 该角色在该渠道/分组下成功兑换的累计次数。组级额度判断 = <c>UsedCount &lt; GameRedeemCodeChannelEntity.RoleUsageLimit</c>。
+    /// 该角色在该渠道/分组下成功兑换的累计次数。组级额度判断 = <c>UsedCount &lt; GameRedeemCodeChannelEntity.PlayerUsageLimit</c>。
     /// </summary>
     [SugarColumn(ColumnDescription = "已使用次数", DefaultValue = "0")]
     public int UsedCount { get; set; }

@@ -7,7 +7,7 @@ namespace GameFrameX.Entity.Business.Game;
 /// </summary>
 [SugarTable(null, "游戏角色")]
 [IncrementTable]
-public class GameRoleEntity : EntityBasicSelect
+public class GamePlayerEntity : EntityBasicSelect
 {
 
     /// <summary>

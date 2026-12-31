@@ -501,7 +501,7 @@ Business modules for game operations; every service inherits the `GenericCrudSer
 | Feature | Service Class | What It Does |
 |------|--------|--------|
 | Game accounts | `GameUserEntityService` | Email registration, ban / unban |
-| Game roles | `GameRoleEntityService` | Role management, sandbox mode toggling, data sync from game servers |
+| Game roles | `GamePlayerService` | Role management, sandbox mode toggling, data sync from game servers |
 | Game zones | `GameAreaEntityService` | Zone management, Docker container lifecycle (create / start / stop / restart) |
 | Zone categories | `GameAreaClassifyEntityService` | Zone cluster classification |
 | Order management | `GamePlayerOrderEntityService` | Payment orders, multi-dimension filtering (status / role / zone / channel / platform / date) |

@@ -32,7 +32,7 @@ public class ApplePaymentHandler : IPaymentChannelHandler
     /// 输出携带玩家的角色 ID 与商品编号，由客户端完成购买后凭收据或交易号发起验证。
     /// </summary>
     /// <remarks>
-    /// Creates an order. Apple In-App Purchase needs no server-side pre-order, so this returns success with the client payment flag set; the output carries the player's role ID and the product id, and the client verifies with a receipt or transaction ID after the purchase completes.
+    /// Creates an order. Apple In-App Purchase needs no server-side pre-order, so this returns success with the client payment flag set; the output carries the player's player ID and the product id, and the client verifies with a receipt or transaction ID after the purchase completes.
     /// </remarks>
     /// <param name="entity">订单实体 / Order entity</param>
     /// <param name="input">创建订单的输入参数，本渠道未使用 / Order creation input, unused by this channel</param>

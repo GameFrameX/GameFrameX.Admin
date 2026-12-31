@@ -171,7 +171,7 @@ export default {
         player: '玩家',
         rewardTemplate: '奖励模板',
         announcement: '公告',
-        gameRoleEntity: '游戏角色',
+        gamePlayerEntity: '游戏角色',
         gameAnnouncementEntity: '游戏公告',
         gameBannerAnnouncementEntity: '游戏内横幅公告',
         gameUserEntity: '游戏用户',

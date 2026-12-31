@@ -35,7 +35,7 @@ public sealed class GamePlayerOrderSignatureResolver : ISignatureKeyResolver, IP
         var action = _context.HttpContext?.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>();
         if (action == null || !((action.ControllerTypeInfo == typeof(GamePlayerOrderController) && action.ActionName is nameof(GamePlayerOrderController.Create) or nameof(GamePlayerOrderController.QueryOrder) or nameof(GamePlayerOrderController.ListPendingOrders)) ||
             (action.ControllerTypeInfo == typeof(GameFrameX.Client.Api.GameAccount.GameAccountSessionController) && action.ActionName == nameof(GameFrameX.Client.Api.GameAccount.GameAccountSessionController.Login)) ||
-            (action.ControllerName == "GameRole" && replayKey.StartsWith("sig:mid:v2:u2-session-", StringComparison.Ordinal)))) { return null; }
+            (action.ControllerName == "GamePlayer" && replayKey.StartsWith("sig:mid:v2:u2-session-", StringComparison.Ordinal)))) { return null; }
         var digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(replayKey)));
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var expired = await _database.Queryable<GamePlayerOrderSignatureNonceEntity>().Where(row => row.ExpiresAt < now)
@@ -59,7 +59,7 @@ public sealed class GamePlayerOrderSignatureResolver : ISignatureKeyResolver, IP
         var context = _context.HttpContext;
         var action = context?.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>();
         if (context == null || action == null || (!(action.ControllerTypeInfo == typeof(GamePlayerOrderController) && action.ActionName is nameof(GamePlayerOrderController.QueryOrder) or nameof(GamePlayerOrderController.ListPendingOrders)) &&
-            !(action.ControllerName == "GameRole" && action.ActionName == "Login"))) { return denied; }
+            !(action.ControllerName == "GamePlayer" && action.ActionName == "Login"))) { return denied; }
         var bearer = context.Request.Headers.Authorization.ToString();
         if (!bearer.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)) { return denied; }
         var principal = await _tokens.ValidateAsync(bearer[7..].Trim());

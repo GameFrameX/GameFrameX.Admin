@@ -19,7 +19,7 @@ public sealed class AdMobAdvertisementCallbackHandler : AdvertisementCallbackHan
         get { return "GoogleAdMob"; }
     }
 
-    public AdMobAdvertisementCallbackHandler(SqlSugarRepository<GameRoleEntity> roleRepository) : base(roleRepository)
+    public AdMobAdvertisementCallbackHandler(SqlSugarRepository<GamePlayerEntity> playerRepository) : base(playerRepository)
     {
     }
 
@@ -117,7 +117,7 @@ public sealed class AdMobAdvertisementCallbackHandler : AdvertisementCallbackHan
         });
     }
 
-    public async Task<RoleResolution?> ResolveRoleAsync(object option, IQueryCollection query)
+    public async Task<PlayerResolution?> ResolvePlayerAsync(object option, IQueryCollection query)
     {
         var typed = option as GoogleAdMobAdvertisementCallbackOption;
         if (typed == null)
@@ -146,14 +146,14 @@ public sealed class AdMobAdvertisementCallbackHandler : AdvertisementCallbackHan
             return null;
         }
 
-        var role = await RoleRepository.GetByIdAsync(playerId);
-        if (role == null)
+        var player = await PlayerRepository.GetByIdAsync(playerId);
+        if (player == null)
         {
             return null;
         }
 
         long userId = 0;
         long.TryParse(custom.UserId, out userId);
-        return new RoleResolution { Role = role, UserId = userId, };
+        return new PlayerResolution { Player = player, UserId = userId, };
     }
 }

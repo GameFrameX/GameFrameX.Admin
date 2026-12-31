@@ -17,7 +17,7 @@ public sealed class TopOnAdvertisementCallbackHandler : AdvertisementCallbackHan
         get { return "TopOn"; }
     }
 
-    public TopOnAdvertisementCallbackHandler(SqlSugarRepository<GameRoleEntity> roleRepository) : base(roleRepository)
+    public TopOnAdvertisementCallbackHandler(SqlSugarRepository<GamePlayerEntity> playerRepository) : base(playerRepository)
     {
     }
 
@@ -80,14 +80,14 @@ public sealed class TopOnAdvertisementCallbackHandler : AdvertisementCallbackHan
         });
     }
 
-    public Task<RoleResolution?> ResolveRoleAsync(object option, IQueryCollection query)
+    public Task<PlayerResolution?> ResolvePlayerAsync(object option, IQueryCollection query)
     {
         var typed = option as TopOnAdvertisementCallbackOption;
         if (typed == null)
         {
-            return Task.FromResult<RoleResolution?>(null);
+            return Task.FromResult<PlayerResolution?>(null);
         }
 
-        return ResolveRoleByIdAsync(query, typed.userIdParam);
+        return ResolvePlayerByIdAsync(query, typed.userIdParam);
     }
 }

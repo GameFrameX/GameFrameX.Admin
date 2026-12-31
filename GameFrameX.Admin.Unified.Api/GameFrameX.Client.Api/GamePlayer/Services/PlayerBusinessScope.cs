@@ -1,6 +1,6 @@
 using GameFrameX.Client.Api.Services.Auth;
 
-namespace GameFrameX.Client.Api.GameRole.Services;
+namespace GameFrameX.Client.Api.GamePlayer.Services;
 
 /// <summary>玩家业务入口先验证本人及应用，再检查应用档案；共享账号不提供应用归属。</summary>
 internal static class PlayerBusinessScope

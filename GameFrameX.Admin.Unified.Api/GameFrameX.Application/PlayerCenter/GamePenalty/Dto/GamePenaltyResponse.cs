@@ -18,12 +18,12 @@ public class GamePenaltyResponse : IBasePageResponse<Entity.Business.Game.GamePe
     public long? AreaId { get; set; }
 
     /// <summary>
-    /// 处罚对象类型（Account / Role / Device / Ip）。
+    /// 处罚对象类型（Account / Player / Device / Ip）。
     /// </summary>
     public PenaltyTargetTypeEnum TargetType { get; set; }
 
     /// <summary>
-    /// 对象标识（AccountId / RoleId / 设备标识 / IP）。
+    /// 对象标识（AccountId / PlayerId / 设备标识 / IP）。
     /// </summary>
     public string TargetId { get; set; } = null!;
 

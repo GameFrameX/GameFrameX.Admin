@@ -18,7 +18,7 @@ public sealed class GameWebShopBuyRequest
     /// <summary>
     /// 角色id
     /// </summary>
-    public long RoleId { get; set; }
+    public long PlayerId { get; set; }
 
     /// <summary>
     /// 下单分包，必须大于 0、属于已验签应用且等于当前会话登录时绑定的分包；随请求体参与签名，缺失或不一致按 PackageIdentityRequired 拒绝

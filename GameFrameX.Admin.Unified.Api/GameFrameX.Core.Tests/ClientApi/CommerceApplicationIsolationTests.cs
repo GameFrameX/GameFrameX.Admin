@@ -173,14 +173,14 @@ public sealed class CommerceApplicationIsolationTests
             var b = Shop(db, handler, OtherApplication, 6002);
             Assert.Equal(5001, Data(await a.Get(new GameWebShopListRequest { PackageId = OwnPackage }))[0].GetProperty("Id").GetInt64());
             Assert.Equal(5002, Data(await b.Get(new GameWebShopListRequest { PackageId = ForeignPackage }))[0].GetProperty("Id").GetInt64());
-            Assert.NotEqual(0, Code(await b.Buy(new() { PackageId = ForeignPackage, Id = 5001, AreaId = 2002, RoleId = 3002, Type = "alipay" })));
+            Assert.NotEqual(0, Code(await b.Buy(new() { PackageId = ForeignPackage, Id = 5001, AreaId = 2002, PlayerId = 3002, Type = "alipay" })));
             Assert.Empty(handler.RequestPaths);
             db.MainDb.Updateable<GameGoodsEntity>().SetColumns(x => x.ApplicationId == OtherApplication).Where(x => x.Id == 11).ExecuteCommand();
-            Assert.NotEqual(0, Code(await a.Buy(new() { PackageId = OwnPackage, Id = 5001, AreaId = 2001, RoleId = 3001, Type = "alipay" })));
+            Assert.NotEqual(0, Code(await a.Buy(new() { PackageId = OwnPackage, Id = 5001, AreaId = 2001, PlayerId = 3001, Type = "alipay" })));
             Assert.Empty(handler.RequestPaths);
             Assert.Empty(db.MainDb.Queryable<GamePlayerOrderEntity>().ToList());
             db.MainDb.Updateable<GameGoodsEntity>().SetColumns(x => x.ApplicationId == db.TestApplication.Id).Where(x => x.Id == 11).ExecuteCommand();
-            var bought = await a.Buy(new() { PackageId = OwnPackage, Id = 5001, AreaId = 2001, RoleId = 3001, Type = "alipay" });
+            var bought = await a.Buy(new() { PackageId = OwnPackage, Id = 5001, AreaId = 2001, PlayerId = 3001, Type = "alipay" });
             Assert.Equal(0, Code(bought));
             var orderId = Data(bought).GetProperty("OrderId").GetString()!;
             Assert.Equal(db.TestApplication.Id, db.MainDb.Queryable<GamePlayerOrderEntity>().Single().ApplicationId);
@@ -191,8 +191,8 @@ public sealed class CommerceApplicationIsolationTests
             Assert.Equal(0, Code(await a.NotifyWebShop(Notify(orderId, "secret-a"))));
             Assert.Equal(1, handler.GameServer.GrantCalls);
             Assert.Equal(GamePlayerOrderStatusEnum.Shipped, db.MainDb.Queryable<GamePlayerOrderEntity>().Single().Status);
-            Assert.Equal(650, db.MainDb.Queryable<GameRoleEntity>().Single(x => x.Id == 3001).AllRecharge);
-            Assert.Equal(0, db.MainDb.Queryable<GameRoleEntity>().Single(x => x.Id == 3002).AllRecharge);
+            Assert.Equal(650, db.MainDb.Queryable<GamePlayerEntity>().Single(x => x.Id == 3001).AllRecharge);
+            Assert.Equal(0, db.MainDb.Queryable<GamePlayerEntity>().Single(x => x.Id == 3002).AllRecharge);
             Assert.NotEqual(0, Code(await b.NotifyWebShop(Notify(orderId, "secret-b"))));
             Assert.Equal(1, handler.GameServer.GrantCalls);
             // 统一账本：A 应用的回调只在 A 应用建一行采购意图并经同一投递器发放；B 应用的角色与账本不受影响。
@@ -205,25 +205,25 @@ public sealed class CommerceApplicationIsolationTests
     }
 
     [Fact]
-    public async Task Redeem_RejectsForeignCodeRoleAndChannel_BeforeDispatch_AndRecordsOwnReward()
+    public async Task Redeem_RejectsForeignCodePlayerAndChannel_BeforeDispatch_AndRecordsOwnReward()
     {
         using (var db = Graph())
         {
-            db.InitBusinessTables(typeof(GameRedeemCodeEntity), typeof(GameRedeemCodeUseRecordEntity), typeof(GameRedeemCodeChannelEntity), typeof(GameRedeemCodeChannelRoleUsageEntity));
+            db.InitBusinessTables(typeof(GameRedeemCodeEntity), typeof(GameRedeemCodeUseRecordEntity), typeof(GameRedeemCodeChannelEntity), typeof(GameRedeemCodeChannelPlayerUsageEntity));
             db.SeedRedeemCode(4001, "OWN", 2001, "[]");
             db.SeedRedeemCode(4002, "OTHER", 2002, "[]");
             db.SeedChannel(5001, "foreign-channel", applicationId: OtherApplication);
             db.SeedRedeemCode(4003, "WRONG-CHANNEL", 2001, "[]", channelId: 5001);
             var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
-            var controller = new GameRedeemCodeController(db.Repository<GameRedeemCodeEntity>(), db.Repository<GameRedeemCodeUseRecordEntity>(), db.Repository<GameRedeemCodeChannelEntity>(), db.Repository<GameRedeemCodeChannelRoleUsageEntity>(), db.Repository<GameAreaEntity>(), new HttpClient(handler));
+            var controller = new GameRedeemCodeController(db.Repository<GameRedeemCodeEntity>(), db.Repository<GameRedeemCodeUseRecordEntity>(), db.Repository<GameRedeemCodeChannelEntity>(), db.Repository<GameRedeemCodeChannelPlayerUsageEntity>(), db.Repository<GameAreaEntity>(), new HttpClient(handler));
             PlayerBusinessTestContext.Attach(controller, db, User, packageId: OwnPackage);
-            Assert.NotEqual(0, Code(await controller.Consume(new() { PackageId = OwnPackage, AreaId = 2001, RoleId = 3001, Code = "OTHER" })));
-            Assert.NotEqual(0, Code(await controller.Consume(new() { PackageId = OwnPackage, AreaId = 2001, RoleId = 3002, Code = "OWN" })));
-            Assert.NotEqual(0, Code(await controller.Consume(new() { PackageId = OwnPackage, AreaId = 2001, RoleId = 3001, Code = "WRONG-CHANNEL" })));
-            await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.Consume(new() { PackageId = OwnPackage, AreaId = 2002, RoleId = 3002, Code = "OTHER" }));
+            Assert.NotEqual(0, Code(await controller.Consume(new() { PackageId = OwnPackage, AreaId = 2001, PlayerId = 3001, Code = "OTHER" })));
+            Assert.NotEqual(0, Code(await controller.Consume(new() { PackageId = OwnPackage, AreaId = 2001, PlayerId = 3002, Code = "OWN" })));
+            Assert.NotEqual(0, Code(await controller.Consume(new() { PackageId = OwnPackage, AreaId = 2001, PlayerId = 3001, Code = "WRONG-CHANNEL" })));
+            await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.Consume(new() { PackageId = OwnPackage, AreaId = 2002, PlayerId = 3002, Code = "OTHER" }));
             Assert.Empty(handler.RequestPaths);
-            Assert.Equal(0, Code(await controller.Consume(new() { PackageId = OwnPackage, AreaId = 2001, RoleId = 3001, Code = "OWN" })));
-            Assert.NotEqual(0, Code(await controller.Consume(new() { PackageId = OwnPackage, AreaId = 2001, RoleId = 3001, Code = "OWN" })));
+            Assert.Equal(0, Code(await controller.Consume(new() { PackageId = OwnPackage, AreaId = 2001, PlayerId = 3001, Code = "OWN" })));
+            Assert.NotEqual(0, Code(await controller.Consume(new() { PackageId = OwnPackage, AreaId = 2001, PlayerId = 3001, Code = "OWN" })));
             Assert.Equal(1, handler.Count("/game/api/req_player_send_item"));
             Assert.Equal(1, db.MainDb.Queryable<GameRedeemCodeEntity>().Single(x => x.Code == "OWN").UsedCount);
             Assert.Equal(0, db.MainDb.Queryable<GameRedeemCodeEntity>().Single(x => x.Code == "OTHER").UsedCount);
@@ -487,7 +487,7 @@ public sealed class CommerceApplicationIsolationTests
     [InlineData("package", 70400007)]
     [InlineData("disabled", 70400008)]
     [InlineData("inherit", 70400009)]
-    [InlineData("role", 70400010)]
+    [InlineData("player", 70400010)]
     [InlineData("application", 70200003)]
     [InlineData("account", 70400010)]
     [InlineData("restricted", 70200003)]
@@ -504,7 +504,7 @@ public sealed class CommerceApplicationIsolationTests
         {
             await GamePlayerOrderTestContext.SeedAsync(db);
             var purchase = GamePlayerOrderTestContext.CreateController(db);
-            var request = GamePlayerOrderTestContext.Create(db.TestApplication.Id, playerId: scenario == "role" ? "3003" : "3001",
+            var request = GamePlayerOrderTestContext.Create(db.TestApplication.Id, playerId: scenario == "player" ? "3003" : "3001",
                 areaId: scenario == "area" ? "2002" : "2001");
             if (scenario == "package") { request.PackageId = 0; }
             if (scenario is "disabled" or "inherit")
@@ -561,8 +561,8 @@ public sealed class CommerceApplicationIsolationTests
         db.SeedAreaClassify(20, OtherApplication);
         db.SeedArea(2001, 10);
         db.SeedArea(2002, 20);
-        db.SeedRole(3001, User, 2001);
-        db.SeedRole(3002, User, 2002);
+        db.SeedPlayer(3001, User, 2001);
+        db.SeedPlayer(3002, User, 2002);
         db.SeedPackage(6001, "commerce.a");
         db.SeedPackage(6002, "commerce.b", OtherApplication);
         db.InitBusinessTables(typeof(GamePlayerOrderPolicyEntity), typeof(GamePlayerOrderFulfillmentEntity), typeof(GamePlayerOrderChannelTransactionEntity), typeof(GameFrameX.Entity.Business.Game.App.GameAppPackageEntity));
@@ -601,7 +601,7 @@ public sealed class CommerceApplicationIsolationTests
         var intents = new GamePlayerOrderFulfillmentIntentService(db.MainDb, TimeProvider.System);
         var dispatcher = new GamePlayerOrderFulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler), FulfillmentTestOptions.Signed), new FulfillmentOptions(), TimeProvider.System, intents);
         var controller = new GamePlayerOrderController(
-            db.Repository<GamePlayerOrderEntity>(), db.Repository<GameRoleEntity>(), new HttpClient(handler, false),
+            db.Repository<GamePlayerOrderEntity>(), db.Repository<GamePlayerEntity>(), new HttpClient(handler, false),
             dispatcher,
             new GamePlayerOrderRefundService(db.MainDb, intents, dispatcher, TimeProvider.System),
             null!, null!, null!,
@@ -622,7 +622,7 @@ public sealed class CommerceApplicationIsolationTests
         // 与 CreatePayController 同构：回调内联投递共用账本、投递器与能出终局回执的游戏服。
         var intents = new GamePlayerOrderFulfillmentIntentService(db.MainDb, TimeProvider.System);
         var dispatcher = new GamePlayerOrderFulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler), FulfillmentTestOptions.Signed), new FulfillmentOptions(), TimeProvider.System, intents);
-        var result = PlayerBusinessTestContext.Attach(new GameWebShopController(new HttpClient(handler, false), db.Repository<GameWebShopEntity>(), db.Repository<GameRoleEntity>(), db.Repository<GameAreaEntity>(), db.Repository<GamePlayerOrderEntity>(), db.Repository<SystemConfigEntity>(), intents, dispatcher,
+        var result = PlayerBusinessTestContext.Attach(new GameWebShopController(new HttpClient(handler, false), db.Repository<GameWebShopEntity>(), db.Repository<GamePlayerEntity>(), db.Repository<GameAreaEntity>(), db.Repository<GamePlayerOrderEntity>(), db.Repository<SystemConfigEntity>(), intents, dispatcher,
             new GameFrameX.Application.CommerceCenter.GamePlayerOrder.GamePlayerOrderPaymentService(db.MainDb, TimeProvider.System),
             TimeProvider.System), db, User, app, package);
         result.HttpContext.Items[PaymentOptionSettingProvider.PackageIdKey] = package;

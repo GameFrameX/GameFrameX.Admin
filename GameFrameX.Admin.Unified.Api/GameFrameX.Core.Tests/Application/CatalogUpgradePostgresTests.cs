@@ -58,8 +58,8 @@ public sealed class CatalogUpgradePostgresTests
                 Assert.Equal(beforeGrants, await Grants());
                 foreach (var binding in new ExpectedBinding[]
                 {
-                    new("POST api/gamerole/select", "gameRoleEntity:page"),
-                    new("POST api/gamerole/selectstring", "gameRoleEntity:page"),
+                    new("POST api/gameplayer/select", "gamePlayerEntity:page"),
+                    new("POST api/gameplayer/selectstring", "gamePlayerEntity:page"),
                     new("POST api/gameareaclassify/selectstring", "gameAreaClassifyEntity:select"),
                     new("POST api/globallanguage/selectstring", "globalLanguage:selectString"),
                     new("POST api/systemdatabase/deletecolumn", "systemDatabase:deleteColumn"),

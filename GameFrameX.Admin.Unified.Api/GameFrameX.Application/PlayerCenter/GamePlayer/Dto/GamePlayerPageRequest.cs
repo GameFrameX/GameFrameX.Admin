@@ -1,9 +1,9 @@
-namespace GameFrameX.Application.PlayerCenter.GameRole.Dto;
+namespace GameFrameX.Application.PlayerCenter.GamePlayer.Dto;
 
 /// <summary>
 /// 游戏角色分页查询输入参数
 /// </summary>
-public class PageGameRoleEntityRequest : BaseAreaPageRequest
+public class GamePlayerPageRequest : BaseAreaPageRequest
 {
     /// <summary>
     /// 用户ID
@@ -13,7 +13,7 @@ public class PageGameRoleEntityRequest : BaseAreaPageRequest
     /// <summary>
     /// 角色ID
     /// </summary>
-    public long? Id { get; set; }
+    public long? PlayerId { get; set; }
 
     /// <summary>
     /// 是否是沙盒账户
@@ -38,7 +38,7 @@ public class PageGameRoleEntityRequest : BaseAreaPageRequest
     /// <summary>
     /// 最后登录时间范围
     /// </summary>
-    public List<long> LogoutTime { get; set; } = null!;
+    public List<long> LastLoginTime { get; set; } = null!;
 
     /// <summary>
     /// 累充最小值(分)

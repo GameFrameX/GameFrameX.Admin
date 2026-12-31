@@ -20,7 +20,7 @@ namespace GameFrameX.Core.Tests.GamePlayerOrder;
 public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
 {
     private const long OrderId = 7001;
-    private const long RoleId = 20001;
+    private const long PlayerId = 20001;
     private const long AccountId = 1;
     private const long AreaId = 10001;
 
@@ -36,7 +36,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
     {
         (_db, _dbOwnership) = FulfillmentTestDatabase.Create();
         _db.Aop.DataExecuting = SqlSugarAopHelper.HandleBaseAudit;
-        _db.CodeFirst.InitTables<GameAreaEntity, GameRoleEntity, GamePlayerOrderEntity, GamePlayerOrderFulfillmentEntity, GamePlayerOrderChannelTransactionEntity>();
+        _db.CodeFirst.InitTables<GameAreaEntity, GamePlayerEntity, GamePlayerOrderEntity, GamePlayerOrderFulfillmentEntity, GamePlayerOrderChannelTransactionEntity>();
         _db.CodeFirst.InitTables<GamePaymentConfigVersionEntity>();
         _db.CodeFirst.InitTables<ApplicationEntity>();
         ReadServiceTestAuthorization.Insert(_db, new ApplicationEntity { Id = ReadServiceTestAuthorization.ApplicationId, Name = "fulfillment", Code = "fulfillment", IsEnabled = true });
@@ -56,7 +56,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
         Assert.Equal(FulfillmentOutcome.Settled, result.Outcome);
         Assert.True(result.IsSettled);
         Assert.Equal(GamePlayerOrderStatusEnum.Shipped, (await OrderAsync()).Status);
-        Assert.Equal(100, (await RoleAsync()).AllRecharge);
+        Assert.Equal(100, (await PlayerAsync()).AllRecharge);
         Assert.Equal(1, _gameServer.GrantCalls);
         var transaction = await _db.Queryable<GamePlayerOrderChannelTransactionEntity>().SingleAsync(row => row.OrderId == OrderId);
         Assert.Equal(ChannelTransactionResult.Confirmed, transaction.Result);
@@ -95,7 +95,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
         Assert.True(replay.IsSettled);
         Assert.Equal(0, byWorker);
         Assert.Equal(GamePlayerOrderStatusEnum.Shipped, (await OrderAsync()).Status);
-        Assert.Equal(100, (await RoleAsync()).AllRecharge);
+        Assert.Equal(100, (await PlayerAsync()).AllRecharge);
         Assert.Equal(1, _gameServer.GrantCalls);
         Assert.Equal(0, _gameServer.QueryCalls);
         Assert.Single(await LedgersAsync());
@@ -115,17 +115,17 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
         Assert.Equal("payment-unverified", ledger.FailureReason);
         Assert.Equal(0, ledger.AttemptCount);
         Assert.Equal(GamePlayerOrderStatusEnum.NotShipped, (await OrderAsync()).Status);
-        Assert.Equal(0, (await RoleAsync()).AllRecharge);
+        Assert.Equal(0, (await PlayerAsync()).AllRecharge);
         Assert.Equal(0, _gameServer.GrantCalls);
     }
 
     [Theory]
     [InlineData("other-account")]
     [InlineData("other-area")]
-    public async Task DeliverAsync_RoleOutsideOrderAccountOrArea_ReviewsTargetInvalid(string mismatch)
+    public async Task DeliverAsync_PlayerOutsideOrderAccountOrArea_ReviewsTargetInvalid(string mismatch)
     {
         await FulfillmentTestSeed.SeedAsync(_db, OrderId,
-            roleUserId: mismatch == "other-account" ? 2 : AccountId,
+            playerUserId: mismatch == "other-account" ? 2 : AccountId,
             orderAreaId: mismatch == "other-area" ? 10002 : AreaId);
 
         var result = await _dispatcher.DeliverAsync(OrderId);
@@ -144,7 +144,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
         await FulfillmentTestSeed.SeedAsync(_db, OrderId);
         var content = JsonHelper.Serialize(new GamePlayerOrderRewardSnapshot
         {
-            RoleId = RoleId, ProductId = "30001", Amount = 100, IsNeedPay = true, GrantKind = FulfillmentItems.TypedGrantKind,
+            PlayerId = PlayerId, ProductId = "30001", Amount = 100, IsNeedPay = true, GrantKind = FulfillmentItems.TypedGrantKind,
             RewardsItem = new List<PropertyItemResponse>(),
         });
         await FulfillmentTestSeed.RewriteContentAsync(_db, OrderId, content, FulfillmentItems.CanonicalDigest(content));
@@ -167,7 +167,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
         await FulfillmentTestSeed.SeedAsync(_db, OrderId);
         var content = JsonHelper.Serialize(new GamePlayerOrderRewardSnapshot
         {
-            RoleId = RoleId, ProductId = "30001", Amount = 100, IsNeedPay = true,
+            PlayerId = PlayerId, ProductId = "30001", Amount = 100, IsNeedPay = true,
             RewardsItem = new List<PropertyItemResponse>(),
         });
         await FulfillmentTestSeed.RewriteContentAsync(_db, OrderId, content, FulfillmentItems.CanonicalDigest(content));
@@ -190,7 +190,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
 
         Assert.True(result.IsSettled);
         Assert.Equal(GamePlayerOrderStatusEnum.Shipped, (await OrderAsync()).Status);
-        Assert.Equal(0, (await RoleAsync()).AllRecharge);
+        Assert.Equal(0, (await PlayerAsync()).AllRecharge);
         Assert.Equal(1, _gameServer.GrantCalls);
     }
 
@@ -205,7 +205,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
         var ledger = await PurchaseAsync();
         Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Voided, ledger.Status);
         Assert.Equal("order-already-shipped", ledger.FailureReason);
-        Assert.Equal(0, (await RoleAsync()).AllRecharge);
+        Assert.Equal(0, (await PlayerAsync()).AllRecharge);
         Assert.Equal(0, _gameServer.GrantCalls);
     }
 
@@ -251,7 +251,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
         Assert.Equal(4, exhausted.AttemptCount);
         Assert.Null(exhausted.NextRetryAt);
         Assert.Equal(GamePlayerOrderStatusEnum.NotShipped, (await OrderAsync()).Status);
-        Assert.Equal(0, (await RoleAsync()).AllRecharge);
+        Assert.Equal(0, (await PlayerAsync()).AllRecharge);
 
         _clock.AdvanceSeconds(10_000);
         Assert.Equal(0, await _dispatcher.DispatchDueAsync("worker"));
@@ -286,7 +286,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
         Assert.Equal(ledger.IdempotencyKey, manual.IdempotencyKey);
         Assert.Equal(6, manual.AttemptCount);
         Assert.Equal(GamePlayerOrderStatusEnum.Shipped, (await OrderAsync()).Status);
-        Assert.Equal(100, (await RoleAsync()).AllRecharge);
+        Assert.Equal(100, (await PlayerAsync()).AllRecharge);
         // 首次投递、人工补发被拒、人工补发成功各一次；投递次数被人工置为 4 后继续累加到 6。
         Assert.Equal(3, _gameServer.GrantCalls);
         Assert.Equal(new[] { ledger.IdempotencyKey }, _gameServer.SeenKeys.Distinct().ToArray());
@@ -382,7 +382,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
 
         Assert.True(result.IsSettled);
         Assert.Equal(GamePlayerOrderStatusEnum.Shipped, (await OrderAsync()).Status);
-        Assert.Equal(100, (await RoleAsync()).AllRecharge);
+        Assert.Equal(100, (await PlayerAsync()).AllRecharge);
         Assert.Equal(3, _gameServer.GrantCalls);
         var rows = await LedgersAsync();
         Assert.Equal(new[] { GamePlayerOrderFulfillmentTypeEnum.Purchase, GamePlayerOrderFulfillmentTypeEnum.Compensate, GamePlayerOrderFulfillmentTypeEnum.Compensate }, rows.Select(row => row.Type).OrderBy(type => type).ToArray());
@@ -445,7 +445,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
         var refund = await RefundAsync();
         Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Voided, refund.Status);
         Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Voided, (await PurchaseAsync()).Status);
-        Assert.Equal(0, (await RoleAsync()).AllRecharge);
+        Assert.Equal(0, (await PlayerAsync()).AllRecharge);
         Assert.Equal(0, _gameServer.GrantCalls);
         Assert.Equal(0, _gameServer.RevokeCalls);
         Assert.Equal(0, await _dispatcher.DispatchDueAsync("worker"));
@@ -463,7 +463,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
         Assert.True(result.IsSettled);
         Assert.True(replay.IsSettled);
         Assert.Equal(GamePlayerOrderStatusEnum.Refunded, (await OrderAsync()).Status);
-        Assert.Equal(0, (await RoleAsync()).AllRecharge);
+        Assert.Equal(0, (await PlayerAsync()).AllRecharge);
         Assert.Equal(1, _gameServer.GrantCalls);
         Assert.Equal(1, _gameServer.RevokeCalls);
         var refund = await RefundAsync();
@@ -480,13 +480,13 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
         await FulfillmentTestSeed.SeedConfirmedTransactionAsync(_db, OrderId);
         var delivered = await _dispatcher.DeliverAsync(OrderId);
         Assert.True(delivered.IsSettled);
-        Assert.Equal(100, (await RoleAsync()).AllRecharge);
+        Assert.Equal(100, (await PlayerAsync()).AllRecharge);
 
         var result = await _refunds.RecordChannelRefundAsync(OrderId, "test");
 
         Assert.True(result.IsSettled);
         Assert.Equal(GamePlayerOrderStatusEnum.Refunded, (await OrderAsync()).Status);
-        Assert.Equal(100, (await RoleAsync()).AllRecharge);
+        Assert.Equal(100, (await PlayerAsync()).AllRecharge);
         Assert.Equal(1, _gameServer.GrantCalls);
         Assert.Equal(0, _gameServer.RevokeCalls);
         var refund = await RefundAsync();
@@ -519,7 +519,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
         Assert.Equal(0, due);
         Assert.Equal(0, _gameServer.GrantCalls);
         Assert.Equal(0, _gameServer.RevokeCalls);
-        Assert.Equal(0, (await RoleAsync()).AllRecharge);
+        Assert.Equal(0, (await PlayerAsync()).AllRecharge);
     }
 
     [Fact]
@@ -548,7 +548,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
         Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Success, settled.Status);
         Assert.Equal(1, settled.AttemptCount);
         Assert.Equal(GamePlayerOrderStatusEnum.Shipped, (await OrderAsync()).Status);
-        Assert.Equal(100, (await RoleAsync()).AllRecharge);
+        Assert.Equal(100, (await PlayerAsync()).AllRecharge);
     }
 
     [Theory]
@@ -604,7 +604,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
 
     private Task<GamePlayerOrderEntity> OrderAsync() => _db.Queryable<GamePlayerOrderEntity>().SingleAsync(row => row.Id == OrderId);
 
-    private Task<GameRoleEntity> RoleAsync() => _db.Queryable<GameRoleEntity>().SingleAsync(row => row.Id == RoleId);
+    private Task<GamePlayerEntity> PlayerAsync() => _db.Queryable<GamePlayerEntity>().SingleAsync(row => row.Id == PlayerId);
 
     private Task<GamePlayerOrderFulfillmentEntity> PurchaseAsync() => _intents.FindPurchaseAsync(ReadServiceTestAuthorization.ApplicationId, OrderId)!;
 
@@ -624,8 +624,8 @@ internal static class FulfillmentTestSeed
 {
     public const string GameServerAddress = "https://game-server.test";
 
-    public static async Task SeedAsync(ISqlSugarClient db, long orderId, GamePlayerOrderStatusEnum status = GamePlayerOrderStatusEnum.NotShipped, long roleId = 20001,
-        long roleUserId = 1, string orderAccountId = "1", long areaId = 10001, string providerTransactionId = "txn-7001",
+    public static async Task SeedAsync(ISqlSugarClient db, long orderId, GamePlayerOrderStatusEnum status = GamePlayerOrderStatusEnum.NotShipped, long playerId = 20001,
+        long playerUserId = 1, string orderAccountId = "1", long areaId = 10001, string providerTransactionId = "txn-7001",
         bool isSandbox = false, bool isDirect = false, long? orderAreaId = null)
     {
         var applicationId = ReadServiceTestAuthorization.ApplicationId;
@@ -639,26 +639,26 @@ internal static class FulfillmentTestSeed
             ServerEvents = "test", AccessControls = "test", ServerContainerId = "test", ServerParams = "test", AppVersion = "test",
         }).ExecuteCommandAsync();
 
-        await db.Insertable(new GameRoleEntity
+        await db.Insertable(new GamePlayerEntity
         {
-            Id = roleId, CreatedId = 1, CreatedTime = now, CreatedName = "test", UpdateCount = 0, UpdateTime = now, UpdatedId = 1, UpdatedName = "test",
-            IsDeleted = false, IsEnabled = true, DeleteTime = 0, DeletedId = 0, DeletedName = string.Empty, RowVersion = 0, Name = "test-role", Description = "test-role",
-            UserId = roleUserId, AreaId = areaId, Level = 1, IsSandbox = false, LastLoginTime = now, State = 0, Avatar = 0, CurrentExp = 0, CurrentLevelConfigId = 0,
+            Id = playerId, CreatedId = 1, CreatedTime = now, CreatedName = "test", UpdateCount = 0, UpdateTime = now, UpdatedId = 1, UpdatedName = "test",
+            IsDeleted = false, IsEnabled = true, DeleteTime = 0, DeletedId = 0, DeletedName = string.Empty, RowVersion = 0, Name = "test-player", Description = "test-player",
+            UserId = playerUserId, AreaId = areaId, Level = 1, IsSandbox = false, LastLoginTime = now, State = 0, Avatar = 0, CurrentExp = 0, CurrentLevelConfigId = 0,
             Gender = false, AvatarFrame = 0, AllRecharge = 0, OnlineTime = 0,
         }).ExecuteCommandAsync();
 
         var content = JsonHelper.Serialize(new GamePlayerOrderRewardSnapshot
         {
-            RoleId = roleId, ProductId = "30001", Amount = 100, IsNeedPay = true,
+            PlayerId = playerId, ProductId = "30001", Amount = 100, IsNeedPay = true,
             RewardsItem = new List<PropertyItemResponse> { new() { Id = 1, ItemId = 1, Count = 10, } },
         });
         await db.Insertable(new GamePlayerOrderEntity
         {
             ApplicationId = applicationId, Id = orderId, CreatedId = 1, CreatedTime = now, CreatedName = "test", UpdateCount = 0, UpdateTime = now,
             UpdatedId = 1, UpdatedName = "test", IsDeleted = false, IsEnabled = true, DeleteTime = 0, DeletedId = 0, DeletedName = string.Empty, RowVersion = 0,
-            AreaId = orderAreaId ?? areaId, PlayerId = roleId.ToString(), Status = status, Amount = 100, ProductId = "30001", OrderId = $"provider-{orderId}", AccountId = orderAccountId,
+            AreaId = orderAreaId ?? areaId, PlayerId = playerId.ToString(), Status = status, Amount = 100, ProductId = "30001", OrderId = $"provider-{orderId}", AccountId = orderAccountId,
             Channel = "channel", PayChannel = "google", Platform = "android", IsSandbox = isSandbox, IsDirectPurchase = isDirect, AdventureSuffix = string.Empty,
-            RoleRegisterTime = now, AppleTransactionId = string.Empty, AppleOriginalTransactionId = string.Empty, AppleReceiptEnvironment = string.Empty, AppleVerifiedTime = now,
+            PlayerRegisterTime = now, AppleTransactionId = string.Empty, AppleOriginalTransactionId = string.Empty, AppleReceiptEnvironment = string.Empty, AppleVerifiedTime = now,
             ProviderTransactionId = providerTransactionId, PaidAt = now, Currency = "CNY",
             Content = content,
             GrantDigest = FulfillmentItems.CanonicalDigest(content),
@@ -679,7 +679,7 @@ internal static class FulfillmentTestSeed
     /// <summary>已验证奖励快照原文（与 <see cref="SeedAsync"/> 缺省角色一致），配合 <see cref="RewriteContentAsync"/> 把订单改回可发放内容。</summary>
     public static string Content { get; } = JsonHelper.Serialize(new GamePlayerOrderRewardSnapshot
     {
-        RoleId = 20001, ProductId = "30001", Amount = 100, IsNeedPay = true,
+        PlayerId = 20001, ProductId = "30001", Amount = 100, IsNeedPay = true,
         RewardsItem = new List<PropertyItemResponse> { new() { Id = 1, ItemId = 1, Count = 10, } },
     });
 

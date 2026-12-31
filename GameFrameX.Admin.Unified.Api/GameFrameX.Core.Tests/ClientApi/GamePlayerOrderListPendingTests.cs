@@ -228,7 +228,7 @@ public sealed class GamePlayerOrderListPendingTests
     }
 
     [Fact]
-    public async Task ListPending_ScopesToOwnRoleAreaAcrossEnvironments()
+    public async Task ListPending_ScopesToOwnPlayerAreaAcrossEnvironments()
     {
         using (var db = ClientApiTestDb.CreatePostgres())
         {
@@ -253,7 +253,7 @@ public sealed class GamePlayerOrderListPendingTests
     }
 
     [Fact]
-    public async Task ListPending_ForeignRoleScope_ReturnsScopeMismatch()
+    public async Task ListPending_ForeignPlayerScope_ReturnsScopeMismatch()
     {
         using (var db = ClientApiTestDb.CreatePostgres())
         {

@@ -328,7 +328,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcher
         // 投递中（租约过期被接管）与待核对都只按键核对回执，绝不重投。
         if (ledger.Status == GamePlayerOrderFulfillmentStatusEnum.AwaitingReceipt || ledger.Status == GamePlayerOrderFulfillmentStatusEnum.InFlight)
         {
-            return await QueryAndApplyAsync(ledger, order, preparation.Area!, preparation.RoleId, workerId, now, null, cancellationToken);
+            return await QueryAndApplyAsync(ledger, order, preparation.Area!, preparation.PlayerId, workerId, now, null, cancellationToken);
         }
 
         var itemsJson = FulfillmentItems.ToJson(preparation.Items);
@@ -361,8 +361,8 @@ public sealed class GamePlayerOrderFulfillmentDispatcher
         ledger.FirstAttemptAt = ledger.FirstAttemptAt == 0 ? now : ledger.FirstAttemptAt;
         var isRefund = ledger.Type == GamePlayerOrderFulfillmentTypeEnum.Refund;
         var response = isRefund
-            ? await _client.RevokeAsync(preparation.Area!, BuildRevokeRequest(ledger, order, preparation.RoleId, preparation.ProductId, preparation.Items), cancellationToken)
-            : await _client.GrantAsync(preparation.Area!, await BuildGrantRequestAsync(ledger, order, preparation.RoleId, preparation.ProductId, preparation.Items), cancellationToken);
+            ? await _client.RevokeAsync(preparation.Area!, BuildRevokeRequest(ledger, order, preparation.PlayerId, preparation.ProductId, preparation.Items), cancellationToken)
+            : await _client.GrantAsync(preparation.Area!, await BuildGrantRequestAsync(ledger, order, preparation.PlayerId, preparation.ProductId, preparation.Items), cancellationToken);
 
         // 请求期间崩溃、失租或被接管时保留零值。查询不能替投递补记完成时间。
         var completedAt = Now();
@@ -402,9 +402,9 @@ public sealed class GamePlayerOrderFulfillmentDispatcher
                 throw new FulfillmentException(FulfillmentReasons.InvalidProductId, "订单商品编号不是规范正整数，无法无损转换为游戏服协议的 ProductId");
             }
 
-            var roleId = await FulfillmentItems.RequireRoleAsync(_db, order);
+            var playerId = await FulfillmentItems.RequirePlayerAsync(_db, order);
             var items = FulfillmentItems.Read(order);
-            return new Preparation(area, roleId, items, null, productId);
+            return new Preparation(area, playerId, items, null, productId);
         }
         catch (FulfillmentException exception)
         {
@@ -440,17 +440,17 @@ public sealed class GamePlayerOrderFulfillmentDispatcher
             return preparation.Blocked;
         }
 
-        return await QueryAndApplyAsync(ledger, order, preparation.Area!, preparation.RoleId, workerId, now, restore, cancellationToken);
+        return await QueryAndApplyAsync(ledger, order, preparation.Area!, preparation.PlayerId, workerId, now, restore, cancellationToken);
     }
 
     /// <summary>
     /// 按键查询回执并按分类推进，绝不投递。后台接管（restore 为空）时沿用退避与超时规则；
     /// 人工核对（restore 非空）时不改变可操作性：终局回执入账、回执不符还原、否定回执转为只核对、未查到回执则还原原状态。
     /// </summary>
-    private async Task<FulfillmentResult> QueryAndApplyAsync(GamePlayerOrderFulfillmentEntity ledger, GamePlayerOrderEntity order, GameAreaEntity area, long roleId, string workerId, long now,
+    private async Task<FulfillmentResult> QueryAndApplyAsync(GamePlayerOrderFulfillmentEntity ledger, GamePlayerOrderEntity order, GameAreaEntity area, long playerId, string workerId, long now,
         LedgerState? restore, CancellationToken cancellationToken)
     {
-        var query = new GamePlayerOrderQueryDeliveryRequest { IdempotencyKey = ledger.IdempotencyKey, OrderId = order.OrderId ?? string.Empty, PlayerId = roleId, GrantDigest = IntentDigest(ledger) };
+        var query = new GamePlayerOrderQueryDeliveryRequest { IdempotencyKey = ledger.IdempotencyKey, OrderId = order.OrderId ?? string.Empty, PlayerId = playerId, GrantDigest = IntentDigest(ledger) };
         var response = await _client.QueryAsync(area, query, cancellationToken);
         var verdict = FulfillmentVerdictRules.Classify(response, ledger, order, FulfillmentOperation.Query, IntentDigest(ledger));
         if (verdict == FulfillmentVerdict.Negative)
@@ -640,7 +640,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcher
     private sealed record LedgerState(GamePlayerOrderFulfillmentStatusEnum Status, string? FailureReason, long? NextRetryAt);
 
     /// <summary>前置门与目标解析结果：<see cref="Blocked"/> 非空表示无需投递即可落定（已作废或已转人工）；<see cref="ProductId"/> 为订单商品编号无损转换出的线协议正 long。</summary>
-    private sealed record Preparation(GameAreaEntity? Area, long RoleId, List<PropertyItemResponse> Items, FulfillmentResult? Blocked, long ProductId);
+    private sealed record Preparation(GameAreaEntity? Area, long PlayerId, List<PropertyItemResponse> Items, FulfillmentResult? Blocked, long ProductId);
 
     private async Task VoidAsync(GamePlayerOrderFulfillmentEntity ledger, string reason)
     {
@@ -724,7 +724,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcher
 
         if (order.IsSandbox != true)
         {
-            await AddRoleAllRechargeAsync(order, checked((int)order.Amount));
+            await AddPlayerAllRechargeAsync(order, checked((int)order.Amount));
         }
     }
 
@@ -741,14 +741,14 @@ public sealed class GamePlayerOrderFulfillmentDispatcher
 
         if (order.IsSandbox != true && order.Amount > 0)
         {
-            await SubtractRoleAllRechargeAsync(order, checked((int)order.Amount));
+            await SubtractPlayerAllRechargeAsync(order, checked((int)order.Amount));
         }
     }
 
     /// <summary>
     /// 累充的唯一加法口径：角色按主键、账号与区服三元组同时匹配，数据库侧原子累加。
     /// </summary>
-    private async Task AddRoleAllRechargeAsync(GamePlayerOrderEntity order, int amount)
+    private async Task AddPlayerAllRechargeAsync(GamePlayerOrderEntity order, int amount)
     {
         if (amount <= 0)
         {
@@ -757,7 +757,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcher
 
         var playerId = long.Parse(order.PlayerId, System.Globalization.CultureInfo.InvariantCulture);
         var accountId = long.Parse(order.AccountId, System.Globalization.CultureInfo.InvariantCulture);
-        var changed = await _db.Updateable<GameRoleEntity>()
+        var changed = await _db.Updateable<GamePlayerEntity>()
             .SetColumns(row => row.AllRecharge == (row.AllRecharge ?? 0) + amount)
             .Where(row => row.Id == playerId && row.UserId == accountId && row.AreaId == order.AreaId)
             .ExecuteCommandAsync();
@@ -768,11 +768,11 @@ public sealed class GamePlayerOrderFulfillmentDispatcher
     }
 
     /// <summary>累充的唯一减法口径：与加法同一三元组；累充不足时清零而不阻塞已发生的退款结算。</summary>
-    private async Task SubtractRoleAllRechargeAsync(GamePlayerOrderEntity order, int amount)
+    private async Task SubtractPlayerAllRechargeAsync(GamePlayerOrderEntity order, int amount)
     {
         var playerId = long.Parse(order.PlayerId, System.Globalization.CultureInfo.InvariantCulture);
         var accountId = long.Parse(order.AccountId, System.Globalization.CultureInfo.InvariantCulture);
-        var changed = await _db.Updateable<GameRoleEntity>()
+        var changed = await _db.Updateable<GamePlayerEntity>()
             .SetColumns(row => row.AllRecharge == (row.AllRecharge ?? 0) - amount)
             .Where(row => row.Id == playerId && row.UserId == accountId && row.AreaId == order.AreaId && (row.AllRecharge ?? 0) >= amount)
             .ExecuteCommandAsync();
@@ -781,7 +781,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcher
             return;
         }
 
-        await _db.Updateable<GameRoleEntity>()
+        await _db.Updateable<GamePlayerEntity>()
             .SetColumns(row => row.AllRecharge == 0)
             .Where(row => row.Id == playerId && row.UserId == accountId && row.AreaId == order.AreaId && (row.AllRecharge ?? 0) > 0)
             .ExecuteCommandAsync();
@@ -802,7 +802,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcher
     /// 发放请求：类型化发放规格原样带 GrantSpec；渠道交易号与支付时间取订单的已确认渠道流水（前置门已保证采购意图存在；缺失时为空 / 0）。
     /// 报文 ProductId 是前置门由订单商品编号无损转换出的正 long（<see cref="FulfillmentProductId"/>），绝不发 0。
     /// </summary>
-    private async Task<GamePlayerOrderSendItemRequest> BuildGrantRequestAsync(GamePlayerOrderFulfillmentEntity ledger, GamePlayerOrderEntity order, long roleId, long productId, List<PropertyItemResponse> items)
+    private async Task<GamePlayerOrderSendItemRequest> BuildGrantRequestAsync(GamePlayerOrderFulfillmentEntity ledger, GamePlayerOrderEntity order, long playerId, long productId, List<PropertyItemResponse> items)
     {
         var transaction = await _db.Queryable<GamePlayerOrderChannelTransactionEntity>()
             .Where(row => row.OrderId == order.Id && row.Result == ChannelTransactionResult.Confirmed)
@@ -814,7 +814,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcher
             AreaId = order.AreaId,
             OrderId = order.OrderId ?? string.Empty,
             AccountId = order.AccountId ?? string.Empty,
-            PlayerId = roleId,
+            PlayerId = playerId,
             IsRecharge = true,
             ProductId = productId,
             Items = items,
@@ -831,7 +831,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcher
     }
 
     /// <summary>扣除请求：报文 ProductId 与发放请求同源（订单商品编号无损转换出的正 long），发货与退款一致。</summary>
-    private static GamePlayerOrderRefundRequest BuildRevokeRequest(GamePlayerOrderFulfillmentEntity ledger, GamePlayerOrderEntity order, long roleId, long productId, List<PropertyItemResponse> items)
+    private static GamePlayerOrderRefundRequest BuildRevokeRequest(GamePlayerOrderFulfillmentEntity ledger, GamePlayerOrderEntity order, long playerId, long productId, List<PropertyItemResponse> items)
     {
         return new GamePlayerOrderRefundRequest
         {
@@ -840,7 +840,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcher
             AreaId = order.AreaId,
             OrderId = order.OrderId ?? string.Empty,
             AccountId = order.AccountId ?? string.Empty,
-            RoleId = roleId,
+            PlayerId = playerId,
             IsRecharge = true,
             ProductId = productId,
             Items = items,

@@ -45,7 +45,7 @@ public class GameAntiCheatEventEntity : EntityBasic
     public string ProviderEventId { get; set; } = null!;
 
     /// <summary>
-    /// 指向对象类型（Account/Role/Device/Ip）。
+    /// 指向对象类型（Account/Player/Device/Ip）。
     /// </summary>
     [SugarColumn(ColumnDescription = "指向对象类型", DefaultValue = "0")]
     public AntiCheatTargetTypeEnum TargetType { get; set; }

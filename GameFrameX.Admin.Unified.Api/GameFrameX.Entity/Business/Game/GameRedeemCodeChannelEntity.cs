@@ -22,9 +22,9 @@ public class GameRedeemCodeChannelEntity : EntityBasicSelect
 
     /// <summary>
     /// 每角色可用次数（兑换码分组角色限制）。
-    /// <para>语义：0 = 不限制，保持现有按单码 (Code + RoleId) 的兑换行为；1 = 同一渠道/分组下每个角色最多成功兑换一次；N = 同一渠道/分组下每个角色最多成功兑换 N 次。</para>
+    /// <para>语义：0 = 不限制，保持现有按单码 (Code + PlayerId) 的兑换行为；1 = 同一渠道/分组下每个角色最多成功兑换一次；N = 同一渠道/分组下每个角色最多成功兑换 N 次。</para>
     /// <para>维护约束：必须 &gt;= 0；负数非法。修改限制不影响历史累计行。</para>
     /// </summary>
     [SugarColumn(ColumnDescription = "每角色可用次数", DefaultValue = "0")]
-    public int RoleUsageLimit { get; set; }
+    public int PlayerUsageLimit { get; set; }
 }

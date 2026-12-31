@@ -11,11 +11,11 @@
     <template #default="{ ruleForm }">
       <TextField v-model="ruleForm.name" name="name" :label="t('message.gameBusiness.name')" :placeholder="t('message.gameBusiness.pleaseEnterName')" maxlength="64"/>
       <TextField v-model="ruleForm.description" name="description" :label="t('message.gameBusiness.description')" :placeholder="t('message.gameBusiness.pleaseEnterDescription')" maxlength="512"/>
-      <FormLabel name="roleUsageLimit">{{ t('message.gameBusiness.redeemcode.roleUsageLimit') }}</FormLabel>
-      <FormField name="roleUsageLimit" v-slot="{ props: fProps, invalid, error }">
-        <FieldHelp name="roleUsageLimit" :label="t('message.gameBusiness.redeemcode.roleUsageLimit')" kind="number"
-                   :hint="t('message.gameBusiness.redeemcode.roleUsageLimitHint')" :min="0" :max="99999999">
-          <InputNumber v-bind="fProps" v-model="ruleForm.roleUsageLimit" :min="0" :max="99999999" class="w-full" :placeholder="t('message.gameBusiness.redeemcode.pleaseEnterRoleUsageLimit')"/>
+      <FormLabel name="playerUsageLimit">{{ t('message.gameBusiness.redeemcode.playerUsageLimit') }}</FormLabel>
+      <FormField name="playerUsageLimit" v-slot="{ props: fProps, invalid, error }">
+        <FieldHelp name="playerUsageLimit" :label="t('message.gameBusiness.redeemcode.playerUsageLimit')" kind="number"
+                   :hint="t('message.gameBusiness.redeemcode.playerUsageLimitHint')" :min="0" :max="99999999">
+          <InputNumber v-bind="fProps" v-model="ruleForm.playerUsageLimit" :min="0" :max="99999999" class="w-full" :placeholder="t('message.gameBusiness.redeemcode.pleaseEnterPlayerUsageLimit')"/>
         </FieldHelp>
         <Message v-if="invalid" severity="error" size="small" variant="simple">{{ error }}</Message>
       </FormField>
@@ -49,8 +49,8 @@ const beforeOpen = (form: any) => {
 
 
   // 每角色可用次数：缺省回退 0（默认值；后端未返回字段时保证新建/编辑回显一致）
-  if (form.roleUsageLimit === undefined || form.roleUsageLimit === null) {
-    form.roleUsageLimit = 0
+  if (form.playerUsageLimit === undefined || form.playerUsageLimit === null) {
+    form.playerUsageLimit = 0
   }
 }
 

@@ -93,7 +93,7 @@ public sealed class FulfillmentClientSigningTests
             ApplicationId = 12001,
             AreaId = 901,
             AccountId = "1001",
-            RoleId = 2001,
+            PlayerId = 2001,
             IsRecharge = true,
             ProductId = 100003,
             OrderId = "KC20261229000001",
@@ -109,6 +109,11 @@ public sealed class FulfillmentClientSigningTests
 
         Assert.Null(response.Error);
         Assert.Equal(1, handler.RequestBodies.Count);
+        using (var body = JsonDocument.Parse(handler.RequestBodies[0]))
+        {
+            Assert.Equal(2001, body.RootElement.GetProperty("RoleId").GetInt64());
+            Assert.False(body.RootElement.TryGetProperty("PlayerId", out _));
+        }
         AssertSigned(handler.RequestBodies[0], FulfillmentClient.RevokeRoute, FulfillmentTestOptions.SignSecret);
     }
 

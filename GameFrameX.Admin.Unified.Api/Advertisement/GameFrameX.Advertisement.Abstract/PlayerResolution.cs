@@ -5,8 +5,8 @@ namespace GameFrameX.Advertisement.Abstract;
 /// <summary>
 /// 角色 + 用户解析结果。
 /// </summary>
-public sealed class RoleResolution
+public sealed class PlayerResolution
 {
-    public GameRoleEntity Role { get; set; } = null!;
+    public GamePlayerEntity Player { get; set; } = null!;
     public long UserId { get; set; }
 }

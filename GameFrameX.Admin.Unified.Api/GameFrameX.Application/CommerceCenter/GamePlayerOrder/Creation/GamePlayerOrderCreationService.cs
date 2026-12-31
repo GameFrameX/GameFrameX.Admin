@@ -66,7 +66,7 @@ public sealed class GamePlayerOrderCreationService
         await database.Ado.BeginTranAsync();
         try
         {
-            var (source, role) = await RequireOrderScopeAsync(caller.ApplicationId, caller.SourcePackageId, caller.PlayerId, caller.UserId, caller.AreaId);
+            var (source, player) = await RequireOrderScopeAsync(caller.ApplicationId, caller.SourcePackageId, caller.PlayerId, caller.UserId, caller.AreaId);
             try
             {
                 // 建单不建立登录关联。角色归属已核对，仍须拒绝已封禁账号、应用处罚和停用档案。
@@ -79,8 +79,8 @@ public sealed class GamePlayerOrderCreationService
 
             var effective = GamePlayerOrderPaymentPackage.ResolveEffectivePackage(database, source, out var reason);
             if (effective == null) { throw new GamePlayerOrderException(PaymentErrorCode.PaymentInheritRejected, reason); }
-            var scope = caller.WithEnvironment(role.IsSandbox == true ? GamePlayerOrderEnvironment.Sandbox : GamePlayerOrderEnvironment.Release);
-            if (caller.WeChatPayerDigest != null && (role.IsEnabled != true || caller.ExpectedEnvironment != scope.Environment))
+            var scope = caller.WithEnvironment(player.IsSandbox == true ? GamePlayerOrderEnvironment.Sandbox : GamePlayerOrderEnvironment.Release);
+            if (caller.WeChatPayerDigest != null && (player.IsEnabled != true || caller.ExpectedEnvironment != scope.Environment))
             {
                 throw new GamePlayerOrderException(GamePlayerOrderErrorCode.ScopeMismatch);
             }
@@ -124,7 +124,7 @@ public sealed class GamePlayerOrderCreationService
             if (intent.Channel == "wechatminigame" && (payment == null || payment.RequirePurchaseEnvelope ||
                 payment.VersionId <= 0 || payment.EffectivePackageId != effective.Id))
                 { throw new GamePlayerOrderException(PaymentErrorCode.PaymentConfigMissing,
-                    GamePlayerOrderPaymentPackage.MissingReason(database, source, intent.Channel, role.IsSandbox == true)); }
+                    GamePlayerOrderPaymentPackage.MissingReason(database, source, intent.Channel, player.IsSandbox == true)); }
             var publicOrderId = NewPublicOrderId(now);
             var order = await InsertOrderRowAsync(new GamePlayerOrderEntity
             {
@@ -148,7 +148,7 @@ public sealed class GamePlayerOrderCreationService
                 IsSandbox = scope.Environment == GamePlayerOrderEnvironment.Sandbox,
                 AdventureSuffix = string.Empty,
                 AccountId = scope.AccountId,
-                RoleRegisterTime = role.CreatedTime,
+                PlayerRegisterTime = player.CreatedTime,
                 ChannelConfigRevision = payment?.VersionId,
                 MerchantScope = payment?.MerchantScope ?? string.Empty,
                 Environment = scope.Environment,
@@ -210,40 +210,40 @@ public sealed class GamePlayerOrderCreationService
                 throw new GamePlayerOrderException(GamePlayerOrderErrorCode.ScopeMismatch);
             }
 
-            var (_, role) = await RequireOrderScopeAsync(draft.ApplicationId, draft.SourcePackageId, playerId, accountId, draft.AreaId);
+            var (_, player) = await RequireOrderScopeAsync(draft.ApplicationId, draft.SourcePackageId, playerId, accountId, draft.AreaId);
             draft.Content = await ResolveGoodsSnapshotAsync(draft, playerId, goodsRewards);
 
-            draft.RoleRegisterTime = role.CreatedTime;
+            draft.PlayerRegisterTime = player.CreatedTime;
             draft.UpdateTime = clock.GetUtcNow().ToUnixTimeSeconds();
             return await InsertOrderRowAsync(draft);
         }, static _ => false);
     }
 
-    private async Task<(GameAppPackageEntity Source, GameRoleEntity Role)> RequireOrderScopeAsync(
+    private async Task<(GameAppPackageEntity Source, GamePlayerEntity Player)> RequireOrderScopeAsync(
         long applicationId, long sourcePackageId, long playerId, long userId, long areaId)
     {
         var source = await database.Queryable<GameAppPackageEntity>().FirstAsync(p => p.Id == sourcePackageId && p.ApplicationId == applicationId);
         if (!GamePlayerOrderPaymentPackage.PackageMatchesScope(source)) { throw new GamePlayerOrderException(PaymentErrorCode.PackageIdentityRequired); }
         if (source.PlatformInheritanceMode == InheritanceModeEnum.Disable)
             { throw new GamePlayerOrderException(PaymentErrorCode.PaymentConfigMissing, "分包已关闭支付"); }
-        GameRoleEntity? role;
+        GamePlayerEntity? player;
         try
         {
-            role = await database.Queryable<GameRoleEntity>().FirstAsync(x => x.Id == playerId &&
+            player = await database.Queryable<GamePlayerEntity>().FirstAsync(x => x.Id == playerId &&
                 x.UserId == userId && x.IsDeleted == false);
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {
-            LogHelper.Warning($"角色环境读取失败 role={playerId} type={error.GetType().Name}");
+            LogHelper.Warning($"角色环境读取失败 player={playerId} type={error.GetType().Name}");
             throw new GamePlayerOrderException(PaymentErrorCode.PaymentEnvironmentMismatch, "角色环境不可判定");
         }
-        if (role == null) { throw new GamePlayerOrderException(PaymentErrorCode.PaymentEnvironmentMismatch, "角色环境不可判定"); }
-        if (role.AreaId != areaId) { throw new GamePlayerOrderException(GamePlayerOrderErrorCode.ScopeMismatch); }
+        if (player == null) { throw new GamePlayerOrderException(PaymentErrorCode.PaymentEnvironmentMismatch, "角色环境不可判定"); }
+        if (player.AreaId != areaId) { throw new GamePlayerOrderException(GamePlayerOrderErrorCode.ScopeMismatch); }
         if (!await ApplicationResourceQuery.ContainsAreaAsync(database, applicationId, areaId))
         {
             throw new GamePlayerOrderException(GamePlayerOrderErrorCode.ScopeMismatch);
         }
-        return (source, role);
+        return (source, player);
     }
 
     /// <summary>
@@ -269,7 +269,7 @@ public sealed class GamePlayerOrderCreationService
         var configIdOf = goods.ToDictionary(item => item.Id, item => item.ConfigId);
         return JsonHelper.Serialize(new GamePlayerOrderRewardSnapshot
         {
-            RoleId = playerId,
+            PlayerId = playerId,
             ProductId = draft.ProductId ?? string.Empty,
             Amount = draft.Amount,
             IsNeedPay = true,

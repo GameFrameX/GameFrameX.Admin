@@ -17,7 +17,7 @@ public sealed class PangleAdvertisementCallbackHandler : AdvertisementCallbackHa
         get { return "Pangle"; }
     }
 
-    public PangleAdvertisementCallbackHandler(SqlSugarRepository<GameRoleEntity> roleRepository) : base(roleRepository)
+    public PangleAdvertisementCallbackHandler(SqlSugarRepository<GamePlayerEntity> playerRepository) : base(playerRepository)
     {
     }
 
@@ -53,8 +53,8 @@ public sealed class PangleAdvertisementCallbackHandler : AdvertisementCallbackHa
     /// <summary>
     /// Pangle 既有回调不解析角色（仅验签），恒返回 null。
     /// </summary>
-    public Task<RoleResolution?> ResolveRoleAsync(object option, IQueryCollection query)
+    public Task<PlayerResolution?> ResolvePlayerAsync(object option, IQueryCollection query)
     {
-        return Task.FromResult<RoleResolution?>(null);
+        return Task.FromResult<PlayerResolution?>(null);
     }
 }

@@ -37,7 +37,7 @@ internal sealed class ClientApiRecordingHttpHandler : HttpMessageHandler
         var handler = new ClientApiRecordingHttpHandler();
         handler.SetJson("/game/api/req_player_create_order", HttpJsonResultData<string>.Success(JsonHelper.Serialize(new GamePlayerOrderRewardSnapshot
         {
-            RoleId = createdPlayerId,
+            PlayerId = createdPlayerId,
             ProductId = "9001",
             PriceId = 3001,
             Amount = 650u,

@@ -22,7 +22,7 @@ public sealed class GameLoginTicketSingleMainTests : IDisposable
     }
 
     // 「签发票据能用主库公钥验签」的原用例依赖已删除的 GameLoginTicketIssuer；GamePlayer 票据的同等断言在
-    // GamePlayerRoleEndpointTests.Login_TicketCarriesSessionClaims_AndVerifiesWithPublishedMainDatabasePublicKey。
+    // GamePlayerSessionEndpointTests.Login_TicketCarriesSessionClaims_AndVerifiesWithPublishedMainDatabasePublicKey。
     [Fact]
     public async Task SigningAndPublishing_ShareLeaseAndAlgorithmFilters_AndPreserveExistingKid()
     {

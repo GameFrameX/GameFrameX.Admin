@@ -28,7 +28,7 @@ export enum PenaltyTargetTypeEnum {
   /** 账号 */
   Account = 1,
   /** 角色 */
-  Role = 2,
+  Player = 2,
   /** 设备 */
   Device = 3,
   /** IP */
@@ -1270,6 +1270,7 @@ export * from "../gameOnlinePlayerSegment/types";
 export * from "../gamePaymentConfig/types";
 export * from "../gamePenalty/types";
 export * from "../gamePenaltyAppeal/types";
+export * from "../gamePlayer/types";
 export * from "../gamePlayerOrder/types";
 export * from "../gamePlayerOrderFulfillment/types";
 export * from "../gameRedeemCode/types";
@@ -1278,7 +1279,6 @@ export * from "../gameRedeemCodeUseRecord/types";
 export * from "../gameReport/types";
 export * from "../gameRewardTemplate/types";
 export * from "../gameRewardTemplateGroup/types";
-export * from "../gameRole/types";
 export * from "../gameTimeJob/types";
 export * from "../gameUser/types";
 export * from "../gameWebShop/types";

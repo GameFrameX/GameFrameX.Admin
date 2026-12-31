@@ -2,7 +2,7 @@
 // 对齐后端 GameFrameX.Core.Enum.PenaltyTargetTypeEnum
 export const PENALTY_TARGET_TYPE_VALUES = {
   Account: 1,
-  Role: 2,
+  Player: 2,
   Device: 3,
   Ip: 4,
 } as const
@@ -15,7 +15,7 @@ export interface EnumOption {
 
 export const PENALTY_TARGET_TYPE_OPTIONS: EnumOption[] = [
   { value: PENALTY_TARGET_TYPE_VALUES.Account, labelKey: 'message.gameBusiness.trustSafety.targetType.account', severity: 'info' },
-  { value: PENALTY_TARGET_TYPE_VALUES.Role, labelKey: 'message.gameBusiness.trustSafety.targetType.role', severity: 'info' },
+  { value: PENALTY_TARGET_TYPE_VALUES.Player, labelKey: 'message.gameBusiness.trustSafety.targetType.player', severity: 'info' },
   { value: PENALTY_TARGET_TYPE_VALUES.Device, labelKey: 'message.gameBusiness.trustSafety.targetType.device', severity: 'info' },
   { value: PENALTY_TARGET_TYPE_VALUES.Ip, labelKey: 'message.gameBusiness.trustSafety.targetType.ip', severity: 'info' },
 ]

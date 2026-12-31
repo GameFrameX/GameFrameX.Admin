@@ -16,7 +16,7 @@ public sealed class PostMailRequest
     /// <summary>
     /// 角色ID列表
     /// </summary>
-    public List<long> Roles { get; set; } = null!;
+    public List<long> Players { get; set; } = null!;
 
     /// <summary>
     /// 是否全员发送

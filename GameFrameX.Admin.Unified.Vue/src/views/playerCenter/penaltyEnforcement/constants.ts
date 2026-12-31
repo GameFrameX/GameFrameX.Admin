@@ -3,14 +3,14 @@
 
 export const PENALTY_TARGET_TYPE = {
     Account: 1,
-    Role: 2,
+    Player: 2,
     Device: 3,
     Ip: 4,
 } as const;
 
 export const PENALTY_TARGET_TYPE_OPTIONS = [
     {value: PENALTY_TARGET_TYPE.Account, label: 'message.gameBusiness.penaltyEnforcement.targetType.account'},
-    {value: PENALTY_TARGET_TYPE.Role, label: 'message.gameBusiness.penaltyEnforcement.targetType.role'},
+    {value: PENALTY_TARGET_TYPE.Player, label: 'message.gameBusiness.penaltyEnforcement.targetType.player'},
     {value: PENALTY_TARGET_TYPE.Device, label: 'message.gameBusiness.penaltyEnforcement.targetType.device'},
     {value: PENALTY_TARGET_TYPE.Ip, label: 'message.gameBusiness.penaltyEnforcement.targetType.ip'},
 ];

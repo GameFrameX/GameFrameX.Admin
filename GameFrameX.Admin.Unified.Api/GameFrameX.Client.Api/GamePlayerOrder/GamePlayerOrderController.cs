@@ -25,7 +25,7 @@ public partial class GamePlayerOrderController : BaseController<GamePlayerOrderE
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly GamePlayerOrderPaymentService _paymentService;
     private readonly ILogger<GamePlayerOrderController>? _logger;
-    private readonly SqlSugarRepository<GameRoleEntity> _gameRoleService;
+    private readonly SqlSugarRepository<GamePlayerEntity> _gamePlayerService;
     private readonly HttpClient _httpClient;
     private readonly GamePlayerOrderFulfillmentDispatcher _fulfillmentDispatcher;
     private readonly GamePlayerOrderRefundService _refundService;
@@ -35,7 +35,7 @@ public partial class GamePlayerOrderController : BaseController<GamePlayerOrderE
 
     /// <summary>订单建单、查询与各渠道回调共享同一订单仓储。</summary>
     public GamePlayerOrderController(SqlSugarRepository<GamePlayerOrderEntity> service,
-        SqlSugarRepository<GameRoleEntity> gameRoleService,
+        SqlSugarRepository<GamePlayerEntity> gamePlayerService,
         HttpClient httpClient,
         GamePlayerOrderFulfillmentDispatcher fulfillmentDispatcher,
         GamePlayerOrderRefundService refundService,
@@ -58,7 +58,7 @@ public partial class GamePlayerOrderController : BaseController<GamePlayerOrderE
         _miniGame = miniGame;
         _paymentService = paymentService;
         _logger = logger;
-        _gameRoleService = gameRoleService;
+        _gamePlayerService = gamePlayerService;
         _httpClient = httpClient;
         _fulfillmentDispatcher = fulfillmentDispatcher;
         _refundService = refundService;

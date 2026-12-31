@@ -208,7 +208,7 @@ public sealed class GamePlayerOrderAuthorizationService
         return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Success(new GamePlayerOrderAuthorizeResponse
         {
             ApplicationId = applicationId.ToString(CultureInfo.InvariantCulture),
-            Roles = await RoleOptionsAsync(user.Id, applicationId),
+            Players = await PlayerOptionsAsync(user.Id, applicationId),
             AccessToken = token.Token,
             ExpireAt = token.ExpireTime,
             SessionKeyId = sessionKey.Kid,
@@ -217,26 +217,26 @@ public sealed class GamePlayerOrderAuthorizationService
         });
     }
 
-    private async Task<List<GamePlayerOrderRoleOptionResponse>> RoleOptionsAsync(long userId, long applicationId)
+    private async Task<List<GamePlayerOrderPlayerOptionResponse>> PlayerOptionsAsync(long userId, long applicationId)
     {
         var db = _users.AsSugarClient();
-        var roles = await db.Queryable<GameRoleEntity>().Where(role => role.UserId == userId && role.IsEnabled == true && role.IsDeleted == false &&
-                                                                       SqlFunc.Subqueryable<GameAreaEntity>().Where(area => area.Id == role.AreaId && area.ApplicationId == applicationId &&
-                                                                                                                            area.IsDeleted == false && area.IsEnabled == true).Any()).OrderBy(role => role.Id).ToListAsync();
+        var players = await db.Queryable<GamePlayerEntity>().Where(player => player.UserId == userId && player.IsEnabled == true && player.IsDeleted == false &&
+                                                                       SqlFunc.Subqueryable<GameAreaEntity>().Where(area => area.Id == player.AreaId && area.ApplicationId == applicationId &&
+                                                                                                                            area.IsDeleted == false && area.IsEnabled == true).Any()).OrderBy(player => player.Id).ToListAsync();
         var policies = await db.Queryable<GamePlayerOrderPolicyEntity>().Where(policy => policy.ApplicationId == applicationId).ToListAsync();
-        var result = new List<GamePlayerOrderRoleOptionResponse>();
-        foreach (var role in roles)
+        var result = new List<GamePlayerOrderPlayerOptionResponse>();
+        foreach (var player in players)
         {
-            var policy = GamePlayerOrderPolicyService.SelectEffectivePolicy(policies, role.AreaId);
+            var policy = GamePlayerOrderPolicyService.SelectEffectivePolicy(policies, player.AreaId);
             if (policy == null || string.IsNullOrWhiteSpace(policy.CatalogVersion))
             {
                 continue;
             }
 
-            result.Add(new GamePlayerOrderRoleOptionResponse
+            result.Add(new GamePlayerOrderPlayerOptionResponse
             {
-                IsSandbox = role.IsSandbox, PlayerId = role.Id.ToString(CultureInfo.InvariantCulture),
-                AreaId = role.AreaId.ToString(CultureInfo.InvariantCulture), CatalogVersion = policy.CatalogVersion
+                IsSandbox = player.IsSandbox, PlayerId = player.Id.ToString(CultureInfo.InvariantCulture),
+                AreaId = player.AreaId.ToString(CultureInfo.InvariantCulture), CatalogVersion = policy.CatalogVersion
             });
         }
 

@@ -17,7 +17,7 @@ public sealed class PostMailResponse
     // /// 角色错误列表
     // /// </summary>
     // [System.ComponentModel.Description("角色错误列表")]
-    // public ListAsync<RespPostMailItem> RoleFails { get; set; } = new ListAsync<RespPostMailItem>();
+    // public ListAsync<RespPostMailItem> PlayerFails { get; set; } = new ListAsync<RespPostMailItem>();
 
     /// <summary>
     /// 返回的错误码

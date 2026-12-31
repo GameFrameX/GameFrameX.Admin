@@ -160,7 +160,7 @@ public sealed class WebShopFulfillmentTests
             Assert.Equal(1, fixture.GameServer.GrantsDelivered);
             Assert.Equal(0, fixture.GameServer.QueryCalls);
             Assert.Equal(GamePlayerOrderStatusEnum.Shipped, (await fixture.OrderAsync(orderId)).Status);
-            Assert.Equal(650, (await fixture.RoleAsync()).AllRecharge);
+            Assert.Equal(650, (await fixture.PlayerAsync()).AllRecharge);
             var ledger = Assert.Single(await fixture.LedgersAsync());
             Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Success, ledger.Status);
             Assert.Equal(FulfillmentKeys.Purchase(fixture.Db.TestApplication.Id, orderId), ledger.IdempotencyKey);
@@ -215,7 +215,7 @@ public sealed class WebShopFulfillmentTests
             Assert.Equal(4, exhausted.AttemptCount);
             Assert.Null(exhausted.NextRetryAt);
             Assert.Equal(GamePlayerOrderStatusEnum.NotShipped, (await fixture.OrderAsync(orderId)).Status);
-            Assert.Equal(0, (await fixture.RoleAsync()).AllRecharge);
+            Assert.Equal(0, (await fixture.PlayerAsync()).AllRecharge);
             Assert.Equal(0, fixture.GameServer.GrantsDelivered);
 
             // e. 人工补发：投递次数不清零，只换取一次投递；再次入账后对已成功行幂等。
@@ -224,7 +224,7 @@ public sealed class WebShopFulfillmentTests
             Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Success, (await fixture.LedgerAsync()).Status);
             Assert.Equal(5, (await fixture.LedgerAsync()).AttemptCount);
             Assert.Equal(GamePlayerOrderStatusEnum.Shipped, (await fixture.OrderAsync(orderId)).Status);
-            Assert.Equal(650, (await fixture.RoleAsync()).AllRecharge);
+            Assert.Equal(650, (await fixture.PlayerAsync()).AllRecharge);
             Assert.Equal(1, fixture.GameServer.GrantsDelivered);
             var replay = await fixture.Dispatcher.RetryManuallyAsync(exhausted.Id);
             Assert.Equal(FulfillmentOutcome.Settled, replay.Outcome);
@@ -269,7 +269,7 @@ public sealed class WebShopFulfillmentTests
 
             Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Success, (await fixture.LedgerAsync()).Status);
             Assert.Equal(GamePlayerOrderStatusEnum.Shipped, (await fixture.OrderAsync(orderId)).Status);
-            Assert.Equal(650, (await fixture.RoleAsync()).AllRecharge);
+            Assert.Equal(650, (await fixture.PlayerAsync()).AllRecharge);
             Assert.Equal(1, fixture.GameServer.GrantCalls);
             Assert.Equal(1, fixture.GameServer.GrantsDelivered);
             Assert.Equal(1, fixture.GameServer.QueryCalls);
@@ -304,7 +304,7 @@ public sealed class WebShopFulfillmentTests
             Assert.Equal(0, fixture.GameServer.GrantsDelivered);
             Assert.Empty(fixture.GameServer.SeenItems);
             Assert.Equal(GamePlayerOrderStatusEnum.NotShipped, (await fixture.OrderAsync(orderId)).Status);
-            Assert.Equal(0, (await fixture.RoleAsync()).AllRecharge);
+            Assert.Equal(0, (await fixture.PlayerAsync()).AllRecharge);
 
             var second = ClientApiResultReader.Read(await fixture.Controller.NotifyWebShop(WebShopTestContext.SignedNotify(orderId)));
             Assert.Equal(0, ClientApiResultReader.Code(second));
@@ -333,7 +333,7 @@ public sealed class WebShopFulfillmentTests
             Assert.Equal(0, fixture.GameServer.GrantsDelivered);
             Assert.Equal(1, fixture.GameServer.GrantCalls);
             Assert.Equal(GamePlayerOrderStatusEnum.NotShipped, (await fixture.OrderAsync(orderId)).Status);
-            Assert.Equal(0, (await fixture.RoleAsync()).AllRecharge);
+            Assert.Equal(0, (await fixture.PlayerAsync()).AllRecharge);
         }
         finally
         {
@@ -345,8 +345,8 @@ public sealed class WebShopFulfillmentTests
     /// 协调者条件：支付确认后角色缺失或区服不一致，转 Review("target-invalid") 零发放；回调已应答成功，订单留在未发货等人工处理。
     /// </summary>
     [Theory]
-    [InlineData("role-deleted")]
-    [InlineData("role-moved")]
+    [InlineData("player-deleted")]
+    [InlineData("player-moved")]
     public async Task TargetInvalidAfterConfirmation_ReviewsWithoutDelivery(string mismatch)
     {
         var fixture = await Fixture.CreateAsync();
@@ -355,13 +355,13 @@ public sealed class WebShopFulfillmentTests
             var orderId = (await WebShopTestContext.SeedUnpaidOrderAsync(fixture.Db)).OrderId;
             fixture.GameServer.BeforeSendFailure = HttpRequestError.NameResolutionError;
             Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await fixture.Controller.NotifyWebShop(WebShopTestContext.SignedNotify(orderId)))));
-            if (mismatch == "role-deleted")
+            if (mismatch == "player-deleted")
             {
-                await fixture.Db.MainDb.Updateable<GameRoleEntity>().SetColumns(role => role.IsDeleted == true).Where(role => role.Id == 3001).ExecuteCommandAsync();
+                await fixture.Db.MainDb.Updateable<GamePlayerEntity>().SetColumns(player => player.IsDeleted == true).Where(player => player.Id == 3001).ExecuteCommandAsync();
             }
             else
             {
-                await fixture.Db.MainDb.Updateable<GameRoleEntity>().SetColumns(role => role.AreaId == 9999).Where(role => role.Id == 3001).ExecuteCommandAsync();
+                await fixture.Db.MainDb.Updateable<GamePlayerEntity>().SetColumns(player => player.AreaId == 9999).Where(player => player.Id == 3001).ExecuteCommandAsync();
             }
 
             fixture.Clock.AdvanceSeconds(5);
@@ -373,7 +373,7 @@ public sealed class WebShopFulfillmentTests
             Assert.Equal(1, ledger.AttemptCount);
             Assert.Equal(0, fixture.GameServer.GrantsDelivered);
             Assert.Equal(GamePlayerOrderStatusEnum.NotShipped, (await fixture.OrderAsync(orderId)).Status);
-            Assert.Equal(0, (await fixture.RoleAsync()).AllRecharge);
+            Assert.Equal(0, (await fixture.PlayerAsync()).AllRecharge);
         }
         finally
         {
@@ -427,7 +427,7 @@ public sealed class WebShopFulfillmentTests
             Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("worker"));
             Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Success, (await fixture.LedgerAsync()).Status);
             Assert.Equal(GamePlayerOrderStatusEnum.Shipped, (await fixture.OrderAsync(orderId)).Status);
-            Assert.Equal(650, (await fixture.RoleAsync()).AllRecharge);
+            Assert.Equal(650, (await fixture.PlayerAsync()).AllRecharge);
             Assert.Equal(1, fixture.GameServer.GrantsDelivered);
             Assert.Equal(0, await new GamePlayerOrderFulfillmentReconciliationService(fixture.Db.MainDb, fixture.Intents, fixture.Clock).RepairMissingIntentsAsync());
             Assert.Single(await fixture.LedgersAsync());
@@ -454,7 +454,7 @@ public sealed class WebShopFulfillmentTests
         {
             var legacy = JsonHelper.Serialize(new GamePlayerOrderRewardSnapshot
             {
-                RoleId = 3001, ProductId = "5001", Amount = 650, IsNeedPay = true,
+                PlayerId = 3001, ProductId = "5001", Amount = 650, IsNeedPay = true,
                 RewardsItem = new List<PropertyItemResponse> { new() { Id = 941500777, ItemId = 941500777, Count = 2, }, },
             });
             var orderId = (await WebShopTestContext.SeedUnpaidOrderAsync(fixture.Db, verified: false)).OrderId;
@@ -474,7 +474,7 @@ public sealed class WebShopFulfillmentTests
             Assert.Equal("[]", ledger.ItemsJson);
             Assert.Equal(0, fixture.GameServer.GrantCalls);
             Assert.Empty(fixture.GameServer.SeenItems);
-            Assert.Equal(0, (await fixture.RoleAsync()).AllRecharge);
+            Assert.Equal(0, (await fixture.PlayerAsync()).AllRecharge);
         }
         finally
         {
@@ -527,7 +527,7 @@ public sealed class WebShopFulfillmentTests
         public Task<GamePlayerOrderEntity> OrderAsync(string publicOrderId) => Db.MainDb.Queryable<GamePlayerOrderEntity>().FirstAsync(order => order.OrderId == publicOrderId);
 
         /// <summary>角色行绕过软删过滤器读取：角色被软删除后仍要确认累充未变。</summary>
-        public Task<GameRoleEntity> RoleAsync() => Db.MainDb.Queryable<GameRoleEntity>().ClearFilter().SingleAsync(role => role.Id == 3001);
+        public Task<GamePlayerEntity> PlayerAsync() => Db.MainDb.Queryable<GamePlayerEntity>().ClearFilter().SingleAsync(player => player.Id == 3001);
 
         public Task<GamePlayerOrderFulfillmentEntity> LedgerAsync() => Db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().SingleAsync(row => row.Type == GamePlayerOrderFulfillmentTypeEnum.Purchase);
 

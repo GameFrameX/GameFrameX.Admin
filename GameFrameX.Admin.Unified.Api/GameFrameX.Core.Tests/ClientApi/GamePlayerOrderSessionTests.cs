@@ -52,8 +52,8 @@ public sealed class GamePlayerOrderSessionTests
     private const string AreaText = "901";
     private const string OtherAreaText = "902";
     private const string MiniProgram = "wx-session-matrix";
-    private const string OwnerRole = "501";
-    private const string FreshRole = "503";
+    private const string OwnerPlayer = "501";
+    private const string FreshPlayer = "503";
     private const string ProductId = "100001";
     private const long Price = 600;
     private const string ApplicationKid = "session-matrix-application";
@@ -181,7 +181,7 @@ public sealed class GamePlayerOrderSessionTests
         {
             var owner = await fixture.LoginAsync("owner");
             var fresh = await fixture.LoginAsync("fresh");
-            fixture.Database.SeedRole(long.Parse(FreshRole), long.Parse(fresh.AccountId), Area);
+            fixture.Database.SeedPlayer(long.Parse(FreshPlayer), long.Parse(fresh.AccountId), Area);
             var existing = await fixture.CreateOrderAsync(owner);
 
             foreach (var foreign in Fixture.ForeignBodies(operation, owner.AccountId))
@@ -194,13 +194,13 @@ public sealed class GamePlayerOrderSessionTests
             {
                 case "QueryOrder":
                     // 本人的角色 + 他人的订单号：与不存在对外等价。
-                    var foreign = await fixture.CreateOrderAsync(fresh, FreshRole);
+                    var foreign = await fixture.CreateOrderAsync(fresh, FreshPlayer);
                     var invisible = await fixture.SendAsync(operation, Fixture.Body(operation, orderId: foreign), owner.AccessToken);
                     Assert.Equal(404, invisible.Status);
                     Assert.Equal((int)CommonErrorCode.NotFound, invisible.Code);
                     break;
                 case "ListPendingOrders":
-                    Assert.Empty((await fixture.SendAsync(operation, Fixture.Body(operation, role: FreshRole), fresh.AccessToken)).Data.GetProperty("Items").EnumerateArray());
+                    Assert.Empty((await fixture.SendAsync(operation, Fixture.Body(operation, player: FreshPlayer), fresh.AccessToken)).Data.GetProperty("Items").EnumerateArray());
                     break;
             }
 
@@ -335,7 +335,7 @@ public sealed class GamePlayerOrderSessionTests
         {
             var database = Database;
             database.InitBusinessTables(typeof(GameUserEntity), typeof(GameLoginIdentityEntity), typeof(SessionKeyEntity), typeof(GameAppPlayerProfileEntity),
-                typeof(GamePenaltyEntity), typeof(GameWeChatMiniGameBindingEntity), typeof(GameRoleEntity));
+                typeof(GamePenaltyEntity), typeof(GameWeChatMiniGameBindingEntity), typeof(GamePlayerEntity));
             database.SeedApplication(Application, "session-matrix");
             database.SeedAreaClassify(801, Application);
             database.SeedArea(Area, 801);
@@ -358,7 +358,7 @@ public sealed class GamePlayerOrderSessionTests
                 ApplicationId = Application, Kid = ApplicationKid, Secret = ApplicationSecret, IsEnabled = true, IsDeleted = false
             }).ExecuteCommand();
             var ownerId = database.SeedUser(891, "owner").Id;
-            database.SeedRole(long.Parse(OwnerRole), ownerId, Area);
+            database.SeedPlayer(long.Parse(OwnerPlayer), ownerId, Area);
             database.MainDb.Insertable(new GameWeChatMiniGameBindingEntity
             {
                 UserId = ownerId, ApplicationId = Application, PayerDigest = WeChatMiniGameSignature.PayerDigest(MiniProgram, "owner-openid"),
@@ -433,15 +433,15 @@ public sealed class GamePlayerOrderSessionTests
         }
 
         /// <summary>会话入口请求体；越权用例按字段替换。</summary>
-        public static object Body(string operation, string role = OwnerRole, string area = AreaText, long package = Package,
+        public static object Body(string operation, string player = OwnerPlayer, string area = AreaText, long package = Package,
             string? orderId = null, long application = Application, string account = "", string environment = "release")
         {
-            var order = new { AppId = application, PackageId = package, AccountId = account, PlayerId = role, AreaId = area, ProductId = ProductId, Price = Price, Channel = "wechatminigame" };
+            var order = new { AppId = application, PackageId = package, AccountId = account, PlayerId = player, AreaId = area, ProductId = ProductId, Price = Price, Channel = "wechatminigame" };
             return operation switch
             {
-                "Create" => new { PackageId = package, Channel = "wechatminigame", PlayerId = role, AreaId = area, ExpectedEnvironment = environment, Order = order },
-                "QueryOrder" => new { PackageId = package, Channel = "wechatminigame", PlayerId = role, AreaId = area, OrderId = orderId },
-                _ => new { PackageId = package, Channel = "wechatminigame", PlayerId = role, AreaId = area }
+                "Create" => new { PackageId = package, Channel = "wechatminigame", PlayerId = player, AreaId = area, ExpectedEnvironment = environment, Order = order },
+                "QueryOrder" => new { PackageId = package, Channel = "wechatminigame", PlayerId = player, AreaId = area, OrderId = orderId },
+                _ => new { PackageId = package, Channel = "wechatminigame", PlayerId = player, AreaId = area }
             };
         }
 
@@ -453,7 +453,7 @@ public sealed class GamePlayerOrderSessionTests
         {
             const int forbidden = (int)AuthErrorCode.AuthorizeInvalid;
             const int unauthorized = (int)AuthErrorCode.Unauthorized;
-            yield return new Foreign("role", Body(operation, role: FreshRole), 403, forbidden);
+            yield return new Foreign("player", Body(operation, player: FreshPlayer), 403, forbidden);
             yield return new Foreign("area", Body(operation, area: OtherAreaText), 403, forbidden);
             yield return new Foreign("package-unconfigured", Body(operation, package: UnconfiguredPackage), 403, forbidden);
             yield return new Foreign("package-claim", Body(operation, package: SiblingPackage), 401, unauthorized);
@@ -465,9 +465,9 @@ public sealed class GamePlayerOrderSessionTests
             }
         }
 
-        public async Task<string> CreateOrderAsync(GameAccountLoginResponse account, string role = OwnerRole)
+        public async Task<string> CreateOrderAsync(GameAccountLoginResponse account, string player = OwnerPlayer)
         {
-            var created = await SendAsync("Create", Body("Create", role, account: account.AccountId), account.AccessToken);
+            var created = await SendAsync("Create", Body("Create", player, account: account.AccountId), account.AccessToken);
             Assert.True(created.Status == 200 && created.Code == 0, $"建单失败：{created.Status} {created.Body}");
             return created.Data.GetProperty("OrderId").GetString()!;
         }

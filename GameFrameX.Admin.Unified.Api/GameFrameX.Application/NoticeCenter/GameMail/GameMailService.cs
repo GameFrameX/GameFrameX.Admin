@@ -96,8 +96,8 @@ public class GameMailService
         if (!input.IsAllPost)
         {
             var playerIds = JsonHelper.Deserialize<List<string>>(input.PlayerIdListJson).Distinct().ToList();
-            var count = await Repository.AsSugarClient().Queryable<Entity.Business.Game.GameRoleEntity>()
-                .Where(role => role.AreaId == area.Id && role.IsDeleted == false && playerIds.Contains(role.Id.ToString()))
+            var count = await Repository.AsSugarClient().Queryable<Entity.Business.Game.GamePlayerEntity>()
+                .Where(player => player.AreaId == area.Id && player.IsDeleted == false && playerIds.Contains(player.Id.ToString()))
                 .CountAsync();
             if (count != playerIds.Count)
             {
@@ -175,19 +175,19 @@ public class GameMailService
         // 如果不是全区发的获取角色列表
         if (entity.IsAllPost)
         {
-            playerIdArray = Repository.AsSugarClient().Queryable<Entity.Business.Game.GameRoleEntity>().Where(u => entity.AreaId == u.AreaId).ToList(m => m.Id);
+            playerIdArray = Repository.AsSugarClient().Queryable<Entity.Business.Game.GamePlayerEntity>().Where(u => entity.AreaId == u.AreaId).ToList(m => m.Id);
         }
         else
         {
             var playerIdList = JsonHelper.Deserialize<List<string>>(entity.PlayerIdListJson);
-            playerIdArray = Repository.AsSugarClient().Queryable<Entity.Business.Game.GameRoleEntity>().Where(u => entity.AreaId == u.AreaId && playerIdList.Contains(u.Id.ToString())).ToList(m => m.Id);
+            playerIdArray = Repository.AsSugarClient().Queryable<Entity.Business.Game.GamePlayerEntity>().Where(u => entity.AreaId == u.AreaId && playerIdList.Contains(u.Id.ToString())).ToList(m => m.Id);
         }
 
         //获取所有的符合要求的邮件
         var expirationTimestamp = entity.ExpirationTime;
         var reqPostMailRequest = new PostMailRequest
         {
-            Roles = playerIdArray,
+            Players = playerIdArray,
             Title = entity.Title,
             SubTitle = entity.SubTitle ?? "",
             Content = entity.Body,

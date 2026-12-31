@@ -1,5 +1,5 @@
 <template>
-  <div class="gameRoleEntity-container">
+  <div class="gamePlayerEntity-container">
     <Card>
       <template #content>
         <SearchForm
@@ -7,16 +7,16 @@
             :fields="searchFields"
             :labelWidth="'100px'"
             :showAdd="true"
-            authPrefix="gameRoleEntity"
+            authPrefix="gamePlayerEntity"
             :defaultSearchKey="false"
             @query="onQuery"
 
-            @add="openAddGameRoleEntity"
+            @add="openAddGamePlayerEntity"
         >
           <template #field-rechargeMin="{ model }">
             <div class="flex gap-2 w-full">
-              <InputNumber v-model="model.rechargeMin" :placeholder="t('message.gameBusiness.role.startValue')" class="w-full" />
-              <InputNumber v-model="model.rechargeMax" :placeholder="t('message.gameBusiness.role.endValue')" class="w-full" />
+              <InputNumber v-model="model.rechargeMin" :placeholder="t('message.gameBusiness.player.startValue')" class="w-full" />
+              <InputNumber v-model="model.rechargeMax" :placeholder="t('message.gameBusiness.player.endValue')" class="w-full" />
             </div>
           </template>
         </SearchForm>
@@ -27,7 +27,7 @@
         <CrudDataTable :value="tableData" v-block-loading="loading" showGridlines stripedRows rowKey="id"
                        :totalRecords="tableParams.total" :rows="tableParams.pageSize"
                        :rowsPerPageOptions="[10, 20, 50, 100, 200, 500]"
-                       authPrefix="gameRoleEntity"
+                       authPrefix="gamePlayerEntity"
                        :actions="actions"
                        :customActions="customActions"
                        actionColumnWidth="300px"
@@ -50,7 +50,7 @@
   </div>
 </template>
 
-<script lang="ts" setup="" name="gameRoleEntity">
+<script lang="ts" setup="" name="gamePlayerEntity">
 import {ref, computed, onMounted} from 'vue'
 import { showConfirm, showSuccess } from '../../../utils/message.ts'
 import CrudDataTable from '/@/components/crud-data-table/index.vue'
@@ -60,8 +60,8 @@ import { formatUnix } from '../../../utils/formatTime.ts'
 import { useCrudTable } from '../../../composables/useCrudTable.ts'
 import {usePrimeTablePage} from '../../../composables'
 
-import editDialog from '/@/views/playerCenter/gameRoleEntity/component/EditDialog.vue'
-import { gameRolePagePost, gameRoleSyncPost, gameRoleUpdateToSandBoxPost, gameRoleUpdateToUnSandBoxPost } from '../../../api/gameRole'
+import editDialog from '/@/views/playerCenter/gamePlayerEntity/component/EditDialog.vue'
+import { gamePlayerPagePost, gamePlayerSyncPost, gamePlayerUpdateToSandBoxPost, gamePlayerUpdateToUnSandBoxPost } from '../../../api/gamePlayer'
 import { gameAreaSelectStringPost } from '../../../api/gameArea'
 import {MAX_SELECT_SIZE} from '../../../constants/pagination.ts'
 
@@ -69,14 +69,14 @@ const editDialogRef = ref()
 const editTitle = ref('')
 
 const searchFields = computed(() => [
-  { key: 'userId', label: t('message.gameBusiness.user.userId'), type: 'input', placeholder: t('message.gameBusiness.role.pleaseEnterUserId') },
-  { key: 'Id', label: t('message.gameBusiness.redeemcode.playerId'), type: 'input', placeholder: t('message.gameBusiness.redeemcode.pleaseEnterPlayerId') },
-  { key: 'areaId', label: t('message.gameBusiness.role.areaName'), type: 'select', options: areaOptions.value, optionLabel: 'label', optionValue: 'id', placeholder: t('message.gameBusiness.order.pleaseSelectArea'), advanced: true },
-  { key: 'isSandbox', label: t('message.gameBusiness.role.sandboxUser'), type: 'switch', advanced: true },
-  { key: 'rechargeMin', label: t('message.gameBusiness.role.rechargeRange'), type: 'input', advanced: true },
-  { key: 'name', label: t('message.gameBusiness.role.roleName'), type: 'input', placeholder: t('message.gameBusiness.role.pleaseEnterRoleName'), advanced: true },
-  { key: 'registerTime', label: t('message.gameBusiness.role.registerTimeRange'), type: 'dateRange', placeholder: t('message.gameBusiness.startTime'), advanced: true },
-  { key: 'logoutTime', label: t('message.gameBusiness.role.lastLoginTimeRange'), type: 'dateRange', placeholder: t('message.gameBusiness.startTime'), advanced: true },
+  { key: 'userId', label: t('message.gameBusiness.user.userId'), type: 'input', placeholder: t('message.gameBusiness.player.pleaseEnterUserId') },
+  { key: 'playerId', label: t('message.gameBusiness.redeemcode.playerId'), type: 'input', placeholder: t('message.gameBusiness.redeemcode.pleaseEnterPlayerId') },
+  { key: 'areaId', label: t('message.gameBusiness.player.areaName'), type: 'select', options: areaOptions.value, optionLabel: 'label', optionValue: 'id', placeholder: t('message.gameBusiness.order.pleaseSelectArea'), advanced: true },
+  { key: 'isSandbox', label: t('message.gameBusiness.player.sandboxUser'), type: 'switch', advanced: true },
+  { key: 'rechargeMin', label: t('message.gameBusiness.player.rechargeRange'), type: 'input', advanced: true },
+  { key: 'name', label: t('message.gameBusiness.player.playerName'), type: 'input', placeholder: t('message.gameBusiness.player.pleaseEnterPlayerName'), advanced: true },
+  { key: 'registerTime', label: t('message.gameBusiness.player.registerTimeRange'), type: 'dateRange', placeholder: t('message.gameBusiness.startTime'), advanced: true },
+  { key: 'lastLoginTime', label: t('message.gameBusiness.player.lastLoginTimeRange'), type: 'dateRange', placeholder: t('message.gameBusiness.startTime'), advanced: true },
 ])
 
 const {
@@ -86,85 +86,85 @@ const {
   tableParams,
   onQuery,
 } = useCrudTable({
-  api: { pageApi: gameRolePagePost },
+  api: { pageApi: gamePlayerPagePost },
   immediate: true,
 })
 
 const onPage = usePrimeTablePage(tableParams, onQuery)
 
-const openAddGameRoleEntity = () => {
-  editTitle.value = t('message.gameBusiness.role.addRole')
+const openAddGamePlayerEntity = () => {
+  editTitle.value = t('message.gameBusiness.player.addPlayer')
   editDialogRef.value.openDialog({})
 }
 
-const openEditGameRoleEntity = (row: any) => {
-  editTitle.value = t('message.gameBusiness.role.editRole')
+const openEditGamePlayerEntity = (row: any) => {
+  editTitle.value = t('message.gameBusiness.player.editPlayer')
   editDialogRef.value.openDialog(row)
 }
 
 // 设置为沙盒用户
-const onSandBoxGameRoleEntity = async (row: any) => {
-  const confirmed = await showConfirm(t('message.gameBusiness.role.confirmSetSandbox'), t('message.common.message.tip'))
+const onSandBoxGamePlayerEntity = async (row: any) => {
+  const confirmed = await showConfirm(t('message.gameBusiness.player.confirmSetSandbox'), t('message.common.message.tip'))
   if (!confirmed) return
-  await gameRoleUpdateToSandBoxPost(row)
+  await gamePlayerUpdateToSandBoxPost(row)
   onQuery()
   showSuccess(t('message.common.message.success'))
 }
 
 // 设置为非沙盒用户
-const onUnSandBoxGameRoleEntity = async (row: any) => {
-  const confirmed = await showConfirm(t('message.gameBusiness.role.confirmUnsetSandbox'), t('message.common.message.tip'))
+const onUnSandBoxGamePlayerEntity = async (row: any) => {
+  const confirmed = await showConfirm(t('message.gameBusiness.player.confirmUnsetSandbox'), t('message.common.message.tip'))
   if (!confirmed) return
-  await gameRoleUpdateToUnSandBoxPost(row)
+  await gamePlayerUpdateToUnSandBoxPost(row)
   onQuery()
   showSuccess(t('message.common.message.success'))
 }
 
 // 同步
-const onSyncGameRoleEntity = async (row: any) => {
-  const confirmed = await showConfirm(t('message.gameBusiness.role.confirmSyncFromServer'), t('message.common.message.tip'))
+const onSyncGamePlayerEntity = async (row: any) => {
+  const confirmed = await showConfirm(t('message.gameBusiness.player.confirmSyncFromServer'), t('message.common.message.tip'))
   if (!confirmed) return
-  await gameRoleSyncPost(row)
+  await gamePlayerSyncPost(row)
   onQuery()
-  showSuccess(t('message.gameBusiness.role.syncSuccess'))
+  showSuccess(t('message.gameBusiness.player.syncSuccess'))
 }
 
 const columns = computed<CrudColumnConfig[]>(() => [
-  {field: 'areaId', header: t('message.gameBusiness.role.areaName'), width: '180px', bodyKey: 'areaId'},
-  {field: 'roleId', header: t('message.gameBusiness.redeemcode.playerId'), width: '240px'},
+  {field: 'areaId', header: t('message.gameBusiness.player.areaName'), width: '180px', bodyKey: 'areaId'},
+  {field: 'playerId', numeric: true, header: t('message.gameBusiness.redeemcode.playerId'), width: '240px'},
   {field: 'userId', header: t('message.gameBusiness.user.userId'), width: '240px'},
   {field: 'name', header: t('message.gameBusiness.name'), width: '140px'},
   {field: 'createdTime', header: t('common.label.createTime'), width: '140px', bodyKey: 'createdTime'},
-  {field: 'allRecharge', header: t('message.gameBusiness.role.allRecharge'), width: '140px'},
-  {field: 'currentLevelConfigId', header: t('message.gameBusiness.role.currentLevel'), width: '140px'},
-  {field: 'isSandbox', header: t('message.gameBusiness.role.sandboxUser'), width: '105px', bodyKey: 'isSandbox'},
-  {field: 'lastLoginTime', header: t('message.gameBusiness.role.lastLoginTime'), width: '200px', bodyKey: 'lastLoginTime'},
+  {field: 'allRecharge', header: t('message.gameBusiness.player.allRecharge'), width: '140px'},
+  {field: 'currentLevelConfigId', header: t('message.gameBusiness.player.currentLevel'), width: '140px'},
+  {field: 'isSandbox', header: t('message.gameBusiness.player.sandboxUser'), width: '105px', bodyKey: 'isSandbox'},
+  {field: 'lastLoginTime', header: t('message.gameBusiness.player.lastLoginTime'), width: '200px', bodyKey: 'lastLoginTime'},
 ])
 
 const actions = {
-  edit: openEditGameRoleEntity,
+  edit: openEditGamePlayerEntity,
 }
 
 const customActions: CrudAction[] = [
   {
     auth: 'updateToUnSandBox',
-    label: t('message.gameBusiness.role.setToNonSandbox'),
+    label: t('message.gameBusiness.player.setToNonSandbox'),
     icon: 'fa-solid fa-pen-to-square',
-    onClick: onUnSandBoxGameRoleEntity,
+    onClick: onUnSandBoxGamePlayerEntity,
     visible: (row: any) => !!row.isSandbox,
   },
   {
     auth: 'updateToSandBox',
-    label: t('message.gameBusiness.role.setToSandbox'),
+    label: t('message.gameBusiness.player.setToSandbox'),
     icon: 'fa-solid fa-pen-to-square',
-    onClick: onSandBoxGameRoleEntity,
+    onClick: onSandBoxGamePlayerEntity,
     visible: (row: any) => !row.isSandbox,
   },
   {
     auth: 'sync',
     label: t('message.gameBusiness.sync'),
     icon: 'fa-solid fa-arrows-rotate',
-    onClick: onSyncGameRoleEntity,
+    onClick: onSyncGamePlayerEntity,
   },
 ]
 

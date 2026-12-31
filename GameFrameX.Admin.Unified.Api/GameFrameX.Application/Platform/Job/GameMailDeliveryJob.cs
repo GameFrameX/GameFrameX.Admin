@@ -28,13 +28,13 @@ public class GameMailDeliveryJob : IScheduleJob
     private readonly HttpClient _httpClientFactory;
     private readonly SqlSugarRepository<GameMailEntity> _mailRepository;
     private readonly SqlSugarRepository<GameAreaEntity> _gameAreaEntityRepository;
-    private readonly SqlSugarRepository<GameRoleEntity> _gameRoleEntityRepository;
+    private readonly SqlSugarRepository<GamePlayerEntity> _gamePlayerEntityRepository;
 
-    public GameMailDeliveryJob(ILogger<GameMailDeliveryJob> logger, SqlSugarRepository<GameMailEntity> mailRepository, SqlSugarRepository<GameAreaEntity> systemGameAreaEntity, SqlSugarRepository<GameRoleEntity> systemGameRoleEntity, HttpClient httpClientFactory)
+    public GameMailDeliveryJob(ILogger<GameMailDeliveryJob> logger, SqlSugarRepository<GameMailEntity> mailRepository, SqlSugarRepository<GameAreaEntity> systemGameAreaEntity, SqlSugarRepository<GamePlayerEntity> systemGamePlayerEntity, HttpClient httpClientFactory)
     {
         _mailRepository = mailRepository;
         _gameAreaEntityRepository = systemGameAreaEntity;
-        _gameRoleEntityRepository = systemGameRoleEntity;
+        _gamePlayerEntityRepository = systemGamePlayerEntity;
         _logger = logger;
         _httpClientFactory = httpClientFactory;
     }
@@ -69,14 +69,14 @@ public class GameMailDeliveryJob : IScheduleJob
         // 如果不是全区发的获取角色列表
         if (gameMailEntity.IsAllPost)
         {
-            playerIdArray = _gameRoleEntityRepository.AsQueryable()
+            playerIdArray = _gamePlayerEntityRepository.AsQueryable()
                                                     .Where(u => gameMailEntity.AreaId == u.AreaId && u.IsDeleted == false)
                                                     .ToList(m => m.Id);
         }
         else
         {
             var playerIdList = JsonHelper.Deserialize<List<string>>(gameMailEntity.PlayerIdListJson);
-            playerIdArray = _gameRoleEntityRepository.AsQueryable()
+            playerIdArray = _gamePlayerEntityRepository.AsQueryable()
                                                     .Where(u => gameMailEntity.AreaId == u.AreaId && u.IsDeleted == false && playerIdList.Contains(u.Id.ToString()))
                                                     .ToList(m => m.Id);
             if (playerIdArray.Count != playerIdList.Distinct().Count())
@@ -85,7 +85,7 @@ public class GameMailDeliveryJob : IScheduleJob
 
         var reqPostMailRequest = new PostMailRequest
         {
-            Roles = playerIdArray,
+            Players = playerIdArray,
             Title = gameMailEntity.Title,
             SubTitle = gameMailEntity.SubTitle ?? "",
             Content = gameMailEntity.Body,

@@ -501,7 +501,7 @@ Admin API의 독립 JSON 구성은 모두 `GameFrameX.Application/Configuration/
 | 기능 | 서비스 클래스 | 설명 |
 |------|--------|--------|
 | 게임 계정 | `GameUserEntityService` | 이메일 가입, 정지 / 해제 |
-| 게임 캐릭터 | `GameRoleEntityService` | 캐릭터 관리, 샌드박스 모드 전환, 게임 서버에서 데이터 동기화 |
+| 게임 캐릭터 | `GamePlayerService` | 캐릭터 관리, 샌드박스 모드 전환, 게임 서버에서 데이터 동기화 |
 | 게임 구역 서버 | `GameAreaEntityService` | 구역 서버 관리, Docker 컨테이너 라이프사이클(생성 / 시작 / 중지 / 재시작) |
 | 구역 서버 분류 | `GameAreaClassifyEntityService` | 구역 서버 클러스터 분류 |
 | 주문 관리 | `GamePlayerOrderEntityService` | 결제 주문, 다차원 필터(상태 / 캐릭터 / 구역 서버 / 채널 / 플랫폼 / 날짜) |

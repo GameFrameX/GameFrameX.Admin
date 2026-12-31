@@ -114,11 +114,11 @@ public sealed class ClientApiPenaltyEnforcementTests
             var service = new GamePenaltyEnforcementService(db.Repository<GamePenaltyEntity>());
 
             // 同区服命中
-            var hitSame = await service.GetLoginBlockingPenaltyAsync(PenaltyTargetTypeEnum.Role, "role-3001", 2001);
+            var hitSame = await service.GetLoginBlockingPenaltyAsync(PenaltyTargetTypeEnum.Player, "player-3001", 2001);
             Assert.NotNull(hitSame);
 
             // 异区服不命中（AreaId IS NULL OR AreaId = @areaId）
-            var hitOther = await service.GetLoginBlockingPenaltyAsync(PenaltyTargetTypeEnum.Role, "role-3001", 9999);
+            var hitOther = await service.GetLoginBlockingPenaltyAsync(PenaltyTargetTypeEnum.Player, "player-3001", 9999);
             Assert.Null(hitOther);
         }
     }
@@ -135,8 +135,8 @@ public sealed class ClientApiPenaltyEnforcementTests
         {
             ApplicationId = db.TestApplication.Id, Id = id,
             AreaId = areaId,
-            TargetType = areaId.HasValue ? PenaltyTargetTypeEnum.Role : PenaltyTargetTypeEnum.Account,
-            TargetId = areaId.HasValue ? "role-3001" : "user-1001",
+            TargetType = areaId.HasValue ? PenaltyTargetTypeEnum.Player : PenaltyTargetTypeEnum.Account,
+            TargetId = areaId.HasValue ? "player-3001" : "user-1001",
             ActionType = actionType,
             Status = status,
             Reason = "test penalty",

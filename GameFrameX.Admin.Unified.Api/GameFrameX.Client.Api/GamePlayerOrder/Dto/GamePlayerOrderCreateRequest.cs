@@ -6,7 +6,7 @@ namespace GameFrameX.Client.Api.GamePlayerOrder.Dto;
 /// 玩家直连建单请求。应用签名覆盖请求正文。账号仅定位订单归属，金额、币种和奖励均来自权威目录。
 /// </summary>
 /// <remarks>
-/// Player-direct create-order request. The application signs the body. Account ownership is verified against the role and area. Pricing and grants come from the catalog.
+/// Player-direct create-order request. The application signs the body. Account ownership is verified against the player and area. Pricing and grants come from the catalog.
 /// </remarks>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class GamePlayerOrderCreateRequest : GamePlayerOrderIdentityRequest

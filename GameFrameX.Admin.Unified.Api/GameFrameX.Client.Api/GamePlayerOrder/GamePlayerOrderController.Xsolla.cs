@@ -68,10 +68,10 @@ public partial class GamePlayerOrderController
                         if (userValidationInput != null && long.TryParse(userValidationInput.User.Id, out var userId))
                         {
                             // 用户验证
-                            var gameRoleEntity = await _gameRoleService.GetAsync(m => m.Id == userId);
+                            var gamePlayerEntity = await _gamePlayerService.GetAsync(m => m.Id == userId);
                             var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
-                            if (gameRoleEntity == null || package == null
-                                || !await ApplicationResourceQuery.ContainsAreaAsync(PRepository.AsSugarClient(), package.ApplicationId, gameRoleEntity.AreaId))
+                            if (gamePlayerEntity == null || package == null
+                                || !await ApplicationResourceQuery.ContainsAreaAsync(PRepository.AsSugarClient(), package.ApplicationId, gamePlayerEntity.AreaId))
                             {
                                 // 用户角色ID不存在
                                 Response.StatusCode = 400;
@@ -95,8 +95,8 @@ public partial class GamePlayerOrderController
                         if (xsollaWebHookOrderPaidInput != null && long.TryParse(xsollaWebHookOrderPaidInput.User.ExternalId, out var userId))
                         {
                             // 用户验证
-                            var gameRoleEntity = await _gameRoleService.GetAsync(m => m.Id == userId);
-                            if (gameRoleEntity == null)
+                            var gamePlayerEntity = await _gamePlayerService.GetAsync(m => m.Id == userId);
+                            if (gamePlayerEntity == null)
                             {
                                 // 用户角色ID不存在
                                 Response.StatusCode = 400;

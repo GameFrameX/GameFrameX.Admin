@@ -16,5 +16,5 @@ public interface IAdvertisementCallbackHandler
     OptionVerification Verify(AdvertisementCallbackOptions advertisementOptions, IQueryCollection query);
 
     /// <summary>从已验签 Option + query 解析角色 + 用户。</summary>
-    Task<RoleResolution?> ResolveRoleAsync(object option, IQueryCollection query);
+    Task<PlayerResolution?> ResolvePlayerAsync(object option, IQueryCollection query);
 }

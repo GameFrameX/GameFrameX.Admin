@@ -81,13 +81,13 @@ public sealed class GamePlayerOrderFulfillmentTests
     [Theory]
     [InlineData("sandbox", 0)]
     [InlineData("release", 12800)]
-    public async Task RoleRechargeIsCreditedOnlyForReleaseRole_AndExactlyOnce(string environment, long expected)
+    public async Task PlayerRechargeIsCreditedOnlyForReleasePlayer_AndExactlyOnce(string environment, long expected)
     {
         using (var fixture = await GamePlayerOrderFulfillmentFixture.CreateAsync())
         {
             await fixture.Db.MainDb.Updateable<GamePlayerOrderPolicyEntity>().SetColumns(row => row.Environment == environment)
                 .Where(row => row.ApplicationId == fixture.ApplicationId).ExecuteCommandAsync();
-            await fixture.Db.MainDb.Updateable<GameRoleEntity>().SetColumns(row => row.IsSandbox == (environment == GamePlayerOrderEnvironment.Sandbox))
+            await fixture.Db.MainDb.Updateable<GamePlayerEntity>().SetColumns(row => row.IsSandbox == (environment == GamePlayerOrderEnvironment.Sandbox))
                 .Where(row => row.Id == GamePlayerOrderTestContext.PlayerId).ExecuteCommandAsync();
             var order = await fixture.CreateOrderAsync();
             await fixture.CreatePaymentService().ConfirmPaidAsync(fixture.ApplicationId, environment, GamePlayerOrderFulfillmentFixture.Fact(order));
@@ -95,8 +95,8 @@ public sealed class GamePlayerOrderFulfillmentTests
             // 重复支付通知不新建意图，第二轮领取无行可投。
             await fixture.CreatePaymentService().ConfirmPaidAsync(fixture.ApplicationId, environment, GamePlayerOrderFulfillmentFixture.Fact(order));
             Assert.Equal(0, await fixture.Dispatcher.DispatchDueAsync("second"));
-            var role = await fixture.RoleAsync(GamePlayerOrderTestContext.PlayerId);
-            Assert.Equal(expected, (long)(role.AllRecharge ?? 0));
+            var player = await fixture.PlayerAsync(GamePlayerOrderTestContext.PlayerId);
+            Assert.Equal(expected, (long)(player.AllRecharge ?? 0));
             Assert.Equal(1, fixture.GameServer.GrantCalls);
             Assert.Equal(1, await fixture.Db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().CountAsync());
         }
@@ -466,7 +466,7 @@ public sealed class GamePlayerOrderFulfillmentTests
             Assert.Equal(1, fixture.GameServer.GrantCalls);
             Assert.Equal(1, fixture.GameServer.GrantsDelivered);
             // 夹具按沙盒确认支付：沙盒订单不累充，结算一次也不会把累充从 0 改变。
-            Assert.Equal(0, (await fixture.RoleAsync(GamePlayerOrderTestContext.PlayerId)).AllRecharge ?? 0);
+            Assert.Equal(0, (await fixture.PlayerAsync(GamePlayerOrderTestContext.PlayerId)).AllRecharge ?? 0);
 
             // 退款冻结的行不能通过补发绕过：补发不改变账本行，也不投递。
             // 第二笔单用可重复购买的商品，避免被同赛季一次性权益的在途占位拒绝。
@@ -583,12 +583,12 @@ public sealed class GamePlayerOrderFulfillmentTests
     }
 
     [Fact]
-    public async Task RoleNotOwnedByOrderAccount_MovesToReview_WithoutSending()
+    public async Task PlayerNotOwnedByOrderAccount_MovesToReview_WithoutSending()
     {
         using (var fixture = await GamePlayerOrderFulfillmentFixture.CreateAsync())
         {
             var order = await fixture.CreatePaidOrderAsync();
-            await fixture.Db.MainDb.Updateable<GameRoleEntity>().SetColumns(row => row.UserId == GamePlayerOrderTestContext.ForeignUserId)
+            await fixture.Db.MainDb.Updateable<GamePlayerEntity>().SetColumns(row => row.UserId == GamePlayerOrderTestContext.ForeignUserId)
                 .Where(row => row.Id == GamePlayerOrderTestContext.PlayerId).ExecuteCommandAsync();
 
             await fixture.Dispatcher.DispatchDueAsync("worker-a");
@@ -713,8 +713,8 @@ public sealed class GamePlayerOrderFulfillmentTests
             // 远端确已发放：账本记成功，但订单已在退款中，不推进为已发货也不累充。
             Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Success, (await fixture.LedgerAsync(order)).Status);
             Assert.Equal(GamePlayerOrderStatusEnum.InitiateRefund, (await fixture.ReloadAsync(order)).Status);
-            var role = await fixture.RoleAsync(GamePlayerOrderTestContext.PlayerId);
-            Assert.Equal(0, role.AllRecharge ?? 0);
+            var player = await fixture.PlayerAsync(GamePlayerOrderTestContext.PlayerId);
+            Assert.Equal(0, player.AllRecharge ?? 0);
 
             var confirmed = await fixture.Refunds.ConfirmAsync(order.Id);
             Assert.True(confirmed.IsSettled);

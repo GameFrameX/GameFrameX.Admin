@@ -1,4 +1,5 @@
 using GameFrameX.Client.Api.GamePlayer.Dto;
+using GameFrameX.Client.Api.GamePlayer.Services;
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Core.Logging;
 using Microsoft.AspNetCore.Mvc;
@@ -13,9 +14,9 @@ namespace GameFrameX.Client.Api.GamePlayer;
 [Route("api/GamePlayer/[action]")]
 public sealed class GamePlayerController : ControllerBase
 {
-    private readonly GamePlayerService players;
+    private readonly GamePlayerSessionService players;
 
-    public GamePlayerController(GamePlayerService players)
+    public GamePlayerController(GamePlayerSessionService players)
     {
         this.players = players;
     }

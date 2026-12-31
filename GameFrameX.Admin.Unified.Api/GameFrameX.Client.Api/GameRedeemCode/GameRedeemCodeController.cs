@@ -1,6 +1,6 @@
 using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Client.Api.Integrations.Payment;
-using GameFrameX.Client.Api.GameRole.Services;
+using GameFrameX.Client.Api.GamePlayer.Services;
 using GameFrameX.Application.ServerCenter;
 using GameFrameX.Client.Api.GameRedeemCode.Dto;
 using GameFrameX.Client.Api.GameWebShop.Dto;
@@ -16,7 +16,7 @@ public class GameRedeemCodeController : BaseController<GameRedeemCodeEntity>
 {
     private readonly SqlSugarRepository<GameRedeemCodeUseRecordEntity> _recordService;
     private readonly SqlSugarRepository<GameRedeemCodeChannelEntity> _channelRepository;
-    private readonly SqlSugarRepository<GameRedeemCodeChannelRoleUsageEntity> _channelRoleUsageRepository;
+    private readonly SqlSugarRepository<GameRedeemCodeChannelPlayerUsageEntity> _channelPlayerUsageRepository;
     private readonly HttpClient _httpClientFactory;
     private readonly SqlSugarRepository<GameAreaEntity> _areaRepository;
 
@@ -25,20 +25,20 @@ public class GameRedeemCodeController : BaseController<GameRedeemCodeEntity>
     /// <param name="service"></param>
     /// <param name="recordService"></param>
     /// <param name="channelRepository"></param>
-    /// <param name="channelRoleUsageRepository"></param>
+    /// <param name="channelPlayerUsageRepository"></param>
     /// <param name="areaService"></param>
     /// <param name="httpClientFactory"></param>
     public GameRedeemCodeController(
         SqlSugarRepository<GameRedeemCodeEntity> service,
         SqlSugarRepository<GameRedeemCodeUseRecordEntity> recordService,
         SqlSugarRepository<GameRedeemCodeChannelEntity> channelRepository,
-        SqlSugarRepository<GameRedeemCodeChannelRoleUsageEntity> channelRoleUsageRepository,
+        SqlSugarRepository<GameRedeemCodeChannelPlayerUsageEntity> channelPlayerUsageRepository,
         SqlSugarRepository<GameAreaEntity> areaService,
         HttpClient httpClientFactory) : base(service)
     {
         _recordService = recordService;
         _channelRepository = channelRepository;
-        _channelRoleUsageRepository = channelRoleUsageRepository;
+        _channelPlayerUsageRepository = channelPlayerUsageRepository;
         _httpClientFactory = httpClientFactory;
         _areaRepository = areaService;
     }
@@ -61,10 +61,10 @@ public class GameRedeemCodeController : BaseController<GameRedeemCodeEntity>
         }
 
         var applicationId = packageOwner.Value;
-        var role = await database.Queryable<GameRoleEntity>().FirstAsync(x => x.Id == input.RoleId && x.AreaId == input.AreaId && x.IsDeleted == false);
-        if (role == null)
-            { return HttpJsonResultData<BaseOperationAckResponse>.Error((int)GameRoleErrorCode.RoleNotFound, ErrorLocalizer.Localize(GameRoleErrorCode.RoleNotFound)); }
-        await PlayerBusinessScope.RequireAsync(this, role.UserId, input.AreaId);
+        var player = await database.Queryable<GamePlayerEntity>().FirstAsync(x => x.Id == input.PlayerId && x.AreaId == input.AreaId && x.IsDeleted == false);
+        if (player == null)
+            { return HttpJsonResultData<BaseOperationAckResponse>.Error((int)GamePlayerErrorCode.PlayerNotFound, ErrorLocalizer.Localize(GamePlayerErrorCode.PlayerNotFound)); }
+        await PlayerBusinessScope.RequireAsync(this, player.UserId, input.AreaId);
         var gameRedeemCodeEntity = await PRepository.GetAsync(m => m.Code == input.Code && m.ApplicationId == applicationId);
         if (gameRedeemCodeEntity == null)
         {
@@ -110,16 +110,16 @@ public class GameRedeemCodeController : BaseController<GameRedeemCodeEntity>
         }
 
         // 查询消费记录
-        var hasExits = await _recordService.AsQueryable().AnyAsync(entity => entity.Code == gameRedeemCodeEntity.Code && entity.PlayerId == input.RoleId);
+        var hasExits = await _recordService.AsQueryable().AnyAsync(entity => entity.Code == gameRedeemCodeEntity.Code && entity.PlayerId == input.PlayerId);
 
         if (hasExits)
         {
             return HttpJsonResultData<BaseOperationAckResponse>.Error((int)RedeemCodeErrorCode.RedeemCodeUsed, ErrorLocalizer.Localize(RedeemCodeErrorCode.RedeemCodeUsed));
         }
 
-        // 组级角色次数预检：兑换码归属渠道/分组时，按 (ChannelId, RoleId) 维度校验每角色可用次数。
+        // 组级角色次数预检：兑换码归属渠道/分组时，按 (ChannelId, PlayerId) 维度校验每角色可用次数。
         // 客户端请求体不传 ChannelId，服务端从兑换码反推，禁止已删除渠道兑换。
-        var channelContext = await ResolveChannelRoleUsageAsync(gameRedeemCodeEntity, input.RoleId);
+        var channelContext = await ResolveChannelPlayerUsageAsync(gameRedeemCodeEntity, input.PlayerId);
         if (channelContext.Rejected)
         {
             return HttpJsonResultData<BaseOperationAckResponse>.Error((int)RedeemCodeErrorCode.RedeemCodeNotFound, ErrorLocalizer.Localize(RedeemCodeErrorCode.RedeemCodeNotFound));
@@ -127,7 +127,7 @@ public class GameRedeemCodeController : BaseController<GameRedeemCodeEntity>
 
         if (channelContext.LimitReached)
         {
-            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)RedeemCodeErrorCode.RedeemCodeChannelRoleLimit, ErrorLocalizer.Localize(RedeemCodeErrorCode.RedeemCodeChannelRoleLimit));
+            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)RedeemCodeErrorCode.RedeemCodeChannelPlayerLimit, ErrorLocalizer.Localize(RedeemCodeErrorCode.RedeemCodeChannelPlayerLimit));
         }
 
         var propItems = JsonHelper.Deserialize<List<PropertyItemResponse>>(gameRedeemCodeEntity.Contents);
@@ -138,7 +138,7 @@ public class GameRedeemCodeController : BaseController<GameRedeemCodeEntity>
 
         var reqGamePlayerOrderSendItemRequest = new GamePlayerOrderSendItemRequest
         {
-            PlayerId = input.RoleId,
+            PlayerId = input.PlayerId,
             Items = propItems,
         };
 
@@ -154,7 +154,7 @@ public class GameRedeemCodeController : BaseController<GameRedeemCodeEntity>
             var gameRedeemCodeUseRecord = new GameRedeemCodeUseRecordEntity
             {
                 AreaId = gameAreaEntity.Id,
-                PlayerId = input.RoleId,
+                PlayerId = input.PlayerId,
                 Code = gameRedeemCodeEntity.Code,
             };
             var isSuccess = await _recordService.InsertAsync(gameRedeemCodeUseRecord);
@@ -163,7 +163,7 @@ public class GameRedeemCodeController : BaseController<GameRedeemCodeEntity>
                 await PRepository.UpdateWithOptimisticLockAsync(gameRedeemCodeEntity);
 
                 // 组级角色次数累计：发奖成功后递增渠道角色使用累计，与使用记录/兑换码 UsedCount 同一成功路径写入。
-                await AccumulateChannelRoleUsageAsync(channelContext, gameRedeemCodeEntity, input.RoleId);
+                await AccumulateChannelPlayerUsageAsync(channelContext, gameRedeemCodeEntity, input.PlayerId);
             }
 
             return HttpJsonResultData<BaseOperationAckResponse>.Success();
@@ -177,42 +177,42 @@ public class GameRedeemCodeController : BaseController<GameRedeemCodeEntity>
     /// 解析兑换码归属渠道/分组并预检组级角色次数。客户端不传 ChannelId，服务端从兑换码反推。
     /// <para>无 ChannelId / 渠道未配置限制时返回 Neutral；渠道不存在返回 Rejected；次数达上限返回 LimitReached。</para>
     /// </summary>
-    private async Task<ChannelRoleUsageContext> ResolveChannelRoleUsageAsync(GameRedeemCodeEntity code, long roleId)
+    private async Task<ChannelPlayerUsageContext> ResolveChannelPlayerUsageAsync(GameRedeemCodeEntity code, long playerId)
     {
         if (!code.ChannelId.HasValue || code.ChannelId.Value <= 0)
         {
-            return ChannelRoleUsageContext.Neutral();
+            return ChannelPlayerUsageContext.Neutral();
         }
 
         var channel = await _channelRepository.GetSingleAsync(c => c.Id == code.ChannelId.Value);
         // 渠道不存在：按配置异常安全拒绝（不向客户端泄露具体原因）
         if (channel == null || channel.ApplicationId != code.ApplicationId)
         {
-            return ChannelRoleUsageContext.AsRejected();
+            return ChannelPlayerUsageContext.AsRejected();
         }
 
-        if (channel.RoleUsageLimit <= 0)
+        if (channel.PlayerUsageLimit <= 0)
         {
-            return ChannelRoleUsageContext.Neutral();
+            return ChannelPlayerUsageContext.Neutral();
         }
 
-        var existing = await _channelRoleUsageRepository.GetFirstAsync(u =>
-                                                                           u.ChannelId == channel.Id && u.RoleId == roleId);
+        var existing = await _channelPlayerUsageRepository.GetFirstAsync(u =>
+                                                                           u.ChannelId == channel.Id && u.PlayerId == playerId);
 
-        if (existing != null && existing.UsedCount >= channel.RoleUsageLimit)
+        if (existing != null && existing.UsedCount >= channel.PlayerUsageLimit)
         {
-            return ChannelRoleUsageContext.AsLimitReached();
+            return ChannelPlayerUsageContext.AsLimitReached();
         }
 
-        return ChannelRoleUsageContext.Tracked(channel, existing);
+        return ChannelPlayerUsageContext.Tracked(channel, existing);
     }
 
     /// <summary>
     /// 发奖成功后递增组级角色使用累计。
     /// <para>事务边界：与使用记录插入、兑换码 UsedCount 递增同处发奖成功路径；累计写失败不回滚已发奖励，由日志显性化（与既有使用记录写失败同款风险）。</para>
-    /// <para>并发兜底：累计表 ux_redeem_channel_role_usage 唯一约束保证 (ChannelId, RoleId) 只有一行；递增走条件更新 WHERE UsedCount &lt; limit 避免超计数。</para>
+    /// <para>并发兜底：累计表 ux_redeem_channel_player_usage 唯一约束保证 (ChannelId, PlayerId) 只有一行；递增走条件更新 WHERE UsedCount &lt; limit 避免超计数。</para>
     /// </summary>
-    private async Task AccumulateChannelRoleUsageAsync(ChannelRoleUsageContext context, GameRedeemCodeEntity code, long roleId)
+    private async Task AccumulateChannelPlayerUsageAsync(ChannelPlayerUsageContext context, GameRedeemCodeEntity code, long playerId)
     {
         if (!context.ShouldAccumulate)
         {
@@ -225,10 +225,10 @@ public class GameRedeemCodeController : BaseController<GameRedeemCodeEntity>
             // 预检时该角色尚无累计行；唯一约束兜底并发插入，竞争失败方回落到条件递增。
             try
             {
-                await _channelRoleUsageRepository.InsertAsync(new GameRedeemCodeChannelRoleUsageEntity
+                await _channelPlayerUsageRepository.InsertAsync(new GameRedeemCodeChannelPlayerUsageEntity
                 {
                     ChannelId = context.ChannelId,
-                    RoleId = roleId,
+                    PlayerId = playerId,
                     UsedCount = 1,
                     LastCode = code.Code,
                     LastUseTime = now,
@@ -237,24 +237,24 @@ public class GameRedeemCodeController : BaseController<GameRedeemCodeEntity>
             }
             catch (Exception ex)
             {
-                LogHelper.Error(ex, $"兑换码渠道角色累计插入失败，回落条件递增。code={code.Code} channelId={context.ChannelId} roleId={roleId}");
+                LogHelper.Error(ex, $"兑换码渠道角色累计插入失败，回落条件递增。code={code.Code} channelId={context.ChannelId} playerId={playerId}");
             }
         }
 
         // 条件递增：仅当当前累计未达上限时 +1，避免并发竞争导致超计数
-        var limit = context.RoleUsageLimit;
-        await _channelRoleUsageRepository.AsUpdateable()
-                                         .SetColumns(u => new GameRedeemCodeChannelRoleUsageEntity
+        var limit = context.PlayerUsageLimit;
+        await _channelPlayerUsageRepository.AsUpdateable()
+                                         .SetColumns(u => new GameRedeemCodeChannelPlayerUsageEntity
                                          {
                                              UsedCount = u.UsedCount + 1,
                                              LastCode = code.Code,
                                              LastUseTime = now,
                                          })
-                                         .Where(u => u.ChannelId == context.ChannelId && u.RoleId == roleId && u.UsedCount < limit)
+                                         .Where(u => u.ChannelId == context.ChannelId && u.PlayerId == playerId && u.UsedCount < limit)
                                          .ExecuteCommandAsync();
     }
 
-    private struct ChannelRoleUsageContext
+    private struct ChannelPlayerUsageContext
     {
         public bool Rejected { get; private set; }
 
@@ -264,32 +264,32 @@ public class GameRedeemCodeController : BaseController<GameRedeemCodeEntity>
 
         public long ChannelId { get; private set; }
 
-        public int RoleUsageLimit { get; private set; }
+        public int PlayerUsageLimit { get; private set; }
 
-        public GameRedeemCodeChannelRoleUsageEntity? Existing { get; private set; }
+        public GameRedeemCodeChannelPlayerUsageEntity? Existing { get; private set; }
 
-        public static ChannelRoleUsageContext Neutral()
+        public static ChannelPlayerUsageContext Neutral()
         {
             return default;
         }
 
-        public static ChannelRoleUsageContext AsRejected()
+        public static ChannelPlayerUsageContext AsRejected()
         {
-            return new ChannelRoleUsageContext { Rejected = true, };
+            return new ChannelPlayerUsageContext { Rejected = true, };
         }
 
-        public static ChannelRoleUsageContext AsLimitReached()
+        public static ChannelPlayerUsageContext AsLimitReached()
         {
-            return new ChannelRoleUsageContext { LimitReached = true, };
+            return new ChannelPlayerUsageContext { LimitReached = true, };
         }
 
-        public static ChannelRoleUsageContext Tracked(GameRedeemCodeChannelEntity channel, GameRedeemCodeChannelRoleUsageEntity? existing)
+        public static ChannelPlayerUsageContext Tracked(GameRedeemCodeChannelEntity channel, GameRedeemCodeChannelPlayerUsageEntity? existing)
         {
-            return new ChannelRoleUsageContext
+            return new ChannelPlayerUsageContext
             {
                 ShouldAccumulate = true,
                 ChannelId = channel.Id,
-                RoleUsageLimit = channel.RoleUsageLimit,
+                PlayerUsageLimit = channel.PlayerUsageLimit,
                 Existing = existing,
             };
         }

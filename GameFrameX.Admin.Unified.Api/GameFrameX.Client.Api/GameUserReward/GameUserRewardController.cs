@@ -1,4 +1,4 @@
-using GameFrameX.Client.Api.GameRole.Services;
+using GameFrameX.Client.Api.GamePlayer.Services;
 using GameFrameX.Client.Api.GameUserReward.Dto;
 using GameFrameX.Core.Service;
 

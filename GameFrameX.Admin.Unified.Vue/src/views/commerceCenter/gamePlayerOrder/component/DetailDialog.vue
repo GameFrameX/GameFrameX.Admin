@@ -26,7 +26,7 @@
           <div class="font-bold">{{ row.amount }}</div>
         </div>
         <div>
-          <div class="text-color-secondary text-sm mb-1">{{ t('message.gameBusiness.role.areaName') }}</div>
+          <div class="text-color-secondary text-sm mb-1">{{ t('message.gameBusiness.player.areaName') }}</div>
           <div class="break-all">{{ getAreaName(row.areaId) }}</div>
         </div>
         <div>
@@ -66,8 +66,8 @@
           <div class="break-all">{{ row.adventureSuffix || '-' }}</div>
         </div>
         <div>
-          <div class="text-color-secondary text-sm mb-1">{{ t('message.gameBusiness.order.roleRegisterTime') }}</div>
-          <div>{{ formatUnix(row.roleRegisterTime) || '-' }}</div>
+          <div class="text-color-secondary text-sm mb-1">{{ t('message.gameBusiness.order.playerRegisterTime') }}</div>
+          <div>{{ formatUnix(row.playerRegisterTime) || '-' }}</div>
         </div>
         <div>
           <div class="text-color-secondary text-sm mb-1">{{ t('common.label.createTime') }}</div>

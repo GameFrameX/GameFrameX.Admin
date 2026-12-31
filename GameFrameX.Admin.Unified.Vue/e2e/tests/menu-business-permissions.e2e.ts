@@ -15,7 +15,7 @@ test('菜单管理显示业务权限，旧自动权限在树和搜索中均已�
 
     const menu = page.locator('.sys-menu-container');
     const table = menu.locator('.menu-tree-table');
-    await expect(table.getByText('gameRole:page', { exact: true })).toBeVisible();
+    await expect(table.getByText('gamePlayer:page', { exact: true })).toBeVisible();
     await expect(table.getByText('gameAreaClassify:select', { exact: true })).toBeVisible();
     await expect(table.getByText('查看调度集群', { exact: true })).toBeVisible();
     await expect(table.getByText(/^自动权限:/)).toHaveCount(0);

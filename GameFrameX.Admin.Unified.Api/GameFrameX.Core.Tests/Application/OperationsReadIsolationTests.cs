@@ -156,14 +156,14 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
     }
 
     [SkippableFact]
-    public async Task ActiveProfiles_DrivePageStatusSelectorsAndHome_WithoutRoleResurrection()
+    public async Task ActiveProfiles_DrivePageStatusSelectorsAndHome_WithoutPlayerResurrection()
     {
         _host.EnsureAvailable();
         var user = await Insert(new GameUserEntity { Name = "profile-read", UserName = "profile-read", Status = GameUserStatus.Active });
         var profile = await Insert(new GameAppPlayerProfileEntity { ApplicationId = _host.ApplicationA, UserId = user.Id, Status = (int)GameUserStatus.Banned });
         await Insert(new GameAppPlayerProfileEntity { ApplicationId = _host.ApplicationB, UserId = user.Id });
         var area = await Insert(new GameAreaEntity { ApplicationId = _host.ApplicationA, Name = "profile-area" });
-        await Insert(new GameRoleEntity { AreaId = area.Id, UserId = user.Id, Name = "retained-role" });
+        await Insert(new GamePlayerEntity { AreaId = area.Id, UserId = user.Id, Name = "retained-player" });
         using (var client = _host.CreateClient())
         {
             var page = await Read(client, "gameUser/page", new { id = user.Id, status = (int)GameUserStatus.Banned, page = 1, pageSize = 10 });
@@ -321,7 +321,7 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
             ["gameMailCampaign"] = "detail,page,preview", ["gameMailTemplate"] = "detail,page,select,selectString",
             ["gameMailTemplateCategory"] = "detail,page,select,selectString", ["gameRewardTemplate"] = "detail,page,select,selectString",
             ["gameRewardTemplateGroup"] = "detail,page,select,selectString", ["gamePenalty"] = "detail,page",
-            ["gameUser"] = "detail,page,select,selectString", ["gamePenaltyAppeal"] = "detail,page", ["gameRole"] = "detail,page,select,selectString",
+            ["gameUser"] = "detail,page,select,selectString", ["gamePenaltyAppeal"] = "detail,page", ["gamePlayer"] = "detail,page,select,selectString",
             ["onlineAuditSearch"] = "page", ["gameAntiCheatEvent"] = "detail,page", ["gameReport"] = "detail,page",
             ["gameOnlinePlayerSegment"] = "detail,page", ["onlineAssetAuditQuery"] = "page", ["onlineAssetLedgerQuery"] = "page",
             ["onlineAssetTransactionQuery"] = "detail", ["onlineOverviewQuery"] = "snapshot", ["onlinePlayerTimelineQuery"] = "query",

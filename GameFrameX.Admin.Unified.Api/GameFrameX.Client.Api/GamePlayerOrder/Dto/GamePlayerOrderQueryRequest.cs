@@ -7,7 +7,7 @@ namespace GameFrameX.Client.Api.GamePlayerOrder.Dto;
 /// </summary>
 /// <remarks>
 /// Player-direct exact order query request. Queries only by public order identifier within the caller's own application,
-/// environment, role and area; never falls back to the latest order of a product.
+/// environment, player and area; never falls back to the latest order of a product.
 /// </remarks>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class GamePlayerOrderQueryRequest : GamePlayerOrderIdentityRequest

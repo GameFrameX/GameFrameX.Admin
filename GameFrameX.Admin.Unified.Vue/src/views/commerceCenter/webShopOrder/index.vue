@@ -88,7 +88,7 @@ const columns = computed<CrudColumnConfig[]>(() => [
   {field: 'name', header: t('message.gameBusiness.webshop.itemName'), width: '200px', bodyKey: 'name'},
   {field: 'orderId', header: t('message.gameBusiness.webshop.orderId'), width: '200px', numeric: true},
   {field: 'gameShopId', header: t('message.gameBusiness.webshop.itemId'), width: '200px', numeric: true},
-  {field: 'roleId', header: t('message.gameBusiness.webshop.roleId'), width: '200px', numeric: true},
+  {field: 'playerId', header: t('message.gameBusiness.webshop.playerId'), width: '200px', numeric: true},
   {field: 'areaId', header: t('message.gameBusiness.webshop.areaId'), width: '200px', numeric: true},
   {field: 'reason', header: t('message.gameBusiness.webshop.failReason'), width: '200px'},
   {field: 'createdTime', header: t('common.label.createTime'), width: '140px', bodyKey: 'createdTime'},

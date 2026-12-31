@@ -18,8 +18,8 @@ public static class ParentApplicationMutation
         || type == typeof(GamePenaltyAppealEntity) || type == typeof(AdvertisementCallbackConfigEntity)
         || type == typeof(GameAdvertisementRewardEntity) || type == typeof(GameAppDeviceGroupRelationEntity)
         || type == typeof(GameAreaMergePlanEntity) || type == typeof(GameOnlineConfigRolloutEntity)
-        || type == typeof(GameRedeemCodeChannelRoleUsageEntity) || type == typeof(GameRedeemCodeUseRecordEntity)
-        || type == typeof(GameRoleAdvertisementEntity) || type == typeof(GameRoleEntity) || type == typeof(GameWebShopOrderEntity);
+        || type == typeof(GameRedeemCodeChannelPlayerUsageEntity) || type == typeof(GameRedeemCodeUseRecordEntity)
+        || type == typeof(GamePlayerAdvertisementEntity) || type == typeof(GamePlayerEntity) || type == typeof(GameWebShopOrderEntity);
 
     /// <summary>读取未删除原行的快照，不持有数据库锁。父链与最终写入必须使用相同连接和事务；原行随后由调用方以版本条件更新，或经 <see cref="ParentSnapshots.Track"/> 登记后统一确认。</summary>
     /// <typeparam name="T">原行实体类型</typeparam>
@@ -57,7 +57,7 @@ public static class ParentApplicationMutation
                 await DirectAsync<GameAppPackageEntity>(database, value.PackageId, applicationId);
                 if (value.AreaId > 0) { await DirectAsync<GameAreaEntity>(database, value.AreaId, applicationId); }
                 break;
-            case GameRoleAdvertisementEntity value:
+            case GamePlayerAdvertisementEntity value:
                 await DirectAsync<GameAppPackageEntity>(database, value.PackageId, applicationId);
                 if (value.AreaId > 0) { await DirectAsync<GameAreaEntity>(database, value.AreaId, applicationId); }
                 break;
@@ -78,13 +78,13 @@ public static class ParentApplicationMutation
                 await DirectAsync<GameAreaEntity>(database, value.ServerId, applicationId);
                 if (value.SegmentId > 0) { await DirectAsync<GameOnlinePlayerSegmentEntity>(database, value.SegmentId, applicationId); }
                 break;
-            case GameRedeemCodeChannelRoleUsageEntity value:
+            case GameRedeemCodeChannelPlayerUsageEntity value:
                 await DirectAsync<GameRedeemCodeChannelEntity>(database, value.ChannelId, applicationId);
-                await RoleAsync(database, value.RoleId, null, applicationId);
+                await PlayerAsync(database, value.PlayerId, null, applicationId);
                 break;
             case GameRedeemCodeUseRecordEntity value:
                 await DirectAsync<GameAreaEntity>(database, value.AreaId, applicationId);
-                await RoleAsync(database, value.PlayerId, value.AreaId, applicationId);
+                await PlayerAsync(database, value.PlayerId, value.AreaId, applicationId);
                 var code = await database.Queryable<GameRedeemCodeEntity>().Where(row => row.Code == value.Code
                     && row.ApplicationId == applicationId && (row.AreaId == value.AreaId || row.AreaId == 0) && row.IsDeleted == false)
                     .OrderBy(row => row.Id).FirstAsync();
@@ -92,12 +92,12 @@ public static class ParentApplicationMutation
                 var currentCode = await DirectAsync<GameRedeemCodeEntity>(database, code!.Id, applicationId);
                 if (currentCode.Code != value.Code || currentCode.AreaId != 0 && currentCode.AreaId != value.AreaId) { NotFound(); }
                 break;
-            case GameRoleEntity value:
+            case GamePlayerEntity value:
                 await DirectAsync<GameAreaEntity>(database, value.AreaId, applicationId);
                 break;
             case GameWebShopOrderEntity value:
                 await DirectAsync<GameAreaEntity>(database, value.AreaId, applicationId);
-                await RoleAsync(database, value.RoleId, value.AreaId, applicationId);
+                await PlayerAsync(database, value.PlayerId, value.AreaId, applicationId);
                 await DirectAsync<GameWebShopEntity>(database, value.GameShopId, applicationId);
                 break;
             default:
@@ -105,12 +105,12 @@ public static class ParentApplicationMutation
         }
     }
 
-    private static async Task RoleAsync(ISqlSugarClient database, long id, long? areaId, long applicationId)
+    private static async Task PlayerAsync(ISqlSugarClient database, long id, long? areaId, long applicationId)
     {
-        var role = await RequireRowAsync<GameRoleEntity>(database, id);
-        ParentSnapshots.Track(role);
-        if (areaId.HasValue && role.AreaId != areaId.Value) { NotFound(); }
-        await DirectAsync<GameAreaEntity>(database, role.AreaId, applicationId);
+        var player = await RequireRowAsync<GamePlayerEntity>(database, id);
+        ParentSnapshots.Track(player);
+        if (areaId.HasValue && player.AreaId != areaId.Value) { NotFound(); }
+        await DirectAsync<GameAreaEntity>(database, player.AreaId, applicationId);
     }
 
     private static async Task<T> DirectAsync<T>(ISqlSugarClient database, long id, long applicationId) where T : EntityBase, new()

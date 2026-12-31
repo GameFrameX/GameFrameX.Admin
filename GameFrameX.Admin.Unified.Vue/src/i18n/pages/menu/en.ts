@@ -171,7 +171,7 @@ export default {
         player: 'Players',
         rewardTemplate: 'Reward Templates',
         announcement: 'Announcements',
-        gameRoleEntity: 'Game Role',
+        gamePlayerEntity: 'Game Player',
         gameAnnouncementEntity: 'Game Announcement',
         gameBannerAnnouncementEntity: 'In-Game Banner Announcement',
         gameUserEntity: 'Game Users',

@@ -23,7 +23,7 @@ export interface AddGameRedeemCodeChannelEntityRequest {
    * @min 0
    * @max 2147483647
    */
-  roleUsageLimit?: number;
+  playerUsageLimit?: number;
 }
 
 /** 兑换码渠道输出参数 */
@@ -38,7 +38,7 @@ export interface GameRedeemCodeChannelResponse {
    * 每角色可用次数（兑换码分组角色限制）。0 = 不限制，1 = 每角色一次，N = 每角色最多 N 次。
    * @format int32
    */
-  roleUsageLimit?: number;
+  playerUsageLimit?: number;
   /** 是否启用 */
   isEnabled?: boolean | null;
   /**
@@ -123,7 +123,7 @@ export interface UpdateGameRedeemCodeChannelEntityRequest {
    * @min 0
    * @max 2147483647
    */
-  roleUsageLimit?: number;
+  playerUsageLimit?: number;
 }
 
 export interface GameRedeemCodeChannelAddPostData {

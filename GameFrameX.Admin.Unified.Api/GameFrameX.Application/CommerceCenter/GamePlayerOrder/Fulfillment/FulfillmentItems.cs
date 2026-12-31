@@ -107,16 +107,16 @@ public static class FulfillmentItems
     }
 
     /// <summary>角色是否可发放：角色必须存在、未删除、属于订单区服，且其账号与订单账号一致。返回角色主键。</summary>
-    public static async Task<long> RequireRoleAsync(ISqlSugarClient database, GamePlayerOrderEntity order)
+    public static async Task<long> RequirePlayerAsync(ISqlSugarClient database, GamePlayerOrderEntity order)
     {
         if (!long.TryParse(order.PlayerId, out var playerId) || !long.TryParse(order.AccountId, out var accountId))
         {
             throw new FulfillmentException(FulfillmentReasons.TargetInvalid, "角色或账号标识无效");
         }
 
-        var role = await database.Queryable<GameRoleEntity>()
+        var player = await database.Queryable<GamePlayerEntity>()
             .FirstAsync(row => row.Id == playerId && row.AreaId == order.AreaId && row.UserId == accountId && row.IsDeleted == false);
-        if (role == null)
+        if (player == null)
         {
             throw new FulfillmentException(FulfillmentReasons.TargetInvalid, "角色不存在或不属于订单账号");
         }

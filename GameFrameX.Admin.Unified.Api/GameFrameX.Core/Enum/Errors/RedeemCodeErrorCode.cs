@@ -45,10 +45,10 @@ public enum RedeemCodeErrorCode
     /// <summary>
     /// 兑换码分组每角色次数已用完
     /// </summary>
-    [ErrorText("兑换码分组每角色次数已用完", "Per-role usage limit of this redeem code group reached")]
-    RedeemCodeChannelRoleLimit = 70300007,
+    [ErrorText("兑换码分组每角色次数已用完", "Per-player usage limit of this redeem code group reached")]
+    RedeemCodeChannelPlayerLimit = 70300007,
 
     /// <summary>每角色可用次数必须大于等于0</summary>
-    [ErrorText("每角色可用次数必须大于等于0", "Uses per role cannot be negative")]
-    RoleLimitInvalid = 70300008,
+    [ErrorText("每角色可用次数必须大于等于0", "Uses per player cannot be negative")]
+    PlayerLimitInvalid = 70300008,
 }

@@ -87,7 +87,7 @@ public sealed class GameAdvertisementRewardService
             return Task.FromResult(Fail(CodeGeneral, $"不支持的平台: {providerCanonical}", null));
         }
 
-        return ReceiveAsyncCore(providerCanonical, handler.Verify, handler.ResolveRoleAsync);
+        return ReceiveAsyncCore(providerCanonical, handler.Verify, handler.ResolvePlayerAsync);
     }
 
     /// <summary>
@@ -95,7 +95,7 @@ public sealed class GameAdvertisementRewardService
     /// </summary>
     private async Task<AdvertisementRewardReceiveResult> ReceiveAsyncCore(string providerCanonical,
         Func<AdvertisementCallbackOptions, IQueryCollection, OptionVerification> verify,
-        Func<object, IQueryCollection, Task<RoleResolution?>> resolveRole)
+        Func<object, IQueryCollection, Task<PlayerResolution?>> resolvePlayer)
     {
         // 1. 取配置
         var advertisementOptions = await _optionsProvider.GetAdvertisementCallbackOptionsAsync();
@@ -135,21 +135,21 @@ public sealed class GameAdvertisementRewardService
         }
 
         // 先验证角色与分包归属，再占位或回放，避免跨应用回调污染账本。
-        RoleResolution? resolution;
-        try { resolution = await resolveRole(verification.Option, query); }
+        PlayerResolution? resolution;
+        try { resolution = await resolvePlayer(verification.Option, query); }
         catch { return Fail(CodeGeneral, "角色或区服不存在", null); }
         var database = _rewardRepository.AsSugarClient();
         var context = _httpContextAccessor.HttpContext!;
         var package = await CommerceOwnership.CallbackPackageAsync(database, context);
-        if (package == null || package.Id != advertisementOptions.PackageId || resolution?.Role == null
-            || resolution.Role.UserId != resolution.UserId)
+        if (package == null || package.Id != advertisementOptions.PackageId || resolution?.Player == null
+            || resolution.Player.UserId != resolution.UserId)
             { return Fail(CodeGeneral, "角色或区服不存在", null); }
-        var area = await _areaRepository.AsQueryable().Filter(null, true).FirstAsync(x => x.Id == resolution.Role.AreaId && x.IsDeleted == false && x.ApplicationId == package.ApplicationId);
+        var area = await _areaRepository.AsQueryable().Filter(null, true).FirstAsync(x => x.Id == resolution.Player.AreaId && x.IsDeleted == false && x.ApplicationId == package.ApplicationId);
         if (area == null) { return Fail(CodeGeneral, "角色或区服不存在", null); }
         var normalizedProvider = ClientApiOptionsProvider.NormalizeAdvertisementProvider(providerCanonical);
         var idempotencyKey = $"adreward:{package.Id}:{normalizedProvider}:{payload.TransactionId}";
         var previous = await _rewardRepository.GetFirstAsync(x => x.PackageId == package.Id && x.IdempotencyKey == idempotencyKey);
-        if (previous != null && (previous.PackageId != package.Id || previous.AreaId != area.Id || previous.RoleId != resolution.Role.Id.ToString() || previous.UserId != resolution.UserId))
+        if (previous != null && (previous.PackageId != package.Id || previous.AreaId != area.Id || previous.PlayerId != resolution.Player.Id.ToString() || previous.UserId != resolution.UserId))
             { return Fail(CodeGeneral, "回调归属不一致", null); }
         var ledgerTemplate = BuildLedger(providerCanonical, package.Id, idempotencyKey, payload, resolution, TimerHelper.UnixTimeSeconds());
         var store = new AdvertisementRewardLedgerIdempotencyStore(_rewardRepository, ledgerTemplate);
@@ -182,7 +182,7 @@ public sealed class GameAdvertisementRewardService
             {
                 var request = new GameAdWebHookController.PlayerSendAdvertisementItemRequest
                 {
-                    RoleId = resolution.Role.Id,
+                    PlayerId = resolution.Player.Id,
                     IsTest = payload.IsSandbox,
                 };
                 if (payload.AdvertisementPackageId.HasValue)
@@ -236,7 +236,7 @@ public sealed class GameAdvertisementRewardService
         long packageId,
         string idempotencyKey,
         VerifiedPayload payload,
-        RoleResolution? resolution,
+        PlayerResolution? resolution,
         long createdTime)
     {
         return new GameAdvertisementRewardEntity
@@ -245,9 +245,9 @@ public sealed class GameAdvertisementRewardService
             Provider = providerCanonical,
             TransactionId = payload.TransactionId,
             AdvertisementUnit = payload.AdvertisementUnit,
-            RoleId = resolution?.Role.Id.ToString() ?? string.Empty,
+            PlayerId = resolution?.Player.Id.ToString() ?? string.Empty,
             UserId = resolution?.UserId ?? 0,
-            AreaId = resolution?.Role.AreaId ?? 0,
+            AreaId = resolution?.Player.AreaId ?? 0,
             RewardItem = payload.RewardItem,
             RewardAmount = payload.RewardAmount,
             Status = AdvertisementRewardStatusEnum.Pending,

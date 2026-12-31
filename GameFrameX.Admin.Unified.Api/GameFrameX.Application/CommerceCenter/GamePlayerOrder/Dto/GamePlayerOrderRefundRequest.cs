@@ -18,7 +18,9 @@ public sealed class GamePlayerOrderRefundRequest
     public string AccountId { get; set; } = string.Empty;
 
     /// <summary>扣除对象角色主键。</summary>
-    public long RoleId { get; set; }
+    // 游戏服退款签名协议固定字段，见 fulfillment-wire-vectors.json。
+    [System.Text.Json.Serialization.JsonPropertyName("RoleId")]
+    public long PlayerId { get; set; }
 
     /// <summary>是否为充值扣除。</summary>
     public bool IsRecharge { get; set; }

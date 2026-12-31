@@ -58,7 +58,7 @@ internal static class OperationsApplicationReferences
             case GameBannerAnnouncementEntity value:
                 await OptionalAreaAsync(database, value.AreaId, applicationId);
                 break;
-            case GameRoleEntity value:
+            case GamePlayerEntity value:
                 await AreaAsync(database, value.AreaId, applicationId);
                 await ProfileAsync(database, value.UserId, applicationId);
                 break;
@@ -73,13 +73,13 @@ internal static class OperationsApplicationReferences
                 break;
             case GameRedeemCodeUseRecordEntity value:
                 await AreaAsync(database, value.AreaId, applicationId);
-                await RoleAsync(database, value.PlayerId, value.AreaId, applicationId);
+                await PlayerAsync(database, value.PlayerId, value.AreaId, applicationId);
                 if (!await database.Queryable<GameRedeemCodeEntity>().AnyAsync(u => u.Code == value.Code
                     && u.ApplicationId == applicationId && (u.AreaId == value.AreaId || u.AreaId == 0) && u.IsDeleted == false)) { NotFound(); }
                 break;
             case GameWebShopOrderEntity value:
                 await AreaAsync(database, value.AreaId, applicationId);
-                await RoleAsync(database, value.RoleId, value.AreaId, applicationId);
+                await PlayerAsync(database, value.PlayerId, value.AreaId, applicationId);
                 if (!await database.Queryable<GameWebShopEntity>().AnyAsync(u => u.Id == value.GameShopId
                     && u.ApplicationId == applicationId && u.IsDeleted == false)) { NotFound(); }
                 break;
@@ -124,11 +124,11 @@ internal static class OperationsApplicationReferences
         if (!await database.Queryable<GameAppPlayerProfileEntity>().AnyAsync(u => u.UserId == userId && u.ApplicationId == applicationId)) { NotFound(); }
     }
 
-    internal static async Task RoleAsync(ISqlSugarClient database, long roleId, long? areaId, long applicationId)
+    internal static async Task PlayerAsync(ISqlSugarClient database, long playerId, long? areaId, long applicationId)
     {
-        var role = await database.Queryable<GameRoleEntity>().FirstAsync(u => u.Id == roleId && u.IsDeleted == false);
-        if (role == null || areaId is > 0 && role.AreaId != areaId) { NotFound(); }
-        await AreaAsync(database, role!.AreaId, applicationId);
+        var player = await database.Queryable<GamePlayerEntity>().FirstAsync(u => u.Id == playerId && u.IsDeleted == false);
+        if (player == null || areaId is > 0 && player.AreaId != areaId) { NotFound(); }
+        await AreaAsync(database, player!.AreaId, applicationId);
     }
 
     internal static async Task PenaltyAsync(ISqlSugarClient database, long penaltyId, long applicationId)
@@ -139,11 +139,11 @@ internal static class OperationsApplicationReferences
 
     private static async Task TargetAsync(ISqlSugarClient database, PenaltyTargetTypeEnum type, string targetId, long? areaId, long applicationId)
     {
-        if (type == PenaltyTargetTypeEnum.Account || type == PenaltyTargetTypeEnum.Role)
+        if (type == PenaltyTargetTypeEnum.Account || type == PenaltyTargetTypeEnum.Player)
         {
             if (!long.TryParse(targetId, out var id)) { NotFound(); }
             if (type == PenaltyTargetTypeEnum.Account) { await ProfileAsync(database, id, applicationId); }
-            else { await RoleAsync(database, id, areaId, applicationId); }
+            else { await PlayerAsync(database, id, areaId, applicationId); }
         }
     }
 
@@ -154,8 +154,8 @@ internal static class OperationsApplicationReferences
         if (order.AreaId > 0)
         {
             await AreaAsync(database, order.AreaId, applicationId);
-            if (!long.TryParse(order.PlayerId, out var roleId)) { NotFound(); }
-            await RoleAsync(database, roleId, order.AreaId, applicationId);
+            if (!long.TryParse(order.PlayerId, out var playerId)) { NotFound(); }
+            await PlayerAsync(database, playerId, order.AreaId, applicationId);
         }
     }
 

@@ -40,10 +40,10 @@ public class GameAdvertisementRewardEntity : EntityBasic
     public string AdvertisementUnit { get; set; } = null!;
 
     /// <summary>
-    /// 角色 Id。反查自 <c>GameRoleEntity</c>。
+    /// 角色 Id。反查自 <c>GamePlayerEntity</c>。
     /// </summary>
     [SugarColumn(ColumnDescription = "角色Id", Length = EntityStringLength.Length256)]
-    public string RoleId { get; set; } = null!;
+    public string PlayerId { get; set; } = null!;
 
     /// <summary>
     /// 用户 Id。来自平台 userId 参数。

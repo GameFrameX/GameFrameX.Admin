@@ -84,7 +84,7 @@ public sealed class PurchaseSettlementPostgresTests
             Assert.True(refund.IsSettled);
             Assert.True(replay.IsSettled);
             Assert.Equal(GamePlayerOrderStatusEnum.Refunded, (await fixture.Db.Queryable<GamePlayerOrderEntity>().SingleAsync()).Status);
-            Assert.Equal(0, (await fixture.Db.Queryable<GameRoleEntity>().SingleAsync()).AllRecharge);
+            Assert.Equal(0, (await fixture.Db.Queryable<GamePlayerEntity>().SingleAsync()).AllRecharge);
             var rows = await fixture.Db.Queryable<GamePlayerOrderFulfillmentEntity>().OrderBy(row => row.Id).ToListAsync();
             Assert.Equal(new[] { GamePlayerOrderFulfillmentTypeEnum.Purchase, GamePlayerOrderFulfillmentTypeEnum.Refund }, rows.Select(row => row.Type));
             Assert.Equal(new[] { GamePlayerOrderFulfillmentStatusEnum.Success, GamePlayerOrderFulfillmentStatusEnum.Success }, rows.Select(row => row.Status));
@@ -109,7 +109,7 @@ public sealed class PurchaseSettlementPostgresTests
             Assert.Equal(GamePlayerOrderStatusEnum.Voided, (await fixture.OrderAsync()).Status);
             Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Voided, (await fixture.Db.Queryable<GamePlayerOrderFulfillmentEntity>().SingleAsync(row => row.Id == purchase.Id)).Status);
             Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Voided, (await fixture.Db.Queryable<GamePlayerOrderFulfillmentEntity>().SingleAsync(row => row.Type == GamePlayerOrderFulfillmentTypeEnum.Refund)).Status);
-            Assert.Equal(0, (await fixture.Db.Queryable<GameRoleEntity>().SingleAsync()).AllRecharge);
+            Assert.Equal(0, (await fixture.Db.Queryable<GamePlayerEntity>().SingleAsync()).AllRecharge);
             Assert.Equal(0, fixture.GameServer.GrantCalls);
             Assert.Equal(0, fixture.GameServer.RevokeCalls);
             Assert.Equal(0, await fixture.Recovery.DispatchDueAsync("recovery"));
@@ -128,7 +128,7 @@ public sealed class PurchaseSettlementPostgresTests
             // 账本行主键依赖审计 AOP 分配雪花 Id，缺少时所有账本行主键同为 0 而互相冲突。
             config.AopEvents = new global::SqlSugar.AopEvents { DataExecuting = GameFrameX.Core.SqlSugar.SqlSugarAopHelper.HandleBaseAudit };
             Db = new SqlSugarScope(config);
-            Db.CodeFirst.InitTables<GameAreaEntity, GameRoleEntity, GamePlayerOrderEntity, GamePlayerOrderFulfillmentEntity, GamePlayerOrderChannelTransactionEntity>();
+            Db.CodeFirst.InitTables<GameAreaEntity, GamePlayerEntity, GamePlayerOrderEntity, GamePlayerOrderFulfillmentEntity, GamePlayerOrderChannelTransactionEntity>();
             GameServer = new FakeGameServerHandler(Clock);
             Intents = new GamePlayerOrderFulfillmentIntentService(Db, Clock);
             var options = new FulfillmentOptions();
@@ -171,11 +171,11 @@ public sealed class PurchaseSettlementPostgresTests
         {
             var ledger = await Db.Queryable<GamePlayerOrderFulfillmentEntity>().SingleAsync(row => row.Type == GamePlayerOrderFulfillmentTypeEnum.Purchase);
             var order = await OrderAsync();
-            var role = await Db.Queryable<GameRoleEntity>().SingleAsync();
+            var player = await Db.Queryable<GamePlayerEntity>().SingleAsync();
             Assert.Equal(status, ledger.Status);
             Assert.Null(ledger.FailureReason);
             Assert.Equal(orderStatus, order.Status);
-            Assert.Equal(recharge, role.AllRecharge);
+            Assert.Equal(recharge, player.AllRecharge);
             Assert.Equal(grants, GameServer.GrantCalls);
             Assert.Equal(queries, GameServer.QueryCalls);
             Assert.Equal(1, GameServer.ReceiptCount);

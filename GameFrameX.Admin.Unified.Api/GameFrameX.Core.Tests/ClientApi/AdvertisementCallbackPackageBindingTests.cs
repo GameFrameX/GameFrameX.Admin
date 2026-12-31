@@ -28,7 +28,7 @@ namespace GameFrameX.Core.Tests.ClientApi;
 /// </summary>
 public sealed class AdvertisementCallbackPackageBindingTests : IDisposable
 {
-    private const long RoleId = 7301;
+    private const long PlayerId = 7301;
     private const long UserId = 7302;
     private const long AreaId = 7303;
     private const long ClassifyId = 7304;
@@ -220,10 +220,10 @@ public sealed class AdvertisementCallbackPackageBindingTests : IDisposable
         httpContext.Request.QueryString = QueryString.Create(query);
 #pragma warning restore CS8620
 
-        var roleRepository = db.Repository<GameRoleEntity>();
+        var playerRepository = db.Repository<GamePlayerEntity>();
         var factory = new AdvertisementCallbackFactory(new IAdvertisementCallbackHandler[]
         {
-            new TopOnAdvertisementCallbackHandler(roleRepository),
+            new TopOnAdvertisementCallbackHandler(playerRepository),
         });
         var service = new GameAdvertisementRewardService(
             CreateOptionsProvider(db, packageId),
@@ -245,10 +245,10 @@ public sealed class AdvertisementCallbackPackageBindingTests : IDisposable
     private static ClientApiTestDb CreateDb()
     {
         var db = new ClientApiTestDb();
-        db.InitBusinessTables(typeof(GameAdvertisementRewardEntity), typeof(GameRoleEntity), typeof(GameAreaEntity), typeof(AdvertisementCallbackConfigEntity));
+        db.InitBusinessTables(typeof(GameAdvertisementRewardEntity), typeof(GamePlayerEntity), typeof(GameAreaEntity), typeof(AdvertisementCallbackConfigEntity));
         db.SeedAreaClassify(ClassifyId);
         db.SeedArea(AreaId, ClassifyId);
-        db.SeedRole(RoleId, UserId, AreaId);
+        db.SeedPlayer(PlayerId, UserId, AreaId);
         db.SeedPackage(PackageA, "com.example.alpha");
         db.SeedPackage(PackageB, "com.example.beta");
         db.SeedPackage(PackageWithoutConfig, "com.example.noconf");
@@ -264,7 +264,7 @@ public sealed class AdvertisementCallbackPackageBindingTests : IDisposable
             [option.adsourceIdParam] = "a-1",
             [option.rewardAmountParam] = "10",
             [option.rewardNameParam] = "coin",
-            [option.userIdParam] = RoleId.ToString(),
+            [option.userIdParam] = PlayerId.ToString(),
             ["is_test"] = "0",
             [option.signParam] = string.Empty,
         };

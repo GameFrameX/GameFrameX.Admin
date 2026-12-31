@@ -15,7 +15,7 @@ export enum AdvertisementRewardStatusEnum {
 
 /**
  * 广告奖励发放账本输出参数（后端跟进）。投影暴露实体全字段：
- * Provider/TransactionId/AdvertisementUnit/RoleId/UserId/AreaId/RewardItem/RewardAmount/Status/IdempotencyKey/FailureReason/IsSandbox + 审计列。
+ * Provider/TransactionId/AdvertisementUnit/PlayerId/UserId/AreaId/RewardItem/RewardAmount/Status/IdempotencyKey/FailureReason/IsSandbox + 审计列。
  */
 export interface GameAdvertisementRewardResponse {
   /** Id */
@@ -26,8 +26,8 @@ export interface GameAdvertisementRewardResponse {
   transactionId?: string | null;
   /** 广告位/单元。UnityAds 无则空。 */
   advertisementUnit?: string | null;
-  /** 角色 Id。反查自 GameRoleEntity。 */
-  roleId?: string | null;
+  /** 角色 Id。反查自 GamePlayerEntity。 */
+  playerId?: string | null;
   /** 用户 Id。来自平台 userId 参数。 */
   userId?: string;
   /** 区服 Id。来自角色 AreaId。 */
@@ -78,7 +78,7 @@ export interface GameAdvertisementRewardResponseSqlSugarPagedList {
 /**
  * 广告奖励发放账本分页/导出查询输入参数（后端跟进）。
  *
- * 过滤字段对齐前端检索表单：Provider/Status/RoleId 常用 + TransactionId/AdvertisementUnit/AreaId/时间范围 高级。
+ * 过滤字段对齐前端检索表单：Provider/Status/PlayerId 常用 + TransactionId/AdvertisementUnit/AreaId/时间范围 高级。
  */
 export interface PageGameAdvertisementRewardEntityRequest {
   searchKey?: string | null;
@@ -102,7 +102,7 @@ export interface PageGameAdvertisementRewardEntityRequest {
   /** 平台交易号（等值匹配）。 */
   transactionId?: string | null;
   /** 角色 Id（等值匹配）。 */
-  roleId?: string | null;
+  playerId?: string | null;
   /** 用户 Id。 */
   userId?: string | null;
   /** 广告位/单元（模糊匹配）。 */
@@ -121,7 +121,7 @@ export interface PageGameAdvertisementRewardEntityRequestDataExportRequest {
   /**
    * 广告奖励发放账本分页/导出查询输入参数（后端跟进）。
    *
-   * 过滤字段对齐前端检索表单：Provider/Status/RoleId 常用 + TransactionId/AdvertisementUnit/AreaId/时间范围 高级。
+   * 过滤字段对齐前端检索表单：Provider/Status/PlayerId 常用 + TransactionId/AdvertisementUnit/AreaId/时间范围 高级。
    */
   query?: PageGameAdvertisementRewardEntityRequest;
   /** 可见列白名单。仅这些字段会被导出；非白名单或敏感字段一律不输出。 */
@@ -140,7 +140,7 @@ export interface GameAdvertisementRewardDetailGetData {
   message: string;
   /**
    * 广告奖励发放账本输出参数（后端跟进）。投影暴露实体全字段：
-   * Provider/TransactionId/AdvertisementUnit/RoleId/UserId/AreaId/RewardItem/RewardAmount/Status/IdempotencyKey/FailureReason/IsSandbox + 审计列。
+   * Provider/TransactionId/AdvertisementUnit/PlayerId/UserId/AreaId/RewardItem/RewardAmount/Status/IdempotencyKey/FailureReason/IsSandbox + 审计列。
    */
   data: GameAdvertisementRewardResponse;
   /** 链路追踪标识，未启用追踪时为 null */

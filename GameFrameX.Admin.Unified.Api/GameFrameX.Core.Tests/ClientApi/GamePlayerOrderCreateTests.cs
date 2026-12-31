@@ -23,13 +23,13 @@ public sealed class GamePlayerOrderCreateTests
         {
             await GamePlayerOrderTestContext.SeedAsync(db);
             var controller = GamePlayerOrderTestContext.CreateController(db);
-            var role = await db.MainDb.Queryable<GameRoleEntity>().SingleAsync(x => x.Id == GamePlayerOrderTestContext.PlayerId);
-            role.IsSandbox = flag;
-            await db.MainDb.Updateable(role).ExecuteCommandAsync();
+            var player = await db.MainDb.Queryable<GamePlayerEntity>().SingleAsync(x => x.Id == GamePlayerOrderTestContext.PlayerId);
+            player.IsSandbox = flag;
+            await db.MainDb.Updateable(player).ExecuteCommandAsync();
             var request = GamePlayerOrderTestContext.Create(db.TestApplication.Id);
             GamePlayerOrderTestContext.OrderIdOf(await controller.Create(request));
-            role.IsSandbox = flag != true;
-            await db.MainDb.Updateable(role).ExecuteCommandAsync();
+            player.IsSandbox = flag != true;
+            await db.MainDb.Updateable(player).ExecuteCommandAsync();
             Assert.Equal(expected, (await db.MainDb.Queryable<GamePlayerOrderEntity>().SingleAsync()).Environment);
         }
     }
@@ -345,7 +345,7 @@ public sealed class GamePlayerOrderCreateTests
     }
 
     [Fact]
-    public async Task CreateOrder_ForeignRole_RejectsUntrustedEnvironment()
+    public async Task CreateOrder_ForeignPlayer_RejectsUntrustedEnvironment()
     {
         using (var db = ClientApiTestDb.CreatePostgres())
         {
@@ -360,7 +360,7 @@ public sealed class GamePlayerOrderCreateTests
     }
 
     [Fact]
-    public async Task CreateOrder_RoleAreaMismatch_ReturnsScopeMismatch()
+    public async Task CreateOrder_PlayerAreaMismatch_ReturnsScopeMismatch()
     {
         using (var db = ClientApiTestDb.CreatePostgres())
         {

@@ -33,22 +33,22 @@ public partial class GamePlayerOrderController
         try
         {
             var area = GamePlayerOrderScopeResolver.ReadCanonicalId(request.AreaId);
-            var player = GamePlayerOrderScopeResolver.ReadCanonicalId(request.PlayerId);
+            var playerId = GamePlayerOrderScopeResolver.ReadCanonicalId(request.PlayerId);
             if (area != services.GetRequiredService<IConfiguration>().GetValue<long>($"GameSessionLogin:{package}:AreaId") ||
                 await new ApplicationRuntimeResolver(database).RequireAsync(context, package, area) != application)
             {
                 return ClientApiEnvelope.Forbidden();
             }
-            var role = await database.Queryable<GameRoleEntity>().FirstAsync(row => row.Id == player &&
+            var player = await database.Queryable<GamePlayerEntity>().FirstAsync(row => row.Id == playerId &&
                 row.UserId == identity.UserId && row.AreaId == area && row.IsEnabled == true && row.IsDeleted == false);
-            if (role == null) { return ClientApiEnvelope.Forbidden(); }
+            if (player == null) { return ClientApiEnvelope.Forbidden(); }
             var caller = new GamePlayerOrderCaller
             {
                 ApplicationId = application, SourcePackageId = package, UserId = identity.UserId,
-                PlayerId = player, AreaId = area, RoleRegisterTime = role.CreatedTime, WeChatPayerDigest = identity.PayerDigest,
+                PlayerId = playerId, AreaId = area, PlayerRegisterTime = player.CreatedTime, WeChatPayerDigest = identity.PayerDigest,
                 ExpectedEnvironment = request.ExpectedEnvironment
             };
-            var scope = caller.WithEnvironment(role.IsSandbox == true ? GamePlayerOrderEnvironment.Sandbox : GamePlayerOrderEnvironment.Release);
+            var scope = caller.WithEnvironment(player.IsSandbox == true ? GamePlayerOrderEnvironment.Sandbox : GamePlayerOrderEnvironment.Release);
             var contract = services.GetRequiredService<IOptions<GamePlayerOrderOptions>>().Value;
             var clock = services.GetRequiredService<TimeProvider>();
             var query = new GamePlayerOrderQueryService(database, services.GetRequiredService<IOptions<GamePlayerOrderOptions>>(), clock);
@@ -57,18 +57,18 @@ public partial class GamePlayerOrderController
                 if (request.Order == null || request.Cursor != null || request.OrderId != null) { return ClientApiEnvelope.BadRequest(); }
                 var intent = GamePlayerOrderIntentParser.Parse(request.Order);
                 if (request.ExpectedEnvironment != scope.Environment || intent.ApplicationId != application || request.Order.PackageId != package || intent.AccountId != identity.UserId ||
-                    intent.PlayerId != player || intent.AreaId != area || intent.Channel != WeChatMiniGameLoginProvider.ProviderName)
+                    intent.PlayerId != playerId || intent.AreaId != area || intent.Channel != WeChatMiniGameLoginProvider.ProviderName)
                 {
                     return ClientApiEnvelope.Forbidden();
                 }
                 var now = clock.GetUtcNow().ToUnixTimeSeconds();
                 if (await database.Queryable<GamePenaltyEntity>().AnyAsync(row => row.ApplicationId == application &&
-                    row.TargetType == PenaltyTargetTypeEnum.Role && row.TargetId == request.PlayerId &&
+                    row.TargetType == PenaltyTargetTypeEnum.Player && row.TargetId == request.PlayerId &&
                     row.Status == PenaltyStatusEnum.Active && (row.ExpireTime == null || row.ExpireTime > now) &&
                     (row.AreaId == null || row.AreaId == area) &&
                     (row.ActionType == PenaltyActionTypeEnum.Ban || row.ActionType == PenaltyActionTypeEnum.RestrictLogin)))
                 {
-                    return ClientApiEnvelope.Rejected(StatusCodes.Status403Forbidden, GameRoleErrorCode.RoleBanned);
+                    return ClientApiEnvelope.Rejected(StatusCodes.Status403Forbidden, GamePlayerErrorCode.PlayerBanned);
                 }
                 var payment = options.FindPayment(application, package, scope.Environment);
                 if (payment == null || !payment.IsUsable() || payment.AppId != settings.AppId || payment.RequirePurchaseEnvelope)

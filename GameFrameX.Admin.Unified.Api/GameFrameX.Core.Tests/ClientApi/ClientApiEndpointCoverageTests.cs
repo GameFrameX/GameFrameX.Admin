@@ -1,5 +1,6 @@
 using GameFrameX.Foundation.Http.Normalization;
 using Microsoft.AspNetCore.Mvc;
+using GameFrameX.Client.Api.GamePlayer.Services;
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Entity.Business.Game;
 using Microsoft.AspNetCore.Mvc.Routing;
@@ -141,7 +142,7 @@ public sealed class ClientApiEndpointCoverageTests
     [InlineData("GameOrder/ListPendingOrders")]
     [InlineData("GameOrder/Verify")]
     [InlineData("GameOrder/Report")]
-    // 旧 GameRole 控制器八条路由随 C475 删除（能力并入 GamePlayer.Get / ChangeName；Delete 为阻塞项，见 C475 change.md）。
+    // 旧角色控制器八条路由随 C475 删除（能力并入 GamePlayer.Get / ChangeName；Delete 为阻塞项，见 C475 change.md）。
     [InlineData("GameRole/ChangePlayerName")]
     [InlineData("GameRole/Add")]
     [InlineData("GameRole/Delete")]
@@ -280,7 +281,7 @@ public sealed class ClientApiEndpointCoverageTests
         var controllers = builder.Services.AddHostControllers().AddApplicationPart(typeof(GameAdWebHookController).Assembly);
         builder.Services.AddHostSwaggerGen();
         builder.Services.AddScoped<GameSessionLogin>();
-        builder.Services.AddScoped<GamePlayerService>();
+        builder.Services.AddScoped<GamePlayerSessionService>();
         if (database != null)
         {
             controllers.AddControllersAsServices();

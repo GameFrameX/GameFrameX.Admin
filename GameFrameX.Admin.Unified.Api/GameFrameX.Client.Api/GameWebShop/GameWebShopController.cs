@@ -1,6 +1,6 @@
 using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Core.Localization.Errors;
-using GameFrameX.Client.Api.GameRole.Services;
+using GameFrameX.Client.Api.GamePlayer.Services;
 using GameFrameX.Client.Api.Services.PublicCallback;
 using System.Globalization;
 using System.Net;
@@ -29,7 +29,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
 {
     private readonly HttpClient _httpClientFactory;
 
-    private readonly SqlSugarRepository<GameRoleEntity> _roleService;
+    private readonly SqlSugarRepository<GamePlayerEntity> _playerService;
     private readonly SqlSugarRepository<GameAreaEntity> _areaService;
     private readonly SqlSugarRepository<GamePlayerOrderEntity> _gamePlayerOrder;
     private readonly SqlSugarRepository<SystemConfigEntity> _systemConfigService;
@@ -47,7 +47,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     /// </summary>
     /// <param name="service">网页商城服务</param>
     /// <param name="httpClientFactory"></param>
-    /// <param name="roleService">角色服务</param>
+    /// <param name="playerService">角色服务</param>
     /// <param name="areaService">区服服务</param>
     /// <param name="gamePlayerOrder"></param>
     /// <param name="systemConfigService"></param>
@@ -58,7 +58,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     public GameWebShopController(
         HttpClient httpClientFactory,
         SqlSugarRepository<GameWebShopEntity> service,
-        SqlSugarRepository<GameRoleEntity> roleService,
+        SqlSugarRepository<GamePlayerEntity> playerService,
         SqlSugarRepository<GameAreaEntity> areaService,
         SqlSugarRepository<GamePlayerOrderEntity> gamePlayerOrder,
         SqlSugarRepository<SystemConfigEntity> systemConfigService,
@@ -68,7 +68,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         TimeProvider clock) : base(service)
     {
         _httpClientFactory = httpClientFactory;
-        _roleService = roleService;
+        _playerService = playerService;
         _areaService = areaService;
         _gamePlayerOrder = gamePlayerOrder;
         _systemConfigService = systemConfigService;
@@ -116,19 +116,19 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         var applicationId = package.ApplicationId;
         // 商城配置与回调地址只认服务端已核对的分包。
         HttpContext.Items[PaymentOptionSettingProvider.PackageIdKey] = input.PackageId;
-        var role = await _roleService.GetByIdAsync(input.RoleId);
+        var player = await _playerService.GetByIdAsync(input.PlayerId);
         //角色不存在
-        if (role == null)
+        if (player == null)
         {
-            return HttpJsonResultData<GameWebShopBuyResponse>.Error((int)GameRoleErrorCode.RoleNotFound, ErrorLocalizer.Localize(GameRoleErrorCode.RoleNotFound));
+            return HttpJsonResultData<GameWebShopBuyResponse>.Error((int)GamePlayerErrorCode.PlayerNotFound, ErrorLocalizer.Localize(GamePlayerErrorCode.PlayerNotFound));
         }
 
         //区服不一致
-        if (role.AreaId != input.AreaId)
+        if (player.AreaId != input.AreaId)
         {
             return HttpJsonResultData<GameWebShopBuyResponse>.Error((int)AreaErrorCode.AreaNotFound, ErrorLocalizer.Localize(AreaErrorCode.AreaNotFound));
         }
-        await PlayerBusinessScope.RequireAsync(this, role.UserId, input.AreaId, validatedIdentity: package.Identity);
+        await PlayerBusinessScope.RequireAsync(this, player.UserId, input.AreaId, validatedIdentity: package.Identity);
 
         var gameAreaEntity = await _areaService.AsQueryable().Filter(null, true).Where(u => u.IsDeleted == false).FirstAsync(u => u.Id == input.AreaId);
 
@@ -168,7 +168,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         }).ToList();
 
         var param = new Dictionary<string, string>();
-        param[WebShopPaymentFields.RoleIdentifier] = input.RoleId.ToString();
+        param[WebShopPaymentFields.PlayerIdentifier] = input.PlayerId.ToString();
         param[WebShopPaymentFields.AreaIdentifier] = input.AreaId.ToString();
         param[WebShopPaymentFields.ShopIdentifier] = input.Id.ToString();
 
@@ -219,7 +219,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
             // 预创建失败则不向网关提交。
             try
             {
-                await CreatePreCreatedOrderAsync(input, role, shop, outTradeNo, (uint)amountMinor, rewards);
+                await CreatePreCreatedOrderAsync(input, player, shop, outTradeNo, (uint)amountMinor, rewards);
             }
             catch (GamePlayerOrderException exception)
             {
@@ -259,7 +259,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     /// <summary>
     /// 支付网关回调（zlpay notify）。信任链固定为：① 强制验签（签名不匹配一律拒绝且不发货）→ ② 按 out_trade_no 幂等查单并校验归属
     /// → ③ 状态守卫（仅 Unpaid / NotShipped 可进入，其余状态幂等返回成功）→ ④ 统一支付确认事务核心认领订单（金额、币种、渠道与订单
-    /// 全等才确认，同一事务占位采购意图并记录已确认流水）→ ⑤ 内联投递一次。业务参数（RoleId/AreaId/ShopId/实付金额）不取自回调，
+    /// 全等才确认，同一事务占位采购意图并记录已确认流水）→ ⑤ 内联投递一次。业务参数（PlayerId/AreaId/ShopId/实付金额）不取自回调，
     /// 一律回读 Buy 预创建的订单快照；param 回显不解析（不可信输入不参与解析）。
     /// 发货与内购走同一执行链：意图按 <c>purchase:{ApplicationId}:{公开单号}</c> 唯一，投递器以租约仲裁并发，回执全等才在同一事务
     /// 落定账本、订单与累充。回调只在支付确认与意图持久化之后应答网关；内联投递未落定或抛出异常都不让回调报错，
@@ -434,17 +434,17 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     private const string WebShopChannel = "网页支付";
 
     /// <summary>
-    /// Buy 校验全部通过后经统一建单核心预创建 Unpaid 订单：快照 RoleId/AreaId/ProductId/实付金额（分）与发货道具列表（GamePlayerOrderRewardSnapshot 形状），
+    /// Buy 校验全部通过后经统一建单核心预创建 Unpaid 订单：快照 PlayerId/AreaId/ProductId/实付金额（分）与发货道具列表（GamePlayerOrderRewardSnapshot 形状），
     /// 道具 Id 写游戏侧 ConfigId，并对将要原样写入 Content 的内容计算 SHA-256 作为建单方摘要（投递器据此辨识快照语义）。
     /// 回调按 out_trade_no 回读此单完成确认与发货，业务参数不取自回调；预创建失败抛 GamePlayerOrderException，Buy 报错且不向网关提交。
     /// </summary>
-    /// <param name="input">下单参数（RoleId/AreaId/商品 Id）。</param>
-    /// <param name="role">已校验的角色（AccountId/IsSandbox 来源）。</param>
+    /// <param name="input">下单参数（PlayerId/AreaId/商品 Id）。</param>
+    /// <param name="player">已校验的角色（AccountId/IsSandbox 来源）。</param>
     /// <param name="shop">已校验的商城商品。</param>
     /// <param name="outTradeNo">雪花 ID 幂等键。</param>
     /// <param name="amountMinor">实付金额（分，已精确换算校验）。</param>
     /// <param name="rewards">商城商品奖励（Id 为商品主键；游戏侧道具 Id 由统一建单核心解析）。</param>
-    private async Task CreatePreCreatedOrderAsync(GameWebShopBuyRequest input, GameRoleEntity role, GameWebShopEntity shop, string outTradeNo, uint amountMinor,
+    private async Task CreatePreCreatedOrderAsync(GameWebShopBuyRequest input, GamePlayerEntity player, GameWebShopEntity shop, string outTradeNo, uint amountMinor,
         List<GameFrameX.Application.CommerceCenter.GamePlayerOrder.Dto.PropertyItemResponse> rewards)
     {
         // 快照与摘要都由统一建单核心产生：核心按订单应用把商品主键解析为游戏侧 ConfigId，写规范快照并对规范内容计算摘要（v2: 前缀）。
@@ -457,15 +457,15 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
             ProductId = input.Id.ToString(CultureInfo.InvariantCulture),
             AreaId = input.AreaId,
             OrderId = outTradeNo,
-            PlayerId = input.RoleId.ToString(),
+            PlayerId = input.PlayerId.ToString(),
             Status = GamePlayerOrderStatusEnum.Unpaid,
             Amount = amountMinor,
-            AccountId = role.UserId.ToString(),
+            AccountId = player.UserId.ToString(),
             Channel = "聚支付平台",
             PayChannel = WebShopChannel,
             Platform = "web",
             Currency = WebShopCurrency,
-            IsSandbox = role.IsSandbox ?? false,
+            IsSandbox = player.IsSandbox ?? false,
             AdventureSuffix = string.Empty,
         }, rewards);
     }

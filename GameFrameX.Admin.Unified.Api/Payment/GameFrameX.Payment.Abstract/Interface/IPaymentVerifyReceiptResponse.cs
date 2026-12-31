@@ -36,7 +36,7 @@ public interface IPaymentVerifyReceiptResponse
     /// 角色 ID（下单用户的角色唯一标识，通常用于区分不同用户或角色）。
     /// </summary>
     /// <remarks>
-    /// Gets or sets the player ID (the unique identifier of the role that placed the order, typically used to distinguish users or roles).
+    /// Gets or sets the player ID (the unique identifier of the player that placed the order, typically used to distinguish users or players).
     /// </remarks>
     /// <value>角色 ID / Player ID</value>
     string PlayerId { get; set; }

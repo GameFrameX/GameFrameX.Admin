@@ -12,7 +12,7 @@
         </DetailItem>
         <DetailItem :label="t('message.gameBusiness.advertisementReward.transactionId')">{{ row.transactionId || '-' }}</DetailItem>
         <DetailItem :label="t('message.gameBusiness.advertisementReward.advertisementUnit')">{{ row.advertisementUnit || '-' }}</DetailItem>
-        <DetailItem :label="t('message.gameBusiness.advertisementReward.roleId')">{{ row.roleId }}</DetailItem>
+        <DetailItem :label="t('message.gameBusiness.advertisementReward.playerId')">{{ row.playerId }}</DetailItem>
         <DetailItem :label="t('message.gameBusiness.advertisementReward.userId')">{{ row.userId }}</DetailItem>
         <DetailItem :label="t('message.gameBusiness.advertisementReward.areaId')">{{ row.areaId }}</DetailItem>
         <DetailItem :label="t('message.gameBusiness.advertisementReward.rewardItem')">{{ row.rewardItem || '-' }}</DetailItem>

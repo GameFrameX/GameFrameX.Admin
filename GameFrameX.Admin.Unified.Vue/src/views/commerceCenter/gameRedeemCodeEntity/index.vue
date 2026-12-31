@@ -62,7 +62,7 @@ const editDialogRef = ref()
 const editGameRedeemCodeEntityTitle = ref('')
 
 const searchFields = computed(() => [
-  { key: 'areaId', label: t('message.gameBusiness.role.areaName'), type: 'select', options: areaList.value, optionLabel: 'value', optionValue: 'id', placeholder: t('message.gameBusiness.order.pleaseSelectArea'), advanced: true },
+  { key: 'areaId', label: t('message.gameBusiness.player.areaName'), type: 'select', options: areaList.value, optionLabel: 'value', optionValue: 'id', placeholder: t('message.gameBusiness.order.pleaseSelectArea'), advanced: true },
   { key: 'channelId', label: t('message.gameBusiness.redeemcode.channelId'), type: 'select', options: redeemCodeChannelList.value, optionLabel: 'value', optionValue: 'id', placeholder: t('message.gameBusiness.redeemcode.pleaseSelectChannelId'), advanced: true },
   { key: 'usageLimit', label: t('message.gameBusiness.redeemcode.usageLimit'), type: 'number', placeholder: t('message.gameBusiness.redeemcode.pleaseEnterUsageLimit'), advanced: true },
   { key: 'usedCount', label: t('message.gameBusiness.redeemcode.usedCount'), type: 'number', placeholder: t('message.gameBusiness.redeemcode.pleaseEnterUsedCount'), advanced: true },
@@ -81,7 +81,7 @@ const {
 })
 
 const columns = computed<CrudColumnConfig[]>(() => [
-  {field: 'areaId', header: t('message.gameBusiness.role.areaName'), width: '140px', bodyKey: 'areaId'},
+  {field: 'areaId', header: t('message.gameBusiness.player.areaName'), width: '140px', bodyKey: 'areaId'},
   {field: 'code', header: t('message.gameBusiness.redeemcode.code'), width: '340px', sensitive: true},
   {field: 'description', header: t('message.gameBusiness.redeemcode.description'), width: '200px'},
   {field: 'isActive', header: t('message.gameBusiness.isActive'), width: '100px', bodyKey: 'isActive'},

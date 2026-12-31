@@ -33,7 +33,7 @@ export interface AddGamePenaltyEntityRequest {
   areaId?: string | null;
   targetType: PenaltyTargetTypeEnum;
   /**
-   * 对象标识（AccountId / RoleId / 设备标识 / IP）。
+   * 对象标识（AccountId / PlayerId / 设备标识 / IP）。
    * @minLength 1
    * @maxLength 256
    */
@@ -61,7 +61,7 @@ export interface GamePenaltyResponse {
   /** 区服作用域。null = 全区服生效。 */
   areaId?: string | null;
   targetType?: PenaltyTargetTypeEnum;
-  /** 对象标识（AccountId / RoleId / 设备标识 / IP）。 */
+  /** 对象标识（AccountId / PlayerId / 设备标识 / IP）。 */
   targetId?: string | null;
   actionType?: PenaltyActionTypeEnum;
   status?: PenaltyStatusEnum;

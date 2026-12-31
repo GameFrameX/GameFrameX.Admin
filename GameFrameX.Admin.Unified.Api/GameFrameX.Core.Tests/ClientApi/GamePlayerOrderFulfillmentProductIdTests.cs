@@ -19,7 +19,7 @@ public sealed class GamePlayerOrderFulfillmentProductIdTests
 {
     private const long LegacyOrderId = 7501;
     private const string LegacyProductId = "30001";
-    private const long LegacyRoleId = 20001;
+    private const long LegacyPlayerId = 20001;
 
     [Theory]
     [InlineData("1", 1L)]
@@ -152,7 +152,7 @@ public sealed class GamePlayerOrderFulfillmentProductIdTests
         using (ownership)
         {
             db.Aop.DataExecuting = SqlSugarAopHelper.HandleBaseAudit;
-            db.CodeFirst.InitTables<GameAreaEntity, GameRoleEntity, GamePlayerOrderEntity, GamePlayerOrderFulfillmentEntity, GamePlayerOrderChannelTransactionEntity>();
+            db.CodeFirst.InitTables<GameAreaEntity, GamePlayerEntity, GamePlayerOrderEntity, GamePlayerOrderFulfillmentEntity, GamePlayerOrderChannelTransactionEntity>();
             db.CodeFirst.InitTables<ApplicationEntity>();
             ReadServiceTestAuthorization.Insert(db, new ApplicationEntity { Id = ReadServiceTestAuthorization.ApplicationId, Name = "product-id", Code = "product-id", IsEnabled = true });
             var clock = new MutableTimeProvider(1_800_000_000);
@@ -178,8 +178,8 @@ public sealed class GamePlayerOrderFulfillmentProductIdTests
             Assert.Equal(30001L, WireProductId(revoke));
             Assert.Equal(FulfillmentKeys.Purchase(ReadServiceTestAuthorization.ApplicationId, order.OrderId), ReadString(grant, "IdempotencyKey"));
             Assert.Equal(FulfillmentKeys.Refund(ReadServiceTestAuthorization.ApplicationId, order.OrderId), ReadString(revoke, "IdempotencyKey"));
-            // 退款报文用 RoleId（发货用 PlayerId）。
-            Assert.Equal(LegacyRoleId, ReadInt64(revoke, "RoleId"));
+            // 退款报文用 PlayerId（发货用 PlayerId）。
+            Assert.Equal(LegacyPlayerId, ReadInt64(revoke, "PlayerId"));
             var purchase = await intents.FindPurchaseAsync(ReadServiceTestAuthorization.ApplicationId, LegacyOrderId);
             var refund = await intents.FindRefundAsync(ReadServiceTestAuthorization.ApplicationId, LegacyOrderId);
             Assert.Equal(LegacyProductId, purchase!.ProductId);

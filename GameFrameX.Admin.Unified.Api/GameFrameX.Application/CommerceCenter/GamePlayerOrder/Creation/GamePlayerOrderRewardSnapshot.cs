@@ -10,7 +10,7 @@ public sealed class GamePlayerOrderRewardSnapshot
     /// <summary>
     /// 角色ID
     /// </summary>
-    public long RoleId { get; set; }
+    public long PlayerId { get; set; }
 
     /// <summary>
     /// 商品编号：业务唯一编号（十进制字符串），与目录 productId 一致

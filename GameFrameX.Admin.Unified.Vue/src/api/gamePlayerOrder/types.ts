@@ -109,7 +109,7 @@ export interface GamePlayerOrderDetailResponse {
   adventureSuffix?: string | null;
   accountId?: string | null;
   /** @format int64 */
-  roleRegisterTime?: number | null;
+  playerRegisterTime?: number | null;
   appleTransactionId?: string | null;
   appleOriginalTransactionId?: string | null;
   appleReceiptEnvironment?: string | null;

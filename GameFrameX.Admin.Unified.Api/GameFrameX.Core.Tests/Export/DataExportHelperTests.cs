@@ -80,7 +80,7 @@ public class DataExportHelperTests
     public async Task BusinessResponses_KeepTheirExportContracts()
     {
         await AssertContract(new GamePlayerOrderDetailResponse(),
-            "Id Status Amount AreaId PlayerId AccountId Content PayChannel ProductId Channel IsSandbox AdventureSuffix OrderId SubChannel RoleRegisterTime CreatedTime");
+            "Id Status Amount AreaId PlayerId AccountId Content PayChannel ProductId Channel IsSandbox AdventureSuffix OrderId SubChannel PlayerRegisterTime CreatedTime");
         await AssertContract(new GamePlayerOrderFulfillmentDetailResponse(),
             "OrderId Type Status PayChannel ProviderTransactionId ProductId Amount PlayerId AreaId AccountId IdempotencyKey OperatorId CreatedTime");
         await AssertContract(new GameAdvertisementRewardResponse(),

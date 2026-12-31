@@ -24,7 +24,7 @@ public class GamePlayerOrderQueryResponse
     /// 订单角色的十进制字符串。
     /// </summary>
     /// <remarks>
-    /// Decimal string of the order role.
+    /// Decimal string of the order player.
     /// </remarks>
     public string PlayerId { get; set; } = string.Empty;
 

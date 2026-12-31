@@ -194,7 +194,7 @@ class Fixture:
         for n, label in enumerate(['A', 'B']):
             area, player = 941500001+n, 941500101+n
             self.insert('game_area_entity', dict(id=area, application_id=apps[label], name='Business area '+label, is_enabled=True, is_deleted=False, http_manage_url=f'http://127.0.0.1:{receiver_port}/{label}', fulfillment_api_prefix='game/api'))
-            self.insert('game_role_entity', dict(id=player, area_id=area, user_id=941500201+n, name='Business player '+label, is_deleted=False, is_sandbox=True))
+            self.insert('game_player_entity', dict(id=player, area_id=area, user_id=941500201+n, name='Business player '+label, is_deleted=False, is_sandbox=True))
             self.insert('game_mail_entity', dict(id=941500301+n, application_id=apps[label], area_id=area, title='Business mail '+label, body='Isolated acceptance', status=0, player_id_list_json=json.dumps([str(player)]), is_all_post=False, expiration_time=int(time.time())+86400, is_deleted=False, attachments_json='[]'))
             # 订单分包列有正数 CHECK（ck_positive_effective_package_id）与 (application_id, 分包) 组合外键：先登记真实分包再写订单（与 application-business-acceptance.fixture.py 同口径）。
             self.insert('game_app_package_entity', dict(id=941500801+n, application_id=apps[label], name=label, package_name='business.base.'+label, is_enabled=True, is_deleted=False))

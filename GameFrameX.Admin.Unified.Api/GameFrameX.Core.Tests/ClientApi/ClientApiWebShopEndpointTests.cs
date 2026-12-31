@@ -117,6 +117,8 @@ public sealed class ClientApiWebShopEndpointTests
             Assert.Contains(handler.RequestBodies, requestBody => requestBody.Contains("NotifyWebShop", StringComparison.Ordinal));
             // 订单快照写游戏侧道具 id（ConfigId），投递器原样发送；数量等字段与商品配置一致
             var snapshot = JsonHelper.Deserialize<GamePlayerOrderRewardSnapshot>(order.Content)!;
+            Assert.Equal(3001, snapshot.PlayerId);
+            Assert.DoesNotContain("RoleId", order.Content, StringComparison.OrdinalIgnoreCase);
             var item = Assert.Single(snapshot.RewardsItem);
             Assert.Equal(90011, item.Id);
             Assert.Equal(2, item.Count);
@@ -156,7 +158,7 @@ public sealed class ClientApiWebShopEndpointTests
 
             var root = ClientApiResultReader.Read(result);
             var order = await db.MainDb.Queryable<GamePlayerOrderEntity>().FirstAsync(u => u.OrderId == outTradeNo);
-            var role = await db.MainDb.Queryable<GameRoleEntity>().FirstAsync(u => u.Id == 3001);
+            var player = await db.MainDb.Queryable<GamePlayerEntity>().FirstAsync(u => u.Id == 3001);
             Assert.Equal(0, ClientApiResultReader.Code(root));
             // 支付确认：认领为未发货并记录渠道交易号；投递前置门按旧渠道口径补记已确认流水
             Assert.Equal(GamePlayerOrderStatusEnum.Shipped, order.Status);
@@ -166,7 +168,7 @@ public sealed class ClientApiWebShopEndpointTests
             Assert.Equal(1, handler.GameServer.GrantCalls);
             Assert.Equal(0, handler.Count("/game/api/post_mail"));
             Assert.Equal(90011, Assert.Single(Assert.Single(handler.GameServer.SeenItems)).Key);
-            Assert.Equal(650, role.AllRecharge);
+            Assert.Equal(650, player.AllRecharge);
             // 账本恰一行并已入账
             var ledger = Assert.Single(await db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().ToListAsync());
             Assert.Equal(GamePlayerOrderFulfillmentTypeEnum.Purchase, ledger.Type);
@@ -177,12 +179,12 @@ public sealed class ClientApiWebShopEndpointTests
     }
 
     [Fact]
-    public async Task GameWebShop_NotifyWebShop_SandboxRole_ShipsWithoutRecharge()
+    public async Task GameWebShop_NotifyWebShop_SandboxPlayer_ShipsWithoutRecharge()
     {
         using (var db = ClientApiTestDb.CreatePostgres())
         {
             db.SeedShop();
-            db.MainDb.Updateable<GameRoleEntity>().SetColumns(role => role.IsSandbox == true).Where(role => role.Id == 3001).ExecuteCommand();
+            db.MainDb.Updateable<GamePlayerEntity>().SetColumns(player => player.IsSandbox == true).Where(player => player.Id == 3001).ExecuteCommand();
             var handler = CallbackGameServerHandler.Create();
             var controller = CreateController(db, handler);
             var outTradeNo = (await WebShopTestContext.SeedUnpaidOrderAsync(db, isSandbox: true)).OrderId;
@@ -191,12 +193,12 @@ public sealed class ClientApiWebShopEndpointTests
 
             var root = ClientApiResultReader.Read(result);
             var order = await db.MainDb.Queryable<GamePlayerOrderEntity>().FirstAsync(u => u.OrderId == outTradeNo);
-            var role = await db.MainDb.Queryable<GameRoleEntity>().FirstAsync(u => u.Id == 3001);
+            var player = await db.MainDb.Queryable<GamePlayerEntity>().FirstAsync(u => u.Id == 3001);
             Assert.Equal(0, ClientApiResultReader.Code(root));
             // 沙盒订单照常发货但不再累充（并入统一账本后与内购旧渠道一致）
             Assert.Equal(GamePlayerOrderStatusEnum.Shipped, order.Status);
             Assert.Equal(1, handler.GameServer.GrantCalls);
-            Assert.Equal(0, role.AllRecharge);
+            Assert.Equal(0, player.AllRecharge);
         }
     }
 
@@ -236,11 +238,11 @@ public sealed class ClientApiWebShopEndpointTests
 
             var root = ClientApiResultReader.Read(result);
             var order = await db.MainDb.Queryable<GamePlayerOrderEntity>().FirstAsync(u => u.OrderId == outTradeNo);
-            var role = await db.MainDb.Queryable<GameRoleEntity>().FirstAsync(u => u.Id == 3001);
+            var player = await db.MainDb.Queryable<GamePlayerEntity>().FirstAsync(u => u.Id == 3001);
             // 验签缺省强制：伪造签名一律拒绝且不发货（不再有 log 灰度放行）
             Assert.Equal((int)AuthErrorCode.SignatureVerifyFailed, ClientApiResultReader.Code(root));
             Assert.Equal(GamePlayerOrderStatusEnum.Unpaid, order.Status);
-            Assert.Equal(0, role.AllRecharge);
+            Assert.Equal(0, player.AllRecharge);
             Assert.Equal(0, handler.GameServer.GrantCalls);
             Assert.Empty(await db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().ToListAsync());
         }
@@ -268,10 +270,10 @@ public sealed class ClientApiWebShopEndpointTests
 
             var root = ClientApiResultReader.Read(result);
             var order = await db.MainDb.Queryable<GamePlayerOrderEntity>().FirstAsync(u => u.OrderId == outTradeNo);
-            var role = await db.MainDb.Queryable<GameRoleEntity>().FirstAsync(u => u.Id == 3001);
+            var player = await db.MainDb.Queryable<GamePlayerEntity>().FirstAsync(u => u.Id == 3001);
             Assert.Equal(0, ClientApiResultReader.Code(root));
             Assert.Equal(GamePlayerOrderStatusEnum.Shipped, order.Status);
-            Assert.Equal(650, role.AllRecharge);
+            Assert.Equal(650, player.AllRecharge);
             Assert.Equal(1, handler.GameServer.GrantCalls);
             var items = Assert.Single(handler.GameServer.SeenItems);
             Assert.Equal(2, items[90011]);
@@ -295,11 +297,11 @@ public sealed class ClientApiWebShopEndpointTests
             var second = ClientApiResultReader.Read(await controller.NotifyWebShop(request));
 
             var order = await db.MainDb.Queryable<GamePlayerOrderEntity>().FirstAsync(u => u.OrderId == outTradeNo);
-            var role = await db.MainDb.Queryable<GameRoleEntity>().FirstAsync(u => u.Id == 3001);
+            var player = await db.MainDb.Queryable<GamePlayerEntity>().FirstAsync(u => u.Id == 3001);
             Assert.Equal(0, ClientApiResultReader.Code(first));
             Assert.Equal(0, ClientApiResultReader.Code(second));
             Assert.Equal(GamePlayerOrderStatusEnum.Shipped, order.Status);
-            Assert.Equal(650, role.AllRecharge);
+            Assert.Equal(650, player.AllRecharge);
             Assert.Equal(1, handler.GameServer.GrantCalls);
             Assert.Single(await db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().ToListAsync());
         }
@@ -322,10 +324,10 @@ public sealed class ClientApiWebShopEndpointTests
 
             var root = ClientApiResultReader.Read(result);
             var order = await db.MainDb.Queryable<GamePlayerOrderEntity>().FirstAsync(u => u.OrderId == outTradeNo);
-            var role = await db.MainDb.Queryable<GameRoleEntity>().FirstAsync(u => u.Id == 3001);
+            var player = await db.MainDb.Queryable<GamePlayerEntity>().FirstAsync(u => u.Id == 3001);
             Assert.Equal(0, ClientApiResultReader.Code(root));
             Assert.Equal(status, order.Status);
-            Assert.Equal(0, role.AllRecharge);
+            Assert.Equal(0, player.AllRecharge);
             Assert.Equal(0, handler.GameServer.GrantCalls);
             Assert.Empty(await db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().ToListAsync());
         }
@@ -345,11 +347,11 @@ public sealed class ClientApiWebShopEndpointTests
 
             var root = ClientApiResultReader.Read(result);
             var order = await db.MainDb.Queryable<GamePlayerOrderEntity>().FirstAsync(u => u.OrderId == outTradeNo);
-            var role = await db.MainDb.Queryable<GameRoleEntity>().FirstAsync(u => u.Id == 3001);
+            var player = await db.MainDb.Queryable<GamePlayerEntity>().FirstAsync(u => u.Id == 3001);
             Assert.Equal((int)GamePlayerOrderOperationErrorCode.NotifyAmountMismatch, ClientApiResultReader.Code(root));
             // 金额不符发生在支付确认之前：订单保持未付款，没有意图，没有投递
             Assert.Equal(GamePlayerOrderStatusEnum.Unpaid, order.Status);
-            Assert.Equal(0, role.AllRecharge);
+            Assert.Equal(0, player.AllRecharge);
             Assert.Equal(0, handler.GameServer.GrantCalls);
             Assert.Empty(await db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().ToListAsync());
         }
@@ -367,16 +369,16 @@ public sealed class ClientApiWebShopEndpointTests
             var result = await controller.NotifyWebShop(WebShopTestContext.SignedNotify("999999999999999999"));
 
             var root = ClientApiResultReader.Read(result);
-            var role = await db.MainDb.Queryable<GameRoleEntity>().FirstAsync(u => u.Id == 3001);
+            var player = await db.MainDb.Queryable<GamePlayerEntity>().FirstAsync(u => u.Id == 3001);
             Assert.Equal((int)GamePlayerOrderOperationErrorCode.NotifyOrderNotFound, ClientApiResultReader.Code(root));
             Assert.Equal(0, await db.MainDb.Queryable<GamePlayerOrderEntity>().CountAsync(u => u.OrderId == "999999999999999999"));
-            Assert.Equal(0, role.AllRecharge);
+            Assert.Equal(0, player.AllRecharge);
             Assert.Equal(0, handler.GameServer.GrantCalls);
         }
     }
 
     [Fact]
-    public async Task GameWebShop_NotifyWebShop_RejectsRoleMissingBeforePaymentConfirmation()
+    public async Task GameWebShop_NotifyWebShop_RejectsPlayerMissingBeforePaymentConfirmation()
     {
         using (var db = ClientApiTestDb.CreatePostgres())
         {
@@ -522,13 +524,13 @@ public sealed class ClientApiWebShopEndpointTests
 
     /// <summary>① 归属：统一建单核心在事务内复核分包与角色归属，跨应用分包 / 跨账号 / 跨区服的订单行不会落库；归属一致的订单补齐角色注册时间。</summary>
     [Fact]
-    public async Task GamePlayerOrderCreationService_CreateOrder_RejectsForeignPackageAndRole()
+    public async Task GamePlayerOrderCreationService_CreateOrder_RejectsForeignPackageAndPlayer()
     {
         using (var db = ClientApiTestDb.CreatePostgres())
         {
             db.SeedAreaClassify(10);
             db.SeedArea(2001, 10);
-            db.SeedRole(3001, 1001, 2001);
+            db.SeedPlayer(3001, 1001, 2001);
             db.SeedPackage(CommerceTestContext.PackageId, "webshop.own");
             db.SeedApplication(8_000_000_002, "webshop-other");
             db.SeedPackage(6002, "webshop.other", 8_000_000_002);
@@ -554,7 +556,7 @@ public sealed class ClientApiWebShopEndpointTests
 
             var created = await service.CreateOrderAsync(Draft(CommerceTestContext.PackageId, "1001", 2001), rewards);
             Assert.True(created.Id > 0);
-            Assert.NotEqual(0, created.RoleRegisterTime);
+            Assert.NotEqual(0, created.PlayerRegisterTime);
             Assert.Equal(1, await db.MainDb.Queryable<GamePlayerOrderEntity>().CountAsync());
         }
     }
@@ -564,12 +566,12 @@ public sealed class ClientApiWebShopEndpointTests
     {
         db.SeedAreaClassify(10);
         db.SeedArea(2001, 10);
-        db.SeedRole(3001, 1001, 2001);
+        db.SeedPlayer(3001, 1001, 2001);
         db.SeedWebShop(5001, "6.50", WebShopTestContext.ItemJson());
         db.SeedGoods(11, configId: configId);
         db.SeedSystemConfig("web_shop_params:" + CommerceTestContext.PackageId, WebShopTestContext.ConfigJson(notifyUrl ?? "https://client.example.test"));
 
-        db.InitBusinessTables(typeof(GameWebShopEntity), typeof(GameRoleEntity), typeof(GameAreaEntity), typeof(GamePlayerOrderEntity), typeof(GameGoodsEntity), typeof(SystemConfigEntity));
+        db.InitBusinessTables(typeof(GameWebShopEntity), typeof(GamePlayerEntity), typeof(GameAreaEntity), typeof(GamePlayerOrderEntity), typeof(GameGoodsEntity), typeof(SystemConfigEntity));
         handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         var intents = new GamePlayerOrderFulfillmentIntentService(db.MainDb, TimeProvider.System);
         controller = WebShopTestContext.CreateController(db, handler, TimeProvider.System, intents, WebShopTestContext.CreateDispatcher(db, handler, TimeProvider.System, intents));
@@ -585,6 +587,6 @@ public sealed class ClientApiWebShopEndpointTests
 
     private static GameWebShopBuyRequest BuyRequest()
     {
-        return new GameWebShopBuyRequest { PackageId = CommerceTestContext.PackageId, Id = 5001, AreaId = 2001, RoleId = 3001, Type = "alipay", };
+        return new GameWebShopBuyRequest { PackageId = CommerceTestContext.PackageId, Id = 5001, AreaId = 2001, PlayerId = 3001, Type = "alipay", };
     }
 }

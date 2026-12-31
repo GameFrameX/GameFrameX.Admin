@@ -36,40 +36,40 @@ public sealed class ApplicationReadOwnershipTests
     }
 
     [Fact]
-    public async Task PlayerCollection_UsesOnlyActiveApplicationProfiles_DespiteRemainingRoles()
+    public async Task PlayerCollection_UsesOnlyActiveApplicationProfiles_DespiteRemainingPlayers()
     {
         using (var database = Create())
         {
             var db = database.Db;
-            db.CodeFirst.InitTables<GameAreaEntity, GameRoleEntity, GameUserEntity, GameAppPlayerProfileEntity>();
+            db.CodeFirst.InitTables<GameAreaEntity, GamePlayerEntity, GameUserEntity, GameAppPlayerProfileEntity>();
             var active = await Insert(db, new GameUserEntity());
             var inactive = await Insert(db, new GameUserEntity());
             var unlinked = await Insert(db, new GameUserEntity());
             var area = await Insert(db, new GameAreaEntity { ApplicationId = 101 });
-            await Insert(db, new GameRoleEntity { UserId = inactive.Id, AreaId = area.Id });
+            await Insert(db, new GamePlayerEntity { UserId = inactive.Id, AreaId = area.Id });
             await Insert(db, new GameAppPlayerProfileEntity { ApplicationId = 101, UserId = active.Id });
             await Insert(db, new GameAppPlayerProfileEntity { ApplicationId = 101, UserId = inactive.Id, IsDeleted = true });
             await Insert(db, new GameAppPlayerProfileEntity { ApplicationId = 202, UserId = inactive.Id });
             await Insert(db, new GameAppPlayerProfileEntity { ApplicationId = 202, UserId = unlinked.Id });
             Assert.Equal(new[] { active.Id }, await ApplicationReadQuery.Apply(db.Queryable<GameUserEntity>(), 101).Select(row => row.Id).ToArrayAsync());
             Assert.Equal(new[] { inactive.Id, unlinked.Id }.Order(), (await ApplicationReadQuery.Apply(db.Queryable<GameUserEntity>(), 202).Select(row => row.Id).ToArrayAsync()).Order());
-            Assert.Equal(1, await db.Queryable<GameRoleEntity>().CountAsync());
+            Assert.Equal(1, await db.Queryable<GamePlayerEntity>().CountAsync());
         }
     }
 
     [Fact]
-    public async Task RoleParent_ExcludesCrossApplicationDeletedAndDanglingAreas()
+    public async Task PlayerParent_ExcludesCrossApplicationDeletedAndDanglingAreas()
     {
         using (var database = Create())
         {
             var db = database.Db;
-            db.CodeFirst.InitTables<GameAreaEntity, GameRoleEntity>();
+            db.CodeFirst.InitTables<GameAreaEntity, GamePlayerEntity>();
             var own = await Insert(db, new GameAreaEntity { ApplicationId = 101 });
             var other = await Insert(db, new GameAreaEntity { ApplicationId = 202 });
             var deleted = await Insert(db, new GameAreaEntity { ApplicationId = 101, IsDeleted = true });
-            var visible = await Insert(db, new GameRoleEntity { AreaId = own.Id });
-            foreach (var areaId in new[] { other.Id, deleted.Id, 999999L }) { await Insert(db, new GameRoleEntity { AreaId = areaId }); }
-            Assert.Equal(new[] { visible.Id }, await ApplicationReadQuery.Apply(db.Queryable<GameRoleEntity>(), 101).Select(row => row.Id).ToArrayAsync());
+            var visible = await Insert(db, new GamePlayerEntity { AreaId = own.Id });
+            foreach (var areaId in new[] { other.Id, deleted.Id, 999999L }) { await Insert(db, new GamePlayerEntity { AreaId = areaId }); }
+            Assert.Equal(new[] { visible.Id }, await ApplicationReadQuery.Apply(db.Queryable<GamePlayerEntity>(), 101).Select(row => row.Id).ToArrayAsync());
         }
     }
 
@@ -79,16 +79,16 @@ public sealed class ApplicationReadOwnershipTests
         using (var database = Create())
         {
             var db = database.Db;
-            db.CodeFirst.InitTables(typeof(GameAreaEntity), typeof(GameRoleEntity), typeof(GameAppPackageEntity),
+            db.CodeFirst.InitTables(typeof(GameAreaEntity), typeof(GamePlayerEntity), typeof(GameAppPackageEntity),
                 typeof(GameAppAssetPackageVersionEntity), typeof(GameAppAssetPackageVersionHistoryEntity), typeof(GamePenaltyEntity), typeof(GamePenaltyAppealEntity),
-                typeof(AdvertisementCallbackConfigEntity), typeof(GameAdvertisementRewardEntity), typeof(GameRoleAdvertisementEntity),
+                typeof(AdvertisementCallbackConfigEntity), typeof(GameAdvertisementRewardEntity), typeof(GamePlayerAdvertisementEntity),
                 typeof(GameAppDeviceEntity), typeof(GameAppDeviceGroupEntity), typeof(GameAppDeviceGroupRelationEntity),
                 typeof(GameOnlinePlayerSegmentEntity), typeof(GameOnlineConfigRolloutEntity), typeof(GameRedeemCodeChannelEntity),
-                typeof(GameRedeemCodeChannelRoleUsageEntity), typeof(GameRedeemCodeEntity), typeof(GameRedeemCodeUseRecordEntity), typeof(GameWebShopEntity), typeof(GameWebShopOrderEntity));
+                typeof(GameRedeemCodeChannelPlayerUsageEntity), typeof(GameRedeemCodeEntity), typeof(GameRedeemCodeUseRecordEntity), typeof(GameWebShopEntity), typeof(GameWebShopOrderEntity));
             var areaA = await Insert(db, new GameAreaEntity { ApplicationId = 101 });
             var areaB = await Insert(db, new GameAreaEntity { ApplicationId = 202 });
-            var roleA = await Insert(db, new GameRoleEntity { AreaId = areaA.Id });
-            var roleB = await Insert(db, new GameRoleEntity { AreaId = areaB.Id });
+            var playerA = await Insert(db, new GamePlayerEntity { AreaId = areaA.Id });
+            var playerB = await Insert(db, new GamePlayerEntity { AreaId = areaB.Id });
             var packageA = await Insert(db, new GameAppPackageEntity { ApplicationId = 101 });
             var packageB = await Insert(db, new GameAppPackageEntity { ApplicationId = 202 });
             var versionA = await Insert(db, new GameAppAssetPackageVersionEntity { ApplicationId = 101 });
@@ -109,12 +109,12 @@ public sealed class ApplicationReadOwnershipTests
             await Check(new GamePenaltyAppealEntity { PenaltyId = penaltyA.Id }, new GamePenaltyAppealEntity { PenaltyId = penaltyB.Id });
             await Check(new AdvertisementCallbackConfigEntity { PackageId = packageA.Id }, new AdvertisementCallbackConfigEntity { PackageId = packageB.Id });
             await Check(new GameAdvertisementRewardEntity { PackageId = packageA.Id, AreaId = areaA.Id, Provider = "TopOn", TransactionId = "own", IdempotencyKey = $"adreward:{packageA.Id}:topon:own" }, new GameAdvertisementRewardEntity { PackageId = packageA.Id, AreaId = areaB.Id, Provider = "TopOn", TransactionId = "mixed", IdempotencyKey = $"adreward:{packageA.Id}:topon:mixed" });
-            await Check(new GameRoleAdvertisementEntity { PackageId = packageA.Id, AreaId = areaA.Id }, new GameRoleAdvertisementEntity { PackageId = packageA.Id, AreaId = areaB.Id });
+            await Check(new GamePlayerAdvertisementEntity { PackageId = packageA.Id, AreaId = areaA.Id }, new GamePlayerAdvertisementEntity { PackageId = packageA.Id, AreaId = areaB.Id });
             await Check(new GameAppDeviceGroupRelationEntity { DeviceId = deviceA.Id, DeviceGroupId = groupA.Id }, new GameAppDeviceGroupRelationEntity { DeviceId = deviceA.Id, DeviceGroupId = groupB.Id });
             await Check(new GameOnlineConfigRolloutEntity { ServerId = areaA.Id, SegmentId = segmentA.Id }, new GameOnlineConfigRolloutEntity { ServerId = areaA.Id, SegmentId = segmentB.Id });
-            await Check(new GameRedeemCodeChannelRoleUsageEntity { ChannelId = channelA.Id, RoleId = roleA.Id }, new GameRedeemCodeChannelRoleUsageEntity { ChannelId = channelA.Id, RoleId = roleB.Id });
-            await Check(new GameRedeemCodeUseRecordEntity { AreaId = areaA.Id, PlayerId = roleA.Id, Code = "same-code" }, new GameRedeemCodeUseRecordEntity { AreaId = areaA.Id, PlayerId = roleB.Id, Code = "same-code" });
-            await Check(new GameWebShopOrderEntity { AreaId = areaA.Id, RoleId = roleA.Id, GameShopId = shopA.Id }, new GameWebShopOrderEntity { AreaId = areaA.Id, RoleId = roleA.Id, GameShopId = shopB.Id });
+            await Check(new GameRedeemCodeChannelPlayerUsageEntity { ChannelId = channelA.Id, PlayerId = playerA.Id }, new GameRedeemCodeChannelPlayerUsageEntity { ChannelId = channelA.Id, PlayerId = playerB.Id });
+            await Check(new GameRedeemCodeUseRecordEntity { AreaId = areaA.Id, PlayerId = playerA.Id, Code = "same-code" }, new GameRedeemCodeUseRecordEntity { AreaId = areaA.Id, PlayerId = playerB.Id, Code = "same-code" });
+            await Check(new GameWebShopOrderEntity { AreaId = areaA.Id, PlayerId = playerA.Id, GameShopId = shopA.Id }, new GameWebShopOrderEntity { AreaId = areaA.Id, PlayerId = playerA.Id, GameShopId = shopB.Id });
 
             async Task Check<T>(T visible, T hidden) where T : EntityBase, new()
             {

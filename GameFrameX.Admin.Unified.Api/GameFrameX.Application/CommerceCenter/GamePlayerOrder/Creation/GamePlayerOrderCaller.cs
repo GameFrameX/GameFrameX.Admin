@@ -37,7 +37,7 @@ public sealed record GamePlayerOrderCaller
     /// 角色主键。
     /// </summary>
     /// <remarks>
-    /// Role primary key.
+    /// Player primary key.
     /// </remarks>
     public long PlayerId { get; init; }
 
@@ -53,9 +53,9 @@ public sealed record GamePlayerOrderCaller
     /// 角色注册时间（UTC Unix 秒）。
     /// </summary>
     /// <remarks>
-    /// Role registration time (UTC Unix seconds).
+    /// Player registration time (UTC Unix seconds).
     /// </remarks>
-    public long RoleRegisterTime { get; init; }
+    public long PlayerRegisterTime { get; init; }
 
     /// <summary>
     /// 绑定服务端环境，得到完整订单作用域。

@@ -607,7 +607,7 @@ AI Agent 在新建或修改前端 UI 前，必须按顺序完成以下核对：
 
 - 新增及重构的业务接口 DTO 统一按 `模块名 + 操作名 + Request/Response` 使用 PascalCase 命名。模块名采用完整业务名，操作名表达对外业务动作，省略 `Async` 和 HTTP 动词。示例为 `GamePlayerOrderCreateRequest`、`GamePlayerOrderCreateResponse`、`GamePlayerOrderPageRequest`、`GamePlayerOrderDetailResponse`。
 - 模块名在前，不使用 `CreateGamePlayerOrderRequest`、`PageGamePlayerOrderEntityRequest`、`GamePlayerOrderResponse` 等倒序、混入持久化类型或缺少操作名的写法。每个 C# 顶层 DTO 独立成文件，文件名与类型名一致。
-- 通用分页容器、主键请求和操作回执直接复用。`Dto/` 中的嵌套模型以内容名替代操作名，保留方向后缀，如 `GamePlayerOrderRoleOptionResponse`。内部快照放在 `Dto/` 之外，如 `GamePlayerOrderRewardSnapshot`。相同契约由多个动作共用时采用准确的公共操作名，禁止为改名复制模型。
+- 通用分页容器、主键请求和操作回执直接复用。`Dto/` 中的嵌套模型以内容名替代操作名，保留方向后缀，如 `GamePlayerOrderPlayerOptionResponse`。内部快照放在 `Dto/` 之外，如 `GamePlayerOrderRewardSnapshot`。相同契约由多个动作共用时采用准确的公共操作名，禁止为改名复制模型。
 - 后端契约是命名来源。接口变更同步刷新 OpenAPI、重新生成前端客户端并更新调用方和契约测试。禁止手改生成类型或另建同义别名。第三方固定协议字段遵循外部契约。
 
 ### 16.2 AI 编码逐项自检表

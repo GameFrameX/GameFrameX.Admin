@@ -57,7 +57,7 @@ public class C116AntiCheatAndRiskEnforcementTests
         Assert.Equal(3, (int)RiskEnforcementModeEnum.FailClosed);
 
         Assert.Equal(1, (int)AntiCheatTargetTypeEnum.Account);
-        Assert.Equal(2, (int)AntiCheatTargetTypeEnum.Role);
+        Assert.Equal(2, (int)AntiCheatTargetTypeEnum.Player);
         Assert.Equal(3, (int)AntiCheatTargetTypeEnum.Device);
         Assert.Equal(4, (int)AntiCheatTargetTypeEnum.Ip);
     }

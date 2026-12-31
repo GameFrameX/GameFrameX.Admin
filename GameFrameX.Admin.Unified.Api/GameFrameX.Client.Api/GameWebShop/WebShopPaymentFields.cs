@@ -4,7 +4,7 @@ namespace GameFrameX.Client.Api.GameWebShop;
 internal static class WebShopPaymentFields
 {
     /// <summary>固定键 <c>RoleId</c>。</summary>
-    internal const string RoleIdentifier = "RoleId";
+    internal const string PlayerIdentifier = "RoleId";
     /// <summary>固定键 <c>AreaId</c>。</summary>
     internal const string AreaIdentifier = "AreaId";
     /// <summary>固定键 <c>ShopId</c>。</summary>

@@ -22,7 +22,7 @@ public class GameRedeemCodeChannelService
     /// </summary>
     protected override Task OnAddingAsync(AddGameRedeemCodeChannelEntityRequest input, MutationContext context)
     {
-        EnsureValidRoleUsageLimit(input.RoleUsageLimit);
+        EnsureValidPlayerUsageLimit(input.PlayerUsageLimit);
         return Task.CompletedTask;
     }
 
@@ -31,18 +31,18 @@ public class GameRedeemCodeChannelService
     /// </summary>
     protected override Task OnUpdatingAsync(UpdateGameRedeemCodeChannelEntityRequest input, MutationContext context)
     {
-        EnsureValidRoleUsageLimit(input.RoleUsageLimit);
+        EnsureValidPlayerUsageLimit(input.PlayerUsageLimit);
         return Task.CompletedTask;
     }
 
     /// <summary>
     /// 校验每角色可用次数合法：必须 &gt;= 0（0=不限制，1=每角色一次，N=每角色最多 N 次；负数非法）。
     /// </summary>
-    private static void EnsureValidRoleUsageLimit(int roleUsageLimit)
+    private static void EnsureValidPlayerUsageLimit(int playerUsageLimit)
     {
-        if (roleUsageLimit < 0)
+        if (playerUsageLimit < 0)
         {
-            throw BusinessError.Oh(RedeemCodeErrorCode.RoleLimitInvalid);
+            throw BusinessError.Oh(RedeemCodeErrorCode.PlayerLimitInvalid);
         }
     }
 

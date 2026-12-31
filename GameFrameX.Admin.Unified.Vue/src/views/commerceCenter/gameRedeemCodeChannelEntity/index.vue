@@ -84,7 +84,7 @@ const openEditGameRedeemCodeChannelEntity = (row: any) => {
 const columns = computed<CrudColumnConfig[]>(() => [
   {field: 'name', header: t('message.gameBusiness.name'), width: '200px'},
   {field: 'description', header: t('message.gameBusiness.description'), width: '200px'},
-  {field: 'roleUsageLimit', header: t('message.gameBusiness.redeemcode.roleUsageLimit'), width: '160px'},
+  {field: 'playerUsageLimit', header: t('message.gameBusiness.redeemcode.playerUsageLimit'), width: '160px'},
   {field: 'createdTime', header: t('common.label.createTime'), width: '200px', bodyKey: 'createdTime'},
   {field: 'updateTime', header: t('message.gameBusiness.updateTime'), width: '140px', bodyKey: 'updateTime'},
   {field: 'createdName', header: t('message.common.label.creator'), width: '140px'},

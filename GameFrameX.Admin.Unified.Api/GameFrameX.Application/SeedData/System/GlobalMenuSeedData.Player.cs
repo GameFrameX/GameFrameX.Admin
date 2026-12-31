@@ -5,7 +5,7 @@ using GameFrameX.Entity.Enum;
 using GameFrameX.Entity.Global;
 using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Application.CommerceCenter.GamePlayerOrderFulfillment;
-using GameFrameX.Application.PlayerCenter.GameRole;
+using GameFrameX.Application.PlayerCenter.GamePlayer;
 using GameFrameX.Application.PlayerCenter.GameUser;
 using GameFrameX.Core.Api;
 
@@ -51,17 +51,17 @@ public partial class GlobalMenuSeedData
             },
             new()
             {
-                Id = StableSeedId.Menu("route:gameRoleEntity"),
-                Key = "route:gameRoleEntity",
+                Id = StableSeedId.Menu("route:gamePlayerEntity"),
+                Key = "route:gamePlayerEntity",
                 Pid = StableSeedId.Menu("route:player"),
                 Type = MenuTypeEnum.Menu,
-                Name = "gameRoleEntity",
-                Path = "/playerCenter/gameRoleEntity",
-                Component = "/playerCenter/gameRoleEntity/index",
+                Name = "gamePlayerEntity",
+                Path = "/playerCenter/gamePlayerEntity",
+                Component = "/playerCenter/gamePlayerEntity/index",
                 Redirect = null,
                 Permission = null,
                 Title = "游戏角色",
-                TitleCode = "message.menu.gameRoleEntity",
+                TitleCode = "message.menu.gamePlayerEntity",
                 Icon = "fa-solid fa-user",
                 OutLink = null,
                 IsIframe = false,
@@ -135,15 +135,15 @@ public partial class GlobalMenuSeedData
             },
             new()
             {
-                Id = StableSeedId.Menu("gameRoleEntity:page"),
-                Key = "gameRoleEntity:page",
-                Pid = StableSeedId.Menu("route:gameRoleEntity"),
+                Id = StableSeedId.Menu("gamePlayerEntity:page"),
+                Key = "gamePlayerEntity:page",
+                Pid = StableSeedId.Menu("route:gamePlayerEntity"),
                 Type = MenuTypeEnum.Button,
                 Name = null,
                 Path = null,
                 Component = null,
                 Redirect = null,
-                Permission = MenuSeedRouteName.Of<GameRoleService>(nameof(GameRoleService.PageAsync)),
+                Permission = MenuSeedRouteName.Of<GamePlayerService>(nameof(GamePlayerService.PageAsync)),
                 Title = "查询",
                 TitleCode = null,
                 Icon = null,
@@ -163,15 +163,15 @@ public partial class GlobalMenuSeedData
             },
             new()
             {
-                Id = StableSeedId.Menu("gameRoleEntity:detail"),
-                Key = "gameRoleEntity:detail",
-                Pid = StableSeedId.Menu("route:gameRoleEntity"),
+                Id = StableSeedId.Menu("gamePlayerEntity:detail"),
+                Key = "gamePlayerEntity:detail",
+                Pid = StableSeedId.Menu("route:gamePlayerEntity"),
                 Type = MenuTypeEnum.Button,
                 Name = null,
                 Path = null,
                 Component = null,
                 Redirect = null,
-                Permission = MenuSeedRouteName.Of<GameRoleService>(nameof(GameRoleService.GetAsync)),
+                Permission = MenuSeedRouteName.Of<GamePlayerService>(nameof(GamePlayerService.GetAsync)),
                 Title = "详情",
                 TitleCode = null,
                 Icon = null,

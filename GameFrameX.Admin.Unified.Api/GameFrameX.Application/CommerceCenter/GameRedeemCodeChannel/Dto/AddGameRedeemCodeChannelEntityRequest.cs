@@ -28,5 +28,5 @@ public class AddGameRedeemCodeChannelEntityRequest : BaseAddRequest
     /// 每角色可用次数（兑换码分组角色限制）。0 = 不限制，1 = 每角色一次，N = 每角色最多 N 次。
     /// </summary>
     [Range(0, int.MaxValue, ErrorMessage = "每角色可用次数必须大于等于0")]
-    public int RoleUsageLimit { get; set; }
+    public int PlayerUsageLimit { get; set; }
 }

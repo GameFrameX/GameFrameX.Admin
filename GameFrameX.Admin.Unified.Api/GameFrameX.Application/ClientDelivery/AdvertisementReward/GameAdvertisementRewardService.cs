@@ -31,13 +31,13 @@ public class GameAdvertisementRewardService
         return Repository.AsQueryable()
                          .WhereIF(!string.IsNullOrWhiteSpace(input.Provider), u => u.Provider == input.Provider)
                          .WhereIF(!string.IsNullOrWhiteSpace(input.TransactionId), u => u.TransactionId == input.TransactionId)
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.RoleId), u => u.RoleId == input.RoleId)
+                         .WhereIF(!string.IsNullOrWhiteSpace(input.PlayerId), u => u.PlayerId == input.PlayerId)
                          .WhereIF(input.UserId.HasValue, u => u.UserId == input.UserId.Value)
                          .WhereIF(!string.IsNullOrWhiteSpace(input.AdvertisementUnit), u => u.AdvertisementUnit.Contains(input.AdvertisementUnit.Trim()))
                          .WhereIF(input.Status.HasValue, u => u.Status == input.Status.Value)
                          .WhereIF(input.AreaId.HasValue, u => u.AreaId == input.AreaId.Value)
                          .WhereIF(!string.IsNullOrWhiteSpace(input.SearchKey),
-                                  u => u.TransactionId.Contains(input.SearchKey.Trim()) || u.RoleId.Contains(input.SearchKey.Trim()))
+                                  u => u.TransactionId.Contains(input.SearchKey.Trim()) || u.PlayerId.Contains(input.SearchKey.Trim()))
                          .WhereIF(input.CreateTimeRange != null && input.CreateTimeRange.Count == 2 && input.CreateTimeRange[0] < input.CreateTimeRange[1],
                                   u => u.CreatedTime >= input.CreateTimeRange[0]
                                        && u.CreatedTime <= input.CreateTimeRange[1])

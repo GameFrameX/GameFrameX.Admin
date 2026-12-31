@@ -11,8 +11,8 @@ public interface IGamePenaltyEnforcementService
     /// <summary>
     /// 判断指定对象在当前区服下是否存在生效中的登录阻断处罚（ActionType ∈ {BanAsync, RestrictLogin}）。
     /// </summary>
-    /// <param name="targetType">处罚对象类型（Account / Role / Device / Ip）。</param>
-    /// <param name="targetId">对象标识（AccountId / RoleId / 设备标识 / IP）。</param>
+    /// <param name="targetType">处罚对象类型（Account / Player / Device / Ip）。</param>
+    /// <param name="targetId">对象标识（AccountId / PlayerId / 设备标识 / IP）。</param>
     /// <param name="areaId">当前区服 Id；null 时仅命中 AreaId 为空的处罚。</param>
     /// <returns>命中返回处罚实体（含原因），未命中返回 null。</returns>
     Task<Entity.Business.Game.GamePenaltyEntity> GetLoginBlockingPenaltyAsync(
