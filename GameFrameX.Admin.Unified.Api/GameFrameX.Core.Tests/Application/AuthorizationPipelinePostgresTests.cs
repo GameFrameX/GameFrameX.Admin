@@ -69,13 +69,11 @@ public sealed class AuthorizationPipelinePostgresTests : AuthorizationPipelineTe
         var role = await database.SeedRoleAsync("tag-page", RoleUsageEnum.ApplicationTemplate, false, StableSeedId.Menu("gameDockerEntity:page"));
         await database.SeedMembershipAsync(Fixture.ApplicationA, user, role);
         foreach (var application in new[] { Fixture.ApplicationA, Fixture.ApplicationB })
-        {
             await database.Db.Insertable(new GameFrameX.Entity.Business.Game.GameDockerTagEntity
             {
                 Id = application, ApplicationId = application, Name = "selection-" + application,
-                Description = "fixture", ServerVersion = "local", IsEnabled = true, IsDeleted = false,
+                Description = "fixture", ServerVersion = "local", IsEnabled = true, IsDeleted = false
             }).ExecuteCommandAsync();
-        }
         using (var client = Fixture.CreateClient())
         {
             const string select = "/api/gameDockerTag/select";
@@ -88,18 +86,22 @@ public sealed class AuthorizationPipelinePostgresTests : AuthorizationPipelineTe
                     Assert.Equal("selection-" + Fixture.ApplicationA, row.GetProperty("value").GetString());
                 }
             }
+
             using (var other = await Fixture.SendAsync(client, select, user, applicationId: Fixture.ApplicationB))
             {
                 Assert.Equal(HttpStatusCode.NotFound, other.StatusCode);
             }
+
             using (var withoutKey = await Fixture.SendAsync(client, select, Member, applicationId: Fixture.ApplicationA))
             {
                 Assert.Equal(HttpStatusCode.Forbidden, withoutKey.StatusCode);
             }
+
             using (var delete = await Fixture.SendAsync(client, "/api/gameDockerTag/delete", user, new { id = Fixture.ApplicationA }, applicationId: Fixture.ApplicationA))
             {
                 Assert.Equal(HttpStatusCode.Forbidden, delete.StatusCode);
             }
+
             Assert.Equal(2, await database.Db.Queryable<GameFrameX.Entity.Business.Game.GameDockerTagEntity>().Where(tag => tag.IsDeleted == false).CountAsync());
         }
     }
@@ -118,16 +120,24 @@ public sealed class AuthorizationPipelinePostgresTests : AuthorizationPipelineTe
             new { tableName = second, configId = "main", dbColumnName = "material", dataType = "integer", isNullable = 1 },
             new { tableName = second, configId = "main", oldColumnName = "material", columnName = "replacement", description = "permission" },
             new { tableName = second, configId = "main", dbColumnName = "replacement" },
-            new { tableName = second, configId = "main" },
+            new { tableName = second, configId = "main" }
         };
-        string State() => database.Db.Ado.GetString(@"
+
+        string State()
+        {
+            return database.Db.Ado.GetString(@"
             select coalesce(string_agg(table_name || '.' || column_name, ',' order by column_name), '')
             from information_schema.columns where table_schema = 'public'
             and table_name in ('system_permission_original', 'system_permission_renamed')
             ");
-        var states = new[] { "", first + ".identifier", second + ".identifier",
+        }
+
+        var states = new[]
+        {
+            "", first + ".identifier", second + ".identifier",
             second + ".identifier," + second + ".material", second + ".identifier," + second + ".replacement",
-            second + ".identifier", "" };
+            second + ".identifier", ""
+        };
         using (var client = Fixture.CreateClient())
         {
             for (var index = 0; index < actions.Length; index++)
@@ -142,25 +152,21 @@ public sealed class AuthorizationPipelinePostgresTests : AuthorizationPipelineTe
                 for (var scenario = 0; scenario <= 5; scenario++)
                 {
                     var user = account + scenario;
-                    if (scenario != 0)
-                    {
-                        await database.SeedSuperAdministratorAsync(user, "administrator-" + user);
-                    }
+                    if (scenario != 0) await database.SeedSuperAdministratorAsync(user, "administrator-" + user);
                     if (scenario == 2 || scenario == 3)
                     {
                         var other = scenario == 2 ? "list" : actions[(index + 1) % actions.Length];
                         var role = await database.SeedRoleAsync("other-" + user, RoleUsageEnum.Platform, false, StableSeedId.Menu("systemDatabase:" + other));
                         await database.GrantPlatformRoleAsync(user, role);
                     }
+
                     if (scenario == 4)
                     {
                         var application = await database.SeedRoleAsync("application-" + user, RoleUsageEnum.ApplicationTemplate, false, StableSeedId.Menu(key));
                         await database.SeedMembershipAsync(Fixture.ApplicationA, user, application);
                     }
-                    if (scenario == 5)
-                    {
-                        await database.GrantPlatformRoleAsync(user, exact);
-                    }
+
+                    if (scenario == 5) await database.GrantPlatformRoleAsync(user, exact);
                     var allowed = scenario == 5;
                     using (var buttons = await Fixture.SendAsync(client, HttpMethod.Get, "/api/globalMenu/ownButtonPermList", user,
                                superAdministrator: scenario != 0, applicationId: Fixture.ApplicationA))
@@ -172,6 +178,7 @@ public sealed class AuthorizationPipelinePostgresTests : AuthorizationPipelineTe
                             Assert.True(keys.Contains(key) == allowed, $"{action} buttons {scenario}");
                         }
                     }
+
                     if (allowed)
                     {
                         var invalid = JsonSerializer.SerializeToNode(bodies[index])!.AsObject();
@@ -183,13 +190,13 @@ public sealed class AuthorizationPipelinePostgresTests : AuthorizationPipelineTe
                             Assert.False(database.Db.DbMaintenance.IsAnyTable("outside_permission_scope", false));
                         }
                     }
+
                     using (var result = await Fixture.SendAsync(client, route, user, bodies[index], scenario != 0, Fixture.ApplicationA))
                     {
                         Assert.True(result.StatusCode == (allowed ? HttpStatusCode.OK : HttpStatusCode.Forbidden),
                             $"{action} scenario {scenario} status {result.StatusCode}");
                         Assert.Equal(states[allowed ? index + 1 : index], State());
                         if (allowed && action == "addTable")
-                        {
                             using (var duplicate = await Fixture.SendAsync(client, route, user, bodies[index], true, Fixture.ApplicationA))
                             {
                                 Assert.Equal(HttpStatusCode.BadRequest, duplicate.StatusCode);
@@ -197,14 +204,13 @@ public sealed class AuthorizationPipelinePostgresTests : AuthorizationPipelineTe
                                 {
                                     Assert.Equal(20000004, failure.RootElement.GetProperty("code").GetInt32());
                                 }
+
                                 Assert.Equal(states[1], State());
                             }
-                        }
+
                         if (allowed && action == "updateColumn")
-                        {
                             Assert.Equal("permission", database.Db.Ado.GetString(
                                 "select col_description('system_permission_renamed'::regclass, attnum) from pg_attribute where attrelid = 'system_permission_renamed'::regclass and attname = 'replacement'"));
-                        }
                     }
                 }
             }
@@ -214,9 +220,9 @@ public sealed class AuthorizationPipelinePostgresTests : AuthorizationPipelineTe
     /// <summary>
     /// 每个夹具实例新建一个专用 PostgreSQL 测试库，销毁时删除。
     /// </summary>
-    public sealed class PostgresFixture : AuthorizationPipelineTestSuite.PipelineFixture
+    public sealed class PostgresFixture : PipelineFixture
     {
-        public PostgresFixture() : base(usePostgres: true)
+        public PostgresFixture() : base(true)
         {
         }
     }

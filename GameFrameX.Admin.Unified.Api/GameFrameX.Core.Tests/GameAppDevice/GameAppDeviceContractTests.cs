@@ -18,7 +18,7 @@ public sealed class GameAppDeviceContractTests
         var input = new AddGameAppDeviceRequest
         {
             Name = "test-device",
-            DeviceUniqueIdentifier = "machine-code-001",
+            DeviceUniqueIdentifier = "machine-code-001"
         };
 
         var entity = input.Adapt<GameAppDeviceEntity>();
@@ -29,8 +29,8 @@ public sealed class GameAppDeviceContractTests
         var isValid = Validate(input, out var results);
         Assert.False(isValid);
         Assert.Contains(results, r =>
-                            r.ErrorMessage == "机器码不能为空" &&
-                            r.MemberNames.Contains(nameof(AddGameAppDeviceRequest.DeviceUniqueIdentifier)));
+            r.ErrorMessage == "机器码不能为空" &&
+            r.MemberNames.Contains(nameof(AddGameAppDeviceRequest.DeviceUniqueIdentifier)));
     }
 
     [Fact]
@@ -39,7 +39,7 @@ public sealed class GameAppDeviceContractTests
         var input = new AddGameAppDeviceRequest
         {
             Name = "test-device",
-            DeviceUniqueIdentifier = "machine-code-001",
+            DeviceUniqueIdentifier = "machine-code-001"
         };
 
         var isValid = Validate(input, out var results);
@@ -53,7 +53,7 @@ public sealed class GameAppDeviceContractTests
     {
         var input = new AddDeviceGroupRequest
         {
-            Name = "group-1",
+            Name = "group-1"
         };
 
         var isValid = Validate(input, out var results);
@@ -70,7 +70,7 @@ public sealed class GameAppDeviceContractTests
             Id = 1,
             Name = "test-device",
             RowVersion = 0,
-            DeviceUniqueIdentifier = "machine-code-001",
+            DeviceUniqueIdentifier = "machine-code-001"
         };
 
         var isValid = Validate(input, out var results);

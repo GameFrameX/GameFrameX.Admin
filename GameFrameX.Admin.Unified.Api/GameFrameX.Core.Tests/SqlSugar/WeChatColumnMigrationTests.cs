@@ -20,12 +20,21 @@ public sealed class WeChatColumnMigrationTests
             using (var database = MainDatabaseInitializer.OpenMaintenanceConnection(configuration))
             {
                 database.Insertable(new ApplicationEntity { Id = 101, Name = "Sample", Code = "sample" }).ExecuteCommand();
-                database.Insertable(new GameAppPackageEntity { Id = 201, ApplicationId = 101, Name = "test", PackageName = "test",
-                    PlatformCode = "ios", PlatformName = "iOS", ChannelCode = "official", ChannelName = "Official" }).ExecuteCommand();
-                database.Insertable(new GameWeChatMiniGameSessionEntity { Id = 301, ApplicationId = 101, PackageId = 201,
-                    UserId = 501, WeChatApplicationId = "session", OpenId = "player", SessionKeyCipherText = "fixture" }).ExecuteCommand();
-                database.Insertable(new GameWeChatMiniGameBindingEntity { Id = 401, ApplicationId = 101, UserId = 501,
-                    WeChatApplicationId = "binding", PayerDigest = "payer", VerificationSource = "fixture" }).ExecuteCommand();
+                database.Insertable(new GameAppPackageEntity
+                {
+                    Id = 201, ApplicationId = 101, Name = "test", PackageName = "test",
+                    PlatformCode = "ios", PlatformName = "iOS", ChannelCode = "official", ChannelName = "Official"
+                }).ExecuteCommand();
+                database.Insertable(new GameWeChatMiniGameSessionEntity
+                {
+                    Id = 301, ApplicationId = 101, PackageId = 201,
+                    UserId = 501, WeChatApplicationId = "session", OpenId = "player", SessionKeyCipherText = "fixture"
+                }).ExecuteCommand();
+                database.Insertable(new GameWeChatMiniGameBindingEntity
+                {
+                    Id = 401, ApplicationId = 101, UserId = 501,
+                    WeChatApplicationId = "binding", PayerDigest = "payer", VerificationSource = "fixture"
+                }).ExecuteCommand();
                 database.Insertable(new SystemWechatPayEntity { Id = 601, ApplicationId = "provider", SubApplicationId = "merchant" }).ExecuteCommand();
                 database.Ado.ExecuteCommand(@"
                     ALTER TABLE game_we_chat_mini_game_session_entity RENAME COLUMN we_chat_application_id TO app_id;

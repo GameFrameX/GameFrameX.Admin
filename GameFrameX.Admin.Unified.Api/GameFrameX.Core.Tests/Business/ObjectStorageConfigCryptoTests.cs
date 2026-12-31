@@ -107,7 +107,7 @@ public sealed class ObjectStorageConfigCryptoTests : IDisposable
         var second = ObjectStorageConfigCrypto.EncryptConfigJson("aliyun", PlainJson);
         Assert.NotEqual(first, second);
 
-        foreach (var cipher in new[] { first, second, })
+        foreach (var cipher in new[] { first, second })
         {
             var node = JsonNode.Parse(ObjectStorageConfigCrypto.DecryptConfigJson("aliyun", cipher))!.AsObject();
             Assert.Equal("AKSecretExample2026", (string?)node["AccessKeySecret"]);

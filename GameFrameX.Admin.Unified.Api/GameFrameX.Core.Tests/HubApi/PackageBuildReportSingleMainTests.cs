@@ -32,7 +32,7 @@ public sealed class PackageBuildReportSingleMainTests
                 Language = reportType == "asset" ? asset.Language : release.Language,
                 ResourceVersion = "new-resource",
                 RootPath = "https://resources.example.test/new",
-                DownloadUrl = "https://release.example.test/new",
+                DownloadUrl = "https://release.example.test/new"
             };
 
             var result = ClientApiResultReader.Read(await controller.Report(request));
@@ -41,13 +41,9 @@ public sealed class PackageBuildReportSingleMainTests
             Assert.Equal(1, database.MainDb.Queryable<GameAppAssetPackageVersionEntity>().Count());
             Assert.Equal(1, database.MainDb.Queryable<GameAppReleaseVersionEntity>().Count());
             if (reportType == "asset")
-            {
                 Assert.Equal("new-resource", database.MainDb.Queryable<GameAppAssetPackageVersionEntity>().First().ResourceVersion);
-            }
             else
-            {
                 Assert.Equal(request.DownloadUrl, database.MainDb.Queryable<GameAppReleaseVersionEntity>().First().DownloadUrl);
-            }
         }
     }
 
@@ -82,7 +78,7 @@ public sealed class PackageBuildReportSingleMainTests
             var result = await CreateController(database).Report(new PackageBuildReportRequest
             {
                 PackageId = 1,
-                ReportType = "unsupported",
+                ReportType = "unsupported"
             });
 
             Assert.Equal((int)ProtocolErrorCode.ReportTypeInvalid, result.Code);
@@ -99,7 +95,7 @@ public sealed class PackageBuildReportSingleMainTests
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
         };
-        controller.HttpContext.Items[GameFrameX.Core.Middleware.ApplicationRuntimeResolver.VerifiedMachineApplicationItem] = database.TestApplication.Id;
+        controller.HttpContext.Items[ApplicationRuntimeResolver.VerifiedMachineApplicationItem] = database.TestApplication.Id;
         return controller;
     }
 }

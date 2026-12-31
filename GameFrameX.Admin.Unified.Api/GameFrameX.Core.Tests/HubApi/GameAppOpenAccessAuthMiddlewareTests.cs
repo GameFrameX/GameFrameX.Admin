@@ -24,7 +24,7 @@ public sealed class GameAppOpenAccessAuthMiddlewareTests
         {
             AccessKey = AccessKey,
             AccessSecret = AccessSecret,
-            IsEnabled = true,
+            IsEnabled = true
         };
     }
 

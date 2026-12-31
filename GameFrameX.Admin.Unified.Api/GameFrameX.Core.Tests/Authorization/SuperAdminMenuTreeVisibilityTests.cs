@@ -44,13 +44,13 @@ public sealed class SuperAdminMenuTreeVisibilityTests : IDisposable
         _database.MainDb.Insertable(new[]
         {
             new GlobalApiEndpointEntity { Id = 501, HttpMethod = "POST", RoutePath = "api/test/business", IsPlatformScoped = false, IsEnabled = true, IsDeleted = false },
-            new GlobalApiEndpointEntity { Id = 502, HttpMethod = "POST", RoutePath = "api/test/platform", IsPlatformScoped = true, IsEnabled = true, IsDeleted = false },
+            new GlobalApiEndpointEntity { Id = 502, HttpMethod = "POST", RoutePath = "api/test/platform", IsPlatformScoped = true, IsEnabled = true, IsDeleted = false }
         }).ExecuteCommand();
         _database.MainDb.Insertable(new[]
         {
             new GlobalMenuEndpointEntity { Id = 601, MenuId = ButtonId, EndpointId = 501 },
             new GlobalMenuEndpointEntity { Id = 602, MenuId = PlatformButtonId, EndpointId = 502 },
-            new GlobalMenuEndpointEntity { Id = 603, MenuId = DeletedMenuId, EndpointId = 502 },
+            new GlobalMenuEndpointEntity { Id = 603, MenuId = DeletedMenuId, EndpointId = 502 }
         }).ExecuteCommand();
         _database.MainDb.Insertable(new[]
         {
@@ -58,15 +58,15 @@ public sealed class SuperAdminMenuTreeVisibilityTests : IDisposable
             new GlobalMenuEntity { Id = ProtectedMenuId, Key = "test:protected", Title = "平台专属", Type = MenuTypeEnum.Menu, IsEnabled = true, IsDeleted = false, SuperAdminOnly = true },
             new GlobalMenuEntity { Id = ButtonId, Key = "test:button", Title = "业务按钮", Type = MenuTypeEnum.Button, Pid = BusinessMenuId, IsEnabled = true, IsDeleted = false },
             new GlobalMenuEntity { Id = DeletedMenuId, Key = "test:deleted", Title = "已删菜单", Type = MenuTypeEnum.Menu, IsEnabled = true, IsDeleted = true },
-            new GlobalMenuEntity { Id = PlatformButtonId, Key = "test:platform", Title = "平台按钮", Type = MenuTypeEnum.Button, Pid = ProtectedMenuId, IsEnabled = true, IsDeleted = false },
+            new GlobalMenuEntity { Id = PlatformButtonId, Key = "test:platform", Title = "平台按钮", Type = MenuTypeEnum.Button, Pid = ProtectedMenuId, IsEnabled = true, IsDeleted = false }
         }).ExecuteCommand();
         _database.MainDb.Insertable(new[]
         {
-            new RoleEntity { Id = 11, Name = "业务管理员", IsEnabled = true, IsDeleted = false },
+            new RoleEntity { Id = 11, Name = "业务管理员", IsEnabled = true, IsDeleted = false }
         }).ExecuteCommand();
         _database.MainDb.Insertable(new[]
         {
-            new RoleMenuEntity { Id = 21, RoleId = 11, MenuId = BusinessMenuId },
+            new RoleMenuEntity { Id = 21, RoleId = 11, MenuId = BusinessMenuId }
         }).ExecuteCommand();
         _database.MainDb.Insertable(new UserRoleEntity { Id = 31, UserId = 1, RoleId = 11 }).ExecuteCommand();
 
@@ -86,11 +86,8 @@ public sealed class SuperAdminMenuTreeVisibilityTests : IDisposable
     // HttpContextAccessor 的 AsyncLocal 是静态共享的：每次调用前重设当前 HttpContext 才能切换身份。
     private void UseIdentity(bool superAdmin)
     {
-        var claims = new List<Claim> { new Claim(ClaimConst.UserId, "1") };
-        if (superAdmin)
-        {
-            claims.Add(new Claim(ClaimConst.AccountType, ((int)AccountTypeEnum.SuperAdmin).ToString()));
-        }
+        var claims = new List<Claim> { new(ClaimConst.UserId, "1") };
+        if (superAdmin) claims.Add(new Claim(ClaimConst.AccountType, ((int)AccountTypeEnum.SuperAdmin).ToString()));
 
         _accessor.HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(claims, "test")) };
     }
@@ -98,7 +95,7 @@ public sealed class SuperAdminMenuTreeVisibilityTests : IDisposable
     [Fact]
     public async Task SuperAdminWithoutApplicationGrant_SeesPlatformOnlyAndExcludesDeletedRows()
     {
-        UseIdentity(superAdmin: true);
+        UseIdentity(true);
         var tree = await _menus.GetLoginMenuTreeAsync();
 
         Assert.DoesNotContain(tree, menu => menu.Id == BusinessMenuId);
@@ -113,7 +110,7 @@ public sealed class SuperAdminMenuTreeVisibilityTests : IDisposable
     [Fact]
     public async Task AdminPlatformRole_CannotExposeApplicationPageFromLegacyGrant()
     {
-        UseIdentity(superAdmin: false);
+        UseIdentity(false);
         var tree = await _menus.GetLoginMenuTreeAsync();
 
         Assert.DoesNotContain(tree, menu => menu.Id == BusinessMenuId);

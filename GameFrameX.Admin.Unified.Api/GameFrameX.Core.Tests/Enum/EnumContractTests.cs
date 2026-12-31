@@ -17,7 +17,7 @@ public class EnumContractTests
 
     private static readonly JsonSerializerOptions StringEnumOptions = new()
     {
-        Converters = { new JsonStringEnumConverter(), },
+        Converters = { new JsonStringEnumConverter() }
     };
 
     [Fact]
@@ -36,19 +36,17 @@ public class EnumContractTests
     public void PublicEnumMembers_HaveStableJsonSerializationForms()
     {
         foreach (var enumType in GetPublicEnumTypes())
+        foreach (var field in GetEnumFields(enumType))
         {
-            foreach (var field in GetEnumFields(enumType))
-            {
-                var value = field.GetValue(null);
-                var numericValue = Convert.ToInt64(value, CultureInfo.InvariantCulture);
+            var value = field.GetValue(null);
+            var numericValue = Convert.ToInt64(value, CultureInfo.InvariantCulture);
 
-                Assert.Equal(
-                    numericValue.ToString(CultureInfo.InvariantCulture),
-                    JsonSerializer.Serialize(value, enumType));
-                Assert.Equal(
-                    JsonSerializer.Serialize(field.Name),
-                    JsonSerializer.Serialize(value, enumType, StringEnumOptions));
-            }
+            Assert.Equal(
+                numericValue.ToString(CultureInfo.InvariantCulture),
+                JsonSerializer.Serialize(value, enumType));
+            Assert.Equal(
+                JsonSerializer.Serialize(field.Name),
+                JsonSerializer.Serialize(value, enumType, StringEnumOptions));
         }
     }
 
@@ -56,8 +54,8 @@ public class EnumContractTests
     {
         var lines = GetPublicEnumTypes()
             .SelectMany(enumType => GetEnumFields(enumType).Select(field =>
-                                                                       $"{enumType.FullName}|{field.Name}|" +
-                                                                       $"{Convert.ToInt64(field.GetValue(null), CultureInfo.InvariantCulture)}"));
+                $"{enumType.FullName}|{field.Name}|" +
+                $"{Convert.ToInt64(field.GetValue(null), CultureInfo.InvariantCulture)}"));
 
         return string.Join('\n', lines);
     }
@@ -65,15 +63,15 @@ public class EnumContractTests
     private static IEnumerable<Type> GetPublicEnumTypes()
     {
         return typeof(AccountTypeEnum).Assembly
-                                      .GetExportedTypes()
-                                      .Where(type => type.IsEnum)
-                                      .OrderBy(type => type.FullName, StringComparer.Ordinal);
+            .GetExportedTypes()
+            .Where(type => type.IsEnum)
+            .OrderBy(type => type.FullName, StringComparer.Ordinal);
     }
 
     private static IEnumerable<FieldInfo> GetEnumFields(Type enumType)
     {
         return enumType
-               .GetFields(BindingFlags.Public | BindingFlags.Static)
-               .OrderBy(field => field.Name, StringComparer.Ordinal);
+            .GetFields(BindingFlags.Public | BindingFlags.Static)
+            .OrderBy(field => field.Name, StringComparer.Ordinal);
     }
 }

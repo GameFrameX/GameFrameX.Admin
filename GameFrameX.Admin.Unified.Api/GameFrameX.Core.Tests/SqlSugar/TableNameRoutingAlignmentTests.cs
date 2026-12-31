@@ -16,9 +16,9 @@ public class TableNameRoutingAlignmentTests
     public void AllSugarTableEntities_QualifiedName_Matches_PhysicalName()
     {
         var entityTypes = typeof(SystemConfigEntity).Assembly.GetTypes()
-                                                    .Where(t => t.IsClass && !t.IsAbstract && t.IsDefined(typeof(SugarTable), false))
-                                                    .OrderBy(t => t.FullName, StringComparer.Ordinal)
-                                                    .ToList();
+            .Where(t => t.IsClass && !t.IsAbstract && t.IsDefined(typeof(SugarTable), false))
+            .OrderBy(t => t.FullName, StringComparer.Ordinal)
+            .ToList();
 
         var getQualifiedMethod = typeof(RepositoryExtension)
             .GetMethod("GetQualifiedTableName", BindingFlags.NonPublic | BindingFlags.Static);
@@ -58,14 +58,11 @@ public class TableNameRoutingAlignmentTests
                 continue;
             }
 
-            if (!string.Equals(physical, qualified, StringComparison.Ordinal))
-            {
-                mismatches.Add($"{entityType.FullName}: physical=\"{physical}\", qualified=\"{qualified}\"");
-            }
+            if (!string.Equals(physical, qualified, StringComparison.Ordinal)) mismatches.Add($"{entityType.FullName}: physical=\"{physical}\", qualified=\"{qualified}\"");
         }
 
         Assert.True(mismatches.Count == 0,
-                    $"表名路由不一致 ({mismatches.Count} 项):\n" + string.Join("\n", mismatches)
-                                                         + (skipped.Count > 0 ? $"\n\n跳过 {skipped.Count} 项:\n" + string.Join("\n", skipped) : ""));
+            $"表名路由不一致 ({mismatches.Count} 项):\n" + string.Join("\n", mismatches)
+                                                 + (skipped.Count > 0 ? $"\n\n跳过 {skipped.Count} 项:\n" + string.Join("\n", skipped) : ""));
     }
 }

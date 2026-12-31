@@ -67,11 +67,10 @@ public abstract class AuthorizationPipelineTestSuite
         {
             Fixture.EnsureAvailable();
 
-            var allowed = await Fixture.SendAsync(client, "/api/role/page", AuthorizationPipelineDatabase.SuperAdministrator, superAdministrator: true);
-            var forbidden = await Fixture.SendAsync(client, "/api/role/page", AuthorizationPipelineDatabase.Outsider);
+            var allowed = await Fixture.SendAsync(client, "/api/role/page", SuperAdministrator, superAdministrator: true);
+            var forbidden = await Fixture.SendAsync(client, "/api/role/page", Outsider);
             using (var anonymous = await client.PostAsync("/api/role/page", new StringContent(string.Empty)))
             {
-
                 Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
                 Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
                 Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
@@ -107,8 +106,8 @@ public abstract class AuthorizationPipelineTestSuite
         {
             var database = Fixture.Database;
 
-            var forbidden = await Fixture.SendAsync(client, CreateApplicationRoute, Outsider, new { Name = "无权创建", Code = "FORBIDDEN", });
-            var created = await Fixture.SendAsync(client, CreateApplicationRoute, PlatformOperator, new { Name = "平台账号自建", Code = "SELF" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), });
+            var forbidden = await Fixture.SendAsync(client, CreateApplicationRoute, Outsider, new { Name = "无权创建", Code = "FORBIDDEN" });
+            var created = await Fixture.SendAsync(client, CreateApplicationRoute, PlatformOperator, new { Name = "平台账号自建", Code = "SELF" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() });
             var document = JsonSerializer.Deserialize<JsonElement>(await created.Content.ReadAsStringAsync());
 
             Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
@@ -156,9 +155,8 @@ public abstract class AuthorizationPipelineTestSuite
             Fixture.EnsureAvailable();
             client.DefaultRequestHeaders.AcceptLanguage.ParseAdd(language);
             foreach (var target in new long?[] { null, 123456789, Fixture.ApplicationB })
-            {
-                using (var response = await Fixture.SendAsync(client, Fixture.PageRoute, AuthorizationPipelineDatabase.SuperAdministrator,
-                    superAdministrator: true, applicationId: target))
+                using (var response = await Fixture.SendAsync(client, Fixture.PageRoute, SuperAdministrator,
+                           superAdministrator: true, applicationId: target))
                 {
                     Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
                     var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -166,7 +164,6 @@ public abstract class AuthorizationPipelineTestSuite
                     Assert.Equal(message, body.GetProperty("message").GetString());
                     Assert.Equal(JsonValueKind.Null, body.GetProperty("data").ValueKind);
                 }
-            }
         }
     }
 
@@ -177,9 +174,9 @@ public abstract class AuthorizationPipelineTestSuite
         {
             Fixture.EnsureAvailable();
 
-            var withoutTarget = await Fixture.SendAsync(client, Fixture.PageRoute, AuthorizationPipelineDatabase.SuperAdministrator, superAdministrator: true);
-            var unknownTarget = await Fixture.SendAsync(client, Fixture.PageRoute, AuthorizationPipelineDatabase.SuperAdministrator, superAdministrator: true, applicationId: 123456789);
-            var notMember = await Fixture.SendAsync(client, Fixture.PageRoute, AuthorizationPipelineDatabase.SuperAdministrator, superAdministrator: true, applicationId: Fixture.ApplicationB);
+            var withoutTarget = await Fixture.SendAsync(client, Fixture.PageRoute, SuperAdministrator, superAdministrator: true);
+            var unknownTarget = await Fixture.SendAsync(client, Fixture.PageRoute, SuperAdministrator, superAdministrator: true, applicationId: 123456789);
+            var notMember = await Fixture.SendAsync(client, Fixture.PageRoute, SuperAdministrator, superAdministrator: true, applicationId: Fixture.ApplicationB);
 
             Assert.Equal(await Fixture.NotFoundResponseAsync(withoutTarget), await withoutTarget.Content.ReadAsStringAsync());
             Assert.Equal(await Fixture.NotFoundResponseAsync(unknownTarget), await unknownTarget.Content.ReadAsStringAsync());
@@ -194,10 +191,10 @@ public abstract class AuthorizationPipelineTestSuite
         {
             Fixture.EnsureAvailable();
 
-            var withAction = await Fixture.SendAsync(client, Fixture.PageRoute, AuthorizationPipelineDatabase.Member, applicationId: Fixture.ApplicationA);
-            var withoutAction = await Fixture.SendAsync(client, Fixture.MailRoute, AuthorizationPipelineDatabase.Member, applicationId: Fixture.ApplicationB);
-            var noGrant = await Fixture.SendAsync(client, Fixture.PageRoute, AuthorizationPipelineDatabase.Outsider, applicationId: Fixture.ApplicationA);
-            var noTarget = await Fixture.SendAsync(client, Fixture.PageRoute, AuthorizationPipelineDatabase.Member);
+            var withAction = await Fixture.SendAsync(client, Fixture.PageRoute, Member, applicationId: Fixture.ApplicationA);
+            var withoutAction = await Fixture.SendAsync(client, Fixture.MailRoute, Member, applicationId: Fixture.ApplicationB);
+            var noGrant = await Fixture.SendAsync(client, Fixture.PageRoute, Outsider, applicationId: Fixture.ApplicationA);
+            var noTarget = await Fixture.SendAsync(client, Fixture.PageRoute, Member);
 
             Assert.Equal(HttpStatusCode.OK, withAction.StatusCode);
             // 已是应用成员但缺动作权：403。
@@ -216,7 +213,6 @@ public abstract class AuthorizationPipelineTestSuite
             Fixture.EnsureAvailable();
             // 登录模式只描述会话来源，PC、APP 与无声明的旧会话均不能扩大授权。
             foreach (var loginMode in new LoginModeEnum?[] { null, LoginModeEnum.PC, LoginModeEnum.APP })
-            {
                 using (var superAdministratorWithoutGrant = await Fixture.SendAsync(client, Fixture.PageRoute, SuperAdministrator, superAdministrator: true, applicationId: Fixture.ApplicationB, loginMode: loginMode))
                 {
                     using (var memberWithAction = await Fixture.SendAsync(client, Fixture.PageRoute, Member, applicationId: Fixture.ApplicationA, loginMode: loginMode))
@@ -227,7 +223,6 @@ public abstract class AuthorizationPipelineTestSuite
                             {
                                 using (var outsiderPersonalList = await Fixture.SendAsync(client, MyListRoute, Outsider, loginMode: loginMode))
                                 {
-
                                     Assert.Equal(HttpStatusCode.NotFound, superAdministratorWithoutGrant.StatusCode);
                                     Assert.Equal(await Fixture.NotFoundResponseAsync(superAdministratorWithoutGrant), await superAdministratorWithoutGrant.Content.ReadAsStringAsync());
                                     Assert.Equal(HttpStatusCode.OK, memberWithAction.StatusCode);
@@ -241,7 +236,6 @@ public abstract class AuthorizationPipelineTestSuite
                         }
                     }
                 }
-            }
         }
     }
 
@@ -301,19 +295,19 @@ public abstract class AuthorizationPipelineTestSuite
         using (var client = Fixture.CreateClient())
         {
             var database = Fixture.Database;
-            var roleIds = new { applicationId = Fixture.ApplicationB, userId = Outsider, roleIds = new[] { Fixture.MailRole }, };
+            var roleIds = new { applicationId = Fixture.ApplicationB, userId = Outsider, roleIds = new[] { Fixture.MailRole } };
 
             // 超级管理员不是 B 的成员：即使带着目标应用请求头也不能管理 B 的成员，响应与目标不存在一致。
-            var zeroGrant = await Fixture.SendAsync(client, "/api/applicationMember/grant", SuperAdministrator, roleIds, superAdministrator: true, applicationId: Fixture.ApplicationB);
-            var page = await Fixture.SendAsync(client, "/api/applicationMember/page", OperatorA, new { applicationId = Fixture.ApplicationB, page = 1, pageSize = 10, });
+            var zeroGrant = await Fixture.SendAsync(client, "/api/applicationMember/grant", SuperAdministrator, roleIds, true, Fixture.ApplicationB);
+            var page = await Fixture.SendAsync(client, "/api/applicationMember/page", OperatorA, new { applicationId = Fixture.ApplicationB, page = 1, pageSize = 10 });
             var document = JsonSerializer.Deserialize<JsonElement>(await page.Content.ReadAsStringAsync());
             var accounts = document.GetProperty("data").GetProperty("items").EnumerateArray()
-                                   .Select(item => item.GetProperty("account").GetString()).OrderBy(item => item).ToArray();
+                .Select(item => item.GetProperty("account").GetString()).OrderBy(item => item).ToArray();
 
             Assert.True(zeroGrant.StatusCode == HttpStatusCode.NotFound, await zeroGrant.Content.ReadAsStringAsync());
             Assert.Equal(HttpStatusCode.OK, page.StatusCode);
             // 应用管理员看得到本应用全部成员；被拒绝的授予没有留下任何成员关系。
-            Assert.Equal(new[] { "member", "operator-a", }, accounts);
+            Assert.Equal(new[] { "member", "operator-a" }, accounts);
             Assert.Empty(await database.MemberRoleIdsAsync(Fixture.ApplicationB, Outsider));
         }
     }
@@ -329,14 +323,12 @@ public abstract class AuthorizationPipelineTestSuite
         {
             var route = "/api/applicationMember/" + action;
             foreach (var applicationId in new[] { Fixture.ApplicationA, long.MaxValue, 0L })
-            {
                 using (var response = await Fixture.SendAsync(client, route, Outsider,
-                    new { applicationId, userId = Outsider, roleIds = new[] { Fixture.ReaderRole }, page = 1, pageSize = 10 },
-                    applicationId: Fixture.ApplicationB))
+                           new { applicationId, userId = Outsider, roleIds = new[] { Fixture.ReaderRole }, page = 1, pageSize = 10 },
+                           applicationId: Fixture.ApplicationB))
                 {
                     Assert.Equal(await Fixture.NotFoundResponseAsync(response), await response.Content.ReadAsStringAsync());
                 }
-            }
 
             await Fixture.Database.SeedMembershipAsync(Fixture.ApplicationA, SuperAdministrator, Fixture.ReaderRole);
             try
@@ -346,8 +338,8 @@ public abstract class AuthorizationPipelineTestSuite
                     var userId = entry.UserId;
                     var superAdministrator = entry.SuperAdministrator;
                     using (var response = await Fixture.SendAsync(client, route, userId,
-                        new { applicationId = Fixture.ApplicationA, userId = Outsider, roleIds = new[] { Fixture.ReaderRole }, page = 1, pageSize = 10 },
-                        superAdministrator: superAdministrator))
+                               new { applicationId = Fixture.ApplicationA, userId = Outsider, roleIds = new[] { Fixture.ReaderRole }, page = 1, pageSize = 10 },
+                               superAdministrator))
                     {
                         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
                         var envelope = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -375,9 +367,10 @@ public abstract class AuthorizationPipelineTestSuite
             var role = Fixture.ReaderRole;
             await db.SeedMembershipAsync(a, Outsider, role);
             await db.SeedMembershipAsync(b, Outsider, role);
+
             async Task AssertRoles(bool granted)
             {
-                var rows = await db.Db.Queryable<GameFrameX.Entity.Business.ApplicationMemberEntity>()
+                var rows = await db.Db.Queryable<ApplicationMemberEntity>()
                     .Where(row => row.UserId == Outsider).OrderBy(row => row.RoleId).ToListAsync();
                 Assert.Equal(granted ? new[] { role } : Array.Empty<long>(), rows.Where(row => row.ApplicationId == a).Select(row => row.RoleId));
                 Assert.Equal(new[] { role }, rows.Where(row => row.ApplicationId == b).Select(row => row.RoleId));
@@ -386,7 +379,7 @@ public abstract class AuthorizationPipelineTestSuite
             async Task Change(string action, long[]? roles, bool omit, bool success)
             {
                 var payload = new Dictionary<string, object?> { ["applicationId"] = a, ["userId"] = Outsider };
-                if (!omit) { payload["roleIds"] = roles; }
+                if (!omit) payload["roleIds"] = roles;
                 using (var response = await Fixture.SendAsync(client, "/api/applicationMember/" + action, OperatorA, payload))
                 {
                     Assert.True((int)response.StatusCode < 500);
@@ -407,6 +400,7 @@ public abstract class AuthorizationPipelineTestSuite
                         await AssertRoles(true);
                     }
                 }
+
                 await Change("grant", Array.Empty<long>(), false, false);
                 await AssertRoles(true);
                 foreach (var roles in new[] { new[] { role, role }, Array.Empty<long>() })
@@ -432,12 +426,12 @@ public abstract class AuthorizationPipelineTestSuite
         {
             var database = Fixture.Database;
             var roleId = await database.SeedRoleAsync("DISCOVER-" + Guid.NewGuid().ToString("N"), RoleUsageEnum.ApplicationTemplate, false, ReaderButton);
-            await database.Db.Updateable<GameFrameX.Entity.Business.RoleEntity>()
+            await database.Db.Updateable<RoleEntity>()
                 .SetColumns(role => role.CreatedId == PlatformOperator).Where(role => role.Id == roleId).ExecuteCommandAsync();
             try
             {
                 using (var candidates = await Fixture.SendAsync(client, "/api/applicationMember/grantableRoles", OperatorA,
-                    new { applicationId = Fixture.ApplicationA }, applicationId: Fixture.ApplicationB))
+                           new { applicationId = Fixture.ApplicationA }, applicationId: Fixture.ApplicationB))
                 {
                     Assert.Equal(HttpStatusCode.OK, candidates.StatusCode);
                     var items = (await candidates.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
@@ -445,9 +439,8 @@ public abstract class AuthorizationPipelineTestSuite
                     Assert.Equal(new[] { "id", "name" }, discovered.EnumerateObject().Select(property => property.Name).OrderBy(name => name).ToArray());
                     var discoveredRoleId = discovered.GetProperty("id").GetInt64();
                     foreach (var applicationId in new[] { Fixture.ApplicationA, Fixture.ApplicationB })
-                    {
                         using (var grant = await Fixture.SendAsync(client, "/api/applicationMember/grant", OperatorA,
-                            new { applicationId, userId = Outsider, roleIds = new[] { discoveredRoleId } }))
+                                   new { applicationId, userId = Outsider, roleIds = new[] { discoveredRoleId } }))
                         {
                             Assert.Equal(HttpStatusCode.OK, grant.StatusCode);
                             using (var allowed = await Fixture.SendAsync(client, Fixture.PageRoute, Outsider, applicationId: applicationId))
@@ -455,17 +448,16 @@ public abstract class AuthorizationPipelineTestSuite
                                 Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
                             }
                         }
-                    }
 
                     using (var page = await Fixture.SendAsync(client, "/api/applicationMember/page", OperatorA,
-                        new { applicationId = Fixture.ApplicationA, page = 1, pageSize = 100 }))
+                               new { applicationId = Fixture.ApplicationA, page = 1, pageSize = 100 }))
                     {
                         Assert.Equal(HttpStatusCode.OK, page.StatusCode);
                         var member = Assert.Single((await page.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").GetProperty("items")
                             .EnumerateArray().Where(item => item.GetProperty("userId").GetInt64() == Outsider));
                         Assert.Contains(member.GetProperty("roles").EnumerateArray(), role => role.GetProperty("id").GetInt64() == discoveredRoleId);
                         using (var revoke = await Fixture.SendAsync(client, "/api/applicationMember/revoke", OperatorA,
-                            new { applicationId = Fixture.ApplicationA, userId = Outsider, roleIds = new[] { discoveredRoleId } }))
+                                   new { applicationId = Fixture.ApplicationA, userId = Outsider, roleIds = new[] { discoveredRoleId } }))
                         {
                             Assert.Equal(HttpStatusCode.OK, revoke.StatusCode);
                             using (var revoked = await Fixture.SendAsync(client, Fixture.PageRoute, Outsider, applicationId: Fixture.ApplicationA))
@@ -484,8 +476,8 @@ public abstract class AuthorizationPipelineTestSuite
             {
                 await database.RevokeMembershipAsync(Fixture.ApplicationA, Outsider);
                 await database.RevokeMembershipAsync(Fixture.ApplicationB, Outsider);
-                await database.Db.Deleteable<GameFrameX.Entity.Business.RoleMenuEntity>().Where(row => row.RoleId == roleId).ExecuteCommandAsync();
-                await database.Db.Deleteable<GameFrameX.Entity.Business.RoleEntity>().Where(role => role.Id == roleId).ExecuteCommandAsync();
+                await database.Db.Deleteable<RoleMenuEntity>().Where(row => row.RoleId == roleId).ExecuteCommandAsync();
+                await database.Db.Deleteable<RoleEntity>().Where(role => role.Id == roleId).ExecuteCommandAsync();
             }
         }
     }
@@ -503,8 +495,8 @@ public abstract class AuthorizationPipelineTestSuite
             var roleIds = new[] { template, disabled, deleted, platform };
             try
             {
-                await database.Db.Updateable<GameFrameX.Entity.Business.RoleEntity>().SetColumns(role => role.IsEnabled == false).Where(role => role.Id == disabled).ExecuteCommandAsync();
-                await database.Db.Updateable<GameFrameX.Entity.Business.RoleEntity>().SetColumns(role => role.IsDeleted == true).Where(role => role.Id == deleted).ExecuteCommandAsync();
+                await database.Db.Updateable<RoleEntity>().SetColumns(role => role.IsEnabled == false).Where(role => role.Id == disabled).ExecuteCommandAsync();
+                await database.Db.Updateable<RoleEntity>().SetColumns(role => role.IsDeleted == true).Where(role => role.Id == deleted).ExecuteCommandAsync();
                 using (var candidates = await Fixture.SendAsync(client, "/api/applicationMember/grantableRoles", OperatorA, new { applicationId = Fixture.ApplicationA }))
                 {
                     Assert.Equal(HttpStatusCode.OK, candidates.StatusCode);
@@ -513,23 +505,21 @@ public abstract class AuthorizationPipelineTestSuite
                     Assert.DoesNotContain(disabled, ids);
                     Assert.DoesNotContain(deleted, ids);
                     Assert.DoesNotContain(platform, ids);
-                    await database.Db.Updateable<GameFrameX.Entity.Business.RoleEntity>().SetColumns(role => role.IsEnabled == false).Where(role => role.Id == template).ExecuteCommandAsync();
+                    await database.Db.Updateable<RoleEntity>().SetColumns(role => role.IsEnabled == false).Where(role => role.Id == template).ExecuteCommandAsync();
                     foreach (var roleId in roleIds)
-                    {
                         using (var rejected = await Fixture.SendAsync(client, "/api/applicationMember/grant", OperatorA,
-                            new { applicationId = Fixture.ApplicationA, userId = Outsider, roleIds = new[] { roleId } }))
+                                   new { applicationId = Fixture.ApplicationA, userId = Outsider, roleIds = new[] { roleId } }))
                         {
                             Assert.Equal(HttpStatusCode.Forbidden, rejected.StatusCode);
                             Assert.Equal((int)AuthErrorCode.Unauthorized, (await rejected.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetInt32());
                         }
-                    }
 
                     using (var absentAccount = await Fixture.SendAsync(client, "/api/applicationMember/grant", OperatorA,
-                        new { applicationId = Fixture.ApplicationA, userId = long.MaxValue, roleIds = new[] { Fixture.ReaderRole } }))
+                               new { applicationId = Fixture.ApplicationA, userId = long.MaxValue, roleIds = new[] { Fixture.ReaderRole } }))
                     {
                         Assert.Equal(await Fixture.NotFoundResponseAsync(absentAccount), await absentAccount.Content.ReadAsStringAsync());
                         using (var lastAdministrator = await Fixture.SendAsync(client, "/api/applicationMember/revoke", OperatorA,
-                            new { applicationId = Fixture.ApplicationA, userId = OperatorA, roleIds = Array.Empty<long>() }))
+                                   new { applicationId = Fixture.ApplicationA, userId = OperatorA, roleIds = Array.Empty<long>() }))
                         {
                             Assert.Equal(HttpStatusCode.Forbidden, lastAdministrator.StatusCode);
                             Assert.Equal((int)AuthErrorCode.Unauthorized, (await lastAdministrator.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetInt32());
@@ -540,8 +530,8 @@ public abstract class AuthorizationPipelineTestSuite
             }
             finally
             {
-                await database.Db.Deleteable<GameFrameX.Entity.Business.RoleMenuEntity>().Where(row => roleIds.Contains(row.RoleId)).ExecuteCommandAsync();
-                await database.Db.Deleteable<GameFrameX.Entity.Business.RoleEntity>().Where(role => roleIds.Contains(role.Id)).ExecuteCommandAsync();
+                await database.Db.Deleteable<RoleMenuEntity>().Where(row => roleIds.Contains(row.RoleId)).ExecuteCommandAsync();
+                await database.Db.Deleteable<RoleEntity>().Where(role => roleIds.Contains(role.Id)).ExecuteCommandAsync();
             }
         }
     }
@@ -558,7 +548,7 @@ public abstract class AuthorizationPipelineTestSuite
             var applicationBefore = await Fixture.SendAsync(client, Fixture.PageRoute, DeletedAccount, applicationId: Fixture.ApplicationA);
             var platformBefore = await Fixture.SendAsync(client, Fixture.PlatformRoute, DeletedAccount);
             var hubBefore = await Fixture.SendAsync(client, HubNegotiateRoute, DeletedAccount);
-            var deleted = await Fixture.SendAsync(client, UserDeleteRoute, SuperAdministrator, new { id = DeletedAccount, }, superAdministrator: true);
+            var deleted = await Fixture.SendAsync(client, UserDeleteRoute, SuperAdministrator, new { id = DeletedAccount }, true);
 
             // 同一身份的下一批请求：不重新登录、令牌声明不变。
             var listAfter = await Fixture.SendAsync(client, MyListRoute, DeletedAccount);
@@ -596,7 +586,7 @@ public abstract class AuthorizationPipelineTestSuite
 
             var listBefore = await Fixture.SendAsync(client, MyListRoute, DisabledAccount);
             var hubBefore = await Fixture.SendAsync(client, HubNegotiateRoute, DisabledAccount);
-            var disabled = await Fixture.SendAsync(client, UserSetStatusRoute, SuperAdministrator, new { id = DisabledAccount, isEnabled = false, }, superAdministrator: true);
+            var disabled = await Fixture.SendAsync(client, UserSetStatusRoute, SuperAdministrator, new { id = DisabledAccount, isEnabled = false }, true);
 
             var listAfter = await Fixture.SendAsync(client, MyListRoute, DisabledAccount);
             var applicationAfter = await Fixture.SendAsync(client, Fixture.PageRoute, DisabledAccount, applicationId: Fixture.ApplicationA);
@@ -644,15 +634,15 @@ public abstract class AuthorizationPipelineTestSuite
         {
             var database = Fixture.Database;
             // 真实平台 JWT 签发服务（与登录同一签发入口）签发的访问令牌与刷新令牌。
-            var accessToken = await Fixture.IssueAccessTokenAsync(TokenAccount, superAdministrator: false);
-            var expiredAccessToken = await Fixture.IssueAccessTokenAsync(TokenAccount, superAdministrator: false, expired: true);
+            var accessToken = await Fixture.IssueAccessTokenAsync(TokenAccount, false);
+            var expiredAccessToken = await Fixture.IssueAccessTokenAsync(TokenAccount, false, true);
             var refreshToken = await Fixture.IssueRefreshTokenAsync(expiredAccessToken);
 
             var applicationBefore = await Fixture.SendWithTokenAsync(client, Fixture.PageRoute, accessToken, applicationId: Fixture.ApplicationA);
             var hubBefore = await Fixture.SendWithTokenAsync(client, HubNegotiateRoute, accessToken);
             // 访问令牌已过期 + 刷新令牌：宿主在授权处理器内以刷新令牌换发新访问令牌后继续判定。
             var refreshedBefore = await Fixture.SendWithTokenAsync(client, Fixture.PageRoute, expiredAccessToken, refreshToken, Fixture.ApplicationA);
-            var deleted = await Fixture.SendAsync(client, UserDeleteRoute, SuperAdministrator, new { id = TokenAccount, }, superAdministrator: true);
+            var deleted = await Fixture.SendAsync(client, UserDeleteRoute, SuperAdministrator, new { id = TokenAccount }, true);
 
             var listAfter = await Fixture.SendWithTokenAsync(client, MyListRoute, accessToken);
             var applicationAfter = await Fixture.SendWithTokenAsync(client, Fixture.PageRoute, accessToken, applicationId: Fixture.ApplicationA);
@@ -687,8 +677,8 @@ public abstract class AuthorizationPipelineTestSuite
             var database = Fixture.Database;
             await database.SeedBusinessUserAsync(LegacyNullEnabledAccount, "legacy-null-enabled");
             await database.SeedSuperAdministratorAsync(LegacyNullEnabledSuperAdministrator, "legacy-null-root");
-            await database.ResetEnabledToNullAsync(superAdministrator: false, LegacyNullEnabledAccount);
-            await database.ResetEnabledToNullAsync(superAdministrator: true, LegacyNullEnabledSuperAdministrator);
+            await database.ResetEnabledToNullAsync(false, LegacyNullEnabledAccount);
+            await database.ResetEnabledToNullAsync(true, LegacyNullEnabledSuperAdministrator);
 
             var accountList = await Fixture.SendAsync(client, MyListRoute, LegacyNullEnabledAccount);
             var accountPlatform = await Fixture.SendAsync(client, Fixture.PlatformRoute, LegacyNullEnabledAccount, loginMode: LoginModeEnum.APP);
@@ -705,8 +695,8 @@ public abstract class AuthorizationPipelineTestSuite
             Assert.Equal(HttpStatusCode.OK, rootPlatform.StatusCode);
             Assert.Equal(HttpStatusCode.OK, rootHub.StatusCode);
 
-            await database.DisableAccountAsync(superAdministrator: false, LegacyNullEnabledAccount);
-            await database.DisableAccountAsync(superAdministrator: true, LegacyNullEnabledSuperAdministrator);
+            await database.DisableAccountAsync(false, LegacyNullEnabledAccount);
+            await database.DisableAccountAsync(true, LegacyNullEnabledSuperAdministrator);
 
             var disabledAccount = await Fixture.SendAsync(client, MyListRoute, LegacyNullEnabledAccount);
             var disabledRoot = await Fixture.SendAsync(client, Fixture.PlatformRoute, LegacyNullEnabledSuperAdministrator, superAdministrator: true);
@@ -722,11 +712,10 @@ public abstract class AuthorizationPipelineTestSuite
     {
         using (var client = Fixture.CreateClient())
         {
-            var token = await Fixture.IssueAccessTokenAsync(SuperAdministrator, superAdministrator: true);
+            var token = await Fixture.IssueAccessTokenAsync(SuperAdministrator, true);
             // 必须通过 Kestrel 写出响应：DefaultHttpContext 的内存响应不会在 WriteAsync 后变成 HasStarted。
             using (var response = await Fixture.SendWithTokenAsync(client, Fixture.PageRoute, token, applicationId: Fixture.ApplicationB))
             {
-
                 Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
                 Assert.Equal(await Fixture.NotFoundResponseAsync(response), await response.Content.ReadAsStringAsync());
             }
@@ -746,10 +735,7 @@ public abstract class AuthorizationPipelineTestSuite
         protected PipelineFixture(bool usePostgres = false, string databasePrefix = "gfx_test")
         {
             PostgresTestDatabase? postgres = null;
-            if (usePostgres && !PostgresTestDatabase.TryCreate(out postgres, out _unavailableReason, databasePrefix))
-            {
-                return;
-            }
+            if (usePostgres && !PostgresTestDatabase.TryCreate(out postgres, out _unavailableReason, databasePrefix)) return;
 
             _postgres = postgres;
         }
@@ -806,25 +792,22 @@ public abstract class AuthorizationPipelineTestSuite
 
         public async Task InitializeAsync()
         {
-            if (_unavailableReason.Length > 0)
-            {
-                return;
-            }
+            if (_unavailableReason.Length > 0) return;
 
             var database = new AuthorizationPipelineDatabase(_postgres);
             _database = database;
-            await database.SeedBusinessUserAsync(AuthorizationPipelineDatabase.OperatorA, "operator-a");
-            await database.SeedBusinessUserAsync(AuthorizationPipelineDatabase.Member, "member");
-            await database.SeedBusinessUserAsync(AuthorizationPipelineDatabase.Outsider, "outsider");
-            await database.SeedBusinessUserAsync(AuthorizationPipelineDatabase.PlatformOperator, "platform-operator");
-            await database.SeedBusinessUserAsync(AuthorizationPipelineDatabase.DeletedAccount, "deleted-account");
-            await database.SeedBusinessUserAsync(AuthorizationPipelineDatabase.DisabledAccount, "disabled-account");
-            await database.SeedBusinessUserAsync(AuthorizationPipelineDatabase.TokenAccount, "token-account");
-            await database.SeedSuperAdministratorAsync(AuthorizationPipelineDatabase.SuperAdministrator, "root");
-            await database.SeedSuperAdministratorAsync(AuthorizationPipelineDatabase.DeletedSuperAdministrator, "removed-root");
-            await database.SeedButtonAsync(AuthorizationPipelineDatabase.MailButton, "gameMail:page");
-            await database.SeedButtonAsync(AuthorizationPipelineDatabase.ReaderButton, "authorizationProbe:reader");
-            await database.SeedButtonAsync(AuthorizationPipelineDatabase.PlatformButton, "authorizationProbe:platform");
+            await database.SeedBusinessUserAsync(OperatorA, "operator-a");
+            await database.SeedBusinessUserAsync(Member, "member");
+            await database.SeedBusinessUserAsync(Outsider, "outsider");
+            await database.SeedBusinessUserAsync(PlatformOperator, "platform-operator");
+            await database.SeedBusinessUserAsync(DeletedAccount, "deleted-account");
+            await database.SeedBusinessUserAsync(DisabledAccount, "disabled-account");
+            await database.SeedBusinessUserAsync(TokenAccount, "token-account");
+            await database.SeedSuperAdministratorAsync(SuperAdministrator, "root");
+            await database.SeedSuperAdministratorAsync(DeletedSuperAdministrator, "removed-root");
+            await database.SeedButtonAsync(MailButton, "gameMail:page");
+            await database.SeedButtonAsync(ReaderButton, "authorizationProbe:reader");
+            await database.SeedButtonAsync(PlatformButton, "authorizationProbe:platform");
             // 创建应用用生产种子及正式端点绑定，避免伪造第二个同名按钮。
 
             var builder = WebApplication.CreateBuilder();
@@ -839,7 +822,7 @@ public abstract class AuthorizationPipelineTestSuite
             // 与宿主一致：项目服务按类型目录自动注册（含授权判定、角色菜单、缓存与事务运行器）。
             builder.Services.AddProjectDependencyInjection();
             var mvc = builder.Services.AddControllersWithViews().AddAdminServiceControllers()
-                .AddJsonOptions(options => options.JsonSerializerOptions.TypeInfoResolver = GameFrameX.Core.Serialization.JsonSerializerOptionsProvider.Envelope.TypeInfoResolver);
+                .AddJsonOptions(options => options.JsonSerializerOptions.TypeInfoResolver = Serialization.JsonSerializerOptionsProvider.Envelope.TypeInfoResolver);
             mvc.PartManager.ApplicationParts.Add(new AssemblyPart(typeof(RoleService).Assembly));
             mvc.PartManager.ApplicationParts.Add(new AssemblyPart(typeof(SystemJobService).Assembly));
             mvc.PartManager.ApplicationParts.Add(new AssemblyPart(typeof(UserService).Assembly));
@@ -855,15 +838,15 @@ public abstract class AuthorizationPipelineTestSuite
             builder.Services.PostConfigure<AuthorizationOptions>(options =>
             {
                 options.DefaultPolicy = new AuthorizationPolicyBuilder(options.DefaultPolicy)
-                                        .AddAuthenticationSchemes(TestAuthenticationHandler.SchemeName, JwtBearerDefaults.AuthenticationScheme)
-                                        .Build();
+                    .AddAuthenticationSchemes(TestAuthenticationHandler.SchemeName, JwtBearerDefaults.AuthenticationScheme)
+                    .Build();
             });
             builder.Services.AddAuthentication(options => { options.DefaultChallengeScheme = TestAuthenticationHandler.SchemeName; })
-                           .AddScheme<AuthenticationSchemeOptions, TestAuthenticationHandler>(TestAuthenticationHandler.SchemeName, _ => { });
+                .AddScheme<AuthenticationSchemeOptions, TestAuthenticationHandler>(TestAuthenticationHandler.SchemeName, _ => { });
             ConfigureServices(builder.Services);
             App = builder.Build();
             App.UseWhen(ctx => ctx.Request.Headers.ContainsKey("Accept-Language"), branch =>
-                GameFrameX.Core.Bootstrap.HostBootstrapRequestLocalizationExtensions.UseHostRequestLocalization(branch));
+                HostBootstrapRequestLocalizationExtensions.UseHostRequestLocalization(branch));
             App.UseRouting();
             App.UseAuthentication();
             App.UseAuthorization();
@@ -880,30 +863,32 @@ public abstract class AuthorizationPipelineTestSuite
 
             ApplicationA = await database.SeedApplicationAsync("ROMA");
             ApplicationB = await database.SeedApplicationAsync("OTHER");
-            MailRole = await database.SeedRoleAsync("MAIL", RoleUsageEnum.ApplicationTemplate, isApplicationAdministrator: false, AuthorizationPipelineDatabase.MailButton);
-            ReaderRole = await database.SeedRoleAsync("READER", RoleUsageEnum.ApplicationTemplate, isApplicationAdministrator: false, AuthorizationPipelineDatabase.ReaderButton);
-            var platformRole = await database.SeedRoleAsync("PLATFORM-PROBE", RoleUsageEnum.Platform, isApplicationAdministrator: false, AuthorizationPipelineDatabase.PlatformButton, AuthorizationPipelineDatabase.CreateApplicationButton);
-            await database.GrantPlatformRoleAsync(AuthorizationPipelineDatabase.PlatformOperator, platformRole);
+            MailRole = await database.SeedRoleAsync("MAIL", RoleUsageEnum.ApplicationTemplate, false, MailButton);
+            ReaderRole = await database.SeedRoleAsync("READER", RoleUsageEnum.ApplicationTemplate, false, ReaderButton);
+            var platformRole = await database.SeedRoleAsync("PLATFORM-PROBE", RoleUsageEnum.Platform, false, PlatformButton, CreateApplicationButton);
+            await database.GrantPlatformRoleAsync(PlatformOperator, platformRole);
             var administratorRole = await AdministratorTemplateIdAsync();
-            await database.SeedMembershipAsync(ApplicationA, AuthorizationPipelineDatabase.OperatorA, administratorRole);
-            await database.SeedMembershipAsync(ApplicationB, AuthorizationPipelineDatabase.OperatorA, administratorRole);
-            await database.SeedMembershipAsync(ApplicationA, AuthorizationPipelineDatabase.Member, MailRole);
-            await database.SeedMembershipAsync(ApplicationB, AuthorizationPipelineDatabase.Member, ReaderRole);
-            await database.SeedMembershipAsync(ApplicationA, AuthorizationPipelineDatabase.DeletedAccount, MailRole);
-            await database.SeedMembershipAsync(ApplicationA, AuthorizationPipelineDatabase.DisabledAccount, MailRole);
-            await database.SeedMembershipAsync(ApplicationA, AuthorizationPipelineDatabase.TokenAccount, MailRole);
-            await database.BindEndpointAsync("POST", PageRoute, AuthorizationPipelineDatabase.MailButton, AuthorizationPipelineDatabase.ReaderButton);
-            await database.BindEndpointAsync("POST", MailRoute, AuthorizationPipelineDatabase.MailButton);
-            await database.BindEndpointAsync("POST", PlatformRoute, AuthorizationPipelineDatabase.PlatformButton);
+            await database.SeedMembershipAsync(ApplicationA, OperatorA, administratorRole);
+            await database.SeedMembershipAsync(ApplicationB, OperatorA, administratorRole);
+            await database.SeedMembershipAsync(ApplicationA, Member, MailRole);
+            await database.SeedMembershipAsync(ApplicationB, Member, ReaderRole);
+            await database.SeedMembershipAsync(ApplicationA, DeletedAccount, MailRole);
+            await database.SeedMembershipAsync(ApplicationA, DisabledAccount, MailRole);
+            await database.SeedMembershipAsync(ApplicationA, TokenAccount, MailRole);
+            await database.BindEndpointAsync("POST", PageRoute, MailButton, ReaderButton);
+            await database.BindEndpointAsync("POST", MailRoute, MailButton);
+            await database.BindEndpointAsync("POST", PlatformRoute, PlatformButton);
             await ReloadEndpointCatalogAsync();
         }
 
-        protected virtual void ConfigureServices(IServiceCollection services) { }
+        protected virtual void ConfigureServices(IServiceCollection services)
+        {
+        }
 
         public HttpClient CreateClient()
         {
             EnsureAvailable();
-            return new HttpClient { BaseAddress = new Uri(App.Urls.Single()), };
+            return new HttpClient { BaseAddress = new Uri(App.Urls.Single()) };
         }
 
         /// <summary>
@@ -918,15 +903,9 @@ public abstract class AuthorizationPipelineTestSuite
         {
             var request = new HttpRequestMessage(method, route);
             request.Headers.Add(TestAuthenticationHandler.UserHeader, userId.ToString());
-            if (superAdministrator)
-            {
-                request.Headers.Add(TestAuthenticationHandler.SuperAdministratorHeader, "1");
-            }
+            if (superAdministrator) request.Headers.Add(TestAuthenticationHandler.SuperAdministratorHeader, "1");
 
-            if (loginMode != null)
-            {
-                request.Headers.Add(TestAuthenticationHandler.LoginModeHeader, ((int)loginMode.Value).ToString());
-            }
+            if (loginMode != null) request.Headers.Add(TestAuthenticationHandler.LoginModeHeader, ((int)loginMode.Value).ToString());
 
             AddApplicationHeader(request, applicationId);
             request.Content = JsonContent.Create(body ?? new { });
@@ -940,10 +919,7 @@ public abstract class AuthorizationPipelineTestSuite
         {
             var request = new HttpRequestMessage(HttpMethod.Post, route);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-            if (refreshToken != null)
-            {
-                request.Headers.Add("X-Authorization", "Bearer " + refreshToken);
-            }
+            if (refreshToken != null) request.Headers.Add("X-Authorization", "Bearer " + refreshToken);
 
             AddApplicationHeader(request, applicationId);
             request.Content = JsonContent.Create(new { });
@@ -961,7 +937,7 @@ public abstract class AuthorizationPipelineTestSuite
                 return await tokens.CreateAccessTokenAsync(new Dictionary<string, object>
                 {
                     { ClaimConst.UserId, userId },
-                    { ClaimConst.AccountType, superAdministrator ? (int)AccountTypeEnum.SuperAdmin : (int)AccountTypeEnum.SystemAdmin },
+                    { ClaimConst.AccountType, superAdministrator ? (int)AccountTypeEnum.SuperAdmin : (int)AccountTypeEnum.SystemAdmin }
                 }, expired ? -5 : 10);
             }
         }
@@ -994,7 +970,7 @@ public abstract class AuthorizationPipelineTestSuite
             Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
             var business = BusinessError.Oh(CommonErrorCode.NotFound);
             var payload = HttpJsonResultData<object>.Error(business.Code, business.Message);
-            var options = App.Services.GetRequiredService<IOptions<Microsoft.AspNetCore.Mvc.JsonOptions>>().Value.JsonSerializerOptions;
+            var options = App.Services.GetRequiredService<IOptions<JsonOptions>>().Value.JsonSerializerOptions;
             var expected = JsonSerializer.SerializeToNode(payload, options)!;
             var actual = await response.Content.ReadFromJsonAsync<JsonElement>();
             // 时间戳取该次响应，避免跨秒；其余字段及 JSON 编码仍逐字校验。
@@ -1023,10 +999,10 @@ public abstract class AuthorizationPipelineTestSuite
         public async Task<long> AdministratorTemplateIdAsync()
         {
             EnsureAvailable();
-            return await _database!.Db.Queryable<GameFrameX.Entity.Business.RoleEntity>()
-                                   .Where(role => role.Code == CommonConst.ApplicationAdministratorRole)
-                                   .Select(role => role.Id)
-                                   .FirstAsync();
+            return await _database!.Db.Queryable<RoleEntity>()
+                .Where(role => role.Code == CommonConst.ApplicationAdministratorRole)
+                .Select(role => role.Id)
+                .FirstAsync();
         }
 
         public async Task ReloadEndpointCatalogAsync()
@@ -1045,13 +1021,9 @@ public abstract class AuthorizationPipelineTestSuite
 
             // 宿主初始化失败时仍释放已创建的 PostgreSQL 库。
             if (_database != null)
-            {
                 _database.Dispose();
-            }
             else
-            {
                 _postgres?.Dispose();
-            }
         }
 
         private async Task RunHostedServiceAsync<TService>() where TService : IHostedService
@@ -1061,19 +1033,16 @@ public abstract class AuthorizationPipelineTestSuite
 
         private static void AddApplicationHeader(HttpRequestMessage request, long? applicationId)
         {
-            if (applicationId is > 0)
-            {
-                request.Headers.Add(ApplicationAuthorizationService.ApplicationIdHeaderName, applicationId.Value.ToString());
-            }
+            if (applicationId is > 0) request.Headers.Add(ApplicationAuthorizationService.ApplicationIdHeaderName, applicationId.Value.ToString());
         }
 
         private string ResolveProbeRoute(string actionName)
         {
             var sources = App.Services.GetRequiredService<EndpointDataSource>();
             var endpoint = sources.Endpoints.OfType<RouteEndpoint>()
-                                 .Single(item => item.Metadata.GetMetadata<ControllerActionDescriptor>() is { } descriptor
-                                                && descriptor.ControllerTypeInfo.AsType() == typeof(AuthorizationProbeService)
-                                                && descriptor.ActionName == actionName);
+                .Single(item => item.Metadata.GetMetadata<ControllerActionDescriptor>() is { } descriptor
+                                && descriptor.ControllerTypeInfo.AsType() == typeof(AuthorizationProbeService)
+                                && descriptor.ActionName == actionName);
             return ApiEndpointIdentity.NormalizeRoutePath(endpoint.RoutePattern.RawText);
         }
     }

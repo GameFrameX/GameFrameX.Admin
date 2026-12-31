@@ -14,9 +14,15 @@ public sealed class LegacyScopeResidualRuleSelfTests
     private const string ErrorCodesJson = "GameFrameX.Admin.Unified.Api/error-codes.json";
     private const string EnglishPage = "GameFrameX.Admin.Unified.Vue/src/i18n/pages/errors/en.ts";
 
-    private static LegacyScopeResidualRules.GuardReport Evaluate(params (string RelativePath, string Text)[] files) => LegacyScopeResidualRules.Evaluate(files);
+    private static LegacyScopeResidualRules.GuardReport Evaluate(params (string RelativePath, string Text)[] files)
+    {
+        return LegacyScopeResidualRules.Evaluate(files);
+    }
 
-    private static IReadOnlyList<string> Historical(string source) => LegacyScopeResidualRules.HistoricalSampleViolations(TestFile, source);
+    private static IReadOnlyList<string> Historical(string source)
+    {
+        return LegacyScopeResidualRules.HistoricalSampleViolations(TestFile, source);
+    }
 
     // ============ R1 租户族：同一行注释位置的 c406-keep 才放行 ============
 

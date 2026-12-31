@@ -15,10 +15,7 @@ public sealed class SharedDatabaseDefaultTests
     public void NoDatabaseOverride_UsesSharedPostgreSqlDefault(bool loadConfigurationSection)
     {
         var builder = new ConfigurationBuilder();
-        if (loadConfigurationSection)
-        {
-            builder.AddJsonFile(Path.Combine(AppContext.BaseDirectory, "Configuration", "Database.json"));
-        }
+        if (loadConfigurationSection) builder.AddJsonFile(Path.Combine(AppContext.BaseDirectory, "Configuration", "Database.json"));
 
         var configuration = builder.AddMainDatabaseFromLauncherOptions(new LauncherOptions()).Build();
         var main = HostMainDbConnectionResolver.Resolve(configuration);
@@ -40,7 +37,7 @@ public sealed class SharedDatabaseDefaultTests
         Skip.IfNot(!string.IsNullOrWhiteSpace(connectionString), "未配置独占 PostgreSQL 测试连接");
         var options = OptionsBuilder.Create<LauncherOptions>(new[]
         {
-            "--DbType", "PostgreSQL", "--ConnectionString", connectionString!,
+            "--DbType", "PostgreSQL", "--ConnectionString", connectionString!
         });
         var configuration = new ConfigurationBuilder()
             .AddJsonFile(Path.Combine(AppContext.BaseDirectory, "Configuration", "Database.json"))

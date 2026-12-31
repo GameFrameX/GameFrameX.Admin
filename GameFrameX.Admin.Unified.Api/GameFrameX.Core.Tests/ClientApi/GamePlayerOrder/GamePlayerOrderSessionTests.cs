@@ -43,10 +43,13 @@ public sealed class GamePlayerOrderSessionTests
     private const long Application = 12001;
     private const long OtherApplication = 12002;
     private const long Package = 701;
+
     /// <summary>与登录分包同应用、已配置微信渠道的另一分包：令牌的分包声明与请求分包不符。</summary>
     private const long SiblingPackage = 703;
+
     /// <summary>未配置微信渠道的分包。</summary>
     private const long UnconfiguredPackage = 702;
+
     private const long Area = 901;
     private const long OtherArea = 902;
     private const string AreaText = "901";
@@ -71,7 +74,7 @@ public sealed class GamePlayerOrderSessionTests
                 var wrongKey = fixture.ApplicationSignature() with { Key = "incorrect-test-key" };
                 var invalid = await fixture.SendToPathAsync(path, new { PackageId = Package, Channel = "wechatminigame" }, null, wrongKey);
                 Assert.Equal(401, invalid.Status);
-                Assert.Equal((int)GameFrameX.Core.Enum.Errors.TransportErrorCode.SignatureInvalid, invalid.Code);
+                Assert.Equal((int)TransportErrorCode.SignatureInvalid, invalid.Code);
                 using (var request = new HttpRequestMessage(HttpMethod.Post, path))
                 {
                     request.Headers.Add(SignatureValidationMiddleware.ColaSignatureHeader, "invalid-signature");
@@ -80,7 +83,7 @@ public sealed class GamePlayerOrderSessionTests
                     {
                         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
                         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-                        Assert.Equal((int)GameFrameX.Core.Enum.Errors.TransportErrorCode.SignatureInvalid, body.GetProperty("code").GetInt32());
+                        Assert.Equal((int)TransportErrorCode.SignatureInvalid, body.GetProperty("code").GetInt32());
                     }
                 }
             }
@@ -89,10 +92,7 @@ public sealed class GamePlayerOrderSessionTests
 
     public static IEnumerable<object[]> Operations()
     {
-        foreach (var operation in new[] { "Create", "QueryOrder", "ListPendingOrders" })
-        {
-            yield return new object[] { operation };
-        }
+        foreach (var operation in new[] { "Create", "QueryOrder", "ListPendingOrders" }) yield return new object[] { operation };
     }
 
     [Theory]
@@ -138,14 +138,14 @@ public sealed class GamePlayerOrderSessionTests
         {
             fixture.Signature.IsEnabled = true;
             var owner = await fixture.LoginAsync("owner");
-            string? existing = operation == "Create" ? null : await fixture.CreateOrderAsync(owner);
+            var existing = operation == "Create" ? null : await fixture.CreateOrderAsync(owner);
 
             var body = Fixture.Body(operation, orderId: existing, account: owner.AccountId);
             var plain = await fixture.SendAsync(operation, body, owner.AccessToken);
             Assert.Equal(200, plain.Status);
             Assert.Equal(0, plain.Code);
             // 同一玩家同一商品只允许一笔在途单：首单结清后第二次建单才成功，签名既不替代也不妨碍会话。
-            if (operation == "Create") { await fixture.SettleAsync(plain.Data.GetProperty("OrderId").GetString()!); }
+            if (operation == "Create") await fixture.SettleAsync(plain.Data.GetProperty("OrderId").GetString()!);
             var signed = await fixture.SendAsync(operation, body, owner.AccessToken, fixture.ApplicationSignature());
             Assert.Equal(200, signed.Status);
             Assert.Equal(0, signed.Code);
@@ -162,12 +162,10 @@ public sealed class GamePlayerOrderSessionTests
                         Assert.Equal(existing, reply.Data.GetProperty("OrderId").GetString());
                         Assert.Equal(JsonValueKind.Null, reply.Data.GetProperty("PayPayload").ValueKind);
                     }
+
                     break;
                 default:
-                    foreach (var reply in new[] { plain, signed })
-                    {
-                        Assert.Equal(existing, Assert.Single(reply.Data.GetProperty("Items").EnumerateArray()).GetProperty("OrderId").GetString());
-                    }
+                    foreach (var reply in new[] { plain, signed }) Assert.Equal(existing, Assert.Single(reply.Data.GetProperty("Items").EnumerateArray()).GetProperty("OrderId").GetString());
                     break;
             }
         }
@@ -200,7 +198,7 @@ public sealed class GamePlayerOrderSessionTests
                     Assert.Equal((int)CommonErrorCode.NotFound, invisible.Code);
                     break;
                 case "ListPendingOrders":
-                    Assert.Empty((await fixture.SendAsync(operation, Fixture.Body(operation, player: FreshPlayer), fresh.AccessToken)).Data.GetProperty("Items").EnumerateArray());
+                    Assert.Empty((await fixture.SendAsync(operation, Fixture.Body(operation, FreshPlayer), fresh.AccessToken)).Data.GetProperty("Items").EnumerateArray());
                     break;
             }
 
@@ -258,7 +256,10 @@ public sealed class GamePlayerOrderSessionTests
     /// <summary>验签失败一律拒绝；「关闭」与「FailClosed」的差别只由 <see cref="SignatureValidationOptions.IsEnabled"/> 决定。</summary>
     private sealed class FailClosedEnforcement : IGameAppRiskEnforcementModeResolver
     {
-        public RiskEnforcementModeEnum Resolve() => RiskEnforcementModeEnum.FailClosed;
+        public RiskEnforcementModeEnum Resolve()
+        {
+            return RiskEnforcementModeEnum.FailClosed;
+        }
     }
 
     /// <summary>按 code 换取稳定 openid。</summary>
@@ -328,6 +329,7 @@ public sealed class GamePlayerOrderSessionTests
                 await Host.StopAsync();
                 await Host.DisposeAsync();
             }
+
             Database.Dispose();
         }
 
@@ -420,9 +422,9 @@ public sealed class GamePlayerOrderSessionTests
         public async Task<GameAccountLoginResponse> LoginAsync(string code)
         {
             using (var response = await Client.PostAsJsonAsync("/api/GameAccount/Login", new
-            {
-                PackageId = Package.ToString(), Channel = "wechatminigame", Provider = "wechatminigame", Credential = new { Code = code }
-            }, new JsonSerializerOptions()))
+                   {
+                       PackageId = Package.ToString(), Channel = "wechatminigame", Provider = "wechatminigame", Credential = new { Code = code }
+                   }, new JsonSerializerOptions()))
             {
                 Assert.Equal(HttpStatusCode.OK, response.StatusCode);
                 using (var document = JsonDocument.Parse(await response.Content.ReadAsStreamAsync()))
@@ -453,7 +455,7 @@ public sealed class GamePlayerOrderSessionTests
         {
             const int forbidden = (int)AuthErrorCode.AuthorizeInvalid;
             const int unauthorized = (int)AuthErrorCode.Unauthorized;
-            yield return new Foreign("player", Body(operation, player: FreshPlayer), 403, forbidden);
+            yield return new Foreign("player", Body(operation, FreshPlayer), 403, forbidden);
             yield return new Foreign("area", Body(operation, area: OtherAreaText), 403, forbidden);
             yield return new Foreign("package-unconfigured", Body(operation, package: UnconfiguredPackage), 403, forbidden);
             yield return new Foreign("package-claim", Body(operation, package: SiblingPackage), 401, unauthorized);
@@ -479,7 +481,10 @@ public sealed class GamePlayerOrderSessionTests
                 .Where(row => row.OrderId == orderId).ExecuteCommandAsync();
         }
 
-        public async Task<int> CountOrdersAsync() => await Database.MainDb.Queryable<GamePlayerOrderEntity>().CountAsync();
+        public async Task<int> CountOrdersAsync()
+        {
+            return await Database.MainDb.Queryable<GamePlayerOrderEntity>().CountAsync();
+        }
 
         public async Task<Reply> SendAsync(string operation, object body, string? bearer = null, Signature? signature = null)
         {
@@ -492,7 +497,7 @@ public sealed class GamePlayerOrderSessionTests
             using (var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new ByteArrayContent(bytes) })
             {
                 request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-                if (bearer != null) { request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer); }
+                if (bearer != null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
                 if (signature != null)
                 {
                     var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -501,6 +506,7 @@ public sealed class GamePlayerOrderSessionTests
                     request.Headers.Add(SignatureValidationMiddleware.ColaSignatureHeader,
                         $"v2;{signature.Kid};{timestamp};{nonce};{Convert.ToBase64String(CanonicalRequestBuilder.HmacSha256(Encoding.UTF8.GetBytes(signature.Key), message))}");
                 }
+
                 using (var response = await Client.SendAsync(request))
                 {
                     var text = await response.Content.ReadAsStringAsync();
@@ -513,7 +519,10 @@ public sealed class GamePlayerOrderSessionTests
         }
 
         /// <summary>应用密钥签名：机器入口的凭证，可代任意账号建单。</summary>
-        public Signature ApplicationSignature() => new(ApplicationKid, ApplicationSecret);
+        public Signature ApplicationSignature()
+        {
+            return new Signature(ApplicationKid, ApplicationSecret);
+        }
 
         /// <summary>玩家会话 v2 签名：真实签发一把会话密钥环密钥并按解析器同形派生签名密钥。</summary>
         public async Task<Signature> SessionSignatureAsync()

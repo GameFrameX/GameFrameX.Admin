@@ -59,14 +59,14 @@ public class SqlSugarEntityBoundaryTests
             typeof(GameAppRemoteConfigKeyEntity),
             typeof(GameAppRemoteConfigModeEntity),
             typeof(GameAppReleaseVersionEntity),
-            typeof(GameAppVersionDefinitionEntity),
+            typeof(GameAppVersionDefinitionEntity)
         };
 
         var failures = entityTypes
-                       .Where(type => !type.Name.StartsWith("GameApp", StringComparison.Ordinal)
-                                      || !type.Name.EndsWith("Entity", StringComparison.Ordinal))
-                       .Select(type => type.Name)
-                       .ToList();
+            .Where(type => !type.Name.StartsWith("GameApp", StringComparison.Ordinal)
+                           || !type.Name.EndsWith("Entity", StringComparison.Ordinal))
+            .Select(type => type.Name)
+            .ToList();
 
         Assert.Empty(failures);
     }
@@ -171,17 +171,15 @@ public class SqlSugarEntityBoundaryTests
             {
                 var service = new SystemDatabaseService(scope, new ConfigurationBuilder().Build());
                 foreach (var tableName in new[] { "system_order_state_probe_entity", "global_order_state_probe_entity" })
-                {
                     service.AddTable(new DbTableRequest
                     {
                         ConfigId = "main", TableName = tableName, Description = "boundary probe",
                         DbColumnInfoList =
                         {
                             new DbColumnRequest { DbColumnName = "Id", DataType = "bigint", IsPrimarykey = 1 },
-                            new DbColumnRequest { DbColumnName = "Name", DataType = "varchar", Length = 32, IsNullable = 1 },
-                        },
+                            new DbColumnRequest { DbColumnName = "Name", DataType = "varchar", Length = 32, IsNullable = 1 }
+                        }
                     });
-                }
 
                 var db = scope.GetConnectionScope("main");
                 Assert.True(db.DbMaintenance.IsAnyTable("system_order_state_probe_entity", false));
@@ -190,10 +188,7 @@ public class SqlSugarEntityBoundaryTests
         }
         finally
         {
-            foreach (var suffix in new[] { string.Empty, "-journal", "-wal", "-shm" })
-            {
-                File.Delete(path + suffix);
-            }
+            foreach (var suffix in new[] { string.Empty, "-journal", "-wal", "-shm" }) File.Delete(path + suffix);
         }
     }
 }

@@ -118,12 +118,9 @@ public sealed class SystemConfigPageOrderingTests
             Name = code,
             Code = code,
             Value = "1",
-            GroupCode = "ordering-test",
+            GroupCode = "ordering-test"
         };
-        foreach (var property in row.GetType().GetProperties().Where(property => property.PropertyType == typeof(string) && property.CanWrite && property.GetValue(row) == null))
-        {
-            property.SetValue(row, string.Empty);
-        }
+        foreach (var property in row.GetType().GetProperties().Where(property => property.PropertyType == typeof(string) && property.CanWrite && property.GetValue(row) == null)) property.SetValue(row, string.Empty);
 
         db.Insertable(row).ExecuteCommand();
     }

@@ -49,7 +49,7 @@ public sealed class GameMailDeliveryJobTests : IDisposable
         services.AddSingleton<GameFrameX.Core.Extension.Cache.ICache>(_cache);
         services.AddSingleton<IOptions<CacheOptions>>(Options.Create(new CacheOptions()));
         services.AddSingleton<SystemCacheService>();
-        services.AddSingleton(new HttpClient(_httpHandler, disposeHandler: false));
+        services.AddSingleton(new HttpClient(_httpHandler, false));
         services.AddSingleton<Microsoft.Extensions.Logging.ILogger<GameMailDeliveryJob>>(NullLogger<GameMailDeliveryJob>.Instance);
         services.AddTransient<GameMailDeliveryJob>();
         _provider = services.BuildServiceProvider();
@@ -66,13 +66,12 @@ public sealed class GameMailDeliveryJobTests : IDisposable
     [Fact]
     public async Task DraftMail_SendsViaFulfillment_AndBecomesSent()
     {
-        InsertMail(601, GameMailStatus.Draft, isAllPost: false, playerIdListJson: "[\"701\"]");
+        InsertMail(601, GameMailStatus.Draft, false, "[\"701\"]");
         using (var scope = _provider.CreateScope())
         {
             var task = BuildTask(scope.ServiceProvider);
             using (var execution = new ApplicationExecutionContext(101, 201, 601).Enter())
             {
-
                 var innerTask = await task.ExecuteAsync(CancellationToken.None);
                 await innerTask!;
 
@@ -90,7 +89,7 @@ public sealed class GameMailDeliveryJobTests : IDisposable
                 Assert.Equal("body", payload.Content);
                 Assert.False(payload.PostType);
                 var replay = await task.ExecuteAsync(CancellationToken.None);
-                if (replay != null) { await replay; }
+                if (replay != null) await replay;
                 Assert.Single(_httpHandler.Requests);
             }
         }
@@ -105,7 +104,7 @@ public sealed class GameMailDeliveryJobTests : IDisposable
             using (var execution = new ApplicationExecutionContext(101, 201, 606).Enter())
             {
                 var inner = await BuildTask(scope.ServiceProvider).ExecuteAsync(CancellationToken.None);
-                if (inner != null) { await inner; }
+                if (inner != null) await inner;
                 var payload = JsonHelper.Deserialize<PostMailRequest>(Assert.Single(_httpHandler.Requests).Body!);
                 Assert.True(payload.PostType);
                 Assert.Equal(new[] { 701L }, payload.Players);
@@ -121,12 +120,12 @@ public sealed class GameMailDeliveryJobTests : IDisposable
         InsertMail(608, GameMailStatus.Draft, false, "[\"702\"]");
         _database.MainDb.Updateable<GameMailEntity>().SetColumns(row => new GameMailEntity { ApplicationId = 102, CreatedId = 202, AreaId = 92, Title = "scheduled-b" }).Where(row => row.Id == 608).ExecuteCommand();
         foreach (var mailId in new[] { 607L, 608L })
-            { _database.MainDb.Insertable(new GameTimeJobEntity
+            _database.MainDb.Insertable(new GameTimeJobEntity
             {
                 Id = mailId + 1000, InstructionVersion = 1, SubmittedBy = mailId == 607 ? 201 : 202, ApplicationId = mailId == 607 ? 101 : 102, CreatedId = mailId == 607 ? 201 : 202,
                 Name = "mail", Description = "scheduled-mail", Cron = "* * * * * *", IsOnce = true,
-                MailId = mailId, Source = "Manual", IsEnabled = true, IsDeleted = false,
-            }).ExecuteCommand(); }
+                MailId = mailId, Source = "Manual", IsEnabled = true, IsDeleted = false
+            }).ExecuteCommand();
         var now = new DateTime(2026, 12, 12, 12, 0, 0);
         GameTimeJobDispatchJob.Clock = () => now;
         GameTimeJobDispatchJob.BusinessJobTypeResolver = name => name == "mail" ? typeof(GameMailDeliveryJob) : null;
@@ -152,18 +151,14 @@ public sealed class GameMailDeliveryJobTests : IDisposable
     [Fact]
     public async Task SentMail_ReturnsWithoutSending()
     {
-        InsertMail(602, GameMailStatus.Sent, isAllPost: false, playerIdListJson: "[]");
+        InsertMail(602, GameMailStatus.Sent, false, "[]");
         using (var scope = _provider.CreateScope())
         {
             var task = BuildTask(scope.ServiceProvider);
             using (var execution = new ApplicationExecutionContext(101, 201, 602).Enter())
             {
-
                 var innerTask = await task.ExecuteAsync(CancellationToken.None);
-                if (innerTask != null)
-                {
-                    await innerTask;
-                }
+                if (innerTask != null) await innerTask;
 
                 Assert.Empty(_httpHandler.Requests);
                 Assert.Equal(GameMailStatus.Sent, _database.MainDb.Queryable<GameMailEntity>().Single(u => u.Id == 602).Status);
@@ -180,7 +175,6 @@ public sealed class GameMailDeliveryJobTests : IDisposable
             var task = BuildTask(scope.ServiceProvider);
             using (var execution = new ApplicationExecutionContext(101, 201, 0).Enter())
             {
-
                 var innerTask = await task.ExecuteAsync(CancellationToken.None);
 
                 await innerTask!;
@@ -214,13 +208,13 @@ public sealed class GameMailDeliveryJobTests : IDisposable
         using (var scope = _provider.CreateScope())
         {
             InsertMail(603, GameMailStatus.Draft, false, invalid == "recipient" ? "[\"701\",\"702\"]" : "[]");
-            if (invalid == "membership") { _database.MainDb.Deleteable<ApplicationMemberEntity>().Where(row => row.UserId == 201).ExecuteCommand(); }
-            if (invalid == "action") { _database.MainDb.Deleteable<RoleMenuEntity>().Where(row => row.RoleId == 301 && row.MenuId == 401).ExecuteCommand(); }
-            if (invalid == "disabled") { _database.MainDb.Updateable<UserEntity>().SetColumns(row => row.IsEnabled == false).Where(row => row.Id == 201).ExecuteCommand(); }
-            if (invalid == "deleted") { _database.MainDb.Updateable<UserEntity>().SetColumns(row => row.IsDeleted == true).Where(row => row.Id == 201).ExecuteCommand(); }
-            if (invalid == "missing-account") { _database.MainDb.Deleteable<UserEntity>().Where(row => row.Id == 201).ExecuteCommand(); }
-            if (invalid == "mail") { _database.MainDb.Updateable<GameMailEntity>().SetColumns(row => row.ApplicationId == 102).Where(row => row.Id == 603).ExecuteCommand(); }
-            if (invalid == "area") { _database.MainDb.Updateable<GameAreaEntity>().SetColumns(row => row.ApplicationId == 102).Where(row => row.Id == 91).ExecuteCommand(); }
+            if (invalid == "membership") _database.MainDb.Deleteable<ApplicationMemberEntity>().Where(row => row.UserId == 201).ExecuteCommand();
+            if (invalid == "action") _database.MainDb.Deleteable<RoleMenuEntity>().Where(row => row.RoleId == 301 && row.MenuId == 401).ExecuteCommand();
+            if (invalid == "disabled") _database.MainDb.Updateable<UserEntity>().SetColumns(row => row.IsEnabled == false).Where(row => row.Id == 201).ExecuteCommand();
+            if (invalid == "deleted") _database.MainDb.Updateable<UserEntity>().SetColumns(row => row.IsDeleted == true).Where(row => row.Id == 201).ExecuteCommand();
+            if (invalid == "missing-account") _database.MainDb.Deleteable<UserEntity>().Where(row => row.Id == 201).ExecuteCommand();
+            if (invalid == "mail") _database.MainDb.Updateable<GameMailEntity>().SetColumns(row => row.ApplicationId == 102).Where(row => row.Id == 603).ExecuteCommand();
+            if (invalid == "area") _database.MainDb.Updateable<GameAreaEntity>().SetColumns(row => row.ApplicationId == 102).Where(row => row.Id == 91).ExecuteCommand();
             using (var execution = new ApplicationExecutionContext(101, 201, 603).Enter())
             {
                 var error = await Assert.ThrowsAsync<BusinessException>(() => BuildTask(scope.ServiceProvider).ExecuteAsync(CancellationToken.None));
@@ -251,7 +245,7 @@ public sealed class GameMailDeliveryJobTests : IDisposable
                 using (var execution = new ApplicationExecutionContext(applicationId, userId, mailId).Enter())
                 {
                     var inner = await BuildTask(scope.ServiceProvider).ExecuteAsync(CancellationToken.None);
-                    if (inner != null) { await inner; }
+                    if (inner != null) await inner;
                     Assert.Equal(new ApplicationExecutionContext(applicationId, userId, mailId), ApplicationExecutionContext.Current);
                 }
             }
@@ -290,7 +284,7 @@ public sealed class GameMailDeliveryJobTests : IDisposable
             AccessControls = "public",
             ServerContainerId = "container",
             ServerParams = "{}",
-            AppVersion = "1.0.0",
+            AppVersion = "1.0.0"
         }).ExecuteCommand();
     }
 
@@ -312,7 +306,7 @@ public sealed class GameMailDeliveryJobTests : IDisposable
             ExpirationTime = DateTimeOffset.UtcNow.AddDays(7).ToUnixTimeSeconds(),
             MailType = GameMailType.SystemMail,
             IsEnabled = true,
-            IsDeleted = false,
+            IsDeleted = false
         }).ExecuteCommand();
     }
 
@@ -331,7 +325,7 @@ public sealed class GameMailDeliveryJobTests : IDisposable
             var envelope = HttpJsonResultData<string>.Success(JsonHelper.Serialize(new PostMailResponse()));
             var response = new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(JsonHelper.Serialize(envelope), Encoding.UTF8, "application/json"),
+                Content = new StringContent(JsonHelper.Serialize(envelope), Encoding.UTF8, "application/json")
             };
             return response;
         }

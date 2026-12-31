@@ -19,7 +19,9 @@ public sealed class CatalogUpgradePostgresTests
 
     private sealed class Fixture : AuthorizationPipelineTestSuite.PipelineFixture
     {
-        public Fixture() : base(true, "catalog_upgrade") { }
+        public Fixture() : base(true, "catalog_upgrade")
+        {
+        }
     }
 
     [SkippableFact]
@@ -36,12 +38,19 @@ public sealed class CatalogUpgradePostgresTests
             var endpoint = await db.Queryable<GlobalApiEndpointEntity>().SingleAsync(row => row.RoutePath == "api/file/uploadfilefrombase64");
             var target = StableSeedId.Menu("systemFile:uploadFileFromBase64");
             await db.Deleteable<GlobalMenuEndpointEntity>().Where(row => row.EndpointId == endpoint.Id).ExecuteCommandAsync();
-            await db.Insertable(new GlobalMenuEntity { Id = oldId, Pid = StableSeedId.Menu("route:systemUserCenter"),
-                Key = key, Title = key, Type = MenuTypeEnum.Button, IsHide = true, IsEnabled = true, IsDeleted = false }).ExecuteCommandAsync();
+            await db.Insertable(new GlobalMenuEntity
+            {
+                Id = oldId, Pid = StableSeedId.Menu("route:systemUserCenter"),
+                Key = key, Title = key, Type = MenuTypeEnum.Button, IsHide = true, IsEnabled = true, IsDeleted = false
+            }).ExecuteCommandAsync();
             await db.Insertable(new GlobalMenuEndpointEntity { EndpointId = endpoint.Id, MenuId = oldId, IsAuto = true }).ExecuteCommandAsync();
             var role = await fixture.Database.SeedRoleAsync("UPGRADE", RoleUsageEnum.ApplicationTemplate, false, oldId);
             await fixture.Database.SeedMembershipAsync(fixture.ApplicationA, AuthorizationPipelineDatabase.Outsider, role);
-            async Task<string> Grants() => JsonSerializer.Serialize(await db.Queryable<RoleMenuEntity>().OrderBy(row => row.Id).ToListAsync());
+
+            async Task<string> Grants()
+            {
+                return JsonSerializer.Serialize(await db.Queryable<RoleMenuEntity>().OrderBy(row => row.Id).ToListAsync());
+            }
 
             var beforeGrants = await Grants();
             using (var scope = fixture.App.Services.CreateScope())
@@ -57,15 +66,15 @@ public sealed class CatalogUpgradePostgresTests
                 Assert.DoesNotContain(MenuSeedCatalog.AllDefinitions, definition => definition.Key == key);
                 Assert.Equal(beforeGrants, await Grants());
                 foreach (var binding in new ExpectedBinding[]
-                {
-                    new("POST api/gameplayer/select", "gamePlayerEntity:page"),
-                    new("POST api/gameplayer/selectstring", "gamePlayerEntity:page"),
-                    new("POST api/gameareaclassify/selectstring", "gameAreaClassifyEntity:select"),
-                    new("POST api/globallanguage/selectstring", "globalLanguage:selectString"),
-                    new("POST api/systemdatabase/deletecolumn", "systemDatabase:deleteColumn"),
-                    new("GET api/systemjob/jobclusterlist", "systemJob:jobClusterList"),
-                })
-                    { Assert.Equal(StableSeedId.Menu(binding.Owner), Assert.Single(map[binding.Route].BoundMenuIds)); }
+                         {
+                             new("POST api/gameplayer/select", "gamePlayerEntity:page"),
+                             new("POST api/gameplayer/selectstring", "gamePlayerEntity:page"),
+                             new("POST api/gameareaclassify/selectstring", "gameAreaClassifyEntity:select"),
+                             new("POST api/globallanguage/selectstring", "globalLanguage:selectString"),
+                             new("POST api/systemdatabase/deletecolumn", "systemDatabase:deleteColumn"),
+                             new("GET api/systemjob/jobclusterlist", "systemJob:jobClusterList")
+                         })
+                    Assert.Equal(StableSeedId.Menu(binding.Owner), Assert.Single(map[binding.Route].BoundMenuIds));
                 Assert.DoesNotContain("POST api/gameplayerorder/add", map.Keys);
                 Assert.DoesNotContain(MenuSeedCatalog.AllDefinitions, menu => menu.Key.StartsWith("permission:auto:"));
                 var snapshot = await Snapshot();
@@ -85,15 +94,21 @@ public sealed class CatalogUpgradePostgresTests
                     Assert.DoesNotContain(id, sysGrants);
                 }
 
-                async Task<string> Snapshot() => JsonSerializer.Serialize(new
+                async Task<string> Snapshot()
                 {
-                    menus = await db.Queryable<GlobalMenuEntity>().ClearFilter().OrderBy(row => row.Id).ToListAsync(),
-                    endpoints = await db.Queryable<GlobalApiEndpointEntity>().ClearFilter().OrderBy(row => row.Id).ToListAsync(),
-                    bindings = await db.Queryable<GlobalMenuEndpointEntity>().ClearFilter().OrderBy(row => row.Id).ToListAsync(),
-                });
+                    return JsonSerializer.Serialize(new
+                    {
+                        menus = await db.Queryable<GlobalMenuEntity>().ClearFilter().OrderBy(row => row.Id).ToListAsync(),
+                        endpoints = await db.Queryable<GlobalApiEndpointEntity>().ClearFilter().OrderBy(row => row.Id).ToListAsync(),
+                        bindings = await db.Queryable<GlobalMenuEndpointEntity>().ClearFilter().OrderBy(row => row.Id).ToListAsync()
+                    });
+                }
             }
         }
-        finally { await fixture.DisposeAsync(); }
+        finally
+        {
+            await fixture.DisposeAsync();
+        }
     }
 
     private static readonly string[] ProtectedKeys =
@@ -127,6 +142,6 @@ public sealed class CatalogUpgradePostgresTests
         "globalChannelDefinition:add",
         "globalChannelDefinition:delete",
         "globalChannelDefinition:detail",
-        "globalChannelDefinition:update",
+        "globalChannelDefinition:update"
     };
 }

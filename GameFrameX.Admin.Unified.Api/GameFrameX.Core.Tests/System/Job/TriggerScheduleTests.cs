@@ -90,6 +90,6 @@ public sealed class TriggerScheduleTests
 
     private static Trigger BuildTrigger(string triggerType, string arguments)
     {
-        return new Trigger { TriggerType = triggerType, Args = arguments, };
+        return new Trigger { TriggerType = triggerType, Args = arguments };
     }
 }

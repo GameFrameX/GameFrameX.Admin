@@ -12,8 +12,8 @@ public class LauncherOptionsMainDatabaseTests
     public void AddMainDatabaseFromLauncherOptions_PairedOptions_ProducesMainSection()
     {
         var configuration = new ConfigurationBuilder()
-                             .AddMainDatabaseFromLauncherOptions(new LauncherOptions { DbType = "PostgreSQL", ConnectionString = "Host=cli-main;Port=5432;Database=main;Username=u;Password=p;" })
-                             .Build();
+            .AddMainDatabaseFromLauncherOptions(new LauncherOptions { DbType = "PostgreSQL", ConnectionString = "Host=cli-main;Port=5432;Database=main;Username=u;Password=p;" })
+            .Build();
 
         Assert.Equal("PostgreSQL", configuration["DbConnection:DbType"]);
         Assert.Equal("Host=cli-main;Port=5432;Database=main;Username=u;Password=p;", configuration["DbConnection:ConnectionString"]);
@@ -22,10 +22,7 @@ public class LauncherOptionsMainDatabaseTests
     [Fact]
     public void AddMainDatabaseFromLauncherOptions_HalfPair_Throws()
     {
-        var exception = Assert.Throws<InvalidOperationException>(() =>
-        {
-            new ConfigurationBuilder().AddMainDatabaseFromLauncherOptions(new LauncherOptions { DbType = "PostgreSQL" }).Build();
-        });
+        var exception = Assert.Throws<InvalidOperationException>(() => { new ConfigurationBuilder().AddMainDatabaseFromLauncherOptions(new LauncherOptions { DbType = "PostgreSQL" }).Build(); });
         Assert.Contains("成对", exception.Message);
     }
 
@@ -33,8 +30,8 @@ public class LauncherOptionsMainDatabaseTests
     public void AddMainDatabaseFromLauncherOptions_Absent_AddsNothing()
     {
         var configuration = new ConfigurationBuilder()
-                             .AddMainDatabaseFromLauncherOptions(new LauncherOptions())
-                             .Build();
+            .AddMainDatabaseFromLauncherOptions(new LauncherOptions())
+            .Build();
 
         Assert.Null(configuration["DbConnection:ConnectionString"]);
     }
@@ -46,13 +43,13 @@ public class LauncherOptionsMainDatabaseTests
         WithEnvironmentVariables(new Dictionary<string, string?>
         {
             ["DBTYPE"] = "PostgreSQL",
-            ["CONNECTIONSTRING"] = "Host=env-main;Port=5432;Database=main;Username=u;Password=p;",
+            ["CONNECTIONSTRING"] = "Host=env-main;Port=5432;Database=main;Username=u;Password=p;"
         }, () =>
         {
             var launcherOptions = OptionsBuilder.Create<LauncherOptions>(Array.Empty<string>());
             var configuration = new ConfigurationBuilder()
-                                .AddMainDatabaseFromLauncherOptions(launcherOptions)
-                                .Build();
+                .AddMainDatabaseFromLauncherOptions(launcherOptions)
+                .Build();
 
             var main = HostMainDbConnectionResolver.Resolve(configuration, CreateEmptyBaseDirectory());
 
@@ -68,13 +65,13 @@ public class LauncherOptionsMainDatabaseTests
         WithEnvironmentVariables(new Dictionary<string, string?>
         {
             ["DBTYPE"] = "Sqlite",
-            ["CONNECTIONSTRING"] = "DataSource=./db/env-default.db;",
+            ["CONNECTIONSTRING"] = "DataSource=./db/env-default.db;"
         }, () =>
         {
             var launcherOptions = OptionsBuilder.Create<LauncherOptions>(new[] { "--DbType", "PostgreSQL", "--ConnectionString", "Host=cli-wins;Port=5432;Database=main;Username=u;Password=p;" });
             var configuration = new ConfigurationBuilder()
-                                .AddMainDatabaseFromLauncherOptions(launcherOptions)
-                                .Build();
+                .AddMainDatabaseFromLauncherOptions(launcherOptions)
+                .Build();
 
             var main = HostMainDbConnectionResolver.Resolve(configuration, CreateEmptyBaseDirectory());
 
@@ -90,15 +87,12 @@ public class LauncherOptionsMainDatabaseTests
         WithEnvironmentVariables(new Dictionary<string, string?>
         {
             ["DBTYPE"] = null,
-            ["CONNECTIONSTRING"] = "Host=half-set;Port=5432;Database=main;Username=u;Password=p;",
+            ["CONNECTIONSTRING"] = "Host=half-set;Port=5432;Database=main;Username=u;Password=p;"
         }, () =>
         {
             var launcherOptions = OptionsBuilder.Create<LauncherOptions>(Array.Empty<string>());
 
-            var exception = Assert.Throws<InvalidOperationException>(() =>
-            {
-                new ConfigurationBuilder().AddMainDatabaseFromLauncherOptions(launcherOptions).Build();
-            });
+            var exception = Assert.Throws<InvalidOperationException>(() => { new ConfigurationBuilder().AddMainDatabaseFromLauncherOptions(launcherOptions).Build(); });
             Assert.Contains("成对", exception.Message);
         });
     }
@@ -118,19 +112,13 @@ public class LauncherOptionsMainDatabaseTests
         var original = values.Keys.Select(Environment.GetEnvironmentVariable).ToList();
         try
         {
-            foreach (var pair in values)
-            {
-                Environment.SetEnvironmentVariable(pair.Key, pair.Value);
-            }
+            foreach (var pair in values) Environment.SetEnvironmentVariable(pair.Key, pair.Value);
 
             action();
         }
         finally
         {
-            foreach (var (key, value) in values.Keys.Zip(original))
-            {
-                Environment.SetEnvironmentVariable(key, value);
-            }
+            foreach (var (key, value) in values.Keys.Zip(original)) Environment.SetEnvironmentVariable(key, value);
         }
     }
 }

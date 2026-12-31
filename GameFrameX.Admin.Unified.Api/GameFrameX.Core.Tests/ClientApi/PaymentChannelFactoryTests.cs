@@ -35,7 +35,7 @@ public class PaymentChannelFactoryTests
         var appleSetting = new TestPaymentOptionSetting();
         var provider = new TestPaymentOptionSettingProvider(new Dictionary<string, IPaymentOptionSetting>
         {
-            ["apple"] = appleSetting,
+            ["apple"] = appleSetting
         });
         var factory = new PaymentChannelFactory(Array.Empty<IPaymentChannelHandler>(), provider);
 
@@ -50,7 +50,7 @@ public class PaymentChannelFactoryTests
         var appleSetting = new TestPaymentOptionSetting();
         var provider = new TestPaymentOptionSettingProvider(new Dictionary<string, IPaymentOptionSetting>
         {
-            ["apple"] = appleSetting,
+            ["apple"] = appleSetting
         });
         var factory = new PaymentChannelFactory(Array.Empty<IPaymentChannelHandler>(), provider);
 
@@ -110,7 +110,7 @@ public class PaymentChannelFactoryTests
         public IEnumerable<IPaymentOptionSetting> GetOptionSettings(string channelName)
         {
             var setting = GetOptionSetting(channelName);
-            return setting == null ? Array.Empty<IPaymentOptionSetting>() : new[] { setting, };
+            return setting == null ? Array.Empty<IPaymentOptionSetting>() : new[] { setting };
         }
 
         public T GetOptionSetting<T>(string channelName) where T : class, IPaymentOptionSetting

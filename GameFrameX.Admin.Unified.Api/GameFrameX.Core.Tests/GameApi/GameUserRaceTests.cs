@@ -29,7 +29,7 @@ public sealed class GameUserRaceTests
             var controller = CreateController(db);
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Entry(
-                                                                                 MakeEntry(raceType, 2))));
+                MakeEntry(raceType, 2))));
             Assert.Equal(0, data.GetProperty("Rcode").GetInt64());
             var robots = data.GetProperty("Robots");
             Assert.Equal(2, robots.GetArrayLength());
@@ -60,7 +60,7 @@ public sealed class GameUserRaceTests
             var controller = CreateController(db);
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Entry(
-                                                                                 MakeEntry(raceType, 3, "2"))));
+                MakeEntry(raceType, 3, "2"))));
             var robots = data.GetProperty("Robots");
             Assert.Equal(3, robots.GetArrayLength());
             for (var i = 0; i < robots.GetArrayLength(); i++)
@@ -80,11 +80,11 @@ public sealed class GameUserRaceTests
             var controller = CreateController(db);
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Entry(
-                                                                                 MakeEntry(1, 4, groups: new List<GameRaceGroupNumberRequest>
-                                                                                 {
-                                                                                     new() { GroupType = "2", GroupNum = 2, },
-                                                                                     new() { GroupType = "3", GroupNum = 2, },
-                                                                                 }))));
+                MakeEntry(1, 4, groups: new List<GameRaceGroupNumberRequest>
+                {
+                    new() { GroupType = "2", GroupNum = 2 },
+                    new() { GroupType = "3", GroupNum = 2 }
+                }))));
             var robots = data.GetProperty("Robots");
             Assert.Equal(4, robots.GetArrayLength());
             var tier2 = 0;
@@ -96,10 +96,10 @@ public sealed class GameUserRaceTests
                 {
                     tier2++;
                 }
-                else { if (groupType == "3")
+                else
                 {
-                    tier3++;
-                } }
+                    if (groupType == "3") tier3++;
+                }
             }
 
             Assert.Equal(2, tier2);
@@ -115,7 +115,7 @@ public sealed class GameUserRaceTests
             var controller = CreateController(db);
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Entry(
-                                                                                 MakeEntry(1, 5, groups: new List<GameRaceGroupNumberRequest> { new() { GroupType = "1", GroupNum = 2, }, }))));
+                MakeEntry(1, 5, groups: new List<GameRaceGroupNumberRequest> { new() { GroupType = "1", GroupNum = 2 } }))));
             var robots = data.GetProperty("Robots");
             // 客户端严格断言数量 == RobotCount，不足必须凑满
             Assert.Equal(5, robots.GetArrayLength());
@@ -156,7 +156,7 @@ public sealed class GameUserRaceTests
             var request = MakeEntry(1, 2, "1");
             request.UserId = 9100;
             PlayerBusinessTestContext.Attach(controller, db, 9100);
-            request.ExcludeUserIds = new List<long> { 9101, };
+            request.ExcludeUserIds = new List<long> { 9101 };
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Entry(request)));
             var robots = data.GetProperty("Robots");
             Assert.Equal(2, robots.GetArrayLength());
@@ -178,7 +178,7 @@ public sealed class GameUserRaceTests
     public void Controllers_HaveExplicitRouteAndHttpPostVerbs()
     {
         Assert.Equal("api/[controller]/[action]",
-                     typeof(GameUserRaceController).GetCustomAttribute<RouteAttribute>()?.Template);
+            typeof(GameUserRaceController).GetCustomAttribute<RouteAttribute>()?.Template);
         Assert.NotNull(typeof(GameUserRaceController).GetMethod(nameof(GameUserRaceController.Entry))!.GetCustomAttribute<HttpPostAttribute>());
     }
 
@@ -193,7 +193,7 @@ public sealed class GameUserRaceTests
     private static GameUserRaceEntryRequest MakeEntry(int raceType, long robotCount, string groupType = "5",
         List<GameRaceGroupNumberRequest>? groups = null)
     {
-        groups ??= new List<GameRaceGroupNumberRequest> { new() { GroupType = groupType, GroupNum = robotCount, }, };
+        groups ??= new List<GameRaceGroupNumberRequest> { new() { GroupType = groupType, GroupNum = robotCount } };
         return new GameUserRaceEntryRequest
         {
             RaceType = raceType,
@@ -201,7 +201,7 @@ public sealed class GameUserRaceTests
             ExcludeUserIds = new List<long>(),
             Round = 3,
             RobotCount = robotCount,
-            GroupsNum = groups,
+            GroupsNum = groups
         };
     }
 
@@ -211,10 +211,10 @@ public sealed class GameUserRaceTests
         {
             UserId = userId,
             Version = "1.0.0",
-            SyncList = new List<string> { "item", },
-            Item = new List<string> { "item_1,1", },
+            SyncList = new List<string> { "item" },
+            Item = new List<string> { "item_1,1" },
             Name = name,
-            Icon = icon,
+            Icon = icon
         };
     }
 

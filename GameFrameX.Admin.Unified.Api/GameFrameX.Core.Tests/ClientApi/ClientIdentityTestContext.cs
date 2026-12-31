@@ -22,10 +22,9 @@ internal static class ClientIdentityTestContext
     public static void Attach(ClientApiTestDb db, Microsoft.AspNetCore.Mvc.Controller controller, string? action = null)
     {
         db.InitBusinessTables(typeof(GameAppPlayerProfileEntity), typeof(GamePenaltyEntity), typeof(GameAppPackageEntity));
-        if (!db.MainDb.Queryable<GameAppPackageEntity>().Any(x => x.Id == CommerceTestContext.PackageId))
-            { db.SeedPackage(CommerceTestContext.PackageId, "identity.fixture"); }
+        if (!db.MainDb.Queryable<GameAppPackageEntity>().Any(x => x.Id == CommerceTestContext.PackageId)) db.SeedPackage(CommerceTestContext.PackageId, "identity.fixture");
         db.AttachContext(controller);
-        if (action != null) { controller.Request.Path = "/api/" + controller.GetType().Name.Replace("Controller", string.Empty) + "/" + action; }
+        if (action != null) controller.Request.Path = "/api/" + controller.GetType().Name.Replace("Controller", string.Empty) + "/" + action;
         // 使用真实持久化密钥验证签名；完整请求体和 MVC 绑定由 PostgreSQL HTTP 用例覆盖。
         ApplyCredential(db, controller.HttpContext, db.TestApplication.Id);
     }
@@ -41,10 +40,14 @@ internal static class ClientIdentityTestContext
         var key = database.Queryable<AppSignatureKeyEntity>().First(x => x.ApplicationId == applicationId);
         if (key == null)
         {
-            key = new AppSignatureKeyEntity { ApplicationId = applicationId, Kid = "identity-fixture-" + applicationId,
-                Secret = "identity-fixture-secret", IsEnabled = true };
-            GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.Insert(database, key);
+            key = new AppSignatureKeyEntity
+            {
+                ApplicationId = applicationId, Kid = "identity-fixture-" + applicationId,
+                Secret = "identity-fixture-secret", IsEnabled = true
+            };
+            Application.ReadServiceTestAuthorization.Insert(database, key);
         }
+
         ClientApiTestDb.SignRequest(database, context, key);
     }
 }

@@ -18,7 +18,7 @@ public sealed class LogJobRetentionBoundaryTests : IDisposable
     public LogJobRetentionBoundaryTests()
     {
         _database.InitBusinessTables(typeof(SystemLogVisitEntity), typeof(SystemLogOperationEntity), typeof(SystemLogDiffEntity),
-                                   typeof(LogVisitEntity), typeof(LogOperationEntity), typeof(LogDiffEntity));
+            typeof(LogVisitEntity), typeof(LogOperationEntity), typeof(LogDiffEntity));
     }
 
     public void Dispose()
@@ -32,16 +32,14 @@ public sealed class LogJobRetentionBoundaryTests : IDisposable
         var cutoff = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 40 * 24 * 60 * 60;
         foreach (var entity in new object[]
                  {
-                     new SystemLogVisitEntity { Id = 501, CreatedTime = cutoff - 100, },
-                     new SystemLogOperationEntity { Id = 502, CreatedTime = cutoff - 100, },
-                     new SystemLogDiffEntity { Id = 503, CreatedTime = cutoff - 100, },
-                     new LogVisitEntity { Id = 504, CreatedTime = cutoff - 100, },
-                     new LogOperationEntity { Id = 505, CreatedTime = cutoff - 100, },
-                     new LogDiffEntity { Id = 506, CreatedTime = cutoff - 100, },
+                     new SystemLogVisitEntity { Id = 501, CreatedTime = cutoff - 100 },
+                     new SystemLogOperationEntity { Id = 502, CreatedTime = cutoff - 100 },
+                     new SystemLogDiffEntity { Id = 503, CreatedTime = cutoff - 100 },
+                     new LogVisitEntity { Id = 504, CreatedTime = cutoff - 100 },
+                     new LogOperationEntity { Id = 505, CreatedTime = cutoff - 100 },
+                     new LogDiffEntity { Id = 506, CreatedTime = cutoff - 100 }
                  })
-        {
             _database.MainDb.InsertableByObject(entity).ExecuteCommand();
-        }
 
         // SqlSugarEntityConfig 的插入钩子会把 CreatedTime 填成当前时刻；超期场景用显式 UPDATE 回填
         //（LogJob 只按 CreatedTime 判超期；UPDATE 不触发插入钩子）。
@@ -71,8 +69,8 @@ public sealed class LogJobRetentionBoundaryTests : IDisposable
     private void BackfillCreatedTime<TEntity>(long rowId, long cutoff) where TEntity : class, new()
     {
         _database.MainDb.Updateable<TEntity>()
-                 .SetColumns("CreatedTime", cutoff - 100)
-                 .Where("Id = @rowId", new { rowId, })
-                 .ExecuteCommand();
+            .SetColumns("CreatedTime", cutoff - 100)
+            .Where("Id = @rowId", new { rowId })
+            .ExecuteCommand();
     }
 }

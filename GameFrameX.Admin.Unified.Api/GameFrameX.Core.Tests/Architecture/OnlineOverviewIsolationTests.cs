@@ -23,19 +23,19 @@ public sealed class OnlineOverviewIsolationTests
     /// <summary>X6 红线：管理员连接链路标识（总览玩家口径不得混入的四个类型名）。</summary>
     private static readonly string[] AdministratorConnectionTokens =
     {
-        "OnlineUserHub", "OnlineUserService", "OnlineUserEntity", "GameHomeOnlineCounter",
+        "OnlineUserHub", "OnlineUserService", "OnlineUserEntity", "GameHomeOnlineCounter"
     };
 
     /// <summary>既有受控命令 token（复用矩阵：Console 域出现任意一个即构成平行实现）。</summary>
     private static readonly string[] LegacyCommandTokens =
     {
-        "kick_player", "revoke_token", "mute_player", "grant_asset", "revoke_asset",
+        "kick_player", "revoke_token", "mute_player", "grant_asset", "revoke_asset"
     };
 
     /// <summary>四新命令 action 名（只允许出现在 OnlineControlledCommandService.cs）。</summary>
     private static readonly string[] NewControlledCommandTokens =
     {
-        "cancel_match_ticket", "end_abnormal_match", "suspend_resume_player", "match_isolation",
+        "cancel_match_ticket", "end_abnormal_match", "suspend_resume_player", "match_isolation"
     };
 
     [Fact]
@@ -66,35 +66,22 @@ public sealed class OnlineOverviewIsolationTests
         // 限 Application 项目、visited 防环）。Foundation/Core/Entity 层框架类型不进闭包——
         // X6 只关心 Admin 业务层是否绕道管理员链路取数。
         var overviewServiceType = typeof(GameFrameX.Application.GmCenter.Console.OnlineOverviewQueryService);
-        var closure = new HashSet<Type> { overviewServiceType, };
+        var closure = new HashSet<Type> { overviewServiceType };
         var pending = new Queue<Type>(overviewServiceType.GetConstructors().SelectMany(u => u.GetParameters()).Select(u => u.ParameterType));
 
         while (pending.Count > 0)
         {
             var parameterType = pending.Dequeue();
             var elementType = parameterType.IsArray ? parameterType.GetElementType()! : parameterType;
-            if (elementType.IsGenericType)
-            {
-                elementType = elementType.GetGenericArguments()[0];
-            }
+            if (elementType.IsGenericType) elementType = elementType.GetGenericArguments()[0];
 
-            if (!closure.Add(elementType))
-            {
-                continue;
-            }
+            if (!closure.Add(elementType)) continue;
 
-            if (elementType.Assembly != typeof(GameFrameX.Application.GmCenter.Console.OnlineOverviewQueryService).Assembly)
-            {
-                continue;
-            }
+            if (elementType.Assembly != typeof(GameFrameX.Application.GmCenter.Console.OnlineOverviewQueryService).Assembly) continue;
 
             foreach (var constructor in elementType.GetConstructors())
-            {
-                foreach (var parameter in constructor.GetParameters())
-                {
-                    pending.Enqueue(parameter.ParameterType);
-                }
-            }
+            foreach (var parameter in constructor.GetParameters())
+                pending.Enqueue(parameter.ParameterType);
         }
 
         var offenders = new List<string>();
@@ -106,10 +93,7 @@ public sealed class OnlineOverviewIsolationTests
             }
 
             var sourceFile = LocateTypeSourceFile(closedType);
-            if (sourceFile == null)
-            {
-                continue;
-            }
+            if (sourceFile == null) continue;
 
             offenders.AddRange(ScanFileForTokens(sourceFile, AdministratorConnectionTokens, closedType.Name));
         }
@@ -128,7 +112,7 @@ public sealed class OnlineOverviewIsolationTests
             { GameFrameX.Application.GmCenter.Console.Dto.OnlineControlledCommandKind.CancelTicket, 1 },
             { GameFrameX.Application.GmCenter.Console.Dto.OnlineControlledCommandKind.EndAbnormalMatch, 2 },
             { GameFrameX.Application.GmCenter.Console.Dto.OnlineControlledCommandKind.SuspendResumePlayer, 3 },
-            { GameFrameX.Application.GmCenter.Console.Dto.OnlineControlledCommandKind.MatchIsolation, 4 },
+            { GameFrameX.Application.GmCenter.Console.Dto.OnlineControlledCommandKind.MatchIsolation, 4 }
         };
 
         var actualNames = global::System.Enum.GetNames(enumType).Order(StringComparer.Ordinal).ToList();
@@ -137,10 +121,7 @@ public sealed class OnlineOverviewIsolationTests
             "OnlineControlledCommandKind 必须严格为 CancelTicket/EndAbnormalMatch/SuspendResumePlayer/MatchIsolation 四值" +
             "（复用矩阵：踢下线/封禁/禁言/发放/撤销资产由 C350/C340 既有端点承载，不得并入本枚举），实际:" + string.Join(",", actualNames));
 
-        foreach (var pair in expected)
-        {
-            Assert.Equal(pair.Value, Convert.ToInt32(global::System.Enum.Parse(enumType, pair.Key.ToString())));
-        }
+        foreach (var pair in expected) Assert.Equal(pair.Value, Convert.ToInt32(global::System.Enum.Parse(enumType, pair.Key.ToString())));
     }
 
     [Fact]
@@ -171,10 +152,7 @@ public sealed class OnlineOverviewIsolationTests
     private static List<string> ScanFilesForTokens(IEnumerable<string> files, string[] tokens)
     {
         var offenders = new List<string>();
-        foreach (var file in files)
-        {
-            offenders.AddRange(ScanFileForTokens(file, tokens, null));
-        }
+        foreach (var file in files) offenders.AddRange(ScanFileForTokens(file, tokens, null));
 
         return offenders;
     }
@@ -184,13 +162,11 @@ public sealed class OnlineOverviewIsolationTests
         var offenders = new List<string>();
         var source = File.ReadAllText(file);
         foreach (var token in tokens)
-        {
             if (source.Contains(token, StringComparison.Ordinal))
             {
                 var location = typeName ?? Path.GetRelativePath(RepositoryRoot, file);
                 offenders.Add($"{location} → {token}");
             }
-        }
 
         return offenders;
     }
@@ -201,10 +177,7 @@ public sealed class OnlineOverviewIsolationTests
     /// </summary>
     private static string? LocateTypeSourceFile(Type type)
     {
-        if (type.IsInterface || type.IsEnum || type.IsPrimitive || type == typeof(string) || type == typeof(object))
-        {
-            return null;
-        }
+        if (type.IsInterface || type.IsEnum || type.IsPrimitive || type == typeof(string) || type == typeof(object)) return null;
 
         var candidates = Directory.EnumerateFiles(ApplicationGameSourceDirectory, type.Name + ".cs", SearchOption.AllDirectories).ToList();
         return candidates.Count == 1 ? candidates[0] : null;
@@ -213,10 +186,7 @@ public sealed class OnlineOverviewIsolationTests
     private static string GetRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
-        {
-            directory = directory.Parent!;
-        }
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent!;
 
         return directory?.FullName ?? throw new InvalidOperationException("Repository root not found from " + AppContext.BaseDirectory);
     }

@@ -38,18 +38,18 @@ public sealed class ApplicationEntitySchemaTests : IDisposable
         _database.MainDb.Insertable(new[]
         {
             new ApplicationEntity { Id = 10, Name = "应用甲", Code = "MEMBER_FIRST" },
-            new ApplicationEntity { Id = 11, Name = "应用乙", Code = "MEMBER_SECOND" },
+            new ApplicationEntity { Id = 11, Name = "应用乙", Code = "MEMBER_SECOND" }
         }).ExecuteCommand();
-        _database.MainDb.Insertable(new ApplicationMemberEntity { Id = 1, ApplicationId = 10, UserId = 100, RoleId = 1000, }).ExecuteCommand();
-        _database.MainDb.Insertable(new ApplicationMemberEntity { Id = 2, ApplicationId = 11, UserId = 100, RoleId = 1000, }).ExecuteCommand();
-        _database.MainDb.Insertable(new ApplicationMemberEntity { Id = 3, ApplicationId = 10, UserId = 100, RoleId = 1001, }).ExecuteCommand();
+        _database.MainDb.Insertable(new ApplicationMemberEntity { Id = 1, ApplicationId = 10, UserId = 100, RoleId = 1000 }).ExecuteCommand();
+        _database.MainDb.Insertable(new ApplicationMemberEntity { Id = 2, ApplicationId = 11, UserId = 100, RoleId = 1000 }).ExecuteCommand();
+        _database.MainDb.Insertable(new ApplicationMemberEntity { Id = 3, ApplicationId = 10, UserId = 100, RoleId = 1001 }).ExecuteCommand();
 
         Assert.ThrowsAny<Exception>(() => _database.MainDb.Insertable(new ApplicationMemberEntity
         {
             Id = 4,
             ApplicationId = 10,
             UserId = 100,
-            RoleId = 1000,
+            RoleId = 1000
         }).ExecuteCommand());
     }
 
@@ -57,13 +57,13 @@ public sealed class ApplicationEntitySchemaTests : IDisposable
     public void ApplicationCode_IsUniqueAcrossApplications()
     {
         _database.InitBusinessTables(typeof(ApplicationEntity));
-        _database.MainDb.Insertable(new ApplicationEntity { Id = 1, Name = "激战罗马", Code = "ROMA", }).ExecuteCommand();
+        _database.MainDb.Insertable(new ApplicationEntity { Id = 1, Name = "激战罗马", Code = "ROMA" }).ExecuteCommand();
 
         Assert.ThrowsAny<Exception>(() => _database.MainDb.Insertable(new ApplicationEntity
         {
             Id = 2,
             Name = "激战罗马二",
-            Code = "ROMA",
+            Code = "ROMA"
         }).ExecuteCommand());
     }
 
@@ -71,7 +71,7 @@ public sealed class ApplicationEntitySchemaTests : IDisposable
     public void RoleUsage_DefaultsToPlatformForExistingRows()
     {
         _database.InitBusinessTables(typeof(RoleEntity));
-        _database.MainDb.Insertable(new RoleEntity { Id = 1, Name = "系统管理员", Code = "sys_admin", }).ExecuteCommand();
+        _database.MainDb.Insertable(new RoleEntity { Id = 1, Name = "系统管理员", Code = "sys_admin" }).ExecuteCommand();
 
         var role = _database.MainDb.Queryable<RoleEntity>().First(u => u.Id == 1);
 
@@ -88,7 +88,7 @@ public sealed class ApplicationEntitySchemaTests : IDisposable
         _database.MainDb.Ado.ExecuteCommand("ALTER TABLE role_entity DROP COLUMN Usage");
         _database.MainDb.CodeFirst.InitTables(typeof(RoleEntity));
         _database.MainDb.CodeFirst.InitTables(typeof(RoleEntity));
-        _database.MainDb.Insertable(new RoleEntity { Id = 1, Name = "旧角色", Code = "legacy", }).ExecuteCommand();
+        _database.MainDb.Insertable(new RoleEntity { Id = 1, Name = "旧角色", Code = "legacy" }).ExecuteCommand();
 
         Assert.Equal(RoleUsageEnum.Platform, _database.MainDb.Queryable<RoleEntity>().First(u => u.Id == 1).Usage);
     }

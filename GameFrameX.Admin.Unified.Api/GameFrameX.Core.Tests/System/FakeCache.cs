@@ -5,10 +5,7 @@ namespace GameFrameX.Core.Tests.System;
 
 internal sealed class FakeCache : ICache
 {
-    public ICollection<string> Keys
-    {
-        get { return Array.Empty<string>(); }
-    }
+    public ICollection<string> Keys => Array.Empty<string>();
 
     public T Get<T>(string key)
     {

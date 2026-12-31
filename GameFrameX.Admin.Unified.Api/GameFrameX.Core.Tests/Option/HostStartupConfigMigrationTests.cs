@@ -58,10 +58,7 @@ public sealed class HostStartupConfigMigrationTests
         var current = new DirectoryInfo(Directory.GetCurrentDirectory());
         while (current != null)
         {
-            if (File.Exists(Path.Combine(current.FullName, "GameFrameX.Admin.Unified.slnx")))
-            {
-                return current.FullName;
-            }
+            if (File.Exists(Path.Combine(current.FullName, "GameFrameX.Admin.Unified.slnx"))) return current.FullName;
 
             current = current.Parent;
         }

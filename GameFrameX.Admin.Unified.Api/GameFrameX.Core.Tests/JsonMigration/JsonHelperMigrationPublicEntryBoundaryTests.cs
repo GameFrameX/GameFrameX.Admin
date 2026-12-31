@@ -19,7 +19,7 @@ public sealed class JsonHelperMigrationPublicEntryBoundaryTests
 
     private static readonly string?[] BoundaryInputs =
     {
-        null, string.Empty, "  ", "\t\r\n", "null", "{", "{}", "{\"username\":\"x\"}", "{\"roleId\":1}", ValidTemplateJson,
+        null, string.Empty, "  ", "\t\r\n", "null", "{", "{}", "{\"username\":\"x\"}", "{\"roleId\":1}", ValidTemplateJson
     };
 
     [Fact]

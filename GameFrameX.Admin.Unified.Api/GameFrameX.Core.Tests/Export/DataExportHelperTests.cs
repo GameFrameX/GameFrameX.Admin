@@ -20,15 +20,15 @@ public class DataExportHelperTests
     {
         var rows = new List<SampleRow>
         {
-            new() { Id = 1, Name = "Alice", Secret = "shh", },
-            new() { Id = 2, Name = "Bob", Secret = "shh2", },
+            new() { Id = 1, Name = "Alice", Secret = "shh" },
+            new() { Id = 2, Name = "Bob", Secret = "shh2" }
         };
         var columns = new List<ExportColumnRequest>
         {
-            new() { Field = "Name", Header = "名称", },
-            new() { Field = "Secret", Header = "密钥", },
-            new() { Field = "NonExistent", Header = "幽灵", },
-            new() { Field = "Id", Header = "编号", },
+            new() { Field = "Name", Header = "名称" },
+            new() { Field = "Secret", Header = "密钥" },
+            new() { Field = "NonExistent", Header = "幽灵" },
+            new() { Field = "Id", Header = "编号" }
         };
 
         var result = await DataExportHelper.BuildExcelResultAsync(rows, columns, "测试");
@@ -37,8 +37,8 @@ public class DataExportHelperTests
 
         fileStreamResult.FileStream.Position = 0;
         var rowsBack = MiniExcel.Query(fileStreamResult.FileStream, true)
-                                .Cast<IDictionary<string, object>>()
-                                .ToList();
+            .Cast<IDictionary<string, object>>()
+            .ToList();
 
         Assert.Equal(2, rowsBack.Count);
         Assert.Equal("名称,编号", string.Join(",", rowsBack[0].Keys));
@@ -51,7 +51,7 @@ public class DataExportHelperTests
     [Fact]
     public async Task BuildExcel_EmptyColumns_ProducesHeaderOnlySheet()
     {
-        var rows = new List<SampleRow> { new() { Id = 1, Name = "A", Secret = "s", }, };
+        var rows = new List<SampleRow> { new() { Id = 1, Name = "A", Secret = "s" } };
 
         var result = await DataExportHelper.BuildExcelResultAsync(rows, new List<ExportColumnRequest>(), "空");
 
@@ -113,9 +113,13 @@ public class DataExportHelperTests
         public string this[int index] => throw new InvalidOperationException();
         public List<string> History => throw new InvalidOperationException();
         [Exportable] public object Payload => throw new InvalidOperationException();
-        [Exportable, ExportIgnore] public string Ignored => throw new InvalidOperationException();
-        [Exportable, global::System.Text.Json.Serialization.JsonIgnore] public string Hidden => throw new InvalidOperationException();
-        [Exportable, ExportSensitive] public virtual string Secret => throw new InvalidOperationException();
+        [Exportable] [ExportIgnore] public string Ignored => throw new InvalidOperationException();
+
+        [Exportable]
+        [global::System.Text.Json.Serialization.JsonIgnore]
+        public string Hidden => throw new InvalidOperationException();
+
+        [Exportable] [ExportSensitive] public virtual string Secret => throw new InvalidOperationException();
     }
 
     [ExplicitExport]

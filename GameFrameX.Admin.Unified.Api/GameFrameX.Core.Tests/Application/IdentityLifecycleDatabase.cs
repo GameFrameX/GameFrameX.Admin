@@ -49,7 +49,7 @@ internal sealed class IdentityLifecycleDatabase : IDisposable
         typeof(ApplicationMemberEntity),
         typeof(SystemConfigEntity),
         typeof(LogOperationEntity),
-        typeof(SystemLogOperationEntity),
+        typeof(SystemLogOperationEntity)
     };
 
     private readonly string? _sqlitePath;
@@ -62,7 +62,7 @@ internal sealed class IdentityLifecycleDatabase : IDisposable
         _postgres = postgres;
         SqlSugarCache.Configure(new FakeCache());
         SqlSugarSetup.SetDbConfig(config);
-        using (var scope = new SqlSugarScope(new List<ConnectionConfig> { config, }))
+        using (var scope = new SqlSugarScope(new List<ConnectionConfig> { config }))
         {
             SqlSugarSetup.InitDatabase(scope, config, EntityTypes);
             InitialAdminBootstrap.RunAsync(scope).GetAwaiter().GetResult();
@@ -85,10 +85,7 @@ internal sealed class IdentityLifecycleDatabase : IDisposable
     /// </summary>
     public static IdentityLifecycleDatabase? TryCreatePostgres()
     {
-        if (!PostgresTestDatabase.TryCreate(out var postgres, out _))
-        {
-            return null;
-        }
+        if (!PostgresTestDatabase.TryCreate(out var postgres, out _)) return null;
 
         return new IdentityLifecycleDatabase(BuildConfig(DbType.PostgreSQL, postgres!.ConnectionString), null, postgres);
     }
@@ -104,10 +101,7 @@ internal sealed class IdentityLifecycleDatabase : IDisposable
     public void Dispose()
     {
         _postgres?.Dispose();
-        if (_sqlitePath != null && File.Exists(_sqlitePath))
-        {
-            File.Delete(_sqlitePath);
-        }
+        if (_sqlitePath != null && File.Exists(_sqlitePath)) File.Delete(_sqlitePath);
     }
 
     private static DbConnectionConfig BuildConfig(DbType dbType, string connectionString)
@@ -117,12 +111,12 @@ internal sealed class IdentityLifecycleDatabase : IDisposable
             ConfigId = "main",
             DbType = dbType,
             ConnectionString = connectionString,
-            DbSettings = new DbSettings { EnableInitDb = dbType == DbType.Sqlite, EnableDiffLog = false, },
-            TableSettings = new TableSettings { EnableInitTable = true, EnableIncreTable = false, },
-            SeedSettings = new SeedSettings { EnableInitSeed = true, EnableIncreSeed = false, },
+            DbSettings = new DbSettings { EnableInitDb = dbType == DbType.Sqlite, EnableDiffLog = false },
+            TableSettings = new TableSettings { EnableInitTable = true, EnableIncreTable = false },
+            SeedSettings = new SeedSettings { EnableInitSeed = true, EnableIncreSeed = false },
             IsAutoCloseConnection = dbType == DbType.PostgreSQL,
             // 与生产宿主一致：审计列与雪花主键由 AOP 注入；经连接配置挂载才对所有上下文生效。
-            AopEvents = new AopEvents { DataExecuting = SqlSugarAopHelper.HandleBaseAudit, },
+            AopEvents = new AopEvents { DataExecuting = SqlSugarAopHelper.HandleBaseAudit }
         };
         return config;
     }

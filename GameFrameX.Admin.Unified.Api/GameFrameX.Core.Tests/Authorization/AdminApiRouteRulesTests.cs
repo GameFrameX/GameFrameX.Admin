@@ -77,8 +77,8 @@ public sealed class AdminApiRouteRulesTests
     [Fact]
     public void EndpointMetadata_UsesAspNetCoreHttpMethodMetadata()
     {
-        var methods = AdminApiEndpointMetadata.GetHttpMethods(new object[] { new HttpMethodMetadata(new[] { "GET", }), });
+        var methods = AdminApiEndpointMetadata.GetHttpMethods(new object[] { new HttpMethodMetadata(new[] { "GET" }) });
 
-        Assert.Equal(new[] { "GET", }, methods);
+        Assert.Equal(new[] { "GET" }, methods);
     }
 }

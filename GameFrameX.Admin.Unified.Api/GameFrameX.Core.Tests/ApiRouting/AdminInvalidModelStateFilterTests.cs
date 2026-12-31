@@ -38,9 +38,9 @@ public class AdminInvalidModelStateFilterTests
             {
                 return new JsonResult(HttpJsonResultData<object>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed)))
                 {
-                    StatusCode = StatusCodes.Status400BadRequest,
+                    StatusCode = StatusCodes.Status400BadRequest
                 };
-            },
+            }
         };
     }
 

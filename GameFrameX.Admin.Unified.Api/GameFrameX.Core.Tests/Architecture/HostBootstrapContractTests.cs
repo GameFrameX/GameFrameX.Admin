@@ -18,7 +18,7 @@ public sealed class HostBootstrapContractTests
     private static readonly string[] HostProgramFiles =
     {
         "GameFrameX.Client.Api/Program.cs",
-        "GameFrameX.Hub.Api/Program.cs",
+        "GameFrameX.Hub.Api/Program.cs"
     };
 
     // 样板标记：任一出现在三 host Program.cs 即视为内联样板回潮
@@ -31,7 +31,7 @@ public sealed class HostBootstrapContractTests
         "TokenValidationParameters",
         "SnowFlakeIdHelper.WorkId",
         "AddHealthChecks()",
-        "PropertyNamingPolicy = null",
+        "PropertyNamingPolicy = null"
     };
 
     [Theory]
@@ -42,11 +42,9 @@ public sealed class HostBootstrapContractTests
         var source = ReadHostProgram(relativeProgramFile);
 
         foreach (var marker in BootstrapBoilerplateMarkers)
-        {
             Assert.False(source.Contains(marker, StringComparison.Ordinal),
-                         $"{relativeProgramFile} 出现启动样板标记 \"{marker}\"：C261 已将启动样板收敛至 GameFrameX.Core/Bootstrap，" +
-                         $"host Program.cs 只保留 host 特有装配，请改用共享扩展而非内联副本。");
-        }
+                $"{relativeProgramFile} 出现启动样板标记 \"{marker}\"：C261 已将启动样板收敛至 GameFrameX.Core/Bootstrap，" +
+                $"host Program.cs 只保留 host 特有装配，请改用共享扩展而非内联副本。");
     }
 
     [Theory]
@@ -87,7 +85,7 @@ public sealed class HostBootstrapContractTests
         var hostAssemblies = new[]
         {
             global::System.Reflection.Assembly.Load("GameFrameX.Client.Api"),
-            global::System.Reflection.Assembly.Load("GameFrameX.Hub.Api"),
+            global::System.Reflection.Assembly.Load("GameFrameX.Hub.Api")
         };
         var bootstrapTypeNames = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -98,13 +96,13 @@ public sealed class HostBootstrapContractTests
             nameof(HostBootstrapMvcExtensions),
             nameof(HostBootstrapJwtExtensions),
             nameof(HostBootstrapSnowflake),
-            nameof(HostJwtSettings),
+            nameof(HostJwtSettings)
         };
 
         var duplicates = hostAssemblies
-                         .SelectMany(a => a.GetTypes())
-                         .Where(t => bootstrapTypeNames.Contains(t.Name))
-                         .ToList();
+            .SelectMany(a => a.GetTypes())
+            .Where(t => bootstrapTypeNames.Contains(t.Name))
+            .ToList();
 
         Assert.Empty(duplicates);
     }
@@ -132,10 +130,7 @@ public sealed class HostBootstrapContractTests
     private static string GetRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
-        {
-            directory = directory.Parent;
-        }
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent;
 
         return directory?.FullName ?? throw new InvalidOperationException("Repository root not found from " + AppContext.BaseDirectory);
     }

@@ -17,7 +17,7 @@ public sealed class GameAppAssetPackageVersionPackageFilterTests : IDisposable
         var config = new ConnectionConfig
         {
             DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
+            ConnectionString = $"DataSource={_dbPath}"
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _db = new SqlSugarScope(config);
@@ -39,7 +39,6 @@ public sealed class GameAppAssetPackageVersionPackageFilterTests : IDisposable
         Assert.Single(rows);
         Assert.All(rows, r => Assert.Equal("com.app.a", r.Package));
     }
-
 
 
     /// <summary>
@@ -72,18 +71,18 @@ public sealed class GameAppAssetPackageVersionPackageFilterTests : IDisposable
     {
         var normalizedPackage = string.IsNullOrWhiteSpace(package) ? string.Empty : package.Trim();
         return _db.Queryable<GameAppAssetPackageVersionEntity>()
-                  .WhereIF(!string.IsNullOrEmpty(normalizedPackage), u => u.Package == normalizedPackage);
+            .WhereIF(!string.IsNullOrEmpty(normalizedPackage), u => u.Package == normalizedPackage);
     }
 
     private async Task<bool> CheckAssetPackageVersionDuplicate(string channel, string platform, string appVersion, string package, string language, string assetPackageName)
     {
         return await _db.Queryable<GameAppAssetPackageVersionEntity>()
-                        .AnyAsync(u => u.Channel == channel
-                                       && u.Platform == platform
-                                       && u.AppVersion == appVersion
-                                       && u.Package == package
-                                       && u.Language == language
-                                       && u.AssetPackageName == assetPackageName);
+            .AnyAsync(u => u.Channel == channel
+                           && u.Platform == platform
+                           && u.AppVersion == appVersion
+                           && u.Package == package
+                           && u.Language == language
+                           && u.AssetPackageName == assetPackageName);
     }
 
     private async Task SeedAsync()
@@ -110,16 +109,13 @@ public sealed class GameAppAssetPackageVersionPackageFilterTests : IDisposable
             ResourceVersion = "100",
             Description = "d",
             CreatedTime = now,
-            IsDeleted = false,
+            IsDeleted = false
         };
     }
 
     public void Dispose()
     {
         _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        if (File.Exists(_dbPath)) File.Delete(_dbPath);
     }
 }

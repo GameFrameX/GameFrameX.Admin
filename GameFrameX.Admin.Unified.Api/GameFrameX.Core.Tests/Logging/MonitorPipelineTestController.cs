@@ -26,7 +26,7 @@ public sealed class MonitorPipelineTestController : ControllerBase
     [DisplayName("Monitor管线分页")]
     public Task<object> GetPageAsync([FromBody] MonitorPipelineTestRequest request)
     {
-        return Task.FromResult<object>(new { Total = 1, Keyword = request.Keyword, });
+        return Task.FromResult<object>(new { Total = 1, Keyword = request.Keyword });
     }
 
     /// <summary>
@@ -36,7 +36,7 @@ public sealed class MonitorPipelineTestController : ControllerBase
     [DisplayName("Monitor管线用户信息")]
     public Task<object> GetUserInfoAsync()
     {
-        return Task.FromResult<object>(new { UserName = "monitor-pipeline", });
+        return Task.FromResult<object>(new { UserName = "monitor-pipeline" });
     }
 
     /// <summary>
@@ -77,6 +77,6 @@ public sealed class MonitorPipelineTestController : ControllerBase
     [DisplayName("Monitor管线校验失败")]
     public Task<object> InvalidAsync([FromBody] MonitorPipelineTestRequest request)
     {
-        return Task.FromResult<object>(new { Keyword = request.Keyword, });
+        return Task.FromResult<object>(new { Keyword = request.Keyword });
     }
 }

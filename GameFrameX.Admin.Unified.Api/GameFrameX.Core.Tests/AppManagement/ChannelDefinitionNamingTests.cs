@@ -16,7 +16,7 @@ public class ChannelDefinitionNamingTests
             Scope = ChannelScopeEnum.System,
             ChannelType = ChannelTypeEnum.Official,
             PlatformCode = "all",
-            IsSystemLocked = true,
+            IsSystemLocked = true
         };
 
         Assert.Equal("official", globalChannel.Code);
@@ -29,7 +29,7 @@ public class ChannelDefinitionNamingTests
             Name = "Business Official",
             Scope = ChannelScopeEnum.Business,
             ChannelType = ChannelTypeEnum.Custom,
-            PlatformCode = "all",
+            PlatformCode = "all"
         };
 
         Assert.Equal("official", channel.Code);

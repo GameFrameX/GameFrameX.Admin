@@ -26,7 +26,7 @@ public sealed class GameAppDeviceScopeIsolationTests : IDisposable
         {
             ConfigId = "main",
             DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
+            ConnectionString = $"DataSource={_dbPath}"
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _db = new SqlSugarScope(new List<ConnectionConfig> { config });
@@ -48,9 +48,8 @@ public sealed class GameAppDeviceScopeIsolationTests : IDisposable
 
         await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/deviceGroup/add", service).AddAsync(new AddDeviceGroupRequest
         {
-
             Name = "group-app100",
-            DeviceIds = new List<long> { DeviceA1, 404, }
+            DeviceIds = new List<long> { DeviceA1, 404 }
         }));
     }
 
@@ -63,14 +62,13 @@ public sealed class GameAppDeviceScopeIsolationTests : IDisposable
 
         var group = await _authorization.For("api/deviceGroup/add", service).AddAsync(new AddDeviceGroupRequest
         {
-
             Name = "group-app100",
-            DeviceIds = new List<long> { DeviceA1, DeviceB1, },
+            DeviceIds = new List<long> { DeviceA1, DeviceB1 }
         });
 
         var relations = await _db.Queryable<GameAppDeviceGroupRelationEntity>()
-                                 .Where(r => r.DeviceGroupId == group.Id)
-                                 .ToListAsync();
+            .Where(r => r.DeviceGroupId == group.Id)
+            .ToListAsync();
         Assert.Equal(2, relations.Count);
         var detail = await _authorization.For("api/deviceGroup/detail", service).GetDetailAsync(new GameFrameX.Core.BaseInputOutput.BaseIdRequest { Id = group.Id });
         Assert.Equal(new[] { DeviceA1, DeviceB1 }, detail.DeviceIds!.OrderBy(id => id));
@@ -86,7 +84,7 @@ public sealed class GameAppDeviceScopeIsolationTests : IDisposable
         var page = await _authorization.For("api/gameAppDevice/page", service).PageAsync(new GameAppDeviceRequest());
 
         var ids = page.Items.Select(u => u.Id).OrderBy(i => i).ToArray();
-        Assert.Equal(new[] { DeviceA1, DeviceA2, DeviceB1, }, ids);
+        Assert.Equal(new[] { DeviceA1, DeviceA2, DeviceB1 }, ids);
     }
 
     [Fact]
@@ -98,9 +96,8 @@ public sealed class GameAppDeviceScopeIsolationTests : IDisposable
 
         await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/gameAppDevice/add", service).AddAsync(new AddGameAppDeviceRequest
         {
-
             Name = "dup",
-            DeviceUniqueIdentifier = "uid-a1",
+            DeviceUniqueIdentifier = "uid-a1"
         }));
     }
 
@@ -114,7 +111,7 @@ public sealed class GameAppDeviceScopeIsolationTests : IDisposable
         var device = await _authorization.For("api/gameAppDevice/add", service).AddAsync(new AddGameAppDeviceRequest
         {
             Name = "unique-device",
-            DeviceUniqueIdentifier = "uid-new",
+            DeviceUniqueIdentifier = "uid-new"
         });
 
         Assert.True(await _db.Queryable<GameAppDeviceEntity>()
@@ -127,7 +124,7 @@ public sealed class GameAppDeviceScopeIsolationTests : IDisposable
 
     private SqlSugarRepository<T> Repository<T>() where T : EntityBase, new()
     {
-        return new SqlSugarRepository<T> { Context = _db, };
+        return new SqlSugarRepository<T> { Context = _db };
     }
 
     private async Task SeedAsync()
@@ -142,7 +139,7 @@ public sealed class GameAppDeviceScopeIsolationTests : IDisposable
             Name = "device-a1",
             DeviceUniqueIdentifier = "uid-a1",
             CreatedTime = now,
-            IsDeleted = false,
+            IsDeleted = false
         }).ExecuteCommandAsync();
 
         await _db.Insertable(new GameAppDeviceEntity
@@ -153,7 +150,7 @@ public sealed class GameAppDeviceScopeIsolationTests : IDisposable
             Name = "device-a2",
             DeviceUniqueIdentifier = "uid-a2",
             CreatedTime = now,
-            IsDeleted = false,
+            IsDeleted = false
         }).ExecuteCommandAsync();
 
         await _db.Insertable(new GameAppDeviceEntity
@@ -164,7 +161,7 @@ public sealed class GameAppDeviceScopeIsolationTests : IDisposable
             Name = "device-b1",
             DeviceUniqueIdentifier = "uid-b1",
             CreatedTime = now,
-            IsDeleted = false,
+            IsDeleted = false
         }).ExecuteCommandAsync();
     }
 
@@ -174,9 +171,6 @@ public sealed class GameAppDeviceScopeIsolationTests : IDisposable
     {
         _authorization.Dispose();
         _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        if (File.Exists(_dbPath)) File.Delete(_dbPath);
     }
 }

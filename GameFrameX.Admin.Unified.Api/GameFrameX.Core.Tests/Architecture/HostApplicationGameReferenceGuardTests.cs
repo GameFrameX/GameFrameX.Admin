@@ -47,7 +47,7 @@ public sealed class HostApplicationGameReferenceGuardTests
         // Result/EffectiveItem 为解析器返回值与元素类型（控制器内做 Unix 秒 wire 转换）。
         "GameFrameX.Application.ClientDelivery.FeatureSwitch.FeatureSwitchDeliveryResolver",
         "GameFrameX.Application.ClientDelivery.FeatureSwitch.FeatureSwitchDeliveryResult",
-        "GameFrameX.Application.ClientDelivery.FeatureSwitch.FeatureSwitchEffectiveItem",
+        "GameFrameX.Application.ClientDelivery.FeatureSwitch.FeatureSwitchEffectiveItem"
     };
 
     private static readonly HashSet<string> HubApiAllowedReferences = new(StringComparer.Ordinal)
@@ -57,7 +57,7 @@ public sealed class HostApplicationGameReferenceGuardTests
         // Result/EffectiveItem 为解析器返回值与元素类型（控制器内做 Unix 秒 wire 转换）。
         "GameFrameX.Application.ClientDelivery.FeatureSwitch.FeatureSwitchDeliveryResolver",
         "GameFrameX.Application.ClientDelivery.FeatureSwitch.FeatureSwitchDeliveryResult",
-        "GameFrameX.Application.ClientDelivery.FeatureSwitch.FeatureSwitchEffectiveItem",
+        "GameFrameX.Application.ClientDelivery.FeatureSwitch.FeatureSwitchEffectiveItem"
     };
 
     [Fact]
@@ -68,8 +68,8 @@ public sealed class HostApplicationGameReferenceGuardTests
 
         var unexpected = actual.Except(ClientApiAllowedReferences).Order(StringComparer.Ordinal).ToList();
         Assert.True(unexpected.Count == 0,
-                    "GameFrameX.Client.Api 出现未登记的 Application 层类型引用。扩展 Client/Hub 对 Application 层的可触达面，" +
-                    "需在本测试白名单登记并说明理由。未登记引用:" + Environment.NewLine + string.Join(Environment.NewLine, unexpected));
+            "GameFrameX.Client.Api 出现未登记的 Application 层类型引用。扩展 Client/Hub 对 Application 层的可触达面，" +
+            "需在本测试白名单登记并说明理由。未登记引用:" + Environment.NewLine + string.Join(Environment.NewLine, unexpected));
     }
 
     [Fact]
@@ -80,8 +80,8 @@ public sealed class HostApplicationGameReferenceGuardTests
 
         var unexpected = actual.Except(HubApiAllowedReferences).Order(StringComparer.Ordinal).ToList();
         Assert.True(unexpected.Count == 0,
-                    "GameFrameX.Hub.Api 出现未登记的 Application 层类型引用。扩展 Client/Hub 对 Application 层的可触达面，" +
-                    "需在本测试白名单登记并说明理由。未登记引用:" + Environment.NewLine + string.Join(Environment.NewLine, unexpected));
+            "GameFrameX.Hub.Api 出现未登记的 Application 层类型引用。扩展 Client/Hub 对 Application 层的可触达面，" +
+            "需在本测试白名单登记并说明理由。未登记引用:" + Environment.NewLine + string.Join(Environment.NewLine, unexpected));
     }
 
     /// <summary>枚举 host 程序集所有类型声明成员（构造函数参数 / 字段 / 属性 / 方法参数与返回值）中出现的 Application 层类型全名。</summary>
@@ -93,35 +93,19 @@ public sealed class HostApplicationGameReferenceGuardTests
         foreach (var type in hostAssembly.GetTypes())
         {
             foreach (var constructor in type.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance))
-            {
-                foreach (var parameter in constructor.GetParameters())
-                {
-                    Collect(parameter.ParameterType, references);
-                }
-            }
+            foreach (var parameter in constructor.GetParameters())
+                Collect(parameter.ParameterType, references);
 
-            foreach (var field in type.GetFields(memberFlags))
-            {
-                Collect(field.FieldType, references);
-            }
+            foreach (var field in type.GetFields(memberFlags)) Collect(field.FieldType, references);
 
-            foreach (var property in type.GetProperties(memberFlags))
-            {
-                Collect(property.PropertyType, references);
-            }
+            foreach (var property in type.GetProperties(memberFlags)) Collect(property.PropertyType, references);
 
             foreach (var method in type.GetMethods(memberFlags))
             {
-                if (method.IsSpecialName)
-                {
-                    continue;
-                }
+                if (method.IsSpecialName) continue;
 
                 Collect(method.ReturnType, references);
-                foreach (var parameter in method.GetParameters())
-                {
-                    Collect(parameter.ParameterType, references);
-                }
+                foreach (var parameter in method.GetParameters()) Collect(parameter.ParameterType, references);
             }
         }
 
@@ -131,10 +115,7 @@ public sealed class HostApplicationGameReferenceGuardTests
     /// <summary>递归展开数组 / 指针 / byref 元素类型与泛型参数位置，收集命名空间以 GameFrameX.Application. 开头的类型。</summary>
     private static void Collect(Type? type, HashSet<string> references)
     {
-        if (type is null)
-        {
-            return;
-        }
+        if (type is null) return;
 
         if (type.IsArray || type.IsPointer || type.IsByRef)
         {
@@ -142,24 +123,15 @@ public sealed class HostApplicationGameReferenceGuardTests
             return;
         }
 
-        if (type.IsGenericParameter)
-        {
-            return;
-        }
+        if (type.IsGenericParameter) return;
 
         if (type.IsGenericType && !type.IsGenericTypeDefinition)
         {
-            foreach (var argument in type.GetGenericArguments())
-            {
-                Collect(argument, references);
-            }
+            foreach (var argument in type.GetGenericArguments()) Collect(argument, references);
 
             return;
         }
 
-        if (type.Namespace is not null && type.Namespace.StartsWith("GameFrameX.Application.", StringComparison.Ordinal))
-        {
-            references.Add(type.FullName ?? type.Namespace);
-        }
+        if (type.Namespace is not null && type.Namespace.StartsWith("GameFrameX.Application.", StringComparison.Ordinal)) references.Add(type.FullName ?? type.Namespace);
     }
 }

@@ -28,7 +28,7 @@ public sealed class GameOnlinePlayerSegmentServiceTests : IDisposable
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"online_segment_{Guid.NewGuid():N}.db");
     private readonly SqlSugarScope _scopeOwner;
     private readonly SqlSugarScopeProvider _db;
-    private readonly FakeDispatchService _dispatch = new FakeDispatchService();
+    private readonly FakeDispatchService _dispatch = new();
 
     public GameOnlinePlayerSegmentServiceTests()
     {
@@ -36,7 +36,7 @@ public sealed class GameOnlinePlayerSegmentServiceTests : IDisposable
         {
             ConfigId = "main",
             DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
+            ConnectionString = $"DataSource={_dbPath}"
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
@@ -44,7 +44,6 @@ public sealed class GameOnlinePlayerSegmentServiceTests : IDisposable
         SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
         _authorization = new ReadServiceTestAuthorization(_db, "api/gameOnlinePlayerSegment/add", "api/gameOnlinePlayerSegment/syncOnline", "api/gameOnlinePlayerSegment/delete");
         _db.CodeFirst.InitTables(
-
             typeof(GameAreaEntity), typeof(GameOnlinePlayerSegmentEntity),
             typeof(GameOnlineConfigRolloutEntity));
     }
@@ -121,7 +120,7 @@ public sealed class GameOnlinePlayerSegmentServiceTests : IDisposable
         {
             Id = segment.Id,
             ServerId = 2001,
-            Reason = "unit-test-sync",
+            Reason = "unit-test-sync"
         });
 
         Assert.Equal(OnlinePlayerSegmentSyncStatus.Synced, result.SyncStatus);
@@ -149,7 +148,7 @@ public sealed class GameOnlinePlayerSegmentServiceTests : IDisposable
         {
             Id = segment.Id,
             ServerId = 2001,
-            Reason = "unit-test-sync",
+            Reason = "unit-test-sync"
         }));
 
         var persisted = await _db.Queryable<GameOnlinePlayerSegmentEntity>().FirstAsync(u => u.Id == segment.Id);
@@ -181,10 +180,10 @@ public sealed class GameOnlinePlayerSegmentServiceTests : IDisposable
             DispatchOperator = "tester",
             PublishedTime = 1,
             CreatedTime = 1,
-            IsDeleted = false,
+            IsDeleted = false
         }).ExecuteCommandAsync();
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/gameOnlinePlayerSegment/delete", service).DeleteAsync(new BaseDeleteRequest { Id = segment.Id, }));
+        var exception = await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/gameOnlinePlayerSegment/delete", service).DeleteAsync(new BaseDeleteRequest { Id = segment.Id }));
 
         Assert.Equal(20000002, exception.Code);
     }
@@ -195,7 +194,7 @@ public sealed class GameOnlinePlayerSegmentServiceTests : IDisposable
         {
             Name = "unit-segment",
             Description = null,
-            ConditionsJson = conditionsJson,
+            ConditionsJson = conditionsJson
         };
     }
 
@@ -209,10 +208,13 @@ public sealed class GameOnlinePlayerSegmentServiceTests : IDisposable
 
     private SqlSugarRepository<T> Repository<T>() where T : EntityBase, new()
     {
-        return new SqlSugarRepository<T> { Context = _db, };
+        return new SqlSugarRepository<T> { Context = _db };
     }
 
-    private Task SeedAsync() => OnlineAssetTestSupport.SeedScopeAsync(_db);
+    private Task SeedAsync()
+    {
+        return OnlineAssetTestSupport.SeedScopeAsync(_db);
+    }
 
     private sealed class FakeDispatchService : IOnlineLiveOpsDispatchService
     {
@@ -234,17 +236,14 @@ public sealed class GameOnlinePlayerSegmentServiceTests : IDisposable
 
         public Task<OnlinePlayerSegmentSyncResponse> SyncSegmentToOnlineAsync(GameOnlinePlayerSegmentEntity segment, long serverId, string reason)
         {
-            if (FailNextSync)
-            {
-                throw BusinessError.Oh(OnlineErrorCode.StateOperationForbidden);
-            }
+            if (FailNextSync) throw BusinessError.Oh(OnlineErrorCode.StateOperationForbidden);
 
             return Task.FromResult(new OnlinePlayerSegmentSyncResponse
             {
                 OnlineAction = "syncPlayerSegment",
                 OnlineSegmentId = NextOnlineSegmentId,
                 ConfirmVersion = NextConfirmVersion,
-                SyncedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                SyncedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
             });
         }
 
@@ -265,9 +264,6 @@ public sealed class GameOnlinePlayerSegmentServiceTests : IDisposable
     {
         _authorization.Dispose();
         _scopeOwner.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        if (File.Exists(_dbPath)) File.Delete(_dbPath);
     }
 }

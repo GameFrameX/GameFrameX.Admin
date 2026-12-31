@@ -14,7 +14,7 @@ public sealed class AdvancedQueryRedeemCodeActiveFilterTests : IDisposable
 
     public AdvancedQueryRedeemCodeActiveFilterTests()
     {
-        var config = new ConnectionConfig { DbType = DbType.Sqlite, ConnectionString = $"DataSource={_dbPath}", };
+        var config = new ConnectionConfig { DbType = DbType.Sqlite, ConnectionString = $"DataSource={_dbPath}" };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _db = new SqlSugarScope(config);
         SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
@@ -41,24 +41,21 @@ public sealed class AdvancedQueryRedeemCodeActiveFilterTests : IDisposable
     private ISugarQueryable<GameRedeemCodeEntity> BuildQuery(bool? isActive)
     {
         return _db.Queryable<GameRedeemCodeEntity>()
-                  .WhereIF(isActive.HasValue, u => u.IsActive == isActive!.Value);
+            .WhereIF(isActive.HasValue, u => u.IsActive == isActive!.Value);
     }
 
     private async Task SeedAsync()
     {
         var nowDt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        await _db.Insertable(new GameRedeemCodeEntity { Id = 1, Code = "C1", IsActive = true, UsageLimit = 10, UsedCount = 0, StartTime = nowDt, EndTime = nowDt, Description = "d", Contents = "[]", IsDeleted = false, CreatedTime = now, }).ExecuteCommandAsync();
-        await _db.Insertable(new GameRedeemCodeEntity { Id = 2, Code = "C2", IsActive = false, UsageLimit = 10, UsedCount = 0, StartTime = nowDt, EndTime = nowDt, Description = "d", Contents = "[]", IsDeleted = false, CreatedTime = now, }).ExecuteCommandAsync();
-        await _db.Insertable(new GameRedeemCodeEntity { Id = 3, Code = "C3", IsActive = true, UsageLimit = 10, UsedCount = 0, StartTime = nowDt, EndTime = nowDt, Description = "d", Contents = "[]", IsDeleted = false, CreatedTime = now, }).ExecuteCommandAsync();
+        await _db.Insertable(new GameRedeemCodeEntity { Id = 1, Code = "C1", IsActive = true, UsageLimit = 10, UsedCount = 0, StartTime = nowDt, EndTime = nowDt, Description = "d", Contents = "[]", IsDeleted = false, CreatedTime = now }).ExecuteCommandAsync();
+        await _db.Insertable(new GameRedeemCodeEntity { Id = 2, Code = "C2", IsActive = false, UsageLimit = 10, UsedCount = 0, StartTime = nowDt, EndTime = nowDt, Description = "d", Contents = "[]", IsDeleted = false, CreatedTime = now }).ExecuteCommandAsync();
+        await _db.Insertable(new GameRedeemCodeEntity { Id = 3, Code = "C3", IsActive = true, UsageLimit = 10, UsedCount = 0, StartTime = nowDt, EndTime = nowDt, Description = "d", Contents = "[]", IsDeleted = false, CreatedTime = now }).ExecuteCommandAsync();
     }
 
     public void Dispose()
     {
         _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        if (File.Exists(_dbPath)) File.Delete(_dbPath);
     }
 }

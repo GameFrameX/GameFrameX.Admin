@@ -22,7 +22,7 @@ public sealed class DiffLogCredentialRedactionTests
         var configuration = new DbConnectionConfig
         {
             ConfigId = "main", DbType = DbType.Sqlite, ConnectionString = $"DataSource={databasePath}", IsAutoCloseConnection = false,
-            DbSettings = new DbSettings { EnableDiffLog = true },
+            DbSettings = new DbSettings { EnableDiffLog = true }
         };
         SqlSugarSetup.SetDbConfig(configuration);
         try

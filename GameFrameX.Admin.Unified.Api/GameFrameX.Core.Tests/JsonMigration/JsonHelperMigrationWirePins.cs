@@ -117,13 +117,13 @@ internal static class JsonHelperMigrationWirePins
             OfferId = "offer-123",
             ZoneId = "1",
             AppKey = "app-key-<中文>",
-            Platform = "android",
+            Platform = "android"
         };
         values["minigame.merchantScope"] = options.MerchantScope;
         var order = new PurchasePaymentOrder
         {
             Id = 9007199254740993, ApplicationId = 1300000000001, Environment = "sandbox", AccountId = "1001", Currency = "CNY",
-            ProductId = "商品<1>&\"", PublicOrderId = "PO-中文\"<b>", AmountMinor = 600,
+            ProductId = "商品<1>&\"", PublicOrderId = "PO-中文\"<b>", AmountMinor = 600
         };
         var buildSignData = typeof(WeChatMiniGamePaymentPayloadProvider).GetMethod("BuildSignData", PrivateStatic)!;
         values["minigame.signData"] = (string)buildSignData.Invoke(null, new object[] { options, order })!;
@@ -187,7 +187,7 @@ internal static class JsonHelperMigrationWirePins
         handler.SetJson("https://api.xsolla.com/v2/project/7/transactions/123456789012345", transactionJson);
         handler.SetJson("/v2/project/7/transactions",
             "{\"transactions\":[" + transactionJson.Replace("\"external_id\"", "\"External_Id\"") + ",{\"transaction_id\":2}],\"total_count\":2}");
-        var setting = new XsollaPayOptionSetting { XsollaPaymentMerchantId = 1, XsollaPaymentProjectId = 7, XsollaPaymentApiKey = "key", };
+        var setting = new XsollaPayOptionSetting { XsollaPaymentMerchantId = 1, XsollaPaymentProjectId = 7, XsollaPaymentApiKey = "key" };
         var manager = new TransactionManager();
         var transaction = await manager.GetTransactionByIdAsync(new HttpClient(handler, false), 123456789012345, setting, false);
         values["xsolla.transaction"] = string.Join("|", transaction!.TransactionId.ToString(CultureInfo.InvariantCulture), transaction.ExternalId,
@@ -205,7 +205,7 @@ internal static class JsonHelperMigrationWirePins
     {
         var data = SendEmailTemplateDataMapper.FromDictionary(new Dictionary<string, string>
         {
-            ["username"] = "玩家<中文>&\"", ["verification_code"] = "654321", ["expiry_minutes"] = "10",
+            ["username"] = "玩家<中文>&\"", ["verification_code"] = "654321", ["expiry_minutes"] = "10"
         });
         values["ses.templateData"] = data.ToJson();
         values["ses.templateDataDefault"] = new SendEmailTemplateData().ToJson();
@@ -221,7 +221,7 @@ internal static class JsonHelperMigrationWirePins
         values["serverParameters.merged"] = (string)merge.Invoke(null, new object[]
         {
             "{\"MaxPlayer\":\"100\",\"区域\":\"<值>&\\\"\",\"Empty\":\"\"}",
-            "{\"MaxPlayer\":\"200\",\"Note\":\"新\"}",
+            "{\"MaxPlayer\":\"200\",\"Note\":\"新\"}"
         })!;
         var parse = typeof(GameAreaProvisionService).GetMethod("ParseServerParameters", PrivateStatic)!;
         var parsed = (Dictionary<string, string>)parse.Invoke(null, new object[] { "{\"A\":\"1\",\"b\":\"2\"}" })!;
@@ -237,8 +237,8 @@ internal static class JsonHelperMigrationWirePins
         var merged = (Dictionary<string, object?>)merge.Invoke(null, new object[]
         {
             "publishRemoteConfig",
-            new { ConfigId = 5, ServerId = 99, Reason = "原因<b>&\"", Extra = "dropped", Nested = new { A = 1, }, },
-            scope,
+            new { ConfigId = 5, ServerId = 99, Reason = "原因<b>&\"", Extra = "dropped", Nested = new { A = 1 } },
+            scope
         })!;
         values["online.projection"] = string.Join("|", merged.OrderBy(pair => pair.Key, StringComparer.Ordinal)
             .Select(pair => pair.Key + "=" + (pair.Value is JsonElement element ? element.GetRawText() : Convert.ToString(pair.Value))));
@@ -247,8 +247,8 @@ internal static class JsonHelperMigrationWirePins
         var searchMerged = (Dictionary<string, object?>)search.Invoke(null, new object[]
         {
             "playerSearch",
-            new { PlayerId = 3001, ServerId = 99, PageIndex = 2, Reason = "r", Keyword = "k", TargetPlayerId = 7, DryRun = true, },
-            new OnlineScopeContext(78, "summary"),
+            new { PlayerId = 3001, ServerId = 99, PageIndex = 2, Reason = "r", Keyword = "k", TargetPlayerId = 7, DryRun = true },
+            new OnlineScopeContext(78, "summary")
         })!;
         values["online.projectionSearch"] = string.Join("|", searchMerged.OrderBy(pair => pair.Key, StringComparer.Ordinal)
             .Select(pair => pair.Key + "=" + (pair.Value is JsonElement element ? element.GetRawText() : Convert.ToString(pair.Value))));
@@ -259,7 +259,7 @@ internal static class JsonHelperMigrationWirePins
         var normalize = typeof(GameAppServerConfigService).GetMethod("NormalizeAndStamp", PrivateStatic)!;
         var request = new GameAppServerConfigBaseRequest
         {
-            Config = "{\n  \"b\": 1, \"a\": \"中文<\\\"值\\\">\", \"arr\": [1, 2.5, null, true, \"\\u4e2d\"], \"big\": 9007199254740993, \"esc\": \"\\u003Cb\\u003E\" }",
+            Config = "{\n  \"b\": 1, \"a\": \"中文<\\\"值\\\">\", \"arr\": [1, 2.5, null, true, \"\\u4e2d\"], \"big\": 9007199254740993, \"esc\": \"\\u003Cb\\u003E\" }"
         };
         normalize.Invoke(null, new object[] { request });
         values["serverConfig.normalized"] = request.Config;
@@ -272,23 +272,24 @@ internal static class JsonHelperMigrationWirePins
             {
                 Id = 5, SwitchKey = "b-key", DisplayName = "显示<b>", Description = null, Audience = "Both", ValueJson = "{\"v\":1}",
                 StartTime = 1700000000, EndTime = null, Platform = "ios", Package = "default", Language = "zh-CN", Channel = "default",
-                Priority = 1, RolloutPercent = 50, DeviceWhitelistJson = "[]",
+                Priority = 1, RolloutPercent = 50, DeviceWhitelistJson = "[]"
             },
             new()
             {
                 Id = 3, SwitchKey = "a-key", DisplayName = "另一个", Description = "描述&\"", Audience = "Player", ValueJson = "{}",
                 StartTime = null, EndTime = 1900000000, Platform = "android", Package = "<pkg>", Language = "en", Channel = "default",
-                Priority = 2, RolloutPercent = 100, DeviceWhitelistJson = null,
-            },
+                Priority = 2, RolloutPercent = 100, DeviceWhitelistJson = null
+            }
         };
         values["featureSwitch.version"] = (string)buildVersion.Invoke(null, new object[] { rows })!;
 
         var create = GamePlayerOrderTestContext.Create(1);
-        create.Selection = new Dictionary<string, string> { ["size"] = "L<大>", ["color"] = "红色&\"", };
+        create.Selection = new Dictionary<string, string> { ["size"] = "L<大>", ["color"] = "红色&\"" };
         var intent = GamePlayerOrderIntentParser.Parse(create);
         values["purchaseIntent.selectionJson"] = intent.SelectionJson!;
 
-        const string catalog = "{\"catalogVersion\":\"catalog-中文\",\"applicationCode\":\"fixture\",\"currency\":\"CNY\",\"items\":[{\"productId\":\"100<1>\",\"offerKey\":\"offer_A\",\"productType\":\"currency\",\"amountMinor\":600,\"currency\":\"CNY\",\"channels\":[\"wechatminigame\"],\"repeatable\":true,\"oncePerSeason\":false,\"seasonRequired\":false,\"selectionKeys\":[\"color\",\"size\"],\"status\":\"onSale\",\"grantSpec\":{\"name\":\"奖励<b>&\\\"\",\"n\":1.5,\"big\":9007199254740993,\"nested\":{\"x\":[1,\"a\",null,true]},\"empty\":{}}}]}";
+        const string catalog =
+            "{\"catalogVersion\":\"catalog-中文\",\"applicationCode\":\"fixture\",\"currency\":\"CNY\",\"items\":[{\"productId\":\"100<1>\",\"offerKey\":\"offer_A\",\"productType\":\"currency\",\"amountMinor\":600,\"currency\":\"CNY\",\"channels\":[\"wechatminigame\"],\"repeatable\":true,\"oncePerSeason\":false,\"seasonRequired\":false,\"selectionKeys\":[\"color\",\"size\"],\"status\":\"onSale\",\"grantSpec\":{\"name\":\"奖励<b>&\\\"\",\"n\":1.5,\"big\":9007199254740993,\"nested\":{\"x\":[1,\"a\",null,true]},\"empty\":{}}}]}";
         var document = GamePlayerOrderCatalogDocument.Parse(catalog);
         values["catalog.digest"] = document.Digest;
         values["catalog.grantSpecJson"] = document.Items[0].GrantSpecJson;
@@ -302,7 +303,7 @@ internal static class JsonHelperMigrationWirePins
             InvokeContentType(isContentTypeAllowed, "", "text/plain"),
             InvokeContentType(isContentTypeAllowed, "  ", "text/plain"),
             InvokeContentType(isContentTypeAllowed, "not-json", "text/plain"),
-            InvokeContentType(isContentTypeAllowed, "null", "text/plain"),
+            InvokeContentType(isContentTypeAllowed, "null", "text/plain")
         });
     }
 
@@ -318,9 +319,9 @@ internal static class JsonHelperMigrationWirePins
         values["platformConfig.rateLimit"] = PlatformRateLimitConfigProvider.Serialize(PlatformRateLimitConfigProvider.CreateDefaultSettings());
         values["platformConfig.captcha"] = PlatformCaptchaConfigProvider.Serialize(new PlatformCaptchaSettings
         {
-            Version = 3, CaptchaType = 10, CodeLength = 6, ExpirySeconds = 120, IgnoreCase = false, IsEnabled = true,
+            Version = 3, CaptchaType = 10, CodeLength = 6, ExpirySeconds = 120, IgnoreCase = false, IsEnabled = true
         });
-        values["platformConfig.scopes"] = GameAppOpenAccessService.NormalizeScopesJson(new List<string> { "package-report", "范围 <b>&\"", });
+        values["platformConfig.scopes"] = GameAppOpenAccessService.NormalizeScopesJson(new List<string> { "package-report", "范围 <b>&\"" });
         values["platformConfig.validScopes"] = string.Join("|", GameAppOpenAccessService.EnsureValidScopes("[\"a\",\"B\",\"中文\"]"));
     }
 
@@ -336,7 +337,7 @@ internal static class JsonHelperMigrationWirePins
     {
         // 拒绝体是完整 Foundation 信封，带秒级时间戳；钉形态时只把 time 归一化，其余字节原样比较
         values["middleware.envelopeRejected"] = Regex.Replace(
-            await WriteResponseAsync(context => MiddlewareResponseWriter.WriteEnvelopeAsync(context, 401, GameFrameX.Foundation.Http.Normalization.HttpJsonResultData<object>.Error((int)TransportErrorCode.SignatureInvalid, "缺少签名&<b>"))),
+            await WriteResponseAsync(context => MiddlewareResponseWriter.WriteEnvelopeAsync(context, 401, Foundation.Http.Normalization.HttpJsonResultData<object>.Error((int)TransportErrorCode.SignatureInvalid, "缺少签名&<b>"))),
             "\"time\":\\d+", "\"time\":<time>");
     }
 
@@ -357,7 +358,7 @@ internal static class JsonHelperMigrationWirePins
         // 审计归档摘要：与 AuditRetentionService.ExecuteAsync 的日志参数同一表达式。
         values["audit.retentionSummary"] = JsonSerializer.Serialize(new AuditRetentionExecutionResult
         {
-            Enabled = true, ElapsedMilliseconds = 42, Tables = { new AuditRetentionTableResult { LogKind = "访问日志", ArchivedCount = 3, PurgedCount = 0, }, },
+            Enabled = true, ElapsedMilliseconds = 42, Tables = { new AuditRetentionTableResult { LogKind = "访问日志", ArchivedCount = 3, PurgedCount = 0 } }
         });
         // 广告回调配置用途 JSON：经真实私有方法采样。
         var buildPurpose = typeof(AdvertisementCallbackConfigService).GetMethod("BuildParameterPurposeJson", PrivateStatic)!;
@@ -373,28 +374,28 @@ internal static class JsonHelperMigrationWirePins
     /// 由 <see cref="JsonHelperMigrationWirePinTests"/> 以迁移后的写法复算比对。</summary>
     private static void CaptureInlineShapes(IDictionary<string, string> values)
     {
-        values["shape.wechatAttachment"] = JsonSerializer.Serialize(new { playerId = "3001", AreaId = 1L, OrderId = "PO-<订单>&\"", });
-        values["shape.wechatCodeUrl"] = JsonSerializer.Serialize(new { codeUrl = "weixin://wxpay/bizpayurl?pr=<中文>&x=\"1\"", });
+        values["shape.wechatAttachment"] = JsonSerializer.Serialize(new { playerId = "3001", AreaId = 1L, OrderId = "PO-<订单>&\"" });
+        values["shape.wechatCodeUrl"] = JsonSerializer.Serialize(new { codeUrl = "weixin://wxpay/bizpayurl?pr=<中文>&x=\"1\"" });
         values["shape.sessionConfig"] = JsonSerializer.Serialize(new Dictionary<string, object>
         {
-            ["same"] = new Dictionary<string, string> { ["md5"] = "m-1", },
+            ["same"] = new Dictionary<string, string> { ["md5"] = "m-1" },
             ["full"] = new Dictionary<string, object>
             {
                 ["md5"] = "m-2",
-                ["config"] = JsonSerializer.SerializeToElement(new { a = 1, b = "中文<", nested = new[] { 1.5, true, (object?)null, }, }),
-            },
+                ["config"] = JsonSerializer.SerializeToElement(new { a = 1, b = "中文<", nested = new[] { 1.5, true, (object?)null } })
+            }
         });
-        values["shape.qualificationKeyArray"] = JsonSerializer.Serialize(new[] { "1300000000001", "sandbox", "1001", "3001", "2001", "premiumBattlepass", null, });
-        values["shape.accountDeletedMessage"] = JsonSerializer.Serialize(new { @event = "account.deleted", userId = 5L, account = "账号<b>&\"", });
-        values["shape.membershipRevokedMessage"] = JsonSerializer.Serialize(new { @event = "membership.revoked", userId = 5L, account = "账号", roleIds = new long[] { 9, 3, }, });
+        values["shape.qualificationKeyArray"] = JsonSerializer.Serialize(new[] { "1300000000001", "sandbox", "1001", "3001", "2001", "premiumBattlepass", null });
+        values["shape.accountDeletedMessage"] = JsonSerializer.Serialize(new { @event = "account.deleted", userId = 5L, account = "账号<b>&\"" });
+        values["shape.membershipRevokedMessage"] = JsonSerializer.Serialize(new { @event = "membership.revoked", userId = 5L, account = "账号", roleIds = new long[] { 9, 3 } });
         values["shape.archiveBranches"] = JsonSerializer.Serialize(new Dictionary<string, List<string>>
         {
-            ["Energy"] = new List<string> { "a", "中文", }, ["Board"] = new List<string>(),
+            ["Energy"] = new() { "a", "中文" }, ["Board"] = new()
         });
-        values["shape.cursorLikeList"] = JsonSerializer.Serialize(new List<long> { 1, 9007199254740993, -5, });
+        values["shape.cursorLikeList"] = JsonSerializer.Serialize(new List<long> { 1, 9007199254740993, -5 });
         // 特殊浮点与转换器：走 JsonSerializerOptionsProvider.Embedded（Foundation 默认拷贝 + long Id 字符串化），即种子数据落库所用的同一选项实例
-        values["shape.specialFloats"] = JsonSerializer.Serialize(new { Value = double.NaN, Positive = double.PositiveInfinity, Negative = double.NegativeInfinity, Single = float.NaN, }, JsonSerializerOptionsProvider.Embedded);
-        values["shape.stringEnum"] = JsonSerializer.Serialize(new { Day = DayOfWeek.Monday, }, JsonSerializerOptionsProvider.Embedded);
-        values["shape.longIdentifierConverter"] = JsonSerializer.Serialize(new { Id = 9007199254740993L, OwnerId = 5L, Count = 3, ApplicationId = 1300000000001L, }, JsonSerializerOptionsProvider.Embedded);
+        values["shape.specialFloats"] = JsonSerializer.Serialize(new { Value = double.NaN, Positive = double.PositiveInfinity, Negative = double.NegativeInfinity, Single = float.NaN }, JsonSerializerOptionsProvider.Embedded);
+        values["shape.stringEnum"] = JsonSerializer.Serialize(new { Day = DayOfWeek.Monday }, JsonSerializerOptionsProvider.Embedded);
+        values["shape.longIdentifierConverter"] = JsonSerializer.Serialize(new { Id = 9007199254740993L, OwnerId = 5L, Count = 3, ApplicationId = 1300000000001L }, JsonSerializerOptionsProvider.Embedded);
     }
 }

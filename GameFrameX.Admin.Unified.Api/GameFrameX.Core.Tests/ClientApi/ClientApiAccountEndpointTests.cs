@@ -27,7 +27,7 @@ public sealed class ClientApiAccountEndpointTests
             {
                 UserName = "guest-c108",
                 Password = "password",
-                PackageId = CommerceTestContext.PackageId,
+                PackageId = CommerceTestContext.PackageId
             });
 
             var root = ClientApiResultReader.Read(result);
@@ -53,7 +53,7 @@ public sealed class ClientApiAccountEndpointTests
             {
                 UserName = "guest-c108",
                 Password = "password",
-                PackageId = CommerceTestContext.PackageId,
+                PackageId = CommerceTestContext.PackageId
             });
 
             var root = ClientApiResultReader.Read(result);
@@ -77,7 +77,7 @@ public sealed class ClientApiAccountEndpointTests
             _ = await SendAccountAsync(client, db.TestApplication.Id, nameof(GameAccountController.Get), new GameAccountQueryByIdRequest
             {
                 Id = 1002,
-                AccessToken = token.Token,
+                AccessToken = token.Token
             }, HttpStatusCode.Forbidden);
         }
     }
@@ -96,7 +96,7 @@ public sealed class ClientApiAccountEndpointTests
             var result = await SendAccountAsync(client, db.TestApplication.Id, nameof(GameAccountController.LogOff), new GameAccountLogOffRequest
             {
                 Id = user.Id,
-                AccessToken = token.Token,
+                AccessToken = token.Token
             });
 
             var saved = await db.MainDb.Queryable<GameUserEntity>().FirstAsync(u => u.Id == user.Id);
@@ -122,7 +122,7 @@ public sealed class ClientApiAccountEndpointTests
             {
                 UserId = user.Id,
                 Phone = "13800138000",
-                AccessToken = token.Token,
+                AccessToken = token.Token
             });
 
             var saved = await db.MainDb.Queryable<GameUserEntity>().FirstAsync(u => u.Id == user.Id);
@@ -146,7 +146,7 @@ public sealed class ClientApiAccountEndpointTests
             {
                 UserId = user.Id,
                 Phone = "13800138000",
-                AccessToken = token.Token,
+                AccessToken = token.Token
             });
             Assert.Equal(0, ClientApiResultReader.Code(bindResult));
 
@@ -154,13 +154,13 @@ public sealed class ClientApiAccountEndpointTests
             {
                 Id = user.Id,
                 Type = "phone",
-                AccessToken = token.Token,
+                AccessToken = token.Token
             });
             var unbindEmail = await SendAccountAsync(client, db.TestApplication.Id, nameof(GameAccountController.Unbind), new GameAccountUnbindRequest
             {
                 Id = user.Id,
                 Type = "email",
-                AccessToken = token.Token,
+                AccessToken = token.Token
             });
 
             var saved = await db.MainDb.Queryable<GameUserEntity>().FirstAsync(u => u.Id == user.Id);
@@ -176,7 +176,7 @@ public sealed class ClientApiAccountEndpointTests
         object request, HttpStatusCode expected = HttpStatusCode.OK, string bearer = "")
     {
         using (var response = await DeviceLoginHttpTests.SendSignedAsync(client, applicationId,
-            "/api/GameAccount/" + action, JsonSerializer.Serialize(request), bearer))
+                   "/api/GameAccount/" + action, JsonSerializer.Serialize(request), bearer))
         {
             Assert.Equal(expected, response.StatusCode);
             using (var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync()))
@@ -197,6 +197,7 @@ public sealed class ClientApiAccountEndpointTests
             var owner = database.SeedUser(1001, "platform-owner");
             var issuer = server.Services.GetRequiredService<ClientApiTokenIssuer>();
             var token = await issuer.IssueAsync(owner, "Guest", applicationId);
+
             async Task VerifyAsync(string bind, object bindRequest, string unbind, object unbindRequest,
                 Func<GameUserEntity, string?> readBinding)
             {
@@ -210,6 +211,7 @@ public sealed class ClientApiAccountEndpointTests
                     Assert.Equal((int)AccountErrorCode.AccountOrPasswordError, ClientApiResultReader.Code(denied));
                     apple.Password = string.Empty;
                 }
+
                 result = await SendAccountAsync(client, applicationId, unbind, unbindRequest, bearer: "Bearer " + token.Token);
                 Assert.Equal(0, ClientApiResultReader.Code(result));
                 Assert.Null(readBinding(await database.MainDb.Queryable<GameUserEntity>().InSingleAsync(owner.Id)));
@@ -257,10 +259,8 @@ public sealed class ClientApiAccountEndpointTests
             var legacy = await issuer.IssueAsync(owner, "Email");
             var bearer = "Bearer " + token.Token;
             foreach (var credential in new[] { "", "Bearer invalid", "Bearer " + foreign.Token, "Bearer " + legacy.Token })
-            {
                 await SendAccountAsync(client, applicationId, nameof(GameAccountController.ReActive),
                     new GameAccountReactivateRequest { Id = owner.Id }, HttpStatusCode.Forbidden, credential);
-            }
             await SendAccountAsync(client, applicationId, nameof(GameAccountController.BindPhone),
                 new GameAccountBindPhoneRequest { UserId = other.Id, Phone = "13800138000", AccessToken = token.Token },
                 HttpStatusCode.Forbidden);
@@ -285,11 +285,13 @@ public sealed class ClientApiAccountEndpointTests
             var hash = passwords.Hash("second-password");
             await database.MainDb.Updateable<GameUserEntity>().SetColumns(row => row.EmailPassword == hash)
                 .Where(row => row.Id == 2001).ExecuteCommandAsync();
+
             Task<GameLoginProof?> Verify(string identifier, string password)
             {
-                return provider.VerifyAsync(1, 1, global::System.Text.Json.JsonSerializer.SerializeToElement(
+                return provider.VerifyAsync(1, 1, JsonSerializer.SerializeToElement(
                     new { Identifier = identifier, Password = password }), default);
             }
+
             Assert.Equal(2001L, (await Verify("player", "first-password"))?.ExistingUserId);
             Assert.Equal(2001L, (await Verify("player@example.test", "second-password"))?.ExistingUserId);
             Assert.Null(await Verify("player", "second-password"));

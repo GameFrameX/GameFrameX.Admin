@@ -45,13 +45,13 @@ internal static class ApplicationMembershipConcurrencyScenarios
                 Assert.Equal(
                     new[] { survivor },
                     await host.Db.Queryable<ApplicationMemberEntity>()
-                              .Where(member => member.ApplicationId == application)
-                              .Select(member => member.UserId)
-                              .ToListAsync());
+                        .Where(member => member.ApplicationId == application)
+                        .Select(member => member.UserId)
+                        .ToListAsync());
                 Assert.Equal(ApplicationEndpointDecision.Allowed, await host.Authorization.AuthorizeEndpointAsync(
                     survivor,
                     false,
-                    new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gameMail/page", },
+                    new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gameMail/page" },
                     application));
             }
         }
@@ -76,7 +76,7 @@ internal static class ApplicationMembershipConcurrencyScenarios
             {
                 ApplicationId = application,
                 UserId = ApplicationTestHost.Member,
-                RoleIds = new List<long> { mailRole, mailRole },
+                RoleIds = new List<long> { mailRole, mailRole }
             }))).ToList();
 
             await Task.WhenAll(grants);
@@ -85,10 +85,7 @@ internal static class ApplicationMembershipConcurrencyScenarios
         }
         finally
         {
-            foreach (var session in sessions)
-            {
-                session.Dispose();
-            }
+            foreach (var session in sessions) session.Dispose();
         }
     }
 
@@ -103,9 +100,9 @@ internal static class ApplicationMembershipConcurrencyScenarios
         {
             await deleter.Db.Ado.BeginTranAsync();
             await deleter.Db.Updateable<UserEntity>()
-                          .SetColumns(user => new UserEntity { IsDeleted = true, RowVersion = user.RowVersion + 1 })
-                          .Where(user => user.Id == ApplicationTestHost.Member)
-                          .ExecuteCommandAsync();
+                .SetColumns(user => new UserEntity { IsDeleted = true, RowVersion = user.RowVersion + 1 })
+                .Where(user => user.Id == ApplicationTestHost.Member)
+                .ExecuteCommandAsync();
 
             var grant = await GrantAndAwaitHolderAsync(host, ApplicationTestHost.OperatorA, application, mailRole, deleter);
 
@@ -126,9 +123,9 @@ internal static class ApplicationMembershipConcurrencyScenarios
         {
             await deleter.Db.Ado.BeginTranAsync();
             await deleter.Db.Updateable<RoleEntity>()
-                          .SetColumns(role => new RoleEntity { IsDeleted = true, RowVersion = role.RowVersion + 1 })
-                          .Where(role => role.Id == mailRole)
-                          .ExecuteCommandAsync();
+                .SetColumns(role => new RoleEntity { IsDeleted = true, RowVersion = role.RowVersion + 1 })
+                .Where(role => role.Id == mailRole)
+                .ExecuteCommandAsync();
 
             var grant = await GrantAndAwaitHolderAsync(host, ApplicationTestHost.OperatorA, application, mailRole, deleter);
 
@@ -155,7 +152,7 @@ internal static class ApplicationMembershipConcurrencyScenarios
             {
                 ApplicationId = application,
                 UserId = ApplicationTestHost.Member,
-                RoleIds = new List<long> { mailRole },
+                RoleIds = new List<long> { mailRole }
             }));
 
             // 并发仲裁的直接证据：删除方持有未提交的主行写入时，授予的版本条件确认无法完成，也不会提前结束。
@@ -183,10 +180,7 @@ internal static class ApplicationMembershipConcurrencyScenarios
     {
         var application = await host.SeedApplicationAsync("ROMA");
         var administratorRole = await host.AdministratorTemplateIdAsync();
-        foreach (var administratorId in administratorIds)
-        {
-            await host.GrantFromSuperAdministratorAsync(application, administratorId, administratorRole);
-        }
+        foreach (var administratorId in administratorIds) await host.GrantFromSuperAdministratorAsync(application, administratorId, administratorRole);
 
         await host.RevokeFromSuperAdministratorAsync(application, ApplicationTestHost.SuperAdministrator);
         return application;
@@ -194,7 +188,7 @@ internal static class ApplicationMembershipConcurrencyScenarios
 
     private static ApplicationMemberChangeRequest RevokeEveryRole(long application, long userId)
     {
-        return new ApplicationMemberChangeRequest { ApplicationId = application, UserId = userId, RoleIds = new(), };
+        return new ApplicationMemberChangeRequest { ApplicationId = application, UserId = userId, RoleIds = new List<long>() };
     }
 
     private static async Task<Attempt> CaptureAsync(Task revoke)

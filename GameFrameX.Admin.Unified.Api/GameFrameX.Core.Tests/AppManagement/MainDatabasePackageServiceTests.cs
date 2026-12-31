@@ -1,6 +1,7 @@
 using GameFrameX.Core.Tests.Application;
 using GameFrameX.Application.ClientDelivery.GameAppPackage;
 using GameFrameX.Application.ClientDelivery.GameAppPackage.Dto;
+using GameFrameX.Core.BaseInputOutput;
 using GameFrameX.Core.Exceptions;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Core.Tests.ClientApi;
@@ -21,8 +22,8 @@ public sealed class MainDatabasePackageServiceTests
             using (var authorization = database.AuthorizeAdmin("api/gameAppPackage/add", "api/gameAppPackage/list", "api/gameAppPackage/select"))
             {
                 var service = CreateService(database);
-                var first = await authorization.For("api/gameAppPackage/add", service).AddAsync(Input("first", isDefault: true));
-                var second = await authorization.For("api/gameAppPackage/add", service).AddAsync(Input("second", isDefault: true));
+                var first = await authorization.For("api/gameAppPackage/add", service).AddAsync(Input("first", true));
+                var second = await authorization.For("api/gameAppPackage/add", service).AddAsync(Input("second", true));
                 Assert.False((await database.MainDb.Queryable<GameAppPackageEntity>().InSingleAsync(first.Id)).IsDefault);
                 Assert.True((await database.MainDb.Queryable<GameAppPackageEntity>().InSingleAsync(second.Id)).IsDefault);
                 var childInput = Input("child");
@@ -34,7 +35,7 @@ public sealed class MainDatabasePackageServiceTests
                 await Assert.ThrowsAsync<BusinessException>(() => authorization.For("api/gameAppPackage/add", service).AddAsync(invalid));
                 await Assert.ThrowsAsync<BusinessException>(() => authorization.For("api/gameAppPackage/add", service).AddAsync(Input("first")));
                 Assert.Equal(3, (await authorization.For("api/gameAppPackage/list", service).ListAsync()).Count);
-                Assert.Single(await authorization.For("api/gameAppPackage/select", service).SelectAsync(new() { SearchKey = "child" }));
+                Assert.Single(await authorization.For("api/gameAppPackage/select", service).SelectAsync(new BaseSelectPageRequest { SearchKey = "child" }));
             }
         }
     }
@@ -62,7 +63,7 @@ public sealed class MainDatabasePackageServiceTests
         return new AddGameAppPackageRequest
         {
             Name = name, PackageName = name, PlatformCode = "android", ChannelId = 10,
-            PackageVersion = "1.0.0", Remark = "test", IsDefault = isDefault,
+            PackageVersion = "1.0.0", Remark = "test", IsDefault = isDefault
         };
     }
 
@@ -72,12 +73,12 @@ public sealed class MainDatabasePackageServiceTests
             typeof(GlobalChannelDefinitionEntity), typeof(ChannelDefinitionEntity));
         database.MainDb.Insertable(new GlobalPlatformEntity
         {
-            Id = 1, Name = "android", Description = "Android", IsEnabled = true, IsDeleted = false,
+            Id = 1, Name = "android", Description = "Android", IsEnabled = true, IsDeleted = false
         }).ExecuteCommand();
         database.MainDb.Insertable(new GlobalChannelDefinitionEntity
         {
             Id = 10, Name = "official", Description = "Official", Scope = ChannelScopeEnum.System,
-            IsEnabled = true, IsDeleted = false,
+            IsEnabled = true, IsDeleted = false
         }).ExecuteCommand();
         return new GameAppPackageService(
             new SqlSugarRepository<GameAppPackageEntity> { Context = database.MainDb },

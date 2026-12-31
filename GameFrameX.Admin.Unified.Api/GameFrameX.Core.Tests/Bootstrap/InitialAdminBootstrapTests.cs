@@ -37,7 +37,7 @@ public sealed class InitialAdminBootstrapTests : IDisposable
         typeof(UserEntity),
         typeof(RoleEntity),
         typeof(RoleMenuEntity),
-        typeof(UserRoleEntity),
+        typeof(UserRoleEntity)
     };
 
     private readonly List<string> _dbPaths = new();
@@ -58,9 +58,9 @@ public sealed class InitialAdminBootstrapTests : IDisposable
             ConfigId = "main",
             DbType = DbType.Sqlite,
             ConnectionString = $"DataSource={dbPath}",
-            DbSettings = new DbSettings { EnableInitDb = true, EnableDiffLog = false, },
-            TableSettings = new TableSettings { EnableInitTable = true, EnableIncreTable = false, },
-            SeedSettings = new SeedSettings { EnableInitSeed = true, EnableIncreSeed = false, },
+            DbSettings = new DbSettings { EnableInitDb = true, EnableDiffLog = false },
+            TableSettings = new TableSettings { EnableInitTable = true, EnableIncreTable = false },
+            SeedSettings = new SeedSettings { EnableInitSeed = true, EnableIncreSeed = false }
         };
         SqlSugarSetup.SetDbConfig(config);
         _config = config;
@@ -72,137 +72,157 @@ public sealed class InitialAdminBootstrapTests : IDisposable
         var reservedMenuIds = MenuSeedCatalog.SuperAdminOnlySubtreeMenuIds;
         var readableMenuIds = MenuSeedCatalog.AdminReadableSuperAdminOnlyMenuIds;
         return MenuSeedCatalog.AllDefinitions
-                              .Where(u => !u.Key.StartsWith("permission:auto:", StringComparison.Ordinal))
-                              .Select(u => StableSeedId.Menu(u.Key))
-                              .Where(id => !ExplicitActionMenus.Identifiers.Contains(id))
-                              .Where(id => !reservedMenuIds.Contains(id) || readableMenuIds.Contains(id))
-                              .ToHashSet();
+            .Where(u => !u.Key.StartsWith("permission:auto:", StringComparison.Ordinal))
+            .Select(u => StableSeedId.Menu(u.Key))
+            .Where(id => !ExplicitActionMenus.Identifiers.Contains(id))
+            .Where(id => !reservedMenuIds.Contains(id) || readableMenuIds.Contains(id))
+            .ToHashSet();
     }
 
     [Fact]
     public async Task FirstInstallWithEnv_CreatesSingleAdminWithNonSuperAdminMenus()
     {
         using (new TemporaryEnvironment(InitialAdminBootstrap.InitialAccountEnvironmentVariable, InitialAccount))
-        { using (new TemporaryEnvironment(InitialAdminBootstrap.InitialPasswordEnvironmentVariable, InitialPassword))
-        { using (var scope = CreateScope())
         {
-            SqlSugarSetup.InitDatabase(scope, _config, MainSeedTypes);
-            await InitialAdminBootstrap.RunAsync(scope);
+            using (new TemporaryEnvironment(InitialAdminBootstrap.InitialPasswordEnvironmentVariable, InitialPassword))
+            {
+                using (var scope = CreateScope())
+                {
+                    SqlSugarSetup.InitDatabase(scope, _config, MainSeedTypes);
+                    await InitialAdminBootstrap.RunAsync(scope);
 
-            var db = scope.GetConnectionScope("main");
-            var user = Assert.Single(db.Queryable<UserEntity>().Filter(null, true).ToList());
-            Assert.Equal(InitialAccount, user.Account);
-            Assert.True(CryptogramUtility.VerifyPassword(InitialPassword, user.Password));
-            Assert.Equal(AccountTypeEnum.SystemAdmin, user.AccountType);
-            Assert.True(user.IsEnabled);
+                    var db = scope.GetConnectionScope("main");
+                    var user = Assert.Single(db.Queryable<UserEntity>().Filter(null, true).ToList());
+                    Assert.Equal(InitialAccount, user.Account);
+                    Assert.True(CryptogramUtility.VerifyPassword(InitialPassword, user.Password));
+                    Assert.Equal(AccountTypeEnum.SystemAdmin, user.AccountType);
+                    Assert.True(user.IsEnabled);
 
-            var role = db.Queryable<RoleEntity>().First(u => u.Code == CommonConst.SysAdminRole);
-            Assert.NotNull(role);
-            Assert.Contains(db.Queryable<UserRoleEntity>().ToList(), binding => binding.UserId == user.Id && binding.RoleId == role.Id);
+                    var role = db.Queryable<RoleEntity>().First(u => u.Code == CommonConst.SysAdminRole);
+                    Assert.NotNull(role);
+                    Assert.Contains(db.Queryable<UserRoleEntity>().ToList(), binding => binding.UserId == user.Id && binding.RoleId == role.Id);
 
-            var grantedMenuIds = db.Queryable<RoleMenuEntity>().Where(u => u.RoleId == role.Id).Select(u => u.MenuId).ToList();
-            Assert.Equal(ExpectedGrantableMenuIds(), grantedMenuIds.ToHashSet());
-            Assert.Empty(grantedMenuIds.Where(MenuSeedCatalog.SuperAdminOnlySubtreeMenuIds.Contains)
-                                       .Except(MenuSeedCatalog.AdminReadableSuperAdminOnlyMenuIds));
-        } } }
+                    var grantedMenuIds = db.Queryable<RoleMenuEntity>().Where(u => u.RoleId == role.Id).Select(u => u.MenuId).ToList();
+                    Assert.Equal(ExpectedGrantableMenuIds(), grantedMenuIds.ToHashSet());
+                    Assert.Empty(grantedMenuIds.Where(MenuSeedCatalog.SuperAdminOnlySubtreeMenuIds.Contains)
+                        .Except(MenuSeedCatalog.AdminReadableSuperAdminOnlyMenuIds));
+                }
+            }
+        }
     }
 
     [Fact]
     public async Task SecondRun_IdempotentAndOnlyAddsMissingSeedMenus()
     {
         using (new TemporaryEnvironment(InitialAdminBootstrap.InitialAccountEnvironmentVariable, InitialAccount))
-        { using (new TemporaryEnvironment(InitialAdminBootstrap.InitialPasswordEnvironmentVariable, InitialPassword))
-        { using (var scope = CreateScope())
         {
-            SqlSugarSetup.InitDatabase(scope, _config, MainSeedTypes);
-            await InitialAdminBootstrap.RunAsync(scope);
+            using (new TemporaryEnvironment(InitialAdminBootstrap.InitialPasswordEnvironmentVariable, InitialPassword))
+            {
+                using (var scope = CreateScope())
+                {
+                    SqlSugarSetup.InitDatabase(scope, _config, MainSeedTypes);
+                    await InitialAdminBootstrap.RunAsync(scope);
 
-            var db = scope.GetConnectionScope("main");
-            var firstUser = Assert.Single(db.Queryable<UserEntity>().Filter(null, true).ToList());
-            var role = db.Queryable<RoleEntity>().First(u => u.Code == CommonConst.SysAdminRole);
+                    var db = scope.GetConnectionScope("main");
+                    var firstUser = Assert.Single(db.Queryable<UserEntity>().Filter(null, true).ToList());
+                    var role = db.Queryable<RoleEntity>().First(u => u.Code == CommonConst.SysAdminRole);
 
-            // 模拟运营手工收窄（删一条种子授权）+ 手工额外授权（非种子菜单）
-            db.Deleteable<RoleMenuEntity>(u => u.RoleId == role.Id && u.MenuId == ExpectedGrantableMenuIds().First()).ExecuteCommand();
-            db.Insertable(new RoleMenuEntity { RoleId = role.Id, MenuId = 987654321L, IsEnabled = true }).ExecuteCommand();
+                    // 模拟运营手工收窄（删一条种子授权）+ 手工额外授权（非种子菜单）
+                    db.Deleteable<RoleMenuEntity>(u => u.RoleId == role.Id && u.MenuId == ExpectedGrantableMenuIds().First()).ExecuteCommand();
+                    db.Insertable(new RoleMenuEntity { RoleId = role.Id, MenuId = 987654321L, IsEnabled = true }).ExecuteCommand();
 
-            await InitialAdminBootstrap.RunAsync(scope);
+                    await InitialAdminBootstrap.RunAsync(scope);
 
-            var secondUser = Assert.Single(db.Queryable<UserEntity>().Filter(null, true).ToList());
-            Assert.Equal(firstUser.Id, secondUser.Id);
-            Assert.Equal(firstUser.Password, secondUser.Password);
+                    var secondUser = Assert.Single(db.Queryable<UserEntity>().Filter(null, true).ToList());
+                    Assert.Equal(firstUser.Id, secondUser.Id);
+                    Assert.Equal(firstUser.Password, secondUser.Password);
 
-            var grantedMenuIds = db.Queryable<RoleMenuEntity>().Where(u => u.RoleId == role.Id).Select(u => u.MenuId).ToList();
-            // 被删的种子授权补回；手工额外授权保留（只补不删）
-            Assert.Superset(ExpectedGrantableMenuIds(), grantedMenuIds.ToHashSet());
-            Assert.Contains(987654321L, grantedMenuIds);
-            Assert.Single(db.Queryable<UserEntity>().Filter(null, true).ToList());
-        } } }
+                    var grantedMenuIds = db.Queryable<RoleMenuEntity>().Where(u => u.RoleId == role.Id).Select(u => u.MenuId).ToList();
+                    // 被删的种子授权补回；手工额外授权保留（只补不删）
+                    Assert.Superset(ExpectedGrantableMenuIds(), grantedMenuIds.ToHashSet());
+                    Assert.Contains(987654321L, grantedMenuIds);
+                    Assert.Single(db.Queryable<UserEntity>().Filter(null, true).ToList());
+                }
+            }
+        }
     }
 
     [Fact]
     public async Task WithoutEnv_SilentlyCreatesDefaultAdminAccount()
     {
         using (new TemporaryEnvironment(InitialAdminBootstrap.InitialAccountEnvironmentVariable, null))
-        { using (new TemporaryEnvironment(InitialAdminBootstrap.InitialPasswordEnvironmentVariable, null))
-        { using (var scope = CreateScope())
         {
-            SqlSugarSetup.InitDatabase(scope, _config, MainSeedTypes);
-            var output = string.Empty;
-            output = await CaptureConsoleAsync(() => InitialAdminBootstrap.RunAsync(scope));
+            using (new TemporaryEnvironment(InitialAdminBootstrap.InitialPasswordEnvironmentVariable, null))
+            {
+                using (var scope = CreateScope())
+                {
+                    SqlSugarSetup.InitDatabase(scope, _config, MainSeedTypes);
+                    var output = string.Empty;
+                    output = await CaptureConsoleAsync(() => InitialAdminBootstrap.RunAsync(scope));
 
-            var db = scope.GetConnectionScope("main");
-            var user = Assert.Single(db.Queryable<UserEntity>().Filter(null, true).ToList());
-            Assert.Equal(InitialAdminBootstrap.DefaultInitialAccount, user.Account);
-            Assert.True(CryptogramUtility.VerifyPassword(InitialAdminBootstrap.DefaultInitialPassword, user.Password));
+                    var db = scope.GetConnectionScope("main");
+                    var user = Assert.Single(db.Queryable<UserEntity>().Filter(null, true).ToList());
+                    Assert.Equal(InitialAdminBootstrap.DefaultInitialAccount, user.Account);
+                    Assert.True(CryptogramUtility.VerifyPassword(InitialAdminBootstrap.DefaultInitialPassword, user.Password));
 
-            var role = db.Queryable<RoleEntity>().First(u => u.Code == CommonConst.SysAdminRole);
-            Assert.NotNull(role);
-            Assert.Contains(db.Queryable<UserRoleEntity>().ToList(), binding => binding.UserId == user.Id && binding.RoleId == role.Id);
-            Assert.Contains("静默创建", output);
-            Assert.DoesNotContain(InitialAdminBootstrap.DefaultInitialPassword, output);
-        } } }
+                    var role = db.Queryable<RoleEntity>().First(u => u.Code == CommonConst.SysAdminRole);
+                    Assert.NotNull(role);
+                    Assert.Contains(db.Queryable<UserRoleEntity>().ToList(), binding => binding.UserId == user.Id && binding.RoleId == role.Id);
+                    Assert.Contains("静默创建", output);
+                    Assert.DoesNotContain(InitialAdminBootstrap.DefaultInitialPassword, output);
+                }
+            }
+        }
     }
 
     [Fact]
     public async Task PartialEnv_WarnsAndCreatesNoAccount()
     {
         using (new TemporaryEnvironment(InitialAdminBootstrap.InitialAccountEnvironmentVariable, InitialAccount))
-        { using (new TemporaryEnvironment(InitialAdminBootstrap.InitialPasswordEnvironmentVariable, null))
-        { using (var scope = CreateScope())
         {
-            SqlSugarSetup.InitDatabase(scope, _config, MainSeedTypes);
-            var output = await CaptureConsoleAsync(() => InitialAdminBootstrap.RunAsync(scope));
+            using (new TemporaryEnvironment(InitialAdminBootstrap.InitialPasswordEnvironmentVariable, null))
+            {
+                using (var scope = CreateScope())
+                {
+                    SqlSugarSetup.InitDatabase(scope, _config, MainSeedTypes);
+                    var output = await CaptureConsoleAsync(() => InitialAdminBootstrap.RunAsync(scope));
 
-            var db = scope.GetConnectionScope("main");
-            Assert.Empty(db.Queryable<UserEntity>().Filter(null, true).ToList());
-            Assert.Contains("必须成对设置", output);
-        } } }
+                    var db = scope.GetConnectionScope("main");
+                    Assert.Empty(db.Queryable<UserEntity>().Filter(null, true).ToList());
+                    Assert.Contains("必须成对设置", output);
+                }
+            }
+        }
     }
 
     [Fact]
     public async Task WeakPassword_FailsClosedWithoutLeakingPassword()
     {
         using (new TemporaryEnvironment(InitialAdminBootstrap.InitialAccountEnvironmentVariable, InitialAccount))
-        { using (new TemporaryEnvironment(InitialAdminBootstrap.InitialPasswordEnvironmentVariable, "weak"))
-        { using (var scope = CreateScope())
         {
-            SqlSugarSetup.InitDatabase(scope, _config, MainSeedTypes);
-
-            CryptogramUtility.ApplyPasswordPolicy(true, "^(?=.*[A-Z]).{8,}$", "密码须至少 8 位且含大写字母");
-            try
+            using (new TemporaryEnvironment(InitialAdminBootstrap.InitialPasswordEnvironmentVariable, "weak"))
             {
-                var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => InitialAdminBootstrap.RunAsync(scope));
-                Assert.Contains(InitialAdminBootstrap.InitialPasswordEnvironmentVariable, exception.Message);
-                Assert.DoesNotContain("weak", exception.Message);
-            }
-            finally
-            {
-                CryptogramUtility.ApplyPasswordPolicy(false, CryptogramUtility.PasswordStrengthValidation, CryptogramUtility.PasswordStrengthValidationMsg);
-            }
+                using (var scope = CreateScope())
+                {
+                    SqlSugarSetup.InitDatabase(scope, _config, MainSeedTypes);
 
-            var db = scope.GetConnectionScope("main");
-            Assert.Empty(db.Queryable<UserEntity>().Filter(null, true).ToList());
-        } } }
+                    CryptogramUtility.ApplyPasswordPolicy(true, "^(?=.*[A-Z]).{8,}$", "密码须至少 8 位且含大写字母");
+                    try
+                    {
+                        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => InitialAdminBootstrap.RunAsync(scope));
+                        Assert.Contains(InitialAdminBootstrap.InitialPasswordEnvironmentVariable, exception.Message);
+                        Assert.DoesNotContain("weak", exception.Message);
+                    }
+                    finally
+                    {
+                        CryptogramUtility.ApplyPasswordPolicy(false, CryptogramUtility.PasswordStrengthValidation, CryptogramUtility.PasswordStrengthValidationMsg);
+                    }
+
+                    var db = scope.GetConnectionScope("main");
+                    Assert.Empty(db.Queryable<UserEntity>().Filter(null, true).ToList());
+                }
+            }
+        }
     }
 
     private static async Task<string> CaptureConsoleAsync(Func<Task> action)
@@ -227,12 +247,8 @@ public sealed class InitialAdminBootstrapTests : IDisposable
     public void Dispose()
     {
         foreach (var dbPath in _dbPaths)
-        {
             if (File.Exists(dbPath))
-            {
                 File.Delete(dbPath);
-            }
-        }
     }
 
     /// <summary>

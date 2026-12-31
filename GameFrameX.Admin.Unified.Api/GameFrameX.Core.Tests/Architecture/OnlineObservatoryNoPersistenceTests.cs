@@ -18,7 +18,7 @@ public sealed class OnlineObservatoryNoPersistenceTests
         "ISqlSugarClient",
         "SqlSugarClient",
         "[SugarTable]",
-        "using GameFrameX.Entity",
+        "using GameFrameX.Entity"
     };
 
     [Fact]
@@ -38,12 +38,8 @@ public sealed class OnlineObservatoryNoPersistenceTests
         {
             var content = File.ReadAllText(path);
             foreach (var pattern in ForbiddenPatterns)
-            {
                 if (content.Contains(pattern, StringComparison.Ordinal))
-                {
                     offenders.Add(Path.GetRelativePath(GetRepositoryRoot(), path) + " 含禁用模式 \"" + pattern + "\"");
-                }
-            }
         }
 
         Assert.Empty(offenders);
@@ -52,10 +48,7 @@ public sealed class OnlineObservatoryNoPersistenceTests
     private static string GetRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
-        {
-            directory = directory.Parent;
-        }
+        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent;
 
         return directory?.FullName ?? throw new DirectoryNotFoundException("Could not find GameFrameX.Admin.Unified.slnx.");
     }

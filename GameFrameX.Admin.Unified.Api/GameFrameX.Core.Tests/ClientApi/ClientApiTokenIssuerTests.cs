@@ -17,7 +17,7 @@ public class ClientApiTokenIssuerTests
         var user = new GameUserEntity
         {
             Id = 1001,
-            Status = GameUserStatus.Active,
+            Status = GameUserStatus.Active
         };
 
         var token = await issuer.IssueAsync(user, "Email");

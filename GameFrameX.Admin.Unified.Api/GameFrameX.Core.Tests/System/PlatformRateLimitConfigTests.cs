@@ -18,7 +18,7 @@ public class PlatformRateLimitConfigTests
     [Fact]
     public void BuildPartitionKey_IncludesVersionAndIp()
     {
-        var settings = new PlatformRateLimitSettings { Version = 7, PermitLimit = 30, WindowSeconds = 2, };
+        var settings = new PlatformRateLimitSettings { Version = 7, PermitLimit = 30, WindowSeconds = 2 };
 
         var key = PlatformRateLimitConfigProvider.BuildPartitionKey(settings, "127.0.0.1");
 
@@ -35,7 +35,7 @@ public class PlatformRateLimitConfigTests
         {
             PermitLimit = permitLimit,
             WindowSeconds = windowSeconds,
-            QueueLimit = queueLimit,
+            QueueLimit = queueLimit
         };
 
         Assert.ThrowsAny<Exception>(() => PlatformRateLimitConfigProvider.Validate(settings));
@@ -56,10 +56,7 @@ public class PlatformRateLimitConfigTests
         var current = new DirectoryInfo(Directory.GetCurrentDirectory());
         while (current != null)
         {
-            if (File.Exists(Path.Combine(current.FullName, "GameFrameX.Admin.Unified.slnx")))
-            {
-                return current.FullName;
-            }
+            if (File.Exists(Path.Combine(current.FullName, "GameFrameX.Admin.Unified.slnx"))) return current.FullName;
 
             current = current.Parent;
         }

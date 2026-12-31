@@ -63,8 +63,9 @@ public sealed class ClientApiEnvelopeResponseTests
         }
     }
 
-    private static Task<IHost> StartHostAsync() =>
-        new HostBuilder().ConfigureWebHost(webBuilder =>
+    private static Task<IHost> StartHostAsync()
+    {
+        return new HostBuilder().ConfigureWebHost(webBuilder =>
         {
             webBuilder.UseEnvironment(Environments.Production);
             webBuilder.UseTestServer();
@@ -80,6 +81,7 @@ public sealed class ClientApiEnvelopeResponseTests
                 app.UseEndpoints(endpoints => endpoints.MapControllers());
             });
         }).StartAsync();
+    }
 }
 
 /// <summary>只用于验证非业务路径信封的探针控制器。</summary>
@@ -88,7 +90,7 @@ public sealed class ClientApiEnvelopeResponseTests
 public sealed class ClientApiEnvelopeProbeController : ControllerBase
 {
     [HttpPost("validate")]
-    public Task<HttpJsonResultData<BaseOperationAckResponse>> ValidateAsync([FromQuery, Required, MinLength(2)] string name)
+    public Task<HttpJsonResultData<BaseOperationAckResponse>> ValidateAsync([FromQuery] [Required] [MinLength(2)] string name)
     {
         return Task.FromResult(HttpJsonResultData<BaseOperationAckResponse>.Success());
     }

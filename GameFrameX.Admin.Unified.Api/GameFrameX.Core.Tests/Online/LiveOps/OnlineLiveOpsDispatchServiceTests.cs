@@ -34,7 +34,7 @@ public sealed class OnlineLiveOpsDispatchServiceTests : IDisposable
     private readonly PostgresTestDatabase _postgres = PostgresTestDatabase.CreateRequired();
     private readonly SqlSugarScope _scopeOwner;
     private readonly SqlSugarScopeProvider _db;
-    private readonly RecordingOnlineClient _client = new RecordingOnlineClient();
+    private readonly RecordingOnlineClient _client = new();
 
     public OnlineLiveOpsDispatchServiceTests()
     {
@@ -46,7 +46,6 @@ public sealed class OnlineLiveOpsDispatchServiceTests : IDisposable
         SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
         _authorization = new ReadServiceTestAuthorization(_db, "api/onlineLiveOpsDispatch/dispatch", "api/gameOnlinePlayerSegment/syncOnline");
         _db.CodeFirst.InitTables(
-
             typeof(GameAreaEntity),
             typeof(GameAppRemoteConfigEntity),
             typeof(GameAppDeviceGroupEntity),
@@ -69,7 +68,7 @@ public sealed class OnlineLiveOpsDispatchServiceTests : IDisposable
             new { Source = LiveOpsSourceKind.RemoteConfig, Key = 9001L, Action = "publishRemoteConfig", PayloadKey = "ConfigId" },
             new { Source = LiveOpsSourceKind.DeviceGroup, Key = 9002L, Action = "syncDeviceGroup", PayloadKey = "DeviceGroupId" },
             new { Source = LiveOpsSourceKind.ScheduledTask, Key = 9003L, Action = "syncScheduledTask", PayloadKey = "JobId" },
-            new { Source = LiveOpsSourceKind.Announcement, Key = 9004L, Action = "pushAnnouncement", PayloadKey = "AnnouncementId" },
+            new { Source = LiveOpsSourceKind.Announcement, Key = 9004L, Action = "pushAnnouncement", PayloadKey = "AnnouncementId" }
         };
 
         foreach (var testCase in cases)
@@ -95,8 +94,7 @@ public sealed class OnlineLiveOpsDispatchServiceTests : IDisposable
         await SeedAsync();
         var service = CreateService();
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(
-            () => service.DispatchAsync(NewRequest((LiveOpsSourceKind)99, 9001)));
+        var exception = await Assert.ThrowsAsync<BusinessException>(() => service.DispatchAsync(NewRequest((LiveOpsSourceKind)99, 9001)));
 
         Assert.Equal(20000002, exception.Code);
         Assert.Empty(_client.Calls);
@@ -111,8 +109,7 @@ public sealed class OnlineLiveOpsDispatchServiceTests : IDisposable
         await SeedAsync();
         var service = CreateService();
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(
-            () => service.DispatchAsync(NewRequest(LiveOpsSourceKind.RemoteConfig, 424242)));
+        var exception = await Assert.ThrowsAsync<BusinessException>(() => service.DispatchAsync(NewRequest(LiveOpsSourceKind.RemoteConfig, 424242)));
 
         Assert.Equal(20000003, exception.Code);
         Assert.Empty(_client.Calls);
@@ -157,8 +154,7 @@ public sealed class OnlineLiveOpsDispatchServiceTests : IDisposable
         await SeedAsync(); // Campaign 9102：Draft
         var service = CreateService();
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(
-            () => service.DispatchAsync(NewRequest(LiveOpsSourceKind.MailCampaign, 9102)));
+        var exception = await Assert.ThrowsAsync<BusinessException>(() => service.DispatchAsync(NewRequest(LiveOpsSourceKind.MailCampaign, 9102)));
 
         Assert.Equal(MailCampaignErrorCode.StateOperationForbidden, exception.ErrorCode);
         Assert.Empty(_client.Calls);
@@ -190,14 +186,14 @@ public sealed class OnlineLiveOpsDispatchServiceTests : IDisposable
     {
         await SeedAsync();
         var service = CreateService();
-        _client.RespondWith = action => new OnlineLiveOpsResponse { ConfirmVersion = "seg-cv", SegmentId = 501, };
+        _client.RespondWith = action => new OnlineLiveOpsResponse { ConfirmVersion = "seg-cv", SegmentId = 501 };
 
         var segment = new GameOnlinePlayerSegmentEntity
         {
             ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             Id = 7001,
             Name = "七日活跃",
-            ConditionsJson = "[{\"Field\":\"activeDays\",\"Op\":\"gte\",\"Value\":\"7\"}]",
+            ConditionsJson = "[{\"Field\":\"activeDays\",\"Op\":\"gte\",\"Value\":\"7\"}]"
         };
 
         _authorization.Enter("api/gameOnlinePlayerSegment/syncOnline");
@@ -218,7 +214,7 @@ public sealed class OnlineLiveOpsDispatchServiceTests : IDisposable
             Source = source,
             BusinessKey = businessKey,
             ServerId = Area1001,
-            Reason = "unit-test",
+            Reason = "unit-test"
         };
     }
 
@@ -237,7 +233,7 @@ public sealed class OnlineLiveOpsDispatchServiceTests : IDisposable
 
     private SqlSugarRepository<T> Repository<T>() where T : EntityBase, new()
     {
-        return new SqlSugarRepository<T> { Context = _db, };
+        return new SqlSugarRepository<T> { Context = _db };
     }
 
     private async Task SeedAsync()
@@ -247,11 +243,11 @@ public sealed class OnlineLiveOpsDispatchServiceTests : IDisposable
         await _db.Insertable(NewArea(Area1001, now)).ExecuteCommandAsync();
 
         // 四类配置来源各一行；公告 9005 为独立记录
-        await _db.Insertable(FillStrings(new GameAppRemoteConfigEntity { ApplicationId = ReadServiceTestAuthorization.ApplicationId, Id = 9001, })).ExecuteCommandAsync();
-        await _db.Insertable(FillStrings(new GameAppDeviceGroupEntity { ApplicationId = ReadServiceTestAuthorization.ApplicationId, Id = 9002, })).ExecuteCommandAsync();
-        await _db.Insertable(FillStrings(new GameTimeJobEntity { ApplicationId = ReadServiceTestAuthorization.ApplicationId, Id = 9003, })).ExecuteCommandAsync();
-        await _db.Insertable(FillStrings(new GameAnnouncementEntity { ApplicationId = ReadServiceTestAuthorization.ApplicationId, Id = 9004, })).ExecuteCommandAsync();
-        await _db.Insertable(FillStrings(new GameAnnouncementEntity { ApplicationId = ReadServiceTestAuthorization.ApplicationId, Id = 9005, })).ExecuteCommandAsync();
+        await _db.Insertable(FillStrings(new GameAppRemoteConfigEntity { ApplicationId = ReadServiceTestAuthorization.ApplicationId, Id = 9001 })).ExecuteCommandAsync();
+        await _db.Insertable(FillStrings(new GameAppDeviceGroupEntity { ApplicationId = ReadServiceTestAuthorization.ApplicationId, Id = 9002 })).ExecuteCommandAsync();
+        await _db.Insertable(FillStrings(new GameTimeJobEntity { ApplicationId = ReadServiceTestAuthorization.ApplicationId, Id = 9003 })).ExecuteCommandAsync();
+        await _db.Insertable(FillStrings(new GameAnnouncementEntity { ApplicationId = ReadServiceTestAuthorization.ApplicationId, Id = 9004 })).ExecuteCommandAsync();
+        await _db.Insertable(FillStrings(new GameAnnouncementEntity { ApplicationId = ReadServiceTestAuthorization.ApplicationId, Id = 9005 })).ExecuteCommandAsync();
 
         // 邮件方案C 场景：9101 Published（Area1001 / v3 / CampaignId 77），9102 Draft
         await _db.Insertable(FillStrings(new GameMailCampaignEntity
@@ -264,7 +260,7 @@ public sealed class OnlineLiveOpsDispatchServiceTests : IDisposable
             ServerCampaignId = 77,
             PublishVersion = 3,
             CreatedTime = now,
-            IsDeleted = false,
+            IsDeleted = false
         })).ExecuteCommandAsync();
         await _db.Insertable(FillStrings(new GameMailCampaignEntity
         {
@@ -274,7 +270,7 @@ public sealed class OnlineLiveOpsDispatchServiceTests : IDisposable
             Name = "campaign-draft",
             PublishStatus = MailCampaignPublishStatus.Draft,
             CreatedTime = now,
-            IsDeleted = false,
+            IsDeleted = false
         })).ExecuteCommandAsync();
     }
 
@@ -285,7 +281,7 @@ public sealed class OnlineLiveOpsDispatchServiceTests : IDisposable
             ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             Id = id,
             CreatedTime = now,
-            IsDeleted = false,
+            IsDeleted = false
         });
     }
 
@@ -295,21 +291,17 @@ public sealed class OnlineLiveOpsDispatchServiceTests : IDisposable
     private static T FillStrings<T>(T entity) where T : class
     {
         foreach (var property in typeof(T).GetProperties())
-        {
             if (property.CanWrite && property.PropertyType == typeof(string))
-            {
                 property.SetValue(entity, string.Empty);
-            }
-        }
 
         return entity;
     }
 
     private sealed class RecordingOnlineClient : IOnlineServerClient
     {
-        public List<RecordedCall> Calls { get; } = new List<RecordedCall>();
+        public List<RecordedCall> Calls { get; } = new();
 
-        public Func<string, OnlineLiveOpsResponse> RespondWith { get; set; } = action => new OnlineLiveOpsResponse { ConfirmVersion = "cv-" + action, };
+        public Func<string, OnlineLiveOpsResponse> RespondWith { get; set; } = action => new OnlineLiveOpsResponse { ConfirmVersion = "cv-" + action };
 
         public Task<TResponse> PostAsync<TResponse>(string action, object request, OnlineScopeContext scope) where TResponse : class
         {

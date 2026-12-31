@@ -51,8 +51,8 @@ public sealed class MenuEndpointBindingDiagnosticsEngineTests
         {
             LiveEndpoints = new List<LiveEndpointSnapshot>
             {
-                Live("POST", "api/systemUser/page"),
-            },
+                Live("POST", "api/systemUser/page")
+            }
         };
 
         var report = MenuEndpointBindingDiagnosticsEngine.Diagnose(input);
@@ -73,8 +73,8 @@ public sealed class MenuEndpointBindingDiagnosticsEngineTests
         {
             EndpointRows = new List<EndpointRowSnapshot>
             {
-                Row(1, "POST", "api/systemUser/page", isOrphan: true, isEnabled: true),
-            },
+                Row(1, "POST", "api/systemUser/page", isOrphan: true, isEnabled: true)
+            }
         };
 
         var report = MenuEndpointBindingDiagnosticsEngine.Diagnose(input);
@@ -92,8 +92,8 @@ public sealed class MenuEndpointBindingDiagnosticsEngineTests
         {
             EndpointRows = new List<EndpointRowSnapshot>
             {
-                Row(1, "POST", "api/systemUser/page", false, false, isEnabled: true),
-            },
+                Row(1, "POST", "api/systemUser/page", false, false, isEnabled: true)
+            }
         };
 
         var report = MenuEndpointBindingDiagnosticsEngine.Diagnose(input);
@@ -110,8 +110,8 @@ public sealed class MenuEndpointBindingDiagnosticsEngineTests
             EndpointRows = new List<EndpointRowSnapshot>
             {
                 Row(1, "GET", "api/public/health", true, isEnabled: true),
-                Row(2, "POST", "api/systemAuth/userInfo", isAuthenticatedOnly: true, isEnabled: true),
-            },
+                Row(2, "POST", "api/systemAuth/userInfo", isAuthenticatedOnly: true, isEnabled: true)
+            }
         };
 
         var report = MenuEndpointBindingDiagnosticsEngine.Diagnose(input);
@@ -126,9 +126,9 @@ public sealed class MenuEndpointBindingDiagnosticsEngineTests
     {
         var input = new BindingDiagnosticsRequest
         {
-            EndpointRows = new List<EndpointRowSnapshot> { Row(1, "POST", "api/systemUser/page", isEnabled: true), },
-            Bindings = new List<BindingSnapshot> { new() { MenuId = 500, EndpointId = 1, }, },
-            Menus = new List<MenuSnapshot> { new() { Id = 500, IsDeleted = true, }, },
+            EndpointRows = new List<EndpointRowSnapshot> { Row(1, "POST", "api/systemUser/page", isEnabled: true) },
+            Bindings = new List<BindingSnapshot> { new() { MenuId = 500, EndpointId = 1 } },
+            Menus = new List<MenuSnapshot> { new() { Id = 500, IsDeleted = true } }
         };
 
         var report = MenuEndpointBindingDiagnosticsEngine.Diagnose(input);
@@ -144,9 +144,9 @@ public sealed class MenuEndpointBindingDiagnosticsEngineTests
     {
         var input = new BindingDiagnosticsRequest
         {
-            EndpointRows = new List<EndpointRowSnapshot> { Row(1, "POST", "api/systemUser/page", isEnabled: false), },
-            Bindings = new List<BindingSnapshot> { new() { MenuId = 10, EndpointId = 1, }, },
-            Menus = new List<MenuSnapshot> { new() { Id = 10, }, },
+            EndpointRows = new List<EndpointRowSnapshot> { Row(1, "POST", "api/systemUser/page", isEnabled: false) },
+            Bindings = new List<BindingSnapshot> { new() { MenuId = 10, EndpointId = 1 } },
+            Menus = new List<MenuSnapshot> { new() { Id = 10 } }
         };
 
         var report = MenuEndpointBindingDiagnosticsEngine.Diagnose(input);
@@ -164,12 +164,12 @@ public sealed class MenuEndpointBindingDiagnosticsEngineTests
         {
             Menus = new List<MenuSnapshot>
             {
-                new() { Id = 10, Type = 3, Permission = "systemUser:ghost", },
+                new() { Id = 10, Type = 3, Permission = "systemUser:ghost" }
             },
             LiveEndpoints = new List<LiveEndpointSnapshot>
             {
-                Live("POST", "api/systemUser/page"),
-            },
+                Live("POST", "api/systemUser/page")
+            }
         };
 
         var report = MenuEndpointBindingDiagnosticsEngine.Diagnose(input);
@@ -186,12 +186,12 @@ public sealed class MenuEndpointBindingDiagnosticsEngineTests
         {
             Menus = new List<MenuSnapshot>
             {
-                new() { Id = 10, Type = 3, Permission = "systemUser:detail", },
+                new() { Id = 10, Type = 3, Permission = "systemUser:detail" }
             },
             LiveEndpoints = new List<LiveEndpointSnapshot>
             {
-                Live("GET", "api/systemUser/detail/{id}"),
-            },
+                Live("GET", "api/systemUser/detail/{id}")
+            }
         };
 
         var report = MenuEndpointBindingDiagnosticsEngine.Diagnose(input);
@@ -210,9 +210,9 @@ public sealed class MenuEndpointBindingDiagnosticsEngineTests
         {
             LiveEndpoints = new List<LiveEndpointSnapshot>
             {
-                new() { HttpMethod = "POST", RoutePath = "api/systemUser/page", Controller = "A", Action = "Page1", },
-                new() { HttpMethod = "POST", RoutePath = "api/systemUser/page", Controller = "B", Action = "Page2", },
-            },
+                new() { HttpMethod = "POST", RoutePath = "api/systemUser/page", Controller = "A", Action = "Page1" },
+                new() { HttpMethod = "POST", RoutePath = "api/systemUser/page", Controller = "B", Action = "Page2" }
+            }
         };
 
         var report = MenuEndpointBindingDiagnosticsEngine.Diagnose(input);
@@ -231,8 +231,8 @@ public sealed class MenuEndpointBindingDiagnosticsEngineTests
             LiveEndpoints = new List<LiveEndpointSnapshot>
             {
                 Live("POST", "api/x/one"),
-                Live("POST", "api/x/two"),
-            },
+                Live("POST", "api/x/two")
+            }
         };
 
         var report = MenuEndpointBindingDiagnosticsEngine.Diagnose(input);
@@ -252,27 +252,27 @@ public sealed class MenuEndpointBindingDiagnosticsEngineTests
             LiveEndpoints = new List<LiveEndpointSnapshot>
             {
                 Live("POST", "api/systemUser/page"),
-                Live("GET", "api/systemAuth/userInfo"),
+                Live("GET", "api/systemAuth/userInfo")
             },
             EndpointRows = new List<EndpointRowSnapshot>
             {
                 Row(1, "POST", "api/systemUser/page", isEnabled: true),
-                Row(2, "GET", "api/systemAuth/userInfo", isAuthenticatedOnly: true, isEnabled: true),
+                Row(2, "GET", "api/systemAuth/userInfo", isAuthenticatedOnly: true, isEnabled: true)
             },
             Bindings = new List<BindingSnapshot>
             {
-                new() { MenuId = 10, EndpointId = 1, IsAuto = false, },
+                new() { MenuId = 10, EndpointId = 1, IsAuto = false }
             },
             Menus = new List<MenuSnapshot>
             {
-                new() { Id = 10, Type = 3, Permission = "systemUser:page", IsDeleted = false, },
-            },
+                new() { Id = 10, Type = 3, Permission = "systemUser:page", IsDeleted = false }
+            }
         };
     }
 
     private static LiveEndpointSnapshot Live(string method, string path)
     {
-        return new LiveEndpointSnapshot { HttpMethod = method, RoutePath = path, };
+        return new LiveEndpointSnapshot { HttpMethod = method, RoutePath = path };
     }
 
     private static EndpointRowSnapshot Row(long id, string method, string path, bool isPublic = false, bool isAuthenticatedOnly = false, bool isOrphan = false, bool isEnabled = false)
@@ -285,7 +285,7 @@ public sealed class MenuEndpointBindingDiagnosticsEngineTests
             IsPublic = isPublic,
             IsAuthenticatedOnly = isAuthenticatedOnly,
             IsOrphan = isOrphan,
-            IsEnabled = isEnabled,
+            IsEnabled = isEnabled
         };
     }
 }

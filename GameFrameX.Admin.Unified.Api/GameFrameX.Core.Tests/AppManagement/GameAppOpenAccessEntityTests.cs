@@ -53,7 +53,7 @@ public class GameAppOpenAccessEntityTests
             Scenario = "ci",
             Purpose = "build pipeline",
             SubjectName = "builder-1",
-            ScopesJson = "[\"package-report\"]",
+            ScopesJson = "[\"package-report\"]"
         };
         var results = new List<ValidationResult>();
         var isValid = Validator.TryValidateObject(input, new ValidationContext(input), results, true);
@@ -70,7 +70,7 @@ public class GameAppOpenAccessEntityTests
             Scenario = "ci",
             Purpose = "x",
             SubjectName = "x",
-            ScopesJson = "[\"package-report\"]",
+            ScopesJson = "[\"package-report\"]"
         };
         var results = new List<ValidationResult>();
         var isValid = Validator.TryValidateObject(input, new ValidationContext(input), results, true);
@@ -157,7 +157,7 @@ public class GameAppOpenAccessEntityTests
     [Fact]
     public void NormalizeScopesJson_RoundTripsThroughEnsureValidScopes()
     {
-        var scopes = new List<string> { "package-report", "ci-trigger", };
+        var scopes = new List<string> { "package-report", "ci-trigger" };
         var json = GameAppOpenAccessService.NormalizeScopesJson(scopes);
         var parsed = GameAppOpenAccessService.EnsureValidScopes(json);
 
@@ -175,7 +175,7 @@ public class GameAppOpenAccessEntityTests
             Id = 1,
             AccessKey = "ak_test",
             AccessSecret = "sk_test",
-            ScopesJson = "[\"package-report\"]",
+            ScopesJson = "[\"package-report\"]"
         };
         var json = JsonSerializer.Serialize(result);
 

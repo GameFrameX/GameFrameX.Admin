@@ -19,10 +19,10 @@ public class ObjectStorageConfigSchemaTests
 
     public static IEnumerable<object[]> ProviderCases()
     {
-        yield return new object[] { "local", typeof(LocalObjectStorageOptionSetting), };
-        yield return new object[] { "aliyun", typeof(AliyunOssOptionSetting), };
-        yield return new object[] { "tencent-cos", typeof(TencentCosOptionSetting), };
-        yield return new object[] { "qiniu", typeof(QiniuKodoOptionSetting), };
+        yield return new object[] { "local", typeof(LocalObjectStorageOptionSetting) };
+        yield return new object[] { "aliyun", typeof(AliyunOssOptionSetting) };
+        yield return new object[] { "tencent-cos", typeof(TencentCosOptionSetting) };
+        yield return new object[] { "qiniu", typeof(QiniuKodoOptionSetting) };
     }
 
     // ---------- Registry 防漂移 ----------
@@ -31,7 +31,7 @@ public class ObjectStorageConfigSchemaTests
     public void Registry_RegistersAllFourProviders()
     {
         var names = ObjectStorageProviderRegistry.List().Select(b => b.Provider).OrderBy(n => n, StringComparer.Ordinal).ToList();
-        Assert.Equal(new[] { "aliyun", "local", "qiniu", "tencent-cos", }, names);
+        Assert.Equal(new[] { "aliyun", "local", "qiniu", "tencent-cos" }, names);
     }
 
     [Theory]
@@ -69,11 +69,11 @@ public class ObjectStorageConfigSchemaTests
         Assert.NotNull(schema);
 
         var expected = optionType
-                       .GetProperties(BindingFlags.Public | BindingFlags.Instance)
-                       .Where(p => p.CanWrite && p.GetIndexParameters().Length == 0)
-                       .Select(p => p.Name)
-                       .OrderBy(n => n, StringComparer.Ordinal)
-                       .ToList();
+            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(p => p.CanWrite && p.GetIndexParameters().Length == 0)
+            .Select(p => p.Name)
+            .OrderBy(n => n, StringComparer.Ordinal)
+            .ToList();
         var actual = schema.Fields.Select(f => f.Key).OrderBy(n => n, StringComparer.Ordinal).ToList();
         Assert.Equal(expected, actual);
     }
@@ -138,7 +138,7 @@ public class ObjectStorageConfigSchemaTests
         var providers = _provider.GetProviders();
         var values = providers.Select(p => p.Value).ToList();
         Assert.Equal(4, values.Count);
-        Assert.Equal(new[] { "aliyun", "local", "qiniu", "tencent-cos", }, values);
+        Assert.Equal(new[] { "aliyun", "local", "qiniu", "tencent-cos" }, values);
     }
 
     // ---------- Normalizer：白名单 / 必填 / ****** 保留 / 字段脱敏 ----------

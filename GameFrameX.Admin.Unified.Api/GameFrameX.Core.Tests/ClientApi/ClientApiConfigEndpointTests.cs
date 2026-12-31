@@ -44,7 +44,7 @@ public sealed class ClientApiConfigEndpointTests
                 PackageName = "com.gameframex.c108",
                 AppVersion = "1.0.0",
                 Language = "zh-CN",
-                Channel = "official",
+                Channel = "official"
             });
 
             var root = ClientApiResultReader.Read(result);
@@ -79,7 +79,7 @@ public sealed class ClientApiConfigEndpointTests
                 PackageName = "com.gameframex.c108",
                 AppVersion = "1.0.0",
                 Language = "zh-CN",
-                Channel = "official",
+                Channel = "official"
             });
 
             var root = ClientApiResultReader.Read(result);
@@ -111,11 +111,11 @@ public sealed class ClientApiConfigEndpointTests
 
             var first = await controller.RegisterDevice(new DeviceRegisterRequest
             {
-                DeviceUniqueIdentifier = "device-c108",
+                DeviceUniqueIdentifier = "device-c108"
             });
             var second = await controller.RegisterDevice(new DeviceRegisterRequest
             {
-                DeviceUniqueIdentifier = "device-c108",
+                DeviceUniqueIdentifier = "device-c108"
             });
 
             var firstRoot = ClientApiResultReader.Read(first);
@@ -152,7 +152,7 @@ public sealed class ClientApiConfigEndpointTests
                 AppVersion = "1.0.0",
                 Language = "zh-CN",
                 Channel = "official",
-                DeviceId = "device-c108",
+                DeviceId = "device-c108"
             });
 
             var root = ClientApiResultReader.Read(result);
@@ -201,7 +201,7 @@ public sealed class ClientApiConfigEndpointTests
             db.AttachContext(controller);
             controller.HttpContext.Items[GameFrameX.Core.Middleware.ApplicationRuntimeResolver.VerifiedMachineApplicationItem] = db.TestApplication.Id;
 
-            var result = await controller.ListByAreaId(new GameAnnouncementListRequest { Id = 100, Language = "fr-FR", });
+            var result = await controller.ListByAreaId(new GameAnnouncementListRequest { Id = 100, Language = "fr-FR" });
 
             var root = ClientApiResultReader.Read(result);
             var data = ClientApiResultReader.Data(root);
@@ -288,7 +288,7 @@ public sealed class ClientApiConfigEndpointTests
                     GameLoginTicketSigningKey.AlgorithmRs256,
                     "public-key",
                     DateTimeOffset.UtcNow.AddMinutes(-5).ToUnixTimeSeconds(),
-                    DateTimeOffset.UtcNow.AddDays(1).ToUnixTimeSeconds()),
+                    DateTimeOffset.UtcNow.AddDays(1).ToUnixTimeSeconds())
             };
             return Task.FromResult(keys);
         }

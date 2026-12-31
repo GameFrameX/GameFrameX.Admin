@@ -9,10 +9,7 @@ internal sealed class TestRecordingCache : ICache
 {
     private readonly Dictionary<string, object> _values = new();
 
-    public ICollection<string> Keys
-    {
-        get { return _values.Keys.ToArray(); }
-    }
+    public ICollection<string> Keys => _values.Keys.ToArray();
 
     public T Get<T>(string key)
     {
@@ -52,10 +49,7 @@ internal sealed class TestRecordingCache : ICache
 
     public T GetOrAdd<T>(string key, Func<string, T> callback, int expire = -1)
     {
-        if (_values.TryGetValue(key, out var value))
-        {
-            return (T)value;
-        }
+        if (_values.TryGetValue(key, out var value)) return (T)value;
 
         var added = callback(key);
         _values[key] = added!;

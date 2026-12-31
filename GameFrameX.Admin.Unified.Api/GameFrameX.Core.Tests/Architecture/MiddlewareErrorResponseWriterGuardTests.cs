@@ -21,9 +21,9 @@ public sealed class MiddlewareErrorResponseWriterGuardTests
     {
         var pattern = new Regex(@"(?:JsonSerializer|JsonHelper)\.Serialize(?:ToUtf8Bytes|Format)?\s*\(", RegexOptions.Compiled);
         var offenders = EnumerateMiddlewareSources()
-                        .Where(f => f != WriterSelfPath)
-                        .Where(f => pattern.IsMatch(File.ReadAllText(Path.Combine(RepositoryRoot, f))))
-                        .ToList();
+            .Where(f => f != WriterSelfPath)
+            .Where(f => pattern.IsMatch(File.ReadAllText(Path.Combine(RepositoryRoot, f))))
+            .ToList();
         Assert.Empty(offenders);
     }
 
@@ -32,9 +32,9 @@ public sealed class MiddlewareErrorResponseWriterGuardTests
     {
         var pattern = new Regex(@"Response\.WriteAsync\s*\(", RegexOptions.Compiled);
         var offenders = EnumerateMiddlewareSources()
-                        .Where(f => f != WriterSelfPath)
-                        .Where(f => pattern.IsMatch(File.ReadAllText(Path.Combine(RepositoryRoot, f))))
-                        .ToList();
+            .Where(f => f != WriterSelfPath)
+            .Where(f => pattern.IsMatch(File.ReadAllText(Path.Combine(RepositoryRoot, f))))
+            .ToList();
         Assert.Empty(offenders);
     }
 
@@ -45,28 +45,20 @@ public sealed class MiddlewareErrorResponseWriterGuardTests
     {
         var root = new DirectoryInfo(RepositoryRoot);
         foreach (var projectDir in root.EnumerateDirectories("GameFrameX.*"))
+        foreach (var file in projectDir.EnumerateFiles("*.cs", SearchOption.AllDirectories))
         {
-            foreach (var file in projectDir.EnumerateFiles("*.cs", SearchOption.AllDirectories))
-            {
-                var relative = Path.GetRelativePath(RepositoryRoot, file.FullName).Replace(Path.DirectorySeparatorChar, '/');
-                var segments = relative.Split('/');
-                if (segments.Contains("obj") || segments.Contains("bin") || !segments.Contains("Middleware"))
-                {
-                    continue;
-                }
+            var relative = Path.GetRelativePath(RepositoryRoot, file.FullName).Replace(Path.DirectorySeparatorChar, '/');
+            var segments = relative.Split('/');
+            if (segments.Contains("obj") || segments.Contains("bin") || !segments.Contains("Middleware")) continue;
 
-                yield return relative;
-            }
+            yield return relative;
         }
     }
 
     private static string GetRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
-        {
-            directory = directory.Parent;
-        }
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent;
 
         return directory?.FullName ?? throw new InvalidOperationException("Repository root not found from " + AppContext.BaseDirectory);
     }

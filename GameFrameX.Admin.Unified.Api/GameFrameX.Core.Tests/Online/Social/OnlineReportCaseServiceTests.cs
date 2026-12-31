@@ -39,7 +39,7 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
         {
             ConfigId = "main",
             DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
+            ConnectionString = $"DataSource={_dbPath}"
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
@@ -69,7 +69,7 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
             ReportedPlayerId = "9009",
             Decision = OnlineReportDecisionKind.Mute,
             Reason = "辱骂他人",
-            DurationMinutes = 60,
+            DurationMinutes = 60
         });
 
         // 事实源：Mute 处罚一行，审计字段由服务端强制（Active + 当前操作人）。
@@ -85,7 +85,7 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
 
         // 联动 + 通知 + 回写：mute_player 先于 send_admin_notification / update_report_case。
         Assert.Equal(new[] { "mute_player", "send_admin_notification", "update_report_case" },
-                     fake.Calls.Select(u => u.Action).ToArray());
+            fake.Calls.Select(u => u.Action).ToArray());
         var linkBody = Assert.IsType<OnlineLinkCommandRequest>(fake.Calls[0].Request);
         Assert.Equal(penalty.Id, linkBody.PenaltyId);
         var caseUpdate = Assert.IsType<OnlineReportCaseUpdateRequest>(fake.Calls[2].Request);
@@ -115,7 +115,7 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
             CaseId = "case-0002",
             ReportedPlayerId = "9009",
             Decision = OnlineReportDecisionKind.Dismiss,
-            Reason = "证据不足",
+            Reason = "证据不足"
         });
 
         Assert.Equal(0, await _db.Queryable<GamePenaltyEntity>().CountAsync(u => u.TargetId == "9009"));
@@ -146,7 +146,7 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
             ReportedPlayerId = "9009",
             Decision = OnlineReportDecisionKind.Ban,
             Reason = "恶意破坏对局",
-            DurationMinutes = 1440,
+            DurationMinutes = 1440
         });
 
         Assert.NotNull(response.PenaltyId);
@@ -175,7 +175,7 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
             CaseId = "case-0004",
             ReportedPlayerId = "9009",
             Decision = OnlineReportDecisionKind.Warn,
-            Reason = "轻度违规",
+            Reason = "轻度违规"
         });
 
         Assert.False(response.CaseUpdated);
@@ -200,7 +200,7 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
             ReportedPlayerId = "9009",
             Decision = OnlineReportDecisionKind.Mute,
             Reason = "辱骂他人",
-            DurationMinutes = null,
+            DurationMinutes = null
         }));
 
         Assert.Equal(CommonErrorCode.ParameterValidationFailed, Assert.IsType<CommonErrorCode>(exception.ErrorCode));
@@ -232,11 +232,11 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
                     Status = OnlineReportCaseStatusKind.Pending,
                     HandleResult = null,
                     CreatedAt = 1780000000,
-                    UpdatedAt = 1780000000,
-                },
+                    UpdatedAt = 1780000000
+                }
             },
             NextCursor = "cursor-2",
-            HasMore = true,
+            HasMore = true
         });
         var service = CreateService(fake);
 
@@ -246,7 +246,7 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
             Status = OnlineReportCaseStatusKind.Pending,
             ReporterPlayerId = "player-1",
             Cursor = "cursor-1",
-            PageSize = 20,
+            PageSize = 20
         });
 
         var query = Assert.IsType<OnlineReportCaseQueryRequest>(Assert.Single(fake.Calls).Request);
@@ -306,13 +306,13 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
             ControlApiPrefix = "ctl",
             OnlineAdminApiPrefix = "online/admin",
             CreatedTime = now,
-            IsDeleted = false,
+            IsDeleted = false
         }).ExecuteCommandAsync();
     }
 
     private SqlSugarRepository<T> Repository<T>() where T : EntityBase, new()
     {
-        return new SqlSugarRepository<T> { Context = _db, };
+        return new SqlSugarRepository<T> { Context = _db };
     }
 
     /// <summary>
@@ -338,20 +338,14 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
         public Task<TResponse> PostAsync<TResponse>(string action, object request, OnlineScopeContext scope) where TResponse : class
         {
             Calls.Add(new OnlineCall(action, request, scope.ServerId));
-            if (_failures.TryGetValue(action, out var failure))
-            {
-                throw failure;
-            }
+            if (_failures.TryGetValue(action, out var failure)) throw failure;
 
-            if (_responses.TryGetValue(action, out var configured) && configured is TResponse typed)
-            {
-                return Task.FromResult(typed);
-            }
+            if (_responses.TryGetValue(action, out var configured) && configured is TResponse typed) return Task.FromResult(typed);
 
             // 通知 / 案件回写走 PostAsync<object>：任意占位实例满足解包语义即可。
             var payload = typeof(TResponse) == typeof(object)
                 ? new object()
-                : new OnlineLinkCommandAckResponse { TokenRevokedConfirmed = true, };
+                : new OnlineLinkCommandAckResponse { TokenRevokedConfirmed = true };
             return Task.FromResult((TResponse)payload);
         }
 
@@ -370,9 +364,6 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
     {
         _authorization.Dispose();
         _scopeOwner.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        if (File.Exists(_dbPath)) File.Delete(_dbPath);
     }
 }

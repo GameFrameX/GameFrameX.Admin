@@ -38,11 +38,11 @@ public sealed class RuntimeCredentialDecryptClosureTests : IDisposable
         _db.InitBusinessTables(typeof(AppSignatureKeyEntity));
         _db.MainDb.Insertable(new AppSignatureKeyEntity
         {
-            ApplicationId = _db.TestApplication.Id, Id = 7101, Kid = "kid-plain", Secret = "sig-plain", IsEnabled = true,
+            ApplicationId = _db.TestApplication.Id, Id = 7101, Kid = "kid-plain", Secret = "sig-plain", IsEnabled = true
         }).ExecuteCommand();
         _db.MainDb.Insertable(new AppSignatureKeyEntity
         {
-            ApplicationId = _db.TestApplication.Id, Id = 7102, Kid = "kid-cipher", Secret = SecretCrypto.Encrypt("sig-cipher")!, IsEnabled = true,
+            ApplicationId = _db.TestApplication.Id, Id = 7102, Kid = "kid-cipher", Secret = SecretCrypto.Encrypt("sig-cipher")!, IsEnabled = true
         }).ExecuteCommand();
 
         var resolver = new SignatureKeyResolver(_db.MainDb);
@@ -60,11 +60,11 @@ public sealed class RuntimeCredentialDecryptClosureTests : IDisposable
         _db.InitBusinessTables(typeof(SessionKeyEntity));
         _db.MainDb.Insertable(new SessionKeyEntity
         {
-            ApplicationId = _db.TestApplication.Id, Id = 7201, Kid = "kid-plain", Secret = "session-plain", IsEnabled = true,
+            ApplicationId = _db.TestApplication.Id, Id = 7201, Kid = "kid-plain", Secret = "session-plain", IsEnabled = true
         }).ExecuteCommand();
         _db.MainDb.Insertable(new SessionKeyEntity
         {
-            ApplicationId = _db.TestApplication.Id, Id = 7202, Kid = "kid-cipher", Secret = SecretCrypto.Encrypt("session-cipher")!, IsEnabled = true,
+            ApplicationId = _db.TestApplication.Id, Id = 7202, Kid = "kid-cipher", Secret = SecretCrypto.Encrypt("session-cipher")!, IsEnabled = true
         }).ExecuteCommand();
 
         var resolver = new SessionKeyResolver(_db.MainDb);
@@ -88,7 +88,7 @@ public sealed class RuntimeCredentialDecryptClosureTests : IDisposable
                 Algorithm = GameLoginTicketSigningKey.AlgorithmRs256,
                 PrivateKeyPem = SecretCrypto.Encrypt(rsa.ExportPkcs8PrivateKeyPem())!,
                 PublicKeyPem = rsa.ExportSubjectPublicKeyInfoPem(),
-                IsEnabled = true,
+                IsEnabled = true
             }).ExecuteCommand();
         }
 
@@ -107,7 +107,7 @@ public sealed class RuntimeCredentialDecryptClosureTests : IDisposable
         _db.InitBusinessTables(typeof(ClientApiPolicyEntity));
         _db.MainDb.Insertable(new ClientApiPolicyEntity
         {
-            ApplicationId = _db.TestApplication.Id, Id = 7401, SigningKey = SecretCrypto.Encrypt("policy-signing-key")!, IsEnabled = true,
+            ApplicationId = _db.TestApplication.Id, Id = 7401, SigningKey = SecretCrypto.Encrypt("policy-signing-key")!, IsEnabled = true
         }).ExecuteCommand();
 
         var provider = new ClientApiOptionsProvider(_db.MainDb, ClientIdentityTestContext.Accessor(_db));
@@ -127,10 +127,10 @@ public sealed class RuntimeCredentialDecryptClosureTests : IDisposable
         {
             Id = 7501, PackageId = 7500, Provider = "Pangle",
             SigningSecret = SecretCrypto.Encrypt("ad-column-secret")!, VerificationKeys = string.Empty,
-            ConfigJson = configJson, IsEnabled = true,
+            ConfigJson = configJson, IsEnabled = true
         }).ExecuteCommand();
 
-        var provider = new ClientApiOptionsProvider(_db.MainDb, new HttpContextAccessor { HttpContext = CreateAdvertisementContext(7500), });
+        var provider = new ClientApiOptionsProvider(_db.MainDb, new HttpContextAccessor { HttpContext = CreateAdvertisementContext(7500) });
 
         var options = await provider.GetAdvertisementCallbackOptionsAsync();
 
@@ -150,10 +150,10 @@ public sealed class RuntimeCredentialDecryptClosureTests : IDisposable
         {
             Id = 7511, PackageId = 7511, Provider = "Pangle",
             SigningSecret = SecretCrypto.Encrypt("ad-column-secret")!, VerificationKeys = string.Empty,
-            ConfigJson = "{\"callbackUrl\":\"https://cb.example.com/hook\"}", IsEnabled = true,
+            ConfigJson = "{\"callbackUrl\":\"https://cb.example.com/hook\"}", IsEnabled = true
         }).ExecuteCommand();
 
-        var provider = new ClientApiOptionsProvider(_db.MainDb, new HttpContextAccessor { HttpContext = CreateAdvertisementContext(7511), });
+        var provider = new ClientApiOptionsProvider(_db.MainDb, new HttpContextAccessor { HttpContext = CreateAdvertisementContext(7511) });
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => provider.GetAdvertisementCallbackOptionsAsync());
         Assert.Contains("signingSecret", ex.Message, StringComparison.Ordinal);
@@ -167,10 +167,10 @@ public sealed class RuntimeCredentialDecryptClosureTests : IDisposable
         _db.MainDb.Insertable(new AdvertisementCallbackConfigEntity
         {
             Id = 7512, PackageId = 7512, Provider = "GoogleAdMob",
-            ConfigJson = "{\"callbackUrl\":\"https://cb.example.com/admob\",\"verificationKeys\":\"k1=base64key\"}", IsEnabled = true,
+            ConfigJson = "{\"callbackUrl\":\"https://cb.example.com/admob\",\"verificationKeys\":\"k1=base64key\"}", IsEnabled = true
         }).ExecuteCommand();
 
-        var provider = new ClientApiOptionsProvider(_db.MainDb, new HttpContextAccessor { HttpContext = CreateAdvertisementContext(7512, "admob"), });
+        var provider = new ClientApiOptionsProvider(_db.MainDb, new HttpContextAccessor { HttpContext = CreateAdvertisementContext(7512, "admob") });
 
         var options = await provider.GetAdvertisementCallbackOptionsAsync();
 
@@ -188,7 +188,7 @@ public sealed class RuntimeCredentialDecryptClosureTests : IDisposable
             Id = 7601, ApplicationId = _db.TestApplication.Id, FromEmailAddress = "noreply@example.com",
             FromEmailSecretId = SecretCrypto.Encrypt("email-plain-id")!,
             FromEmailSecretKey = SecretCrypto.Encrypt("email-plain-key")!,
-            IsEnabled = true,
+            IsEnabled = true
         }).ExecuteCommand();
 
         var provider = new ClientApiOptionsProvider(_db.MainDb, ClientIdentityTestContext.Accessor(_db));

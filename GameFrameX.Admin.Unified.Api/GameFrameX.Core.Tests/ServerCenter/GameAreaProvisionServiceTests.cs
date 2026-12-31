@@ -215,7 +215,7 @@ public sealed class GameAreaProvisionServiceTests : IDisposable
         return new GameAreaProvisionCreateRequest
         {
             TemplateId = 100, ServerId = 200, Name = "new server", HttpManageUrl = "http://provision.test",
-            TcpSocketUrl = "tcp://provision.test:9001", WebSocketUrl = "ws://provision.test:9002", ServerParameters = "{\"Override\":\"new\"}",
+            TcpSocketUrl = "tcp://provision.test:9001", WebSocketUrl = "ws://provision.test:9002", ServerParameters = "{\"Override\":\"new\"}"
         };
     }
 
@@ -226,7 +226,7 @@ public sealed class GameAreaProvisionServiceTests : IDisposable
             ApplicationId = ReadServiceTestAuthorization.ApplicationId,
             Id = 10, Name = "classify", LocalizationKey = "classify", HttpManagerUrl = "http://provision.test/",
             DockerRegister = "registry", ImageName = "gameframex-server", DockerUserName = "", DockerPassword = "",
-            ContainerNetName = "gameframex", ContainerSubnet = "", ContainerGateway = "", IsEnabled = true, IsDeleted = false,
+            ContainerNetName = "gameframex", ContainerSubnet = "", ContainerGateway = "", IsEnabled = true, IsDeleted = false
         }).ExecuteCommand();
         _database.Insertable(new GameAreaEntity
         {
@@ -236,7 +236,7 @@ public sealed class GameAreaProvisionServiceTests : IDisposable
             ServerVersion = "1.2.3", ServerType = "normal", LocalizationKey = "server", AllowedPlayerProfile = "{}",
             AccessControls = "{}", ServerContainerId = "template-container", ServerEvents = "[1]", ServerParams = "{\"Shared\":\"template\",\"Override\":\"old\"}",
             AppVersion = "1.0.0", GmApiPrefix = "gm", ControlApiPrefix = "control", IsEnabled = true, IsDeleted = false,
-            IsDefault = true, IsRecommend = true, EnableClientGmApi = true, RowVersion = 1,
+            IsDefault = true, IsRecommend = true, EnableClientGmApi = true, RowVersion = 1
         }).ExecuteCommand();
     }
 
@@ -282,10 +282,7 @@ public sealed class GameAreaProvisionServiceTests : IDisposable
                 if (path.EndsWith("register_server_open", StringComparison.Ordinal))
                 {
                     RegistrationCount++;
-                    if (RegistrationFailures-- > 0)
-                    {
-                        return OnlineReply(new { }, 8001);
-                    }
+                    if (RegistrationFailures-- > 0) return OnlineReply(new { }, 8001);
 
                     Registered = true;
                     if (LoseRegistrationResponse)

@@ -36,12 +36,12 @@ public class GameHomeServiceTests : IDisposable
             DbType = DbType.Sqlite,
             ConnectionString = $"DataSource={_dbPath}",
             IsAutoCloseConnection = true,
-            DbSettings = new DbSettings { EnableInitDb = true, },
-            TableSettings = new TableSettings { EnableInitTable = true, EnableIncreTable = false, },
-            SeedSettings = new SeedSettings { EnableInitSeed = false, EnableIncreSeed = false, },
+            DbSettings = new DbSettings { EnableInitDb = true },
+            TableSettings = new TableSettings { EnableInitTable = true, EnableIncreTable = false },
+            SeedSettings = new SeedSettings { EnableInitSeed = false, EnableIncreSeed = false }
         };
         SqlSugarSetup.SetDbConfig(config);
-        _db = new SqlSugarScope(new List<ConnectionConfig> { config, });
+        _db = new SqlSugarScope(new List<ConnectionConfig> { config });
         var mainScope = _db.GetConnectionScope(ConfigId);
         mainScope.CodeFirst.InitTables<GameAreaEntity>();
         mainScope.CodeFirst.InitTables<GamePlayerOrderEntity>();
@@ -60,7 +60,6 @@ public class GameHomeServiceTests : IDisposable
     }
 
 
-
     [Fact]
     public async Task GetOnline_AggregatesAcrossEnabledAreasUsingControlPrefix()
     {
@@ -68,7 +67,7 @@ public class GameHomeServiceTests : IDisposable
         await SeedAreaAsync(10002L, "http://game2.example", "game/api");
         var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
         {
-            Content = new StringContent("5"),
+            Content = new StringContent("5")
         });
         var service = CreateService(new HttpClient(handler));
 
@@ -77,8 +76,6 @@ public class GameHomeServiceTests : IDisposable
         Assert.Equal(10, result.Data.OnlineCount);
         Assert.Equal(2, handler.Requests.Count);
         Assert.All(handler.Requests, u => Assert.EndsWith("/game/api/GetOnlinePlayer", u.AbsoluteUri));
-
-
     }
 
     [Fact]
@@ -91,8 +88,6 @@ public class GameHomeServiceTests : IDisposable
 
         Assert.Equal(0, result.Data.OnlineCount);
         Assert.Empty(handler.Requests);
-
-
     }
 
     [Fact]
@@ -107,8 +102,6 @@ public class GameHomeServiceTests : IDisposable
 
         Assert.Equal(0, result.Data.OnlineCount);
         Assert.Empty(handler.Requests);
-
-
     }
 
     [Fact]
@@ -121,8 +114,6 @@ public class GameHomeServiceTests : IDisposable
         var result = await service.GetOnlineAsync();
 
         Assert.Equal(0, result.Data.OnlineCount);
-
-
     }
 
     [Fact]
@@ -168,8 +159,6 @@ public class GameHomeServiceTests : IDisposable
         Assert.Equal(1, overview.AreaRunningCount);
         Assert.Equal(1, overview.AreaMaintenanceCount);
         Assert.Equal(0, overview.OnlineCount);
-
-
     }
 
     [Fact]
@@ -206,8 +195,6 @@ public class GameHomeServiceTests : IDisposable
         // 无采样桶为 null（相邻两桶）
         Assert.Null(points[22].OnlineCount);
         Assert.Null(points[19].OnlineCount);
-
-
     }
 
     [Fact]
@@ -257,7 +244,7 @@ public class GameHomeServiceTests : IDisposable
             ServerParams = "test",
             AppVersion = "test",
             ControlApiPrefix = controlPrefix,
-            ServerStatus = serverStatus,
+            ServerStatus = serverStatus
         }).ExecuteCommandAsync();
     }
 
@@ -298,7 +285,7 @@ public class GameHomeServiceTests : IDisposable
             RealMoney = 0,
             Level = 0,
             AdventureSuffix = string.Empty,
-            AccountId = "account-" + id,
+            AccountId = "account-" + id
         }).ExecuteCommandAsync();
     }
 
@@ -336,12 +323,12 @@ public class GameHomeServiceTests : IDisposable
             DiscordId = string.Empty,
             QqId = string.Empty,
             WeChatId = string.Empty,
-            DeviceId = string.Empty,
+            DeviceId = string.Empty
         }).ExecuteCommandAsync();
         await _db.GetConnectionScope(ConfigId).Insertable(new GameAppPlayerProfileEntity
         {
             Id = id + 100000, ApplicationId = ReadServiceTestAuthorization.ApplicationId, UserId = id,
-            CreatedTime = createdTime, IsDeleted = false, CreatedName = "test", UpdatedName = "test", DeletedName = string.Empty,
+            CreatedTime = createdTime, IsDeleted = false, CreatedName = "test", UpdatedName = "test", DeletedName = string.Empty
         }).ExecuteCommandAsync();
     }
 
@@ -365,7 +352,7 @@ public class GameHomeServiceTests : IDisposable
             DeletedName = string.Empty,
             RowVersion = 0,
             SampleTime = sampleTime,
-            OnlineCount = onlineCount,
+            OnlineCount = onlineCount
         }).ExecuteCommandAsync();
     }
 
@@ -373,10 +360,7 @@ public class GameHomeServiceTests : IDisposable
     {
         _authorization.Dispose();
         _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        if (File.Exists(_dbPath)) File.Delete(_dbPath);
     }
 
     private sealed class StubHttpClientFactory : IHttpClientFactory

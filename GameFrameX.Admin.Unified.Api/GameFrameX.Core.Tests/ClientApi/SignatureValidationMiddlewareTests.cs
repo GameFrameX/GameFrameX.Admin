@@ -36,8 +36,10 @@ public sealed class SignatureValidationMiddlewareTests
     private const string KeyA = "GFX-C2-VECTOR-TEST-KEY-A";
     private const string KeyBId = "sk-vector-b-002";
     private const string KeyB = "GFX-C2-VECTOR-TEST-KEY-B";
+
     /// <summary>旧应用鉴权头的样本值（负向断言：该头不再参与验签，仅作存在性干扰）。</summary>
     private const long LegacyAppHeaderValue = 1001;
+
     private const string W1Signature = "gpRxwTuAYGBKjsCeTYqx7IWhTjp07AsjUL9d5Wz8RfA=";
     private const string W2Signature = "Su1Np4XQN4CisUiAdf1JbIxZBzgSsZJH+nDHWlTf5GQ=";
     private const string W3Signature = "OrisTusDdIuqJtg8THzKBjQmC0CXD/4dFvgARPTmezw=";
@@ -50,7 +52,7 @@ public sealed class SignatureValidationMiddlewareTests
         return new SignatureValidationOptions
         {
             IsEnabled = enabled,
-            TimestampToleranceSeconds = tolerance,
+            TimestampToleranceSeconds = tolerance
         };
     }
 
@@ -65,16 +67,10 @@ public sealed class SignatureValidationMiddlewareTests
         context.Response.Body = new MemoryStream(); // 默认 Stream.Null 会吞掉错误信封，无法断言
         context.Request.Method = method;
         context.Request.Path = path;
-        if (!string.IsNullOrEmpty(query))
-        {
-            context.Request.QueryString = new QueryString(query);
-        }
+        if (!string.IsNullOrEmpty(query)) context.Request.QueryString = new QueryString(query);
 
         context.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(body));
-        if (signature != null)
-        {
-            context.Request.Headers[SignatureValidationMiddleware.ColaSignatureHeader] = signature;
-        }
+        if (signature != null) context.Request.Headers[SignatureValidationMiddleware.ColaSignatureHeader] = signature;
 
         return context;
     }
@@ -87,10 +83,7 @@ public sealed class SignatureValidationMiddlewareTests
     private static byte[] HexToBytes(string hex)
     {
         var bytes = new byte[hex.Length / 2];
-        for (var i = 0; i < bytes.Length; i++)
-        {
-            bytes[i] = Convert.ToByte(hex.Substring(i * 2, 2), 16);
-        }
+        for (var i = 0; i < bytes.Length; i++) bytes[i] = Convert.ToByte(hex.Substring(i * 2, 2), 16);
 
         return bytes;
     }
@@ -107,10 +100,7 @@ public sealed class SignatureValidationMiddlewareTests
         context.Response.Body = new MemoryStream();
         context.Request.Method = method;
         context.Request.Path = path;
-        if (!string.IsNullOrEmpty(query))
-        {
-            context.Request.QueryString = new QueryString(query);
-        }
+        if (!string.IsNullOrEmpty(query)) context.Request.QueryString = new QueryString(query);
 
         context.Request.Body = new MemoryStream(body ?? Encoding.UTF8.GetBytes(V1Body));
         context.Request.Headers[SignatureValidationMiddleware.ColaSignatureHeader] = V2Header(keyId, ts, mid, signatureBase64);
@@ -139,8 +129,8 @@ public sealed class SignatureValidationMiddlewareTests
         });
         //  起 RiskEnforcementModeResolver 改为方法内 RequestServices 按需解析（避免参数注入在无作用域上下文请求上触发仓储构造）
         context.RequestServices = new ServiceCollection()
-                                  .AddSingleton(riskResolver ?? new FakeRiskEnforcementModeResolver())
-                                  .BuildServiceProvider();
+            .AddSingleton(riskResolver ?? new FakeRiskEnforcementModeResolver())
+            .BuildServiceProvider();
         return middleware.InvokeAsync(context, Options.Create(options), cache, keyResolver ?? CreateDualKeyRing(), NullLogger<SignatureValidationMiddleware>.Instance);
     }
 
@@ -543,7 +533,7 @@ public sealed class SignatureValidationMiddlewareTests
     public async Task AuditOnlyMode_BadSignature_StillCallsNext()
     {
         // App 级 RiskEnforcementMode=AuditOnly：校验失败仅记录不阻断
-        var risk = new FakeRiskEnforcementModeResolver { Mode = RiskEnforcementModeEnum.AuditOnly, };
+        var risk = new FakeRiskEnforcementModeResolver { Mode = RiskEnforcementModeEnum.AuditOnly };
         var nextCalled = false;
         var context = CreateContext(V2Header(KeyAId, V1Ts, V1Mid, W1Signature), "{\"hello\":\"tampered\"}");
 
@@ -556,7 +546,7 @@ public sealed class SignatureValidationMiddlewareTests
     [Fact]
     public async Task AuditOnlyMode_MissingHeader_StillCallsNext()
     {
-        var risk = new FakeRiskEnforcementModeResolver { Mode = RiskEnforcementModeEnum.AuditOnly, };
+        var risk = new FakeRiskEnforcementModeResolver { Mode = RiskEnforcementModeEnum.AuditOnly };
         var nextCalled = false;
         var context = CreateContext(null);
 
@@ -568,7 +558,7 @@ public sealed class SignatureValidationMiddlewareTests
     [Fact]
     public async Task FailOpenMode_UnknownKeyId_StillCallsNext()
     {
-        var risk = new FakeRiskEnforcementModeResolver { Mode = RiskEnforcementModeEnum.FailOpen, };
+        var risk = new FakeRiskEnforcementModeResolver { Mode = RiskEnforcementModeEnum.FailOpen };
         var nextCalled = false;
         var context = CreateV2Context("sk-not-exist", 1755244800, 1, W1Signature);
 
@@ -660,7 +650,7 @@ public sealed class SignatureValidationMiddlewareTests
         // ④ RegisterDevice 归 Tier 1（写副作用，不打标）：用真实 action 的反射元数据构造 endpoint metadata，
         //  证明生产端点真实携带的特性集合不触发豁免，走正常验签（缺头 401）
         var method = typeof(GameAssetPackageVersionController).GetMethod(nameof(GameAssetPackageVersionController.RegisterDevice))!;
-        var attributes = method.GetCustomAttributes(inherit: false);
+        var attributes = method.GetCustomAttributes(false);
         var nextCalled = false;
         var context = CreateContext(null);
         context.SetEndpoint(new Endpoint(_ => Task.CompletedTask, new EndpointMetadataCollection(attributes), method.Name));
@@ -688,7 +678,7 @@ public sealed class SignatureValidationMiddlewareTests
 
         static AppSignatureKeyEntity Key(long? notBefore, long? expire, bool enabled)
         {
-            return new AppSignatureKeyEntity { NotBeforeTime = notBefore, ExpireTime = expire, IsEnabled = enabled, };
+            return new AppSignatureKeyEntity { NotBeforeTime = notBefore, ExpireTime = expire, IsEnabled = enabled };
         }
     }
 
@@ -718,17 +708,14 @@ public sealed class SignatureValidationMiddlewareTests
                 IsEnabled = enabled,
                 NotBeforeTime = notBefore,
                 ExpireTime = expire,
-                CreatedTime = 1000,
+                CreatedTime = 1000
             });
         }
 
         public Task<SignatureKeyLookup> ResolveAsync(string kid)
         {
             var entity = _keys.FirstOrDefault(x => x.Kid == kid);
-            if (entity == null)
-            {
-                return Task.FromResult(new SignatureKeyLookup(SignatureKeyLookupResult.NotFound, kid, null));
-            }
+            if (entity == null) return Task.FromResult(new SignatureKeyLookup(SignatureKeyLookupResult.NotFound, kid, null));
 
             var result = SignatureKeyResolver.Judge(entity, TimerHelper.UnixTimeSeconds());
             return Task.FromResult(new SignatureKeyLookup(result, kid, result == SignatureKeyLookupResult.Active ? entity.Secret : null));

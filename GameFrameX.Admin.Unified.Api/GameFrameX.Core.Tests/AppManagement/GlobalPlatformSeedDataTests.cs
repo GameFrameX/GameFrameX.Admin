@@ -9,9 +9,9 @@ public class GlobalPlatformSeedDataTests
     public void GlobalPlatformSeedData_IncludesUnityApplicationHelperPlatformNames()
     {
         var platformNames = new GlobalPlatformSeedData()
-                            .HasData()
-                            .Select(platform => platform.Name)
-                            .ToHashSet(StringComparer.Ordinal);
+            .HasData()
+            .Select(platform => platform.Name)
+            .ToHashSet(StringComparer.Ordinal);
 
         string[] expectedPlatformNames =
         {
@@ -48,12 +48,9 @@ public class GlobalPlatformSeedDataTests
             "TapTapMiniGame",
             "Xbox",
             "PlayStation",
-            "NintendoSwitch",
+            "NintendoSwitch"
         };
 
-        foreach (var expectedPlatformName in expectedPlatformNames)
-        {
-            Assert.Contains(expectedPlatformName, platformNames);
-        }
+        foreach (var expectedPlatformName in expectedPlatformNames) Assert.Contains(expectedPlatformName, platformNames);
     }
 }

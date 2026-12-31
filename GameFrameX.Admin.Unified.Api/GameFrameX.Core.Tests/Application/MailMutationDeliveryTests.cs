@@ -19,7 +19,11 @@ namespace GameFrameX.Core.Tests.Application;
 public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutationIsolationTests.Host>
 {
     private readonly OperationsMutationIsolationTests.Host _host;
-    public MailMutationDeliveryTests(OperationsMutationIsolationTests.Host host) => _host = host;
+
+    public MailMutationDeliveryTests(OperationsMutationIsolationTests.Host host)
+    {
+        _host = host;
+    }
 
     [SkippableTheory]
     [InlineData("send", "success")]
@@ -32,7 +36,9 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
     [InlineData("publish", "local-failure")]
     [InlineData("revoke", "local-failure")]
     public async Task ConcurrentAuthorizedAction_CallsRemoteOnce_AndNeverRetriesUnknownResult(string action, string outcome)
-        => await ConcurrentAction(action, outcome, 0);
+    {
+        await ConcurrentAction(action, outcome, 0);
+    }
 
     [SkippableTheory]
     [InlineData("send", "success")]
@@ -45,7 +51,9 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
     [InlineData("publish", "local-failure")]
     [InlineData("revoke", "local-failure")]
     public async Task LegacyNullVersion_ConcurrentAction_CallsRemoteOnce(string action, string outcome)
-        => await ConcurrentAction(action, outcome, null);
+    {
+        await ConcurrentAction(action, outcome, null);
+    }
 
     private async Task ConcurrentAction(string action, string outcome, long? initialVersion)
     {
@@ -61,15 +69,20 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
             if (action == "send")
             {
                 var mail = NewMail(area.Id, initialVersion);
-                await InsertWithStoredVersion(mail, initialVersion); entity = mail;
-                table = _host.Db.EntityMaintenance.GetTableName<GameMailEntity>(); stateColumn = "status";
+                await InsertWithStoredVersion(mail, initialVersion);
+                entity = mail;
+                table = _host.Db.EntityMaintenance.GetTableName<GameMailEntity>();
+                stateColumn = "status";
             }
             else
             {
                 var campaign = NewCampaign(area.Id, action, initialVersion);
-                await InsertWithStoredVersion(campaign, initialVersion); entity = campaign;
-                table = _host.Db.EntityMaintenance.GetTableName<GameMailCampaignEntity>(); stateColumn = "publish_status";
+                await InsertWithStoredVersion(campaign, initialVersion);
+                entity = campaign;
+                table = _host.Db.EntityMaintenance.GetTableName<GameMailCampaignEntity>();
+                stateColumn = "publish_status";
             }
+
             var route = action == "send" ? "api/gameMail/send" : "api/gameMailCampaign/" + action;
             var terminal = action == "revoke" ? 2 : 1;
             if (outcome == "local-failure")
@@ -77,6 +90,7 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
                 await _host.Db.Ado.ExecuteCommandAsync($"CREATE FUNCTION mailonce_write_failure() RETURNS trigger AS $$ BEGIN IF NEW.id = {entity.Id} AND NEW.{stateColumn} = {terminal} THEN RAISE EXCEPTION 'simulated local completion failure'; END IF; RETURN NEW; END; $$ LANGUAGE plpgsql");
                 await _host.Db.Ado.ExecuteCommandAsync($"CREATE TRIGGER mailonce_write_failure BEFORE UPDATE ON \"{table}\" FOR EACH ROW EXECUTE FUNCTION mailonce_write_failure()");
             }
+
             try
             {
                 var first = _host.Post(route, ApplicationTestHost.Member, _host.A, new { id = entity.Id });
@@ -100,23 +114,21 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
                                 Assert.Equal(outcome == "success" ? GameMailStatus.Sent : GameMailStatus.Sending, row.Status);
                                 Assert.Equal(outcome == "success" ? 2L : 1L, row.RowVersion);
                                 if (outcome != "success")
-                                {
                                     using (var execution = new GameFrameX.Core.Service.Application.ApplicationExecutionContext(_host.A, ApplicationTestHost.Member, entity.Id).Enter())
                                     {
-                                        await Assert.ThrowsAsync<GameFrameX.Core.Exceptions.BusinessException>(() => _host.RunMailJob());
+                                        await Assert.ThrowsAsync<Exceptions.BusinessException>(() => _host.RunMailJob());
                                         Assert.Equal(1, remote.Calls);
                                         Assert.Equal(GameMailStatus.Sending, (await _host.Db.Queryable<GameMailEntity>().InSingleAsync(entity.Id)).Status);
                                     }
-                                }
                             }
                             else
                             {
                                 var row = await _host.Db.Queryable<GameMailCampaignEntity>().InSingleAsync(entity.Id);
                                 Assert.Equal(_host.A, row.ApplicationId);
-                                Assert.Equal(outcome == "success" ? (action == "publish" ? MailCampaignPublishStatus.Published : MailCampaignPublishStatus.Revoked)
-                                    : (action == "publish" ? MailCampaignPublishStatus.Publishing : MailCampaignPublishStatus.Revoking), row.PublishStatus);
+                                Assert.Equal(outcome == "success" ? action == "publish" ? MailCampaignPublishStatus.Published : MailCampaignPublishStatus.Revoked
+                                    : action == "publish" ? MailCampaignPublishStatus.Publishing : MailCampaignPublishStatus.Revoking, row.PublishStatus);
                                 Assert.Equal(1L, row.RowVersion);
-                                if (outcome == "success") { Assert.Equal(777, row.ServerCampaignId); }
+                                if (outcome == "success") Assert.Equal(777, row.ServerCampaignId);
                             }
                         }
                     }
@@ -130,6 +142,7 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
                     await _host.Db.Ado.ExecuteCommandAsync($"DROP TRIGGER mailonce_write_failure ON \"{table}\"");
                     await _host.Db.Ado.ExecuteCommandAsync("DROP FUNCTION mailonce_write_failure()");
                 }
+
                 await _host.Db.Updateable<GameAreaEntity>().SetColumns(row => row.HttpManageUrl == area.HttpManageUrl)
                     .Where(row => row.Id == area.Id).ExecuteCommandAsync();
             }
@@ -140,13 +153,17 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
     [InlineData(true)]
     [InlineData(false)]
     public async Task ScheduledAndSynchronousSend_ShareOnePersistentClaim(bool scheduledFirst)
-        => await ScheduledAndSynchronousSend(scheduledFirst, 0);
+    {
+        await ScheduledAndSynchronousSend(scheduledFirst, 0);
+    }
 
     [SkippableTheory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task LegacyNullVersion_ScheduledAndSynchronousSend_ShareOnePersistentClaim(bool scheduledFirst)
-        => await ScheduledAndSynchronousSend(scheduledFirst, null);
+    {
+        await ScheduledAndSynchronousSend(scheduledFirst, null);
+    }
 
     private async Task ScheduledAndSynchronousSend(bool scheduledFirst, long? initialVersion)
     {
@@ -161,6 +178,7 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
             {
                 var mail = NewMail(area.Id, initialVersion);
                 await InsertWithStoredVersion(mail, initialVersion);
+
                 async Task Job()
                 {
                     using (var execution = new GameFrameX.Core.Service.Application.ApplicationExecutionContext(_host.A, ApplicationTestHost.Member, mail.Id).Enter())
@@ -168,6 +186,7 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
                         await _host.RunMailJob();
                     }
                 }
+
                 async Task Sync()
                 {
                     using (var response = await _host.Post("api/gameMail/send", ApplicationTestHost.Member, _host.A, new { id = mail.Id }))
@@ -175,10 +194,13 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
                         Assert.Equal(scheduledFirst ? false : true, response.IsSuccessStatusCode);
                     }
                 }
+
                 var first = scheduledFirst ? Job() : Sync();
                 await remote.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15));
-                if (scheduledFirst) { await Sync(); }
-                else { await Assert.ThrowsAsync<GameFrameX.Core.Exceptions.BusinessException>(Job); }
+                if (scheduledFirst)
+                    await Sync();
+                else
+                    await Assert.ThrowsAsync<Exceptions.BusinessException>(Job);
                 remote.Release.TrySetResult();
                 await first;
                 Assert.Equal(1, remote.Calls);
@@ -213,8 +235,11 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
                 .Where(row => row.Id == area.Id).ExecuteCommandAsync();
             try
             {
-                var mail = new GameMailEntity { ApplicationId = _host.B, AreaId = area.Id, IsAllPost = true,
-                    Title = "B-mail", SubTitle = "subject", Body = "body", AttachmentsJson = "[]", PlayerIdListJson = "[]", RowVersion = 0 };
+                var mail = new GameMailEntity
+                {
+                    ApplicationId = _host.B, AreaId = area.Id, IsAllPost = true,
+                    Title = "B-mail", SubTitle = "subject", Body = "body", AttachmentsJson = "[]", PlayerIdListJson = "[]", RowVersion = 0
+                };
                 await _host.Insert(mail);
                 using (var reader = await _host.Post("api/gameMail/send", ApplicationTestHost.Member, _host.B, new { id = mail.Id }))
                 {
@@ -243,9 +268,12 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
     public async Task HistoricalAmbiguousFailure_CannotPublishOrDelete(MailCampaignServerCode code)
     {
         _host.EnsureAvailable();
-        var campaign = new GameMailCampaignEntity { ApplicationId = _host.A, AreaId = _host.AreaA, Name = "historical-unknown",
+        var campaign = new GameMailCampaignEntity
+        {
+            ApplicationId = _host.A, AreaId = _host.AreaA, Name = "historical-unknown",
             TitlesJson = "[]", ContentsJson = "[]", SenderNamesJson = "[]", AttachmentsJson = "[]", ServerIdsJson = "[]", ChannelIdsJson = "[]",
-            RowVersion = 0, PublishStatus = MailCampaignPublishStatus.Failed, LastServerCode = code };
+            RowVersion = 0, PublishStatus = MailCampaignPublishStatus.Failed, LastServerCode = code
+        };
         await _host.Insert(campaign);
         using (var publish = await _host.Post("api/gameMailCampaign/publish", ApplicationTestHost.Member, _host.A, new { id = campaign.Id }))
         {
@@ -275,8 +303,11 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
                 .Where(row => row.Id == area.Id).ExecuteCommandAsync();
             try
             {
-                var campaign = new GameMailCampaignEntity { ApplicationId = _host.A, AreaId = area.Id, Name = "retry-rejected",
-                    TitlesJson = "[]", ContentsJson = "[]", SenderNamesJson = "[]", AttachmentsJson = "[]", ServerIdsJson = "[]", ChannelIdsJson = "[]", RowVersion = 0 };
+                var campaign = new GameMailCampaignEntity
+                {
+                    ApplicationId = _host.A, AreaId = area.Id, Name = "retry-rejected",
+                    TitlesJson = "[]", ContentsJson = "[]", SenderNamesJson = "[]", AttachmentsJson = "[]", ServerIdsJson = "[]", ChannelIdsJson = "[]", RowVersion = 0
+                };
                 await _host.Insert(campaign);
                 using (var rejected = await _host.Post("api/gameMailCampaign/publish", ApplicationTestHost.Member, _host.A, new { id = campaign.Id }))
                 {
@@ -314,9 +345,9 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
         var winners = await Task.WhenAll(Enumerable.Range(0, 8).Select(async _ =>
         {
             using (var database = new SqlSugarClient(new ConnectionConfig
-            {
-                ConfigId = "main", DbType = DbType.PostgreSQL, ConnectionString = config.ConnectionString,
-            }))
+                   {
+                       ConfigId = "main", DbType = DbType.PostgreSQL, ConnectionString = config.ConnectionString
+                   }))
             {
                 return await GameMailDeliveryClaim.TryClaimAsync(database, mail);
             }
@@ -329,31 +360,36 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
         Assert.False(await GameMailDeliveryClaim.TryClaimAsync(_host.Db, mail));
     }
 
-    private GameMailEntity NewMail(long areaId, long? version) => new()
+    private GameMailEntity NewMail(long areaId, long? version)
     {
-        ApplicationId = _host.A, AreaId = areaId, CreatedId = ApplicationTestHost.Member,
-        IsAllPost = true, Title = "authorized-once", SubTitle = "subject", Body = "body",
-        AttachmentsJson = "[]", PlayerIdListJson = "[]", RowVersion = version,
-    };
+        return new GameMailEntity
+        {
+            ApplicationId = _host.A, AreaId = areaId, CreatedId = ApplicationTestHost.Member,
+            IsAllPost = true, Title = "authorized-once", SubTitle = "subject", Body = "body",
+            AttachmentsJson = "[]", PlayerIdListJson = "[]", RowVersion = version
+        };
+    }
 
-    private GameMailCampaignEntity NewCampaign(long areaId, string action, long? version) => new()
+    private GameMailCampaignEntity NewCampaign(long areaId, string action, long? version)
     {
-        ApplicationId = _host.A, AreaId = areaId, Name = "authorized-once",
-        TitlesJson = "[{\"Language\":\"zh-cn\",\"Text\":\"mail\"}]",
-        ContentsJson = "[{\"Language\":\"zh-cn\",\"Text\":\"body\"}]",
-        SenderNamesJson = "[{\"Language\":\"zh-cn\",\"Text\":\"operations\"}]",
-        AttachmentsJson = "[]", ServerIdsJson = "[]", ChannelIdsJson = "[]", RowVersion = version,
-        PublishStatus = action == "revoke" ? MailCampaignPublishStatus.Published : MailCampaignPublishStatus.Draft,
-        ServerCampaignId = action == "revoke" ? 777 : 0,
-    };
+        return new GameMailCampaignEntity
+        {
+            ApplicationId = _host.A, AreaId = areaId, Name = "authorized-once",
+            TitlesJson = "[{\"Language\":\"zh-cn\",\"Text\":\"mail\"}]",
+            ContentsJson = "[{\"Language\":\"zh-cn\",\"Text\":\"body\"}]",
+            SenderNamesJson = "[{\"Language\":\"zh-cn\",\"Text\":\"operations\"}]",
+            AttachmentsJson = "[]", ServerIdsJson = "[]", ChannelIdsJson = "[]", RowVersion = version,
+            PublishStatus = action == "revoke" ? MailCampaignPublishStatus.Published : MailCampaignPublishStatus.Draft,
+            ServerCampaignId = action == "revoke" ? 777 : 0
+        };
+    }
 
     private async Task InsertWithStoredVersion<T>(T entity, long? version) where T : EntityBase, new()
     {
         await _host.Insert(entity);
         var table = _host.Db.EntityMaintenance.GetTableName<T>();
         // 用原生 SQL 还原历史 NULL，绕过插入审计和实体默认值，并验证实际存储值。
-        if (!version.HasValue)
-            { Assert.Equal(1, await _host.Db.Ado.ExecuteCommandAsync($"UPDATE \"{table}\" SET row_version = NULL WHERE id = {entity.Id}")); }
+        if (!version.HasValue) Assert.Equal(1, await _host.Db.Ado.ExecuteCommandAsync($"UPDATE \"{table}\" SET row_version = NULL WHERE id = {entity.Id}"));
         Assert.Equal(version.HasValue ? 0 : 1, await _host.Db.Ado.GetIntAsync(
             $"SELECT COUNT(*) FROM \"{table}\" WHERE id = {entity.Id} AND row_version IS NULL"));
         var stored = await _host.Db.Queryable<T>().InSingleAsync(entity.Id);
@@ -371,25 +407,42 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
         public bool ReleaseOnSecond;
         public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         public static async Task<Remote> Start(string outcome)
         {
             var remote = new Remote();
             var builder = WebApplication.CreateBuilder();
-            builder.Logging.ClearProviders(); builder.WebHost.UseUrls("http://127.0.0.1:0");
+            builder.Logging.ClearProviders();
+            builder.WebHost.UseUrls("http://127.0.0.1:0");
             remote._app = IsolatedControllerHost<RemoteDispatchTestController>.Build<RequestDelegate>(builder, async (HttpContext context) =>
             {
                 await context.Request.ReadFromJsonAsync<global::System.Text.Json.JsonElement>();
                 var calls = Interlocked.Increment(ref remote.Calls);
                 remote.Entered.TrySetResult();
-                if (remote.ReleaseOnSecond && calls == 2) { remote.Release.TrySetResult(); }
+                if (remote.ReleaseOnSecond && calls == 2) remote.Release.TrySetResult();
                 await remote.Release.Task;
-                if (outcome == "unknown") { context.Abort(); return; }
-                var payload = global::System.Text.Json.JsonSerializer.Serialize(new { Code = remote.ResponseCode, CampaignId = 777, Version = 1,
-                    PublishedTime = 1800000000, RevokedTime = 1800000001, Message = "local-protocol-result" });
+                if (outcome == "unknown")
+                {
+                    context.Abort();
+                    return;
+                }
+
+                var payload = global::System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    Code = remote.ResponseCode, CampaignId = 777, Version = 1,
+                    PublishedTime = 1800000000, RevokedTime = 1800000001, Message = "local-protocol-result"
+                });
                 await context.Response.WriteAsJsonAsync(new { code = 0, data = payload });
             });
-            await remote._app.StartAsync(); return remote;
+            await remote._app.StartAsync();
+            return remote;
         }
-        public async ValueTask DisposeAsync() { Release.TrySetResult(); await _app.StopAsync(); await _app.DisposeAsync(); }
+
+        public async ValueTask DisposeAsync()
+        {
+            Release.TrySetResult();
+            await _app.StopAsync();
+            await _app.DisposeAsync();
+        }
     }
 }

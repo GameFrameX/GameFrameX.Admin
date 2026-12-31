@@ -21,11 +21,11 @@ public sealed class OnlineSocialCommandWhitelistTests
     {
         ".Insertable(", ".Updateable(", ".Deleteable(", ".Saveable(",
         "InsertWithDiffLog", "InsertWithIdentity", ".InsertAsync(", ".UpdateAsync(", ".DeleteAsync(",
-        ".Insert(", ".Update(", ".ExecuteCommand",
+        ".Insert(", ".Update(", ".ExecuteCommand"
     };
 
     /// <summary>Online 显式命令 action 常量（X3 红线白名单：新增即破坏命令面收敛）。</summary>
-    private static readonly string[] OnlineCommandActionTokens = { "kick_player", "revoke_token", "mute_player", };
+    private static readonly string[] OnlineCommandActionTokens = { "kick_player", "revoke_token", "mute_player" };
 
     [Fact]
     public void PenaltyCommandKind_IsLockedToKickBanMute()
@@ -33,9 +33,9 @@ public sealed class OnlineSocialCommandWhitelistTests
         var enumType = typeof(GameFrameX.Entity.Enum.OnlinePenaltyCommandKind);
         var expected = new Dictionary<GameFrameX.Entity.Enum.OnlinePenaltyCommandKind, int>
         {
-            { GameFrameX.Entity.Enum.OnlinePenaltyCommandKind.Kick, 1 },
-            { GameFrameX.Entity.Enum.OnlinePenaltyCommandKind.Ban, 2 },
-            { GameFrameX.Entity.Enum.OnlinePenaltyCommandKind.Mute, 3 },
+            { Entity.Enum.OnlinePenaltyCommandKind.Kick, 1 },
+            { Entity.Enum.OnlinePenaltyCommandKind.Ban, 2 },
+            { Entity.Enum.OnlinePenaltyCommandKind.Mute, 3 }
         };
 
         var actualNames = global::System.Enum.GetNames(enumType).Order(StringComparer.Ordinal).ToList();
@@ -43,10 +43,7 @@ public sealed class OnlineSocialCommandWhitelistTests
         Assert.True(actualNames.SequenceEqual(expectedNames),
             "OnlinePenaltyCommandKind 必须严格为 Kick/Ban/Mute 三值（X3 红线），实际:" + string.Join(",", actualNames));
 
-        foreach (var pair in expected)
-        {
-            Assert.Equal(pair.Value, Convert.ToInt32(global::System.Enum.Parse(enumType, pair.Key.ToString())));
-        }
+        foreach (var pair in expected) Assert.Equal(pair.Value, Convert.ToInt32(global::System.Enum.Parse(enumType, pair.Key.ToString())));
     }
 
     [Fact]
@@ -59,17 +56,10 @@ public sealed class OnlineSocialCommandWhitelistTests
         {
             var source = File.ReadAllText(file);
             foreach (var token in WriteApiTokens)
-            {
                 if (source.Contains(token, StringComparison.Ordinal))
-                {
                     offenders.Add($"{Path.GetRelativePath(RepositoryRoot, file)} → {token}");
-                }
-            }
 
-            if (source.Contains("ISqlSugarClient", StringComparison.Ordinal))
-            {
-                offenders.Add($"{Path.GetRelativePath(RepositoryRoot, file)} → ISqlSugarClient");
-            }
+            if (source.Contains("ISqlSugarClient", StringComparison.Ordinal)) offenders.Add($"{Path.GetRelativePath(RepositoryRoot, file)} → ISqlSugarClient");
         }
 
         Assert.True(offenders.Count == 0,
@@ -87,24 +77,14 @@ public sealed class OnlineSocialCommandWhitelistTests
 
         foreach (var file in Directory.EnumerateFiles(ApplicationGameSourceDirectory, "*.cs", SearchOption.AllDirectories))
         {
-            if (string.Equals(file, allowedFile, StringComparison.Ordinal) || string.Equals(file, ackDataContractFile, StringComparison.Ordinal))
-            {
-                continue;
-            }
+            if (string.Equals(file, allowedFile, StringComparison.Ordinal) || string.Equals(file, ackDataContractFile, StringComparison.Ordinal)) continue;
 
             var source = File.ReadAllText(file);
             foreach (var token in OnlineCommandActionTokens)
-            {
                 if (source.Contains(token, StringComparison.Ordinal))
-                {
                     offenders.Add($"{Path.GetRelativePath(RepositoryRoot, file)} → {token}");
-                }
-            }
 
-            if (source.Contains("OnlineLinkCommandAckData", StringComparison.Ordinal))
-            {
-                offenders.Add($"{Path.GetRelativePath(RepositoryRoot, file)} → OnlineLinkCommandAckData");
-            }
+            if (source.Contains("OnlineLinkCommandAckData", StringComparison.Ordinal)) offenders.Add($"{Path.GetRelativePath(RepositoryRoot, file)} → OnlineLinkCommandAckData");
         }
 
         Assert.True(offenders.Count == 0,
@@ -116,10 +96,7 @@ public sealed class OnlineSocialCommandWhitelistTests
     private static string GetRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
-        {
-            directory = directory.Parent!;
-        }
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent!;
 
         return directory?.FullName ?? throw new InvalidOperationException("Repository root not found from " + AppContext.BaseDirectory);
     }

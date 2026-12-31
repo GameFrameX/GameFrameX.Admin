@@ -55,7 +55,7 @@ public class GlobalMenuSeedFlatStructureTests
         var expectedKeys = new[]
         {
             "route:dashboard", "route:serverCenter", "route:noticeCenter", "route:gmCenter", "route:player",
-            "route:commerceCenter", "route:clientDelivery", "route:audit", "route:system",
+            "route:commerceCenter", "route:clientDelivery", "route:audit", "route:system"
         };
         var prefixes = new[] { "dashboard", "serverCenter", "noticeCenter", "gmCenter", "playerCenter", "commerceCenter", "clientDelivery", "audit", "system" };
         var topLevel = menus.Where(menu => menu.Pid == 0).ToList();

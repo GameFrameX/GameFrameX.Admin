@@ -22,7 +22,7 @@ public class SeedInsertOnlyTests : IDisposable
         typeof(SystemConfigEntity),
         typeof(SystemConfigSeedData),
         typeof(GlobalMenuEntity),
-        typeof(GlobalMenuSeedData),
+        typeof(GlobalMenuSeedData)
     };
 
     private readonly List<string> _dbPaths = new();
@@ -45,9 +45,9 @@ public class SeedInsertOnlyTests : IDisposable
             var mainDb = scope.GetConnectionScope("main");
             // 模拟用户在管理端修改 sys_password 配置
             mainDb.Updateable<SystemConfigEntity>()
-                  .SetColumns(u => u.Value == "999999999999")
-                  .Where(u => u.Id == 1300000000102)
-                  .ExecuteCommand();
+                .SetColumns(u => u.Value == "999999999999")
+                .Where(u => u.Id == 1300000000102)
+                .ExecuteCommand();
 
             SqlSugarSetup.InitDatabase(scope, config, MainSeedTypes);
 
@@ -69,9 +69,9 @@ public class SeedInsertOnlyTests : IDisposable
             var mainDb = scope.GetConnectionScope("main");
             // 模拟 DB 中 path 漂移（如历史迁移残留）
             mainDb.Updateable<GlobalMenuEntity>()
-                  .SetColumns(u => u.Path == "/legacy/wrong/path")
-                  .Where(u => u.Id == seedRow.Id)
-                  .ExecuteCommand();
+                .SetColumns(u => u.Path == "/legacy/wrong/path")
+                .Where(u => u.Id == seedRow.Id)
+                .ExecuteCommand();
 
             SqlSugarSetup.InitDatabase(scope, config, MainSeedTypes);
 
@@ -119,21 +119,21 @@ public class SeedInsertOnlyTests : IDisposable
         using (var scope = CreateScope("2001"))
         {
             var dbConfig = CreateConfig("2001");
-            SqlSugarSetup.InitDatabase(scope, dbConfig, new[] { typeof(RoleEntity), });
+            SqlSugarSetup.InitDatabase(scope, dbConfig, new[] { typeof(RoleEntity) });
 
             var db = scope.GetConnectionScope("2001");
-            var role = new RoleEntity { Id = 99001, Name = "初始角色", Code = "init_role", };
-            DefaultDatabaseSeeder.Upsert(db, new[] { role, });
+            var role = new RoleEntity { Id = 99001, Name = "初始角色", Code = "init_role" };
+            DefaultDatabaseSeeder.Upsert(db, new[] { role });
 
             // 模拟用户在管理端改名
             db.Updateable<RoleEntity>()
-                    .SetColumns(u => u.Name == "用户改过")
-                    .Where(u => u.Id == 99001)
-                    .ExecuteCommand();
+                .SetColumns(u => u.Name == "用户改过")
+                .Where(u => u.Id == 99001)
+                .ExecuteCommand();
 
             // 二次 seed（如同一库重复初始化）：同名主键行不再覆盖
-            var seedAgain = new RoleEntity { Id = 99001, Name = "seed 新值", Code = "init_role", };
-            DefaultDatabaseSeeder.Upsert(db, new[] { seedAgain, });
+            var seedAgain = new RoleEntity { Id = 99001, Name = "seed 新值", Code = "init_role" };
+            DefaultDatabaseSeeder.Upsert(db, new[] { seedAgain });
 
             var name = db.Queryable<RoleEntity>().First(u => u.Id == 99001).Name;
             Assert.Equal("用户改过", name);
@@ -143,12 +143,8 @@ public class SeedInsertOnlyTests : IDisposable
     public void Dispose()
     {
         foreach (var dbPath in _dbPaths)
-        {
             if (File.Exists(dbPath))
-            {
                 File.Delete(dbPath);
-            }
-        }
     }
 
     private SqlSugarScope CreateScope(params string[] configIds)
@@ -174,18 +170,18 @@ public class SeedInsertOnlyTests : IDisposable
             DbSettings = new DbSettings
             {
                 EnableInitDb = true,
-                EnableDiffLog = false,
+                EnableDiffLog = false
             },
             TableSettings = new TableSettings
             {
                 EnableInitTable = true,
-                EnableIncreTable = false,
+                EnableIncreTable = false
             },
             SeedSettings = new SeedSettings
             {
                 EnableInitSeed = true,
-                EnableIncreSeed = false,
-            },
+                EnableIncreSeed = false
+            }
         };
         SqlSugarSetup.SetDbConfig(config);
         return config;

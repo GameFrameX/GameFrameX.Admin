@@ -36,7 +36,7 @@ public class SqlSugarDiffLogPrefixTests : IDisposable
     public async Task Insert_PlainAndDiffLog_BothWritePhysicalTable_Sqlite()
     {
         var config = CreateSqliteConfig();
-        using (var scope = new SqlSugarScope(new List<ConnectionConfig> { config, }))
+        using (var scope = new SqlSugarScope(new List<ConnectionConfig> { config }))
         {
             var db = scope.GetConnectionScope(ConfigId);
             db.CodeFirst.InitTables(typeof(GameAppRemoteConfigEntity));
@@ -60,9 +60,9 @@ public class SqlSugarDiffLogPrefixTests : IDisposable
             DumpSql(observers.CapturedSqls, observers.DiffLogSqls);
 
             var insertTableNames = observers.CapturedSqls
-                                            .Where(u => u.StartsWith("INSERT", StringComparison.OrdinalIgnoreCase))
-                                            .Select(u => InsertTableNameRegex.Match(u).Groups[1].Value)
-                                            .ToList();
+                .Where(u => u.StartsWith("INSERT", StringComparison.OrdinalIgnoreCase))
+                .Select(u => InsertTableNameRegex.Match(u).Groups[1].Value)
+                .ToList();
 
             Assert.Equal(2, insertTableNames.Count);
             Assert.All(insertTableNames, name => Assert.Equal(PhysicalTable, name));
@@ -95,7 +95,7 @@ public class SqlSugarDiffLogPrefixTests : IDisposable
         // BaseService.InnerUpdateAsync 的 DiffLog 链路没有 .AS() 显式表名（RepositoryExtension.UpdateWithDiffLogAsync 亦然），
         // 表名纯依赖 EntityNameService——这条链路是 lesson 机制的残余暴露面，单独验证。
         var config = CreateSqliteConfig();
-        using (var scope = new SqlSugarScope(new List<ConnectionConfig> { config, }))
+        using (var scope = new SqlSugarScope(new List<ConnectionConfig> { config }))
         {
             var db = scope.GetConnectionScope(ConfigId);
             db.CodeFirst.InitTables(typeof(GameAppRemoteConfigEntity));
@@ -109,23 +109,23 @@ public class SqlSugarDiffLogPrefixTests : IDisposable
 
             entity.Description = "difflog-repro-updated";
             await db.Updateable(entity)
-                    .IgnoreColumns(true)
-                    .EnableDiffLogEvent()
-                    .ExecuteCommandAsync();
+                .IgnoreColumns(true)
+                .EnableDiffLogEvent()
+                .ExecuteCommandAsync();
 
             DumpSql(observers.CapturedSqls, observers.DiffLogSqls);
 
             var updateTableName = observers.CapturedSqls
-                                           .Where(u => u.StartsWith("UPDATE", StringComparison.OrdinalIgnoreCase))
-                                           .Select(u => UpdateTableNameRegex.Match(u).Groups[1].Value)
-                                           .Single();
+                .Where(u => u.StartsWith("UPDATE", StringComparison.OrdinalIgnoreCase))
+                .Select(u => UpdateTableNameRegex.Match(u).Groups[1].Value)
+                .Single();
             Assert.Equal(PhysicalTable, updateTableName);
 
             // DiffLog before/after 查询（UpdateableProvider.GetDiffTable 的 Context.Queryable<T>()）表名必须带前缀
             var diffLogSelectTables = observers.CapturedSqls
-                                               .Where(u => u.StartsWith("SELECT", StringComparison.OrdinalIgnoreCase))
-                                               .SelectMany(u => SelectTableNameRegex.Matches(u).Select(m => m.Groups[1].Value))
-                                               .ToList();
+                .Where(u => u.StartsWith("SELECT", StringComparison.OrdinalIgnoreCase))
+                .SelectMany(u => SelectTableNameRegex.Matches(u).Select(m => m.Groups[1].Value))
+                .ToList();
             Assert.NotEmpty(diffLogSelectTables);
             Assert.All(diffLogSelectTables, name => Assert.Equal(PhysicalTable, name));
 
@@ -150,10 +150,10 @@ public class SqlSugarDiffLogPrefixTests : IDisposable
                 ConfigId = ConfigId,
                 DbType = DbType.PostgreSQL,
                 ConnectionString = postgres!.ConnectionString,
-                DbSettings = new DbSettings { EnableDiffLog = true, },
+                DbSettings = new DbSettings { EnableDiffLog = true }
             };
             SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
-            using (var scope = new SqlSugarScope(new List<ConnectionConfig> { config, }))
+            using (var scope = new SqlSugarScope(new List<ConnectionConfig> { config }))
             {
                 var db = scope.GetConnectionScope(ConfigId);
                 db.Aop.OnError = ex => { _output.WriteLine("[PG-ERROR] " + ex.Sql); };
@@ -171,9 +171,9 @@ public class SqlSugarDiffLogPrefixTests : IDisposable
                 DumpSql(observers.CapturedSqls, observers.DiffLogSqls);
 
                 var insertTableNames = observers.CapturedSqls
-                                                .Where(u => u.StartsWith("INSERT", StringComparison.OrdinalIgnoreCase))
-                                                .Select(u => InsertTableNameRegex.Match(u).Groups[1].Value)
-                                                .ToList();
+                    .Where(u => u.StartsWith("INSERT", StringComparison.OrdinalIgnoreCase))
+                    .Select(u => InsertTableNameRegex.Match(u).Groups[1].Value)
+                    .ToList();
                 Assert.Equal(2, insertTableNames.Count);
                 Assert.All(insertTableNames, name => Assert.Equal(PhysicalTable, name));
 
@@ -182,7 +182,6 @@ public class SqlSugarDiffLogPrefixTests : IDisposable
                 Assert.Equal(2, rows.Single());
                 Assert.Equal(0, legacyRows.Single());
             }
-
         }
     }
 
@@ -195,7 +194,7 @@ public class SqlSugarDiffLogPrefixTests : IDisposable
             ConfigId = ConfigId,
             DbType = DbType.Sqlite,
             ConnectionString = $"DataSource={dbPath}",
-            DbSettings = new DbSettings { EnableDiffLog = true, },
+            DbSettings = new DbSettings { EnableDiffLog = true }
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         return config;
@@ -216,7 +215,7 @@ public class SqlSugarDiffLogPrefixTests : IDisposable
             Content = "{}",
             AotCodeList = "[]",
             Description = channel,
-            CreatedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+            CreatedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
         };
     }
 
@@ -237,15 +236,9 @@ public class SqlSugarDiffLogPrefixTests : IDisposable
 
     private void DumpSql(List<string> capturedSqls, List<string> diffLogSqls)
     {
-        foreach (var sql in capturedSqls)
-        {
-            _output.WriteLine("[SQL] " + sql);
-        }
+        foreach (var sql in capturedSqls) _output.WriteLine("[SQL] " + sql);
 
-        foreach (var sql in diffLogSqls)
-        {
-            _output.WriteLine("[DiffLogEvent.Sql] " + sql);
-        }
+        foreach (var sql in diffLogSqls) _output.WriteLine("[DiffLogEvent.Sql] " + sql);
     }
 
     private static void CleanupRows(SqlSugarScopeProvider db)
@@ -257,18 +250,13 @@ public class SqlSugarDiffLogPrefixTests : IDisposable
     public void Dispose()
     {
         foreach (var dbFile in _dbFiles)
-        {
             try
             {
-                if (File.Exists(dbFile))
-                {
-                    File.Delete(dbFile);
-                }
+                if (File.Exists(dbFile)) File.Delete(dbFile);
             }
             catch (IOException)
             {
                 // SqlSugarScope 释放竞态下偶发文件占用，临时文件留在系统临时目录无害
             }
-        }
     }
 }

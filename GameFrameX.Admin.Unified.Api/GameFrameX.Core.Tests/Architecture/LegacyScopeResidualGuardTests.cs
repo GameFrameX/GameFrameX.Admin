@@ -21,7 +21,7 @@ public sealed class LegacyScopeResidualGuardTests
     {
         HistoricalDirectory + "JsonHelperMigrationParityTests.cs",
         HistoricalDirectory + "JsonSerializerOptionsConsolidationTests.cs",
-        HistoricalDirectory + "PaymentConfigProtocolTests.cs",
+        HistoricalDirectory + "PaymentConfigProtocolTests.cs"
     };
 
     [Fact]
@@ -68,31 +68,33 @@ public sealed class LegacyScopeResidualGuardTests
         var extensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             ".cs", ".ts", ".tsx", ".vue", ".js", ".mjs", ".json", ".yml", ".yaml", ".props", ".targets",
-            ".csproj", ".slnx",
+            ".csproj", ".slnx"
         };
         return Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
             .Where(path => !path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-                              .Any(part => excluded.Contains(part, StringComparer.Ordinal))
-                          && (extensions.Contains(Path.GetExtension(path))
-                              || Path.GetFileName(path).StartsWith(".env", StringComparison.Ordinal)))
+                               .Any(part => excluded.Contains(part, StringComparer.Ordinal))
+                           && (extensions.Contains(Path.GetExtension(path))
+                               || Path.GetFileName(path).StartsWith(".env", StringComparison.Ordinal)))
             .Where(path =>
             {
                 var relative = Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '/');
-                if (IsGeneratedScannerInput(relative, tracked)) { return false; }
+                if (IsGeneratedScannerInput(relative, tracked)) return false;
                 return relative.StartsWith("GameFrameX.Admin.Unified.Api/", StringComparison.Ordinal)
-                    || relative.StartsWith("GameFrameX.Admin.Unified.Vue/src/", StringComparison.Ordinal)
-                    || relative.Equals("GameFrameX.Admin.Unified.Vue/openapi.json", StringComparison.Ordinal)
-                    || relative.Equals(".env.example", StringComparison.Ordinal)
-                    || relative.StartsWith("docker-compose", StringComparison.Ordinal)
-                    || relative.Contains("appsettings", StringComparison.OrdinalIgnoreCase)
-                    || relative.EndsWith("Database.json", StringComparison.Ordinal)
-                    || relative.EndsWith("launchSettings.json", StringComparison.Ordinal);
+                       || relative.StartsWith("GameFrameX.Admin.Unified.Vue/src/", StringComparison.Ordinal)
+                       || relative.Equals("GameFrameX.Admin.Unified.Vue/openapi.json", StringComparison.Ordinal)
+                       || relative.Equals(".env.example", StringComparison.Ordinal)
+                       || relative.StartsWith("docker-compose", StringComparison.Ordinal)
+                       || relative.Contains("appsettings", StringComparison.OrdinalIgnoreCase)
+                       || relative.EndsWith("Database.json", StringComparison.Ordinal)
+                       || relative.EndsWith("launchSettings.json", StringComparison.Ordinal);
             });
     }
 
     // 只识别本仓未跟踪的单一 Sonar 扫描器输入。若该文件纳入版本控制，恢复逐词扫描。
-    private static bool IsGeneratedScannerInput(string relative, HashSet<string> tracked) =>
-        relative == "GameFrameX.Admin.Unified.Api/.sonarqube/out/ScannerEngineInput.json" && !tracked.Contains(relative);
+    private static bool IsGeneratedScannerInput(string relative, HashSet<string> tracked)
+    {
+        return relative == "GameFrameX.Admin.Unified.Api/.sonarqube/out/ScannerEngineInput.json" && !tracked.Contains(relative);
+    }
 
     [Fact]
     public void ScannerInput_OnlyExactUntrackedGeneratedPathIsExcluded()
@@ -115,7 +117,7 @@ public sealed class LegacyScopeResidualGuardTests
             Arguments = "ls-files",
             WorkingDirectory = repositoryRoot,
             RedirectStandardOutput = true,
-            UseShellExecute = false,
+            UseShellExecute = false
         };
         using (var process = Process.Start(startInfo)!)
         {
@@ -134,7 +136,7 @@ public sealed class LegacyScopeResidualGuardTests
             Arguments = "rev-parse --show-toplevel",
             WorkingDirectory = AppContext.BaseDirectory,
             RedirectStandardOutput = true,
-            UseShellExecute = false,
+            UseShellExecute = false
         };
         using (var process = Process.Start(startInfo)!)
         {

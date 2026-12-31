@@ -27,7 +27,7 @@ public sealed class OnlineAssetTransactionQueryServiceTests : IDisposable
         {
             ConfigId = "main",
             DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
+            ConnectionString = $"DataSource={_dbPath}"
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
@@ -59,15 +59,15 @@ public sealed class OnlineAssetTransactionQueryServiceTests : IDisposable
             OccurredAt = 1780000000,
             GrantItems = new List<OnlineAssetTransactionGrantItemResponse>
             {
-                new() { ItemOrCurrencyType = "gold", Quantity = 50, BeforeValue = 100, AfterValue = 150, },
-            },
+                new() { ItemOrCurrencyType = "gold", Quantity = 50, BeforeValue = 100, AfterValue = 150 }
+            }
         });
         var service = CreateService(fake);
 
         var detail = await service.DetailAsync(new OnlineAssetTransactionDetailRequest
         {
             ServerId = OnlineAssetTestSupport.Area1001,
-            TransactionId = "tx-9527",
+            TransactionId = "tx-9527"
         });
 
         var call = Assert.Single(fake.Calls);
@@ -98,7 +98,7 @@ public sealed class OnlineAssetTransactionQueryServiceTests : IDisposable
         var exception = await Assert.ThrowsAsync<BusinessException>(() => service.DetailAsync(new OnlineAssetTransactionDetailRequest
         {
             ServerId = OnlineAssetTestSupport.Area1001,
-            TransactionId = string.Empty,
+            TransactionId = string.Empty
         }));
 
         Assert.Equal((int)CommonErrorCode.ParameterValidationFailed, exception.Code);
@@ -118,7 +118,7 @@ public sealed class OnlineAssetTransactionQueryServiceTests : IDisposable
         var exception = await Assert.ThrowsAsync<BusinessException>(() => service.DetailAsync(new OnlineAssetTransactionDetailRequest
         {
             ServerId = 9999,
-            TransactionId = "tx-1",
+            TransactionId = "tx-1"
         }));
 
         Assert.Equal(404, exception.HttpStatusCode);
@@ -137,9 +137,6 @@ public sealed class OnlineAssetTransactionQueryServiceTests : IDisposable
     {
         _authorization.Dispose();
         _scopeOwner.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        if (File.Exists(_dbPath)) File.Delete(_dbPath);
     }
 }

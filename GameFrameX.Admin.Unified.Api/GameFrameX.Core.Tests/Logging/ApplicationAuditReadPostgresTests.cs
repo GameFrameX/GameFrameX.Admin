@@ -21,7 +21,11 @@ namespace GameFrameX.Core.Tests.Logging;
 public sealed class ApplicationAuditReadPostgresTests : IClassFixture<ApplicationAuditReadPostgresTests.Fixture>
 {
     private readonly Fixture _fixture;
-    public ApplicationAuditReadPostgresTests(Fixture fixture) => _fixture = fixture;
+
+    public ApplicationAuditReadPostgresTests(Fixture fixture)
+    {
+        _fixture = fixture;
+    }
 
     [SkippableFact]
     public async Task AuthenticatedSuccessHeader_ChangesAfterOnlyOneGrantIsRemoved()
@@ -33,6 +37,7 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
             var route = "api/file/page";
             var role = _fixture.MailAuditorRole;
             var actor = Fixture.MailAuditor;
+
             async Task<string> Version()
             {
                 ReadServiceTestAuthorization.Enter(route, actor, _fixture.ApplicationA);
@@ -44,25 +49,44 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
                     var middleware = new GameFrameX.Core.Service.Application.ApplicationAuthorizationVersionMiddleware(http => Task.CompletedTask);
                     await middleware.InvokeAsync(context);
                     Assert.Equal(200, context.Response.StatusCode);
-                    return context.Response.Headers[GameFrameX.Core.Service.Application.ApplicationAuthorizationVersionMiddleware.HeaderName].Single()!;
+                    return context.Response.Headers[Service.Application.ApplicationAuthorizationVersionMiddleware.HeaderName].Single()!;
                 }
-                finally { accessor.HttpContext = null; }
+                finally
+                {
+                    accessor.HttpContext = null;
+                }
             }
+
             var initial = await Version();
             Assert.Matches("^[A-F0-9]{64}$", initial);
             Assert.Equal(initial, await Version());
             var current = await db.Queryable<RoleMenuEntity>().SingleAsync(row => row.RoleId == role && row.MenuId == MailButton);
             await db.Deleteable<RoleMenuEntity>().Where(row => row.Id == current.Id).ExecuteCommandAsync();
             string revoked;
-            try { revoked = await Version(); Assert.NotEqual(initial, revoked); }
-            finally { await db.Insertable(current).ExecuteCommandAsync(); }
+            try
+            {
+                revoked = await Version();
+                Assert.NotEqual(initial, revoked);
+            }
+            finally
+            {
+                await db.Insertable(current).ExecuteCommandAsync();
+            }
+
             var restored = await Version();
             Assert.NotEqual(revoked, restored);
             Assert.NotEqual(initial, restored);
             Assert.True(await db.Queryable<RoleMenuEntity>().AnyAsync(row => row.Id == current.Id));
             await db.Ado.BeginTranAsync();
-            try { await db.Deleteable<RoleMenuEntity>().Where(row => row.Id == current.Id).ExecuteCommandAsync(); }
-            finally { await db.Ado.RollbackTranAsync(); }
+            try
+            {
+                await db.Deleteable<RoleMenuEntity>().Where(row => row.Id == current.Id).ExecuteCommandAsync();
+            }
+            finally
+            {
+                await db.Ado.RollbackTranAsync();
+            }
+
             Assert.Equal(restored, await Version());
         }
     }
@@ -107,9 +131,7 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
                 Assert.NotEmpty(await export.Content.ReadAsByteArrayAsync());
                 if (export.Headers.TryGetValues(GameFrameX.Core.Export.ExportFilePersistence.ExportFileIdHeader, out var exportIds)
                     && long.TryParse(exportIds.SingleOrDefault(), out var persistedFileId))
-                {
                     await db.Deleteable<FileEntity>().Where(row => row.Id == persistedFileId).ExecuteCommandAsync();
-                }
                 Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, $"/api/{controller}/export", Fixture.AuditOnly, applicationId: _fixture.ApplicationA)).StatusCode);
             }
         }
@@ -154,6 +176,7 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
                         Assert.False(workbook.AuditSuperAdmin);
                         Assert.Contains("gameMail", workbook.AuditSources!.Split(','));
                         Assert.Contains("logOperation", workbook.AuditSources.Split(','));
+
                         async Task Verify(long actor, bool visible, bool super = false)
                         {
                             var page = await DataAsync(await _fixture.SendAsync(client, "/api/file/page", actor, new { page = 1, pageSize = 100, fileName = workbook.FileName }, super, app));
@@ -166,7 +189,10 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
                                     {
                                         Assert.Equal(visible ? HttpStatusCode.OK : HttpStatusCode.Forbidden, result.StatusCode);
                                         var payload = await result.Content.ReadAsByteArrayAsync();
-                                        if (visible) { Assert.Equal(bytes, payload); }
+                                        if (visible)
+                                        {
+                                            Assert.Equal(bytes, payload);
+                                        }
                                         else
                                         {
                                             Assert.Null(result.Content.Headers.ContentDisposition);
@@ -176,6 +202,7 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
                                 }
                             }
                         }
+
                         await Verify(owner, true);
                         await Verify(second, false);
                         // 只撤同应用另一操作者的邮件来源，保留日志导出和两个文件读取动作。
@@ -209,10 +236,10 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
                 }
                 finally
                 {
-                    if (removedGrant.HasValue) { await db.Insertable(new RoleMenuEntity { Id = removedGrant.Value, RoleId = _fixture.MailAuditorRole, MenuId = MailButton }).ExecuteCommandAsync(); }
+                    if (removedGrant.HasValue) await db.Insertable(new RoleMenuEntity { Id = removedGrant.Value, RoleId = _fixture.MailAuditorRole, MenuId = MailButton }).ExecuteCommandAsync();
                     await db.Deleteable<FileEntity>().Where(row => row.Id == fileId || row.Id == originalId).ExecuteCommandAsync();
                     await db.Deleteable<ApplicationMemberEntity>().Where(row => row.ApplicationId == app
-                        && (row.UserId == second || row.UserId == SuperAdministrator && row.RoleId == _fixture.MailAuditorRole)).ExecuteCommandAsync();
+                                                                                && (row.UserId == second || (row.UserId == SuperAdministrator && row.RoleId == _fixture.MailAuditorRole))).ExecuteCommandAsync();
                     Directory.Delete(root, true);
                 }
             }
@@ -251,6 +278,7 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
                 Assert.Equal(HttpStatusCode.OK, exported.StatusCode);
                 Assert.NotEmpty(await exported.Content.ReadAsByteArrayAsync());
             }
+
             Assert.Equal(HttpStatusCode.OK, (await _fixture.SendAsync(client, route + "clear", SuperAdministrator, superAdministrator: true)).StatusCode);
             Assert.Equal(1, await db.Ado.GetIntAsync($"SELECT count(*) FROM {table} WHERE id=@id", new { id = unknownId }));
             Assert.Equal(1, await db.Ado.GetIntAsync($"SELECT count(*) FROM {appTable} WHERE id=@id", new { id = applicationId }));
@@ -269,7 +297,7 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
                 new FileEntity { FileScope = "Application", ApplicationId = _fixture.ApplicationA, SourceModule = "gamePlayerOrder", FileName = "order-hidden", Url = "private-order" },
                 new FileEntity { FileScope = "Application", ApplicationId = _fixture.ApplicationB, SourceModule = "gameMail", FileName = "other-hidden", Url = "private-b" },
                 new FileEntity { FileScope = "Unknown", SourceModule = "file", FileName = "unknown-hidden", Url = "private-unknown" },
-                new FileEntity { FileScope = "Platform", SourceModule = "file", FileName = "platform-visible", Url = "private-platform" },
+                new FileEntity { FileScope = "Platform", SourceModule = "file", FileName = "platform-visible", Url = "private-platform" }
             };
             await db.Insertable(files).ExecuteCommandAsync();
             var data = await DataAsync(await _fixture.SendAsync(client, "/api/file/page", Fixture.MailAuditor, new { Page = 1, PageSize = 100 }, applicationId: _fixture.ApplicationA));
@@ -282,6 +310,7 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
                 Assert.Equal(HttpStatusCode.NotFound, byId.StatusCode);
                 Assert.Equal(HttpStatusCode.NotFound, byUrl.StatusCode);
             }
+
             var forbiddenExport = await _fixture.SendAsync(client, "/api/file/downloadFile", Fixture.MailAuditor, new { Id = files[0].Id }, applicationId: _fixture.ApplicationA);
             Assert.Equal(HttpStatusCode.Forbidden, forbiddenExport.StatusCode);
             var absent = await _fixture.SendAsync(client, "/api/file/downloadFile", Fixture.MailAuditor, new { Id = long.MaxValue }, applicationId: _fixture.ApplicationA);
@@ -311,7 +340,7 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
                 new SystemJobTriggerEntity { JobId = a.JobId, TriggerId = "read-trigger-a" },
                 new SystemJobTriggerEntity { JobId = b.JobId, TriggerId = "read-trigger-b" },
                 new SystemJobTriggerEntity { JobId = "read-orphan", TriggerId = "read-trigger-forged" },
-                new SystemJobTriggerEntity { JobId = platform.JobId, TriggerId = "read-trigger-platform" },
+                new SystemJobTriggerEntity { JobId = platform.JobId, TriggerId = "read-trigger-platform" }
             };
             await db.Insertable(triggers).ExecuteCommandAsync();
             var data = await DataAsync(await _fixture.SendAsync(client, "/api/systemJob/pageJobDetail", OperatorA, new { Page = 1, PageSize = 100 }, applicationId: _fixture.ApplicationA));
@@ -324,32 +353,34 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
             Assert.Equal("read-platform", platformData.GetProperty("items")[0].GetProperty("jobDetail").GetProperty("jobId").GetString());
         }
     }
+
     [SkippableFact]
     public async Task AuthorizedFileDownload_ServesBytes_ThenRevocationAndStaticUrlCannotReuseThem()
     {
         using (var client = _fixture.CreateClient())
         {
             var db = _fixture.Database.Db;
-            var root = global::System.IO.Path.Combine(global::System.IO.Path.GetTempPath(), "c412-private-files-" + Guid.NewGuid().ToString("N"));
-            global::System.IO.Directory.CreateDirectory(root);
+            var root = Path.Combine(Path.GetTempPath(), "c412-private-files-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions { WebRootPath = root });
             builder.WebHost.UseUrls("http://127.0.0.1:0");
             builder.Services.AddSingleton<ISqlSugarClient>(db);
             await using (var staticApp = builder.Build())
             {
-                GameFrameX.Core.Service.File.ManagedFileStaticAccess.UseManagedFileStaticAccess(staticApp);
-                Microsoft.AspNetCore.Builder.StaticFileExtensions.UseStaticFiles(staticApp);
+                Service.File.ManagedFileStaticAccess.UseManagedFileStaticAccess(staticApp);
+                StaticFileExtensions.UseStaticFiles(staticApp);
                 GameFrameX.ObjectStorage.Local.LocalObjectStorageAdapter.Configure(staticApp.Environment);
                 var file = new FileEntity { ApplicationId = _fixture.ApplicationA, FileScope = "Application", SourceModule = "file", FileName = "private-download", Suffix = ".txt", FilePath = "protected" };
                 var platform = new FileEntity { FileScope = "Platform", SourceModule = "file", FileName = "platform", Suffix = ".txt", FilePath = "protected" };
                 await db.Insertable(new[] { file, platform }).ExecuteCommandAsync();
-                global::System.IO.Directory.CreateDirectory(global::System.IO.Path.Combine(root, "protected"));
+                Directory.CreateDirectory(Path.Combine(root, "protected"));
                 foreach (var row in new[] { file, platform })
                 {
                     row.Url = $"/protected/{row.Id}.txt";
                     await db.Updateable(row).ExecuteCommandAsync();
-                    await global::System.IO.File.WriteAllTextAsync(root + row.Url, row.Id == file.Id ? "authorized-file-bytes" : "platform-file-bytes");
+                    await File.WriteAllTextAsync(root + row.Url, row.Id == file.Id ? "authorized-file-bytes" : "platform-file-bytes");
                 }
+
                 await staticApp.StartAsync();
                 try
                 {
@@ -357,7 +388,7 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
                     {
                         Assert.Equal(HttpStatusCode.NotFound, (await staticClient.GetAsync(file.Url)).StatusCode);
                         Assert.Equal(HttpStatusCode.NotFound, (await staticClient.GetAsync(platform.Url)).StatusCode);
-                        var platformDownload = await _fixture.SendAsync(client, "/api/file/platformDownload", SuperAdministrator, new { Id = platform.Id }, superAdministrator: true);
+                        var platformDownload = await _fixture.SendAsync(client, "/api/file/platformDownload", SuperAdministrator, new { Id = platform.Id }, true);
                         Assert.Equal(HttpStatusCode.OK, platformDownload.StatusCode);
                         Assert.Equal("platform-file-bytes", await platformDownload.Content.ReadAsStringAsync());
                         var positive = await _fixture.SendAsync(client, "/api/file/downloadFile", OperatorA, new { Id = file.Id }, applicationId: _fixture.ApplicationA);
@@ -375,7 +406,7 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
                     await _fixture.Database.SeedMembershipAsync(_fixture.ApplicationA, OperatorA, await _fixture.AdministratorTemplateIdAsync());
                     await db.Deleteable<FileEntity>().Where(row => row.Id == file.Id || row.Id == platform.Id).ExecuteCommandAsync();
                     await staticApp.StopAsync();
-                    global::System.IO.Directory.Delete(root, true);
+                    Directory.Delete(root, true);
                 }
             }
         }
@@ -391,7 +422,11 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
             var b = $"cache:app:{_fixture.ApplicationB}:gameMail:hidden";
             var restricted = $"cache:app:{_fixture.ApplicationA}:gamePlayerOrder:hidden";
             var platform = "cache:platform:diagnostic:test";
-            cache.Set(a, "a"); cache.Set(b, "b"); cache.Set(restricted, "restricted"); cache.Set(platform, "platform"); cache.Set("legacy-private", "secret");
+            cache.Set(a, "a");
+            cache.Set(b, "b");
+            cache.Set(restricted, "restricted");
+            cache.Set(platform, "platform");
+            cache.Set("legacy-private", "secret");
             var data = await DataAsync(await _fixture.SendAsync(client, HttpMethod.Get, "/api/systemCache/keyList", OperatorA, applicationId: _fixture.ApplicationA));
             Assert.Contains(a, data.EnumerateArray().Select(row => row.GetString()));
             Assert.DoesNotContain(b, data.EnumerateArray().Select(row => row.GetString()));
@@ -436,9 +471,12 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
             {
                 var credential = new GameFrameX.Entity.Business.Game.App.GameAppOpenAccessEntity { ApplicationId = applicationId, AccessKey = Guid.NewGuid().ToString("N"), AccessSecret = "stored-not-visible", SubjectName = applicationId == _fixture.ApplicationA ? "credential-a" : "credential-b" };
                 foreach (var property in credential.GetType().GetProperties())
-                    { if (property.PropertyType == typeof(string) && property.CanWrite && property.GetValue(credential) == null) { property.SetValue(credential, string.Empty); } }
+                    if (property.PropertyType == typeof(string) && property.CanWrite && property.GetValue(credential) == null)
+                        property.SetValue(credential, string.Empty);
+
                 await db.Insertable(credential).ExecuteCommandAsync();
             }
+
             var credentials = await DataAsync(await _fixture.SendAsync(client, "/api/gameAppOpenAccess/page", OperatorA, new { Page = 1, PageSize = 100 }, applicationId: _fixture.ApplicationA));
             Assert.Equal(1, credentials.GetProperty("total").GetInt32());
             Assert.Contains("credential-a", credentials.ToString());
@@ -448,7 +486,7 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
             {
                 new GameFrameX.Entity.Business.Game.GameTimeJobEntity { ApplicationId = _fixture.ApplicationA, Source = "Manual", Name = "job-a-one", Cron = "0 0 0 * * ?" },
                 new GameFrameX.Entity.Business.Game.GameTimeJobEntity { ApplicationId = _fixture.ApplicationA, Source = "Manual", Name = "job-a-two", Cron = "0 0 0 * * ?" },
-                new GameFrameX.Entity.Business.Game.GameTimeJobEntity { ApplicationId = _fixture.ApplicationB, Source = "Manual", Name = "job-b-hidden", Cron = "0 0 0 * * ?" },
+                new GameFrameX.Entity.Business.Game.GameTimeJobEntity { ApplicationId = _fixture.ApplicationB, Source = "Manual", Name = "job-b-hidden", Cron = "0 0 0 * * ?" }
             };
             await db.Insertable(tasks).ExecuteCommandAsync();
             var first = await DataAsync(await _fixture.SendAsync(client, "/api/gameTimeJob/page", OperatorA, new { Page = 1, PageSize = 1 }, applicationId: _fixture.ApplicationA));
@@ -460,6 +498,7 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
                 var rows = await DataAsync(await _fixture.SendAsync(client, "/api/gameTimeJob/" + action, OperatorA, new { PageSize = 100 }, applicationId: _fixture.ApplicationA));
                 Assert.Equal(new[] { "job-a-one", "job-a-two" }, rows.EnumerateArray().Select(row => row.GetProperty("value").GetString()).Order());
             }
+
             var detail = await DataAsync(await _fixture.SendAsync(client, HttpMethod.Get, "/api/gameTimeJob/detail?id=" + tasks[0].Id, OperatorA, applicationId: _fixture.ApplicationA));
             Assert.Equal("job-a-one", detail.GetProperty("name").GetString());
             Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, "/api/gameTimeJob/detail?id=" + tasks[2].Id, OperatorA, applicationId: _fixture.ApplicationA)).StatusCode);
@@ -483,7 +522,11 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
         Assert.Equal(2, rows.Count(row => row.SampleTime == latest));
     }
 
-    private static long NextId() => GameFrameX.Foundation.Utility.DistributedSystem.Snowflake.SnowFlakeIdHelper.Instance.NextId();
+    private static long NextId()
+    {
+        return Foundation.Utility.DistributedSystem.Snowflake.SnowFlakeIdHelper.Instance.NextId();
+    }
+
     private static async Task<JsonElement> DataAsync(HttpResponseMessage response)
     {
         var text = await response.Content.ReadAsStringAsync();
@@ -496,16 +539,21 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
         public const long MailAuditor = 36601;
         public const long AuditOnly = 36602;
         public long MailAuditorRole { get; private set; }
-        public Fixture() : base(true, "c412_audit_read") { }
+
+        public Fixture() : base(true, "c412_audit_read")
+        {
+        }
+
         protected override void ConfigureServices(IServiceCollection services)
         {
             services.AddSingleton<GameFrameX.ObjectStorage.Abstract.IObjectStorageAdapter, GameFrameX.ObjectStorage.Local.LocalObjectStorageAdapter>();
             services.AddSingleton<ISchedulerFactory, ProjectSchedulerFactory>();
             services.AddHttpClient();
-            services.AddSingleton<GameFrameX.Core.Extension.Cache.ICache>(new GameFrameX.Core.Cache.MemoryCacheService());
+            services.AddSingleton<GameFrameX.Core.Extension.Cache.ICache>(new Cache.MemoryCacheService());
             services.AddSingleton<DynamicJobCompiler>();
             services.AddSingleton<GameFrameX.ObjectStorage.Abstract.IObjectStorageAdapterFactory, GameFrameX.ObjectStorage.Abstract.DefaultObjectStorageAdapterFactory>();
         }
+
         public new async Task InitializeAsync()
         {
             await base.InitializeAsync();
@@ -516,7 +564,7 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
             await Database.SeedBusinessUserAsync(MailAuditor, "mail-auditor");
             await Database.SeedBusinessUserAsync(AuditOnly, "audit-only");
             // 差异日志既有按钮键由真实权限种子解析，避免测试借用其他动作。
-            var logButtons = await db.Queryable<GameFrameX.Entity.Global.GlobalMenuEntity>()
+            var logButtons = await db.Queryable<Entity.Global.GlobalMenuEntity>()
                 .Where(menu => menu.Permission == "logOperation:page" || menu.Permission == "logException:page" || menu.Permission == "logVisit:page" || menu.Permission == "logDiff:page")
                 .Select(menu => menu.Id).ToListAsync();
             Assert.Equal(4, logButtons.Count);

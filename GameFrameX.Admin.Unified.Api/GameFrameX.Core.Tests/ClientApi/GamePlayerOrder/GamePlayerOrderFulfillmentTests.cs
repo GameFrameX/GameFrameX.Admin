@@ -29,6 +29,7 @@ public sealed class GamePlayerOrderFulfillmentTests
                 Assert.Equal(ChannelTransactionResult.Confirmed, result.Result);
                 Assert.Equal(ChannelTransactionResult.Duplicate, (await service.ConfirmPaidAsync(fixture.ApplicationId, pair.Environment, fact)).Result);
             }
+
             var another = await fixture.CreateOrderAsync(600, "100001");
             var conflict = GamePlayerOrderFulfillmentFixture.Fact(another, transactionId: "fixture-provider-id") with { MerchantScope = "merchant-A" };
             Assert.Equal(ChannelTransactionResult.Conflict, (await service.ConfirmPaidAsync(fixture.ApplicationId, "sandbox", conflict)).Result);
@@ -132,10 +133,10 @@ public sealed class GamePlayerOrderFulfillmentTests
     {
         using (var fixture = await GamePlayerOrderFulfillmentFixture.CreateAsync())
         {
-            var order = await fixture.CreateOrderAsync(amountMinor: 12800);
+            var order = await fixture.CreateOrderAsync(12800);
 
             var outcome = await fixture.CreatePaymentService().ConfirmPaidAsync(fixture.ApplicationId, GamePlayerOrderEnvironment.Sandbox,
-                GamePlayerOrderFulfillmentFixture.Fact(order, amountMinor: 12799));
+                GamePlayerOrderFulfillmentFixture.Fact(order, 12799));
 
             Assert.Equal(ChannelTransactionResult.Rejected, outcome.Result);
             Assert.Equal(GamePlayerOrderPaymentRejectionReasons.AmountMismatch, outcome.Reason);
@@ -402,6 +403,7 @@ public sealed class GamePlayerOrderFulfillmentTests
                 Assert.Equal(fixture.Clock.UnixSeconds + delay, ledger.NextRetryAt);
                 fixture.Clock.AdvanceSeconds(delay);
             }
+
             fixture.GameServer.BeforeSendFailure = HttpRequestError.NameResolutionError;
             Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("worker-a"));
             var exhausted = await fixture.LedgerAsync(order);

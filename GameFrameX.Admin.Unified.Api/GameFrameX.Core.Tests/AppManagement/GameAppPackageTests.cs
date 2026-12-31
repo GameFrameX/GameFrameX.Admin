@@ -47,7 +47,7 @@ public class GameAppPackageTests
             ChannelId = 31850206682437,
             ChannelCode = "AppStore",
             ChannelName = "App Store",
-            PackageVersion = "1.0.0",
+            PackageVersion = "1.0.0"
         };
 
         Assert.Equal("com.demo.game", package.PackageName);
@@ -80,7 +80,7 @@ public class GameAppPackageTests
             Name = "Android Official",
             PackageName = "com.demo.game",
             PlatformCode = "Android",
-            ChannelId = 0,
+            ChannelId = 0
         };
 
         var results = new List<ValidationResult>();
@@ -119,7 +119,7 @@ public class GameAppPackageTests
         {
             ParentPackageId = 123,
             PackageKind = PackageKindEnum.Derived,
-            PlatformInheritanceMode = InheritanceModeEnum.Inherit,
+            PlatformInheritanceMode = InheritanceModeEnum.Inherit
         };
 
         Assert.Equal(123, package.ParentPackageId);
@@ -132,7 +132,7 @@ public class GameAppPackageTests
     {
         var output = new GameAppPackageResponse
         {
-            PackageVersion = "1.0.0",
+            PackageVersion = "1.0.0"
         };
 
         var json = JsonSerializer.Serialize(output);
@@ -159,8 +159,8 @@ public class GameAppPackageTests
     public void NormalizePackageKind_WithParent_ForcesDerived()
     {
         // 指定母包即视为子包，Master/Normal 自动纠正为 Derived。
-        var masterDeclared = new GameAppPackageEntity { ParentPackageId = 9201, PackageKind = PackageKindEnum.Master, };
-        var normalDeclared = new GameAppPackageEntity { ParentPackageId = 9201, PackageKind = PackageKindEnum.Normal, };
+        var masterDeclared = new GameAppPackageEntity { ParentPackageId = 9201, PackageKind = PackageKindEnum.Master };
+        var normalDeclared = new GameAppPackageEntity { ParentPackageId = 9201, PackageKind = PackageKindEnum.Normal };
 
         GameAppPackageService.NormalizePackageKind(masterDeclared);
         GameAppPackageService.NormalizePackageKind(normalDeclared);
@@ -172,8 +172,8 @@ public class GameAppPackageTests
     [Fact]
     public void NormalizePackageKind_WithoutParent_PreservesDeclaredKind()
     {
-        var master = new GameAppPackageEntity { ParentPackageId = null, PackageKind = PackageKindEnum.Master, };
-        var normal = new GameAppPackageEntity { ParentPackageId = null, PackageKind = PackageKindEnum.Normal, };
+        var master = new GameAppPackageEntity { ParentPackageId = null, PackageKind = PackageKindEnum.Master };
+        var normal = new GameAppPackageEntity { ParentPackageId = null, PackageKind = PackageKindEnum.Normal };
 
         GameAppPackageService.NormalizePackageKind(master);
         GameAppPackageService.NormalizePackageKind(normal);

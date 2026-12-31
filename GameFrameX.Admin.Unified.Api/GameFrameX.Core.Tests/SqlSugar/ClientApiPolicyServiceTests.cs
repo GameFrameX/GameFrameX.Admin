@@ -35,7 +35,7 @@ public sealed class ClientApiPolicyServiceTests : IDisposable
     {
         return new ClientApiPolicyService(
             new SqlSugarRepository<ClientApiPolicyEntity>(_db.MainDb),
-            new GameFrameX.Core.Service.User.CurrentUserContext(new Microsoft.AspNetCore.Http.HttpContextAccessor()));
+            new Service.User.CurrentUserContext(new Microsoft.AspNetCore.Http.HttpContextAccessor()));
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public sealed class ClientApiPolicyServiceTests : IDisposable
             {
                 SigningKey = string.Empty,
                 LifetimeMinutes = 60,
-                TicketExpireTime = 0,
+                TicketExpireTime = 0
             });
 
             var row = _db.MainDb.Queryable<ClientApiPolicyEntity>().Single();
@@ -65,6 +65,7 @@ public sealed class ClientApiPolicyServiceTests : IDisposable
             {
                 Assert.Matches("^[0-9a-f]{64}$", row.SigningKey);
             }
+
             var detail = await authorization.For("api/clientApiPolicy/detail", service).GetAsync(new BaseIdRequest { Id = row.Id });
             Assert.True(detail.SigningKey == SensitiveFieldMask.MaskValue);
         }
@@ -77,9 +78,9 @@ public sealed class ClientApiPolicyServiceTests : IDisposable
         {
             var service = CreateService();
 
-            await authorization.For("api/clientApiPolicy/add", service).AddAsync(new AddClientApiPolicyRequest { SigningKey = "k1", });
+            await authorization.For("api/clientApiPolicy/add", service).AddAsync(new AddClientApiPolicyRequest { SigningKey = "k1" });
 
-            await Assert.ThrowsAsync<BusinessException>(() => authorization.For("api/clientApiPolicy/add", service).AddAsync(new AddClientApiPolicyRequest { SigningKey = "k3", }));
+            await Assert.ThrowsAsync<BusinessException>(() => authorization.For("api/clientApiPolicy/add", service).AddAsync(new AddClientApiPolicyRequest { SigningKey = "k3" }));
         }
     }
 
@@ -93,7 +94,7 @@ public sealed class ClientApiPolicyServiceTests : IDisposable
             await Assert.ThrowsAsync<BusinessException>(() => authorization.For("api/clientApiPolicy/add", service).AddAsync(new AddClientApiPolicyRequest
             {
                 SigningKey = "k1",
-                TicketExpireTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 31L * 24 * 60 * 60,
+                TicketExpireTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 31L * 24 * 60 * 60
             }));
         }
     }
@@ -104,7 +105,7 @@ public sealed class ClientApiPolicyServiceTests : IDisposable
         using (var authorization = _db.AuthorizeAdmin("api/clientApiPolicy/add", "api/clientApiPolicy/update", "api/clientApiPolicy/detail"))
         {
             var service = CreateService();
-            var created = await authorization.For("api/clientApiPolicy/add", service).AddAsync(new AddClientApiPolicyRequest { SigningKey = "original-key", });
+            var created = await authorization.For("api/clientApiPolicy/add", service).AddAsync(new AddClientApiPolicyRequest { SigningKey = "original-key" });
             Assert.True(created.SigningKey == SensitiveFieldMask.MaskValue);
             var original = _db.MainDb.Queryable<ClientApiPolicyEntity>().Single().SigningKey;
 
@@ -114,9 +115,7 @@ public sealed class ClientApiPolicyServiceTests : IDisposable
             {
                 if (statement.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase)
                     && statement.Contains(table, StringComparison.OrdinalIgnoreCase))
-                {
                     reads++;
-                }
             };
             try
             {
@@ -126,13 +125,14 @@ public sealed class ClientApiPolicyServiceTests : IDisposable
                     SigningKey = SensitiveFieldMask.MaskValue,
                     LifetimeMinutes = 90,
                     TicketExpireTime = 0,
-                    RowVersion = 0,
+                    RowVersion = 0
                 });
             }
             finally
             {
                 _db.MainDb.Aop.OnLogExecuting = null;
             }
+
             // 原行读取一次，作用域唯一性检查一次。
             Assert.Equal(2, reads);
 
@@ -148,7 +148,7 @@ public sealed class ClientApiPolicyServiceTests : IDisposable
         using (var authorization = _db.AuthorizeAdmin("api/clientApiPolicy/add", "api/clientApiPolicy/update", "api/clientApiPolicy/detail"))
         {
             var service = CreateService();
-            var created = await authorization.For("api/clientApiPolicy/add", service).AddAsync(new AddClientApiPolicyRequest { SigningKey = "original-key", });
+            var created = await authorization.For("api/clientApiPolicy/add", service).AddAsync(new AddClientApiPolicyRequest { SigningKey = "original-key" });
             Assert.True(created.SigningKey == SensitiveFieldMask.MaskValue);
             var original = _db.MainDb.Queryable<ClientApiPolicyEntity>().Single().SigningKey;
 
@@ -159,7 +159,7 @@ public sealed class ClientApiPolicyServiceTests : IDisposable
                 SigningKey = string.Empty,
                 LifetimeMinutes = 120,
                 TicketExpireTime = 0,
-                RowVersion = 0,
+                RowVersion = 0
             });
 
             var row = _db.MainDb.Queryable<ClientApiPolicyEntity>().Single();
@@ -182,6 +182,7 @@ public sealed class ClientApiPolicyServiceTests : IDisposable
         {
             Assert.Equal("original-key", row.SigningKey);
         }
+
         var detail = await authorization.For("api/clientApiPolicy/detail", service).GetAsync(new BaseIdRequest { Id = row.Id });
         Assert.True(detail.SigningKey == SensitiveFieldMask.MaskValue);
     }

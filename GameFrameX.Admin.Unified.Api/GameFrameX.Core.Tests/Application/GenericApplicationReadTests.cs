@@ -17,35 +17,53 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
     private const string Category = "api/gameMailTemplateCategory/";
     private const string Channel = "api/channelDefinition/";
     private readonly Fixture _fixture;
-    public GenericApplicationReadTests(Fixture fixture) => _fixture = fixture;
+
+    public GenericApplicationReadTests(Fixture fixture)
+    {
+        _fixture = fixture;
+    }
 
     public sealed record QueryStatement(string Sql, SugarParameter[] Parameters);
 
     private sealed class QueryTraceFilter : Microsoft.AspNetCore.Mvc.Filters.IAsyncActionFilter
     {
         private readonly global::System.Collections.Concurrent.ConcurrentQueue<QueryStatement> _statements;
-        public QueryTraceFilter(global::System.Collections.Concurrent.ConcurrentQueue<QueryStatement> statements) => _statements = statements;
+
+        public QueryTraceFilter(global::System.Collections.Concurrent.ConcurrentQueue<QueryStatement> statements)
+        {
+            _statements = statements;
+        }
 
         public async Task OnActionExecutionAsync(Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext context, Microsoft.AspNetCore.Mvc.Filters.ActionExecutionDelegate next)
         {
             var database = context.HttpContext.RequestServices.GetRequiredService<GameFrameX.Core.SqlSugar.SqlSugarRepository<GameMailTemplateCategoryEntity>>().Context;
             database.Aop.OnLogExecuting = (sql, parameters) =>
             {
-                if (sql.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase) && sql.Contains("game_mail_template_category_entity"))
-                    { _statements.Enqueue(new QueryStatement(sql, parameters)); }
+                if (sql.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase) && sql.Contains("game_mail_template_category_entity")) _statements.Enqueue(new QueryStatement(sql, parameters));
             };
-            try { await next(); }
-            finally { database.Aop.OnLogExecuting = null; }
+            try
+            {
+                await next();
+            }
+            finally
+            {
+                database.Aop.OnLogExecuting = null;
+            }
         }
     }
 
     public sealed class Fixture : AuthorizationPipelineTestSuite.PipelineFixture, IAsyncLifetime
     {
-        public Fixture() : base(usePostgres: true, databasePrefix: "c412_query") { }
+        public Fixture() : base(true, "c412_query")
+        {
+        }
+
         public global::System.Collections.Concurrent.ConcurrentQueue<QueryStatement> Statements { get; } = new();
 
         protected override void ConfigureServices(IServiceCollection services)
-            => services.Configure<Microsoft.AspNetCore.Mvc.MvcOptions>(options => options.Filters.Add(new QueryTraceFilter(Statements)));
+        {
+            services.Configure<Microsoft.AspNetCore.Mvc.MvcOptions>(options => options.Filters.Add(new QueryTraceFilter(Statements)));
+        }
 
         public new async Task InitializeAsync()
         {
@@ -54,10 +72,10 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
             Database.Db.CodeFirst.InitTables<GameMailTemplateCategoryEntity, ChannelDefinitionEntity>();
             foreach (var prefix in new[] { Category, Channel })
             {
-                foreach (var action in new[] { "page", "select", "selectString" })
-                    { await Database.BindEndpointAsync("POST", (prefix + action).ToLowerInvariant(), AuthorizationPipelineDatabase.MailButton); }
+                foreach (var action in new[] { "page", "select", "selectString" }) await Database.BindEndpointAsync("POST", (prefix + action).ToLowerInvariant(), AuthorizationPipelineDatabase.MailButton);
                 await Database.BindEndpointAsync("GET", (prefix + "detail").ToLowerInvariant(), AuthorizationPipelineDatabase.MailButton);
             }
+
             await Database.BindEndpointAsync("POST", (Channel + "export").ToLowerInvariant(), AuthorizationPipelineDatabase.ReaderButton);
             await ReloadEndpointCatalogAsync();
             foreach (var item in new[] { new { ApplicationId = ApplicationA, Name = "A-one" }, new { ApplicationId = ApplicationA, Name = "A-two" }, new { ApplicationId = ApplicationB, Name = "B-secret" } })
@@ -65,6 +83,7 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
                 await Database.Db.Insertable(new GameMailTemplateCategoryEntity { ApplicationId = item.ApplicationId, Name = item.Name, Description = "read-test", Icon = "mail", IsEnabled = true }).ExecuteCommandAsync();
                 await Database.Db.Insertable(new ChannelDefinitionEntity { ApplicationId = item.ApplicationId, Name = item.Name, Description = "read-test", Code = item.Name, Scope = ChannelScopeEnum.Business, PlatformCode = "test", IsEnabled = true }).ExecuteCommandAsync();
             }
+
             var evidenceDirectory = Environment.GetEnvironmentVariable("GFX_C412_QUERY_EVIDENCE_DIR");
             if (!string.IsNullOrEmpty(evidenceDirectory))
             {
@@ -74,12 +93,13 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
                 {
                     var descriptor = endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>();
                     var declaring = descriptor?.MethodInfo.DeclaringType;
-                    if (declaring?.IsGenericType != true) { continue; }
+                    if (declaring?.IsGenericType != true) continue;
                     var action = endpoint.RoutePattern.RawText?.Split('/').Last();
-                    if (action is not ("page" or "detail" or "select" or "selectString")) { continue; }
+                    if (action is not ("page" or "detail" or "select" or "selectString")) continue;
                     var definition = declaring.GetGenericTypeDefinition();
-                    if (definition != typeof(GameFrameX.Core.Service.Base.GenericCrudService<,,,,>)
-                        && definition != typeof(GameFrameX.Core.Service.Base.GenericCrudSelectService<,,,,>)) { continue; }
+                    if (definition != typeof(Service.Base.GenericCrudService<,,,,>)
+                        && definition != typeof(Service.Base.GenericCrudSelectService<,,,,>))
+                        continue;
                     var entity = declaring.GenericTypeArguments[0];
                     var verbs = endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.HttpMethodMetadata>()!.HttpMethods;
                     var route = endpoint.RoutePattern.RawText!;
@@ -88,6 +108,7 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
                         : "shared-implementation-only;per-route-HTTP-evidence-owned-by-domain-group";
                     rows.Add($"{string.Join(',', verbs)}\t{route}\t{entity.FullName}\t{(ApplicationReadQuery.Supports(entity) ? "application-sql-scope" : "domain-platform-policy")}\t{definition.Name}\t{evidence}");
                 }
+
                 rows.Add($"POST\t{Channel}export\t{typeof(ChannelDefinitionEntity).FullName}\tapplication-sql-scope\tGenericCrudService.ExportCoreAsync\tGenericApplicationReadTests:formal-HTTP-and-Excel-regression-see-TRX");
                 await File.WriteAllLinesAsync(Path.Combine(evidenceDirectory, "C412-query-inventory.tsv"), rows.Take(1).Concat(rows.Skip(1).Order(StringComparer.Ordinal)));
             }
@@ -103,15 +124,14 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
             var statements = _fixture.Statements;
             statements.Clear();
             for (var page = 1; page <= 2; page++)
-            {
                 using (var response = await _fixture.SendAsync(client, Category + "page", AuthorizationPipelineDatabase.Member,
-                    new { Page = page, PageSize = 1, OrderBy = "Name", IsDescending = false }, applicationId: _fixture.ApplicationA))
+                           new { Page = page, PageSize = 1, OrderBy = "Name", IsDescending = false }, applicationId: _fixture.ApplicationA))
                 {
                     var data = await Data(response);
                     Assert.Equal(2, data.GetProperty("total").GetInt32());
                     names.Add(Assert.Single(data.GetProperty("items").EnumerateArray()).GetProperty("name").GetString()!);
                 }
-            }
+
             Assert.Equal(new[] { "A-one", "A-two" }, names);
             var evidenceDirectory = Environment.GetEnvironmentVariable("GFX_C412_QUERY_EVIDENCE_DIR");
             if (!string.IsNullOrEmpty(evidenceDirectory))
@@ -123,6 +143,7 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
                     var plan = await _fixture.Database.Db.Ado.GetDataTableAsync("EXPLAIN " + statement.Sql, statement.Parameters);
                     evidence.AddRange(plan.Rows.Cast<global::System.Data.DataRow>().Select(row => row[0].ToString()!));
                 }
+
                 await File.WriteAllLinesAsync(Path.Combine(evidenceDirectory, "C412-query-page-plans.txt"), evidence);
             }
         }
@@ -265,10 +286,10 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
             const long userId = 412002, pageId = 412101, detailId = 412102;
             await _fixture.Database.SeedBusinessUserAsync(userId, "page-only-reader");
             await _fixture.Database.SeedButtonAsync(pageId, "readProof:page");
-            await _fixture.Database.Db.Insertable(new GameFrameX.Entity.Global.GlobalMenuEntity
+            await _fixture.Database.Db.Insertable(new Entity.Global.GlobalMenuEntity
             {
                 Id = detailId, Pid = pageId, Type = MenuTypeEnum.Button, Key = "readProof:detail",
-                Title = "只读详情独立动作", IsHide = true, IsEnabled = true, IsDeleted = false,
+                Title = "只读详情独立动作", IsHide = true, IsEnabled = true, IsDeleted = false
             }).ExecuteCommandAsync();
             var pageRole = await _fixture.Database.SeedRoleAsync("PAGE_ONLY_READ", RoleUsageEnum.ApplicationTemplate, false, pageId);
             await _fixture.Database.SeedMembershipAsync(_fixture.ApplicationA, userId, pageRole);
@@ -288,10 +309,10 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
                     {
                         Assert.Equal(row.Id, (await Data(allowed)).GetProperty("id").GetInt64());
                         const long selectorId = 412103;
-                        await _fixture.Database.Db.Insertable(new GameFrameX.Entity.Global.GlobalMenuEntity
+                        await _fixture.Database.Db.Insertable(new Entity.Global.GlobalMenuEntity
                         {
                             Id = selectorId, Pid = pageId, Type = MenuTypeEnum.Button, Key = "readProof:selector",
-                            Title = "只读选择器独立动作", IsHide = true, IsEnabled = true, IsDeleted = false,
+                            Title = "只读选择器独立动作", IsHide = true, IsEnabled = true, IsDeleted = false
                         }).ExecuteCommandAsync();
                         await _fixture.Database.BindEndpointAsync("POST", (Category + "selectString").ToLowerInvariant(), selectorId);
                         await _fixture.ReloadEndpointCatalogAsync();
@@ -311,7 +332,11 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
         }
     }
 
-    private static async Task<JsonElement> Json(HttpResponseMessage response) => JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsStringAsync());
+    private static async Task<JsonElement> Json(HttpResponseMessage response)
+    {
+        return JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsStringAsync());
+    }
+
     private static async Task<JsonElement> Data(HttpResponseMessage response)
     {
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);

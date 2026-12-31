@@ -32,19 +32,21 @@ public sealed class DeviceLoginHttpTests
     {
         public GameFrameX.Entity.Enum.RiskEnforcementModeEnum Resolve()
         {
-            return GameFrameX.Entity.Enum.RiskEnforcementModeEnum.FailClosed;
+            return Entity.Enum.RiskEnforcementModeEnum.FailClosed;
         }
     }
 
     public static IEnumerable<object[]> RejectedLogins()
     {
-        foreach (var endpoint in new[] { new[] { "DeviceLogin", "deviceId" }, new[] { "WeChatLogin", "weChatId" },
-                     new[] { "QQLogin", "qqId" }, new[] { "FacebookLogin", "facebookId" }, new[] { "GoogleLogin", "googleId" }, new[] { "AppleLogin", "appleId" } })
-        {
-            foreach (var value in new[] { "known", "unknown", "", " " })
-                { foreach (var session in new[] { false, true })
-                    { if (value != "known" || !session) { yield return new object[] { endpoint[0], endpoint[1], value, session }; } } }
-        }
+        foreach (var endpoint in new[]
+                 {
+                     new[] { "DeviceLogin", "deviceId" }, new[] { "WeChatLogin", "weChatId" },
+                     new[] { "QQLogin", "qqId" }, new[] { "FacebookLogin", "facebookId" }, new[] { "GoogleLogin", "googleId" }, new[] { "AppleLogin", "appleId" }
+                 })
+        foreach (var value in new[] { "known", "unknown", "", " " })
+        foreach (var session in new[] { false, true })
+            if (value != "known" || !session)
+                yield return new object[] { endpoint[0], endpoint[1], value, session };
     }
 
     [Theory]
@@ -58,9 +60,9 @@ public sealed class DeviceLoginHttpTests
                 using (var client = server.CreateClient())
                 {
                     if (value.Length == 0)
-                        { await db.MainDb.Updateable<GameUserEntity>().SetColumns(x => new GameUserEntity
-                        { DeviceId = "", WeChatId = "", QqId = "", FacebookId = "", GoogleId = "", AppleId = "" })
-                            .Where(x => x.Id == 3001).ExecuteCommandAsync(); }
+                        await db.MainDb.Updateable<GameUserEntity>().SetColumns(x => new GameUserEntity
+                                { DeviceId = "", WeChatId = "", QqId = "", FacebookId = "", GoogleId = "", AppleId = "" })
+                            .Where(x => x.Id == 3001).ExecuteCommandAsync();
                     var user = await db.MainDb.Queryable<GameUserEntity>().InSingleAsync(3001);
                     var bearer = session ? "Bearer " + (await ClientApiGameUserDeviceLoginEndpointTests.IssueActiveSourceAsync(db, user)).Token : "";
                     var before = await ClientApiGameUserDeviceLoginEndpointTests.Snapshot(db);
@@ -91,13 +93,12 @@ public sealed class DeviceLoginHttpTests
                     Assert.Equal(2, await db.MainDb.Queryable<SessionKeyEntity>().CountAsync());
                     var before = await ClientApiGameUserDeviceLoginEndpointTests.Snapshot(db);
                     foreach (var rejected in new[] { "Bearer " + foreignToken.Token, "Bearer invalid" })
-                    {
                         using (var response = await Send(client, db.TestApplication.Id, "DeviceLogin", "deviceId", "known", rejected))
                         {
                             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
                             Assert.Equal(before, await ClientApiGameUserDeviceLoginEndpointTests.Snapshot(db));
                         }
-                    }
+
                     using (var success = await Send(client, db.TestApplication.Id, "DeviceLogin", "deviceId", "known", bearer))
                     {
                         Assert.Equal(HttpStatusCode.OK, success.StatusCode);
@@ -129,7 +130,6 @@ public sealed class DeviceLoginHttpTests
             database.SeedUser(3002, "player", "valid-password", email: "player@example.test");
             var application = database.TestApplication.Id;
             foreach (var identifier in new[] { "player", "player@example.test" })
-            {
                 using (var response = await Send(client, application, "password", identifier, "valid-password", ""))
                 {
                     var content = await response.Content.ReadAsStringAsync();
@@ -145,16 +145,15 @@ public sealed class DeviceLoginHttpTests
                         }
                     }
                 }
-            }
+
             Assert.Equal(1, await database.MainDb.Queryable<GameLoginIdentityEntity>().CountAsync());
             var before = await ClientApiGameUserDeviceLoginEndpointTests.Snapshot(database);
             foreach (var identifier in new[] { "player", "missing", "player@example.test" })
-            {
                 using (var response = await Send(client, application, "password", identifier, "wrong-password", ""))
                 {
                     Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
                 }
-            }
+
             Assert.Equal(before, await ClientApiGameUserDeviceLoginEndpointTests.Snapshot(database));
         }
     }
@@ -172,6 +171,7 @@ public sealed class DeviceLoginHttpTests
                 Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
                 Assert.Empty(await database.MainDb.Queryable<GameUserEmailEntity>().ToListAsync());
             }
+
             using (var accepted = await Send(client, database.TestApplication.Id, "SendRegister", email, "zh", ""))
             {
                 Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
@@ -192,10 +192,11 @@ public sealed class DeviceLoginHttpTests
             var known = $"{Guid.NewGuid():N}@example.test";
             var unknown = $"{Guid.NewGuid():N}@example.test";
             var owner = database.SeedUser(3002, "reset-owner", email: known);
+
             async Task<JsonElement> Post(string action, object request, string bearer = "")
             {
                 using (var response = await SendSignedAsync(client, database.TestApplication.Id,
-                    "/api/GameAccount/" + action, JsonSerializer.Serialize(request), bearer))
+                           "/api/GameAccount/" + action, JsonSerializer.Serialize(request), bearer))
                 {
                     Assert.Equal(HttpStatusCode.OK, response.StatusCode);
                     using (var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync()))
@@ -204,11 +205,13 @@ public sealed class DeviceLoginHttpTests
                     }
                 }
             }
+
             static void Confirm(JsonElement envelope)
             {
                 Assert.Equal(0, envelope.GetProperty("code").GetInt32());
                 Assert.Empty(envelope.GetProperty("data").EnumerateObject());
             }
+
             var absent = await Post("SendReset", new GameAccountEmailCodeRequest { Email = unknown, Language = "zh" });
             Confirm(absent);
             Assert.Equal(0, recorder.SendCount);
@@ -251,11 +254,12 @@ public sealed class DeviceLoginHttpTests
             var email = $"{Guid.NewGuid():N}@example.test";
             const string password = "test-password";
             var package = CommerceTestContext.PackageId;
+
             async Task<JsonElement> Post(string action, object input, bool success)
             {
                 using (var response = await SendSignedAsync(client, application, "/api/GameAccount/" + action, JsonSerializer.Serialize(input)))
                 {
-                    if (!success && response.StatusCode == HttpStatusCode.BadRequest) { return default; }
+                    if (!success && response.StatusCode == HttpStatusCode.BadRequest) return default;
                     Assert.Equal(HttpStatusCode.OK, response.StatusCode);
                     using (var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync()))
                     {
@@ -265,6 +269,7 @@ public sealed class DeviceLoginHttpTests
                     }
                 }
             }
+
             async Task CheckLogin(string identifier, string accountId)
             {
                 using (var response = await Send(client, application, "password", identifier, password, ""))
@@ -276,6 +281,7 @@ public sealed class DeviceLoginHttpTests
                     }
                 }
             }
+
             var ordinary = await Post("Register", new { UserName = "ordinary", Password = password, PackageId = package }, true);
             await CheckLogin("ordinary", ordinary.GetProperty("Id").GetString()!);
             await Post("Register", new { UserName = "invalid", Password = "invalid\npassword", PackageId = package }, false);
@@ -286,10 +292,12 @@ public sealed class DeviceLoginHttpTests
             var confirmation = await Post("SendRegister", new { Email = email, Language = "zh", PackageId = package }, true);
             Assert.Empty(confirmation.EnumerateObject());
             var code = (await database.MainDb.Queryable<GameUserEmailEntity>().SingleAsync()).Code;
+
             object Registration(string address, string verification)
             {
                 return new { Email = address, Password = password, PackageId = package, Code = verification };
             }
+
             await Post("RegisterByEmail", Registration(email, "000000"), false);
             await Post("RegisterByEmail", Registration("other@example.test", code), false);
             var registered = await Post("RegisterByEmail", Registration(email, code), true);
@@ -299,15 +307,12 @@ public sealed class DeviceLoginHttpTests
             Assert.Equal(1, sender.SendCount);
             Assert.Equal(3, await database.MainDb.Queryable<GameUserEntity>().CountAsync());
             var other = database.SeedApplication(55331, "other-registration");
-            database.SeedEmailCode(351, "expired@example.test", "123456", expired: true);
+            database.SeedEmailCode(351, "expired@example.test", "123456", true);
             database.SeedEmailCode(352, "foreign@example.test", "123456", applicationId: other.Id);
             database.SeedEmailCode(353, "reset@example.test", "123456");
             await database.MainDb.Updateable<GameUserEmailEntity>().SetColumns(row => row.TemplateId == "145227")
                 .Where(row => row.Id == 353).ExecuteCommandAsync();
-            foreach (var address in new[] { "expired@example.test", "foreign@example.test", "reset@example.test" })
-            {
-                await Post("RegisterByEmail", Registration(address, "123456"), false);
-            }
+            foreach (var address in new[] { "expired@example.test", "foreign@example.test", "reset@example.test" }) await Post("RegisterByEmail", Registration(address, "123456"), false);
             Assert.Equal(3, await database.MainDb.Queryable<GameUserEntity>().CountAsync());
             Assert.Equal(1, sender.SendCount);
         }
@@ -317,15 +322,14 @@ public sealed class DeviceLoginHttpTests
     {
         db.InitBusinessTables(typeof(GameUserEmailEntity), typeof(SessionKeyEntity), typeof(GameLoginIdentityEntity));
         db.InitBusinessTables(typeof(GameAppPackageEntity));
-        if (!db.MainDb.Queryable<GameAppPackageEntity>().Any(x => x.Id == CommerceTestContext.PackageId))
-            { db.SeedPackage(CommerceTestContext.PackageId, "identity.fixture"); }
+        if (!db.MainDb.Queryable<GameAppPackageEntity>().Any(x => x.Id == CommerceTestContext.PackageId)) db.SeedPackage(CommerceTestContext.PackageId, "identity.fixture");
         db.SeedUser(3001, "existing", deviceId: "known");
         var controller = new GameAccountController(db.Repository<GameUserEntity>(),
             new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy("unit-test-signing-key", 60)),
             new ClientApiSessionKeyIssuer(db.Repository<SessionKeyEntity>()), db.Repository<GameUserEmailEntity>(), new GameUserPasswordService());
         PlayerBusinessTestContext.Attach(controller, db, 3001);
         db.MainDb.Updateable<GameUserEntity>().SetColumns(x => new GameUserEntity
-        { WeChatId = "known", QqId = "known", FacebookId = "known", GoogleId = "known", AppleId = "known" })
+                { WeChatId = "known", QqId = "known", FacebookId = "known", GoogleId = "known", AppleId = "known" })
             .Where(x => x.Id == 3001).ExecuteCommand();
         var cache = new MemoryCacheService();
         var server = new TestServer(new WebHostBuilder().ConfigureServices(services =>
@@ -343,10 +347,7 @@ public sealed class DeviceLoginHttpTests
             var configuration = new Microsoft.Extensions.Configuration.ConfigurationManager();
             var section = $"GameSessionLogin:{CommerceTestContext.PackageId}:Channels:store";
             configuration[section + ":ApplicationId"] = db.TestApplication.Id.ToString();
-            foreach (var provider in new[] { "password", "session", "binding" })
-            {
-                configuration[section + ":Providers:" + provider] = "true";
-            }
+            foreach (var provider in new[] { "password", "session", "binding" }) configuration[section + ":Providers:" + provider] = "true";
             services.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(configuration);
             services.AddHostControllers(options =>
             {
@@ -363,10 +364,7 @@ public sealed class DeviceLoginHttpTests
             app.Use(next => context => new SignatureValidationMiddleware(next).InvokeAsync(context,
                 Options.Create(new SignatureValidationOptions { IsEnabled = true, TimestampToleranceSeconds = 300 }),
                 cache, new SignatureKeyResolver(db.MainDb), NullLogger<SignatureValidationMiddleware>.Instance));
-            app.UseEndpoints(endpoints =>
-            {
-                endpoints.MapControllers();
-            });
+            app.UseEndpoints(endpoints => { endpoints.MapControllers(); });
         }));
         return server;
     }
@@ -385,10 +383,7 @@ public sealed class DeviceLoginHttpTests
                 _ => new { Kind = action[..^5].ToLowerInvariant(), Identifier = value, AccessToken = bearer.Length > 7 ? bearer[7..] : "" }
             }
         });
-        if (action == "SendRegister")
-        {
-            body = JsonSerializer.Serialize(new { Email = field, Language = value });
-        }
+        if (action == "SendRegister") body = JsonSerializer.Serialize(new { Email = field, Language = value });
         return await SendSignedAsync(client, applicationId, path, body, bearer);
     }
 
@@ -403,7 +398,7 @@ public sealed class DeviceLoginHttpTests
         using (var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new StringContent(body, Encoding.UTF8, "application/json") })
         {
             request.Headers.TryAddWithoutValidation("Signature", $"v2;{kid};{timestamp};{nonce};{signature}");
-            if (bearer.Length > 0) { request.Headers.TryAddWithoutValidation("Authorization", bearer); }
+            if (bearer.Length > 0) request.Headers.TryAddWithoutValidation("Authorization", bearer);
             return await client.SendAsync(request);
         }
     }

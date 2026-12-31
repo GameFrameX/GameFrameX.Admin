@@ -50,8 +50,8 @@ public class AdminResultProviderErrorCodeTests
             {
                 400 => BusinessError.Oh(CommonErrorCode.RecordNotFound),
                 401 => BusinessError.Oh(AuthErrorCode.TokenExpired).StatusCode(401),
-                _ => new InvalidOperationException("private diagnostic"),
-            },
+                _ => new InvalidOperationException("private diagnostic")
+            }
         };
         await new AdminResultFilter().OnExceptionAsync(context);
         var json = Assert.IsType<JsonResult>(context.Result);
@@ -71,7 +71,7 @@ public class AdminResultProviderErrorCodeTests
             Code = 409,
             Message = "版本冲突",
             ErrorCode = "CONCURRENCY.CONFLICT",
-            Data = null!,
+            Data = null!
         };
 
         var json = JsonSerializer.Serialize(result);
@@ -88,7 +88,7 @@ public class AdminResultProviderErrorCodeTests
     [Fact]
     public void Foundation_ProducesSuccessEnvelopeWithZeroCode()
     {
-        var result = HttpJsonResultData<object>.Success(new SampleResponse { Name = "ok", });
+        var result = HttpJsonResultData<object>.Success(new SampleResponse { Name = "ok" });
 
         Assert.Equal(0, result.Code);
         Assert.Equal(string.Empty, result.Message);
@@ -100,16 +100,16 @@ public class AdminResultProviderErrorCodeTests
     public async Task OnActionExecutionAsync_WrappedObjectResult_UpdatesDeclaredType()
     {
         var filter = new AdminResultFilter();
-        var objectResult = new ObjectResult(new SampleResponse { Name = "ok", })
+        var objectResult = new ObjectResult(new SampleResponse { Name = "ok" })
         {
-            DeclaredType = typeof(SampleResponse),
+            DeclaredType = typeof(SampleResponse)
         };
         var actionContext = new ActionContext(new DefaultHttpContext(), new RouteData(), new ActionDescriptor());
         var filters = new List<IFilterMetadata>();
         var executingContext = new ActionExecutingContext(actionContext, filters, new Dictionary<string, object?>(), new object());
         ActionExecutionDelegate next = () => Task.FromResult(new ActionExecutedContext(actionContext, filters, new object())
         {
-            Result = objectResult,
+            Result = objectResult
         });
 
         await filter.OnActionExecutionAsync(executingContext, next);
@@ -128,17 +128,17 @@ public class AdminResultProviderErrorCodeTests
     public async Task OnActionExecutionAsync_ExplicitHttpJsonResult_PassesThroughWithoutWrapping()
     {
         var filter = new AdminResultFilter();
-        var envelope = HttpJsonResultData<SampleResponse>.Success(new SampleResponse { Name = "ok", });
+        var envelope = HttpJsonResultData<SampleResponse>.Success(new SampleResponse { Name = "ok" });
         var objectResult = new ObjectResult(envelope)
         {
-            DeclaredType = typeof(HttpJsonResultData<SampleResponse>),
+            DeclaredType = typeof(HttpJsonResultData<SampleResponse>)
         };
         var actionContext = new ActionContext(new DefaultHttpContext(), new RouteData(), new ActionDescriptor());
         var filters = new List<IFilterMetadata>();
         var executingContext = new ActionExecutingContext(actionContext, filters, new Dictionary<string, object?>(), new object());
         ActionExecutionDelegate next = () => Task.FromResult(new ActionExecutedContext(actionContext, filters, new object())
         {
-            Result = objectResult,
+            Result = objectResult
         });
 
         await filter.OnActionExecutionAsync(executingContext, next);

@@ -30,9 +30,10 @@ namespace GameFrameX.Core.Tests.Application;
 internal sealed class IdentityLifecycleSession : IDisposable
 {
     private readonly SqlSugarClient _client;
+
     private readonly HttpContextAccessor _httpContextAccessor = new()
     {
-        HttpContext = new DefaultHttpContext(),
+        HttpContext = new DefaultHttpContext()
     };
 
     public IdentityLifecycleSession(DbConnectionConfig config)
@@ -43,20 +44,20 @@ internal sealed class IdentityLifecycleSession : IDisposable
         var cache = new SystemCacheService(new MemoryCacheService(), Options.Create(new CacheOptions()));
         var transaction = new SqlSugarTransactionRunner(_client);
         // 作用域包装器按 ConfigId 共享异步上下文；本宿主在同一上下文模拟多个请求，仓储必须直连各自客户端。
-        var menuRepository = new SqlSugarRepository<GlobalMenuEntity> { Context = _client, };
-        RoleMenus = new RoleMenuService(new SqlSugarRepository<RoleMenuEntity> { Context = _client, }, menuRepository, cache, transaction);
-        UserRoles = new UserRoleService(new SqlSugarRepository<UserRoleEntity> { Context = _client, }, new SqlSugarRepository<RoleEntity> { Context = _client, }, cache, transaction);
+        var menuRepository = new SqlSugarRepository<GlobalMenuEntity> { Context = _client };
+        RoleMenus = new RoleMenuService(new SqlSugarRepository<RoleMenuEntity> { Context = _client }, menuRepository, cache, transaction);
+        UserRoles = new UserRoleService(new SqlSugarRepository<UserRoleEntity> { Context = _client }, new SqlSugarRepository<RoleEntity> { Context = _client }, cache, transaction);
         var services = new ServiceCollection()
-                       .AddSingleton(menuRepository)
-                       .AddSingleton(new SqlSugarRepository<RoleMenuEntity> { Context = _client, })
-                       .AddSingleton(cache)
-                       .BuildServiceProvider();
-        Roles = new RoleService(CurrentUserContext, new SqlSugarRepository<RoleEntity> { Context = _client, }, RoleMenus, UserRoles, services, new MenuActionScopeService(_client));
+            .AddSingleton(menuRepository)
+            .AddSingleton(new SqlSugarRepository<RoleMenuEntity> { Context = _client })
+            .AddSingleton(cache)
+            .BuildServiceProvider();
+        Roles = new RoleService(CurrentUserContext, new SqlSugarRepository<RoleEntity> { Context = _client }, RoleMenus, UserRoles, services, new MenuActionScopeService(_client));
         Users = new UserService(
             CurrentUserContext,
-            new SqlSugarRepository<UserEntity> { Context = _client, },
+            new SqlSugarRepository<UserEntity> { Context = _client },
             UserRoles,
-            new SystemConfigService(new SqlSugarRepository<SystemConfigEntity> { Context = _client, }, cache));
+            new SystemConfigService(new SqlSugarRepository<SystemConfigEntity> { Context = _client }, cache));
     }
 
     public ISqlSugarClient Db => _client;
@@ -84,8 +85,8 @@ internal sealed class IdentityLifecycleSession : IDisposable
                 new Claim(ClaimConst.UserId, userId.ToString()),
                 new Claim(ClaimConst.Account, account),
                 new Claim(ClaimConst.RealName, account),
-                new Claim(ClaimConst.AccountType, ((int)accountType).ToString()),
-            }, "test")),
+                new Claim(ClaimConst.AccountType, ((int)accountType).ToString())
+            }, "test"))
         };
     }
 
@@ -99,7 +100,7 @@ internal sealed class IdentityLifecycleSession : IDisposable
             AccountType = AccountTypeEnum.SystemAdmin,
             RealName = account,
             IsEnabled = true,
-            IsDeleted = false,
+            IsDeleted = false
         };
         FillEmptyStrings(user);
         await _client.Insertable(user).ExecuteCommandAsync();
@@ -112,7 +113,7 @@ internal sealed class IdentityLifecycleSession : IDisposable
             Id = SnowFlakeIdHelper.Instance.NextId(),
             Name = code,
             Code = code,
-            IsEnabled = true,
+            IsEnabled = true
         };
         await _client.Insertable(application).ExecuteCommandAsync();
         return application.Id;
@@ -125,7 +126,7 @@ internal sealed class IdentityLifecycleSession : IDisposable
             Id = SnowFlakeIdHelper.Instance.NextId(),
             ApplicationId = applicationId,
             UserId = userId,
-            RoleId = roleId,
+            RoleId = roleId
         }).ExecuteCommandAsync();
     }
 
@@ -141,7 +142,7 @@ internal sealed class IdentityLifecycleSession : IDisposable
             Code = code,
             Usage = usage,
             IsApplicationAdministrator = isApplicationAdministrator,
-            IsEnabled = true,
+            IsEnabled = true
         };
         await _client.Insertable(role).ExecuteCommandAsync();
         return role;
@@ -157,7 +158,7 @@ internal sealed class IdentityLifecycleSession : IDisposable
             Key = key,
             Title = key,
             IsEnabled = true,
-            IsDeleted = false,
+            IsDeleted = false
         }).ExecuteCommandAsync();
     }
 
@@ -170,10 +171,10 @@ internal sealed class IdentityLifecycleSession : IDisposable
             RoutePath = routePath,
             IsPlatformScoped = platformScoped,
             IsEnabled = true,
-            IsDeleted = false,
+            IsDeleted = false
         };
         await _client.Insertable(endpoint).ExecuteCommandAsync();
-        await _client.Insertable(boundMenuIds.Select(menuId => new GlobalMenuEndpointEntity { MenuId = menuId, EndpointId = endpoint.Id, }).ToList()).ExecuteCommandAsync();
+        await _client.Insertable(boundMenuIds.Select(menuId => new GlobalMenuEndpointEntity { MenuId = menuId, EndpointId = endpoint.Id }).ToList()).ExecuteCommandAsync();
     }
 
     public Task<List<ApplicationMemberEntity>> MembershipsAsync(long userId)
@@ -195,10 +196,10 @@ internal sealed class IdentityLifecycleSession : IDisposable
     public Task<List<long>> UserRoleBindingsAsync(long userId)
     {
         return _client.Queryable<UserRoleEntity>()
-                      .Filter(null, true)
-                      .Where(userRole => userRole.UserId == userId)
-                      .Select(userRole => userRole.RoleId)
-                      .ToListAsync();
+            .Filter(null, true)
+            .Where(userRole => userRole.UserId == userId)
+            .Select(userRole => userRole.RoleId)
+            .ToListAsync();
     }
 
     public Task<List<LogOperationEntity>> ApplicationAuditAsync(string account)
@@ -228,10 +229,7 @@ internal sealed class IdentityLifecycleSession : IDisposable
 
             // pg_stat_activity 在事务中可能复用早期统计快照；pg_locks 每次读取实时状态，能看到稍后才进入等待的竞争会话。
             var blocked = await Db.Ado.GetIntAsync("SELECT COUNT(*) FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))");
-            if (blocked > 0)
-            {
-                return;
-            }
+            if (blocked > 0) return;
 
             await Task.Yield();
         }
@@ -252,9 +250,6 @@ internal sealed class IdentityLifecycleSession : IDisposable
     /// </summary>
     private static void FillEmptyStrings(SystemUserBase user)
     {
-        foreach (var property in user.GetType().GetProperties().Where(item => item.PropertyType == typeof(string) && item.CanWrite))
-        {
-            property.SetValue(user, property.GetValue(user) ?? string.Empty);
-        }
+        foreach (var property in user.GetType().GetProperties().Where(item => item.PropertyType == typeof(string) && item.CanWrite)) property.SetValue(user, property.GetValue(user) ?? string.Empty);
     }
 }

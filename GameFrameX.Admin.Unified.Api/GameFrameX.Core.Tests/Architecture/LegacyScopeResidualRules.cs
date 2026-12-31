@@ -41,7 +41,7 @@ internal static class LegacyScopeResidualRules
         nameof(LegacyScopeResidualGuardTests) + ".cs",
         nameof(LegacyScopeResidualRules) + ".cs",
         nameof(LegacyScopeResidualRuleSelfTests) + ".cs",
-        nameof(LegacyScopeFixedCallbackRouteClosureTests) + ".cs",
+        nameof(LegacyScopeFixedCallbackRouteClosureTests) + ".cs"
     };
 
     /// <summary>
@@ -56,7 +56,7 @@ internal static class LegacyScopeResidualRules
         KeyValuePair.Create(ErrorCodePagePrefix + "zh-tw.ts", ErrorCodesJson),
         KeyValuePair.Create(ErrorCodePagePrefix + "en.ts", ErrorCodesJson),
         KeyValuePair.Create(ErrorCodePagePrefix + "ja.ts", ErrorCodesJson),
-        KeyValuePair.Create(ErrorCodePagePrefix + "ko.ts", ErrorCodesJson),
+        KeyValuePair.Create(ErrorCodePagePrefix + "ko.ts", ErrorCodesJson)
     };
 
     /// <summary>一次扫描的命中：1 基行号与列号、token 文本、对象种类（租户族 / 声明种类 / 字面量）。</summary>
@@ -82,27 +82,33 @@ internal static class LegacyScopeResidualRules
         }
     }
 
-    public static bool IsGuardSource(string relativePath) =>
-        GuardSourceFileNames.Any(name => relativePath.EndsWith("/" + name, StringComparison.Ordinal));
+    public static bool IsGuardSource(string relativePath)
+    {
+        return GuardSourceFileNames.Any(name => relativePath.EndsWith("/" + name, StringComparison.Ordinal));
+    }
 
-    public static bool IsProductionCSharp(string relativePath) =>
-        relativePath.EndsWith(".cs", StringComparison.Ordinal) && !relativePath.StartsWith(TestProjectPrefix, StringComparison.Ordinal);
+    public static bool IsProductionCSharp(string relativePath)
+    {
+        return relativePath.EndsWith(".cs", StringComparison.Ordinal) && !relativePath.StartsWith(TestProjectPrefix, StringComparison.Ordinal);
+    }
 
-    public static bool ContainsAppIdRouteSegment(string route) => route.Contains("{appId", StringComparison.Ordinal);
+    public static bool ContainsAppIdRouteSegment(string route)
+    {
+        return route.Contains("{appId", StringComparison.Ordinal);
+    }
 
-    public static bool IsTenantFamilyToken(string token) => TenantFamilyTokenRegex.IsMatch(token);
+    public static bool IsTenantFamilyToken(string token)
+    {
+        return TenantFamilyTokenRegex.IsMatch(token);
+    }
 
     /// <summary>R1 / R2 / R3 / R4 / R5 的整体判定。输入为扫描范围内全部文件（仓内相对路径用 / 分隔）。</summary>
     public static GuardReport Evaluate(IEnumerable<(string RelativePath, string Text)> files)
     {
         var scans = new List<FileScan>();
         foreach (var (relativePath, text) in files)
-        {
             if (!IsGuardSource(relativePath))
-            {
                 scans.Add(ScanFile(relativePath, text));
-            }
-        }
 
         var violations = new List<string>();
         var dangling = new List<string>();
@@ -114,55 +120,31 @@ internal static class LegacyScopeResidualRules
             allowedTenantTokens[scan.RelativePath] = allowed;
             var isMirror = MirrorChain.Any(mirror => mirror.Key == scan.RelativePath);
             foreach (var site in scan.TenantSites)
-            {
                 if (scan.MarkerLines.Contains(site.Line))
-                {
                     allowed.Add(site.Token);
-                }
-                else if (!isMirror)
-                {
-                    violations.Add(Format(scan.RelativePath, site));
-                }
-            }
+                else if (!isMirror) violations.Add(Format(scan.RelativePath, site));
 
             foreach (var site in scan.AppIdSites)
-            {
                 if (!scan.MarkerLines.Contains(site.Line))
-                {
                     violations.Add(Format(scan.RelativePath, site) + " [" + site.Kind + "]");
-                }
-            }
 
             foreach (var line in scan.MarkerLines)
-            {
                 if (!scan.AnchorLines.Contains(line))
-                {
                     dangling.Add($"{scan.RelativePath}:{line}: 悬空 {KeepMarker}");
-                }
-            }
         }
 
         foreach (var mirror in MirrorChain)
         {
             var scan = scans.FirstOrDefault(item => item.RelativePath == mirror.Key);
-            if (scan == null)
-            {
-                continue;
-            }
+            if (scan == null) continue;
 
             var sourceAllowed = allowedTenantTokens.GetValueOrDefault(mirror.Value) ?? new HashSet<string>(StringComparer.Ordinal);
             var accepted = new HashSet<string>(StringComparer.Ordinal);
             foreach (var site in scan.TenantSites)
-            {
                 if (sourceAllowed.Contains(site.Token))
-                {
                     accepted.Add(site.Token);
-                }
                 else
-                {
                     mirrorOverflow.Add($"{Format(mirror.Key, site)}（镜像越界：来源 {mirror.Value} 未放行该 token）");
-                }
-            }
 
             allowedTenantTokens[mirror.Key] = accepted;
         }
@@ -179,9 +161,7 @@ internal static class LegacyScopeResidualRules
         var anchors = new HashSet<int>();
         var appIdAnchorLines = new HashSet<int>();
         for (var index = 0; index < lines.Length; index++)
-        {
             foreach (Match match in ResidualTokenRegex.Matches(lines[index]))
-            {
                 if (TenantFamilyTokenRegex.IsMatch(match.Value))
                 {
                     tenantSites.Add(new ResidualSite(index + 1, match.Index + 1, match.Value, "租户族"));
@@ -191,17 +171,12 @@ internal static class LegacyScopeResidualRules
                 {
                     appIdAnchorLines.Add(index + 1);
                 }
-            }
-        }
 
         var appIdSites = isProductionCSharp ? FindAppIdDeclarations(relativePath, text) : Array.Empty<ResidualSite>();
         anchors.UnionWith(appIdAnchorLines);
         anchors.UnionWith(appIdSites.Select(site => site.Line));
         IReadOnlySet<int> markerLines = new HashSet<int>();
-        if (text.Contains(KeepMarker, StringComparison.Ordinal))
-        {
-            markerLines = isCSharp ? CSharpMarkerLines(text, relativePath) : TextMarkerLines(text);
-        }
+        if (text.Contains(KeepMarker, StringComparison.Ordinal)) markerLines = isCSharp ? CSharpMarkerLines(text, relativePath) : TextMarkerLines(text);
 
         return new FileScan(relativePath, tenantSites, appIdSites, anchors, markerLines);
     }
@@ -210,33 +185,21 @@ internal static class LegacyScopeResidualRules
     public static IReadOnlyList<ResidualSite> FindAppIdDeclarations(string relativePath, string text)
     {
         var sites = new List<ResidualSite>();
-        if (!AppIdFragments.Any(fragment => text.Contains(fragment, StringComparison.Ordinal)))
-        {
-            return sites;
-        }
+        if (!AppIdFragments.Any(fragment => text.Contains(fragment, StringComparison.Ordinal))) return sites;
 
         var root = CSharpSyntaxTree.ParseText(text, path: relativePath).GetRoot();
         foreach (var node in root.DescendantNodes())
         {
             var identifier = DeclarationIdentifier(node);
-            if (identifier is { } token && ContainsAppIdFragment(token.ValueText))
-            {
-                sites.Add(Site(token, node.Kind().ToString()));
-            }
+            if (identifier is { } token && ContainsAppIdFragment(token.ValueText)) sites.Add(Site(token, node.Kind().ToString()));
         }
 
         foreach (var literal in root.DescendantNodes().OfType<LiteralExpressionSyntax>())
         {
-            if (!literal.IsKind(SyntaxKind.StringLiteralExpression))
-            {
-                continue;
-            }
+            if (!literal.IsKind(SyntaxKind.StringLiteralExpression)) continue;
 
             var value = literal.Token.ValueText;
-            if (WholeIdentifierRegex.IsMatch(value) && ContainsAppIdFragment(value))
-            {
-                sites.Add(Site(literal.Token, "StringLiteral"));
-            }
+            if (WholeIdentifierRegex.IsMatch(value) && ContainsAppIdFragment(value)) sites.Add(Site(literal.Token, "StringLiteral"));
         }
 
         return sites;
@@ -246,30 +209,21 @@ internal static class LegacyScopeResidualRules
     public static IReadOnlySet<int> CSharpMarkerLines(string text, string relativePath)
     {
         var markerLines = new HashSet<int>();
-        if (!text.Contains(KeepMarker, StringComparison.Ordinal))
-        {
-            return markerLines;
-        }
+        if (!text.Contains(KeepMarker, StringComparison.Ordinal)) return markerLines;
 
         var compilation = (CompilationUnitSyntax)CSharpSyntaxTree.ParseText(text, path: relativePath).GetRoot();
         foreach (var trivia in compilation.DescendantTokens().SelectMany(token => token.LeadingTrivia.Concat(token.TrailingTrivia))
                      .Concat(compilation.EndOfFileToken.LeadingTrivia).Concat(compilation.EndOfFileToken.TrailingTrivia))
         {
             if (!trivia.IsKind(SyntaxKind.SingleLineCommentTrivia) && !trivia.IsKind(SyntaxKind.MultiLineCommentTrivia)
-                && !trivia.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia) && !trivia.IsKind(SyntaxKind.MultiLineDocumentationCommentTrivia))
-            {
+                                                                   && !trivia.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia) && !trivia.IsKind(SyntaxKind.MultiLineDocumentationCommentTrivia))
                 continue;
-            }
 
             var pieces = trivia.ToFullString().Split('\n');
             var startLine = trivia.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
             for (var offset = 0; offset < pieces.Length; offset++)
-            {
                 if (pieces[offset].Contains(KeepMarker, StringComparison.Ordinal))
-                {
                     markerLines.Add(startLine + offset);
-                }
-            }
         }
 
         return markerLines;
@@ -286,7 +240,7 @@ internal static class LegacyScopeResidualRules
             var line = lines[index];
             var commentRanges = new List<(int Start, int End)>();
             var inString = false;
-            char quote = '\0';
+            var quote = '\0';
             var commentStart = inBlockComment ? 0 : -1;
             for (var position = 0; position < line.Length; position++)
             {
@@ -308,13 +262,8 @@ internal static class LegacyScopeResidualRules
                 if (inString)
                 {
                     if (current == '\\')
-                    {
                         position++;
-                    }
-                    else if (current == quote)
-                    {
-                        inString = false;
-                    }
+                    else if (current == quote) inString = false;
 
                     continue;
                 }
@@ -340,15 +289,9 @@ internal static class LegacyScopeResidualRules
                 }
             }
 
-            if (inBlockComment)
-            {
-                commentRanges.Add((commentStart, line.Length));
-            }
+            if (inBlockComment) commentRanges.Add((commentStart, line.Length));
 
-            if (commentRanges.Any(range => line.IndexOf(KeepMarker, range.Start, StringComparison.Ordinal) is var marker && marker >= 0 && marker < range.End))
-            {
-                markerLines.Add(index + 1);
-            }
+            if (commentRanges.Any(range => line.IndexOf(KeepMarker, range.Start, StringComparison.Ordinal) is var marker && marker >= 0 && marker < range.End)) markerLines.Add(index + 1);
         }
 
         return markerLines;
@@ -361,45 +304,30 @@ internal static class LegacyScopeResidualRules
         var violations = new List<string>();
         foreach (var node in root.DescendantNodes())
         {
-            if (node is PropertyDeclarationSyntax property && HistoricalKeyNameRegex.IsMatch(property.Identifier.ValueText) && !IsStringType(property.Type))
-            {
-                violations.Add(Describe(property, relativePath, $"属性 {property.Identifier.ValueText} 的类型必须是 string"));
-            }
+            if (node is PropertyDeclarationSyntax property && HistoricalKeyNameRegex.IsMatch(property.Identifier.ValueText) && !IsStringType(property.Type)) violations.Add(Describe(property, relativePath, $"属性 {property.Identifier.ValueText} 的类型必须是 string"));
 
             if (node is FieldDeclarationSyntax field && !IsStringType(field.Declaration.Type))
-            {
                 foreach (var variable in field.Declaration.Variables.Where(variable => HistoricalKeyNameRegex.IsMatch(variable.Identifier.ValueText)))
-                {
                     violations.Add(Describe(variable, relativePath, $"字段 {variable.Identifier.ValueText} 的类型必须是 string"));
-                }
-            }
 
             if (node is AnonymousObjectMemberDeclaratorSyntax { NameEquals: not null } anonymous
                 && HistoricalKeyNameRegex.IsMatch(anonymous.NameEquals.Name.Identifier.ValueText)
                 && !IsStringLiteral(anonymous.Expression))
-            {
                 violations.Add(Describe(anonymous, relativePath, $"匿名对象键 {anonymous.NameEquals.Name.Identifier.ValueText} 的右侧必须是字符串字面量"));
-            }
 
             if (node is AssignmentExpressionSyntax assignment && assignment.IsKind(SyntaxKind.SimpleAssignmentExpression)
-                && TryGetHistoricalKeyName(assignment.Left, out var targetName) && !IsStringLiteral(assignment.Right))
-            {
+                                                              && TryGetHistoricalKeyName(assignment.Left, out var targetName) && !IsStringLiteral(assignment.Right))
                 violations.Add(Describe(assignment, relativePath, $"{targetName} 的赋值右侧必须是字符串字面量"));
-            }
 
             if (node is ImplicitElementAccessSyntax elementAccess && TryGetHistoricalKeyName(elementAccess, out var elementName)
-                && !IsStringKeyedContainer(elementAccess, out var containerDescription))
-            {
+                                                                  && !IsStringKeyedContainer(elementAccess, out var containerDescription))
                 violations.Add(Describe(elementAccess, relativePath, $"键 {elementName} 所在容器必须是 {containerDescription}"));
-            }
 
             if (node is LiteralExpressionSyntax literal && literal.IsKind(SyntaxKind.StringLiteralExpression)
-                && HistoricalKeyNameRegex.IsMatch(literal.Token.ValueText)
-                && literal.Parent is InitializerExpressionSyntax { } initializer && initializer.IsKind(SyntaxKind.ArrayInitializerExpression)
-                && !IsStringElementArray(initializer, out var arrayDescription))
-            {
+                                                        && HistoricalKeyNameRegex.IsMatch(literal.Token.ValueText)
+                                                        && literal.Parent is InitializerExpressionSyntax { } initializer && initializer.IsKind(SyntaxKind.ArrayInitializerExpression)
+                                                        && !IsStringElementArray(initializer, out var arrayDescription))
                 violations.Add(Describe(literal, relativePath, $"元素 \"{literal.Token.ValueText}\" 所在数组必须是 string[]（现为 {arrayDescription}）"));
-            }
         }
 
         return violations;
@@ -411,25 +339,19 @@ internal static class LegacyScopeResidualRules
         var actual = appIdRoutes.ToHashSet(StringComparer.Ordinal);
         var declared = declaredFixedCallbacks.ToHashSet(StringComparer.Ordinal);
         var differences = new List<string>();
-        foreach (var route in actual.Except(declared).Order(StringComparer.Ordinal))
-        {
-            differences.Add($"含 {{appId 段但不是声明的固定回调：{route}");
-        }
+        foreach (var route in actual.Except(declared).Order(StringComparer.Ordinal)) differences.Add($"含 {{appId 段但不是声明的固定回调：{route}");
 
-        foreach (var route in declared.Except(actual).Order(StringComparer.Ordinal))
-        {
-            differences.Add($"声明的固定回调缺少 {{appId 应用段：{route}");
-        }
+        foreach (var route in declared.Except(actual).Order(StringComparer.Ordinal)) differences.Add($"声明的固定回调缺少 {{appId 应用段：{route}");
 
-        foreach (var route in actual.Where(route => !FixedCallbackRouteRegex.IsMatch(route)).Order(StringComparer.Ordinal))
-        {
-            differences.Add($"固定回调路由形状不符（应为 {{appId:long:min(1)}}/{{packageId:long:min(1)}}/NotifyXxx）：{route}");
-        }
+        foreach (var route in actual.Where(route => !FixedCallbackRouteRegex.IsMatch(route)).Order(StringComparer.Ordinal)) differences.Add($"固定回调路由形状不符（应为 {{appId:long:min(1)}}/{{packageId:long:min(1)}}/NotifyXxx）：{route}");
 
         return differences;
     }
 
-    private static string Format(string relativePath, ResidualSite site) => $"{relativePath}:{site.Line}:{site.Column}: {site.Token}";
+    private static string Format(string relativePath, ResidualSite site)
+    {
+        return $"{relativePath}:{site.Line}:{site.Column}: {site.Token}";
+    }
 
     private static string Describe(SyntaxNode node, string relativePath, string message)
     {
@@ -443,27 +365,33 @@ internal static class LegacyScopeResidualRules
         return new ResidualSite(span.StartLinePosition.Line + 1, span.StartLinePosition.Character + 1, token.ValueText, kind);
     }
 
-    private static bool ContainsAppIdFragment(string value) => AppIdFragments.Any(fragment => value.Contains(fragment, StringComparison.Ordinal));
-
-    private static SyntaxToken? DeclarationIdentifier(SyntaxNode node) => node switch
+    private static bool ContainsAppIdFragment(string value)
     {
-        TypeDeclarationSyntax type => type.Identifier,
-        EnumDeclarationSyntax enumeration => enumeration.Identifier,
-        EnumMemberDeclarationSyntax member => member.Identifier,
-        DelegateDeclarationSyntax delegateDeclaration => delegateDeclaration.Identifier,
-        MethodDeclarationSyntax method => method.Identifier,
-        ConstructorDeclarationSyntax constructor => constructor.Identifier,
-        DestructorDeclarationSyntax destructor => destructor.Identifier,
-        LocalFunctionStatementSyntax localFunction => localFunction.Identifier,
-        PropertyDeclarationSyntax property => property.Identifier,
-        EventDeclarationSyntax eventDeclaration => eventDeclaration.Identifier,
-        ParameterSyntax parameter => parameter.Identifier,
-        VariableDeclaratorSyntax variable => variable.Identifier,
-        ForEachStatementSyntax forEach => forEach.Identifier,
-        SingleVariableDesignationSyntax designation => designation.Identifier,
-        AnonymousObjectMemberDeclaratorSyntax { NameEquals: not null } anonymous => anonymous.NameEquals.Name.Identifier,
-        _ => null,
-    };
+        return AppIdFragments.Any(fragment => value.Contains(fragment, StringComparison.Ordinal));
+    }
+
+    private static SyntaxToken? DeclarationIdentifier(SyntaxNode node)
+    {
+        return node switch
+        {
+            TypeDeclarationSyntax type => type.Identifier,
+            EnumDeclarationSyntax enumeration => enumeration.Identifier,
+            EnumMemberDeclarationSyntax member => member.Identifier,
+            DelegateDeclarationSyntax delegateDeclaration => delegateDeclaration.Identifier,
+            MethodDeclarationSyntax method => method.Identifier,
+            ConstructorDeclarationSyntax constructor => constructor.Identifier,
+            DestructorDeclarationSyntax destructor => destructor.Identifier,
+            LocalFunctionStatementSyntax localFunction => localFunction.Identifier,
+            PropertyDeclarationSyntax property => property.Identifier,
+            EventDeclarationSyntax eventDeclaration => eventDeclaration.Identifier,
+            ParameterSyntax parameter => parameter.Identifier,
+            VariableDeclaratorSyntax variable => variable.Identifier,
+            ForEachStatementSyntax forEach => forEach.Identifier,
+            SingleVariableDesignationSyntax designation => designation.Identifier,
+            AnonymousObjectMemberDeclaratorSyntax { NameEquals: not null } anonymous => anonymous.NameEquals.Name.Identifier,
+            _ => null
+        };
+    }
 
     private static bool TryGetHistoricalKeyName(ExpressionSyntax expression, out string name)
     {
@@ -503,42 +431,46 @@ internal static class LegacyScopeResidualRules
         }
     }
 
-    private static bool IsHistoricalStringLiteral(LiteralExpressionSyntax literal) =>
-        literal.IsKind(SyntaxKind.StringLiteralExpression) && HistoricalKeyNameRegex.IsMatch(literal.Token.ValueText);
-
-    private static bool IsStringLiteral(ExpressionSyntax expression) =>
-        expression is LiteralExpressionSyntax literal && literal.IsKind(SyntaxKind.StringLiteralExpression);
-
-    private static bool IsStringType(TypeSyntax type) => type switch
+    private static bool IsHistoricalStringLiteral(LiteralExpressionSyntax literal)
     {
-        PredefinedTypeSyntax predefined => predefined.Keyword.IsKind(SyntaxKind.StringKeyword),
-        NullableTypeSyntax { ElementType: TypeSyntax element } => IsStringType(element),
-        IdentifierNameSyntax identifier => identifier.Identifier.ValueText is "String",
-        _ => false,
-    };
+        return literal.IsKind(SyntaxKind.StringLiteralExpression) && HistoricalKeyNameRegex.IsMatch(literal.Token.ValueText);
+    }
 
-    private static bool IsStringElementType(TypeSyntax type) => type is ArrayTypeSyntax array ? IsStringType(array.ElementType) : IsStringType(type);
+    private static bool IsStringLiteral(ExpressionSyntax expression)
+    {
+        return expression is LiteralExpressionSyntax literal && literal.IsKind(SyntaxKind.StringLiteralExpression);
+    }
+
+    private static bool IsStringType(TypeSyntax type)
+    {
+        return type switch
+        {
+            PredefinedTypeSyntax predefined => predefined.Keyword.IsKind(SyntaxKind.StringKeyword),
+            NullableTypeSyntax { ElementType: TypeSyntax element } => IsStringType(element),
+            IdentifierNameSyntax identifier => identifier.Identifier.ValueText is "String",
+            _ => false
+        };
+    }
+
+    private static bool IsStringElementType(TypeSyntax type)
+    {
+        return type is ArrayTypeSyntax array ? IsStringType(array.ElementType) : IsStringType(type);
+    }
 
     private static bool IsStringKeyedContainer(SyntaxNode node, out string expectedDescription)
     {
         expectedDescription = "Dictionary<string, string> 之类的全 string 泛型容器";
         var initializer = node.Ancestors().OfType<InitializerExpressionSyntax>().FirstOrDefault();
         var creation = initializer?.Parent;
-        TypeSyntax? type = creation switch
+        var type = creation switch
         {
             ObjectCreationExpressionSyntax objectCreation => objectCreation.Type,
             ImplicitObjectCreationExpressionSyntax => null,
-            _ => null,
+            _ => null
         };
-        if (type == null)
-        {
-            return true;
-        }
+        if (type == null) return true;
 
-        if (type is not GenericNameSyntax generic)
-        {
-            return false;
-        }
+        if (type is not GenericNameSyntax generic) return false;
 
         return generic.TypeArgumentList.Arguments.All(IsStringType);
     }

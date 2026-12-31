@@ -22,7 +22,7 @@ public sealed class AdminEndpointReturnContractTests
     /// </summary>
     private static readonly HashSet<string> ExcludedEndpoints = new(StringComparer.Ordinal)
     {
-        "GameFrameX.Core.Service.Cache.SystemCacheService.GetValue",
+        "GameFrameX.Core.Service.Cache.SystemCacheService.GetValue"
     };
 
     /// <summary>
@@ -75,7 +75,7 @@ public sealed class AdminEndpointReturnContractTests
         // 密码策略配置：正则/文案/开关名命中 password，值为策略配置而非密码（PlatformPasswordPolicyService）
         "GameFrameX.Core.Service.PlatformPasswordPolicy.Dto.PlatformPasswordPolicyConfigResponse.PasswordStrengthValidation",
         "GameFrameX.Core.Service.PlatformPasswordPolicy.Dto.PlatformPasswordPolicyConfigResponse.PasswordStrengthValidationMsg",
-        "GameFrameX.Core.Service.PlatformPasswordPolicy.Dto.PlatformPasswordPolicyConfigResponse.StrongPassword",
+        "GameFrameX.Core.Service.PlatformPasswordPolicy.Dto.PlatformPasswordPolicyConfigResponse.StrongPassword"
     };
 
     /// <summary>
@@ -90,24 +90,24 @@ public sealed class AdminEndpointReturnContractTests
         "accesstoken",
         "refreshtoken",
         "signingkey",
-        "verificationkey",
+        "verificationkey"
     };
 
     [Fact]
     public void AdminApiActions_DoNotReturnRawStringOrObject()
     {
         var violations = LoadAdminAssemblies()
-                         .SelectMany(SafeGetTypes)
-                         .Where(IsAdminController)
-                         .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance))
-                         .Where(method => method.DeclaringType != typeof(object))
-                         .Where(method => !IsExcluded(method))
-                         .Select(method => new { Method = method, ReturnType = UnwrapTask(method.ReturnType), })
-                         .Where(item => item.ReturnType == typeof(string) || item.ReturnType == typeof(object))
-                         .Select(item => $"{item.Method.DeclaringType!.FullName}.{item.Method.Name}")
-                         .Order(StringComparer.Ordinal)
-                         .Distinct(StringComparer.Ordinal)
-                         .ToList();
+            .SelectMany(SafeGetTypes)
+            .Where(IsAdminController)
+            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance))
+            .Where(method => method.DeclaringType != typeof(object))
+            .Where(method => !IsExcluded(method))
+            .Select(method => new { Method = method, ReturnType = UnwrapTask(method.ReturnType) })
+            .Where(item => item.ReturnType == typeof(string) || item.ReturnType == typeof(object))
+            .Select(item => $"{item.Method.DeclaringType!.FullName}.{item.Method.Name}")
+            .Order(StringComparer.Ordinal)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
 
         Assert.True(
             violations.Count == 0,
@@ -122,17 +122,17 @@ public sealed class AdminEndpointReturnContractTests
     public void AdminApiActions_DoNotReturnDatabaseEntities()
     {
         var violations = LoadAdminAssemblies()
-                         .SelectMany(SafeGetTypes)
-                         .Where(IsAdminController)
-                         .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance))
-                         .Where(method => method.DeclaringType != typeof(object))
-                         .Where(method => !IsExcluded(method))
-                         .Select(method => new { Method = method, EntityPayloads = CollectEntityPayloads(method.ReturnType), })
-                         .Where(item => item.EntityPayloads.Count > 0)
-                         .Select(item => $"{item.Method.DeclaringType!.FullName}.{item.Method.Name} -> {string.Join(", ", item.EntityPayloads.Select(t => t.Name))}")
-                         .Order(StringComparer.Ordinal)
-                         .Distinct(StringComparer.Ordinal)
-                         .ToList();
+            .SelectMany(SafeGetTypes)
+            .Where(IsAdminController)
+            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance))
+            .Where(method => method.DeclaringType != typeof(object))
+            .Where(method => !IsExcluded(method))
+            .Select(method => new { Method = method, EntityPayloads = CollectEntityPayloads(method.ReturnType) })
+            .Where(item => item.EntityPayloads.Count > 0)
+            .Select(item => $"{item.Method.DeclaringType!.FullName}.{item.Method.Name} -> {string.Join(", ", item.EntityPayloads.Select(t => t.Name))}")
+            .Order(StringComparer.Ordinal)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
 
         Assert.True(
             violations.Count == 0,
@@ -149,15 +149,15 @@ public sealed class AdminEndpointReturnContractTests
     public void OutputTypes_DoNotContainSensitiveFields()
     {
         var violations = LoadAdminAssemblies()
-                         .SelectMany(SafeGetTypes)
-                         .Where(type => type.IsClass && type.IsPublic && !type.IsAbstract && type.Name.EndsWith("Response", StringComparison.Ordinal))
-                         .SelectMany(type => type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-                                                 .Select(property => new { Type = type, Property = property, }))
-                         .Where(item => IsSensitivePropertyName(item.Property.Name)
-                                        && !SensitiveDisplayFieldAllowlist.Contains($"{item.Type.FullName}.{item.Property.Name}"))
-                         .Select(item => $"{item.Type.FullName}.{item.Property.Name}")
-                         .Order(StringComparer.Ordinal)
-                         .ToList();
+            .SelectMany(SafeGetTypes)
+            .Where(type => type.IsClass && type.IsPublic && !type.IsAbstract && type.Name.EndsWith("Response", StringComparison.Ordinal))
+            .SelectMany(type => type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                .Select(property => new { Type = type, Property = property }))
+            .Where(item => IsSensitivePropertyName(item.Property.Name)
+                           && !SensitiveDisplayFieldAllowlist.Contains($"{item.Type.FullName}.{item.Property.Name}"))
+            .Select(item => $"{item.Type.FullName}.{item.Property.Name}")
+            .Order(StringComparer.Ordinal)
+            .ToList();
 
         Assert.True(
             violations.Count == 0,
@@ -175,23 +175,23 @@ public sealed class AdminEndpointReturnContractTests
     {
         var crudBaseDefinition = typeof(GenericReadOnlyService<,,>);
         var violations = LoadAdminAssemblies()
-                         .SelectMany(SafeGetTypes)
-                         .Where(type => type.IsClass && !type.IsAbstract)
-                         .Select(type => new { Type = type, CrudBase = FindCrudBaseType(type, crudBaseDefinition), })
-                         .Where(item => item.CrudBase != null)
-                         .Select(item => new { item.Type, OutputType = item.CrudBase!.GetGenericArguments()[1], })
-                         .Select(item => new
-                         {
-                             item.Type,
-                             item.OutputType,
-                             Missing = new[] { "Id", "RowVersion", }
-                                       .Where(name => item.OutputType.GetProperty(name, BindingFlags.Public | BindingFlags.Instance) == null)
-                                       .ToList(),
-                         })
-                         .Where(item => item.Missing.Count > 0)
-                         .Select(item => $"{item.Type.FullName} TResponse={item.OutputType.Name} 缺 {string.Join("/", item.Missing)}")
-                         .Order(StringComparer.Ordinal)
-                         .ToList();
+            .SelectMany(SafeGetTypes)
+            .Where(type => type.IsClass && !type.IsAbstract)
+            .Select(type => new { Type = type, CrudBase = FindCrudBaseType(type, crudBaseDefinition) })
+            .Where(item => item.CrudBase != null)
+            .Select(item => new { item.Type, OutputType = item.CrudBase!.GetGenericArguments()[1] })
+            .Select(item => new
+            {
+                item.Type,
+                item.OutputType,
+                Missing = new[] { "Id", "RowVersion" }
+                    .Where(name => item.OutputType.GetProperty(name, BindingFlags.Public | BindingFlags.Instance) == null)
+                    .ToList()
+            })
+            .Where(item => item.Missing.Count > 0)
+            .Select(item => $"{item.Type.FullName} TResponse={item.OutputType.Name} 缺 {string.Join("/", item.Missing)}")
+            .Order(StringComparer.Ordinal)
+            .ToList();
 
         Assert.True(
             violations.Count == 0,
@@ -207,26 +207,14 @@ public sealed class AdminEndpointReturnContractTests
     {
         var payloads = new List<Type>();
         var payload = UnwrapTask(returnType);
-        if (typeof(IActionResult).IsAssignableFrom(payload) || typeof(IResult).IsAssignableFrom(payload))
-        {
-            return payloads;
-        }
+        if (typeof(IActionResult).IsAssignableFrom(payload) || typeof(IResult).IsAssignableFrom(payload)) return payloads;
 
-        if (IsDatabaseEntity(payload))
-        {
-            payloads.Add(payload);
-        }
+        if (IsDatabaseEntity(payload)) payloads.Add(payload);
 
         if (payload.IsGenericType)
-        {
             foreach (var argument in payload.GetGenericArguments())
-            {
                 if (IsDatabaseEntity(argument))
-                {
                     payloads.Add(argument);
-                }
-            }
-        }
 
         return payloads;
     }
@@ -246,12 +234,8 @@ public sealed class AdminEndpointReturnContractTests
     private static bool IsSensitivePropertyName(string propertyName)
     {
         foreach (var token in SensitiveNameTokens)
-        {
             if (propertyName.Contains(token, StringComparison.OrdinalIgnoreCase))
-            {
                 return true;
-            }
-        }
 
         return false;
     }
@@ -261,10 +245,7 @@ public sealed class AdminEndpointReturnContractTests
         var current = type.BaseType;
         while (current != null)
         {
-            if (current.IsGenericType && current.GetGenericTypeDefinition() == genericDefinition)
-            {
-                return current;
-            }
+            if (current.IsGenericType && current.GetGenericTypeDefinition() == genericDefinition) return current;
 
             current = current.BaseType;
         }
@@ -279,8 +260,8 @@ public sealed class AdminEndpointReturnContractTests
     private static IEnumerable<Assembly> LoadAdminAssemblies()
     {
         return Directory.EnumerateFiles(AppContext.BaseDirectory, "GameFrameX*.dll")
-                        .Select(path => Assembly.Load(AssemblyName.GetAssemblyName(path)))
-                        .ToList();
+            .Select(path => Assembly.Load(AssemblyName.GetAssemblyName(path)))
+            .ToList();
     }
 
     private static IEnumerable<Type> SafeGetTypes(Assembly assembly)
@@ -309,36 +290,21 @@ public sealed class AdminEndpointReturnContractTests
 
     private static bool IsExcluded(MethodInfo method)
     {
-        if (method.GetCustomAttributes(true).OfType<NonActionAttribute>().Any())
-        {
-            return true;
-        }
+        if (method.GetCustomAttributes(true).OfType<NonActionAttribute>().Any()) return true;
 
-        if (method.GetCustomAttributes(true).OfType<NonUnifyAttribute>().Any())
-        {
-            return true;
-        }
+        if (method.GetCustomAttributes(true).OfType<NonUnifyAttribute>().Any()) return true;
 
         var declaringType = method.DeclaringType;
-        if (declaringType != null && declaringType.GetCustomAttributes(true).OfType<NonUnifyAttribute>().Any())
-        {
-            return true;
-        }
+        if (declaringType != null && declaringType.GetCustomAttributes(true).OfType<NonUnifyAttribute>().Any()) return true;
 
         return ExcludedEndpoints.Contains($"{declaringType?.FullName}.{method.Name}");
     }
 
     private static Type UnwrapTask(Type returnType)
     {
-        if (returnType == typeof(Task) || returnType == typeof(void))
-        {
-            return typeof(void);
-        }
+        if (returnType == typeof(Task) || returnType == typeof(void)) return typeof(void);
 
-        if (returnType.IsGenericType && returnType.GetGenericTypeDefinition() == typeof(Task<>))
-        {
-            return returnType.GetGenericArguments()[0];
-        }
+        if (returnType.IsGenericType && returnType.GetGenericTypeDefinition() == typeof(Task<>)) return returnType.GetGenericArguments()[0];
 
         return returnType;
     }

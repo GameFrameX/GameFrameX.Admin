@@ -22,14 +22,14 @@ public sealed class JsonHelperMigrationParityTests
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         AllowDuplicateProperties = false,
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
     };
 
     private static readonly JsonSerializerOptions SnakeLikeOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
         PropertyNameCaseInsensitive = true,
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
     private static readonly JsonSerializerOptions WebLikeOptions = new(JsonSerializerDefaults.Web);
@@ -43,7 +43,7 @@ public sealed class JsonHelperMigrationParityTests
 
     public static IEnumerable<object[]> AllOptions()
     {
-        return OptionSets().Select((options, index) => new object[] { OptionNames[index], options, });
+        return OptionSets().Select((options, index) => new object[] { OptionNames[index], options });
     }
 
     [Theory]
@@ -56,8 +56,7 @@ public sealed class JsonHelperMigrationParityTests
             var helper = Outcome(() => JsonHelper.Serialize(sample.Value, options));
             Assert.True(direct == helper, optionName + " / " + sample.Name + "\n直接调用: " + direct + "\nJsonHelper: " + helper);
 
-            if (sample.Value is string[] strings)
-                { Assert.Equal(JsonSerializer.SerializeToUtf8Bytes(strings, options), JsonHelper.SerializeToUtf8Bytes(sample.Value, options)); }
+            if (sample.Value is string[] strings) Assert.Equal(JsonSerializer.SerializeToUtf8Bytes(strings, options), JsonHelper.SerializeToUtf8Bytes(sample.Value, options));
 
             var directBytes = direct;
             var helperBytes = Outcome(() => Encoding.UTF8.GetString(JsonHelper.SerializeToUtf8Bytes(sample.Value, options)));
@@ -69,7 +68,7 @@ public sealed class JsonHelperMigrationParityTests
     [MemberData(nameof(AllOptions))]
     public async Task SerializeAsync_SameOptions_ProduceIdenticalBytes(string optionName, JsonSerializerOptions options)
     {
-        var value = new Sample { Id = 7, Name = "中文<b>", Ids = new List<long> { 1, 9007199254740993 }, Day = DayOfWeek.Friday, At = new DateTime(2026, 12, 19, 1, 2, 3, DateTimeKind.Utc), Inner = new Nested { Note = "备注", Amount = 12.34m, }, };
+        var value = new Sample { Id = 7, Name = "中文<b>", Ids = new List<long> { 1, 9007199254740993 }, Day = DayOfWeek.Friday, At = new DateTime(2026, 12, 19, 1, 2, 3, DateTimeKind.Utc), Inner = new Nested { Note = "备注", Amount = 12.34m } };
         using (var directStream = new MemoryStream())
         {
             await JsonSerializer.SerializeAsync(directStream, value, options);
@@ -203,7 +202,7 @@ public sealed class JsonHelperMigrationParityTests
     [Fact]
     public void DeclaredType_ObjectSealedOrRuntimeMatch_AreEquivalentButInterfaceDeclaredIsNot()
     {
-        IShape shape = new Shape { Sku = "sku-1", Extra = "extra", };
+        IShape shape = new Shape { Sku = "sku-1", Extra = "extra" };
         var direct = JsonSerializer.Serialize(shape, JsonSerializerOptions.Default);
         var runtime = JsonHelper.Serialize(shape, JsonSerializerOptions.Default);
         Assert.Equal("{\"Sku\":\"sku-1\"}", direct);
@@ -214,14 +213,14 @@ public sealed class JsonHelperMigrationParityTests
 
         object declaredAsObject = shape;
         Assert.Equal(JsonSerializer.Serialize(declaredAsObject, JsonSerializerOptions.Default), JsonHelper.Serialize(declaredAsObject, JsonSerializerOptions.Default));
-        var sealedShape = new Shape { Sku = "sku-2", Extra = "extra-2", };
+        var sealedShape = new Shape { Sku = "sku-2", Extra = "extra-2" };
         Assert.Equal(JsonSerializer.Serialize(sealedShape, JsonSerializerOptions.Default), JsonHelper.Serialize(sealedShape, JsonSerializerOptions.Default));
     }
 
     [Fact]
     public void DictionaryInterfaceDeclared_ProducesTheSameBytesAsRuntimeType()
     {
-        IDictionary<string, string> parameters = new Dictionary<string, string> { ["appId"] = "wx-中文", ["timeStamp"] = "1700000000", ["paySign"] = "SIGN==", ["nil"] = null!, };
+        IDictionary<string, string> parameters = new Dictionary<string, string> { ["appId"] = "wx-中文", ["timeStamp"] = "1700000000", ["paySign"] = "SIGN==", ["nil"] = null! };
         Assert.Equal(JsonSerializer.SerializeToUtf8Bytes(parameters, JsonSerializerOptions.Default),
             JsonHelper.SerializeToUtf8Bytes(parameters, JsonSerializerOptions.Default));
         Assert.Equal(JsonSerializer.Serialize(parameters, JsonSerializerOptions.Default), JsonHelper.Serialize(parameters, JsonSerializerOptions.Default));
@@ -232,7 +231,7 @@ public sealed class JsonHelperMigrationParityTests
     [Fact]
     public void OptionsMustBePassedExplicitly_DefaultOverloadsDifferFromSystemTextJsonDefault()
     {
-        var value = new { Name = (string?)null, Day = DayOfWeek.Monday, Title = "中文", Amount = 12.5, };
+        var value = new { Name = (string?)null, Day = DayOfWeek.Monday, Title = "中文", Amount = 12.5 };
         Assert.Equal("{\"Name\":null,\"Day\":1,\"Title\":\"\\u4E2D\\u6587\",\"Amount\":12.5}", JsonSerializer.Serialize(value));
         Assert.Equal("{\"Day\":\"Monday\",\"Title\":\"中文\",\"Amount\":12.5}", JsonHelper.Serialize(value));
         Assert.NotEqual(JsonSerializer.Serialize(value), JsonHelper.Serialize(value));
@@ -245,61 +244,61 @@ public sealed class JsonHelperMigrationParityTests
     {
         public string Name { get; init; } = string.Empty;
 
-        public object Value { get; init; } = new object();
+        public object Value { get; init; } = new();
 
         public Func<JsonSerializerOptions, string> Direct { get; init; } = static _ => string.Empty;
     }
 
     private static IEnumerable<SampleCase> Samples()
     {
-        object declaredAsObject = new Sample { Id = 1, Name = "中文<b>&\"", Ids = new List<long> { 1, 9007199254740993 }, Day = DayOfWeek.Monday, At = new DateTime(2026, 12, 19, 1, 2, 3, DateTimeKind.Utc), Inner = new Nested { Note = (string?)null, Amount = 12.34m, }, };
-        yield return new SampleCase { Name = "object 声明（运行时 Sample）", Value = declaredAsObject, Direct = options => JsonSerializer.Serialize(declaredAsObject, options), };
-        var anonymous = new { Schema = 1, Title = "履约<通知>&\"", Nullable = (string?)null, Big = 9007199254740993, Flag = true, Tags = new[] { "a", "中文", }, };
-        yield return new SampleCase { Name = "匿名类型", Value = anonymous, Direct = options => JsonSerializer.Serialize(anonymous, options), };
-        string[] stringArray = { "appId", "wx-中文\"<b>&", null!, "", };
-        yield return new SampleCase { Name = "string[]", Value = stringArray, Direct = options => JsonSerializer.Serialize(stringArray, options), };
-        List<long> longList = new() { 1, 9007199254740993, -5, 0, };
-        yield return new SampleCase { Name = "List<long>", Value = longList, Direct = options => JsonSerializer.Serialize(longList, options), };
-        JsonElement element = JsonSerializer.SerializeToElement(new { a = 1, b = "<中文>", c = new[] { 1.5, true, (object?)null, }, d = "\\\"\n\t" });
-        yield return new SampleCase { Name = "JsonElement", Value = element, Direct = options => JsonSerializer.Serialize(element, options), };
-        JsonNode node = JsonNode.Parse("{\"a\":1,\"b\":\"中文\",\"c\":[1,null,true]}")!;
-        yield return new SampleCase { Name = "JsonNode", Value = node, Direct = options => JsonSerializer.Serialize(node, options), };
+        object declaredAsObject = new Sample { Id = 1, Name = "中文<b>&\"", Ids = new List<long> { 1, 9007199254740993 }, Day = DayOfWeek.Monday, At = new DateTime(2026, 12, 19, 1, 2, 3, DateTimeKind.Utc), Inner = new Nested { Note = (string?)null, Amount = 12.34m } };
+        yield return new SampleCase { Name = "object 声明（运行时 Sample）", Value = declaredAsObject, Direct = options => JsonSerializer.Serialize(declaredAsObject, options) };
+        var anonymous = new { Schema = 1, Title = "履约<通知>&\"", Nullable = (string?)null, Big = 9007199254740993, Flag = true, Tags = new[] { "a", "中文" } };
+        yield return new SampleCase { Name = "匿名类型", Value = anonymous, Direct = options => JsonSerializer.Serialize(anonymous, options) };
+        string[] stringArray = { "appId", "wx-中文\"<b>&", null!, "" };
+        yield return new SampleCase { Name = "string[]", Value = stringArray, Direct = options => JsonSerializer.Serialize(stringArray, options) };
+        List<long> longList = new() { 1, 9007199254740993, -5, 0 };
+        yield return new SampleCase { Name = "List<long>", Value = longList, Direct = options => JsonSerializer.Serialize(longList, options) };
+        var element = JsonSerializer.SerializeToElement(new { a = 1, b = "<中文>", c = new[] { 1.5, true, (object?)null }, d = "\\\"\n\t" });
+        yield return new SampleCase { Name = "JsonElement", Value = element, Direct = options => JsonSerializer.Serialize(element, options) };
+        var node = JsonNode.Parse("{\"a\":1,\"b\":\"中文\",\"c\":[1,null,true]}")!;
+        yield return new SampleCase { Name = "JsonNode", Value = node, Direct = options => JsonSerializer.Serialize(node, options) };
         const string text = "中文\"<b>&\\\n";
-        yield return new SampleCase { Name = "string", Value = text, Direct = options => JsonSerializer.Serialize(text, options), };
-        Dictionary<string, object> dictionary = new() { ["k"] = 1, ["nested"] = new Dictionary<string, string> { ["x"] = "y<", }, ["nil"] = null!, ["element"] = element, };
-        yield return new SampleCase { Name = "Dictionary<string, object>", Value = dictionary, Direct = options => JsonSerializer.Serialize(dictionary, options), };
+        yield return new SampleCase { Name = "string", Value = text, Direct = options => JsonSerializer.Serialize(text, options) };
+        Dictionary<string, object> dictionary = new() { ["k"] = 1, ["nested"] = new Dictionary<string, string> { ["x"] = "y<" }, ["nil"] = null!, ["element"] = element };
+        yield return new SampleCase { Name = "Dictionary<string, object>", Value = dictionary, Direct = options => JsonSerializer.Serialize(dictionary, options) };
         const int number = 42;
-        yield return new SampleCase { Name = "int", Value = number, Direct = options => JsonSerializer.Serialize(number, options), };
+        yield return new SampleCase { Name = "int", Value = number, Direct = options => JsonSerializer.Serialize(number, options) };
         const long big = 9007199254740993;
-        yield return new SampleCase { Name = "long", Value = big, Direct = options => JsonSerializer.Serialize(big, options), };
+        yield return new SampleCase { Name = "long", Value = big, Direct = options => JsonSerializer.Serialize(big, options) };
         const decimal money = 12.34m;
-        yield return new SampleCase { Name = "decimal", Value = money, Direct = options => JsonSerializer.Serialize(money, options), };
+        yield return new SampleCase { Name = "decimal", Value = money, Direct = options => JsonSerializer.Serialize(money, options) };
         const double ratio = 0.5;
-        yield return new SampleCase { Name = "double", Value = ratio, Direct = options => JsonSerializer.Serialize(ratio, options), };
+        yield return new SampleCase { Name = "double", Value = ratio, Direct = options => JsonSerializer.Serialize(ratio, options) };
         var utc = new DateTime(2026, 12, 19, 1, 2, 3, DateTimeKind.Utc);
-        yield return new SampleCase { Name = "DateTime", Value = utc, Direct = options => JsonSerializer.Serialize(utc, options), };
+        yield return new SampleCase { Name = "DateTime", Value = utc, Direct = options => JsonSerializer.Serialize(utc, options) };
         var offset = new DateTimeOffset(2026, 12, 19, 1, 2, 3, TimeSpan.FromHours(8));
-        yield return new SampleCase { Name = "DateTimeOffset", Value = offset, Direct = options => JsonSerializer.Serialize(offset, options), };
+        yield return new SampleCase { Name = "DateTimeOffset", Value = offset, Direct = options => JsonSerializer.Serialize(offset, options) };
         var guid = new Guid("00000000-0000-4000-8000-000000000001");
-        yield return new SampleCase { Name = "Guid", Value = guid, Direct = options => JsonSerializer.Serialize(guid, options), };
+        yield return new SampleCase { Name = "Guid", Value = guid, Direct = options => JsonSerializer.Serialize(guid, options) };
         const DayOfWeek day = DayOfWeek.Monday;
-        yield return new SampleCase { Name = "枚举", Value = day, Direct = options => JsonSerializer.Serialize(day, options), };
+        yield return new SampleCase { Name = "枚举", Value = day, Direct = options => JsonSerializer.Serialize(day, options) };
         int? nullable = 7;
-        yield return new SampleCase { Name = "Nullable<int> 有值", Value = nullable, Direct = options => JsonSerializer.Serialize(nullable, options), };
-        var sample = new Sample { Id = 7, Name = "样本", Ids = new List<long> { 1, 9007199254740993 }, Day = DayOfWeek.Friday, At = new DateTime(2026, 12, 19, 1, 2, 3, DateTimeKind.Utc), Inner = new Nested { Note = "备注", Amount = 12.34m, }, };
-        yield return new SampleCase { Name = "密封类 Sample", Value = sample, Direct = options => JsonSerializer.Serialize(sample, options), };
-        var wire = new WireShape { Code = 200, Message = "消息<&\"", Granted = (bool?)null, CommittedAt = 1700000000, };
-        yield return new SampleCase { Name = "线缆样例 WireShape", Value = wire, Direct = options => JsonSerializer.Serialize(wire, options), };
-        byte[] bytes = { 1, 2, 3, 255, };
-        yield return new SampleCase { Name = "byte[]", Value = bytes, Direct = options => JsonSerializer.Serialize(bytes, options), };
+        yield return new SampleCase { Name = "Nullable<int> 有值", Value = nullable, Direct = options => JsonSerializer.Serialize(nullable, options) };
+        var sample = new Sample { Id = 7, Name = "样本", Ids = new List<long> { 1, 9007199254740993 }, Day = DayOfWeek.Friday, At = new DateTime(2026, 12, 19, 1, 2, 3, DateTimeKind.Utc), Inner = new Nested { Note = "备注", Amount = 12.34m } };
+        yield return new SampleCase { Name = "密封类 Sample", Value = sample, Direct = options => JsonSerializer.Serialize(sample, options) };
+        var wire = new WireShape { Code = 200, Message = "消息<&\"", Granted = (bool?)null, CommittedAt = 1700000000 };
+        yield return new SampleCase { Name = "线缆样例 WireShape", Value = wire, Direct = options => JsonSerializer.Serialize(wire, options) };
+        byte[] bytes = { 1, 2, 3, 255 };
+        yield return new SampleCase { Name = "byte[]", Value = bytes, Direct = options => JsonSerializer.Serialize(bytes, options) };
         var empty = new { };
-        yield return new SampleCase { Name = "空匿名对象", Value = empty, Direct = options => JsonSerializer.Serialize(empty, options), };
+        yield return new SampleCase { Name = "空匿名对象", Value = empty, Direct = options => JsonSerializer.Serialize(empty, options) };
         const double notANumber = double.NaN;
-        yield return new SampleCase { Name = "double.NaN", Value = notANumber, Direct = options => JsonSerializer.Serialize(notANumber, options), };
+        yield return new SampleCase { Name = "double.NaN", Value = notANumber, Direct = options => JsonSerializer.Serialize(notANumber, options) };
         const double infinity = double.PositiveInfinity;
-        yield return new SampleCase { Name = "double.PositiveInfinity", Value = infinity, Direct = options => JsonSerializer.Serialize(infinity, options), };
+        yield return new SampleCase { Name = "double.PositiveInfinity", Value = infinity, Direct = options => JsonSerializer.Serialize(infinity, options) };
         const float singleNotANumber = float.NaN;
-        yield return new SampleCase { Name = "float.NaN", Value = singleNotANumber, Direct = options => JsonSerializer.Serialize(singleNotANumber, options), };
+        yield return new SampleCase { Name = "float.NaN", Value = singleNotANumber, Direct = options => JsonSerializer.Serialize(singleNotANumber, options) };
     }
 
     private static string Outcome(Func<string> action)

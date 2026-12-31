@@ -32,7 +32,7 @@ public sealed class ApplicationTestSession : IDisposable
 {
     private readonly ApplicationTestHttpContextAccessor _httpContextAccessor = new()
     {
-        HttpContext = new DefaultHttpContext(),
+        HttpContext = new DefaultHttpContext()
     };
 
     internal ApplicationTestSession(DbConnectionConfig config)
@@ -63,8 +63,8 @@ public sealed class ApplicationTestSession : IDisposable
             User = new ClaimsPrincipal(new ClaimsIdentity(new[]
             {
                 new Claim(ClaimConst.UserId, userId.ToString()),
-                new Claim(ClaimConst.AccountType, ((int)accountType).ToString()),
-            }, "test")),
+                new Claim(ClaimConst.AccountType, ((int)accountType).ToString())
+            }, "test"))
         };
     }
 

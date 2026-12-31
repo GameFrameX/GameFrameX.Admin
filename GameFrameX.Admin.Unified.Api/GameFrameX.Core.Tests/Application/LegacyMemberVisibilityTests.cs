@@ -59,7 +59,7 @@ public sealed class LegacyMemberVisibilityTests
             Assert.True(await IsEnabledColumnSqlNullAsync<SystemUserEntity>(host.Db, LegacySuperAdministratorId));
 
             host.SignIn(ActiveBusinessAdministratorId);
-            var application = await host.Applications.AddAsync(new AddApplicationRequest { Name = "遗留账号兼容应用", Code = "LEGACY_NULL_ACCOUNT", });
+            var application = await host.Applications.AddAsync(new AddApplicationRequest { Name = "遗留账号兼容应用", Code = "LEGACY_NULL_ACCOUNT" });
             var administratorTemplateId = await host.AdministratorTemplateIdAsync();
             var readerTemplateId = await host.SeedTemplateRoleAsync("LEGACY_READER");
 
@@ -68,20 +68,20 @@ public sealed class LegacyMemberVisibilityTests
             {
                 ApplicationId = application.Id,
                 UserId = LegacyBusinessUserId,
-                RoleIds = new List<long> { administratorTemplateId, readerTemplateId, },
+                RoleIds = new List<long> { administratorTemplateId, readerTemplateId }
             });
             await host.Members.GrantAsync(new ApplicationMemberChangeRequest
             {
                 ApplicationId = application.Id,
                 UserId = LegacySuperAdministratorId,
-                RoleIds = new List<long> { readerTemplateId, },
+                RoleIds = new List<long> { readerTemplateId }
             });
 
             // 成员列表（无过滤器与挂载生产非超管过滤器两种上下文）均应包含 SQL NULL 启用账号。
-            var superView = await host.Members.PageAsync(new PageApplicationMemberRequest { ApplicationId = application.Id, Page = 1, PageSize = 10, });
+            var superView = await host.Members.PageAsync(new PageApplicationMemberRequest { ApplicationId = application.Id, Page = 1, PageSize = 10 });
             Assert.Equal(3, superView.Total);
             Assert.Equal(
-                new[] { "active-admin", "legacy-null-super", "legacy-null-user", },
+                new[] { "active-admin", "legacy-null-super", "legacy-null-user" },
                 superView.Items.Select(item => item.Account).OrderBy(account => account).ToArray());
 
             using (var filteredSession = host.CreateSession())
@@ -91,23 +91,23 @@ public sealed class LegacyMemberVisibilityTests
                 SqlSugarUnifiedConfig.ConfigureClientFilters(filteredScope);
                 filteredSession.SignIn(ActiveBusinessAdministratorId);
 
-                var filteredPage = await filteredSession.Members.PageAsync(new PageApplicationMemberRequest { ApplicationId = application.Id, Page = 1, PageSize = 10, });
+                var filteredPage = await filteredSession.Members.PageAsync(new PageApplicationMemberRequest { ApplicationId = application.Id, Page = 1, PageSize = 10 });
                 Assert.Equal(3, filteredPage.Total);
                 Assert.Equal(
-                    new[] { "active-admin", "legacy-null-super", "legacy-null-user", },
+                    new[] { "active-admin", "legacy-null-super", "legacy-null-user" },
                     filteredPage.Items.Select(item => item.Account).OrderBy(account => account).ToArray());
 
-                var keywordPage = await filteredSession.Members.PageAsync(new PageApplicationMemberRequest { ApplicationId = application.Id, Account = "legacy-null", Page = 1, PageSize = 10, });
+                var keywordPage = await filteredSession.Members.PageAsync(new PageApplicationMemberRequest { ApplicationId = application.Id, Account = "legacy-null", Page = 1, PageSize = 10 });
                 Assert.Equal(2, keywordPage.Total);
                 Assert.Equal(
-                    new[] { "legacy-null-super", "legacy-null-user", },
+                    new[] { "legacy-null-super", "legacy-null-user" },
                     keywordPage.Items.Select(item => item.Account).OrderBy(account => account).ToArray());
 
                 // 管理员计数：启用列为 SQL NULL 的业务管理员算作有效管理员，因此可以撤销另一名显式 true 管理员；但不可把最后一名也撤销。
                 await filteredSession.Members.RevokeAsync(new ApplicationMemberChangeRequest
                 {
                     ApplicationId = application.Id,
-                    UserId = ActiveBusinessAdministratorId, RoleIds = new(),
+                    UserId = ActiveBusinessAdministratorId, RoleIds = new List<long>()
                 });
                 Assert.Empty(await host.MemberRoleIdsAsync(application.Id, ActiveBusinessAdministratorId));
 
@@ -116,7 +116,7 @@ public sealed class LegacyMemberVisibilityTests
                 {
                     ApplicationId = application.Id,
                     UserId = LegacyBusinessUserId,
-                    RoleIds = new List<long> { administratorTemplateId, },
+                    RoleIds = new List<long> { administratorTemplateId }
                 }));
                 Assert.Equal(AuthErrorCode.Unauthorized, lastAdministratorRejected.ErrorCode);
                 Assert.Contains(administratorTemplateId, await host.MemberRoleIdsAsync(application.Id, LegacyBusinessUserId));
@@ -142,7 +142,7 @@ public sealed class LegacyMemberVisibilityTests
             await host.SeedSuperAdministratorAsync(DeletedNullEnabledSuperAdministratorId, "deleted-null-super");
 
             host.SignIn(ActiveBusinessAdministratorId);
-            var application = await host.Applications.AddAsync(new AddApplicationRequest { Name = "停用删除排除应用", Code = "EXCLUDED_ACCOUNTS", });
+            var application = await host.Applications.AddAsync(new AddApplicationRequest { Name = "停用删除排除应用", Code = "EXCLUDED_ACCOUNTS" });
             var administratorTemplateId = await host.AdministratorTemplateIdAsync();
             var readerTemplateId = await host.SeedTemplateRoleAsync("EXCLUSION_READER");
 
@@ -154,17 +154,15 @@ public sealed class LegacyMemberVisibilityTests
                 DeletedNullEnabledBusinessUserId,
                 DisabledSuperAdministratorId,
                 DeletedSuperAdministratorId,
-                DeletedNullEnabledSuperAdministratorId,
+                DeletedNullEnabledSuperAdministratorId
             };
             foreach (var accountId in invalidatedAccountIds)
-            {
                 await host.Members.GrantAsync(new ApplicationMemberChangeRequest
                 {
                     ApplicationId = application.Id,
                     UserId = accountId,
-                    RoleIds = new List<long> { administratorTemplateId, },
+                    RoleIds = new List<long> { administratorTemplateId }
                 });
-            }
 
             await host.Db.Updateable<UserEntity>().SetColumns(user => user.IsEnabled == false).Where(user => user.Id == DisabledBusinessUserId).ExecuteCommandAsync();
             await host.Db.Updateable<UserEntity>().SetColumns(user => user.IsDeleted == true).Where(user => user.Id == DeletedBusinessUserId).ExecuteCommandAsync();
@@ -177,7 +175,7 @@ public sealed class LegacyMemberVisibilityTests
             await host.Db.Updateable<SystemUserEntity>().SetColumns(user => user.IsDeleted == true).Where(user => user.Id == DeletedNullEnabledSuperAdministratorId).ExecuteCommandAsync();
 
             // 成员列表只剩唯一有效账号，失效账号既不进入 Items 也不计入 Total。
-            var page = await host.Members.PageAsync(new PageApplicationMemberRequest { ApplicationId = application.Id, Page = 1, PageSize = 20, });
+            var page = await host.Members.PageAsync(new PageApplicationMemberRequest { ApplicationId = application.Id, Page = 1, PageSize = 20 });
             Assert.Equal(1, page.Total);
             Assert.Equal(ActiveBusinessAdministratorId, Assert.Single(page.Items).UserId);
 
@@ -188,7 +186,7 @@ public sealed class LegacyMemberVisibilityTests
                 {
                     ApplicationId = application.Id,
                     UserId = accountId,
-                    RoleIds = new List<long> { readerTemplateId, },
+                    RoleIds = new List<long> { readerTemplateId }
                 }));
                 Assert.Equal(CommonErrorCode.NotFound, rejected.ErrorCode);
                 Assert.DoesNotContain(readerTemplateId, await host.MemberRoleIdsAsync(application.Id, accountId));
@@ -198,7 +196,7 @@ public sealed class LegacyMemberVisibilityTests
             var lastActiveRejected = await Assert.ThrowsAsync<BusinessException>(() => host.Members.RevokeAsync(new ApplicationMemberChangeRequest
             {
                 ApplicationId = application.Id,
-                UserId = ActiveBusinessAdministratorId, RoleIds = new(),
+                UserId = ActiveBusinessAdministratorId, RoleIds = new List<long>()
             }));
             Assert.Equal(AuthErrorCode.Unauthorized, lastActiveRejected.ErrorCode);
         }
@@ -216,7 +214,7 @@ public sealed class LegacyMemberVisibilityTests
             await host.SeedBusinessUserAsync(LegacyBusinessUserId, "member-target");
 
             host.SignIn(ActiveBusinessAdministratorId);
-            var application = await host.Applications.AddAsync(new AddApplicationRequest { Name = "严格语义应用", Code = "STRICT_TEMPLATE_APP", });
+            var application = await host.Applications.AddAsync(new AddApplicationRequest { Name = "严格语义应用", Code = "STRICT_TEMPLATE_APP" });
             var nullEnabledTemplateId = await host.SeedTemplateRoleAsync("NULL_TEMPLATE");
             var activeTemplateId = await host.SeedTemplateRoleAsync("ACTIVE_TEMPLATE");
 
@@ -224,7 +222,7 @@ public sealed class LegacyMemberVisibilityTests
             {
                 ApplicationId = application.Id,
                 UserId = LegacyBusinessUserId,
-                RoleIds = new List<long> { nullEnabledTemplateId, },
+                RoleIds = new List<long> { nullEnabledTemplateId }
             });
             await ClearEnabledColumnToSqlNullAsync<RoleEntity>(host.Db, nullEnabledTemplateId);
             Assert.True(await IsEnabledColumnSqlNullAsync<RoleEntity>(host.Db, nullEnabledTemplateId));
@@ -234,11 +232,11 @@ public sealed class LegacyMemberVisibilityTests
             {
                 ApplicationId = application.Id,
                 UserId = ActiveBusinessAdministratorId,
-                RoleIds = new List<long> { nullEnabledTemplateId, },
+                RoleIds = new List<long> { nullEnabledTemplateId }
             }));
             Assert.Equal(AuthErrorCode.Unauthorized, grantNullTemplate.ErrorCode);
 
-            var pageAfterTemplateNull = await host.Members.PageAsync(new PageApplicationMemberRequest { ApplicationId = application.Id, Page = 1, PageSize = 10, });
+            var pageAfterTemplateNull = await host.Members.PageAsync(new PageApplicationMemberRequest { ApplicationId = application.Id, Page = 1, PageSize = 10 });
             Assert.Equal(1, pageAfterTemplateNull.Total);
             Assert.Equal(ActiveBusinessAdministratorId, Assert.Single(pageAfterTemplateNull.Items).UserId);
 
@@ -250,18 +248,18 @@ public sealed class LegacyMemberVisibilityTests
             {
                 ApplicationId = application.Id,
                 Page = 1,
-                PageSize = 10,
+                PageSize = 10
             }));
             var grantNullApplication = await Assert.ThrowsAsync<BusinessException>(() => host.Members.GrantAsync(new ApplicationMemberChangeRequest
             {
                 ApplicationId = application.Id,
                 UserId = LegacyBusinessUserId,
-                RoleIds = new List<long> { activeTemplateId, },
+                RoleIds = new List<long> { activeTemplateId }
             }));
             var revokeNullApplication = await Assert.ThrowsAsync<BusinessException>(() => host.Members.RevokeAsync(new ApplicationMemberChangeRequest
             {
                 ApplicationId = application.Id,
-                UserId = ActiveBusinessAdministratorId, RoleIds = new(),
+                UserId = ActiveBusinessAdministratorId, RoleIds = new List<long>()
             }));
             Assert.Equal(CommonErrorCode.NotFound, pageNullApplication.ErrorCode);
             Assert.Equal(CommonErrorCode.NotFound, grantNullApplication.ErrorCode);
@@ -286,10 +284,10 @@ public sealed class LegacyMemberVisibilityTests
                 DbType = DbType.PostgreSQL,
                 ConnectionString = database!.ConnectionString,
                 IsAutoCloseConnection = true,
-                DbSettings = new DbSettings { EnableInitDb = false, EnableDiffLog = false, },
-                TableSettings = new TableSettings { EnableInitTable = true, EnableIncreTable = false, },
-                SeedSettings = new SeedSettings { EnableInitSeed = true, EnableIncreSeed = false, },
-                AopEvents = new AopEvents { DataExecuting = SqlSugarAopHelper.HandleBaseAudit, },
+                DbSettings = new DbSettings { EnableInitDb = false, EnableDiffLog = false },
+                TableSettings = new TableSettings { EnableInitTable = true, EnableIncreTable = false },
+                SeedSettings = new SeedSettings { EnableInitSeed = true, EnableIncreSeed = false },
+                AopEvents = new AopEvents { DataExecuting = SqlSugarAopHelper.HandleBaseAudit }
             };
             using (var host = new ApplicationTestHost(config))
             {
@@ -303,7 +301,7 @@ public sealed class LegacyMemberVisibilityTests
     /// </summary>
     private static async Task VerifySeededSuperAdministratorWorkflowAsync(ApplicationTestHost host)
     {
-        var seededSuperAdministrator = SystemUserSeedData.BuildData(string.Empty, passwordConfigured: true).Single();
+        var seededSuperAdministrator = SystemUserSeedData.BuildData(string.Empty, true).Single();
         await host.Db.Insertable(seededSuperAdministrator).ExecuteCommandAsync();
         await host.SeedBusinessUserAsync(ActiveBusinessAdministratorId, "second-admin");
 
@@ -311,23 +309,23 @@ public sealed class LegacyMemberVisibilityTests
         Assert.True(await IsEnabledColumnSqlNullAsync<SystemUserEntity>(host.Db, seededSuperAdministrator.Id));
 
         // 1. 首装超管创建应用后，成员页立即可见创建者。
-        host.SignIn(seededSuperAdministrator.Id, superAdministrator: true);
-        var application = await host.Applications.AddAsync(new AddApplicationRequest { Name = "首装超管应用", Code = "SEEDED_ROOT_APP", });
+        host.SignIn(seededSuperAdministrator.Id, true);
+        var application = await host.Applications.AddAsync(new AddApplicationRequest { Name = "首装超管应用", Code = "SEEDED_ROOT_APP" });
         var administratorTemplateId = await host.AdministratorTemplateIdAsync();
         var readerTemplateId = await host.SeedTemplateRoleAsync("SEEDED_READER");
 
-        var initialPage = await host.Members.PageAsync(new PageApplicationMemberRequest { ApplicationId = application.Id, Page = 1, PageSize = 10, });
+        var initialPage = await host.Members.PageAsync(new PageApplicationMemberRequest { ApplicationId = application.Id, Page = 1, PageSize = 10 });
         Assert.Equal(1, initialPage.Total);
         var creator = Assert.Single(initialPage.Items);
         Assert.Equal(seededSuperAdministrator.Id, creator.UserId);
         Assert.Equal("superadmin", creator.Account);
-        Assert.Equal(new[] { administratorTemplateId, }, creator.Roles.Select(role => role.Id).ToArray());
+        Assert.Equal(new[] { administratorTemplateId }, creator.Roles.Select(role => role.Id).ToArray());
 
         // 2. 唯一管理员为 SQL NULL 超管时，不能撤销自己。
         var soleRevokeRejected = await Assert.ThrowsAsync<BusinessException>(() => host.Members.RevokeAsync(new ApplicationMemberChangeRequest
         {
             ApplicationId = application.Id,
-            UserId = seededSuperAdministrator.Id, RoleIds = new(),
+            UserId = seededSuperAdministrator.Id, RoleIds = new List<long>()
         }));
         Assert.Equal(AuthErrorCode.Unauthorized, soleRevokeRejected.ErrorCode);
 
@@ -336,12 +334,12 @@ public sealed class LegacyMemberVisibilityTests
         {
             ApplicationId = application.Id,
             UserId = ActiveBusinessAdministratorId,
-            RoleIds = new List<long> { administratorTemplateId, },
+            RoleIds = new List<long> { administratorTemplateId }
         });
         await host.Members.RevokeAsync(new ApplicationMemberChangeRequest
         {
             ApplicationId = application.Id,
-            UserId = ActiveBusinessAdministratorId, RoleIds = new(),
+            UserId = ActiveBusinessAdministratorId, RoleIds = new List<long>()
         });
         Assert.Empty(await host.MemberRoleIdsAsync(application.Id, ActiveBusinessAdministratorId));
 
@@ -350,17 +348,17 @@ public sealed class LegacyMemberVisibilityTests
         {
             ApplicationId = application.Id,
             UserId = ActiveBusinessAdministratorId,
-            RoleIds = new List<long> { administratorTemplateId, },
+            RoleIds = new List<long> { administratorTemplateId }
         });
         host.SignIn(ActiveBusinessAdministratorId);
         await host.Members.GrantAsync(new ApplicationMemberChangeRequest
         {
             ApplicationId = application.Id,
             UserId = seededSuperAdministrator.Id,
-            RoleIds = new List<long> { readerTemplateId, },
+            RoleIds = new List<long> { readerTemplateId }
         });
         Assert.Equal(
-            new[] { administratorTemplateId, readerTemplateId, }.OrderBy(id => id).ToArray(),
+            new[] { administratorTemplateId, readerTemplateId }.OrderBy(id => id).ToArray(),
             (await host.MemberRoleIdsAsync(application.Id, seededSuperAdministrator.Id)).OrderBy(id => id).ToArray());
     }
 
@@ -369,7 +367,7 @@ public sealed class LegacyMemberVisibilityTests
         var tableName = database.EntityMaintenance.GetTableName<TEntity>();
         var idColumn = database.EntityMaintenance.GetDbColumnName<TEntity>("Id");
         var enabledColumn = database.EntityMaintenance.GetDbColumnName<TEntity>("IsEnabled");
-        await database.Ado.ExecuteCommandAsync($"UPDATE {tableName} SET {enabledColumn} = NULL WHERE {idColumn} = @id", new { id, });
+        await database.Ado.ExecuteCommandAsync($"UPDATE {tableName} SET {enabledColumn} = NULL WHERE {idColumn} = @id", new { id });
     }
 
     private static async Task<bool> IsEnabledColumnSqlNullAsync<TEntity>(ISqlSugarClient database, long id) where TEntity : class, new()
@@ -377,7 +375,7 @@ public sealed class LegacyMemberVisibilityTests
         var tableName = database.EntityMaintenance.GetTableName<TEntity>();
         var idColumn = database.EntityMaintenance.GetDbColumnName<TEntity>("Id");
         var enabledColumn = database.EntityMaintenance.GetDbColumnName<TEntity>("IsEnabled");
-        var value = await database.Ado.GetScalarAsync($"SELECT {enabledColumn} FROM {tableName} WHERE {idColumn} = @id", new { id, });
+        var value = await database.Ado.GetScalarAsync($"SELECT {enabledColumn} FROM {tableName} WHERE {idColumn} = @id", new { id });
         return value == null || value == DBNull.Value;
     }
 }

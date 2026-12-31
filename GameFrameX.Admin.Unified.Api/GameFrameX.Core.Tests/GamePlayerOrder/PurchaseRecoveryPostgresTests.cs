@@ -14,7 +14,10 @@ public sealed class PurchaseRecoveryPostgresTests
 {
     private readonly Xunit.Abstractions.ITestOutputHelper _output;
 
-    public PurchaseRecoveryPostgresTests(Xunit.Abstractions.ITestOutputHelper output) => _output = output;
+    public PurchaseRecoveryPostgresTests(Xunit.Abstractions.ITestOutputHelper output)
+    {
+        _output = output;
+    }
 
     [SkippableTheory]
     [InlineData("success")]
@@ -31,7 +34,7 @@ public sealed class PurchaseRecoveryPostgresTests
             var config = database.BuildDbConfig("main", false);
             GameFrameX.Core.SqlSugar.SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
             // 账本行主键依赖审计 AOP 分配雪花 Id，缺少时所有账本行主键同为 0 而互相冲突。
-            config.AopEvents = new global::SqlSugar.AopEvents { DataExecuting = GameFrameX.Core.SqlSugar.SqlSugarAopHelper.HandleBaseAudit };
+            config.AopEvents = new AopEvents { DataExecuting = GameFrameX.Core.SqlSugar.SqlSugarAopHelper.HandleBaseAudit };
             using (var db = new SqlSugarScope(config))
             {
                 db.CodeFirst.InitTables<GameAreaEntity, GamePlayerEntity, GamePlayerOrderEntity, GamePlayerOrderFulfillmentEntity, GamePlayerOrderChannelTransactionEntity>();
@@ -49,7 +52,7 @@ public sealed class PurchaseRecoveryPostgresTests
                     "before-order" => "game_player_order_entity",
                     "before-recharge" => "game_player_entity",
                     "before-ledger-success" => "game_player_order_fulfillment_entity",
-                    _ => null,
+                    _ => null
                 };
                 if (table != null)
                 {
@@ -121,6 +124,7 @@ public sealed class PurchaseRecoveryPostgresTests
                     // 无故障：待投递意图由后台循环一次投递并结算。
                     await intents.EnsurePurchaseIntentAsync(await db.Queryable<GamePlayerOrderEntity>().SingleAsync());
                 }
+
                 Assert.Equal(1, await dispatcher.DispatchDueAsync("recovery"));
                 await Facts(GamePlayerOrderFulfillmentStatusEnum.Success, true, expectedGrants, expectedQueries);
                 Assert.Equal(0, await dispatcher.DispatchDueAsync("recovery"));

@@ -62,39 +62,39 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
         var ownSent = await InsertAsync(new GameMailEntity
         {
             ApplicationId = a, AreaId = areaA.Id, Title = $"hist-mail-a-{marker}", SubTitle = "sub-a",
-            Body = "secret-body-a", Status = GameMailStatus.Sent, IsAllPost = true, PlayerIdListJson = "[]", AttachmentsJson = "[]",
+            Body = "secret-body-a", Status = GameMailStatus.Sent, IsAllPost = true, PlayerIdListJson = "[]", AttachmentsJson = "[]"
         });
         var foreignSent = await InsertAsync(new GameMailEntity
         {
             ApplicationId = b, AreaId = areaB.Id, Title = $"hist-mail-b-{marker}", SubTitle = "sub-b",
-            Body = "secret-body-b", Status = GameMailStatus.Sent, IsAllPost = true, PlayerIdListJson = "[]", AttachmentsJson = "[]",
+            Body = "secret-body-b", Status = GameMailStatus.Sent, IsAllPost = true, PlayerIdListJson = "[]", AttachmentsJson = "[]"
         });
         var brokenAreaMail = await InsertAsync(new GameMailEntity
         {
             ApplicationId = a, AreaId = areaB.Id, Title = $"hist-mail-broken-{marker}", SubTitle = "sub-broken",
-            Body = "secret-body-broken", Status = GameMailStatus.Sent, IsAllPost = true, PlayerIdListJson = "[]", AttachmentsJson = "[]",
+            Body = "secret-body-broken", Status = GameMailStatus.Sent, IsAllPost = true, PlayerIdListJson = "[]", AttachmentsJson = "[]"
         });
         // 数据库层检查约束同时阻断无归属（ApplicationId=0）脏行写入，防止绕过应用归属。
         await Assert.ThrowsAsync<Npgsql.PostgresException>(() => InsertAsync(new GameMailEntity
         {
             ApplicationId = 0, AreaId = areaA.Id, Title = $"hist-mail-legacy-{marker}", SubTitle = "sub-legacy",
-            Body = "secret-body-legacy", Status = GameMailStatus.Sent, IsAllPost = true, PlayerIdListJson = "[]", AttachmentsJson = "[]",
+            Body = "secret-body-legacy", Status = GameMailStatus.Sent, IsAllPost = true, PlayerIdListJson = "[]", AttachmentsJson = "[]"
         }));
 
         var ownCampaign = await InsertAsync(new GameMailCampaignEntity
         {
             ApplicationId = a, AreaId = areaA.Id, Name = $"camp-a-{marker}", TitlesJson = "[]", ContentsJson = "[]",
-            SenderNamesJson = "[]", AttachmentsJson = "[]", ServerIdsJson = "[]", ChannelIdsJson = "[]",
+            SenderNamesJson = "[]", AttachmentsJson = "[]", ServerIdsJson = "[]", ChannelIdsJson = "[]"
         });
         var foreignCampaign = await InsertAsync(new GameMailCampaignEntity
         {
             ApplicationId = b, AreaId = areaB.Id, Name = $"camp-b-{marker}", TitlesJson = "[]", ContentsJson = "[]",
-            SenderNamesJson = "[]", AttachmentsJson = "[]", ServerIdsJson = "[]", ChannelIdsJson = "[]",
+            SenderNamesJson = "[]", AttachmentsJson = "[]", ServerIdsJson = "[]", ChannelIdsJson = "[]"
         });
         var brokenCampaign = await InsertAsync(new GameMailCampaignEntity
         {
             ApplicationId = a, AreaId = areaB.Id, Name = $"camp-broken-{marker}", TitlesJson = "[]", ContentsJson = "[]",
-            SenderNamesJson = "[]", AttachmentsJson = "[]", ServerIdsJson = "[]", ChannelIdsJson = "[]",
+            SenderNamesJson = "[]", AttachmentsJson = "[]", ServerIdsJson = "[]", ChannelIdsJson = "[]"
         });
 
         var readerRole = await _fixture.Database.SeedRoleAsync($"mail-detail-reader-{marker}", RoleUsageEnum.ApplicationTemplate, false);
@@ -114,7 +114,6 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
 
         using (var client = _fixture.CreateClient())
         {
-
             // 1) 正例：本应用历史已发送邮件详情与列表一致，响应不泄露应用归属字段。
             using (var ownDetail = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameMail/detail?id={ownSent.Id}", readerUser, applicationId: a))
             {
@@ -135,7 +134,6 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                     Assert.Equal(HttpStatusCode.NotFound, absentDetail.StatusCode);
                     var absentJson = await absentDetail.Content.ReadFromJsonAsync<JsonElement>();
                     foreach (var targetId in new[] { foreignSent.Id, brokenAreaMail.Id })
-                    {
                         using (var hidden = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameMail/detail?id={targetId}", readerUser, applicationId: a))
                         {
                             Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
@@ -147,18 +145,16 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                             Assert.Equal(absentJson.GetProperty("code").GetRawText(), json.GetProperty("code").GetRawText());
                             Assert.Equal(absentJson.GetProperty("message").GetString(), json.GetProperty("message").GetString());
                         }
-                    }
+
                     // 3) 运营邮件活动详情同样保持列表与详情一致。
                     using (var ownCampResp = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameMailCampaign/detail?id={ownCampaign.Id}", readerUser, applicationId: a))
                     {
                         Assert.Equal(HttpStatusCode.OK, ownCampResp.StatusCode);
                         foreach (var targetId in new[] { foreignCampaign.Id, brokenCampaign.Id })
-                        {
                             using (var hidden = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameMailCampaign/detail?id={targetId}", readerUser, applicationId: a))
                             {
                                 Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
                             }
-                        }
 
                         // 4) 明确区分缺动作权限（403）与无应用授权（404）。
                         using (var noAction = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameMail/detail?id={ownSent.Id}", pageOnlyUser, applicationId: a))
@@ -200,32 +196,32 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
         var areaB = await InsertAsync(new GameAreaEntity { ApplicationId = b, Name = $"ord-area-b-{marker}", IsEnabled = true });
         var orderA = await InsertAsync(new GamePlayerOrderEntity
         {
-            ApplicationId = a, AreaId = areaA.Id, OrderId = $"ORD-A-{marker}", Amount = 111, Status = GamePlayerOrderStatusEnum.NotShipped, PlayerId = "101", AccountId = "101",
+            ApplicationId = a, AreaId = areaA.Id, OrderId = $"ORD-A-{marker}", Amount = 111, Status = GamePlayerOrderStatusEnum.NotShipped, PlayerId = "101", AccountId = "101"
         });
         var orderB = await InsertAsync(new GamePlayerOrderEntity
         {
-            ApplicationId = b, AreaId = areaB.Id, OrderId = $"ORD-B-{marker}", Amount = 222, Status = GamePlayerOrderStatusEnum.NotShipped, PlayerId = "102", AccountId = "102",
+            ApplicationId = b, AreaId = areaB.Id, OrderId = $"ORD-B-{marker}", Amount = 222, Status = GamePlayerOrderStatusEnum.NotShipped, PlayerId = "102", AccountId = "102"
         });
         var brokenOrder = await InsertAsync(new GamePlayerOrderEntity
         {
-            ApplicationId = b, AreaId = areaA.Id, OrderId = $"ORD-BROKEN-{marker}", Amount = 444, Status = GamePlayerOrderStatusEnum.NotShipped, PlayerId = "102", AccountId = "102",
+            ApplicationId = b, AreaId = areaA.Id, OrderId = $"ORD-BROKEN-{marker}", Amount = 444, Status = GamePlayerOrderStatusEnum.NotShipped, PlayerId = "102", AccountId = "102"
         });
         // 数据库层检查约束同时阻断无归属（ApplicationId=0）订单脏行写入。
         await Assert.ThrowsAsync<Npgsql.PostgresException>(() => InsertAsync(new GamePlayerOrderEntity
         {
-            ApplicationId = 0, AreaId = areaB.Id, OrderId = $"ORD-LEGACY-{marker}", Amount = 333, Status = GamePlayerOrderStatusEnum.NotShipped, PlayerId = "102", AccountId = "102",
+            ApplicationId = 0, AreaId = areaB.Id, OrderId = $"ORD-LEGACY-{marker}", Amount = 333, Status = GamePlayerOrderStatusEnum.NotShipped, PlayerId = "102", AccountId = "102"
         }));
         var ledgerA = await InsertAsync(new GamePlayerOrderFulfillmentEntity
         {
-            ApplicationId = a, OrderId = orderA.Id, AreaId = areaA.Id, IdempotencyKey = $"ful-a-{marker}",
+            ApplicationId = a, OrderId = orderA.Id, AreaId = areaA.Id, IdempotencyKey = $"ful-a-{marker}"
         });
         var ledgerB = await InsertAsync(new GamePlayerOrderFulfillmentEntity
         {
-            ApplicationId = b, OrderId = orderB.Id, AreaId = areaB.Id, IdempotencyKey = $"ful-b-{marker}",
+            ApplicationId = b, OrderId = orderB.Id, AreaId = areaB.Id, IdempotencyKey = $"ful-b-{marker}"
         });
         var brokenLedgerB = await InsertAsync(new GamePlayerOrderFulfillmentEntity
         {
-            ApplicationId = b, OrderId = orderB.Id, AreaId = areaA.Id, IdempotencyKey = $"ful-broken-{marker}",
+            ApplicationId = b, OrderId = orderB.Id, AreaId = areaA.Id, IdempotencyKey = $"ful-broken-{marker}"
         });
 
         var orderReaderRole = await _fixture.Database.SeedRoleAsync($"order-readonly-{marker}", RoleUsageEnum.ApplicationTemplate, false);
@@ -245,7 +241,6 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
 
         using (var client = _fixture.CreateClient())
         {
-
             // 1) B 订单只读角色可见 B 订单详情，跨应用/无归属/损坏父链均与不存在一致。
             using (var ownDetail = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gamePlayerOrder/detail?id={orderB.Id}", orderReader, applicationId: b))
             {
@@ -257,7 +252,6 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                     Assert.Equal(HttpStatusCode.NotFound, absentDetail.StatusCode);
                     var absentJson = await absentDetail.Content.ReadFromJsonAsync<JsonElement>();
                     foreach (var hiddenId in new[] { orderA.Id, brokenOrder.Id })
-                    {
                         using (var hidden = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gamePlayerOrder/detail?id={hiddenId}", orderReader, applicationId: b))
                         {
                             Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
@@ -268,18 +262,16 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                             Assert.Equal(absentJson.GetProperty("code").GetRawText(), json.GetProperty("code").GetRawText());
                             Assert.Equal(absentJson.GetProperty("message").GetString(), json.GetProperty("message").GetString());
                         }
-                    }
+
                     // 2) 发货账本详情同样校验应用归属与有效区服。
                     using (var ownLedger = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gamePlayerOrderFulfillment/detail?id={ledgerB.Id}", orderReader, applicationId: b))
                     {
                         Assert.Equal(HttpStatusCode.OK, ownLedger.StatusCode);
                         foreach (var hiddenId in new[] { ledgerA.Id, brokenLedgerB.Id })
-                        {
                             using (var hidden = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gamePlayerOrderFulfillment/detail?id={hiddenId}", orderReader, applicationId: b))
                             {
                                 Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
                             }
-                        }
 
                         // 3) 订单只读角色不能触发发信、导出、手工发货、汇总或越权授权。
                         Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, "api/gameMail/send", orderReader, new { id = 1L }, applicationId: b)).StatusCode);
@@ -332,13 +324,13 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                     await InsertAsync(new GamePlayerOrderEntity
                     {
                         ApplicationId = a, AreaId = areaA.Id, OrderId = $"EXPORT-SECRET-A-{marker}", Amount = 500,
-                        Status = GamePlayerOrderStatusEnum.NotShipped, PlayerId = "9000", AccountId = "9000", Content = snapshot, GrantDigest = snapshotDigest,
+                        Status = GamePlayerOrderStatusEnum.NotShipped, PlayerId = "9000", AccountId = "9000", Content = snapshot, GrantDigest = snapshotDigest
                     });
                     var orderB = await InsertAsync(new GamePlayerOrderEntity
                     {
                         ApplicationId = b, AreaId = areaB.Id, OrderId = $"EXPORT-VISIBLE-B-{marker}", Amount = 600,
                         Status = GamePlayerOrderStatusEnum.NotShipped, PlayerId = playerB.Id.ToString(), AccountId = "9001", IsSandbox = true,
-                        Content = snapshot, GrantDigest = snapshotDigest, ProductId = "941500501",
+                        Content = snapshot, GrantDigest = snapshotDigest, ProductId = "941500501"
                     });
 
                     var operatorRole = await _fixture.Database.SeedRoleAsync($"order-exp-ship-{marker}", RoleUsageEnum.ApplicationTemplate, false);
@@ -354,7 +346,6 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                     {
                         using (var staticClient = new HttpClient { BaseAddress = new Uri(staticApp.Urls.Single()) })
                         {
-
                             // 1) 新格式导出：导出订单成功，返回受控文件标识与受控重取路径（无静态直链），工作簿仅含 B 订单。
                             using (var exportResp = await _fixture.SendAsync(client, "api/gamePlayerOrder/export", operatorUser, ExportPayload(), applicationId: b))
                             {
@@ -386,27 +377,27 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                                 {
                                     ApplicationId = b, FileScope = "Application", SourceModule = "gamePlayerOrder", StorageConfigId = null,
                                     Provider = "local", FilePath = "Upload/LegacyExport", FileName = $"legacy_orders_b_{marker}", Suffix = ".xlsx",
-                                    Url = $"http://legacy-admin.internal:20802/Upload/LegacyExport/legacy_orders_b_{marker}.xlsx",
+                                    Url = $"http://legacy-admin.internal:20802/Upload/LegacyExport/legacy_orders_b_{marker}.xlsx"
                                 });
                                 createdFileIds.Add(legacyMigrated.Id);
-                                await global::System.IO.File.WriteAllTextAsync(Path.Combine(legacyDir, $"{legacyMigrated.Id}.xlsx"), $"LEGACY-MIGRATED-B-{marker}");
-                                await global::System.IO.File.WriteAllTextAsync(Path.Combine(legacyDir, $"legacy_orders_b_{marker}.xlsx"), $"LEGACY-NAMED-B-{marker}");
+                                await File.WriteAllTextAsync(Path.Combine(legacyDir, $"{legacyMigrated.Id}.xlsx"), $"LEGACY-MIGRATED-B-{marker}");
+                                await File.WriteAllTextAsync(Path.Combine(legacyDir, $"legacy_orders_b_{marker}.xlsx"), $"LEGACY-NAMED-B-{marker}");
 
                                 var legacyUnknown = await InsertAsync(new FileEntity
                                 {
                                     ApplicationId = null, FileScope = "Unknown", SourceModule = null, StorageConfigId = null,
                                     Provider = "local", FilePath = "Upload/LegacyExport", FileName = $"legacy_unknown_{marker}", Suffix = ".xlsx",
-                                    Url = $"/Upload/LegacyExport/legacy_unknown_{marker}.xlsx",
+                                    Url = $"/Upload/LegacyExport/legacy_unknown_{marker}.xlsx"
                                 });
                                 createdFileIds.Add(legacyUnknown.Id);
-                                await global::System.IO.File.WriteAllTextAsync(Path.Combine(legacyDir, $"{legacyUnknown.Id}.xlsx"), "LEGACY-UNKNOWN-BYTES");
+                                await File.WriteAllTextAsync(Path.Combine(legacyDir, $"{legacyUnknown.Id}.xlsx"), "LEGACY-UNKNOWN-BYTES");
 
                                 // 数据库层检查约束阻断 FileScope=null 的脏文件记录。
                                 await Assert.ThrowsAsync<Npgsql.PostgresException>(() => InsertAsync(new FileEntity
                                 {
                                     ApplicationId = null, FileScope = null, SourceModule = string.Empty, StorageConfigId = null,
                                     Provider = "local", FilePath = "Upload/LegacyExport", FileName = $"legacy_null_{marker}", Suffix = ".xlsx",
-                                    Url = $"/Upload/LegacyExport/legacy_null_{marker}.xlsx",
+                                    Url = $"/Upload/LegacyExport/legacy_null_{marker}.xlsx"
                                 }));
 
                                 // 数据库层检查约束同时阻断 Application 文件缺少 SourceModule 的记录；非导出源(file)也必须被 exportDownload 拒绝。
@@ -414,19 +405,19 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                                 {
                                     ApplicationId = b, FileScope = "Application", SourceModule = null, StorageConfigId = null,
                                     Provider = "local", FilePath = "Upload/LegacyExport", FileName = $"legacy_nosource_{marker}", Suffix = ".xlsx",
-                                    Url = $"/Upload/LegacyExport/legacy_nosource_{marker}.xlsx",
+                                    Url = $"/Upload/LegacyExport/legacy_nosource_{marker}.xlsx"
                                 }));
 
                                 var legacyRegularFile = await InsertAsync(new FileEntity
                                 {
                                     ApplicationId = b, FileScope = "Application", SourceModule = "file", StorageConfigId = null,
                                     Provider = "local", FilePath = "Upload/LegacyExport", FileName = $"legacy_regular_{marker}", Suffix = ".xlsx",
-                                    Url = $"/Upload/LegacyExport/legacy_regular_{marker}.xlsx",
+                                    Url = $"/Upload/LegacyExport/legacy_regular_{marker}.xlsx"
                                 });
                                 createdFileIds.Add(legacyRegularFile.Id);
-                                await global::System.IO.File.WriteAllTextAsync(Path.Combine(legacyDir, $"{legacyRegularFile.Id}.xlsx"), "LEGACY-REGULAR-BYTES");
+                                await File.WriteAllTextAsync(Path.Combine(legacyDir, $"{legacyRegularFile.Id}.xlsx"), "LEGACY-REGULAR-BYTES");
                                 var orphanUploadPath = Path.Combine(legacyDir, $"20250101_orphan_orders_{marker}.xlsx");
-                                await global::System.IO.File.WriteAllTextAsync(orphanUploadPath, "ORPHAN-LEGACY-BYTES");
+                                await File.WriteAllTextAsync(orphanUploadPath, "ORPHAN-LEGACY-BYTES");
 
                                 // 3) 撤权前：新导出文件与已迁移旧导出文件均可受控重取；缺元数据旧文件拒绝；跨应用与静态直链全拒绝。
                                 using (var reNew = await _fixture.SendAsync(client, HttpMethod.Get, downloadPath.TrimStart('/'), operatorUser, applicationId: b))
@@ -452,16 +443,14 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
 
                                 // 静态直链（新导出文件、旧主机 URL 映射的已迁移旧文件、未知归属旧文件、磁盘孤儿旧导出文件）一律 404。
                                 foreach (var staticUrl in new[]
-                                {
-                                    $"/Export/gamePlayerOrder/{newFileId}.xlsx",
-                                    $"/Upload/LegacyExport/{legacyMigrated.Id}.xlsx",
-                                    $"/Upload/LegacyExport/legacy_orders_b_{marker}.xlsx",
-                                    $"/Upload/LegacyExport/{legacyUnknown.Id}.xlsx",
-                                    $"/Upload/LegacyExport/20250101_orphan_orders_{marker}.xlsx",
-                                })
-                                {
+                                         {
+                                             $"/Export/gamePlayerOrder/{newFileId}.xlsx",
+                                             $"/Upload/LegacyExport/{legacyMigrated.Id}.xlsx",
+                                             $"/Upload/LegacyExport/legacy_orders_b_{marker}.xlsx",
+                                             $"/Upload/LegacyExport/{legacyUnknown.Id}.xlsx",
+                                             $"/Upload/LegacyExport/20250101_orphan_orders_{marker}.xlsx"
+                                         })
                                     Assert.Equal(HttpStatusCode.NotFound, (await staticClient.GetAsync(staticUrl)).StatusCode);
-                                }
 
                                 // 4) 仅撤销导出权限（保留 page/detail/send）：旧会话重取新导出文件与旧导出文件均 403，发货仍 200 且落账。
                                 await db.Deleteable<RoleMenuEntity>().Where(rm => rm.RoleId == operatorRole && rm.MenuId == exportMenuId).ExecuteCommandAsync();
@@ -507,45 +496,42 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                 }
                 finally
                 {
-                    if (createdFileIds.Count > 0)
-                    {
-                        await db.Deleteable<FileEntity>().Where(row => createdFileIds.Contains(row.Id)).ExecuteCommandAsync();
-                    }
+                    if (createdFileIds.Count > 0) await db.Deleteable<FileEntity>().Where(row => createdFileIds.Contains(row.Id)).ExecuteCommandAsync();
 
                     await staticApp.StopAsync();
-                    if (Directory.Exists(webRoot))
-                    {
-                        Directory.Delete(webRoot, true);
-                    }
+                    if (Directory.Exists(webRoot)) Directory.Delete(webRoot, true);
                 }
             }
         }
     }
 
-    private static object ExportPayload() => new
+    private static object ExportPayload()
     {
-        query = new { page = 1, pageSize = 20 },
-        columns = new[]
+        return new
         {
-            new { field = "OrderId", header = "第三方订单id" },
-            new { field = "Amount", header = "金钱数量(分)" },
-        },
-        range = 0,
-    };
+            query = new { page = 1, pageSize = 20 },
+            columns = new[]
+            {
+                new { field = "OrderId", header = "第三方订单id" },
+                new { field = "Amount", header = "金钱数量(分)" }
+            },
+            range = 0
+        };
+    }
 
     private static string ReadXlsxText(byte[] xlsxBytes)
     {
-        using (var stream = new MemoryStream(xlsxBytes, writable: false))
+        using (var stream = new MemoryStream(xlsxBytes, false))
         {
             using (var archive = new ZipArchive(stream, ZipArchiveMode.Read))
             {
                 var builder = new StringBuilder();
                 foreach (var entry in archive.Entries)
                 {
-                    if (!entry.FullName.EndsWith(".xml", StringComparison.OrdinalIgnoreCase)) { continue; }
+                    if (!entry.FullName.EndsWith(".xml", StringComparison.OrdinalIgnoreCase)) continue;
                     if (!entry.FullName.StartsWith("xl/worksheets/", StringComparison.OrdinalIgnoreCase)
                         && !string.Equals(entry.FullName, "xl/sharedStrings.xml", StringComparison.OrdinalIgnoreCase))
-                        { continue; }
+                        continue;
                     using (var reader = new StreamReader(entry.Open(), Encoding.UTF8))
                     {
                         builder.AppendLine(reader.ReadToEnd());
@@ -561,7 +547,7 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
     {
         return InsertAsync(new UserEntity
         {
-            Id = id, Account = account, RealName = account, NickName = account, Password = "test", IsEnabled = true, IsDeleted = false,
+            Id = id, Account = account, RealName = account, NickName = account, Password = "test", IsEnabled = true, IsDeleted = false
         });
     }
 
@@ -573,7 +559,7 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
         Assert.NotNull(endpoint);
         var menu = await InsertAsync(new GlobalMenuEntity
         {
-            Key = Guid.NewGuid().ToString("N"), Permission = route, Type = MenuTypeEnum.Button, IsEnabled = true,
+            Key = Guid.NewGuid().ToString("N"), Permission = route, Type = MenuTypeEnum.Button, IsEnabled = true
         });
         await InsertAsync(new GlobalMenuEndpointEntity { MenuId = menu.Id, EndpointId = endpoint.Id });
         await InsertAsync(new RoleMenuEntity { RoleId = roleId, MenuId = menu.Id });
@@ -585,19 +571,17 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
     {
         using (var scope = _fixture.App.Services.CreateScope())
         {
-            scope.ServiceProvider.GetRequiredService<GameFrameX.Core.Service.Menu.GlobalMenuService>().InvalidateEndpointPermissionMap();
+            scope.ServiceProvider.GetRequiredService<Service.Menu.GlobalMenuService>().InvalidateEndpointPermissionMap();
         }
     }
 
     private async Task<T> InsertAsync<T>(T row) where T : class, new()
     {
         foreach (var property in typeof(T).GetProperties().Where(p => p.CanWrite && p.PropertyType == typeof(string)))
-        {
             if (property.GetValue(row) == null && !OrderPackageFixture.IsNullableString(property))
-                { property.SetValue(row, string.Empty); }
-        }
+                property.SetValue(row, string.Empty);
 
-        if (row is GamePlayerOrderEntity order) { await OrderPackageFixture.BindAsync(_fixture.Database.Db, order); }
+        if (row is GamePlayerOrderEntity order) await OrderPackageFixture.BindAsync(_fixture.Database.Db, order);
         await _fixture.Database.Db.Insertable(row).ExecuteCommandAsync();
         return row;
     }
@@ -639,7 +623,7 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                         orderId = fields["OrderId"].GetString(),
                         grantDigest = fields["GrantDigest"].GetString(),
                         idempotencyKey = fields["IdempotencyKey"].GetString(),
-                        items = new Dictionary<int, long> { [1] = 1 },
+                        items = new Dictionary<int, long> { [1] = 1 }
                     });
                     context.Response.ContentType = "application/json";
                     await context.Response.WriteAsync(HttpJsonResultData<string>.Success(receipt).ToString());
@@ -649,23 +633,28 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
             return stub;
         }
 
-        public ValueTask DisposeAsync() => _app.DisposeAsync();
+        public ValueTask DisposeAsync()
+        {
+            return _app.DisposeAsync();
+        }
     }
 
     public sealed class Fixture : AuthorizationPipelineTestSuite.PipelineFixture
     {
-        public Fixture() : base(true, "u15_priority_sec") { }
+        public Fixture() : base(true, "u15_priority_sec")
+        {
+        }
 
         protected override void ConfigureServices(IServiceCollection services)
         {
             Database.Db.CodeFirst.InitTables(typeof(GameUserEntity).Assembly.GetTypes().Where(t => t.GetCustomAttributes(typeof(SugarTable), false).Length > 0).ToArray());
             services.AddHttpClient();
             services.AddSingleton(TimeProvider.System);
-            services.AddSingleton(GameFrameX.Core.Tests.ClientApi.FulfillmentTestOptions.Signed);
-            services.AddScoped<GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment.FulfillmentClient>();
-            services.AddScoped<GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment.GamePlayerOrderFulfillmentIntentService>();
-            services.AddScoped<GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment.GamePlayerOrderFulfillmentDispatcher>();
-            services.AddScoped<GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment.GamePlayerOrderRefundService>();
+            services.AddSingleton(ClientApi.FulfillmentTestOptions.Signed);
+            services.AddScoped<FulfillmentClient>();
+            services.AddScoped<GamePlayerOrderFulfillmentIntentService>();
+            services.AddScoped<GamePlayerOrderFulfillmentDispatcher>();
+            services.AddScoped<GamePlayerOrderRefundService>();
             services.AddScoped<GamePlayerOrderChannelRefundService>();
             services.AddScoped<IMailCampaignServerClient, MailCampaignServerClient>();
             services.AddSingleton<IOnlineLiveOpsDispatchService, NoOpLiveOpsDispatchService>();
@@ -677,10 +666,29 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
 
     private sealed class NoOpLiveOpsDispatchService : IOnlineLiveOpsDispatchService
     {
-        public Task<OnlineLiveOpsDispatchResponse> DispatchAsync(OnlineLiveOpsDispatchRequest input) => throw new NotSupportedException();
-        public Task EnsureSourceExistsAsync(LiveOpsSourceKind source, long businessKey) => throw new NotSupportedException();
-        public Task<OnlinePlayerSegmentSyncResponse> SyncSegmentToOnlineAsync(GameOnlinePlayerSegmentEntity segment, long serverId, string reason) => throw new NotSupportedException();
-        public Task<OnlineConfigRolloutDispatchResponse> PublishRolloutToOnlineAsync(GameOnlineConfigRolloutEntity rollout) => throw new NotSupportedException();
-        public Task<OnlineConfigRolloutDispatchResponse> RollbackRolloutToOnlineAsync(GameOnlineConfigRolloutEntity rollout) => throw new NotSupportedException();
+        public Task<OnlineLiveOpsDispatchResponse> DispatchAsync(OnlineLiveOpsDispatchRequest input)
+        {
+            throw new NotSupportedException();
+        }
+
+        public Task EnsureSourceExistsAsync(LiveOpsSourceKind source, long businessKey)
+        {
+            throw new NotSupportedException();
+        }
+
+        public Task<OnlinePlayerSegmentSyncResponse> SyncSegmentToOnlineAsync(GameOnlinePlayerSegmentEntity segment, long serverId, string reason)
+        {
+            throw new NotSupportedException();
+        }
+
+        public Task<OnlineConfigRolloutDispatchResponse> PublishRolloutToOnlineAsync(GameOnlineConfigRolloutEntity rollout)
+        {
+            throw new NotSupportedException();
+        }
+
+        public Task<OnlineConfigRolloutDispatchResponse> RollbackRolloutToOnlineAsync(GameOnlineConfigRolloutEntity rollout)
+        {
+            throw new NotSupportedException();
+        }
     }
 }

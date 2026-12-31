@@ -24,17 +24,14 @@ public sealed class SqlSugarRepositoryDiResolutionTests : IDisposable
     public SqlSugarRepositoryDiResolutionTests()
     {
         SqlSugarCache.Configure(new FakeCache());
-        if (!PostgresTestDatabase.TryCreate(out var database, out var reason, "repository_resolution"))
-        {
-            throw new InvalidOperationException(reason);
-        }
+        if (!PostgresTestDatabase.TryCreate(out var database, out var reason, "repository_resolution")) throw new InvalidOperationException(reason);
         _database = database!;
         var mainConfig = _database.BuildDbConfig(SqlSugarConst.MainConfigId, false);
         SqlSugarSetup.SetDbConfig(mainConfig);
-        _client = new SqlSugarScope(new List<ConnectionConfig> { mainConfig, });
+        _client = new SqlSugarScope(new List<ConnectionConfig> { mainConfig });
         SqlSugarSetup.InitDatabase(_client, mainConfig, new[]
         {
-            typeof(SystemUserEntity),
+            typeof(SystemUserEntity)
         });
     }
 
@@ -64,11 +61,11 @@ public sealed class SqlSugarRepositoryDiResolutionTests : IDisposable
         var services = new ServiceCollection();
         services.AddMainDatabase(_client);
         return services
-               .AddSingleton<IHttpContextAccessor>(new HttpContextAccessor())
-               .AddSingleton<ICache>(new FakeCache())
-               .AddSingleton<IOptions<CacheOptions>>(Options.Create(new CacheOptions()))
-               .AddSingleton<SystemCacheService>()
-               ;
+                .AddSingleton<IHttpContextAccessor>(new HttpContextAccessor())
+                .AddSingleton<ICache>(new FakeCache())
+                .AddSingleton<IOptions<CacheOptions>>(Options.Create(new CacheOptions()))
+                .AddSingleton<SystemCacheService>()
+            ;
     }
 
     public void Dispose()

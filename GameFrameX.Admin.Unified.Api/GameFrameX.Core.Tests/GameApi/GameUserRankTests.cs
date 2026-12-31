@@ -44,10 +44,7 @@ public sealed class GameUserRankTests
                 var score = row.GetProperty("Score").GetInt64();
                 Assert.True(score <= previousScore);
                 previousScore = score;
-                if (row.GetProperty("UserId").GetInt64() == 5001)
-                {
-                    own = row;
-                }
+                if (row.GetProperty("UserId").GetInt64() == 5001) own = row;
             }
 
             // 本人四展示字段落库 + Score=Token
@@ -102,10 +99,7 @@ public sealed class GameUserRankTests
         using (var db = new ClientApiTestDb())
         {
             var repository = CreateRankRepository(db);
-            for (var i = 0; i < GameUserRankController.GroupCapacity; i++)
-            {
-                await repository.InsertAsync(MakeEntity(db, 2, "g_seed", "multi", 202, 90000 + i, 300));
-            }
+            for (var i = 0; i < GameUserRankController.GroupCapacity; i++) await repository.InsertAsync(MakeEntity(db, 2, "g_seed", "multi", 202, 90000 + i, 300));
 
             var controller = CreateController(db, 5201);
 
@@ -131,7 +125,7 @@ public sealed class GameUserRankTests
             var controller = CreateController(db, 7001);
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Query(
-                                                                                 new GameUserRankQueryRequest { RankType = 3, UserId = 7001, GroupId = "gq", })));
+                new GameUserRankQueryRequest { RankType = 3, UserId = 7001, GroupId = "gq" })));
             Assert.Equal(0, data.GetProperty("Rcode").GetInt64());
             var ranks = data.GetProperty("Ranks");
             Assert.Equal(3, ranks.GetArrayLength());
@@ -147,7 +141,7 @@ public sealed class GameUserRankTests
             row7001.Score = 999;
             await repository.UpdateAsync(row7001);
             var replay = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Query(
-                                                                                   new GameUserRankQueryRequest { RankType = 3, UserId = 7001, GroupId = "gq", })));
+                new GameUserRankQueryRequest { RankType = 3, UserId = 7001, GroupId = "gq" })));
             var replayRanks = replay.GetProperty("Ranks");
             Assert.Equal(7001, replayRanks[0].GetProperty("UserId").GetInt64());
             Assert.Equal(1, replayRanks[0].GetProperty("Rank").GetInt64());
@@ -168,15 +162,15 @@ public sealed class GameUserRankTests
             var controller = CreateController(db, 8001);
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.HeartBeat(
-                                                                                 new GameUserRankHeartBeatRequest
-                                                                                 {
-                                                                                     UserId = 8001,
-                                                                                     Session = "legacy-session-passthrough",
-                                                                                     BakeoutToken = 120,
-                                                                                     MultiToken = 9,
-                                                                                     Weekly1Token = 5,
-                                                                                     Weekly2Token = 7,
-                                                                                 })));
+                new GameUserRankHeartBeatRequest
+                {
+                    UserId = 8001,
+                    Session = "legacy-session-passthrough",
+                    BakeoutToken = 120,
+                    MultiToken = 9,
+                    Weekly1Token = 5,
+                    Weekly2Token = 7
+                })));
             Assert.Equal(0, data.GetProperty("Rcode").GetInt64());
             // bakeout 组内 150 > 120 > 50 → 第 2 名
             Assert.Equal(2, data.GetProperty("BakeoutRank").GetInt64());
@@ -197,7 +191,7 @@ public sealed class GameUserRankTests
     public void Controller_HasExplicitRouteAndHttpPostVerbs()
     {
         Assert.Equal("api/[controller]/[action]",
-                     typeof(GameUserRankController).GetCustomAttribute<RouteAttribute>()?.Template);
+            typeof(GameUserRankController).GetCustomAttribute<RouteAttribute>()?.Template);
         Assert.NotNull(typeof(GameUserRankController).GetMethod(nameof(GameUserRankController.JoinRank))!.GetCustomAttribute<HttpPostAttribute>());
         Assert.NotNull(typeof(GameUserRankController).GetMethod(nameof(GameUserRankController.Query))!.GetCustomAttribute<HttpPostAttribute>());
         Assert.NotNull(typeof(GameUserRankController).GetMethod(nameof(GameUserRankController.HeartBeat))!.GetCustomAttribute<HttpPostAttribute>());
@@ -235,7 +229,7 @@ public sealed class GameUserRankTests
             Icon = "icon" + userId,
             IconFrame = "frame" + userId,
             Badge = "badge" + userId,
-            Token = token,
+            Token = token
         };
     }
 
@@ -251,7 +245,7 @@ public sealed class GameUserRankTests
             UserId = userId,
             Name = "seed" + userId,
             Score = score,
-            RoundToken = score,
+            RoundToken = score
         };
     }
 }

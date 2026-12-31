@@ -16,7 +16,7 @@ public class AdvertisementCallbackConfigSchemaTests
     {
         var values = _provider.GetProviders().Select(item => item.Value).OrderBy(value => value).ToList();
 
-        Assert.Equal(new[] { "GoogleAdMob", "Pangle", "TopOn", "UnityAds", }, values);
+        Assert.Equal(new[] { "GoogleAdMob", "Pangle", "TopOn", "UnityAds" }, values);
     }
 
     [Fact]
@@ -24,7 +24,7 @@ public class AdvertisementCallbackConfigSchemaTests
     {
         var values = AdvertisementCallbackProviderRegistry.GetProviderNames().OrderBy(value => value).ToList();
 
-        Assert.Equal(new[] { "GoogleAdMob", "Pangle", "TopOn", "UnityAds", }, values);
+        Assert.Equal(new[] { "GoogleAdMob", "Pangle", "TopOn", "UnityAds" }, values);
     }
 
     [Theory]
@@ -33,10 +33,10 @@ public class AdvertisementCallbackConfigSchemaTests
     {
         var schema = _provider.GetSchema(provider);
         var expected = optionType.GetProperties(BindingFlags.Public | BindingFlags.Instance)
-                                 .Where(property => property.CanWrite && property.GetIndexParameters().Length == 0)
-                                 .Where(property => property.GetCustomAttribute<AdvertisementCallbackFieldAttribute>()?.Ignore != true)
-                                 .Select(property => property.Name)
-                                 .ToList();
+            .Where(property => property.CanWrite && property.GetIndexParameters().Length == 0)
+            .Where(property => property.GetCustomAttribute<AdvertisementCallbackFieldAttribute>()?.Ignore != true)
+            .Select(property => property.Name)
+            .ToList();
 
         Assert.NotNull(schema);
         Assert.Equal(expected, schema.Fields.Select(field => field.Key).ToList());
@@ -102,10 +102,10 @@ public class AdvertisementCallbackConfigSchemaTests
 
     public static IEnumerable<object[]> ProviderOptionTypes()
     {
-        yield return new object[] { "TopOn", typeof(TopOnAdvertisementCallbackOption), };
-        yield return new object[] { "GoogleAdMob", typeof(GoogleAdMobAdvertisementCallbackOption), };
-        yield return new object[] { "Pangle", typeof(PangleAdvertisementCallbackOption), };
-        yield return new object[] { "UnityAds", typeof(UnityAdsAdvertisementCallbackOption), };
+        yield return new object[] { "TopOn", typeof(TopOnAdvertisementCallbackOption) };
+        yield return new object[] { "GoogleAdMob", typeof(GoogleAdMobAdvertisementCallbackOption) };
+        yield return new object[] { "Pangle", typeof(PangleAdvertisementCallbackOption) };
+        yield return new object[] { "UnityAds", typeof(UnityAdsAdvertisementCallbackOption) };
     }
 
     public static IEnumerable<object[]> ProviderFieldKeys()
@@ -125,8 +125,8 @@ public class AdvertisementCallbackConfigSchemaTests
                 "placementIdParam",
                 "adsourceIdParam",
                 "networkFirmIdParam",
-                "signParam",
-            },
+                "signParam"
+            }
         };
         yield return new object[]
         {
@@ -143,8 +143,8 @@ public class AdvertisementCallbackConfigSchemaTests
                 "adUnitParam",
                 "adNetworkParam",
                 "keyIdParam",
-                "signatureParam",
-            },
+                "signatureParam"
+            }
         };
         yield return new object[]
         {
@@ -157,8 +157,8 @@ public class AdvertisementCallbackConfigSchemaTests
                 "signParam",
                 "rewardAmountParam",
                 "rewardNameParam",
-                "extraParam",
-            },
+                "extraParam"
+            }
         };
         yield return new object[]
         {
@@ -169,8 +169,8 @@ public class AdvertisementCallbackConfigSchemaTests
                 "signingSecret",
                 "sidParam",
                 "orderIdParam",
-                "hmacParam",
-            },
+                "hmacParam"
+            }
         };
     }
 

@@ -62,15 +62,15 @@ public sealed class CommerceApplicationIsolationTests
             Assert.Equal(OtherApplication, bOrder.ApplicationId);
             Assert.Equal(2002, bOrder.AreaId);
             Assert.Equal("3002", bOrder.PlayerId);
-            Assert.Equal(60, Data(await b.Verify(new() { UserId = User, PackageId = ForeignPackage, OrderId = id }, verifier)).GetProperty("Rcode").GetInt32());
-            Assert.NotEqual(0, Code(await b.Report(new() { UserId = User, PackageId = ForeignPackage, OrderId = id, PayChannel = 7, ProductId = "9001", RealMoney = 1 })));
+            Assert.Equal(60, Data(await b.Verify(new GamePlayerOrderVerifyRequest { UserId = User, PackageId = ForeignPackage, OrderId = id }, verifier)).GetProperty("Rcode").GetInt32());
+            Assert.NotEqual(0, Code(await b.Report(new GamePlayerOrderReportRequest { UserId = User, PackageId = ForeignPackage, OrderId = id, PayChannel = 7, ProductId = "9001", RealMoney = 1 })));
             Assert.Equal(GamePlayerOrderStatusEnum.Unpaid, db.MainDb.Queryable<GamePlayerOrderEntity>().Single(x => x.OrderId == id).Status);
-            Assert.Equal(0, Data(await a.Verify(new() { UserId = User, PackageId = OwnPackage, OrderId = id }, verifier)).GetProperty("Rcode").GetInt32());
-            Assert.Equal(0, Data(await a.Verify(new() { UserId = User, PackageId = OwnPackage, OrderId = id }, verifier)).GetProperty("Rcode").GetInt32());
+            Assert.Equal(0, Data(await a.Verify(new GamePlayerOrderVerifyRequest { UserId = User, PackageId = OwnPackage, OrderId = id }, verifier)).GetProperty("Rcode").GetInt32());
+            Assert.Equal(0, Data(await a.Verify(new GamePlayerOrderVerifyRequest { UserId = User, PackageId = OwnPackage, OrderId = id }, verifier)).GetProperty("Rcode").GetInt32());
             Assert.Equal(1, verifier.Calls);
             Assert.Single(db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().ToList());
-            Assert.NotEqual(0, Code(await a.Report(new() { UserId = User, PackageId = OwnPackage, OrderId = id, ProductId = "9001", RealMoney = 650 })));
-            Assert.Equal(0, Code(await a.Report(new() { UserId = User, PackageId = OwnPackage, OrderId = id, PayChannel = 7, ProductId = "9001", RealMoney = 650, Currency = "CNY" })));
+            Assert.NotEqual(0, Code(await a.Report(new GamePlayerOrderReportRequest { UserId = User, PackageId = OwnPackage, OrderId = id, ProductId = "9001", RealMoney = 650 })));
+            Assert.Equal(0, Code(await a.Report(new GamePlayerOrderReportRequest { UserId = User, PackageId = OwnPackage, OrderId = id, PayChannel = 7, ProductId = "9001", RealMoney = 650, Currency = "CNY" })));
             Assert.Equal(GamePlayerOrderStatusEnum.Shipped, db.MainDb.Queryable<GamePlayerOrderEntity>().Single(x => x.OrderId == id).Status);
             Assert.Equal(GamePlayerOrderStatusEnum.Unpaid, db.MainDb.Queryable<GamePlayerOrderEntity>().Single(x => x.OrderId == bId).Status);
         }
@@ -88,7 +88,7 @@ public sealed class CommerceApplicationIsolationTests
             db.MainDb.Updateable<GamePlayerOrderEntity>()
                 .SetColumns(x => x.ProviderTransactionId == "foreign-apple-transaction")
                 .Where(x => x.OrderId == foreignId).ExecuteCommand();
-            var root = ClientApiResultReader.Read(await a.Verify(new() { UserId = User, PackageId = OwnPackage, OrderId = ownId, PayChannel = 100, TransactionId = "foreign-apple-transaction" }, verifier));
+            var root = ClientApiResultReader.Read(await a.Verify(new GamePlayerOrderVerifyRequest { UserId = User, PackageId = OwnPackage, OrderId = ownId, PayChannel = 100, TransactionId = "foreign-apple-transaction" }, verifier));
             Assert.Equal((int)PaymentErrorCode.PayChannelNotSupported, ClientApiResultReader.Code(root));
             Assert.DoesNotContain(foreignId, ClientApiResultReader.Message(root));
             Assert.DoesNotContain("foreign-apple-transaction", ClientApiResultReader.Message(root));
@@ -125,15 +125,11 @@ public sealed class CommerceApplicationIsolationTests
             var verifier = new ReceiptVerifier { Result = pending ? GamePayVerifyResponse.Pending("pending") : GamePayVerifyResponse.Rejected("invalid") };
             var controller = Pay(database, database.TestApplication.Id, OwnPackage);
             var orderId = SeedReceiptOrder(database, OwnPackage);
-            var result = await controller.Verify(new() { UserId = User, PackageId = OwnPackage, OrderId = orderId }, verifier);
+            var result = await controller.Verify(new GamePlayerOrderVerifyRequest { UserId = User, PackageId = OwnPackage, OrderId = orderId }, verifier);
             if (pending)
-            {
                 Assert.Equal(7, result.Data!.Rcode);
-            }
             else
-            {
                 Assert.NotEqual(0, Code(result));
-            }
             Assert.Equal(GamePlayerOrderStatusEnum.Unpaid, database.MainDb.Queryable<GamePlayerOrderEntity>().Single().Status);
             Assert.Empty(database.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().ToList());
         }
@@ -150,9 +146,10 @@ public sealed class CommerceApplicationIsolationTests
             db.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(row => row.IsDirectPurchase == true).ExecuteCommand();
             foreach (var key in new[] { orderId, "missing" })
             {
-                Assert.NotEqual(0, Code(await controller.Report(new() { UserId = User, PackageId = OwnPackage, OrderId = key, PayChannel = 7 })));
-                Assert.Equal(60, (await controller.Verify(new() { UserId = User, PackageId = OwnPackage, OrderId = key }, verifier)).Data!.Rcode);
+                Assert.NotEqual(0, Code(await controller.Report(new GamePlayerOrderReportRequest { UserId = User, PackageId = OwnPackage, OrderId = key, PayChannel = 7 })));
+                Assert.Equal(60, (await controller.Verify(new GamePlayerOrderVerifyRequest { UserId = User, PackageId = OwnPackage, OrderId = key }, verifier)).Data!.Rcode);
             }
+
             Assert.Equal(0, verifier.Calls);
             Assert.Equal(GamePlayerOrderStatusEnum.Unpaid, db.MainDb.Queryable<GamePlayerOrderEntity>().Single().Status);
         }
@@ -173,14 +170,14 @@ public sealed class CommerceApplicationIsolationTests
             var b = Shop(db, handler, OtherApplication, 6002);
             Assert.Equal(5001, Data(await a.Get(new GameWebShopListRequest { PackageId = OwnPackage }))[0].GetProperty("Id").GetInt64());
             Assert.Equal(5002, Data(await b.Get(new GameWebShopListRequest { PackageId = ForeignPackage }))[0].GetProperty("Id").GetInt64());
-            Assert.NotEqual(0, Code(await b.Buy(new() { PackageId = ForeignPackage, Id = 5001, AreaId = 2002, PlayerId = 3002, Type = "alipay" })));
+            Assert.NotEqual(0, Code(await b.Buy(new GameWebShopBuyRequest { PackageId = ForeignPackage, Id = 5001, AreaId = 2002, PlayerId = 3002, Type = "alipay" })));
             Assert.Empty(handler.RequestPaths);
             db.MainDb.Updateable<GameGoodsEntity>().SetColumns(x => x.ApplicationId == OtherApplication).Where(x => x.Id == 11).ExecuteCommand();
-            Assert.NotEqual(0, Code(await a.Buy(new() { PackageId = OwnPackage, Id = 5001, AreaId = 2001, PlayerId = 3001, Type = "alipay" })));
+            Assert.NotEqual(0, Code(await a.Buy(new GameWebShopBuyRequest { PackageId = OwnPackage, Id = 5001, AreaId = 2001, PlayerId = 3001, Type = "alipay" })));
             Assert.Empty(handler.RequestPaths);
             Assert.Empty(db.MainDb.Queryable<GamePlayerOrderEntity>().ToList());
             db.MainDb.Updateable<GameGoodsEntity>().SetColumns(x => x.ApplicationId == db.TestApplication.Id).Where(x => x.Id == 11).ExecuteCommand();
-            var bought = await a.Buy(new() { PackageId = OwnPackage, Id = 5001, AreaId = 2001, PlayerId = 3001, Type = "alipay" });
+            var bought = await a.Buy(new GameWebShopBuyRequest { PackageId = OwnPackage, Id = 5001, AreaId = 2001, PlayerId = 3001, Type = "alipay" });
             Assert.Equal(0, Code(bought));
             var orderId = Data(bought).GetProperty("OrderId").GetString()!;
             Assert.Equal(db.TestApplication.Id, db.MainDb.Queryable<GamePlayerOrderEntity>().Single().ApplicationId);
@@ -217,13 +214,13 @@ public sealed class CommerceApplicationIsolationTests
             var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
             var controller = new GameRedeemCodeController(db.Repository<GameRedeemCodeEntity>(), db.Repository<GameRedeemCodeUseRecordEntity>(), db.Repository<GameRedeemCodeChannelEntity>(), db.Repository<GameRedeemCodeChannelPlayerUsageEntity>(), db.Repository<GameAreaEntity>(), new HttpClient(handler));
             PlayerBusinessTestContext.Attach(controller, db, User, packageId: OwnPackage);
-            Assert.NotEqual(0, Code(await controller.Consume(new() { PackageId = OwnPackage, AreaId = 2001, PlayerId = 3001, Code = "OTHER" })));
-            Assert.NotEqual(0, Code(await controller.Consume(new() { PackageId = OwnPackage, AreaId = 2001, PlayerId = 3002, Code = "OWN" })));
-            Assert.NotEqual(0, Code(await controller.Consume(new() { PackageId = OwnPackage, AreaId = 2001, PlayerId = 3001, Code = "WRONG-CHANNEL" })));
-            await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.Consume(new() { PackageId = OwnPackage, AreaId = 2002, PlayerId = 3002, Code = "OTHER" }));
+            Assert.NotEqual(0, Code(await controller.Consume(new GameRedeemCodeConsumeRequest { PackageId = OwnPackage, AreaId = 2001, PlayerId = 3001, Code = "OTHER" })));
+            Assert.NotEqual(0, Code(await controller.Consume(new GameRedeemCodeConsumeRequest { PackageId = OwnPackage, AreaId = 2001, PlayerId = 3002, Code = "OWN" })));
+            Assert.NotEqual(0, Code(await controller.Consume(new GameRedeemCodeConsumeRequest { PackageId = OwnPackage, AreaId = 2001, PlayerId = 3001, Code = "WRONG-CHANNEL" })));
+            await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.Consume(new GameRedeemCodeConsumeRequest { PackageId = OwnPackage, AreaId = 2002, PlayerId = 3002, Code = "OTHER" }));
             Assert.Empty(handler.RequestPaths);
-            Assert.Equal(0, Code(await controller.Consume(new() { PackageId = OwnPackage, AreaId = 2001, PlayerId = 3001, Code = "OWN" })));
-            Assert.NotEqual(0, Code(await controller.Consume(new() { PackageId = OwnPackage, AreaId = 2001, PlayerId = 3001, Code = "OWN" })));
+            Assert.Equal(0, Code(await controller.Consume(new GameRedeemCodeConsumeRequest { PackageId = OwnPackage, AreaId = 2001, PlayerId = 3001, Code = "OWN" })));
+            Assert.NotEqual(0, Code(await controller.Consume(new GameRedeemCodeConsumeRequest { PackageId = OwnPackage, AreaId = 2001, PlayerId = 3001, Code = "OWN" })));
             Assert.Equal(1, handler.Count("/game/api/req_player_send_item"));
             Assert.Equal(1, db.MainDb.Queryable<GameRedeemCodeEntity>().Single(x => x.Code == "OWN").UsedCount);
             Assert.Equal(0, db.MainDb.Queryable<GameRedeemCodeEntity>().Single(x => x.Code == "OTHER").UsedCount);
@@ -234,12 +231,16 @@ public sealed class CommerceApplicationIsolationTests
     }
 
     [Fact]
-    public async Task SignedHttp_PlayerPayment_LegalReceiptLoopAndForeignApplicationRejection() =>
+    public async Task SignedHttp_PlayerPayment_LegalReceiptLoopAndForeignApplicationRejection()
+    {
         await RunSignedPaymentAsync(false);
+    }
 
     [Fact]
-    public async Task SignedHttp_CorrectPackageWithForeignToken_RejectsBeforeVerification() =>
+    public async Task SignedHttp_CorrectPackageWithForeignToken_RejectsBeforeVerification()
+    {
         await RunSignedPaymentAsync(true);
+    }
 
     private static async Task RunSignedPaymentAsync(bool foreignTokenOnly)
     {
@@ -265,6 +266,7 @@ public sealed class CommerceApplicationIsolationTests
                         Assert.Equal(GamePlayerOrderStatusEnum.Unpaid, unchanged.Status);
                         return;
                     }
+
                     var wrongIdentity = await Send("Verify", new { UserId = User, PackageId = OwnPackage, OrderId = orderId }, OtherApplication, a.Request.Headers.Authorization.ToString());
                     // 请求分包不属于签名应用：包身份不成立，按统一错误码拒绝。
                     Assert.Equal(200, wrongIdentity.Status);
@@ -286,7 +288,7 @@ public sealed class CommerceApplicationIsolationTests
     }
 
     private static async Task<IHost> PaymentHost(ClientApiTestDb db, ReceiptVerifier verifier,
-        GameFrameX.Client.Api.GamePlayerOrder.GamePlayerOrderController? purchase = null)
+        GamePlayerOrderController? purchase = null)
     {
         var issuer = new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy("unit-test-signing-key", 60));
         return await new HostBuilder().ConfigureWebHost(web =>
@@ -301,19 +303,13 @@ public sealed class CommerceApplicationIsolationTests
                 services.AddSingleton(issuer);
                 services.AddSingleton(new ApplicationRuntimeResolver(db.MainDb));
                 services.AddSingleton(new ApplicationPlayerProfileService(db.MainDb));
-                if (purchase == null)
-                {
-                    services.AddSingleton<ISignatureKeyResolver>(new SignatureKeyResolver(db.MainDb));
-                }
+                if (purchase == null) services.AddSingleton<ISignatureKeyResolver>(new SignatureKeyResolver(db.MainDb));
                 services.AddSingleton<ICache>(new MemoryCacheService());
                 services.AddSingleton<IGameAppRiskEnforcementModeResolver, EnforceSignatures>();
                 services.Configure<SignatureValidationOptions>(options => options.IsEnabled = true);
                 services.AddControllers(options => options.Filters.Add<ApplicationRuntimeRejectionFilter>())
                     .AddApplicationPart(typeof(GamePlayerOrderController).Assembly).AddControllersAsServices();
-                if (purchase == null)
-                {
-                    services.AddSingleton(CreatePayController(db));
-                }
+                if (purchase == null) services.AddSingleton(CreatePayController(db));
                 if (purchase != null)
                 {
                     services.Configure<Microsoft.AspNetCore.Mvc.JsonOptions>(options => options.JsonSerializerOptions.PropertyNamingPolicy = null);
@@ -355,13 +351,10 @@ public sealed class CommerceApplicationIsolationTests
             using (var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new StringContent(json, Encoding.UTF8, "application/json") })
             {
                 request.Headers.Add(SignatureValidationMiddleware.ColaSignatureHeader, $"v2;{kid};{timestamp};{mid};{signature}");
-                if (bearer.Length > 0) { request.Headers.Add("Authorization", bearer); }
+                if (bearer.Length > 0) request.Headers.Add("Authorization", bearer);
                 using (var response = await client.SendAsync(request))
                 {
-                    if (response.StatusCode == global::System.Net.HttpStatusCode.NotFound)
-                    {
-                        return new HttpResult(404, default);
-                    }
+                    if (response.StatusCode == global::System.Net.HttpStatusCode.NotFound) return new HttpResult(404, default);
                     using (var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync()))
                     {
                         return new HttpResult((int)response.StatusCode, document.RootElement.Clone());
@@ -369,12 +362,16 @@ public sealed class CommerceApplicationIsolationTests
                 }
             }
         }
+
         return Send;
     }
 
     private sealed class EnforceSignatures : IGameAppRiskEnforcementModeResolver
     {
-        public RiskEnforcementModeEnum Resolve() => RiskEnforcementModeEnum.FailClosed;
+        public RiskEnforcementModeEnum Resolve()
+        {
+            return RiskEnforcementModeEnum.FailClosed;
+        }
     }
 
     [Fact]
@@ -400,25 +397,17 @@ public sealed class CommerceApplicationIsolationTests
                 var descriptor = creation.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>()!;
                 Assert.Equal(purchase.GetType().GetMethod(nameof(purchase.Create)), descriptor.MethodInfo);
                 var retired = SignedSender(db, client, "GamePlayerOrder");
-                foreach (var action in new[] { "CreateOrder", "QueryOrder", "ListPendingOrders" })
-                {
-                    Assert.Equal(404, (await retired(action, request, applicationId, string.Empty)).Status);
-                }
+                foreach (var action in new[] { "CreateOrder", "QueryOrder", "ListPendingOrders" }) Assert.Equal(404, (await retired(action, request, applicationId, string.Empty)).Status);
                 var removed = SignedSender(db, client, "GameUserPay");
-                foreach (var action in new[] { "Create", "Verify", "Query", "Report" })
-                {
-                    Assert.Equal(404, (await removed(action, request, applicationId, string.Empty)).Status);
-                }
+                foreach (var action in new[] { "Create", "Verify", "Query", "Report" }) Assert.Equal(404, (await removed(action, request, applicationId, string.Empty)).Status);
                 foreach (var otherPath in new[] { "/api/GamePlayerOrder/QueryOrder", "/api/GamePlayerOrder/ListPendingOrders", "/api/GamePlayerOrder/Report", "/api/GamePlayerOrder/Verify" })
-                {
                     using (var response = await client.PostAsync(otherPath, null))
                     {
                         Assert.Equal(401, (int)response.StatusCode);
                     }
-                }
 
                 using (var unsigned = new HttpRequestMessage(HttpMethod.Post, path)
-                    { Content = new StringContent(JsonHelper.Serialize(request), Encoding.UTF8, "application/json") })
+                           { Content = new StringContent(JsonHelper.Serialize(request), Encoding.UTF8, "application/json") })
                 {
                     using (var rejected = await client.SendAsync(unsigned))
                     {
@@ -427,7 +416,7 @@ public sealed class CommerceApplicationIsolationTests
                 }
 
                 var send = SignedSender(db, client, controllerName);
-                var wrongPath = SignedSender(db, client, controllerName, signedPath: "/api/GamePlayerOrder/CreateOrder");
+                var wrongPath = SignedSender(db, client, controllerName, "/api/GamePlayerOrder/CreateOrder");
                 Assert.Equal(401, (await wrongPath(actionName, request, applicationId, string.Empty)).Status);
                 Assert.Empty(await db.MainDb.Queryable<GamePlayerOrderEntity>().ToListAsync());
                 var wrongType = JsonSerializer.SerializeToNode(request)!.AsObject();
@@ -506,39 +495,34 @@ public sealed class CommerceApplicationIsolationTests
             var purchase = GamePlayerOrderTestContext.CreateController(db);
             var request = GamePlayerOrderTestContext.Create(db.TestApplication.Id, playerId: scenario == "player" ? "3003" : "3001",
                 areaId: scenario == "area" ? "2002" : "2001");
-            if (scenario == "package") { request.PackageId = 0; }
+            if (scenario == "package") request.PackageId = 0;
             if (scenario is "disabled" or "inherit")
             {
                 var mode = scenario == "disabled" ? InheritanceModeEnum.Disable : InheritanceModeEnum.Inherit;
                 db.MainDb.Updateable<GameFrameX.Entity.Business.Game.App.GameAppPackageEntity>()
                     .SetColumns(x => x.PlatformInheritanceMode == mode).Where(x => x.Id == CommerceTestContext.PackageId).ExecuteCommand();
             }
-            if (scenario == "application") { request.AppId = 8_000_000_002; }
-            if (scenario == "account") { request.AccountId = "888888"; }
+
+            if (scenario == "application") request.AppId = 8_000_000_002;
+            if (scenario == "account") request.AccountId = "888888";
             if (scenario == "inactive")
-            {
                 await db.MainDb.Updateable<GameUserEntity>().SetColumns(user => user.Status == GameUserStatus.Banned)
                     .Where(user => user.Id == GamePlayerOrderTestContext.UserId).ExecuteCommandAsync();
-            }
             if (scenario == "restricted")
-            {
                 await db.MainDb.Insertable(new GamePenaltyEntity
                 {
                     ApplicationId = request.AppId, TargetType = PenaltyTargetTypeEnum.Account, TargetId = request.AccountId,
-                    ActionType = PenaltyActionTypeEnum.Ban, Status = PenaltyStatusEnum.Active, Reason = "建单限制", RevokeReason = string.Empty,
+                    ActionType = PenaltyActionTypeEnum.Ban, Status = PenaltyStatusEnum.Active, Reason = "建单限制", RevokeReason = string.Empty
                 }).ExecuteCommandAsync();
-            }
             if (scenario == "deletedProfile")
-            {
                 await db.MainDb.Insertable(new GameAppPlayerProfileEntity
                 {
-                    ApplicationId = request.AppId, UserId = GamePlayerOrderTestContext.UserId, IsDeleted = true,
+                    ApplicationId = request.AppId, UserId = GamePlayerOrderTestContext.UserId, IsDeleted = true
                 }).ExecuteCommandAsync();
-            }
 
             var body = JsonSerializer.SerializeToNode(request)!.AsObject();
-            if (scenario == "missingAccount") { body.Remove(nameof(request.AccountId)); }
-            if (scenario == "missingApplication") { body.Remove(nameof(request.AppId)); }
+            if (scenario == "missingAccount") body.Remove(nameof(request.AccountId));
+            if (scenario == "missingApplication") body.Remove(nameof(request.AppId));
             using (var host = await PaymentHost(db, new ReceiptVerifier(), purchase))
             {
                 using (var client = host.GetTestClient())
@@ -570,8 +554,10 @@ public sealed class CommerceApplicationIsolationTests
         return db;
     }
 
-    internal static GamePlayerOrderController Pay(ClientApiTestDb db, long app, long package) =>
-        PlayerBusinessTestContext.Attach(CreatePayController(db), db, User, app, package);
+    internal static GamePlayerOrderController Pay(ClientApiTestDb db, long app, long package)
+    {
+        return PlayerBusinessTestContext.Attach(CreatePayController(db), db, User, app, package);
+    }
 
     /// <summary>
     /// 直连订单控制器：与 <see cref="GamePlayerOrderTestContext.CreateController"/> 同构（账本、投递器、分包与假支付载荷），
@@ -583,20 +569,24 @@ public sealed class CommerceApplicationIsolationTests
         db.SeedPackage(CommerceTestContext.PackageId, "purchase.fixture");
         if (db.MainDb.CurrentConnectionConfig.DbType == global::SqlSugar.DbType.PostgreSQL &&
             !db.MainDb.Queryable<GamePaymentConfigVersionEntity>().Any(v => v.Id == 801))
-        {
             foreach (var id in new long[] { 801, 802 })
             {
-                var config = new GamePaymentConfigEntity { Id = id + 100, ApplicationId = db.TestApplication.Id,
+                var config = new GamePaymentConfigEntity
+                {
+                    Id = id + 100, ApplicationId = db.TestApplication.Id,
                     PackageId = CommerceTestContext.PackageId, PayChannel = "wechatminigame", IsSandbox = id == 801,
-                    ConfigJson = "fixture", Remark = "" };
+                    ConfigJson = "fixture", Remark = ""
+                };
                 db.MainDb.Insertable(config).ExecuteCommand();
-                db.MainDb.Insertable(new GamePaymentConfigVersionEntity { Id = id, ApplicationId = config.ApplicationId,
+                db.MainDb.Insertable(new GamePaymentConfigVersionEntity
+                {
+                    Id = id, ApplicationId = config.ApplicationId,
                     ConfigId = config.Id, PackageId = config.PackageId, PayChannel = config.PayChannel, IsSandbox = config.IsSandbox,
-                    VersionNumber = 1, ConfigJson = "fixture", MerchantFingerprint = "fixture" }).ExecuteCommand();
+                    VersionNumber = 1, ConfigJson = "fixture", MerchantFingerprint = "fixture"
+                }).ExecuteCommand();
                 db.MainDb.Updateable<GamePaymentConfigEntity>().SetColumns(c => c.CurrentVersionId == id)
                     .Where(c => c.Id == config.Id).ExecuteCommand();
             }
-        }
 
         var intents = new GamePlayerOrderFulfillmentIntentService(db.MainDb, TimeProvider.System);
         var dispatcher = new GamePlayerOrderFulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler), FulfillmentTestOptions.Signed), new FulfillmentOptions(), TimeProvider.System, intents);
@@ -606,14 +596,17 @@ public sealed class CommerceApplicationIsolationTests
             new GamePlayerOrderRefundService(db.MainDb, intents, dispatcher, TimeProvider.System),
             null!, null!, null!,
             new IPurchasePaymentPayloadProvider[] { new FakePurchasePaymentPayloadProvider() },
-            Microsoft.Extensions.Options.Options.Create(new GameFrameX.Application.CommerceCenter.GamePlayerOrder.GamePlayerOrderOptions { CursorSigningKeys = { GamePlayerOrderTestContext.CursorKey } }),
+            Microsoft.Extensions.Options.Options.Create(new GamePlayerOrderOptions { CursorSigningKeys = { GamePlayerOrderTestContext.CursorKey } }),
             TimeProvider.System,
             new ClientApiTestHttpClientFactory(handler),
-            new GameFrameX.Payment.WechatMiniGame.WeChatMiniGameOptionsProvider(new GameFrameX.Application.CommerceCenter.GamePlayerOrder.GamePlayerOrderOptions
+            new GameFrameX.Payment.WechatMiniGame.WeChatMiniGameOptionsProvider(new GamePlayerOrderOptions
             {
-                WeChatMiniGames = { WeChatMiniGameDeliveryTests.Options("sandbox", db.TestApplication.Id),
-                    WeChatMiniGameDeliveryTests.Options("release", db.TestApplication.Id) }
-            }), new GameFrameX.Application.CommerceCenter.GamePlayerOrder.GamePlayerOrderPaymentService(db.MainDb, TimeProvider.System));
+                WeChatMiniGames =
+                {
+                    WeChatMiniGameDeliveryTests.Options("sandbox", db.TestApplication.Id),
+                    WeChatMiniGameDeliveryTests.Options("release", db.TestApplication.Id)
+                }
+            }), new GamePlayerOrderPaymentService(db.MainDb, TimeProvider.System));
         return controller;
     }
 
@@ -623,7 +616,7 @@ public sealed class CommerceApplicationIsolationTests
         var intents = new GamePlayerOrderFulfillmentIntentService(db.MainDb, TimeProvider.System);
         var dispatcher = new GamePlayerOrderFulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler), FulfillmentTestOptions.Signed), new FulfillmentOptions(), TimeProvider.System, intents);
         var result = PlayerBusinessTestContext.Attach(new GameWebShopController(new HttpClient(handler, false), db.Repository<GameWebShopEntity>(), db.Repository<GamePlayerEntity>(), db.Repository<GameAreaEntity>(), db.Repository<GamePlayerOrderEntity>(), db.Repository<SystemConfigEntity>(), intents, dispatcher,
-            new GameFrameX.Application.CommerceCenter.GamePlayerOrder.GamePlayerOrderPaymentService(db.MainDb, TimeProvider.System),
+            new GamePlayerOrderPaymentService(db.MainDb, TimeProvider.System),
             TimeProvider.System), db, User, app, package);
         result.HttpContext.Items[PaymentOptionSettingProvider.PackageIdKey] = package;
         return result;
@@ -638,14 +631,26 @@ public sealed class CommerceApplicationIsolationTests
             .Where(row => row.Id == order.Id).ExecuteCommand();
         return order.OrderId;
     }
-    private static global::System.Text.Json.JsonElement Data<T>(T result) => ClientApiResultReader.Data(ClientApiResultReader.Read(result!));
-    private static int Code<T>(T result) => ClientApiResultReader.Code(ClientApiResultReader.Read(result!));
-    private static string WebConfig(string key) => JsonHelper.Serialize(new GameWebConfig { Sign = key, Pid = "1001", Type = "alipay", NotifyUrl = "https://client.example.test", ReturnUrl = "https://client.example.test/return" });
+
+    private static JsonElement Data<T>(T result)
+    {
+        return ClientApiResultReader.Data(ClientApiResultReader.Read(result!));
+    }
+
+    private static int Code<T>(T result)
+    {
+        return ClientApiResultReader.Code(ClientApiResultReader.Read(result!));
+    }
+
+    private static string WebConfig(string key)
+    {
+        return JsonHelper.Serialize(new GameWebConfig { Sign = key, Pid = "1001", Type = "alipay", NotifyUrl = "https://client.example.test", ReturnUrl = "https://client.example.test/return" });
+    }
 
     private static GameWebShopBuyNotifyRequest Notify(string orderId, string key)
     {
         var result = new GameWebShopBuyNotifyRequest { Pid = 1001, TradeNo = "provider-" + orderId, OutTradeNo = orderId, Type = "alipay", Name = "Shop", Money = 6.50m, TradeStatus = "TRADE_SUCCESS", Param = "{}", SignType = "MD5" };
-        result.Sign = GameWebShopController.CreateMd5Sign(new() { ["pid"] = "1001", ["trade_no"] = result.TradeNo, ["out_trade_no"] = orderId, ["type"] = result.Type, ["name"] = result.Name, ["money"] = result.Money.ToString(CultureInfo.InvariantCulture), ["trade_status"] = result.TradeStatus, ["param"] = result.Param }, key);
+        result.Sign = GameWebShopController.CreateMd5Sign(new Dictionary<string, string> { ["pid"] = "1001", ["trade_no"] = result.TradeNo, ["out_trade_no"] = orderId, ["type"] = result.Type, ["name"] = result.Name, ["money"] = result.Money.ToString(CultureInfo.InvariantCulture), ["trade_status"] = result.TradeStatus, ["param"] = result.Param }, key);
         return result;
     }
 
@@ -654,19 +659,22 @@ public sealed class CommerceApplicationIsolationTests
         public Func<Task>? BeforeReturn { get; init; }
         public GamePayVerifyResponse? Result { get; init; }
         public int Calls { get; private set; }
+
         public async Task<GamePayVerifyResponse> VerifyAsync(GamePlayerOrderEntity order, GamePlayerOrderVerifyRequest request)
         {
             Calls++;
-            if (BeforeReturn != null) { await BeforeReturn(); }
-            if (Result != null) { return Result; }
+            if (BeforeReturn != null) await BeforeReturn();
+            if (Result != null) return Result;
             var receipt = GamePayVerifyResponse.Succeeded("provider-" + order.OrderId, "9001", "{}");
             receipt.PaidAmount = 6.50m;
             receipt.Currency = "CNY";
             return receipt;
         }
     }
+
     /// <summary>重放同一时间戳与消息编号的签名请求，验证防重放拒绝。</summary>
     private sealed record Replay(long Timestamp, long MessageIdentifier);
+
     [Theory]
     [InlineData(1, "USD")]
     [InlineData(2, "EUR")]
@@ -677,8 +685,11 @@ public sealed class CommerceApplicationIsolationTests
         var controller = Pay(db, db.TestApplication.Id, OwnPackage);
         var id = SeedReceiptOrder(db, OwnPackage);
         db.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(row => row.Currency == "USD").Where(row => row.OrderId == id).ExecuteCommand();
-        Assert.NotEqual(0, Code(await controller.Report(new() { UserId = User, PackageId = OwnPackage, OrderId = id,
-            PayChannel = 7, ProductId = "9001", RealMoney = amount, Currency = currency })));
+        Assert.NotEqual(0, Code(await controller.Report(new GamePlayerOrderReportRequest
+        {
+            UserId = User, PackageId = OwnPackage, OrderId = id,
+            PayChannel = 7, ProductId = "9001", RealMoney = amount, Currency = currency
+        })));
         Assert.Equal("USD", db.MainDb.Queryable<GamePlayerOrderEntity>().Single().Currency);
         Assert.Empty(db.MainDb.Queryable<GamePlayerOrderChannelTransactionEntity>().ToList());
         Assert.Empty(db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().ToList());
@@ -693,7 +704,7 @@ public sealed class CommerceApplicationIsolationTests
         database.MainDb.Updateable<GamePlayerOrderEntity>()
             .SetColumns(row => new GamePlayerOrderEntity { Status = GamePlayerOrderStatusEnum.NotShipped, ReceiptJson = "{}", ProviderTransactionId = "receipt" })
             .Where(row => row.OrderId == orderId).ExecuteCommand();
-        await controller.Verify(new() { UserId = User, PackageId = OwnPackage, OrderId = orderId }, new ReceiptVerifier());
+        await controller.Verify(new GamePlayerOrderVerifyRequest { UserId = User, PackageId = OwnPackage, OrderId = orderId }, new ReceiptVerifier());
         Assert.Empty(database.MainDb.Queryable<GamePlayerOrderChannelTransactionEntity>().ToList());
         Assert.Empty(database.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().ToList());
     }
@@ -705,7 +716,7 @@ public sealed class CommerceApplicationIsolationTests
         var controller = Pay(db, db.TestApplication.Id, OwnPackage);
         var id = SeedReceiptOrder(db, OwnPackage);
         var verifier = new ReceiptVerifier { Result = GamePayVerifyResponse.Succeeded("receipt", "9001", "{}") };
-        await controller.Verify(new() { UserId = User, PackageId = OwnPackage, OrderId = id }, verifier);
+        await controller.Verify(new GamePlayerOrderVerifyRequest { UserId = User, PackageId = OwnPackage, OrderId = id }, verifier);
         Assert.Equal(GamePlayerOrderStatusEnum.Unpaid, db.MainDb.Queryable<GamePlayerOrderEntity>().Single().Status);
         Assert.Empty(db.MainDb.Queryable<GamePlayerOrderChannelTransactionEntity>().ToList());
         Assert.Empty(db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().ToList());
@@ -724,7 +735,7 @@ public sealed class CommerceApplicationIsolationTests
         var receipt = GamePayVerifyResponse.Succeeded("receipt", "9001", "{}");
         receipt.PaidAmount = minor / 100m;
         receipt.Currency = currency;
-        await controller.Verify(new() { UserId = User, PackageId = OwnPackage, OrderId = id }, new ReceiptVerifier { Result = receipt });
+        await controller.Verify(new GamePlayerOrderVerifyRequest { UserId = User, PackageId = OwnPackage, OrderId = id }, new ReceiptVerifier { Result = receipt });
         Assert.Equal(GamePlayerOrderStatusEnum.Unpaid, db.MainDb.Queryable<GamePlayerOrderEntity>().Single().Status);
         Assert.Empty(db.MainDb.Queryable<GamePlayerOrderChannelTransactionEntity>().ToList());
         Assert.Empty(db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().ToList());
@@ -743,10 +754,7 @@ public sealed class CommerceApplicationIsolationTests
         var hooks = db.MainDb.Aop;
         hooks.OnLogExecuting = (sql, _) =>
         {
-            if (sql.TrimStart().StartsWith("INSERT", StringComparison.OrdinalIgnoreCase) && sql.Contains(table, StringComparison.OrdinalIgnoreCase))
-            {
-                throw new InvalidOperationException("before-commit");
-            }
+            if (sql.TrimStart().StartsWith("INSERT", StringComparison.OrdinalIgnoreCase) && sql.Contains(table, StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("before-commit");
         };
         var error = await Record.ExceptionAsync(() => controller.Verify(request, new ReceiptVerifier()));
         hooks.OnLogExecuting = null;
@@ -772,22 +780,24 @@ public sealed class CommerceApplicationIsolationTests
         var id = SeedReceiptOrder(db, OwnPackage);
         db.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(row => row.PayChannel == "google").Where(row => row.OrderId == id).ExecuteCommand();
         var order = db.MainDb.Queryable<GamePlayerOrderEntity>().Single();
+
         async Task Callback()
         {
             using var peer = db.MainDb.CopyNew();
-            var service = new GameFrameX.Application.CommerceCenter.GamePlayerOrder.GamePlayerOrderPaymentService(peer, TimeProvider.System);
-            var fact = new GameFrameX.Application.CommerceCenter.GamePlayerOrder.GamePlayerOrderPaymentFact
+            var service = new GamePlayerOrderPaymentService(peer, TimeProvider.System);
+            var fact = new GamePlayerOrderPaymentFact
             {
                 Channel = "google", ProviderTransactionId = "provider-" + id, OutTradeNo = id,
-                SourcePackageId = OwnPackage, Currency = "CNY", AmountMinor = 650,
+                SourcePackageId = OwnPackage, Currency = "CNY", AmountMinor = 650
             };
             var outcome = await service.ConfirmPaidAsync(order.ApplicationId, order.Environment, fact);
             Assert.Equal(callbackFirst ? ChannelTransactionResult.Confirmed : ChannelTransactionResult.Duplicate, outcome.Result);
         }
+
         var verifier = new ReceiptVerifier { BeforeReturn = callbackFirst ? Callback : null };
-        var verified = await controller.Verify(new() { UserId = User, PackageId = OwnPackage, OrderId = id }, verifier);
+        var verified = await controller.Verify(new GamePlayerOrderVerifyRequest { UserId = User, PackageId = OwnPackage, OrderId = id }, verifier);
         Assert.Equal(0, verified.Data!.Rcode);
-        if (!callbackFirst) { await Callback(); }
+        if (!callbackFirst) await Callback();
         await CallbackGameServerHandler.CreateDispatcher(db, handler).DeliverAsync(order.Id);
         Assert.Equal(1, handler.GameServer.GrantCalls);
         Assert.Equal(ChannelTransactionResult.Confirmed, db.MainDb.Queryable<GamePlayerOrderChannelTransactionEntity>().Single().Result);
@@ -804,9 +814,12 @@ public sealed class CommerceApplicationIsolationTests
         var receipt = GamePayVerifyResponse.Succeeded("trade", "9001", "{}");
         receipt.PaidAmount = 6.50m;
         receipt.Currency = "USD";
-        Assert.Equal(0, (await controller.Verify(new() { UserId = User, PackageId = OwnPackage, OrderId = id }, new ReceiptVerifier { Result = receipt })).Data!.Rcode);
-        Assert.NotEqual(0, Code(await controller.Report(new() { UserId = User, PackageId = OwnPackage, OrderId = id,
-            PayChannel = 7, ProductId = "9001", RealMoney = 2, Currency = "EUR" })));
+        Assert.Equal(0, (await controller.Verify(new GamePlayerOrderVerifyRequest { UserId = User, PackageId = OwnPackage, OrderId = id }, new ReceiptVerifier { Result = receipt })).Data!.Rcode);
+        Assert.NotEqual(0, Code(await controller.Report(new GamePlayerOrderReportRequest
+        {
+            UserId = User, PackageId = OwnPackage, OrderId = id,
+            PayChannel = 7, ProductId = "9001", RealMoney = 2, Currency = "EUR"
+        })));
         var order = db.MainDb.Queryable<GamePlayerOrderEntity>().Single();
         Assert.Equal("USD", order.Currency);
         Assert.Equal(650u, order.Amount);

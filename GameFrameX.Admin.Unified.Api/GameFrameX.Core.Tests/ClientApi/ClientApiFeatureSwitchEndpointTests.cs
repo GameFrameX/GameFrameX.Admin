@@ -28,7 +28,7 @@ public sealed class ClientApiFeatureSwitchEndpointTests
             Channel = "official",
             AppVersion = "1.0.0",
             DeviceId = deviceId,
-            Version = version,
+            Version = version
         };
     }
 
@@ -58,7 +58,7 @@ public sealed class ClientApiFeatureSwitchEndpointTests
             Channel = GameDimensionConst.ChannelNameDefault,
             Priority = 0,
             RolloutPercent = rolloutPercent,
-            DeviceWhitelistJson = deviceWhitelistJson,
+            DeviceWhitelistJson = deviceWhitelistJson
         };
     }
 
@@ -92,8 +92,8 @@ public sealed class ClientApiFeatureSwitchEndpointTests
         using (var db = NewDb())
         {
             db.InitBusinessTables(typeof(GameAppFeatureSwitchEntity), typeof(GameAppPackageEntity));
-            db.SeedFeatureSwitch(Row(1, "activity.summer", "{\"enabled\":true}", audience: FeatureSwitchAudienceValues.Client));
-            db.SeedFeatureSwitch(Row(2, "login.banner", "{\"v\":1}", audience: FeatureSwitchAudienceValues.Both));
+            db.SeedFeatureSwitch(Row(1, "activity.summer", "{\"enabled\":true}", FeatureSwitchAudienceValues.Client));
+            db.SeedFeatureSwitch(Row(2, "login.banner", "{\"v\":1}", FeatureSwitchAudienceValues.Both));
             var controller = CreateController(db);
             Attach(db, controller);
 
@@ -132,7 +132,7 @@ public sealed class ClientApiFeatureSwitchEndpointTests
             var first = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.GetInfo(Request())));
             var version = first.GetProperty("Version").GetString();
 
-            var second = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.GetInfo(Request(version: version))));
+            var second = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.GetInfo(Request(version))));
 
             Assert.True(second.GetProperty("Unchanged").GetBoolean());
             Assert.Equal(version, second.GetProperty("Version").GetString());
@@ -159,7 +159,7 @@ public sealed class ClientApiFeatureSwitchEndpointTests
             row.ValueJson = "{\"v\":2}";
             db.MainDb.Updateable(row).ExecuteCommand();
 
-            var second = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.GetInfo(Request(version: oldVersion))));
+            var second = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.GetInfo(Request(oldVersion))));
 
             Assert.False(second.GetProperty("Unchanged").GetBoolean());
             Assert.NotEqual(oldVersion, second.GetProperty("Version").GetString());
@@ -205,8 +205,8 @@ public sealed class ClientApiFeatureSwitchEndpointTests
         using (var db = NewDb())
         {
             db.InitBusinessTables(typeof(GameAppFeatureSwitchEntity), typeof(GameAppPackageEntity));
-            db.SeedFeatureSwitch(Row(1, "economy.drop_rate", "{\"rate\":2}", audience: FeatureSwitchAudienceValues.Server));
-            db.SeedFeatureSwitch(Row(2, "login.banner", "{\"v\":1}", audience: FeatureSwitchAudienceValues.Both));
+            db.SeedFeatureSwitch(Row(1, "economy.drop_rate", "{\"rate\":2}", FeatureSwitchAudienceValues.Server));
+            db.SeedFeatureSwitch(Row(2, "login.banner", "{\"v\":1}", FeatureSwitchAudienceValues.Both));
             var controller = CreateController(db);
             Attach(db, controller);
 

@@ -18,7 +18,6 @@ namespace GameFrameX.Core.Tests.GameBusiness;
 /// </summary>
 public sealed class GameAppFeatureSwitchServiceTests : IDisposable
 {
-
     private readonly LegacyAdminTestDatabase _database = new("gameAppFeatureSwitch/add", "gameAppFeatureSwitch/update", "gameAppFeatureSwitch/page");
     private readonly SqlSugarScope _db;
 
@@ -260,7 +259,7 @@ public sealed class GameAppFeatureSwitchServiceTests : IDisposable
             SwitchKey = row.SwitchKey,
             DisplayName = row.DisplayName,
             Audience = row.Audience,
-            ValueJson = "{\"v\":2}",
+            ValueJson = "{\"v\":2}"
         });
 
         var stored = await _db.Queryable<GameAppFeatureSwitchEntity>().FirstAsync(u => u.Id == row.Id);
@@ -283,7 +282,7 @@ public sealed class GameAppFeatureSwitchServiceTests : IDisposable
             SwitchKey = row.SwitchKey,
             DisplayName = "改名后",
             Audience = row.Audience,
-            ValueJson = "{\"v\":2}",
+            ValueJson = "{\"v\":2}"
         });
 
         var stored = await _db.Queryable<GameAppFeatureSwitchEntity>().FirstAsync(u => u.Id == row.Id);
@@ -304,7 +303,7 @@ public sealed class GameAppFeatureSwitchServiceTests : IDisposable
             SwitchKey = "switch.missing",
             DisplayName = "不存在",
             Audience = "both",
-            ValueJson = "{}",
+            ValueJson = "{}"
         }));
     }
 
@@ -322,7 +321,7 @@ public sealed class GameAppFeatureSwitchServiceTests : IDisposable
 
         var page = await _database.For("gameAppFeatureSwitch/page", service).PageAsync(new PageGameAppFeatureSwitchRequest());
         Assert.Equal(3, page.Items.Count());
-        var filtered = await _database.For("gameAppFeatureSwitch/page", service).PageAsync(new PageGameAppFeatureSwitchRequest { SwitchKey = "switch.default", });
+        var filtered = await _database.For("gameAppFeatureSwitch/page", service).PageAsync(new PageGameAppFeatureSwitchRequest { SwitchKey = "switch.default" });
         Assert.Equal("switch.default", Assert.Single(filtered.Items).SwitchKey);
     }
 
@@ -338,8 +337,8 @@ public sealed class GameAppFeatureSwitchServiceTests : IDisposable
     {
         _database.Enter("gameAppFeatureSwitch/add");
         return new GameAppFeatureSwitchService(
-            new SqlSugarRepository<GameAppFeatureSwitchEntity> { Context = _db, },
-            new SqlSugarRepository<GameAppPackageEntity> { Context = _db, });
+            new SqlSugarRepository<GameAppFeatureSwitchEntity> { Context = _db },
+            new SqlSugarRepository<GameAppPackageEntity> { Context = _db });
     }
 
     private static AddGameAppFeatureSwitchRequest NewRequest(string switchKey)
@@ -349,7 +348,7 @@ public sealed class GameAppFeatureSwitchServiceTests : IDisposable
             SwitchKey = switchKey,
             DisplayName = switchKey,
             Audience = FeatureSwitchAudienceValues.Both,
-            ValueJson = "{}",
+            ValueJson = "{}"
         };
     }
 
@@ -375,7 +374,7 @@ public sealed class GameAppFeatureSwitchServiceTests : IDisposable
             RolloutPercent = 100,
             IsEnabled = true,
             CreatedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-            IsDeleted = false,
+            IsDeleted = false
         });
         return Task.CompletedTask;
     }
@@ -394,7 +393,7 @@ public sealed class GameAppFeatureSwitchServiceTests : IDisposable
             ChannelName = "官方",
             IsEnabled = true,
             CreatedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-            IsDeleted = false,
+            IsDeleted = false
         });
         return Task.CompletedTask;
     }

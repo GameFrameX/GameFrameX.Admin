@@ -49,14 +49,10 @@ public sealed class WeChatMiniGamePayloadBindingTests
             var order = await UnboundOrderAsync(db);
             var options = WeChatMiniGameDeliveryTests.Options(applicationId: db.TestApplication.Id);
             if (scenario == "expired")
-            {
                 await db.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(row => row.ExpiresAt == 1).Where(row => row.Id == order.Id).ExecuteCommandAsync();
-            }
             else
-            {
-                await db.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(row => row.Status == GameFrameX.Entity.Enum.GamePlayerOrderStatusEnum.Voided)
+                await db.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(row => row.Status == Entity.Enum.GamePlayerOrderStatusEnum.Voided)
                     .Where(row => row.Id == order.Id).ExecuteCommandAsync();
-            }
 
             var payload = await Provider(db, options, "openid-1").CreatePayloadAsync(GamePlayerOrderPaymentMapper.ToContract(order), new HttpClient(), CancellationToken.None);
 

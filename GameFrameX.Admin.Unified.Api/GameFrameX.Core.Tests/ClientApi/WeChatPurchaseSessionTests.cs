@@ -83,6 +83,7 @@ public sealed class WeChatPurchaseSessionTests
                 request.BindVerifiedAccount = true;
                 Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await login.AuthorizeAsync(loginContext, 7001, request))));
                 Assert.Contains(logger.Warnings, message => message.Contains("缺少有效独立账号证明"));
+
                 async Task RejectInvalidOwner(long userId, long applicationId, string reason)
                 {
                     var invalidToken = await issuer.IssueAsync(new GameUserEntity { Id = userId }, "Email", applicationId);
@@ -98,6 +99,7 @@ public sealed class WeChatPurchaseSessionTests
                     await RejectInvalidOwner(invalid, db.TestApplication.Id, "缺少有效独立账号证明");
                     await RejectInvalidOwner(1001, invalid, "应用归属不一致");
                 }
+
                 logger.Warnings.Clear();
                 var wrongApplication = await issuer.IssueAsync(await db.MainDb.Queryable<GameUserEntity>()
                     .SingleAsync(row => row.Id == 1001), "Email", db.TestApplication.Id + 1);
@@ -121,7 +123,7 @@ public sealed class WeChatPurchaseSessionTests
                 var result = ClientApiResultReader.Read(await login.AuthorizeAsync(loginContext, 7001, request));
                 Assert.Equal(0, ClientApiResultReader.Code(result));
                 var data = ClientApiResultReader.Data(result);
-                Assert.Equal(db.TestApplication.Id.ToString(),data.GetProperty("ApplicationId").GetString());
+                Assert.Equal(db.TestApplication.Id.ToString(), data.GetProperty("ApplicationId").GetString());
                 Assert.False(data.TryGetProperty("Environment", out _));
                 var session = await db.MainDb.Queryable<GameWeChatMiniGameSessionEntity>().SingleAsync();
                 Assert.Equal(7001, session.PackageId);
@@ -167,16 +169,27 @@ public sealed class WeChatPurchaseSessionTests
         }
     }
 
-    private sealed class SessionContextController : Microsoft.AspNetCore.Mvc.Controller { }
+    private sealed class SessionContextController : Microsoft.AspNetCore.Mvc.Controller
+    {
+    }
 
     internal sealed class BindingLogger : ILogger<GamePlayerOrderAuthorizationService>, ILogger<GamePlayerOrderController>
     {
         public List<string> Warnings { get; } = new();
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull
+        {
+            return null;
+        }
+
+        public bool IsEnabled(LogLevel logLevel)
+        {
+            return true;
+        }
+
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
-            if (logLevel == LogLevel.Warning) { Warnings.Add(formatter(state, exception)); }
+            if (logLevel == LogLevel.Warning) Warnings.Add(formatter(state, exception));
         }
     }
 }

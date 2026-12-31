@@ -24,6 +24,7 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
 {
     /// <summary>与 WeChatMiniGameDeliveryTests.Options() 写入的小游戏应用标识一致。</summary>
     private const string MiniGameApplicationIdentifier = "wxba5fad812f8e6fb9";
+
     private const string InGameEvent = "minigame_game_pay_goods_deliver_notify";
     private const string MallEvent = "minigame_h5_goods_deliver_notify";
     private const string Timestamp = "1800000000";
@@ -69,10 +70,7 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
     public void VerifyPush_SafeMode_MissingMessageSignatureOrEncodingKey_Fails(bool configuredKey, bool withSignature)
     {
         var options = WeChatMiniGameDeliveryTests.Options();
-        if (configuredKey)
-        {
-            options.MessagePushEncodingAesKey = NewEncodingAesKey();
-        }
+        if (configuredKey) options.MessagePushEncodingAesKey = NewEncodingAesKey();
 
         var cipherText = EncryptPushMessage(NewEncodingAesKey(), MiniGameApplicationIdentifier, "{}").CipherText;
         var messageSignature = withSignature ? WeChatMiniGameSignature.ComputePushSignature(options.MessagePushToken, Timestamp, Nonce, cipherText) : string.Empty;
@@ -152,7 +150,7 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
         var options = WeChatMiniGameDeliveryTests.Options();
 
         var delivery = WeChatMiniGameDeliveryPushVerifier.VerifyDelivery(options,
-            SignedDelivery(options, JsonSerializer.Serialize(Payload("PO-MISMATCH", quantity: quantity, zoneId: zoneId))));
+            SignedDelivery(options, JsonSerializer.Serialize(Payload("PO-MISMATCH", quantity, zoneId))));
 
         AssertRejection(delivery, "道具数量或分区不匹配");
     }
@@ -272,7 +270,7 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
             Assert.Equal(99999, reply.Payload.GetProperty("ErrCode").GetInt32());
             Assert.Equal("等待游戏服持久回执", reply.Payload.GetProperty("ErrMsg").GetString());
             var refreshed = await db.MainDb.Queryable<GamePlayerOrderEntity>().SingleAsync(row => row.OrderId == order.OrderId);
-            Assert.Equal(GameFrameX.Entity.Enum.GamePlayerOrderStatusEnum.NotShipped, refreshed.Status);
+            Assert.Equal(Entity.Enum.GamePlayerOrderStatusEnum.NotShipped, refreshed.Status);
             Assert.Equal(1, await db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().CountAsync());
             Assert.Equal(ChannelTransactionResult.Confirmed,
                 (await db.MainDb.Queryable<GamePlayerOrderChannelTransactionEntity>().SingleAsync()).Result);
@@ -301,7 +299,7 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
             Assert.Equal(1, await db.MainDb.Queryable<GamePlayerOrderChannelTransactionEntity>().CountAsync());
 
             // 游戏服持久回执落地后同一笔通知再次到达：按官方约定回成功，但不再产生新的履约意图。
-            await db.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(row => row.Status == GameFrameX.Entity.Enum.GamePlayerOrderStatusEnum.Shipped)
+            await db.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(row => row.Status == Entity.Enum.GamePlayerOrderStatusEnum.Shipped)
                 .Where(row => row.Id == order.Id).ExecuteCommandAsync();
             var settled = await NotifyAsync(controller, push.Body, query);
 
@@ -337,7 +335,7 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
             Assert.Equal(99999, reply.Payload.GetProperty("ErrCode").GetInt32());
             Assert.Equal(expected, reply.Payload.GetProperty("ErrMsg").GetString());
             Assert.Empty(await db.MainDb.Queryable<GamePlayerOrderChannelTransactionEntity>().ToListAsync());
-            Assert.Equal(GameFrameX.Entity.Enum.GamePlayerOrderStatusEnum.Unpaid,
+            Assert.Equal(Entity.Enum.GamePlayerOrderStatusEnum.Unpaid,
                 (await db.MainDb.Queryable<GamePlayerOrderEntity>().SingleAsync(row => row.Id == order.Id)).Status);
         }
     }
@@ -356,9 +354,9 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
             var push = WeChatMiniGameDeliveryTests.BuildDeliveryPush(order, false, false);
             var body = push.Body;
             var signature = push.Signature;
-            if (scenario == "safe-mode-required") { options.MessagePushEncodingAesKey = NewEncodingAesKey(); }
-            if (scenario == "plaintext-signature-tampered") { signature = FlipLastCharacter(signature); }
-            if (scenario == "malformed-json") { body = "not-json"; }
+            if (scenario == "safe-mode-required") options.MessagePushEncodingAesKey = NewEncodingAesKey();
+            if (scenario == "plaintext-signature-tampered") signature = FlipLastCharacter(signature);
+            if (scenario == "malformed-json") body = "not-json";
 
             var reply = await NotifyAsync(Controller(db, options), body, "?timestamp=" + push.Timestamp + "&nonce=" + push.Nonce + "&signature=" + signature);
 
@@ -366,7 +364,7 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
             Assert.Equal(99999, reply.Payload.GetProperty("ErrCode").GetInt32());
             Assert.Equal(expected, reply.Payload.GetProperty("ErrMsg").GetString());
             Assert.Empty(await db.MainDb.Queryable<GamePlayerOrderChannelTransactionEntity>().ToListAsync());
-            Assert.Equal(GameFrameX.Entity.Enum.GamePlayerOrderStatusEnum.Unpaid,
+            Assert.Equal(Entity.Enum.GamePlayerOrderStatusEnum.Unpaid,
                 (await db.MainDb.Queryable<GamePlayerOrderEntity>().SingleAsync(row => row.Id == order.Id)).Status);
         }
     }
@@ -389,7 +387,7 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
             case "missing-minigame":
                 return JsonSerializer.Serialize(new Dictionary<string, object?> { ["Event"] = InGameEvent });
             case "quantity":
-                return SignedDelivery(options, JsonSerializer.Serialize(Payload(outTradeNo, quantity: 2)));
+                return SignedDelivery(options, JsonSerializer.Serialize(Payload(outTradeNo, 2)));
             case "zone":
                 return SignedDelivery(options, JsonSerializer.Serialize(Payload(outTradeNo, zoneId: "2")));
             case "pay-event-signature":
@@ -416,7 +414,7 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
             ["CreateTime"] = 1_800_000_000,
             ["MsgType"] = "event",
             ["Event"] = eventName,
-            ["MiniGame"] = new Dictionary<string, object?> { ["Payload"] = payload, ["PayEventSig"] = payEventSignature },
+            ["MiniGame"] = new Dictionary<string, object?> { ["Payload"] = payload, ["PayEventSig"] = payEventSignature }
         });
     }
 
@@ -433,9 +431,9 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
                 ["ProductId"] = "100121",
                 ["Quantity"] = quantity,
                 ["ZoneId"] = zoneId,
-                ["ActualPrice"] = actualPrice,
+                ["ActualPrice"] = actualPrice
             },
-            ["WeChatPayInfo"] = new Dictionary<string, object?> { ["TransactionId"] = "wx-txn-1" },
+            ["WeChatPayInfo"] = new Dictionary<string, object?> { ["TransactionId"] = "wx-txn-1" }
         };
     }
 
@@ -455,14 +453,11 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
     /// <summary>按微信安全模式加密：明文为 random(16B) + msg_len(4B, 网络字节序) + msg + 应用标识，AES-256-CBC，整块填充。</summary>
     private static EncryptedPush EncryptPushMessage(string encodingAesKey, string applicationIdentifier, string message)
     {
-        var key = Convert.FromBase64String(encodingAesKey.PadRight(encodingAesKey.Length + ((4 - encodingAesKey.Length % 4) % 4), '='));
+        var key = Convert.FromBase64String(encodingAesKey.PadRight(encodingAesKey.Length + (4 - encodingAesKey.Length % 4) % 4, '='));
         var random = new byte[16];
         RandomNumberGenerator.Fill(random);
         var length = BitConverter.GetBytes(message.Length);
-        if (BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(length);
-        }
+        if (BitConverter.IsLittleEndian) Array.Reverse(length);
 
         var plain = random.Concat(length).Concat(Encoding.UTF8.GetBytes(message)).Concat(Encoding.UTF8.GetBytes(applicationIdentifier)).ToArray();
         var padding = (byte)(32 - plain.Length % 32);

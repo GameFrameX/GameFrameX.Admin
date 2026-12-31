@@ -24,7 +24,7 @@ public class ClientApiTestHostTests
 
                 response.EnsureSuccessStatusCode();
                 Assert.Equal("*", response.Headers.GetValues("Access-Control-Allow-Origin").Single());
-                Assert.Equal(new[] { "Resolution", "Expiration", "AppResolution", "Endpoint", }, observedSteps);
+                Assert.Equal(new[] { "Resolution", "Expiration", "AppResolution", "Endpoint" }, observedSteps);
             }
         }
     }
@@ -32,52 +32,52 @@ public class ClientApiTestHostTests
     private static async Task<IHost> CreateHostAsync(ICollection<string> observedSteps)
     {
         var host = new HostBuilder()
-                   .ConfigureWebHost(webBuilder =>
-                   {
-                       webBuilder.UseTestServer();
-                       webBuilder.ConfigureServices(services =>
-                       {
-                           services.AddRouting();
-                           services.AddCors(options =>
-                           {
-                               options.AddPolicy("CorsPolicy", policy =>
-                               {
-                                   policy.AllowAnyOrigin()
-                                         .AllowAnyHeader()
-                                         .AllowAnyMethod();
-                               });
-                           });
-                       });
-                       webBuilder.Configure(app =>
-                       {
-                           app.UseRouting();
-                           app.UseCors("CorsPolicy");
-                           app.Use(async (context, next) =>
-                           {
-                               observedSteps.Add("Resolution");
-                               await next();
-                           });
-                           app.Use(async (context, next) =>
-                           {
-                               observedSteps.Add("Expiration");
-                               await next();
-                           });
-                           app.Use(async (context, next) =>
-                           {
-                               observedSteps.Add("AppResolution");
-                               await next();
-                           });
-                           app.UseEndpoints(endpoints =>
-                           {
-                               endpoints.MapGet("/health", async context =>
-                               {
-                                   observedSteps.Add("Endpoint");
-                                   await context.Response.WriteAsync("ok");
-                               });
-                           });
-                       });
-                   })
-                   .Build();
+            .ConfigureWebHost(webBuilder =>
+            {
+                webBuilder.UseTestServer();
+                webBuilder.ConfigureServices(services =>
+                {
+                    services.AddRouting();
+                    services.AddCors(options =>
+                    {
+                        options.AddPolicy("CorsPolicy", policy =>
+                        {
+                            policy.AllowAnyOrigin()
+                                .AllowAnyHeader()
+                                .AllowAnyMethod();
+                        });
+                    });
+                });
+                webBuilder.Configure(app =>
+                {
+                    app.UseRouting();
+                    app.UseCors("CorsPolicy");
+                    app.Use(async (context, next) =>
+                    {
+                        observedSteps.Add("Resolution");
+                        await next();
+                    });
+                    app.Use(async (context, next) =>
+                    {
+                        observedSteps.Add("Expiration");
+                        await next();
+                    });
+                    app.Use(async (context, next) =>
+                    {
+                        observedSteps.Add("AppResolution");
+                        await next();
+                    });
+                    app.UseEndpoints(endpoints =>
+                    {
+                        endpoints.MapGet("/health", async context =>
+                        {
+                            observedSteps.Add("Endpoint");
+                            await context.Response.WriteAsync("ok");
+                        });
+                    });
+                });
+            })
+            .Build();
 
         await host.StartAsync();
         return host;

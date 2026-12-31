@@ -8,8 +8,8 @@ public class PaymentChannelSelectorTests
     public void SelectBestChannel_UsesPreferredChannelWhenAvailable()
     {
         var selector = CreateSelector(
-            new[] { "apple", "google", },
-            new[] { "apple", "google", });
+            new[] { "apple", "google" },
+            new[] { "apple", "google" });
 
         var channel = selector.SelectBestChannel(platform: "iOS", preferredChannel: "APPLE");
 
@@ -20,8 +20,8 @@ public class PaymentChannelSelectorTests
     public void SelectBestChannel_SkipsPreferredChannelWhenBackendConfigDoesNotExist()
     {
         var selector = CreateSelector(
-            new[] { "apple", "google", },
-            new[] { "google", });
+            new[] { "apple", "google" },
+            new[] { "google" });
 
         var channel = selector.SelectBestChannel(platform: "Android", preferredChannel: "apple");
 
@@ -32,20 +32,20 @@ public class PaymentChannelSelectorTests
     public void GetAvailableChannels_ReturnsSupportedChannelsWithBackendConfig()
     {
         var selector = CreateSelector(
-            new[] { "apple", "google", "xsolla", "alipay", },
-            new[] { "apple", "xsolla", });
+            new[] { "apple", "google", "xsolla", "alipay" },
+            new[] { "apple", "xsolla" });
 
         var channels = selector.GetAvailableChannels("us", "ios").ToArray();
 
-        Assert.Equal(new[] { "apple", "xsolla", }, channels);
+        Assert.Equal(new[] { "apple", "xsolla" }, channels);
     }
 
     [Fact]
     public void SelectBestChannel_ReturnsFirstAvailableSupportedChannel()
     {
         var selector = CreateSelector(
-            new[] { "apple", "google", "xsolla", },
-            new[] { "google", "xsolla", });
+            new[] { "apple", "google", "xsolla" },
+            new[] { "google", "xsolla" });
 
         var channel = selector.SelectBestChannel();
 
@@ -94,7 +94,7 @@ public class PaymentChannelSelectorTests
         public IEnumerable<IPaymentOptionSetting> GetOptionSettings(string channelName)
         {
             var setting = GetOptionSetting(channelName);
-            return setting == null ? Array.Empty<IPaymentOptionSetting>() : new[] { setting, };
+            return setting == null ? Array.Empty<IPaymentOptionSetting>() : new[] { setting };
         }
     }
 

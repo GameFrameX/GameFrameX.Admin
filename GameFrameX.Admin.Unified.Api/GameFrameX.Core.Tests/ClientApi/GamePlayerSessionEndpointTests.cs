@@ -61,9 +61,10 @@ public sealed class GamePlayerSessionEndpointTests : IDisposable
     private const string DeviceSecret = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     private const string OtherDeviceSecret = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
     private const string ChangeNamePath = "/game/api/req_player_change_name";
+
     private static readonly string[] RetiredActions =
     {
-        "ChangePlayerName", "Add", "Delete", "Update", "GetList", "Login", "Get", "GetById",
+        "ChangePlayerName", "Add", "Delete", "Update", "GetList", "Login", "Get", "GetById"
     };
 
     /// <summary>模拟游戏服：记录全部请求，改名命令按设定回执，其余路径一律 404。</summary>
@@ -84,7 +85,7 @@ public sealed class GamePlayerSessionEndpointTests : IDisposable
             ZeroBytes,
 
             /// <summary>HTTP 200，正文取 <see cref="GameServer.RawChangeNameReply"/>，逐种回执形态使用。</summary>
-            Raw,
+            Raw
         }
 
         public Reply ChangeNameReply { get; set; } = Reply.Accepted;
@@ -106,15 +107,10 @@ public sealed class GamePlayerSessionEndpointTests : IDisposable
             {
                 Requests.Add(request.Method + " " + path + " " + body);
             }
-            if (!string.Equals(path, ChangeNamePath, StringComparison.OrdinalIgnoreCase))
-            {
-                return Json(HttpStatusCode.NotFound, "{}");
-            }
 
-            if (BeforeReply != null)
-            {
-                await BeforeReply(body);
-            }
+            if (!string.Equals(path, ChangeNamePath, StringComparison.OrdinalIgnoreCase)) return Json(HttpStatusCode.NotFound, "{}");
+
+            if (BeforeReply != null) await BeforeReply(body);
 
             switch (ChangeNameReply)
             {
@@ -210,21 +206,9 @@ public sealed class GamePlayerSessionEndpointTests : IDisposable
 
     private sealed record Reply(HttpStatusCode Status, JsonElement Root)
     {
-        public int Code
-        {
-            get
-            {
-                return Root.ValueKind == JsonValueKind.Undefined ? 0 : Root.GetProperty("code").GetInt32();
-            }
-        }
+        public int Code => Root.ValueKind == JsonValueKind.Undefined ? 0 : Root.GetProperty("code").GetInt32();
 
-        public JsonElement Data
-        {
-            get
-            {
-                return Root.GetProperty("data");
-            }
-        }
+        public JsonElement Data => Root.GetProperty("data");
     }
 
     [Fact]
@@ -253,10 +237,7 @@ public sealed class GamePlayerSessionEndpointTests : IDisposable
                     }
                 }
 
-                foreach (var operation in new[] { "List", "Register", "Login", "Get", "ChangeName" })
-                {
-                    Assert.Contains("api/GamePlayer/" + operation, routes);
-                }
+                foreach (var operation in new[] { "List", "Register", "Login", "Get", "ChangeName" }) Assert.Contains("api/GamePlayer/" + operation, routes);
 
                 Assert.DoesNotContain(endpoints, endpoint => endpoint.Metadata.GetMetadata<ControllerActionDescriptor>()?.ControllerTypeInfo.Name == "GameRoleController");
                 Assert.Contains("GameLoginTicketKey.PublicKeys", ControllerActions(endpoints));
@@ -289,7 +270,7 @@ public sealed class GamePlayerSessionEndpointTests : IDisposable
                 await database.MainDb.Updateable<GamePlayerEntity>().SetColumns(row => new GamePlayerEntity
                 {
                     Level = 7, State = 1, Avatar = 3, AvatarFrame = 4, Gender = true, CurrentLevelConfigId = 9, CurrentExp = 1234567890123,
-                    IsSandbox = true, LastLoginTime = 1700000000, OnlineTime = 42,
+                    IsSandbox = true, LastLoginTime = 1700000000, OnlineTime = 42
                 }).Where(row => row.Id == 7001).ExecuteCommandAsync();
 
                 var response = await PostAsync(client, "/api/GamePlayer/Get", Session(), login.AccessToken);
@@ -369,30 +350,24 @@ public sealed class GamePlayerSessionEndpointTests : IDisposable
             {
                 const string path = "/api/GamePlayer/Get";
                 foreach (var body in new[] { "", "null", "{", "{\"PlayerId\":true}" })
-                {
                     using (var response = await client.PostAsync(path, new StringContent(body, Encoding.UTF8, "application/json")))
                     {
                         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
                         Assert.Empty(await response.Content.ReadAsByteArrayAsync());
                     }
-                }
 
                 foreach (var mediaType in new[] { "text/plain", "text/json" })
-                {
                     using (var response = await client.PostAsync(path, new StringContent("{}", Encoding.UTF8, mediaType)))
                     {
                         Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
                         Assert.Empty(await response.Content.ReadAsByteArrayAsync());
                     }
-                }
 
                 foreach (var body in new[] { "{}", "{\"playerId\":\"7001\"}" })
-                {
                     using (var response = await client.PostAsync(path, new StringContent(body, Encoding.UTF8, "application/json")))
                     {
                         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
                     }
-                }
             }
         }
     }
@@ -578,7 +553,7 @@ public sealed class GamePlayerSessionEndpointTests : IDisposable
                 var penalty = await database.MainDb.Insertable(new GamePenaltyEntity
                 {
                     ApplicationId = Application, TargetType = PenaltyTargetTypeEnum.Player, TargetId = "7001", ActionType = action,
-                    Status = PenaltyStatusEnum.Active, Reason = "改名阻断", RevokeReason = string.Empty, AreaId = Area,
+                    Status = PenaltyStatusEnum.Active, Reason = "改名阻断", RevokeReason = string.Empty, AreaId = Area
                 }).ExecuteReturnEntityAsync();
 
                 var rejected = await PostAsync(client, "/api/GamePlayer/ChangeName", Session(7001, "New"), login.AccessToken);
@@ -671,7 +646,7 @@ public sealed class GamePlayerSessionEndpointTests : IDisposable
                 var response = await PostAsync(client, "/api/GamePlayer/ChangeName", new
                 {
                     PackageId = Package.ToString(), Channel = "device", PlayerId = 7001, Name = "New",
-                    UserId = other, AccountId = other.ToString(), AreaId = OtherArea,
+                    UserId = other, AccountId = other.ToString(), AreaId = OtherArea
                 }, login.AccessToken);
 
                 AssertOk(response);
@@ -770,7 +745,7 @@ public sealed class GamePlayerSessionEndpointTests : IDisposable
                     nameWhenSecondArrived = row.Name;
                     versionWhenSecondArrived = row.RowVersion;
                     secondArrived.TrySetResult();
-                },
+                }
             };
             await using (var host = await StartHostAsync(database, server, new SigningKeys(rsa)))
             using (var client = host.GetTestClient())
@@ -914,7 +889,7 @@ public sealed class GamePlayerSessionEndpointTests : IDisposable
                         arrived.TrySetResult();
                         await release.Task;
                     }
-                },
+                }
             };
             await using (var host = await StartHostAsync(database, server, new SigningKeys(rsa)))
             using (var client = host.GetTestClient())
@@ -1044,7 +1019,7 @@ public sealed class GamePlayerSessionEndpointTests : IDisposable
                         ValidIssuer = ClientApiPlatformDefaults.GameLoginTicketIssuer,
                         ValidAudience = ClientApiPlatformDefaults.GameLoginTicketAudience,
                         IssuerSigningKey = new RsaSecurityKey(rsa.ExportParameters(false)) { KeyId = publishedKey.Kid },
-                        ValidateLifetime = true,
+                        ValidateLifetime = true
                     });
                     Assert.True(validation.IsValid, validation.Exception?.ToString());
                 }
@@ -1145,7 +1120,7 @@ public sealed class GamePlayerSessionEndpointTests : IDisposable
     {
         var response = await PostAsync(client, "/api/GameAccount/Login", new
         {
-            PackageId = Package.ToString(), Channel = "device", Provider = "device", Credential = new { DeviceSecret = secret },
+            PackageId = Package.ToString(), Channel = "device", Provider = "device", Credential = new { DeviceSecret = secret }
         });
         AssertOk(response);
         return new Login(long.Parse(response.Data.GetProperty("AccountId").GetString()!), response.Data.GetProperty("AccessToken").GetString()!);
@@ -1162,10 +1137,7 @@ public sealed class GamePlayerSessionEndpointTests : IDisposable
         using (var request = new HttpRequestMessage(HttpMethod.Post, path))
         {
             request.Content = JsonContent.Create(body, options: new JsonSerializerOptions());
-            if (bearer != null)
-            {
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
-            }
+            if (bearer != null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
 
             using (var response = await client.SendAsync(request))
             {
@@ -1184,7 +1156,7 @@ public sealed class GamePlayerSessionEndpointTests : IDisposable
         {
             Claims = claims, NotBefore = DateTime.UtcNow.AddMinutes(-10), IssuedAt = DateTime.UtcNow.AddMinutes(-10),
             Expires = DateTime.UtcNow.AddMinutes(-2),
-            SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(SHA256.HashData(Encoding.UTF8.GetBytes(SigningKey))), SecurityAlgorithms.HmacSha256),
+            SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(SHA256.HashData(Encoding.UTF8.GetBytes(SigningKey))), SecurityAlgorithms.HmacSha256)
         });
     }
 

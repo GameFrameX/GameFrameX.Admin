@@ -41,14 +41,14 @@ public sealed class KeyLifecycleRotateTests : IDisposable
     {
         return new GameLoginTicketKeyService(
             new SqlSugarRepository<GameLoginTicketKeyEntity>(_db.MainDb),
-            new GameFrameX.Core.Service.User.CurrentUserContext(new Microsoft.AspNetCore.Http.HttpContextAccessor()));
+            new Service.User.CurrentUserContext(new Microsoft.AspNetCore.Http.HttpContextAccessor()));
     }
 
     private ClientApiPolicyService CreatePolicyService()
     {
         return new ClientApiPolicyService(
             new SqlSugarRepository<ClientApiPolicyEntity>(_db.MainDb),
-            new GameFrameX.Core.Service.User.CurrentUserContext(new Microsoft.AspNetCore.Http.HttpContextAccessor()));
+            new Service.User.CurrentUserContext(new Microsoft.AspNetCore.Http.HttpContextAccessor()));
     }
 
     /// <summary>
@@ -58,7 +58,6 @@ public sealed class KeyLifecycleRotateTests : IDisposable
     {
         var oldKey = new GameLoginTicketKeyEntity
         {
-           
             ApplicationId = _db.ApplicationId,
             Kid = "kid-old-active",
             Algorithm = "RS256",
@@ -67,7 +66,7 @@ public sealed class KeyLifecycleRotateTests : IDisposable
             NotBeforeTime = TimerHelper.UnixTimeSeconds() - 3600,
             ExpireTime = null,
             IsEnabled = true,
-            Remark = "seed",
+            Remark = "seed"
         };
         _db.Insert(oldKey);
         return _db.MainDb.Queryable<GameLoginTicketKeyEntity>().First(u => u.Kid == "kid-old-active");
@@ -91,7 +90,7 @@ public sealed class KeyLifecycleRotateTests : IDisposable
         Assert.NotNull(storedOld.RotatedTime);
         Assert.InRange(storedOld.RotatedTime.Value, before, after);
         Assert.InRange(storedOld.ExpireTime!.Value, before + GameLoginTicketKeyService.OldKeyDefaultExpireSeconds,
-                       after + GameLoginTicketKeyService.OldKeyDefaultExpireSeconds);
+            after + GameLoginTicketKeyService.OldKeyDefaultExpireSeconds);
 
         // 新钥立即生效（NotBefore ∈ [before, after]），且未被标记轮换
         var newKey = _db.MainDb.Queryable<GameLoginTicketKeyEntity>().First(u => u.Kid != "kid-old-active");
@@ -106,7 +105,7 @@ public sealed class KeyLifecycleRotateTests : IDisposable
         var now = TimerHelper.UnixTimeSeconds();
         var explicitExpire = now + 30 * 24 * 3600; // 上限边界（恰好 30 天）应放行
 
-        await _db.CallAsync("gameLoginTicketKey/rotate", () => CreateTicketKeyService().RotateAsync(new GameLoginTicketKeyRotateRequest { OldKeyExpireTime = explicitExpire, }));
+        await _db.CallAsync("gameLoginTicketKey/rotate", () => CreateTicketKeyService().RotateAsync(new GameLoginTicketKeyRotateRequest { OldKeyExpireTime = explicitExpire }));
 
         var storedOld = _db.MainDb.Queryable<GameLoginTicketKeyEntity>().First(u => u.Id == oldKey.Id);
         Assert.Equal(explicitExpire, storedOld.ExpireTime);
@@ -119,8 +118,7 @@ public sealed class KeyLifecycleRotateTests : IDisposable
         SeedActiveTicketKey();
         var request = new GameLoginTicketKeyRotateRequest
         {
-           
-            OldKeyExpireTime = TimerHelper.UnixTimeSeconds() + GameLoginTicketKeyService.OldKeyMaxExpireSeconds + 1,
+            OldKeyExpireTime = TimerHelper.UnixTimeSeconds() + GameLoginTicketKeyService.OldKeyMaxExpireSeconds + 1
         };
 
         await Assert.ThrowsAsync<BusinessException>(() => _db.CallAsync("gameLoginTicketKey/rotate", () => CreateTicketKeyService().RotateAsync(request)));
@@ -132,8 +130,7 @@ public sealed class KeyLifecycleRotateTests : IDisposable
         SeedActiveTicketKey();
         var request = new GameLoginTicketKeyRotateRequest
         {
-           
-            OldKeyExpireTime = TimerHelper.UnixTimeSeconds(),
+            OldKeyExpireTime = TimerHelper.UnixTimeSeconds()
         };
 
         await Assert.ThrowsAsync<BusinessException>(() => _db.CallAsync("gameLoginTicketKey/rotate", () => CreateTicketKeyService().RotateAsync(request)));
@@ -156,7 +153,7 @@ public sealed class KeyLifecycleRotateTests : IDisposable
         {
             SigningKey = string.Empty,
             LifetimeMinutes = 30,
-            TicketExpireTime = 0,
+            TicketExpireTime = 0
         }));
         var cipherBefore = _db.MainDb.Queryable<ClientApiPolicyEntity>().Filter(null, true).First(u => u.Id == added.Id).SigningKey;
         var plainBefore = SecretCrypto.Decrypt(cipherBefore);
@@ -165,7 +162,7 @@ public sealed class KeyLifecycleRotateTests : IDisposable
         Assert.Equal(cipherBefore, _db.MainDb.Queryable<ClientApiPolicyEntity>().InSingle(added.Id).SigningKey);
 
         var before = TimerHelper.UnixTimeSeconds();
-        await _db.CallAsync("clientApiPolicy/rotate", () => CreatePolicyService().RotateAsync(new BaseIdRequest { Id = added.Id, }));
+        await _db.CallAsync("clientApiPolicy/rotate", () => CreatePolicyService().RotateAsync(new BaseIdRequest { Id = added.Id }));
         var after = TimerHelper.UnixTimeSeconds();
 
         var stored = _db.MainDb.Queryable<ClientApiPolicyEntity>().Filter(null, true).First(u => u.Id == added.Id);
@@ -183,7 +180,7 @@ public sealed class KeyLifecycleRotateTests : IDisposable
     [Fact]
     public async Task PolicyRotate_MissingRecord_Throws()
     {
-        await Assert.ThrowsAsync<BusinessException>(() => _db.CallAsync("clientApiPolicy/rotate", () => CreatePolicyService().RotateAsync(new BaseIdRequest { Id = 41060401, })));
+        await Assert.ThrowsAsync<BusinessException>(() => _db.CallAsync("clientApiPolicy/rotate", () => CreatePolicyService().RotateAsync(new BaseIdRequest { Id = 41060401 })));
     }
 
     /// <summary>
@@ -208,10 +205,7 @@ public sealed class KeyLifecycleRotateTests : IDisposable
     private static string GetRepositoryRoot([global::System.Runtime.CompilerServices.CallerFilePath] string sourceFile = "")
     {
         var directory = new DirectoryInfo(Path.GetDirectoryName(sourceFile)!);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
-        {
-            directory = directory.Parent!;
-        }
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent!;
 
         return directory.FullName;
     }

@@ -64,23 +64,27 @@ public sealed class ClientApiPaymentCallbackEndpointTests
             SeedOrderGraph(db, 7001, "alipay");
             db.InitBusinessTables(typeof(GamePaymentConfigEntity), typeof(GamePaymentConfigVersionEntity));
             var app = db.TestApplication.Id;
-            var config = new GamePaymentConfigEntity { Id = 301, ApplicationId = app, PackageId = 6001,
-                PayChannel = "alipay", IsEnabled = true, IsDeleted = false, ConfigJson = "{}", Remark = "" };
+            var config = new GamePaymentConfigEntity
+            {
+                Id = 301, ApplicationId = app, PackageId = 6001,
+                PayChannel = "alipay", IsEnabled = true, IsDeleted = false, ConfigJson = "{}", Remark = ""
+            };
             foreach (var merchant in new[] { "first", "unused", "current" })
             {
                 var json = JsonSerializer.Serialize(new AliPayOptionSetting(merchant));
                 config.ConfigJson = json;
                 var transaction = await db.MainDb.Ado.UseTranAsync(async () =>
                 {
-                    if (config.CurrentVersionId == null) { await db.MainDb.Insertable(config).ExecuteCommandAsync(); }
+                    if (config.CurrentVersionId == null) await db.MainDb.Insertable(config).ExecuteCommandAsync();
                     await PaymentVersions.PublishAsync(db.MainDb, config, json);
                 });
                 Assert.True(transaction.IsSuccess, transaction.ErrorMessage);
                 if (merchant == "first")
-                    { await db.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(o => new GamePlayerOrderEntity
-                        { PaymentConfigVersionId = config.CurrentVersionId, ExpiresAt = 4102444800, IsSandbox = false })
-                        .Where(o => o.Id == 7001).ExecuteCommandAsync(); }
+                    await db.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(o => new GamePlayerOrderEntity
+                            { PaymentConfigVersionId = config.CurrentVersionId, ExpiresAt = 4102444800, IsSandbox = false })
+                        .Where(o => o.Id == 7001).ExecuteCommandAsync();
             }
+
             var context = db.CreateHttpContext(6001);
             context.Request.RouteValues["appId"] = app;
             var provider = new PaymentOptionSettingProvider(db.MainDb, new HttpContextAccessor { HttpContext = context });
@@ -137,49 +141,53 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                 var handler = CallbackGameServerHandler.Create();
                 var controller = CreateController(db, handler, CallbackPaymentFactory.WithAliPay(Convert.ToBase64String(rsa.ExportSubjectPublicKeyInfo())));
                 using (var host = await new HostBuilder().ConfigureWebHost(web =>
-                {
-                    web.UseTestServer();
-                    web.ConfigureServices(services =>
-                    {
-                        services.AddSingleton<global::SqlSugar.ISqlSugarClient>(db.MainDb);
-                        services.AddSingleton<PublicCallbackRouteResolver>();
-                        services.AddSingleton(controller);
-                        services.AddControllers().AddApplicationPart(typeof(GamePlayerOrderController).Assembly).AddControllersAsServices();
-                    });
-                    web.Configure(app =>
-                    {
-                        app.UseRouting();
-                        app.UseMiddleware<PublicCallbackResolutionMiddleware>();
-                        app.UseEndpoints(endpoints => endpoints.MapControllers());
-                    });
-                }).StartAsync())
+                       {
+                           web.UseTestServer();
+                           web.ConfigureServices(services =>
+                           {
+                               services.AddSingleton<global::SqlSugar.ISqlSugarClient>(db.MainDb);
+                               services.AddSingleton<PublicCallbackRouteResolver>();
+                               services.AddSingleton(controller);
+                               services.AddControllers().AddApplicationPart(typeof(GamePlayerOrderController).Assembly).AddControllersAsServices();
+                           });
+                           web.Configure(app =>
+                           {
+                               app.UseRouting();
+                               app.UseMiddleware<PublicCallbackResolutionMiddleware>();
+                               app.UseEndpoints(endpoints => endpoints.MapControllers());
+                           });
+                       }).StartAsync())
                 {
                     using (var client = host.GetTestClient())
                     {
                         foreach (var action in new[] { "NotifyAliPay", "NotifyApple", "NotifyGoogle", "NotifyWeChatPay", "NotifyXsolla", "NotifyGoodsDelivery", "NotifyWebShop" })
-                        {
-                            foreach (var url in new[] { $"/6001/{action}", $"/api/GameOrder/{action}/6001", $"/api/GamePlayerOrder/{action}/6001", $"/api/v1/GameOrder/{action}/6001",
-                                         $"/api/{db.TestApplication.Id}/6001/{action}", $"/v1/{db.TestApplication.Id}/6001/{action}", $"/{action}/6001" })
+                        foreach (var url in new[]
+                                 {
+                                     $"/6001/{action}", $"/api/GameOrder/{action}/6001", $"/api/GamePlayerOrder/{action}/6001", $"/api/v1/GameOrder/{action}/6001",
+                                     $"/api/{db.TestApplication.Id}/6001/{action}", $"/v1/{db.TestApplication.Id}/6001/{action}", $"/{action}/6001"
+                                 })
+                            using (var rejected = await client.PostAsync(url, null))
                             {
-                                using (var rejected = await client.PostAsync(url, null))
-                                {
-                                    Assert.Equal(404, (int)rejected.StatusCode);
-                                    if (action is "NotifyGoodsDelivery" or "NotifyWebShop")
+                                Assert.Equal(404, (int)rejected.StatusCode);
+                                if (action is "NotifyGoodsDelivery" or "NotifyWebShop")
+                                    using (var get = await client.GetAsync(url))
                                     {
-                                        using (var get = await client.GetAsync(url))
-                                        {
-                                            Assert.Equal(404, (int)get.StatusCode);
-                                        }
+                                        Assert.Equal(404, (int)get.StatusCode);
                                     }
-                                }
                             }
-                        }
+
                         var query = QueryString.Create(CreateAliPayNotify(7001, "6.50", rsa).Select(x => new KeyValuePair<string, string?>(x.Key, x.Value)));
+
                         async Task<int> Notify(long packageId)
                         {
                             using (var response = await client.PostAsync("/" + db.TestApplication.Id + "/" + packageId + "/NotifyAliPay" + query, null))
                             {
-                                if (packageId == 6002) { Assert.Equal(404, (int)response.StatusCode); return 404; }
+                                if (packageId == 6002)
+                                {
+                                    Assert.Equal(404, (int)response.StatusCode);
+                                    return 404;
+                                }
+
                                 Assert.Equal(200, (int)response.StatusCode);
                                 using (var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync()))
                                 {
@@ -187,6 +195,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                                 }
                             }
                         }
+
                         Assert.NotEqual(0, await Notify(6002));
                         Assert.Empty(handler.RequestPaths);
                         Assert.Equal(GamePlayerOrderStatusEnum.Unpaid, db.MainDb.Queryable<GamePlayerOrderEntity>().Single().Status);
@@ -242,14 +251,14 @@ public sealed class ClientApiPaymentCallbackEndpointTests
             {
                 notification_type = "order_paid",
                 transaction = new { external_id = "7001" },
-                order = new { id = 9007001, mode = "default", amount = "6.50", currency = "USD", },
-                user = new { external_id = "3001", },
+                order = new { id = 9007001, mode = "default", amount = "6.50", currency = "USD" },
+                user = new { external_id = "3001" }
             });
             var handler = CallbackGameServerHandler.Create();
             var controller = CreateController(db, handler, CallbackPaymentFactory.WithXsolla(secret));
             AttachBody(controller, db, body);
             controller.Request.Headers.Authorization = "Signature " + Sha1Hex($"{body}{secret}", Encoding.ASCII);
-            if (foreignPackage) { CommerceTestContext.UseForeignPackage(controller, db); }
+            if (foreignPackage) CommerceTestContext.UseForeignPackage(controller, db);
 
             var result = await controller.NotifyXsolla();
 
@@ -262,6 +271,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                 Assert.Empty(handler.RequestPaths);
                 return;
             }
+
             Assert.Equal(0, ClientApiResultReader.Code(root));
             Assert.Equal(GamePlayerOrderStatusEnum.Shipped, order.Status);
             Assert.Equal("9007001", order.ProviderTransactionId);
@@ -274,7 +284,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedOrderGraph(db, 7001, "xsolla", "9007001");
-            var body = JsonSerializer.Serialize(new { notification_type = "order_paid", });
+            var body = JsonSerializer.Serialize(new { notification_type = "order_paid" });
             var controller = CreateController(db, CallbackGameServerHandler.Create(), CallbackPaymentFactory.WithXsolla("secret"));
             AttachBody(controller, db, body);
 
@@ -306,8 +316,8 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                     ObfuscatedExternalAccountId = "7001",
                     PurchaseState = 0,
                     PurchaseType = 1,
-                    AcknowledgementState = 1,
-                },
+                    AcknowledgementState = 1
+                }
             });
             var controller = CreateController(
                 db,
@@ -317,7 +327,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                 purchaseService);
             AttachBody(controller, db, body);
             controller.Request.Headers.Authorization = "Bearer valid";
-            if (foreignPackage) { CommerceTestContext.UseForeignPackage(controller, db); }
+            if (foreignPackage) CommerceTestContext.UseForeignPackage(controller, db);
 
             var result = await controller.NotifyGoogle();
 
@@ -330,6 +340,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                 Assert.Empty(handler.RequestPaths);
                 return;
             }
+
             Assert.Equal(0, ClientApiResultReader.Code(root));
             Assert.Equal(GamePlayerOrderStatusEnum.Shipped, order.Status);
             Assert.Equal("google-provider-order-1", order.ProviderTransactionId);
@@ -376,7 +387,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                     OriginalTransactionId = "apple-original-1",
                     AppAccountToken = appAccountToken,
                     ProductId = "9001",
-                    Environment = ApplePayEnvironment.Production,
+                    Environment = ApplePayEnvironment.Production
                 });
                 var signedPayload = appleMaterial.Sign(new ResponseBodyV2DecodedPayload
                 {
@@ -387,14 +398,14 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                     {
                         BundleId = "com.gameframex.c108",
                         Environment = ApplePayEnvironment.Production,
-                        SignedTransactionInfo = transactionJws,
-                    },
+                        SignedTransactionInfo = transactionJws
+                    }
                 });
-                var body = JsonHelper.Serialize(new ResponseBodyV2 { SignedPayload = signedPayload, });
+                var body = JsonHelper.Serialize(new ResponseBodyV2 { SignedPayload = signedPayload });
                 var handler = CallbackGameServerHandler.Create();
                 var controller = CreateController(db, handler, CallbackPaymentFactory.WithApple(appleMaterial.RootCertificatePem));
                 AttachBody(controller, db, body);
-                if (foreignPackage) { CommerceTestContext.UseForeignPackage(controller, db); }
+                if (foreignPackage) CommerceTestContext.UseForeignPackage(controller, db);
 
                 var result = await controller.NotifyApple();
 
@@ -407,6 +418,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                     Assert.Empty(handler.RequestPaths);
                     return;
                 }
+
                 Assert.Equal(0, ClientApiResultReader.Code(root));
                 Assert.Equal(GamePlayerOrderStatusEnum.Shipped, order.Status);
                 Assert.Equal("apple-transaction-1", order.AppleTransactionId);
@@ -478,9 +490,9 @@ public sealed class ClientApiPaymentCallbackEndpointTests
             factory,
             authenticator ?? new TestGooglePubSubPushAuthenticator(false),
             googlePurchaseService ?? new TestGooglePlayPurchaseService(null),
-            Array.Empty<GameFrameX.Payment.Abstract.IPurchasePaymentPayloadProvider>(), Microsoft.Extensions.Options.Options.Create(new GameFrameX.Application.CommerceCenter.GamePlayerOrder.GamePlayerOrderOptions()),
+            Array.Empty<IPurchasePaymentPayloadProvider>(), Microsoft.Extensions.Options.Options.Create(new GamePlayerOrderOptions()),
             TimeProvider.System, new ClientApiTestHttpClientFactory(handler), new GameFrameX.Client.Api.GamePlayerOrder.WeChatMiniGame.DatabaseMiniGameOptions(db.MainDb),
-            new GameFrameX.Application.CommerceCenter.GamePlayerOrder.GamePlayerOrderPaymentService(db.MainDb, TimeProvider.System));
+            new GamePlayerOrderPaymentService(db.MainDb, TimeProvider.System));
 #pragma warning restore CS8625
     }
 
@@ -490,7 +502,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         db.SeedArea(2001, 10);
         db.SeedPlayer(3001, 1001, 2001);
         db.SeedPackage(6001, "payments.fixture");
-        db.SeedOrder(orderId, 3001, 2001, payChannel, GamePlayerOrderStatusEnum.Unpaid, 650, "9001", providerTransactionId: providerOrderId, orderProviderId: orderId.ToString());
+        db.SeedOrder(orderId, 3001, 2001, payChannel, GamePlayerOrderStatusEnum.Unpaid, 650, "9001", providerOrderId, orderId.ToString());
         db.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(x => new GamePlayerOrderEntity { AccountId = "1001", SourcePackageId = 6001, EffectivePackageId = 6001 }).Where(x => x.Id == orderId).ExecuteCommand();
     }
 
@@ -501,7 +513,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
 #pragma warning disable CS8620 // 测试输入 Dictionary<string,string> 与 QueryString.Create 期望的 string? 仅可空性差异，运行时等价
         context.Request.QueryString = QueryString.Create(query);
 #pragma warning restore CS8620
-        controller.ControllerContext = new ControllerContext { HttpContext = context, };
+        controller.ControllerContext = new ControllerContext { HttpContext = context };
     }
 
     private static void AttachBody(GamePlayerOrderController controller, ClientApiTestDb db, string body)
@@ -512,7 +524,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         context.Request.Body = new MemoryStream(bytes);
         context.Request.ContentLength = bytes.Length;
         context.Request.ContentType = "application/json";
-        controller.ControllerContext = new ControllerContext { HttpContext = context, };
+        controller.ControllerContext = new ControllerContext { HttpContext = context };
     }
 
     private static Dictionary<string, string> CreateAliPayNotify(long orderId, string amountYuan, RSA rsa)
@@ -525,7 +537,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
             ["passback_params"] = orderId.ToString(),
             ["trade_status"] = "TRADE_SUCCESS",
             ["total_amount"] = amountYuan,
-            ["sign_type"] = "RSA2",
+            ["sign_type"] = "RSA2"
         };
         query["sign"] = SignAliPay(query, rsa);
         return query;
@@ -534,9 +546,9 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     private static string SignAliPay(IDictionary<string, string> query, RSA rsa)
     {
         var raw = string.Join("&", query
-                                   .Where(item => item.Key != "sign" && item.Key != "sign_type" && !string.IsNullOrEmpty(item.Value))
-                                   .OrderBy(item => item.Key, StringComparer.Ordinal)
-                                   .Select(item => $"{item.Key}={item.Value}"));
+            .Where(item => item.Key != "sign" && item.Key != "sign_type" && !string.IsNullOrEmpty(item.Value))
+            .OrderBy(item => item.Key, StringComparer.Ordinal)
+            .Select(item => $"{item.Key}={item.Value}"));
         return Convert.ToBase64String(rsa.SignData(Encoding.UTF8.GetBytes(raw), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));
     }
 
@@ -552,8 +564,8 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                 Version = "1.0",
                 NotificationType = 1,
                 PurchaseToken = "purchase-token-1",
-                Sku = "9001",
-            },
+                Sku = "9001"
+            }
         };
         var dataJson = JsonHelper.Serialize(notification);
         return new GoogleWebHookRequest
@@ -561,9 +573,9 @@ public sealed class ClientApiPaymentCallbackEndpointTests
             Message = new GoogleWebHookInputMessage
             {
                 Data = Convert.ToBase64String(Encoding.UTF8.GetBytes(dataJson)),
-                messageId = "message-1",
+                messageId = "message-1"
             },
-            Subscription = "subscriptions/c108",
+            Subscription = "subscriptions/c108"
         }.ToString();
     }
 
@@ -600,7 +612,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         {
             return new CallbackPaymentFactory(new Dictionary<string, IPaymentOptionSetting[]>(StringComparer.OrdinalIgnoreCase)
             {
-                ["alipay"] = new IPaymentOptionSetting[] { new AliPayOptionSetting("fixture") { AliPayPublicKey = publicKey, AliPayCharset = "UTF-8", AliPaySignType = "RSA2", }, },
+                ["alipay"] = new IPaymentOptionSetting[] { new AliPayOptionSetting("fixture") { AliPayPublicKey = publicKey, AliPayCharset = "UTF-8", AliPaySignType = "RSA2" } }
             });
         }
 
@@ -608,7 +620,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         {
             return new CallbackPaymentFactory(new Dictionary<string, IPaymentOptionSetting[]>(StringComparer.OrdinalIgnoreCase)
             {
-                ["xsolla"] = new IPaymentOptionSetting[] { new XsollaPayOptionSetting { XsollaPaymentWebHookSecretKey = secret, }, },
+                ["xsolla"] = new IPaymentOptionSetting[] { new XsollaPayOptionSetting { XsollaPaymentWebHookSecretKey = secret } }
             });
         }
 
@@ -616,7 +628,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         {
             return new CallbackPaymentFactory(new Dictionary<string, IPaymentOptionSetting[]>(StringComparer.OrdinalIgnoreCase)
             {
-                ["google"] = new IPaymentOptionSetting[] { new GooglePaymentOptionSetting { GooglePaymentPackageName = "com.gameframex.c108", GooglePaymentPubSubPushAudience = "audience", GooglePaymentPubSubPushServiceAccountEmail = "push@example.test", }, },
+                ["google"] = new IPaymentOptionSetting[] { new GooglePaymentOptionSetting { GooglePaymentPackageName = "com.gameframex.c108", GooglePaymentPubSubPushAudience = "audience", GooglePaymentPubSubPushServiceAccountEmail = "push@example.test" } }
             });
         }
 
@@ -624,7 +636,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         {
             return new CallbackPaymentFactory(new Dictionary<string, IPaymentOptionSetting[]>(StringComparer.OrdinalIgnoreCase)
             {
-                ["apple"] = new IPaymentOptionSetting[] { new ApplePaymentOptionSetting { ApplePaymentBundleId = "com.gameframex.c108", ApplePaymentRootCertificate = rootCertificatePem, ApplePaymentEnvironment = "production", }, },
+                ["apple"] = new IPaymentOptionSetting[] { new ApplePaymentOptionSetting { ApplePaymentBundleId = "com.gameframex.c108", ApplePaymentRootCertificate = rootCertificatePem, ApplePaymentEnvironment = "production" } }
             });
         }
 
@@ -739,8 +751,8 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                 x5c = new[]
                 {
                     Convert.ToBase64String(_leafCertificate.RawData),
-                    Convert.ToBase64String(_rootCertificate.RawData),
-                },
+                    Convert.ToBase64String(_rootCertificate.RawData)
+                }
             });
             var payloadJson = JsonHelper.Serialize(payload);
             var signingInput = Base64UrlEncoder.Encode(Encoding.UTF8.GetBytes(headerJson)) + "." + Base64UrlEncoder.Encode(Encoding.UTF8.GetBytes(payloadJson));
@@ -766,23 +778,29 @@ public sealed class ClientApiPaymentCallbackEndpointTests
             db.SeedPackage(6002, "payments.other");
             db.InitBusinessTables(typeof(GamePaymentConfigEntity), typeof(GamePaymentConfigVersionEntity));
             var app = db.TestApplication.Id;
-            var config = new GamePaymentConfigEntity { Id = 301, ApplicationId = app, PackageId = 6001,
-                PayChannel = "apple", IsEnabled = true, IsDeleted = false, ConfigJson = "{}", Remark = "" };
+            var config = new GamePaymentConfigEntity
+            {
+                Id = 301, ApplicationId = app, PackageId = 6001,
+                PayChannel = "apple", IsEnabled = true, IsDeleted = false, ConfigJson = "{}", Remark = ""
+            };
             foreach (var bundle in new[] { "old.bundle", "new.bundle" })
             {
                 config.ConfigJson = JsonSerializer.Serialize(new { ApplePaymentBundleId = bundle });
                 var transaction = await db.MainDb.Ado.UseTranAsync(async () =>
                 {
-                    if (config.CurrentVersionId == null) { await db.MainDb.Insertable(config).ExecuteCommandAsync(); }
+                    if (config.CurrentVersionId == null) await db.MainDb.Insertable(config).ExecuteCommandAsync();
                     await PaymentVersions.PublishAsync(db.MainDb, config, config.ConfigJson);
                 });
                 Assert.True(transaction.IsSuccess, transaction.ErrorMessage);
                 if (bundle == "old.bundle")
-                    { await db.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(o => new GamePlayerOrderEntity
-                        { SourcePackageId = 6004, EffectivePackageId = 6001, PaymentConfigVersionId = config.CurrentVersionId,
-                          Status = GamePlayerOrderStatusEnum.Shipped, ExpiresAt = 1, IsSandbox = false })
-                        .Where(o => o.Id == 7001).ExecuteCommandAsync(); }
+                    await db.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(o => new GamePlayerOrderEntity
+                        {
+                            SourcePackageId = 6004, EffectivePackageId = 6001, PaymentConfigVersionId = config.CurrentVersionId,
+                            Status = GamePlayerOrderStatusEnum.Shipped, ExpiresAt = 1, IsSandbox = false
+                        })
+                        .Where(o => o.Id == 7001).ExecuteCommandAsync();
             }
+
             var context = db.CreateHttpContext(6001);
             context.Items[GameFrameX.Core.Middleware.PublicCallbackRouteContext.ItemKey] = true;
             var provider = new PaymentOptionSettingProvider(db.MainDb, new HttpContextAccessor { HttpContext = context });
@@ -816,10 +834,12 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                 using (var peer = new ClientApiTestDb(database))
                 {
                     SeedOrderGraph(db, 7001, channel, channel == "xsolla" ? "9007001" : null);
-                    var json = channel == "alipay" ? JsonSerializer.Serialize(new AliPayOptionSetting("merchant")) :
-                        JsonSerializer.Serialize(new { ApplePaymentBundleId = "com.gameframex.c108", GooglePaymentPackageName = "game" });
-                    var config = new GamePaymentConfigEntity { Id = 301, ApplicationId = db.TestApplication.Id, PackageId = 6001,
-                        PayChannel = channel, IsEnabled = true, IsDeleted = false, ConfigJson = json, Remark = "" };
+                    var json = channel == "alipay" ? JsonSerializer.Serialize(new AliPayOptionSetting("merchant")) : JsonSerializer.Serialize(new { ApplePaymentBundleId = "com.gameframex.c108", GooglePaymentPackageName = "game" });
+                    var config = new GamePaymentConfigEntity
+                    {
+                        Id = 301, ApplicationId = db.TestApplication.Id, PackageId = 6001,
+                        PayChannel = channel, IsEnabled = true, IsDeleted = false, ConfigJson = json, Remark = ""
+                    };
                     var publication = await db.MainDb.Ado.UseTranAsync(async () =>
                     {
                         await db.MainDb.Insertable(config).ExecuteCommandAsync();
@@ -841,69 +861,76 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                                     controller = CreateController(connection, handler, CallbackPaymentFactory.WithAliPay(Convert.ToBase64String(rsa.ExportSubjectPublicKeyInfo())));
                                     AttachQuery(controller, connection, CreateAliPayNotify(7001, "6.50", rsa));
                                 }
-                                else { if (channel == "google")
-                                {
-                                    var purchaseService = new TestGooglePlayPurchaseService(new GooglePlayPurchaseVerificationResponse
-                                    {
-                                        Setting = new GooglePaymentOptionSetting(),
-                                        PaidAmount = 6.50m, Currency = "CNY",
-                                        Purchase = new ProductPurchase
-                                        {
-                                            OrderId = "google-provider-order-1",
-                                            ObfuscatedExternalAccountId = "7001",
-                                            PurchaseState = 0,
-                                            PurchaseType = 1,
-                                            AcknowledgementState = 1,
-                                        },
-                                    });
-                                    controller = CreateController(connection, handler, CallbackPaymentFactory.WithGoogle(),
-                                        new TestGooglePubSubPushAuthenticator(true), purchaseService);
-                                    AttachBody(controller, connection, CreateGoogleOneTimeProductPushBody());
-                                    controller.Request.Headers.Authorization = "Bearer valid";
-                                }
-                                else { if (channel == "apple")
-                                {
-                                    var appAccountToken = LongToGuidExact(7001).ToString();
-                                    var transactionJws = appleMaterial.Sign(new JWSTransactionDecodedPayload
-                                    {
-                                        Price = 6500, Currency = "CNY",
-                                        TransactionId = "apple-transaction-1",
-                                        BundleId = "com.gameframex.c108",
-                                        OriginalTransactionId = "apple-original-1",
-                                        AppAccountToken = appAccountToken,
-                                        ProductId = "9001",
-                                        Environment = ApplePayEnvironment.Production,
-                                    });
-                                    var signedPayload = appleMaterial.Sign(new ResponseBodyV2DecodedPayload
-                                    {
-                                        NotificationType = NotificationTypeV2.ONE_TIME_CHARGE,
-                                        NotificationUUID = "c108-apple-notification",
-                                        Version = "2.0",
-                                        Data = new Data
-                                        {
-                                            BundleId = "com.gameframex.c108",
-                                            Environment = ApplePayEnvironment.Production,
-                                            SignedTransactionInfo = transactionJws,
-                                        },
-                                    });
-                                    var body = JsonHelper.Serialize(new ResponseBodyV2 { SignedPayload = signedPayload, });
-                                    controller = CreateController(connection, handler, CallbackPaymentFactory.WithApple(appleMaterial.RootCertificatePem));
-                                    AttachBody(controller, connection, body);
-                                }
                                 else
                                 {
-                                    var secret = "xsolla-secret";
-                                    var body = JsonSerializer.Serialize(new
+                                    if (channel == "google")
                                     {
-                                        notification_type = "order_paid",
-                                        transaction = new { external_id = "7001" },
-                                        order = new { id = 9007001, mode = "default", amount = "6.50", currency = "USD", },
-                                        user = new { external_id = "3001", },
-                                    });
-                                    controller = CreateController(connection, handler, CallbackPaymentFactory.WithXsolla(secret));
-                                    AttachBody(controller, connection, body);
-                                    controller.Request.Headers.Authorization = "Signature " + Sha1Hex($"{body}{secret}", Encoding.ASCII);
-                                } } }
+                                        var purchaseService = new TestGooglePlayPurchaseService(new GooglePlayPurchaseVerificationResponse
+                                        {
+                                            Setting = new GooglePaymentOptionSetting(),
+                                            PaidAmount = 6.50m, Currency = "CNY",
+                                            Purchase = new ProductPurchase
+                                            {
+                                                OrderId = "google-provider-order-1",
+                                                ObfuscatedExternalAccountId = "7001",
+                                                PurchaseState = 0,
+                                                PurchaseType = 1,
+                                                AcknowledgementState = 1
+                                            }
+                                        });
+                                        controller = CreateController(connection, handler, CallbackPaymentFactory.WithGoogle(),
+                                            new TestGooglePubSubPushAuthenticator(true), purchaseService);
+                                        AttachBody(controller, connection, CreateGoogleOneTimeProductPushBody());
+                                        controller.Request.Headers.Authorization = "Bearer valid";
+                                    }
+                                    else
+                                    {
+                                        if (channel == "apple")
+                                        {
+                                            var appAccountToken = LongToGuidExact(7001).ToString();
+                                            var transactionJws = appleMaterial.Sign(new JWSTransactionDecodedPayload
+                                            {
+                                                Price = 6500, Currency = "CNY",
+                                                TransactionId = "apple-transaction-1",
+                                                BundleId = "com.gameframex.c108",
+                                                OriginalTransactionId = "apple-original-1",
+                                                AppAccountToken = appAccountToken,
+                                                ProductId = "9001",
+                                                Environment = ApplePayEnvironment.Production
+                                            });
+                                            var signedPayload = appleMaterial.Sign(new ResponseBodyV2DecodedPayload
+                                            {
+                                                NotificationType = NotificationTypeV2.ONE_TIME_CHARGE,
+                                                NotificationUUID = "c108-apple-notification",
+                                                Version = "2.0",
+                                                Data = new Data
+                                                {
+                                                    BundleId = "com.gameframex.c108",
+                                                    Environment = ApplePayEnvironment.Production,
+                                                    SignedTransactionInfo = transactionJws
+                                                }
+                                            });
+                                            var body = JsonHelper.Serialize(new ResponseBodyV2 { SignedPayload = signedPayload });
+                                            controller = CreateController(connection, handler, CallbackPaymentFactory.WithApple(appleMaterial.RootCertificatePem));
+                                            AttachBody(controller, connection, body);
+                                        }
+                                        else
+                                        {
+                                            var secret = "xsolla-secret";
+                                            var body = JsonSerializer.Serialize(new
+                                            {
+                                                notification_type = "order_paid",
+                                                transaction = new { external_id = "7001" },
+                                                order = new { id = 9007001, mode = "default", amount = "6.50", currency = "USD" },
+                                                user = new { external_id = "3001" }
+                                            });
+                                            controller = CreateController(connection, handler, CallbackPaymentFactory.WithXsolla(secret));
+                                            AttachBody(controller, connection, body);
+                                            controller.Request.Headers.Authorization = "Signature " + Sha1Hex($"{body}{secret}", Encoding.ASCII);
+                                        }
+                                    }
+                                }
+
                                 return controller;
                             }
 
@@ -923,6 +950,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
 
                                     // 谁插入唯一采购意图谁才是认领方。两条连接均在提交后的首个 SQL 处注入中断。
                                     var interrupted = new bool[2];
+
                                     void InterruptAfterCommit(ClientApiTestDb connection, int index)
                                     {
                                         var inserted = false;
@@ -930,16 +958,15 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                                         {
                                             if (sql.TrimStart().StartsWith("INSERT", StringComparison.OrdinalIgnoreCase) &&
                                                 sql.Contains("game_player_order_fulfillment_entity", StringComparison.OrdinalIgnoreCase))
-                                            {
                                                 inserted = true;
-                                            }
-                                            if (!interrupt || !inserted || connection.MainDb.Ado.Transaction != null || interrupted[index]) { return; }
+                                            if (!interrupt || !inserted || connection.MainDb.Ado.Transaction != null || interrupted[index]) return;
                                             interrupted[index] = true;
                                             throw new InvalidOperationException("模拟付款后中断");
                                         };
                                     }
 
                                     var replies = new object?[2];
+
                                     async Task<Exception?> Invoke(GamePlayerOrderController controller, int index)
                                     {
                                         // SqlSugarScope 的 AOP 绑定到当前异步上下文，必须在 SuppressFlow 后的实际请求内注册。
@@ -954,6 +981,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                                             connection.MainDb.Aop.OnLogExecuting = null;
                                         }
                                     }
+
                                     Task<Exception?> InvokePeer()
                                     {
                                         using (ExecutionContext.SuppressFlow())
@@ -961,6 +989,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                                             return Task.Run(() => Invoke(second, 1));
                                         }
                                     }
+
                                     var leading = peerFirst ? InvokePeer() : Invoke(first, 0);
                                     await WaitForUpdates(1);
                                     var trailing = peerFirst ? Invoke(first, 0) : InvokePeer();
@@ -983,6 +1012,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                                         Assert.Equal(200, successful.Response.StatusCode);
                                         Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(replies[1 - losingIndex]!)));
                                     }
+
                                     Assert.Null(errors[losingIndex]);
                                     response = Assert.IsAssignableFrom<object>(replies[losingIndex]);
                                     var losingController = losingIndex == 0 ? first : second;
@@ -999,56 +1029,56 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                 ", blocker))
                                             {
                                                 while (true)
-                                                {
                                                     await using (var refresh = new Npgsql.NpgsqlCommand("SELECT pg_stat_clear_snapshot()", blocker))
                                                     {
                                                         await refresh.ExecuteNonQueryAsync(timeout.Token);
-                                                        if (Convert.ToInt32(await waiting.ExecuteScalarAsync(timeout.Token)) == count) { return; }
+                                                        if (Convert.ToInt32(await waiting.ExecuteScalarAsync(timeout.Token)) == count) return;
                                                         await Task.Delay(25, timeout.Token);
                                                     }
-                                                }
                                             }
                                         }
                                     }
                                 }
                             }
 
-                                        Assert.Equal(expectedStatus == 200, ClientApiResultReader.Code(ClientApiResultReader.Read(response)) == 0);
-                                        var shippedInline = !interrupt || expectedStatus == 200;
-                                        // 胜出的回调在验付提交后中断：落败回调重放时订单已付款，直接内联投递并结算，无需渠道再次通知。
-                                        if (shippedInline)
-                                        {
-                                            Assert.Equal(1, handler.Count("/game/api/req_player_send_item"));
-                                        }
-                                        else
-                                        {
-                                            // 409 的落败回调不投递：订单停在已付款未发货，同一事务已占位，由后续的投递入口接管。
-                                            Assert.Equal(GamePlayerOrderStatusEnum.NotShipped, db.MainDb.Queryable<GamePlayerOrderEntity>().Single().Status);
-                                            Assert.Empty(handler.RequestPaths);
-                                            Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Pending, Assert.Single(db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().ToList()).Status);
-                                            var delivered = await CallbackGameServerHandler.CreateDispatcher(db, handler).DeliverAsync(7001);
-                                            Assert.Equal(FulfillmentOutcome.Settled, delivered.Outcome);
-                                        }
+                            Assert.Equal(expectedStatus == 200, ClientApiResultReader.Code(ClientApiResultReader.Read(response)) == 0);
+                            var shippedInline = !interrupt || expectedStatus == 200;
+                            // 胜出的回调在验付提交后中断：落败回调重放时订单已付款，直接内联投递并结算，无需渠道再次通知。
+                            if (shippedInline)
+                            {
+                                Assert.Equal(1, handler.Count("/game/api/req_player_send_item"));
+                            }
+                            else
+                            {
+                                // 409 的落败回调不投递：订单停在已付款未发货，同一事务已占位，由后续的投递入口接管。
+                                Assert.Equal(GamePlayerOrderStatusEnum.NotShipped, db.MainDb.Queryable<GamePlayerOrderEntity>().Single().Status);
+                                Assert.Empty(handler.RequestPaths);
+                                Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Pending, Assert.Single(db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().ToList()).Status);
+                                var delivered = await CallbackGameServerHandler.CreateDispatcher(db, handler).DeliverAsync(7001);
+                                Assert.Equal(FulfillmentOutcome.Settled, delivered.Outcome);
+                            }
 
-                                        var status = db.MainDb.Queryable<GamePlayerOrderEntity>().Single().Status;
-                                        Assert.True(status == GamePlayerOrderStatusEnum.Shipped,
-                                            $"{channel} HTTP {expectedStatus}, shippedInline={shippedInline}, after delivery {status}, grants={handler.Count("/game/api/req_player_send_item")}");
-                                        var ledger = Assert.Single(db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().ToList());
-                                        Assert.Equal(GamePlayerOrderFulfillmentTypeEnum.Purchase, ledger.Type);
-                                        Assert.Equal($"purchase:{db.TestApplication.Id}:7001", ledger.IdempotencyKey);
-                                        Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Success, ledger.Status);
-                                        Assert.Equal(1, handler.Count("/game/api/req_player_send_item"));
-                                        Assert.Equal(1, handler.GameServer.ReceiptCount);
-                                        Assert.Equal(650, db.MainDb.Queryable<GamePlayerEntity>().Single().AllRecharge);
+                            var status = db.MainDb.Queryable<GamePlayerOrderEntity>().Single().Status;
+                            Assert.True(status == GamePlayerOrderStatusEnum.Shipped,
+                                $"{channel} HTTP {expectedStatus}, shippedInline={shippedInline}, after delivery {status}, grants={handler.Count("/game/api/req_player_send_item")}");
+                            var ledger = Assert.Single(db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().ToList());
+                            Assert.Equal(GamePlayerOrderFulfillmentTypeEnum.Purchase, ledger.Type);
+                            Assert.Equal($"purchase:{db.TestApplication.Id}:7001", ledger.IdempotencyKey);
+                            Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Success, ledger.Status);
+                            Assert.Equal(1, handler.Count("/game/api/req_player_send_item"));
+                            Assert.Equal(1, handler.GameServer.ReceiptCount);
+                            Assert.Equal(650, db.MainDb.Queryable<GamePlayerEntity>().Single().AllRecharge);
 
-                                        async Task<object> Notify(GamePlayerOrderController controller) => channel switch
-                                        {
-                                            "alipay" => await controller.NotifyAliPay(),
-                                            "google" => await controller.NotifyGoogle(),
-                                            "apple" => await controller.NotifyApple(),
-                                            _ => await controller.NotifyXsolla(),
-                                        };
-
+                            async Task<object> Notify(GamePlayerOrderController controller)
+                            {
+                                return channel switch
+                                {
+                                    "alipay" => await controller.NotifyAliPay(),
+                                    "google" => await controller.NotifyGoogle(),
+                                    "apple" => await controller.NotifyApple(),
+                                    _ => await controller.NotifyXsolla()
+                                };
+                            }
                         }
                     }
                 }
@@ -1144,12 +1174,15 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     {
         db.InitBusinessTables(typeof(GamePaymentConfigEntity), typeof(GamePaymentConfigVersionEntity));
         var config = db.MainDb.Queryable<GamePaymentConfigEntity>().First() ??
-            new GamePaymentConfigEntity { Id = 301, ApplicationId = db.TestApplication.Id, PackageId = parent,
-                PayChannel = channel, IsEnabled = true, IsDeleted = false, Remark = "" };
+                     new GamePaymentConfigEntity
+                     {
+                         Id = 301, ApplicationId = db.TestApplication.Id, PackageId = parent,
+                         PayChannel = channel, IsEnabled = true, IsDeleted = false, Remark = ""
+                     };
         config.ConfigJson = JsonSerializer.Serialize(new { ApplePaymentBundleId = "fixture.bundle" });
         var transaction = await db.MainDb.Ado.UseTranAsync(async () =>
         {
-            if (config.CurrentVersionId == null) { await db.MainDb.Insertable(config).ExecuteCommandAsync(); }
+            if (config.CurrentVersionId == null) await db.MainDb.Insertable(config).ExecuteCommandAsync();
             await PaymentVersions.PublishAsync(db.MainDb, config, config.ConfigJson);
         });
         Assert.True(transaction.IsSuccess, transaction.ErrorMessage);
@@ -1204,9 +1237,7 @@ internal sealed class CallbackGameServerHandler : DelegatingHandler
         if (path.EndsWith(FulfillmentClient.GrantRoute, StringComparison.Ordinal)
             || path.EndsWith(FulfillmentClient.QueryRoute, StringComparison.Ordinal)
             || path.EndsWith(FulfillmentClient.RevokeRoute, StringComparison.Ordinal))
-        {
             return await GameServer.SendForTestAsync(request, cancellationToken);
-        }
 
         return await base.SendAsync(request, cancellationToken);
     }

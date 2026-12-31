@@ -10,8 +10,8 @@ public sealed class ApiEndpointDbContractTests
     public void EndpointPermissionEntities_DeclareUniqueIndexes(Type entityType, string indexName)
     {
         var indexes = entityType.GetCustomAttributes(false)
-                                .OfType<global::SqlSugar.SugarIndexAttribute>()
-                                .ToArray();
+            .OfType<global::SqlSugar.SugarIndexAttribute>()
+            .ToArray();
 
         Assert.Contains(indexes, u => u.IndexName == indexName && u.IsUnique);
     }

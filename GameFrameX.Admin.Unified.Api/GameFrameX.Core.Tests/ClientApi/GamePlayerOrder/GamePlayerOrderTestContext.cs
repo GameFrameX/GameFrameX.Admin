@@ -29,7 +29,9 @@ internal static class GamePlayerOrderTestContext
     internal const long OtherAreaPlayerId = 3002;
     internal const long ForeignPlayerId = 3003;
     internal const long UserId = 1001;
+
     internal const long ForeignUserId = 1002;
+
     // 固定测试向量输入，供 JSON 字节回归测试复用。
     internal const string CursorKey = "purchase-order-cursor-test-key-0123456789abcdef";
 
@@ -96,7 +98,7 @@ internal static class GamePlayerOrderTestContext
             OrderPayableSeconds = 1800,
             BattlePassSeason = "season-2026",
             SeasonStartAt = 1_700_000_000,
-            SeasonEndAt = 1_900_000_000,
+            SeasonEndAt = 1_900_000_000
         }).ExecuteCommand();
     }
 
@@ -105,32 +107,34 @@ internal static class GamePlayerOrderTestContext
         var content = catalogVersion == CatalogVersion ? CatalogContent : CatalogContent.Replace(CatalogVersion, catalogVersion);
         await new GamePlayerOrderCatalogPublisher(db.MainDb).PublishAsync(applicationId ?? db.TestApplication.Id, content);
         if (!enabled)
-        {
             db.MainDb.Updateable<GamePlayerOrderCatalogEntity>()
                 .SetColumns(row => row.Status == GamePlayerOrderCatalogStatus.Disabled)
                 .Where(row => row.ApplicationId == (applicationId ?? db.TestApplication.Id) && row.CatalogVersion == catalogVersion)
                 .ExecuteCommand();
-        }
     }
 
     internal static void SeedPaymentVersions(ClientApiTestDb db, long applicationId, long packageId)
     {
         if (db.MainDb.CurrentConnectionConfig.DbType == global::SqlSugar.DbType.PostgreSQL &&
             !db.MainDb.Queryable<GamePaymentConfigVersionEntity>().Any(v => v.Id == 801))
-        {
             foreach (var id in new long[] { 801, 802 })
             {
-                var config = new GamePaymentConfigEntity { Id = id + 100, ApplicationId = applicationId,
+                var config = new GamePaymentConfigEntity
+                {
+                    Id = id + 100, ApplicationId = applicationId,
                     PackageId = packageId, PayChannel = "wechatminigame", IsSandbox = id == 801,
-                    ConfigJson = "fixture", Remark = "" };
+                    ConfigJson = "fixture", Remark = ""
+                };
                 db.MainDb.Insertable(config).ExecuteCommand();
-                db.MainDb.Insertable(new GamePaymentConfigVersionEntity { Id = id, ApplicationId = config.ApplicationId,
+                db.MainDb.Insertable(new GamePaymentConfigVersionEntity
+                {
+                    Id = id, ApplicationId = config.ApplicationId,
                     ConfigId = config.Id, PackageId = config.PackageId, PayChannel = config.PayChannel, IsSandbox = config.IsSandbox,
-                    VersionNumber = 1, ConfigJson = "fixture", MerchantFingerprint = "fixture" }).ExecuteCommand();
+                    VersionNumber = 1, ConfigJson = "fixture", MerchantFingerprint = "fixture"
+                }).ExecuteCommand();
                 db.MainDb.Updateable<GamePaymentConfigEntity>().SetColumns(c => c.CurrentVersionId == id)
                     .Where(c => c.Id == config.Id).ExecuteCommand();
             }
-        }
     }
 
     internal static GamePlayerOrderController CreateController(
@@ -160,8 +164,11 @@ internal static class GamePlayerOrderTestContext
             new ClientApiTestHttpClientFactory(handler),
             new GameFrameX.Payment.WechatMiniGame.WeChatMiniGameOptionsProvider(new GamePlayerOrderOptions
             {
-                WeChatMiniGames = { WeChatMiniGameDeliveryTests.Options("sandbox", db.TestApplication.Id),
-                    WeChatMiniGameDeliveryTests.Options("release", db.TestApplication.Id) }
+                WeChatMiniGames =
+                {
+                    WeChatMiniGameDeliveryTests.Options("sandbox", db.TestApplication.Id),
+                    WeChatMiniGameDeliveryTests.Options("release", db.TestApplication.Id)
+                }
             }), new GamePlayerOrderPaymentService(db.MainDb, effectiveClock));
         PlayerBusinessTestContext.Attach(controller, db, userId, packageId: CommerceTestContext.PackageId);
         return controller;
@@ -183,7 +190,7 @@ internal static class GamePlayerOrderTestContext
             AreaId = areaId,
             ProductId = productId,
             Channel = channel,
-            PackageId = CommerceTestContext.PackageId,
+            PackageId = CommerceTestContext.PackageId
         };
     }
 
@@ -192,5 +199,4 @@ internal static class GamePlayerOrderTestContext
         var data = ClientApiResultReader.Data(ClientApiResultReader.Read(result));
         return data.GetProperty("OrderId").GetString()!;
     }
-
 }

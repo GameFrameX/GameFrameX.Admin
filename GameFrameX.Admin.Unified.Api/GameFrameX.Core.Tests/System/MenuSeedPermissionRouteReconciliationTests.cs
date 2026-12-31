@@ -27,7 +27,7 @@ public class MenuSeedPermissionRouteReconciliationTests
     /// </summary>
     private static readonly string[] LegacyOrphanAllowlist =
     {
-        "gamePaymentConfig:copyNotifyUrl", // 端点下线，前端改从详情复制
+        "gamePaymentConfig:copyNotifyUrl" // 端点下线，前端改从详情复制
     };
 
     [Fact]
@@ -36,15 +36,15 @@ public class MenuSeedPermissionRouteReconciliationTests
         var liveRoutes = BuildLiveRoutes();
 
         var permissions = GlobalMenuSeedData.BuildData()
-                                   .Where(u => u.Type == MenuTypeEnum.Button && !string.IsNullOrWhiteSpace(u.Permission))
-                                   .Select(u => u.Permission!)
-                                   .Distinct()
-                                   .ToList();
+            .Where(u => u.Type == MenuTypeEnum.Button && !string.IsNullOrWhiteSpace(u.Permission))
+            .Select(u => u.Permission!)
+            .Distinct()
+            .ToList();
 
         var missing = permissions
-                      .Where(p => !LegacyOrphanAllowlist.Contains(p))
-                      .Where(p => !liveRoutes.Contains(ApiEndpointIdentity.RouteNameToRoutePath(p).ToLowerInvariant()))
-                      .ToList();
+            .Where(p => !LegacyOrphanAllowlist.Contains(p))
+            .Where(p => !liveRoutes.Contains(ApiEndpointIdentity.RouteNameToRoutePath(p).ToLowerInvariant()))
+            .ToList();
 
         Assert.True(missing.Count == 0,
             $"种子 Permission 漂移 {missing.Count} 条（无对应活端点且不在豁免清单）——服务改名请改用 MenuSeedRouteName.Of&lt;T&gt; 拼接，端点下线请清理按钮或登记豁免：\n{string.Join("\n", missing)}");
@@ -54,9 +54,9 @@ public class MenuSeedPermissionRouteReconciliationTests
     public void LegacyOrphanAllowlistHasNoDeadEntries()
     {
         var permissions = GlobalMenuSeedData.BuildData()
-                                   .Where(u => !string.IsNullOrWhiteSpace(u.Permission))
-                                   .Select(u => u.Permission!)
-                                   .ToHashSet();
+            .Where(u => !string.IsNullOrWhiteSpace(u.Permission))
+            .Select(u => u.Permission!)
+            .ToHashSet();
 
         var dead = LegacyOrphanAllowlist.Where(a => !permissions.Contains(a)).ToList();
         Assert.True(dead.Count == 0,
@@ -82,7 +82,7 @@ public class MenuSeedPermissionRouteReconciliationTests
         var routes = new HashSet<string>(StringComparer.Ordinal);
         var marker = typeof(IAdminApiController);
         foreach (var asm in AppDomain.CurrentDomain.GetAssemblies()
-                                     .Where(u => u.GetName().Name!.StartsWith("GameFrameX.", StringComparison.Ordinal)))
+                     .Where(u => u.GetName().Name!.StartsWith("GameFrameX.", StringComparison.Ordinal)))
         {
             Type[] types;
             try
@@ -96,28 +96,16 @@ public class MenuSeedPermissionRouteReconciliationTests
 
             foreach (var type in types)
             {
-                if (!type.IsClass || !type.IsPublic || type.IsAbstract || type.IsGenericTypeDefinition || !marker.IsAssignableFrom(type))
-                {
-                    continue;
-                }
+                if (!type.IsClass || !type.IsPublic || type.IsAbstract || type.IsGenericTypeDefinition || !marker.IsAssignableFrom(type)) continue;
 
                 foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance))
                 {
-                    if (method.DeclaringType == typeof(object) || method.IsSpecialName)
-                    {
-                        continue;
-                    }
+                    if (method.DeclaringType == typeof(object) || method.IsSpecialName) continue;
 
-                    if (method.GetCustomAttributes(true).Any(a => a.GetType().Name == "NonActionAttribute"))
-                    {
-                        continue;
-                    }
+                    if (method.GetCustomAttributes(true).Any(a => a.GetType().Name == "NonActionAttribute")) continue;
 
                     var route = AdminApiRouteNaming.BuildRoutePath(type, method);
-                    if (route.StartsWith("api/", StringComparison.OrdinalIgnoreCase))
-                    {
-                        routes.Add(route.ToLowerInvariant());
-                    }
+                    if (route.StartsWith("api/", StringComparison.OrdinalIgnoreCase)) routes.Add(route.ToLowerInvariant());
                 }
             }
         }

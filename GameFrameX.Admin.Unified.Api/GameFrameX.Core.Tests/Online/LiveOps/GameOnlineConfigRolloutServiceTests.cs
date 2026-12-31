@@ -30,7 +30,7 @@ public sealed class GameOnlineConfigRolloutServiceTests : IDisposable
 
     private readonly LegacyAdminTestDatabase _database = new("gameOnlineConfigRollout/publish", "gameOnlineConfigRollout/rollback");
     private readonly SqlSugarScope _db;
-    private readonly FakeDispatchService _dispatch = new FakeDispatchService();
+    private readonly FakeDispatchService _dispatch = new();
 
     public GameOnlineConfigRolloutServiceTests()
     {
@@ -127,7 +127,7 @@ public sealed class GameOnlineConfigRolloutServiceTests : IDisposable
         await service.PublishAsync(NewPublish(30)); // v1：30%
         await service.PublishAsync(NewPublish(80)); // v2：80%
 
-        var rollback = await _database.For("gameOnlineConfigRollout/rollback", service).RollbackAsync(NewRollback(targetVersion: 1));
+        var rollback = await _database.For("gameOnlineConfigRollout/rollback", service).RollbackAsync(NewRollback(1));
 
         Assert.Equal(3, rollback.ConfigVersion);
         Assert.Equal(1, rollback.TargetVersion);
@@ -153,7 +153,7 @@ public sealed class GameOnlineConfigRolloutServiceTests : IDisposable
         var service = CreateService();
         await service.PublishAsync(NewPublish(30)); // 只有 v1
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => _database.For("gameOnlineConfigRollout/rollback", service).RollbackAsync(NewRollback(targetVersion: 42)));
+        var exception = await Assert.ThrowsAsync<BusinessException>(() => _database.For("gameOnlineConfigRollout/rollback", service).RollbackAsync(NewRollback(42)));
 
         Assert.Equal(404, exception.HttpStatusCode);
         Assert.Equal(20000001, exception.Code);
@@ -194,7 +194,7 @@ public sealed class GameOnlineConfigRolloutServiceTests : IDisposable
             ConfigKey = "9001",
             SegmentId = SegmentSynced,
             Percent = percent,
-            Reason = "unit-test",
+            Reason = "unit-test"
         };
     }
 
@@ -206,7 +206,7 @@ public sealed class GameOnlineConfigRolloutServiceTests : IDisposable
             ConfigKind = OnlineConfigRolloutKind.RemoteConfig,
             ConfigKey = "9001",
             TargetVersion = targetVersion,
-            Reason = "unit-test-rollback",
+            Reason = "unit-test-rollback"
         };
     }
 
@@ -237,7 +237,7 @@ public sealed class GameOnlineConfigRolloutServiceTests : IDisposable
 
     private SqlSugarRepository<T> Repository<T>() where T : EntityBase, new()
     {
-        return new SqlSugarRepository<T> { Context = _db, };
+        return new SqlSugarRepository<T> { Context = _db };
     }
 
     private Task SeedAsync()
@@ -251,7 +251,7 @@ public sealed class GameOnlineConfigRolloutServiceTests : IDisposable
             Name = "synced-segment",
             SyncStatus = OnlinePlayerSegmentSyncStatus.Synced,
             CreatedTime = now,
-            IsDeleted = false,
+            IsDeleted = false
         });
         _database.Insert(new GameOnlinePlayerSegmentEntity
         {
@@ -260,7 +260,7 @@ public sealed class GameOnlineConfigRolloutServiceTests : IDisposable
             Name = "unsynced-segment",
             SyncStatus = OnlinePlayerSegmentSyncStatus.NotSynced,
             CreatedTime = now,
-            IsDeleted = false,
+            IsDeleted = false
         });
         return Task.CompletedTask;
     }
@@ -291,16 +291,13 @@ public sealed class GameOnlineConfigRolloutServiceTests : IDisposable
         public Task<OnlineConfigRolloutDispatchResponse> PublishRolloutToOnlineAsync(GameOnlineConfigRolloutEntity rollout)
         {
             PublishCalls += 1;
-            if (FailNextPublish)
-            {
-                throw BusinessError.Oh(OnlineErrorCode.StateOperationForbidden);
-            }
+            if (FailNextPublish) throw BusinessError.Oh(OnlineErrorCode.StateOperationForbidden);
 
             return Task.FromResult(new OnlineConfigRolloutDispatchResponse
             {
                 OnlineAction = "publishConfigRollout",
                 ConfirmVersion = "cv-publish",
-                DispatchedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                DispatchedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
             });
         }
 
@@ -311,7 +308,7 @@ public sealed class GameOnlineConfigRolloutServiceTests : IDisposable
             {
                 OnlineAction = "rollbackConfigRollout",
                 ConfirmVersion = "cv-rollback",
-                DispatchedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                DispatchedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
             });
         }
     }

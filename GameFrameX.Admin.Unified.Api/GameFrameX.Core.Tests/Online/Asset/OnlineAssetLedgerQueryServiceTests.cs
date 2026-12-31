@@ -48,11 +48,11 @@ public sealed class OnlineAssetLedgerQueryServiceTests : IDisposable
                     Reason = "manual grant",
                     BusinessOrderNumber = "BO-1",
                     OperatorId = "op-1",
-                    OccurredAt = 1780000000,
-                },
+                    OccurredAt = 1780000000
+                }
             },
             NextCursor = "next-cursor-token",
-            HasMore = true,
+            HasMore = true
         });
         var service = CreateService(fake);
 
@@ -64,7 +64,7 @@ public sealed class OnlineAssetLedgerQueryServiceTests : IDisposable
             StartTime = 1780000000,
             EndTime = 1780000999,
             Cursor = "prev-cursor",
-            PageSize = 50,
+            PageSize = 50
         });
 
         var call = Assert.Single(fake.Calls);
@@ -99,7 +99,7 @@ public sealed class OnlineAssetLedgerQueryServiceTests : IDisposable
         var exception = await Assert.ThrowsAsync<BusinessException>(() => service.PageAsync(new PageOnlineAssetLedgerRequest
         {
             ServerId = 9999,
-            PlayerId = "player-1",
+            PlayerId = "player-1"
         }));
 
         Assert.Equal(404, exception.HttpStatusCode);
@@ -119,7 +119,7 @@ public sealed class OnlineAssetLedgerQueryServiceTests : IDisposable
         var exception = await Assert.ThrowsAsync<BusinessException>(() => service.PageAsync(new PageOnlineAssetLedgerRequest
         {
             ServerId = 0,
-            PlayerId = "player-1",
+            PlayerId = "player-1"
         }));
 
         Assert.Equal(404, exception.HttpStatusCode);
@@ -135,7 +135,7 @@ public sealed class OnlineAssetLedgerQueryServiceTests : IDisposable
         await _database.AssertDeniedAsync("onlineAssetLedgerQuery/page", () => service.PageAsync(new PageOnlineAssetLedgerRequest
         {
             ServerId = OnlineAssetTestSupport.Area1001,
-            PlayerId = "player-1",
+            PlayerId = "player-1"
         }));
         Assert.Empty(fake.Calls);
     }
@@ -146,8 +146,8 @@ public sealed class OnlineAssetLedgerQueryServiceTests : IDisposable
         _database.Insert(new GameAreaEntity { Id = 2002, ApplicationId = _database.ApplicationId + 1, ClassifyId = 101, Name = "hidden" });
         var fake = new OnlineAssetTestSupport.FakeOnlineServerClient();
         var service = CreateService(fake);
-        var hidden = await Assert.ThrowsAsync<BusinessException>(() => service.PageAsync(new() { ServerId = 2002, PlayerId = "player-1" }));
-        var missing = await Assert.ThrowsAsync<BusinessException>(() => service.PageAsync(new() { ServerId = 9999, PlayerId = "player-1" }));
+        var hidden = await Assert.ThrowsAsync<BusinessException>(() => service.PageAsync(new PageOnlineAssetLedgerRequest { ServerId = 2002, PlayerId = "player-1" }));
+        var missing = await Assert.ThrowsAsync<BusinessException>(() => service.PageAsync(new PageOnlineAssetLedgerRequest { ServerId = 9999, PlayerId = "player-1" }));
         Assert.Equal(404, hidden.HttpStatusCode);
         Assert.Equal(missing.HttpStatusCode, hidden.HttpStatusCode);
         Assert.Equal(missing.Code, hidden.Code);

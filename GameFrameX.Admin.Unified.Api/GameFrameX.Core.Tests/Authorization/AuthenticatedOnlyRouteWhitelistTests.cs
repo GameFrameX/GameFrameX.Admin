@@ -11,17 +11,12 @@ namespace GameFrameX.Core.Tests.Authorization;
 /// </summary>
 public sealed class AuthenticatedOnlyRouteWhitelistTests
 {
-    public static TheoryData<Type, string> EscapeHatchActions
-    {
-        get
+    public static TheoryData<Type, string> EscapeHatchActions =>
+        new()
         {
-            return new TheoryData<Type, string>
-            {
-                { typeof(SystemAuthService), nameof(SystemAuthService.Logout) },
-                { typeof(SystemAuthService), nameof(SystemAuthService.GetRefreshTokenAsync) },
-            };
-        }
-    }
+            { typeof(SystemAuthService), nameof(SystemAuthService.Logout) },
+            { typeof(SystemAuthService), nameof(SystemAuthService.GetRefreshTokenAsync) }
+        };
 
     /// <summary>
     /// 仅登录端点必须显式标注 [AuthenticatedOnly]，
@@ -34,7 +29,7 @@ public sealed class AuthenticatedOnlyRouteWhitelistTests
         var method = serviceType.GetMethod(methodName, BindingFlags.Public | BindingFlags.Instance);
         Assert.NotNull(method);
         Assert.True(method!.IsDefined(typeof(AuthenticatedOnlyAttribute), false),
-                    $"{serviceType.Name}.{methodName} 未标注 [AuthenticatedOnly]，运营账号会被自动隐藏按钮挡成 403");
+            $"{serviceType.Name}.{methodName} 未标注 [AuthenticatedOnly]，运营账号会被自动隐藏按钮挡成 403");
     }
 
     /// <summary>
@@ -50,20 +45,16 @@ public sealed class AuthenticatedOnlyRouteWhitelistTests
         {
             if (file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                 || file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            {
                 continue;
-            }
 
             var source = File.ReadAllText(file);
             if (source.Contains("AuthenticatedOnlyRoute", StringComparison.Ordinal)
                 || source.Contains("global_authenticated_only_route", StringComparison.Ordinal))
-            {
                 offenders.Add(Path.GetFileName(file));
-            }
         }
 
         Assert.True(offenders.Count == 0,
-                    $"Web.Api/Handlers 生产代码不得重建登录态白名单手写清单（应使用 [AuthenticatedOnly] 特性声明即登记）：{string.Join(", ", offenders)}");
+            $"Web.Api/Handlers 生产代码不得重建登录态白名单手写清单（应使用 [AuthenticatedOnly] 特性声明即登记）：{string.Join(", ", offenders)}");
     }
 
     private static string FindSourceDirectory(string projectName, string subDirectory)
@@ -72,10 +63,7 @@ public sealed class AuthenticatedOnlyRouteWhitelistTests
         while (directory != null)
         {
             var candidate = Path.Combine(directory.FullName, projectName, subDirectory);
-            if (Directory.Exists(candidate))
-            {
-                return candidate;
-            }
+            if (Directory.Exists(candidate)) return candidate;
 
             directory = directory.Parent;
         }

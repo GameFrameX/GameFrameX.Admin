@@ -11,7 +11,7 @@ public class DataExportInputSerializationTests
 {
     private static readonly JsonSerializerOptions Options = new()
     {
-        PropertyNameCaseInsensitive = true,
+        PropertyNameCaseInsensitive = true
     };
 
     [Fact]

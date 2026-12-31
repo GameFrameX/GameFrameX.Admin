@@ -15,7 +15,11 @@ namespace GameFrameX.Core.Tests.Application;
 public sealed class OperationsMutationSuccessTests : IClassFixture<OperationsMutationIsolationTests.Host>
 {
     private readonly OperationsMutationIsolationTests.Host _host;
-    public OperationsMutationSuccessTests(OperationsMutationIsolationTests.Host host) => _host = host;
+
+    public OperationsMutationSuccessTests(OperationsMutationIsolationTests.Host host)
+    {
+        _host = host;
+    }
 
     [SkippableTheory]
     [InlineData("gameCommodity")]
@@ -39,7 +43,9 @@ public sealed class OperationsMutationSuccessTests : IClassFixture<OperationsMut
         var catalogue = new GameGoodsCatalogueEntity { ApplicationId = _host.A, Name = Guid.NewGuid().ToString("N") };
         var category = new GameMailTemplateCategoryEntity { ApplicationId = _host.A, Name = Guid.NewGuid().ToString("N") };
         var rewards = new GameRewardTemplateGroupEntity { ApplicationId = _host.A, Name = Guid.NewGuid().ToString("N"), IsEnabled = true };
-        await _host.Insert(catalogue); await _host.Insert(category); await _host.Insert(rewards);
+        await _host.Insert(catalogue);
+        await _host.Insert(category);
+        await _host.Insert(rewards);
         var name = Guid.NewGuid().ToString("N");
         var items = $"[{{\"id\":{_host.GoodsA},\"count\":1}}]";
         switch (group)
@@ -82,7 +88,9 @@ public sealed class OperationsMutationSuccessTests : IClassFixture<OperationsMut
         var body = typeof(T).GetProperties().Where(p => p.CanRead && p.CanWrite)
             .ToDictionary(p => p.Name, p => p.GetValue(entity), StringComparer.OrdinalIgnoreCase);
         foreach (var key in body.Keys.ToArray())
-            { if (typeof(T).GetProperty(key)!.PropertyType == typeof(string) && body[key] == null) { body[key] = string.Empty; } }
+            if (typeof(T).GetProperty(key)!.PropertyType == typeof(string) && body[key] == null)
+                body[key] = string.Empty;
+
         body[nameof(GameGoodsEntity.ApplicationId)] = _host.B;
         using (var add = await _host.Post($"api/{group}/add", ApplicationTestHost.Member, _host.A, body))
         {
@@ -94,16 +102,16 @@ public sealed class OperationsMutationSuccessTests : IClassFixture<OperationsMut
             Assert.Equal(_host.A, typeof(T).GetProperty(GameFrameX.Core.SqlSugar.ApplicationOwnedEntities.ApplicationIdentifierMember)!.GetValue(stored));
             body[nameof(stored.Id)] = id;
             body[nameof(stored.RowVersion)] = stored.RowVersion;
-            if (body.ContainsKey(nameof(GameGoodsEntity.Description))) { body[nameof(GameGoodsEntity.Description)] = "updated-ops"; }
-            if (body.ContainsKey(nameof(GameAnnouncementEntity.Content))) { body[nameof(GameAnnouncementEntity.Content)] = "updated-content"; }
-            if (body.ContainsKey(nameof(GameCommodityEntity.Number))) { body[nameof(GameCommodityEntity.Number)] = 2; }
+            if (body.ContainsKey(nameof(GameGoodsEntity.Description))) body[nameof(GameGoodsEntity.Description)] = "updated-ops";
+            if (body.ContainsKey(nameof(GameAnnouncementEntity.Content))) body[nameof(GameAnnouncementEntity.Content)] = "updated-content";
+            if (body.ContainsKey(nameof(GameCommodityEntity.Number))) body[nameof(GameCommodityEntity.Number)] = 2;
             using (var update = await _host.Post($"api/{group}/update", ApplicationTestHost.Member, _host.A, body))
             {
                 await Success(update);
                 stored = await _host.Db.Queryable<T>().InSingleAsync(id);
                 Assert.Equal(_host.A, typeof(T).GetProperty(GameFrameX.Core.SqlSugar.ApplicationOwnedEntities.ApplicationIdentifierMember)!.GetValue(stored));
-                if (body.ContainsKey(nameof(GameGoodsEntity.Description))) { Assert.Equal("updated-ops", typeof(T).GetProperty(nameof(GameGoodsEntity.Description))!.GetValue(stored)); }
-                if (body.ContainsKey(nameof(GameAnnouncementEntity.Content))) { Assert.Equal("updated-content", typeof(T).GetProperty(nameof(GameAnnouncementEntity.Content))!.GetValue(stored)); }
+                if (body.ContainsKey(nameof(GameGoodsEntity.Description))) Assert.Equal("updated-ops", typeof(T).GetProperty(nameof(GameGoodsEntity.Description))!.GetValue(stored));
+                if (body.ContainsKey(nameof(GameAnnouncementEntity.Content))) Assert.Equal("updated-content", typeof(T).GetProperty(nameof(GameAnnouncementEntity.Content))!.GetValue(stored));
                 using (var foreignDelete = await _host.Post($"api/{group}/delete", ApplicationTestHost.OperatorA, _host.B, new { id }))
                 {
                     Assert.Equal(HttpStatusCode.NotFound, foreignDelete.StatusCode);
@@ -124,7 +132,8 @@ public sealed class OperationsMutationSuccessTests : IClassFixture<OperationsMut
         _host.EnsureAvailable();
         var penaltyA = new GamePenaltyEntity { ApplicationId = _host.A, TargetId = _host.Player.ToString(), Status = PenaltyStatusEnum.Active };
         var penaltyB = new GamePenaltyEntity { ApplicationId = _host.B, TargetId = _host.Player.ToString(), Status = PenaltyStatusEnum.Active };
-        await _host.Insert(penaltyA); await _host.Insert(penaltyB);
+        await _host.Insert(penaltyA);
+        await _host.Insert(penaltyB);
         using (var add = await _host.Post("api/gamePenaltyAppeal/add", ApplicationTestHost.Member, _host.A, new { penaltyId = penaltyA.Id, reason = "appeal" }))
         {
             await Success(add);
@@ -150,7 +159,8 @@ public sealed class OperationsMutationSuccessTests : IClassFixture<OperationsMut
         _host.EnsureAvailable();
         var penalty = new GamePenaltyEntity { ApplicationId = _host.A, TargetId = _host.Player.ToString(), Status = PenaltyStatusEnum.Active };
         var report = new GameReportEntity { ApplicationId = _host.A, TargetId = _host.Player.ToString(), Status = ReportStatusEnum.Confirmed };
-        await _host.Insert(penalty); await _host.Insert(report);
+        await _host.Insert(penalty);
+        await _host.Insert(report);
         using (var link = await _host.Post("api/gameReport/linkPenalty", ApplicationTestHost.Member, _host.A, new { id = report.Id, penaltyId = penalty.Id }))
         {
             await Success(link);
@@ -173,8 +183,11 @@ public sealed class OperationsMutationSuccessTests : IClassFixture<OperationsMut
     {
         _host.EnsureAvailable();
         var key = Guid.NewGuid().ToString("N");
-        var payload = new { targetType = 0, targetId = _host.Player.ToString(), evidenceSummary = "test evidence",
-            idempotencyKey = key, providerName = "test", providerEventId = key, suggestedActionNote = "review" };
+        var payload = new
+        {
+            targetType = 0, targetId = _host.Player.ToString(), evidenceSummary = "test evidence",
+            idempotencyKey = key, providerName = "test", providerEventId = key, suggestedActionNote = "review"
+        };
         using (var submitA = await _host.Post("api/gameAntiCheatEvent/submit", ApplicationTestHost.Member, _host.A, payload))
         {
             await Success(submitA);
@@ -189,7 +202,7 @@ public sealed class OperationsMutationSuccessTests : IClassFixture<OperationsMut
                     var own = Assert.Single(events, u => u.ApplicationId == _host.A);
                     var foreign = Assert.Single(events, u => u.ApplicationId == _host.B);
                     using (var review = await _host.Post("api/gameAntiCheatEvent/review", ApplicationTestHost.Member, _host.A,
-                        new { id = own.Id, rowVersion = own.RowVersion, manualReviewState = ManualReviewStateEnum.Approved, reviewNote = "approved" }))
+                               new { id = own.Id, rowVersion = own.RowVersion, manualReviewState = ManualReviewStateEnum.Approved, reviewNote = "approved" }))
                     {
                         await Success(review);
                         own = await _host.Db.Queryable<GameAntiCheatEventEntity>().InSingleAsync(own.Id);
@@ -197,7 +210,7 @@ public sealed class OperationsMutationSuccessTests : IClassFixture<OperationsMut
                         Assert.Equal(ApplicationTestHost.Member, own.ReviewerId);
                         Assert.Equal(ManualReviewStateEnum.Pending, (await _host.Db.Queryable<GameAntiCheatEventEntity>().InSingleAsync(foreign.Id)).ManualReviewState);
                         using (var delete = await _host.Post("api/gameAntiCheatEvent/delete", ApplicationTestHost.Member, _host.A,
-                            new { id = own.Id, rowVersion = own.RowVersion }))
+                                   new { id = own.Id, rowVersion = own.RowVersion }))
                         {
                             Assert.Equal(HttpStatusCode.NotFound, delete.StatusCode);
                             Assert.False((await _host.Db.Queryable<GameAntiCheatEventEntity>().InSingleAsync(own.Id)).IsDeleted);
@@ -216,8 +229,11 @@ public sealed class OperationsMutationSuccessTests : IClassFixture<OperationsMut
         var group = new GameRewardTemplateGroupEntity { ApplicationId = _host.A, Name = "snapshot-group", IsEnabled = true };
         await _host.Insert(group);
         var items = $"[{{\"id\":{_host.GoodsA},\"count\":2}}]";
-        var template = new GameRewardTemplateEntity { ApplicationId = _host.A, GroupId = group.Id,
-            Name = "snapshot", RewardItemsJson = items, IsEnabled = true };
+        var template = new GameRewardTemplateEntity
+        {
+            ApplicationId = _host.A, GroupId = group.Id,
+            Name = "snapshot", RewardItemsJson = items, IsEnabled = true
+        };
         await _host.Insert(template);
         using (var copy = await _host.Post("api/gameRewardTemplate/copySnapshot", ApplicationTestHost.Member, _host.A, new { id = template.Id }))
         {
@@ -239,7 +255,7 @@ public sealed class OperationsMutationSuccessTests : IClassFixture<OperationsMut
         _host.EnsureAvailable();
         var before = await _host.Db.Queryable<GameWebShopEntity>().CountAsync();
         using (var add = await _host.Post("api/gameWebShop/add", ApplicationTestHost.Member, _host.A,
-            new { name = "invalid-items", logo = "item.png", price = "1", realPrice = "1", itemJson = items }))
+                   new { name = "invalid-items", logo = "item.png", price = "1", realPrice = "1", itemJson = items }))
         {
             Assert.Equal(HttpStatusCode.NotFound, add.StatusCode);
             Assert.Equal(before, await _host.Db.Queryable<GameWebShopEntity>().CountAsync());

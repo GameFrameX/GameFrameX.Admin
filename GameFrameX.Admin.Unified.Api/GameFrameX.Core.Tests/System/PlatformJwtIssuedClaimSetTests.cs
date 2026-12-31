@@ -28,11 +28,11 @@ public sealed class PlatformJwtIssuedClaimSetTests : IDisposable
             ConfigId = "main",
             DbType = DbType.Sqlite,
             ConnectionString = $"DataSource={_dbPath}",
-            IsAutoCloseConnection = true,
+            IsAutoCloseConnection = true
         };
         SqlSugarSetup.SetDbConfig(config);
         SqlSugarCache.Configure(new FakeCache());
-        _client = new SqlSugarScope(new List<ConnectionConfig> { config, });
+        _client = new SqlSugarScope(new List<ConnectionConfig> { config });
         _client.GetConnectionScope("main").CodeFirst.InitTables(typeof(SystemConfigEntity));
     }
 
@@ -45,7 +45,7 @@ public sealed class PlatformJwtIssuedClaimSetTests : IDisposable
             { ClaimConst.UserId, 1001L },
             { ClaimConst.Account, "operator" },
             { ClaimConst.RealName, "运营管理员" },
-            { ClaimConst.AccountType, AccountTypeEnum.NormalUser },
+            { ClaimConst.AccountType, AccountTypeEnum.NormalUser }
         };
 
         var repository = new SqlSugarRepository<SystemConfigEntity>(_client);
@@ -53,7 +53,7 @@ public sealed class PlatformJwtIssuedClaimSetTests : IDisposable
         await runtimeProvider.EnsureDefaultSettingsAsync();
         var tokenService = new PlatformJwtTokenService(runtimeProvider);
 
-        var token = await tokenService.CreateAccessTokenAsync(payload, expiredMinutes: 20);
+        var token = await tokenService.CreateAccessTokenAsync(payload, 20);
 
         var jwtToken = new JsonWebTokenHandler().ReadJsonWebToken(token);
         var claimTypes = jwtToken.Claims.Select(claim => claim.Type).Distinct().OrderBy(type => type, StringComparer.Ordinal).ToArray();
@@ -70,7 +70,7 @@ public sealed class PlatformJwtIssuedClaimSetTests : IDisposable
                 "iat",
                 "iss",
                 "nbf",
-                PlatformJwtConfigConstants.TokenVersionClaim,
+                PlatformJwtConfigConstants.TokenVersionClaim
             },
             claimTypes);
     }
@@ -78,9 +78,6 @@ public sealed class PlatformJwtIssuedClaimSetTests : IDisposable
     public void Dispose()
     {
         _client.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        if (File.Exists(_dbPath)) File.Delete(_dbPath);
     }
 }

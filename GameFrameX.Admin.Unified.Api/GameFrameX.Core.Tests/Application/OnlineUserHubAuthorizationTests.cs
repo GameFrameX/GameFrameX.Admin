@@ -36,12 +36,13 @@ public sealed class OnlineUserHubAuthorizationTests
     private const long ActiveSuperAdminId = 860091;
     private const long DisabledSuperAdminId = 860092;
     private const long TargetOnlineUserId = 860100;
+
     private static readonly HubPushCase[] RealPushCases =
     {
         new("SendUser", "api/systemmessage/senduser", 861001, 862001),
         new("SendAllUser", "api/systemmessage/sendalluser", 861002, 862002),
         new("SendOtherUser", "api/systemmessage/sendotheruser", 861003, 862003),
-        new("SendUsers", "api/systemmessage/sendusers", 861004, 862004),
+        new("SendUsers", "api/systemmessage/sendusers", 861004, 862004)
     };
 
     [SkippableTheory]
@@ -58,7 +59,7 @@ public sealed class OnlineUserHubAuthorizationTests
                 CreatePrincipal(AppAdminOnlyUserId, AccountTypeEnum.SystemAdmin),
                 CreatePrincipal(MixedButtonUserId, AccountTypeEnum.SystemAdmin),
                 CreatePrincipal(DisabledPlatformUserId, AccountTypeEnum.SystemAdmin),
-                CreatePrincipal(DisabledSuperAdminId, AccountTypeEnum.SuperAdmin),
+                CreatePrincipal(DisabledSuperAdminId, AccountTypeEnum.SuperAdmin)
             };
 
             foreach (var principal in unauthorizedPrincipals)
@@ -83,12 +84,8 @@ public sealed class OnlineUserHubAuthorizationTests
     {
         using (var fixture = await HubTestFixture.CreateAsync(postgres))
         {
-
             var platformHub = fixture.CreateHub(CreatePrincipal(PlatformSenderUserId, AccountTypeEnum.SystemAdmin));
-            foreach (var pushCase in RealPushCases)
-            {
-                await InvokePushAsync(platformHub, pushCase.Name, CreateMessage());
-            }
+            foreach (var pushCase in RealPushCases) await InvokePushAsync(platformHub, pushCase.Name, CreateMessage());
 
             Assert.Equal(4, fixture.HubSpy.Deliveries.Count);
             Assert.Equal(new[] { "Client:conn-target", "All", "AllExcept:conn-target", "Clients:conn-target" },
@@ -97,10 +94,7 @@ public sealed class OnlineUserHubAuthorizationTests
             fixture.HubSpy.Deliveries.Clear();
 
             var superAdminHub = fixture.CreateHub(CreatePrincipal(ActiveSuperAdminId, AccountTypeEnum.SuperAdmin));
-            foreach (var pushCase in RealPushCases)
-            {
-                await InvokePushAsync(superAdminHub, pushCase.Name, CreateMessage());
-            }
+            foreach (var pushCase in RealPushCases) await InvokePushAsync(superAdminHub, pushCase.Name, CreateMessage());
 
             Assert.Equal(4, fixture.HubSpy.Deliveries.Count);
         }
@@ -138,7 +132,7 @@ public sealed class OnlineUserHubAuthorizationTests
             "SendAllUser" => hub.ClientsSendMessagetoAllAsync(message),
             "SendOtherUser" => hub.ClientsSendMessagetoOtherAsync(message),
             "SendUsers" => hub.ClientsSendMessagetoUsersAsync(message),
-            _ => throw new ArgumentOutOfRangeException(nameof(actionName), actionName, null),
+            _ => throw new ArgumentOutOfRangeException(nameof(actionName), actionName, null)
         };
     }
 
@@ -149,7 +143,7 @@ public sealed class OnlineUserHubAuthorizationTests
             UserId = TargetOnlineUserId,
             UserIds = new List<long> { TargetOnlineUserId },
             Title = "平台通知",
-            Message = "测试消息",
+            Message = "测试消息"
         };
     }
 
@@ -164,7 +158,7 @@ public sealed class OnlineUserHubAuthorizationTests
         {
             new Claim(ClaimConst.UserId, userId.ToString()),
             new Claim(ClaimConst.Account, $"hub-user-{userId}"),
-            new Claim(ClaimConst.AccountType, ((int)accountType).ToString()),
+            new Claim(ClaimConst.AccountType, ((int)accountType).ToString())
         }, "HubTest"));
     }
 
@@ -188,7 +182,7 @@ public sealed class OnlineUserHubAuthorizationTests
             {
                 UserId = TargetOnlineUserId,
                 ConnectionId = "conn-target",
-                UserName = "target-user",
+                UserName = "target-user"
             });
             _messageService = new SystemMessageService(_cacheService, new NoOpSystemEmailSender(), HubSpy);
         }
@@ -238,7 +232,7 @@ public sealed class OnlineUserHubAuthorizationTests
                         IsAuthenticatedOnly = false,
                         IsOrphan = false,
                         IsEnabled = true,
-                        IsDeleted = false,
+                        IsDeleted = false
                     }).ExecuteCommandAsync();
 
                     await database.SeedButtonAsync(pushCase.MenuId, $"systemMessage:{pushCase.Name}");
@@ -248,7 +242,7 @@ public sealed class OnlineUserHubAuthorizationTests
                         EndpointId = pushCase.EndpointId,
                         MenuId = pushCase.MenuId,
                         IsDeleted = false,
-                        IsEnabled = true,
+                        IsEnabled = true
                     }).ExecuteCommandAsync();
                     allMenuIds.Add(pushCase.MenuId);
                 }
@@ -268,15 +262,13 @@ public sealed class OnlineUserHubAuthorizationTests
                     Id = applicationEndpointId, HttpMethod = "POST", RoutePath = "api/gamearea/add",
                     DisplayName = "应用动作", Controller = "area", Action = "add",
                     IsPlatformScoped = false, IsPublic = false, IsAuthenticatedOnly = false,
-                    IsOrphan = false, IsEnabled = true, IsDeleted = false,
+                    IsOrphan = false, IsEnabled = true, IsDeleted = false
                 }).ExecuteCommandAsync();
                 foreach (var endpointId in new[] { applicationEndpointId, RealPushCases[0].EndpointId })
-                {
                     await database.Db.Insertable(new GlobalMenuEndpointEntity
                     {
-                        MenuId = mixedMenuId, EndpointId = endpointId, IsEnabled = true, IsDeleted = false,
+                        MenuId = mixedMenuId, EndpointId = endpointId, IsEnabled = true, IsDeleted = false
                     }).ExecuteCommandAsync();
-                }
                 var mixedRole = await database.SeedRoleAsync("HUB-MIXED", RoleUsageEnum.Platform, false, mixedMenuId);
                 await database.GrantPlatformRoleAsync(MixedButtonUserId, mixedRole);
 
@@ -303,7 +295,7 @@ public sealed class OnlineUserHubAuthorizationTests
         {
             return new OnlineUserHub(_messageService, _cacheService, _database.Db)
             {
-                Context = new FakeHubCallerContext(principal),
+                Context = new FakeHubCallerContext(principal)
             };
         }
 
@@ -328,7 +320,10 @@ public sealed class OnlineUserHubAuthorizationTests
         public override IDictionary<object, object?> Items => _items;
         public override IFeatureCollection Features => new FeatureCollection();
         public override CancellationToken ConnectionAborted => CancellationToken.None;
-        public override void Abort() { }
+
+        public override void Abort()
+        {
+        }
     }
 
     private sealed class RecordingHubContext : IHubContext<OnlineUserHub, IOnlineUserHub>
@@ -353,14 +348,46 @@ public sealed class OnlineUserHubAuthorizationTests
         }
 
         public IOnlineUserHub All => new RecordingClientProxy(_deliveries, "All");
-        public IOnlineUserHub AllExcept(IReadOnlyList<string> excludedConnectionIds) => new RecordingClientProxy(_deliveries, "AllExcept:" + string.Join(",", excludedConnectionIds));
-        public IOnlineUserHub Client(string connectionId) => new RecordingClientProxy(_deliveries, "Client:" + connectionId);
-        public IOnlineUserHub Clients(IReadOnlyList<string> connectionIds) => new RecordingClientProxy(_deliveries, "Clients:" + string.Join(",", connectionIds));
-        public IOnlineUserHub Group(string groupName) => new RecordingClientProxy(_deliveries, "Group:" + groupName);
-        public IOnlineUserHub GroupExcept(string groupName, IReadOnlyList<string> excludedConnectionIds) => new RecordingClientProxy(_deliveries, "GroupExcept:" + groupName);
-        public IOnlineUserHub Groups(IReadOnlyList<string> groupNames) => new RecordingClientProxy(_deliveries, "Groups:" + string.Join(",", groupNames));
-        public IOnlineUserHub User(string userId) => new RecordingClientProxy(_deliveries, "User:" + userId);
-        public IOnlineUserHub Users(IReadOnlyList<string> userIds) => new RecordingClientProxy(_deliveries, "Users:" + string.Join(",", userIds));
+
+        public IOnlineUserHub AllExcept(IReadOnlyList<string> excludedConnectionIds)
+        {
+            return new RecordingClientProxy(_deliveries, "AllExcept:" + string.Join(",", excludedConnectionIds));
+        }
+
+        public IOnlineUserHub Client(string connectionId)
+        {
+            return new RecordingClientProxy(_deliveries, "Client:" + connectionId);
+        }
+
+        public IOnlineUserHub Clients(IReadOnlyList<string> connectionIds)
+        {
+            return new RecordingClientProxy(_deliveries, "Clients:" + string.Join(",", connectionIds));
+        }
+
+        public IOnlineUserHub Group(string groupName)
+        {
+            return new RecordingClientProxy(_deliveries, "Group:" + groupName);
+        }
+
+        public IOnlineUserHub GroupExcept(string groupName, IReadOnlyList<string> excludedConnectionIds)
+        {
+            return new RecordingClientProxy(_deliveries, "GroupExcept:" + groupName);
+        }
+
+        public IOnlineUserHub Groups(IReadOnlyList<string> groupNames)
+        {
+            return new RecordingClientProxy(_deliveries, "Groups:" + string.Join(",", groupNames));
+        }
+
+        public IOnlineUserHub User(string userId)
+        {
+            return new RecordingClientProxy(_deliveries, "User:" + userId);
+        }
+
+        public IOnlineUserHub Users(IReadOnlyList<string> userIds)
+        {
+            return new RecordingClientProxy(_deliveries, "Users:" + string.Join(",", userIds));
+        }
     }
 
     private sealed class RecordingClientProxy : IOnlineUserHub

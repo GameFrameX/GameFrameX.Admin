@@ -26,7 +26,7 @@ public class BaseInputOutputValidationTests
     [InlineData(-1)]
     public void BasePageInput_PageLessThanOne_IsInvalid(int page)
     {
-        var input = new BasePageRequest { Page = page, };
+        var input = new BasePageRequest { Page = page };
 
         var results = Validate(input);
 
@@ -39,7 +39,7 @@ public class BaseInputOutputValidationTests
     [InlineData(101)]
     public void BasePageInput_PageSizeOutsideAllowedRange_IsInvalid(int pageSize)
     {
-        var input = new BasePageRequest { PageSize = pageSize, };
+        var input = new BasePageRequest { PageSize = pageSize };
 
         var results = Validate(input);
 
@@ -51,7 +51,7 @@ public class BaseInputOutputValidationTests
     [InlineData(100)]
     public void BasePageInput_PageSizeInsideAllowedRange_IsValid(int pageSize)
     {
-        var input = new BasePageRequest { PageSize = pageSize, };
+        var input = new BasePageRequest { PageSize = pageSize };
 
         var results = Validate(input);
 
@@ -63,7 +63,7 @@ public class BaseInputOutputValidationTests
     [InlineData(-1)]
     public void BaseIdInput_IdLessThanOne_IsInvalid(long id)
     {
-        var input = new BaseIdRequest { Id = id, };
+        var input = new BaseIdRequest { Id = id };
 
         var results = Validate(input);
 
@@ -75,7 +75,7 @@ public class BaseInputOutputValidationTests
     [InlineData(-1)]
     public void BaseUpdateInput_IdLessThanOne_IsInvalid(long id)
     {
-        var input = new BaseUpdateRequest { Id = id, };
+        var input = new BaseUpdateRequest { Id = id };
 
         var results = Validate(input);
 
@@ -95,7 +95,7 @@ public class BaseInputOutputValidationTests
     [Fact]
     public void AppFilterPageInput_InheritsPageValidation()
     {
-        var input = new BaseAppFilterPageRequest { Page = 0, PageSize = 101, };
+        var input = new BaseAppFilterPageRequest { Page = 0, PageSize = 101 };
 
         var results = Validate(input);
 
@@ -108,7 +108,7 @@ public class BaseInputOutputValidationTests
     [InlineData(-1)]
     public void GetDataDictionaryDataInput_DictionaryTypeIdLessThanOne_IsInvalid(long dictionaryTypeId)
     {
-        var input = new GetDataDictionaryDataRequest { DictionaryTypeId = dictionaryTypeId, };
+        var input = new GetDataDictionaryDataRequest { DictionaryTypeId = dictionaryTypeId };
 
         var results = Validate(input);
 
@@ -124,14 +124,14 @@ public class BaseInputOutputValidationTests
             typeof(BaseIdRequest).GetProperty(nameof(BaseIdRequest.Id)),
             typeof(BasePageRequest).GetProperty(nameof(BasePageRequest.Page)),
             typeof(BasePageRequest).GetProperty(nameof(BasePageRequest.PageSize)),
-            typeof(GetDataDictionaryDataRequest).GetProperty(nameof(GetDataDictionaryDataRequest.DictionaryTypeId)),
+            typeof(GetDataDictionaryDataRequest).GetProperty(nameof(GetDataDictionaryDataRequest.DictionaryTypeId))
         };
 
         foreach (var property in properties)
         {
             var attributeTypeNames = property!
-                                     .GetCustomAttributes(true)
-                                     .Select(u => u.GetType().FullName);
+                .GetCustomAttributes(true)
+                .Select(u => u.GetType().FullName);
 
             Assert.DoesNotContain("历史框架.DataValidation.DataValidationAttribute", attributeTypeNames);
         }
@@ -145,16 +145,13 @@ public class BaseInputOutputValidationTests
             var value = property.GetValue(instance);
             var context = new ValidationContext(instance)
             {
-                MemberName = property.Name,
+                MemberName = property.Name
             };
 
             foreach (var attribute in GetStandardValidationAttributes(property))
             {
                 var result = attribute.GetValidationResult(value, context);
-                if (result != ValidationResult.Success)
-                {
-                    results.Add(result!);
-                }
+                if (result != ValidationResult.Success) results.Add(result!);
             }
         }
 
@@ -164,7 +161,7 @@ public class BaseInputOutputValidationTests
     private static IEnumerable<ValidationAttribute> GetStandardValidationAttributes(PropertyInfo property)
     {
         return property
-               .GetCustomAttributes<ValidationAttribute>(true)
-               .Where(attribute => attribute is RequiredAttribute or RangeAttribute or RegularExpressionAttribute);
+            .GetCustomAttributes<ValidationAttribute>(true)
+            .Where(attribute => attribute is RequiredAttribute or RangeAttribute or RegularExpressionAttribute);
     }
 }

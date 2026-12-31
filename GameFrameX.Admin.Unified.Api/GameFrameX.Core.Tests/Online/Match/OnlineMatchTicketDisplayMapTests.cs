@@ -17,7 +17,7 @@ public sealed class OnlineMatchTicketDisplayMapTests
             "onlineMatch.ticketStatus.matched",
             "onlineMatch.ticketStatus.cancelled",
             "onlineMatch.ticketStatus.expired",
-            "onlineMatch.ticketStatus.failed",
+            "onlineMatch.ticketStatus.failed"
         };
         Assert.Equal(expected, OnlineMatchTicketDisplayMap.TicketStatusDisplayKeys);
     }
@@ -30,7 +30,7 @@ public sealed class OnlineMatchTicketDisplayMapTests
             "onlineMatch.failureReason.timeout",
             "onlineMatch.failureReason.cancelrace",
             "onlineMatch.failureReason.ratelimited",
-            "onlineMatch.failureReason.duplicateticket",
+            "onlineMatch.failureReason.duplicateticket"
         };
         Assert.Equal(expected, OnlineMatchTicketDisplayMap.FailureReasonDisplayKeys);
     }

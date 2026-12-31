@@ -58,8 +58,8 @@ public sealed class GamePlayerOrderContractTests
     {
         var snapshot = new GamePlayerOrderQueryResponse
         {
-            OrderId = "order", PlayerId = "3004", Env = "sandbox", Status = GameFrameX.Entity.Enum.GamePlayerOrderStatusEnum.NotShipped,
-            PayPayload = JsonSerializer.SerializeToElement(new { marker = true }),
+            OrderId = "order", PlayerId = "3004", Env = "sandbox", Status = Entity.Enum.GamePlayerOrderStatusEnum.NotShipped,
+            PayPayload = JsonSerializer.SerializeToElement(new { marker = true })
         };
         var page = new GamePlayerOrderListPendingResponse { Items = new[] { snapshot } };
 
@@ -82,8 +82,7 @@ public sealed class GamePlayerOrderContractTests
     public void InvalidAccountIdentifiersAreRejected(string accountId)
     {
         var request = GamePlayerOrderTestContext.Create(1, accountId: accountId);
-        Assert.Equal(GamePlayerOrderErrorCode.InvalidRequest, Assert.Throws<GamePlayerOrderException>(
-            () => GamePlayerOrderIntentParser.Parse(request)).Code);
+        Assert.Equal(GamePlayerOrderErrorCode.InvalidRequest, Assert.Throws<GamePlayerOrderException>(() => GamePlayerOrderIntentParser.Parse(request)).Code);
     }
 
     [Fact]
@@ -136,7 +135,7 @@ public sealed class GamePlayerOrderContractTests
         var request = new GamePlayerOrderSendItemRequest
         {
             IdempotencyKey = "fulfill|1|PO1", ApplicationId = 1, AreaId = 2001, OrderId = "PO1", AccountId = "1001", PlayerId = 3001,
-            IsRecharge = true, ProductId = 9101, Amount = 12800, Items = { new PropertyItemResponse { Id = 9101, Count = 1 } },
+            IsRecharge = true, ProductId = 9101, Amount = 12800, Items = { new PropertyItemResponse { Id = 9101, Count = 1 } }
         };
 
         // 发往游戏服的请求体由 JsonHelper.DefaultOptions 序列化（无命名策略、数值原样），与管理端宿主选项无关。
@@ -446,11 +445,12 @@ public sealed class GamePlayerOrderContractTests
                 CheckColumns<GamePlayerOrderChannelTransactionEntity>(256, "MerchantScope");
                 CheckColumns<GamePlayerOrderSignatureNonceEntity>(256, "Digest");
 
-                foreach (var index in new[] { "ux_game_player_order_qualification", "ux_game_player_order_provider_transaction",
-                             "ux_game_player_order_channel_transaction", "ux_purchase_wechat_payer", "ux_purchase_wechat_owner", "ux_purchase_nonce_digest" })
-                {
+                foreach (var index in new[]
+                         {
+                             "ux_game_player_order_qualification", "ux_game_player_order_provider_transaction",
+                             "ux_game_player_order_channel_transaction", "ux_purchase_wechat_payer", "ux_purchase_wechat_owner", "ux_purchase_nonce_digest"
+                         })
                     Assert.True(db.MainDb.Ado.GetInt($"SELECT count(*) FROM pg_index WHERE indexrelid = to_regclass('{index}') AND indisvalid AND indisunique") == 1, index);
-                }
             }
         }
     }
@@ -464,7 +464,7 @@ public sealed class GamePlayerOrderContractTests
             using (var db = new ClientApiTestDb(postgres!))
             {
                 await GamePlayerOrderTestContext.SeedAsync(db);
-                var request = GamePlayerOrderTestContext.Create(db.TestApplication.Id, productId: "100001");
+                var request = GamePlayerOrderTestContext.Create(db.TestApplication.Id, "100001");
 
                 // 先串行建立 20 个各自持有请求上下文的调用方（身份夹具写入不并发），再并发购买同一可重复商品。
                 // 抑制执行上下文流动，模拟彼此独立的请求：每个任务得到独立的 SqlSugarScope 作用域，而不是共享测试线程的连接。
@@ -512,7 +512,7 @@ public sealed class GamePlayerOrderContractTests
                     Content = order.Content,
                     GrantDigest = order.GrantDigest,
                     PayChannel = order.PayChannel, Channel = "", SubChannel = "", Platform = "", Country = "", AdventureSuffix = "",
-                    Currency = order.Currency,
+                    Currency = order.Currency
                 };
                 var failure = await Assert.ThrowsAnyAsync<Exception>(() => db.MainDb.Insertable(duplicate).ExecuteCommandAsync());
                 // 唯一索引必须由数据库自身拒绝（PostgreSQL 23505），不依赖应用层预检。
@@ -536,15 +536,17 @@ public sealed class GamePlayerOrderContractTests
                 var first = GamePlayerOrderTestContext.CreateController(db);
                 var second = GamePlayerOrderTestContext.CreateController(db);
                 var advanced = GamePlayerOrderTestContext.Create(db.TestApplication.Id);
-                var premium = GamePlayerOrderTestContext.Create(db.TestApplication.Id, productId: "100122");
+                var premium = GamePlayerOrderTestContext.Create(db.TestApplication.Id, "100122");
                 Task<int>[] requests;
                 using (ExecutionContext.SuppressFlow())
                 {
-                    requests = new[] {
+                    requests = new[]
+                    {
                         Task.Run(async () => ClientApiResultReader.Code(ClientApiResultReader.Read(await first.Create(advanced)))),
                         Task.Run(async () => ClientApiResultReader.Code(ClientApiResultReader.Read(await second.Create(premium))))
                     };
                 }
+
                 var codes = await Task.WhenAll(requests);
                 Assert.Single(codes, code => code == 0);
                 Assert.Single(codes, code => code == (int)GamePlayerOrderErrorCode.OfferUnavailable);
@@ -562,24 +564,23 @@ public sealed class GamePlayerOrderContractTests
             using (var db = new ClientApiTestDb(pg!))
             {
                 db.InitBusinessTables(typeof(GamePlayerOrderSignatureNonceEntity));
-                var request = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+                var request = new DefaultHttpContext();
                 var action = new Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor { ControllerTypeInfo = typeof(GamePlayerOrderController).GetTypeInfo(), ActionName = nameof(GamePlayerOrderController.QueryOrder) };
-                request.SetEndpoint(new Microsoft.AspNetCore.Http.Endpoint(null, new Microsoft.AspNetCore.Http.EndpointMetadataCollection(action), "fixture"));
+                request.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(action), "fixture"));
                 // HttpContextAccessor uses AsyncLocal; set the scope in each independent caller.
                 var expires = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 600;
                 var tasks = new List<Task<bool?>>();
                 using (ExecutionContext.SuppressFlow())
                 {
                     for (var i = 0; i < 12; i++)
-                    {
                         tasks.Add(Task.Run(async () =>
                         {
-                            var accessor = new Microsoft.AspNetCore.Http.HttpContextAccessor { HttpContext = request };
+                            var accessor = new HttpContextAccessor { HttpContext = request };
                             var guard = new GamePlayerOrderSignatureResolver(null!, accessor, db.MainDb, null!, null!);
                             return await guard.ClaimAsync("synthetic-duplicate", expires);
                         }));
-                    }
                 }
+
                 var results = await Task.WhenAll(tasks);
                 Assert.Single(results, accepted => accepted == true);
                 Assert.Equal(11, results.Count(accepted => accepted == false));

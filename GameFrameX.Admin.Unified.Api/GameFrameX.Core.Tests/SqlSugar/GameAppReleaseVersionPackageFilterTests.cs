@@ -17,7 +17,7 @@ public sealed class GameAppReleaseVersionPackageFilterTests : IDisposable
         var config = new ConnectionConfig
         {
             DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
+            ConnectionString = $"DataSource={_dbPath}"
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _db = new SqlSugarScope(config);
@@ -39,7 +39,6 @@ public sealed class GameAppReleaseVersionPackageFilterTests : IDisposable
         Assert.Single(rows);
         Assert.All(rows, r => Assert.Equal("com.app.a", r.Package));
     }
-
 
 
     /// <summary>
@@ -85,22 +84,19 @@ public sealed class GameAppReleaseVersionPackageFilterTests : IDisposable
     {
         var normalizedPackage = string.IsNullOrWhiteSpace(package) ? string.Empty : package.Trim();
         return _db.Queryable<GameAppReleaseVersionEntity>()
-                  .WhereIF(!string.IsNullOrEmpty(normalizedPackage), u => u.Package == normalizedPackage);
+            .WhereIF(!string.IsNullOrEmpty(normalizedPackage), u => u.Package == normalizedPackage);
     }
 
     private async Task<bool> CheckReleaseVersionDuplicate(string channel, string platform, string oldVersion, string appVersion, string package, string language, long? excludeId)
     {
         var query = _db.Queryable<GameAppReleaseVersionEntity>()
-                       .Where(u => u.Channel == channel
-                                   && u.Platform == platform
-                                   && u.OldVersion == oldVersion
-                                   && u.AppVersion == appVersion
-                                   && u.Package == package
-                                   && u.Language == language);
-        if (excludeId.HasValue)
-        {
-            query = query.Where(u => u.Id != excludeId.Value);
-        }
+            .Where(u => u.Channel == channel
+                        && u.Platform == platform
+                        && u.OldVersion == oldVersion
+                        && u.AppVersion == appVersion
+                        && u.Package == package
+                        && u.Language == language);
+        if (excludeId.HasValue) query = query.Where(u => u.Id != excludeId.Value);
 
         return await query.AnyAsync();
     }
@@ -131,16 +127,13 @@ public sealed class GameAppReleaseVersionPackageFilterTests : IDisposable
             Announcement = "a",
             Description = "d",
             CreatedTime = now,
-            IsDeleted = false,
+            IsDeleted = false
         };
     }
 
     public void Dispose()
     {
         _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        if (File.Exists(_dbPath)) File.Delete(_dbPath);
     }
 }

@@ -34,34 +34,35 @@ public sealed class RuntimeCredentialAttributionTests
             var resolver = new ApplicationRuntimeResolver(db);
             foreach (var startup in new[] { false, true })
             {
-                var a = await Validate(db, "a", "secret-a", enabled: startup, startup: startup);
-                var b = await Validate(db, "b", "secret-b", enabled: startup, startup: startup);
+                var a = await Validate(db, "a", "secret-a", startup, startup);
+                var b = await Validate(db, "b", "secret-b", startup, startup);
                 Assert.Equal(101, await resolver.RequireAsync(a));
                 Assert.Equal(202, await resolver.RequireAsync(b));
                 Assert.Equal(101, await resolver.RequireAsync(a));
-                var bad = await Validate(db, "a", "wrong", enabled: startup, startup: startup);
+                var bad = await Validate(db, "a", "wrong", startup, startup);
                 Assert.False(bad.Items.ContainsKey(ApplicationRuntimeResolver.VerifiedSignatureKeyItem));
                 await Reject(resolver, bad, 403);
-                var unsigned = await Validate(db, null, null, enabled: startup, startup: startup);
+                var unsigned = await Validate(db, null, null, startup, startup);
                 Assert.Equal(200, unsigned.Response.StatusCode);
                 await Reject(resolver, unsigned, 403);
             }
+
             var machine = new DefaultHttpContext();
             machine.Items[ApplicationRuntimeResolver.VerifiedMachineApplicationItem] = 202L;
             machine.SetEndpoint(new Endpoint(_ => Task.CompletedTask, new EndpointMetadataCollection(new PublicStartupEndpointAttribute()), "startup"));
-            await Invoke(db, machine, enabled: true);
+            await Invoke(db, machine, true);
             Assert.Equal(202, await resolver.RequireAsync(machine));
-            var audit = await Validate(db, "a", "wrong", enabled: true, mode: RiskEnforcementModeEnum.AuditOnly);
+            var audit = await Validate(db, "a", "wrong", true, mode: RiskEnforcementModeEnum.AuditOnly);
             await Reject(resolver, audit, 403);
-            var open = await Validate(db, "a", "wrong", enabled: true, mode: RiskEnforcementModeEnum.FailOpen);
+            var open = await Validate(db, "a", "wrong", true, mode: RiskEnforcementModeEnum.FailOpen);
             await Reject(resolver, open, 403);
-            var closed = await Validate(db, "a", "wrong", enabled: true);
+            var closed = await Validate(db, "a", "wrong", true);
             Assert.Equal(401, closed.Response.StatusCode);
             Assert.Equal((int)TransportErrorCode.SignatureInvalid, ReadResponseCode(closed));
-            var unknown = await Validate(db, "missing", "secret-a", enabled: true);
+            var unknown = await Validate(db, "missing", "secret-a", true);
             Assert.Equal((int)TransportErrorCode.SigningKeyUnknown, ReadResponseCode(unknown));
             await db.Updateable<AppSignatureKeyEntity>().SetColumns(x => x.IsEnabled == false).Where(x => x.Id == 11).ExecuteCommandAsync();
-            var disabled = await Validate(db, "a", "secret-a", enabled: true);
+            var disabled = await Validate(db, "a", "secret-a", true);
             Assert.Equal((int)TransportErrorCode.SigningKeyInactive, ReadResponseCode(disabled));
         }
     }
@@ -99,10 +100,10 @@ public sealed class RuntimeCredentialAttributionTests
                         Seed(db, Key(22, 202, "a", "secret-a"));
                         break;
                 }
-                if (change != "replace") { await db.Updateable(key).ExecuteCommandAsync(); }
+
+                if (change != "replace") await db.Updateable(key).ExecuteCommandAsync();
                 await Reject(resolver, context, 403);
-                if (change == "rename")
-                    { Assert.Equal(101, await resolver.RequireAsync(await Validate(db, "renamed", "secret-a"))); }
+                if (change == "rename") Assert.Equal(101, await resolver.RequireAsync(await Validate(db, "renamed", "secret-a")));
                 if (change == "duplicate")
                 {
                     Assert.Equal(SignatureKeyLookupResult.NotFound, (await new SignatureKeyResolver(db).ResolveAsync("a")).Result);
@@ -110,6 +111,7 @@ public sealed class RuntimeCredentialAttributionTests
                     await Reject(resolver, await Validate(db, null, "secret-a"), 403);
                 }
             }
+
             Seed(db, Key(33, 101, "same-secret", "secret-a"));
             var ambiguous = await Validate(db, null, "secret-a");
             Assert.False(ambiguous.Items.ContainsKey(ApplicationRuntimeResolver.VerifiedSignatureKeyItem));
@@ -124,23 +126,26 @@ public sealed class RuntimeCredentialAttributionTests
     }
 
     private static long nonce;
+
     private static async Task<DefaultHttpContext> Validate(ISqlSugarClient db, string? kid, string? secret, bool enabled = false,
         bool startup = false, RiskEnforcementModeEnum mode = RiskEnforcementModeEnum.FailClosed, ICache? cache = null)
     {
         var context = new DefaultHttpContext();
         context.Request.Method = "POST";
         context.Request.Path = "/runtime-proof";
-        if (startup) { context.SetEndpoint(new Endpoint(_ => Task.CompletedTask, new EndpointMetadataCollection(new PublicStartupEndpointAttribute()), "startup")); }
+        if (startup) context.SetEndpoint(new Endpoint(_ => Task.CompletedTask, new EndpointMetadataCollection(new PublicStartupEndpointAttribute()), "startup"));
         if (secret != null)
         {
             var ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             var mid = (ulong)Interlocked.Increment(ref nonce);
             // 旧客户端线格式独立拼接，不复用服务端验签串生成器。
-            var message = kid == null ? $"v1\nPOST\n/runtime-proof\n\n{ts}\n{mid}\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            var message = kid == null
+                ? $"v1\nPOST\n/runtime-proof\n\n{ts}\n{mid}\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
                 : CanonicalRequestBuilder.BuildV2Message("POST", "/runtime-proof", "", kid, ts, mid.ToString(), Array.Empty<byte>());
             var mac = Convert.ToBase64String(CanonicalRequestBuilder.HmacSha256(Encoding.UTF8.GetBytes(secret), message));
             context.Request.Headers["Signature"] = kid == null ? $"v1;{ts};{mid};{mac}" : $"v2;{kid};{ts};{mid};{mac}";
         }
+
         await Invoke(db, context, enabled, mode, cache);
         return context;
     }
@@ -169,19 +174,35 @@ public sealed class RuntimeCredentialAttributionTests
     private sealed class Mode : IGameAppRiskEnforcementModeResolver
     {
         private readonly RiskEnforcementModeEnum mode;
-        public Mode(RiskEnforcementModeEnum mode) => this.mode = mode;
-        public RiskEnforcementModeEnum Resolve() => mode;
+
+        public Mode(RiskEnforcementModeEnum mode)
+        {
+            this.mode = mode;
+        }
+
+        public RiskEnforcementModeEnum Resolve()
+        {
+            return mode;
+        }
     }
-    private static AppSignatureKeyEntity Key(long id, long app, string kid, string secret) => new() { Id = id, ApplicationId = app, Kid = kid, Secret = secret };
+
+    private static AppSignatureKeyEntity Key(long id, long app, string kid, string secret)
+    {
+        return new AppSignatureKeyEntity { Id = id, ApplicationId = app, Kid = kid, Secret = secret };
+    }
+
     private static void Seed<T>(ISqlSugarClient db, params T[] rows) where T : EntityBase, new()
     {
         foreach (var row in rows)
         {
             foreach (var property in typeof(T).GetProperties().Where(p => p.CanWrite && p.PropertyType == typeof(string)))
-                { if (property.GetValue(row) == null) { property.SetValue(row, ""); } }
-            typeof(T).GetProperty(nameof(GameFrameX.Entity.Base.EntityBasic.IsEnabled))?.SetValue(row, true);
-            typeof(T).GetProperty(nameof(GameFrameX.Entity.Base.EntityBasic.IsDeleted))?.SetValue(row, false);
+                if (property.GetValue(row) == null)
+                    property.SetValue(row, "");
+
+            typeof(T).GetProperty(nameof(Entity.Base.EntityBasic.IsEnabled))?.SetValue(row, true);
+            typeof(T).GetProperty(nameof(Entity.Base.EntityBasic.IsDeleted))?.SetValue(row, false);
         }
+
         db.Insertable(rows).ExecuteCommand();
     }
 
@@ -191,6 +212,7 @@ public sealed class RuntimeCredentialAttributionTests
         private readonly ClientApiTestDb? clientDatabase;
         public ISqlSugarClient Db { get; }
         public ICache Cache { get; } = new MemoryCacheService();
+
         public Database(bool initializeSchema)
         {
             if (initializeSchema)
@@ -208,10 +230,18 @@ public sealed class RuntimeCredentialAttributionTests
                 Db = clientDatabase.MainDb;
             }
         }
+
         public void Dispose()
         {
-            if (clientDatabase != null) { clientDatabase.Dispose(); }
-            else { Db.Dispose(); postgres?.Dispose(); }
+            if (clientDatabase != null)
+            {
+                clientDatabase.Dispose();
+            }
+            else
+            {
+                Db.Dispose();
+                postgres?.Dispose();
+            }
         }
     }
 }

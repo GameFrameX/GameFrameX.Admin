@@ -7,10 +7,19 @@ namespace GameFrameX.Core.Tests.Platform.Job;
 internal sealed class ApplicationJobTestLogger<T> : ILogger<T>
 {
     internal ConcurrentQueue<Exception> Errors { get; } = new();
-    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-    public bool IsEnabled(LogLevel logLevel) => true;
+
+    public IDisposable? BeginScope<TState>(TState state) where TState : notnull
+    {
+        return null;
+    }
+
+    public bool IsEnabled(LogLevel logLevel)
+    {
+        return true;
+    }
+
     public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
     {
-        if (exception != null) { Errors.Enqueue(exception); }
+        if (exception != null) Errors.Enqueue(exception);
     }
 }

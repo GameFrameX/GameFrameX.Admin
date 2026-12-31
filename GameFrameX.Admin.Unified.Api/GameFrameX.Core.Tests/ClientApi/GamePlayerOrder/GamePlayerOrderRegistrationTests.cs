@@ -40,7 +40,7 @@ public sealed class GamePlayerOrderRegistrationTests
             Assert.Single(services, entry => entry.ServiceType == typeof(GamePlayerOrderFulfillmentDispatcher));
             Assert.Single(services, entry => entry.ServiceType == typeof(GamePlayerOrderRefundService));
             Assert.Single(services, entry => entry.ServiceType == typeof(GamePlayerOrderFulfillmentReconciliationService));
-            using (var provider = services.BuildServiceProvider(validateScopes: true))
+            using (var provider = services.BuildServiceProvider(true))
             using (var scope = provider.CreateScope())
             {
                 Assert.NotNull(scope.ServiceProvider.GetRequiredService<GamePlayerOrderController>());

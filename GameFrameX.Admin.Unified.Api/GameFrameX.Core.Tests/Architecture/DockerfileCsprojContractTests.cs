@@ -17,7 +17,7 @@ public sealed class DockerfileCsprojContractTests
     {
         { "Dockerfile.web-api", "GameFrameX.Web.Api/GameFrameX.Web.Api.csproj" },
         { "Dockerfile.client-api", "GameFrameX.Client.Api/GameFrameX.Client.Api.csproj" },
-        { "Dockerfile.hub-api", "GameFrameX.Hub.Api/GameFrameX.Hub.Api.csproj" },
+        { "Dockerfile.hub-api", "GameFrameX.Hub.Api/GameFrameX.Hub.Api.csproj" }
     };
 
     [Theory]
@@ -52,10 +52,7 @@ public sealed class DockerfileCsprojContractTests
     {
         var source = File.ReadAllText(Path.Combine(RepositoryRoot, dockerfile));
         var result = new HashSet<string>(StringComparer.Ordinal);
-        foreach (Match match in Regex.Matches(source, @"COPY \[""([^""\\]+\.csproj)"""))
-        {
-            result.Add(match.Groups[1].Value);
-        }
+        foreach (Match match in Regex.Matches(source, @"COPY \[""([^""\\]+\.csproj)""")) result.Add(match.Groups[1].Value);
 
         return result;
     }
@@ -70,15 +67,9 @@ public sealed class DockerfileCsprojContractTests
         while (stack.Count > 0)
         {
             var current = stack.Pop();
-            if (!seen.Add(current))
-            {
-                continue;
-            }
+            if (!seen.Add(current)) continue;
 
-            foreach (var dep in references(current))
-            {
-                stack.Push(dep);
-            }
+            foreach (var dep in references(current)) stack.Push(dep);
         }
 
         // 清单含 host 自身 csproj（restore 入口），闭包保留 host 不移除
@@ -91,10 +82,7 @@ public sealed class DockerfileCsprojContractTests
         foreach (var csproj in Directory.EnumerateFiles(RepositoryRoot, "*.csproj", SearchOption.AllDirectories))
         {
             var normalized = Path.GetRelativePath(RepositoryRoot, csproj).Replace('\\', '/');
-            if (normalized.Contains("/obj/", StringComparison.Ordinal) || normalized.Contains("/bin/", StringComparison.Ordinal))
-            {
-                continue;
-            }
+            if (normalized.Contains("/obj/", StringComparison.Ordinal) || normalized.Contains("/bin/", StringComparison.Ordinal)) continue;
 
             var source = File.ReadAllText(csproj);
             var baseDir = Path.GetDirectoryName(csproj)!;
@@ -120,10 +108,7 @@ public sealed class DockerfileCsprojContractTests
     private static string GetRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
-        {
-            directory = directory.Parent;
-        }
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent;
 
         return directory?.FullName ?? throw new InvalidOperationException("Repository root not found from " + AppContext.BaseDirectory);
     }

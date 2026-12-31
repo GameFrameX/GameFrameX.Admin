@@ -1,5 +1,9 @@
 using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Dto;
 using GameFrameX.Application.CommerceCenter.GamePlayerOrderFulfillment;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrderFulfillment.Dto;
+using GameFrameX.Core.BaseInputOutput;
+using GameFrameX.Core.Export;
 using GameFrameX.Core.Service.User;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Core.Tests.Application;
@@ -26,14 +30,14 @@ public sealed class MainDatabaseOrderServiceTests
                 var service = new GamePlayerOrderFulfillmentService(db.Repository<GamePlayerOrderFulfillmentEntity>(), db.Repository<GamePlayerOrderEntity>(),
                     fixture.Intents, fixture.Dispatcher, fixture.Refunds, null!, new CurrentUserContext(new HttpContextAccessor()));
                 ReadServiceTestAuthorization.Enter("api/gamePlayerOrderFulfillment/refund", 555991, db.TestApplication.Id);
-                await Assert.ThrowsAnyAsync<Exception>(() => service.RefundAsync(new() { Id = ledger.Id, Reason = "unapproved actor" }));
+                await Assert.ThrowsAnyAsync<Exception>(() => service.RefundAsync(new GamePlayerOrderFulfillmentActionRequest { Id = ledger.Id, Reason = "unapproved actor" }));
                 Assert.Equal(GamePlayerOrderStatusEnum.NotShipped, (await fixture.ReloadAsync(direct)).Status);
                 Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Pending, (await fixture.LedgerAsync(direct)).Status);
                 var authorized = authorization.For("api/gamePlayerOrderFulfillment/refund", service);
-                await Assert.ThrowsAnyAsync<Exception>(() => authorized.RefundAsync(new() { Id = ledger.Id, Reason = "" }));
+                await Assert.ThrowsAnyAsync<Exception>(() => authorized.RefundAsync(new GamePlayerOrderFulfillmentActionRequest { Id = ledger.Id, Reason = "" }));
                 Assert.Equal(GamePlayerOrderStatusEnum.NotShipped, (await fixture.ReloadAsync(direct)).Status);
-                await Assert.ThrowsAnyAsync<Exception>(() => authorized.RefundAsync(new() { Id = direct.Id, Reason = "order id is not a ledger id" }));
-                var reply = await authorized.RefundAsync(new() { Id = ledger.Id, Reason = "isolated reconciliation" });
+                await Assert.ThrowsAnyAsync<Exception>(() => authorized.RefundAsync(new GamePlayerOrderFulfillmentActionRequest { Id = direct.Id, Reason = "order id is not a ledger id" }));
+                var reply = await authorized.RefundAsync(new GamePlayerOrderFulfillmentActionRequest { Id = ledger.Id, Reason = "isolated reconciliation" });
 
                 Assert.Equal(direct.Id, reply.OrderId);
                 Assert.Equal(GamePlayerOrderFulfillmentTypeEnum.Refund, reply.Type);
@@ -68,10 +72,10 @@ public sealed class MainDatabaseOrderServiceTests
             {
                 var service = new GamePlayerOrderService(new SqlSugarRepository<GamePlayerOrderEntity>
                 {
-                    Context = database.MainDb,
+                    Context = database.MainDb
                 }, null!, null!, new CurrentUserContext(new HttpContextAccessor()));
-                Assert.Equal(order.Id, Assert.Single((await authorization.For("api/gamePlayerOrder/page", service).PageAsync(new() { AreaId = 10 })).Items).Id);
-                var summary = await authorization.For("api/gamePlayerOrder/summary", service).SummaryAsync(new() { AreaId = 10 });
+                Assert.Equal(order.Id, Assert.Single((await authorization.For("api/gamePlayerOrder/page", service).PageAsync(new GamePlayerOrderPageRequest { AreaId = 10 })).Items).Id);
+                var summary = await authorization.For("api/gamePlayerOrder/summary", service).SummaryAsync(new GamePlayerOrderPageRequest { AreaId = 10 });
                 Assert.Equal(1, summary.TotalCount);
                 Assert.Equal(100, summary.TotalAmount);
                 Assert.Equal(1, summary.PaidCount);
@@ -99,7 +103,7 @@ public sealed class MainDatabaseOrderServiceTests
                 Id = 301, ApplicationId = database.TestApplication.Id, OrderId = 101, AreaId = 10, PlayerId = "201", IdempotencyKey = "purchase:101",
                 PayChannel = "google", ProviderTransactionId = "tx-101", AccountId = "100", ItemsJson = "[]", Amount = 100,
                 Type = GamePlayerOrderFulfillmentTypeEnum.Purchase, Status = status, FailureReason = reason!, ConsumedNegativeReceipts = history, NextRetryAt = 1800000000,
-                AttemptCount = 4, FirstAttemptAt = 1800000000, ReceiptId = "receipt-101", CommittedAt = 1800000001, LeaseUntil = 0,
+                AttemptCount = 4, FirstAttemptAt = 1800000000, ReceiptId = "receipt-101", CommittedAt = 1800000001, LeaseUntil = 0
             }).ExecuteCommand();
             using (var authorization = database.AuthorizeAdmin("api/gamePlayerOrderFulfillment/export", "api/gamePlayerOrderFulfillment/page", "api/gamePlayerOrderFulfillment/detail"))
             {
@@ -107,17 +111,18 @@ public sealed class MainDatabaseOrderServiceTests
                     new SqlSugarRepository<GamePlayerOrderFulfillmentEntity> { Context = database.MainDb },
                     new SqlSugarRepository<GamePlayerOrderEntity> { Context = database.MainDb },
                     null!, null!, null!, null!, new CurrentUserContext(new HttpContextAccessor()));
-                var page = await authorization.For("api/gamePlayerOrderFulfillment/page", service).PageAsync(new() { AreaId = 10 });
-                var detail = await authorization.For("api/gamePlayerOrderFulfillment/detail", service).GetAsync(new() { Id = 301 });
+                var page = await authorization.For("api/gamePlayerOrderFulfillment/page", service).PageAsync(new GamePlayerOrderFulfillmentPageRequest { AreaId = 10 });
+                var detail = await authorization.For("api/gamePlayerOrderFulfillment/detail", service).GetAsync(new BaseIdRequest { Id = 301 });
                 foreach (var row in new[] { Assert.Single(page.Items), detail })
                 {
                     Assert.Equal(expected, row.Disposition);
                     Assert.DoesNotContain("legacy-history", global::System.Text.Json.JsonSerializer.Serialize(row));
                 }
-                var exported = await authorization.For("api/gamePlayerOrderFulfillment/export", service).ExportAsync(new()
+
+                var exported = await authorization.For("api/gamePlayerOrderFulfillment/export", service).ExportAsync(new DataExportRequest<GamePlayerOrderFulfillmentPageRequest>
                 {
-                    Query = new() { AreaId = 10 },
-                    Columns = new() { new() { Field = "OrderId" }, new() { Field = "ItemsJson" } },
+                    Query = new GamePlayerOrderFulfillmentPageRequest { AreaId = 10 },
+                    Columns = new List<ExportColumnRequest> { new() { Field = "OrderId" }, new() { Field = "ItemsJson" } }
                 });
                 using (var stream = Assert.IsType<Microsoft.AspNetCore.Mvc.FileStreamResult>(exported).FileStream)
                 {
@@ -125,10 +130,11 @@ public sealed class MainDatabaseOrderServiceTests
                     Assert.Equal("101", Assert.Single(cells).Value.ToString());
                     Assert.Contains("OrderId", cells.Keys);
                 }
-                Assert.IsType<Microsoft.AspNetCore.Mvc.NoContentResult>(await authorization.For("api/gamePlayerOrderFulfillment/export", service).ExportAsync(new()
+
+                Assert.IsType<Microsoft.AspNetCore.Mvc.NoContentResult>(await authorization.For("api/gamePlayerOrderFulfillment/export", service).ExportAsync(new DataExportRequest<GamePlayerOrderFulfillmentPageRequest>
                 {
-                    Query = new() { AreaId = 11 },
-                    Columns = new() { new() { Field = "OrderId" } },
+                    Query = new GamePlayerOrderFulfillmentPageRequest { AreaId = 11 },
+                    Columns = new List<ExportColumnRequest> { new() { Field = "OrderId" } }
                 }));
             }
         }

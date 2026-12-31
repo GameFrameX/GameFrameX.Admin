@@ -61,14 +61,11 @@ public sealed class ApiEndpointCatalogSyncTests
         while (directory != null)
         {
             var candidates = Directory.EnumerateFiles(directory.FullName, typeName + ".cs", SearchOption.AllDirectories)
-                                      .Where(u => !u.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-                                      .Where(u => !u.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-                                      .Select(u => new FileInfo(u))
-                                      .ToArray();
-            if (candidates.Length == 1)
-            {
-                return candidates[0];
-            }
+                .Where(u => !u.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+                .Where(u => !u.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+                .Select(u => new FileInfo(u))
+                .ToArray();
+            if (candidates.Length == 1) return candidates[0];
 
             directory = directory.Parent;
         }

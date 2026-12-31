@@ -13,7 +13,7 @@ public class SqlSugarSetupRefactorTests
     {
         var config = new DbConnectionConfig
         {
-            DbSettings = new DbSettings(),
+            DbSettings = new DbSettings()
         };
         SqlSugarSetup.SetDbConfig(config);
         Assert.NotNull(config.ConfigureExternalServices);
@@ -27,7 +27,7 @@ public class SqlSugarSetupRefactorTests
     {
         var config = new DbConnectionConfig
         {
-            DbSettings = new DbSettings(),
+            DbSettings = new DbSettings()
         };
         SqlSugarSetup.SetDbConfig(config);
         Assert.True(config.MoreSettings.IsAutoRemoveDataCache);
@@ -40,7 +40,7 @@ public class SqlSugarSetupRefactorTests
     {
         var config = new DbConnectionConfig
         {
-            DbSettings = new DbSettings(),
+            DbSettings = new DbSettings()
         };
         SqlSugarSetup.SetDbConfig(config);
         Assert.NotNull(config.ConfigureExternalServices.DataInfoCacheService);
@@ -51,7 +51,7 @@ public class SqlSugarSetupRefactorTests
     {
         var config = new DbConnectionConfig
         {
-            DbSettings = new DbSettings(),
+            DbSettings = new DbSettings()
         };
         SqlSugarSetup.SetDbConfig(config);
         Assert.NotNull(config.ConfigureExternalServices);

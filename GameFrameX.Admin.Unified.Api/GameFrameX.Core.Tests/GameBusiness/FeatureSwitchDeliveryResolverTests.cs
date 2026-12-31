@@ -15,8 +15,7 @@ namespace GameFrameX.Core.Tests.GameBusiness;
 /// </summary>
 public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
 {
-
-    private static readonly DateTime NowUtc = new DateTime(2026, 9, 14, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime NowUtc = new(2026, 9, 14, 12, 0, 0, DateTimeKind.Utc);
 
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"feature_switch_{Guid.NewGuid():N}.db");
     private readonly SqlSugarScope _db;
@@ -26,7 +25,7 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
         var config = new ConnectionConfig
         {
             DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
+            ConnectionString = $"DataSource={_dbPath}"
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _db = new SqlSugarScope(config);
@@ -40,10 +39,10 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
     [Fact]
     public void Resolve_NewerRowWinsRegardlessOfLegacyApplication()
     {
-        var defaultRow = Row("login.banner", id: 1, valueJson: "{\"v\":\"base\"}");
-        var appRow = Row("login.banner", id: 2, valueJson: "{\"v\":\"app\"}");
+        var defaultRow = Row("login.banner", 1, valueJson: "{\"v\":\"base\"}");
+        var appRow = Row("login.banner", 2, valueJson: "{\"v\":\"app\"}");
 
-        var result = FeatureSwitchDeliveryResolver.Resolve(new[] { defaultRow, appRow, }, Query());
+        var result = FeatureSwitchDeliveryResolver.Resolve(new[] { defaultRow, appRow }, Query());
 
         var item = Assert.Single(result.Switches);
         Assert.Equal("{\"v\":\"app\"}", item.ValueJson);
@@ -55,10 +54,10 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
     [Fact]
     public void Resolve_PriorityBreaksScopeScoreTie()
     {
-        var lowPriority = Row("login.banner", id: 1, priority: 0, valueJson: "{\"v\":\"low\"}");
-        var highPriority = Row("login.banner", id: 2, priority: 9, valueJson: "{\"v\":\"high\"}");
+        var lowPriority = Row("login.banner", 1, priority: 0, valueJson: "{\"v\":\"low\"}");
+        var highPriority = Row("login.banner", 2, priority: 9, valueJson: "{\"v\":\"high\"}");
 
-        var result = FeatureSwitchDeliveryResolver.Resolve(new[] { lowPriority, highPriority, }, Query());
+        var result = FeatureSwitchDeliveryResolver.Resolve(new[] { lowPriority, highPriority }, Query());
 
         var item = Assert.Single(result.Switches);
         Assert.Equal("{\"v\":\"high\"}", item.ValueJson);
@@ -70,11 +69,11 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
     [Fact]
     public void Resolve_NewerRowWinsWhenScoreAndPriorityTie()
     {
-        var older = Row("login.banner", id: 10, valueJson: "{\"v\":\"older\"}");
-        var newer = Row("login.banner", id: 11, valueJson: "{\"v\":\"newer\"}");
+        var older = Row("login.banner", 10, valueJson: "{\"v\":\"older\"}");
+        var newer = Row("login.banner", 11, valueJson: "{\"v\":\"newer\"}");
 
-        var forward = FeatureSwitchDeliveryResolver.Resolve(new[] { older, newer, }, Query());
-        var backward = FeatureSwitchDeliveryResolver.Resolve(new[] { newer, older, }, Query());
+        var forward = FeatureSwitchDeliveryResolver.Resolve(new[] { older, newer }, Query());
+        var backward = FeatureSwitchDeliveryResolver.Resolve(new[] { newer, older }, Query());
 
         Assert.Equal("{\"v\":\"newer\"}", Assert.Single(forward.Switches).ValueJson);
         Assert.Equal("{\"v\":\"newer\"}", Assert.Single(backward.Switches).ValueJson);
@@ -86,10 +85,10 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
     [Fact]
     public void Resolve_ScopeSpecificRowOutranksDefaultSentinelRow()
     {
-        var defaultRow = Row("login.banner", id: 1, valueJson: "{\"v\":\"default\"}");
-        var androidRow = Row("login.banner", id: 2, platform: "android", valueJson: "{\"v\":\"android\"}");
+        var defaultRow = Row("login.banner", 1, valueJson: "{\"v\":\"default\"}");
+        var androidRow = Row("login.banner", 2, platform: "android", valueJson: "{\"v\":\"android\"}");
 
-        var result = FeatureSwitchDeliveryResolver.Resolve(new[] { defaultRow, androidRow, }, Query(platform: "android"));
+        var result = FeatureSwitchDeliveryResolver.Resolve(new[] { defaultRow, androidRow }, Query(platform: "android"));
 
         var item = Assert.Single(result.Switches);
         Assert.Equal("{\"v\":\"android\"}", item.ValueJson);
@@ -101,9 +100,9 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
     [Fact]
     public void Resolve_SpecificScopeRowIsSkippedWhenCallerHasNoDimension()
     {
-        var androidRow = Row("login.banner", id: 2, platform: "android", valueJson: "{\"v\":\"android\"}");
+        var androidRow = Row("login.banner", 2, platform: "android", valueJson: "{\"v\":\"android\"}");
 
-        var result = FeatureSwitchDeliveryResolver.Resolve(new[] { androidRow, }, Query());
+        var result = FeatureSwitchDeliveryResolver.Resolve(new[] { androidRow }, Query());
 
         Assert.Empty(result.Switches);
     }
@@ -115,9 +114,9 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
     public void Resolve_NotStartedSwitchIsNotDelivered()
     {
         var future = ToUnixSeconds(NowUtc.AddMinutes(1));
-        var row = Row("login.banner", id: 1, startTime: future);
+        var row = Row("login.banner", 1, startTime: future);
 
-        var result = FeatureSwitchDeliveryResolver.Resolve(new[] { row, }, Query());
+        var result = FeatureSwitchDeliveryResolver.Resolve(new[] { row }, Query());
 
         Assert.Empty(result.Switches);
     }
@@ -129,9 +128,9 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
     public void Resolve_EndedSwitchIsNotDelivered()
     {
         var past = ToUnixSeconds(NowUtc.AddMinutes(-1));
-        var row = Row("login.banner", id: 1, endTime: past);
+        var row = Row("login.banner", 1, endTime: past);
 
-        var result = FeatureSwitchDeliveryResolver.Resolve(new[] { row, }, Query());
+        var result = FeatureSwitchDeliveryResolver.Resolve(new[] { row }, Query());
 
         Assert.Empty(result.Switches);
     }
@@ -143,10 +142,10 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
     public void Resolve_TimeWindowIsStartInclusiveEndExclusive()
     {
         var nowSeconds = ToUnixSeconds(NowUtc);
-        var starting = Row("switch.starting", id: 1, startTime: nowSeconds);
-        var ending = Row("switch.ending", id: 2, endTime: nowSeconds);
+        var starting = Row("switch.starting", 1, startTime: nowSeconds);
+        var ending = Row("switch.ending", 2, endTime: nowSeconds);
 
-        var result = FeatureSwitchDeliveryResolver.Resolve(new[] { starting, ending, }, Query());
+        var result = FeatureSwitchDeliveryResolver.Resolve(new[] { starting, ending }, Query());
 
         var item = Assert.Single(result.Switches);
         Assert.Equal("switch.starting", item.SwitchKey);
@@ -158,9 +157,9 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
     [Fact]
     public void Resolve_NullTimeWindowBoundsAreUnlimited()
     {
-        var row = Row("login.banner", id: 1, startTime: null, endTime: null);
+        var row = Row("login.banner", 1, startTime: null, endTime: null);
 
-        var result = FeatureSwitchDeliveryResolver.Resolve(new[] { row, }, Query());
+        var result = FeatureSwitchDeliveryResolver.Resolve(new[] { row }, Query());
 
         var item = Assert.Single(result.Switches);
         Assert.Null(item.StartTime);
@@ -175,9 +174,9 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
     {
         var startSeconds = ToUnixSeconds(NowUtc.AddMinutes(-5));
         var endSeconds = ToUnixSeconds(NowUtc.AddMinutes(5));
-        var row = Row("login.banner", id: 1, startTime: startSeconds, endTime: endSeconds);
+        var row = Row("login.banner", 1, startTime: startSeconds, endTime: endSeconds);
 
-        var result = FeatureSwitchDeliveryResolver.Resolve(new[] { row, }, Query());
+        var result = FeatureSwitchDeliveryResolver.Resolve(new[] { row }, Query());
 
         var item = Assert.Single(result.Switches);
         Assert.Equal(NowUtc.AddMinutes(-5), item.StartTime);
@@ -190,10 +189,10 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
     [Fact]
     public void Resolve_ClientChannelHidesServerOnlySwitch()
     {
-        var serverOnly = Row("server.only", id: 1, audience: FeatureSwitchAudienceValues.Server);
-        var both = Row("both.switch", id: 2, audience: FeatureSwitchAudienceValues.Both);
+        var serverOnly = Row("server.only", 1, FeatureSwitchAudienceValues.Server);
+        var both = Row("both.switch", 2, FeatureSwitchAudienceValues.Both);
 
-        var result = FeatureSwitchDeliveryResolver.Resolve(new[] { serverOnly, both, }, Query(FeatureSwitchAudience.Client));
+        var result = FeatureSwitchDeliveryResolver.Resolve(new[] { serverOnly, both }, Query(FeatureSwitchAudience.Client));
 
         var item = Assert.Single(result.Switches);
         Assert.Equal("both.switch", item.SwitchKey);
@@ -205,10 +204,10 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
     [Fact]
     public void Resolve_ServerChannelHidesClientOnlySwitch()
     {
-        var clientOnly = Row("client.only", id: 1, audience: FeatureSwitchAudienceValues.Client);
-        var both = Row("both.switch", id: 2, audience: FeatureSwitchAudienceValues.Both);
+        var clientOnly = Row("client.only", 1, FeatureSwitchAudienceValues.Client);
+        var both = Row("both.switch", 2, FeatureSwitchAudienceValues.Both);
 
-        var result = FeatureSwitchDeliveryResolver.Resolve(new[] { clientOnly, both, }, Query(FeatureSwitchAudience.Server));
+        var result = FeatureSwitchDeliveryResolver.Resolve(new[] { clientOnly, both }, Query(FeatureSwitchAudience.Server));
 
         var item = Assert.Single(result.Switches);
         Assert.Equal("both.switch", item.SwitchKey);
@@ -220,9 +219,9 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
     [Fact]
     public void Resolve_ServerChannelSkipsDeviceRollout()
     {
-        var row = Row("server.only", id: 1, audience: FeatureSwitchAudienceValues.Server, rolloutPercent: 0);
+        var row = Row("server.only", 1, FeatureSwitchAudienceValues.Server, rolloutPercent: 0);
 
-        var result = FeatureSwitchDeliveryResolver.Resolve(new[] { row, }, Query(FeatureSwitchAudience.Server));
+        var result = FeatureSwitchDeliveryResolver.Resolve(new[] { row }, Query(FeatureSwitchAudience.Server));
 
         Assert.Single(result.Switches);
     }
@@ -233,10 +232,10 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
     [Fact]
     public void Resolve_ClientChannelHonoursRolloutAndWhitelistBypass()
     {
-        var zeroRollout = Row("switch.a", id: 1, rolloutPercent: 0);
-        var whitelisted = Row("switch.b", id: 2, rolloutPercent: 0, deviceWhitelistJson: "[\"device-a\"]");
+        var zeroRollout = Row("switch.a", 1, rolloutPercent: 0);
+        var whitelisted = Row("switch.b", 2, rolloutPercent: 0, deviceWhitelistJson: "[\"device-a\"]");
 
-        var result = FeatureSwitchDeliveryResolver.Resolve(new[] { zeroRollout, whitelisted, }, Query(FeatureSwitchAudience.Client, deviceId: "DEVICE-A"));
+        var result = FeatureSwitchDeliveryResolver.Resolve(new[] { zeroRollout, whitelisted }, Query(FeatureSwitchAudience.Client, deviceId: "DEVICE-A"));
 
         var item = Assert.Single(result.Switches);
         Assert.Equal("switch.b", item.SwitchKey);
@@ -248,10 +247,10 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
     [Fact]
     public void Resolve_MissingDeviceIdOnlyMatchesFullRollout()
     {
-        var partial = Row("switch.partial", id: 1, rolloutPercent: 50);
-        var full = Row("switch.full", id: 2, rolloutPercent: 100);
+        var partial = Row("switch.partial", 1, rolloutPercent: 50);
+        var full = Row("switch.full", 2, rolloutPercent: 100);
 
-        var result = FeatureSwitchDeliveryResolver.Resolve(new[] { partial, full, }, Query(FeatureSwitchAudience.Client, deviceId: null));
+        var result = FeatureSwitchDeliveryResolver.Resolve(new[] { partial, full }, Query(FeatureSwitchAudience.Client, deviceId: null));
 
         var item = Assert.Single(result.Switches);
         Assert.Equal("switch.full", item.SwitchKey);
@@ -263,11 +262,11 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
     [Fact]
     public void Resolve_DisabledRowIsNotDelivered()
     {
-        var enabled = Row("switch.enabled", id: 1, valueJson: "{\"v\":1}");
-        var disabled = Row("switch.disabled", id: 2, valueJson: "{\"v\":2}", isEnabled: false);
+        var enabled = Row("switch.enabled", 1, valueJson: "{\"v\":1}");
+        var disabled = Row("switch.disabled", 2, valueJson: "{\"v\":2}", isEnabled: false);
 
-        var onlyEnabled = FeatureSwitchDeliveryResolver.Resolve(new[] { enabled, }, Query());
-        var withDisabled = FeatureSwitchDeliveryResolver.Resolve(new[] { enabled, disabled, }, Query());
+        var onlyEnabled = FeatureSwitchDeliveryResolver.Resolve(new[] { enabled }, Query());
+        var withDisabled = FeatureSwitchDeliveryResolver.Resolve(new[] { enabled, disabled }, Query());
 
         Assert.Single(withDisabled.Switches);
         Assert.Equal(onlyEnabled.Version, withDisabled.Version);
@@ -279,12 +278,12 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
     [Fact]
     public void Resolve_VersionIsIndependentOfRowOrder()
     {
-        var first = Row("switch.a", id: 1);
-        var second = Row("switch.b", id: 2);
-        var third = Row("switch.c", id: 3);
+        var first = Row("switch.a", 1);
+        var second = Row("switch.b", 2);
+        var third = Row("switch.c", 3);
 
-        var ordered = FeatureSwitchDeliveryResolver.Resolve(new[] { first, second, third, }, Query());
-        var shuffled = FeatureSwitchDeliveryResolver.Resolve(new[] { third, first, second, }, Query());
+        var ordered = FeatureSwitchDeliveryResolver.Resolve(new[] { first, second, third }, Query());
+        var shuffled = FeatureSwitchDeliveryResolver.Resolve(new[] { third, first, second }, Query());
 
         Assert.Equal(ordered.Version, shuffled.Version);
     }
@@ -295,8 +294,8 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
     [Fact]
     public void Resolve_VersionChangesWhenBusinessFieldChanges()
     {
-        var before = FeatureSwitchDeliveryResolver.Resolve(new[] { Row("switch.a", id: 1, valueJson: "{\"v\":1}"), }, Query());
-        var after = FeatureSwitchDeliveryResolver.Resolve(new[] { Row("switch.a", id: 1, valueJson: "{\"v\":2}"), }, Query());
+        var before = FeatureSwitchDeliveryResolver.Resolve(new[] { Row("switch.a", 1, valueJson: "{\"v\":1}") }, Query());
+        var after = FeatureSwitchDeliveryResolver.Resolve(new[] { Row("switch.a", 1, valueJson: "{\"v\":2}") }, Query());
 
         Assert.NotEqual(before.Version, after.Version);
     }
@@ -307,8 +306,8 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
     [Fact]
     public void Resolve_VersionChangesWhenRowSetChanges()
     {
-        var single = FeatureSwitchDeliveryResolver.Resolve(new[] { Row("switch.a", id: 1), }, Query());
-        var doubled = FeatureSwitchDeliveryResolver.Resolve(new[] { Row("switch.a", id: 1), Row("switch.b", id: 2), }, Query());
+        var single = FeatureSwitchDeliveryResolver.Resolve(new[] { Row("switch.a", 1) }, Query());
+        var doubled = FeatureSwitchDeliveryResolver.Resolve(new[] { Row("switch.a", 1), Row("switch.b", 2) }, Query());
 
         Assert.NotEqual(single.Version, doubled.Version);
     }
@@ -320,10 +319,10 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
     public void Resolve_VersionChangesWhenSwitchEntersTimeWindow()
     {
         var startSeconds = ToUnixSeconds(NowUtc.AddMinutes(30));
-        var row = Row("switch.scheduled", id: 1, startTime: startSeconds);
+        var row = Row("switch.scheduled", 1, startTime: startSeconds);
 
-        var beforeWindow = FeatureSwitchDeliveryResolver.Resolve(new[] { row, }, Query(nowUtc: NowUtc));
-        var afterWindow = FeatureSwitchDeliveryResolver.Resolve(new[] { row, }, Query(nowUtc: NowUtc.AddMinutes(31)));
+        var beforeWindow = FeatureSwitchDeliveryResolver.Resolve(new[] { row }, Query(nowUtc: NowUtc));
+        var afterWindow = FeatureSwitchDeliveryResolver.Resolve(new[] { row }, Query(nowUtc: NowUtc.AddMinutes(31)));
 
         Assert.Empty(beforeWindow.Switches);
         Assert.Single(afterWindow.Switches);
@@ -336,11 +335,11 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
     [Fact]
     public void Resolve_VersionIsPerAudienceView()
     {
-        var shared = Row("both.switch", id: 1, audience: FeatureSwitchAudienceValues.Both);
-        var clientOnly = Row("client.only", id: 2, audience: FeatureSwitchAudienceValues.Client);
+        var shared = Row("both.switch", 1, FeatureSwitchAudienceValues.Both);
+        var clientOnly = Row("client.only", 2, FeatureSwitchAudienceValues.Client);
 
-        var clientView = FeatureSwitchDeliveryResolver.Resolve(new[] { shared, clientOnly, }, Query(FeatureSwitchAudience.Client));
-        var serverView = FeatureSwitchDeliveryResolver.Resolve(new[] { shared, clientOnly, }, Query(FeatureSwitchAudience.Server));
+        var clientView = FeatureSwitchDeliveryResolver.Resolve(new[] { shared, clientOnly }, Query(FeatureSwitchAudience.Client));
+        var serverView = FeatureSwitchDeliveryResolver.Resolve(new[] { shared, clientOnly }, Query(FeatureSwitchAudience.Server));
 
         Assert.NotEqual(clientView.Version, serverView.Version);
     }
@@ -351,10 +350,10 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
     [Fact]
     public void Resolve_VersionIgnoresDeviceRolloutOutcome()
     {
-        var row = Row("switch.rolled", id: 1, valueJson: "{\"v\":1}", rolloutPercent: 1);
+        var row = Row("switch.rolled", 1, valueJson: "{\"v\":1}", rolloutPercent: 1);
 
-        var hit = FeatureSwitchDeliveryResolver.Resolve(new[] { row, }, Query(FeatureSwitchAudience.Client, deviceId: "device-a", nowUtc: NowUtc));
-        var other = FeatureSwitchDeliveryResolver.Resolve(new[] { row, }, Query(FeatureSwitchAudience.Client, deviceId: "device-b", nowUtc: NowUtc));
+        var hit = FeatureSwitchDeliveryResolver.Resolve(new[] { row }, Query(FeatureSwitchAudience.Client, deviceId: "device-a", nowUtc: NowUtc));
+        var other = FeatureSwitchDeliveryResolver.Resolve(new[] { row }, Query(FeatureSwitchAudience.Client, deviceId: "device-b", nowUtc: NowUtc));
 
         Assert.Equal(hit.Version, other.Version);
     }
@@ -365,14 +364,14 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
     [Fact]
     public async Task ResolveAsync_ReadsMainDatabaseCandidates()
     {
-        await InsertAsync(Row("switch.app", id: 900001));
-        await InsertAsync(Row("switch.default", id: 900002));
-        await InsertAsync(Row("switch.other", id: 900003));
+        await InsertAsync(Row("switch.app", 900001));
+        await InsertAsync(Row("switch.default", 900002));
+        await InsertAsync(Row("switch.other", 900003));
 
         var result = await CreateResolver().ResolveAsync(Query());
 
         var keys = result.Switches.Select(item => item.SwitchKey).OrderBy(item => item, StringComparer.Ordinal).ToArray();
-        Assert.Equal(new[] { "switch.app", "switch.default", "switch.other", }, keys);
+        Assert.Equal(new[] { "switch.app", "switch.default", "switch.other" }, keys);
     }
 
     [Fact]
@@ -393,7 +392,7 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
 
     private FeatureSwitchDeliveryResolver CreateResolver()
     {
-        return new FeatureSwitchDeliveryResolver(new SqlSugarRepository<GameAppFeatureSwitchEntity> { Context = _db, });
+        return new FeatureSwitchDeliveryResolver(new SqlSugarRepository<GameAppFeatureSwitchEntity> { Context = _db });
     }
 
     private async Task InsertAsync(GameAppFeatureSwitchEntity row)
@@ -426,7 +425,7 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
             Language = language,
             Channel = channel,
             DeviceId = deviceId,
-            NowUtc = nowUtc ?? NowUtc,
+            NowUtc = nowUtc ?? NowUtc
         };
     }
 
@@ -463,16 +462,13 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
             Priority = priority,
             RolloutPercent = rolloutPercent,
             DeviceWhitelistJson = deviceWhitelistJson,
-            IsEnabled = isEnabled,
+            IsEnabled = isEnabled
         };
     }
 
     public void Dispose()
     {
         _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        if (File.Exists(_dbPath)) File.Delete(_dbPath);
     }
 }

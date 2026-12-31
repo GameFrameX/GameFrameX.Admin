@@ -131,7 +131,7 @@ public sealed class GameUserSessionTests
     {
         using (var db = new ClientApiTestDb())
         {
-            var controller = CreateController(db, 8007, seedIdentity: false);
+            var controller = CreateController(db, 8007, false);
             await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.Login(MakeLogin(8007)));
             Assert.Equal(0, db.MainDb.Queryable<GameAppPlayerProfileEntity>().Count());
         }
@@ -150,8 +150,8 @@ public sealed class GameUserSessionTests
             var request = MakeLogin(8008);
             request.ConfigEntries = new List<GameUserSessionConfigEntryRequest>
             {
-                new() { ConfigKey = "ServerConfigKey1", ConfigMd5 = "md5-a", },
-                new() { ConfigKey = "ActivityType2", ConfigMd5 = "md5-b", },
+                new() { ConfigKey = "ServerConfigKey1", ConfigMd5 = "md5-a" },
+                new() { ConfigKey = "ActivityType2", ConfigMd5 = "md5-b" }
             };
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Login(request)));
             var config = JsonDocument.Parse(data.GetProperty("Config").GetString()!).RootElement;
@@ -178,7 +178,7 @@ public sealed class GameUserSessionTests
             var request = MakeLogin(8009);
             request.ConfigEntries = new List<GameUserSessionConfigEntryRequest>
             {
-                new() { ConfigKey = "frame", ConfigMd5 = Md5Frame, },
+                new() { ConfigKey = "frame", ConfigMd5 = Md5Frame }
             };
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Login(request)));
             var config = JsonDocument.Parse(data.GetProperty("Config").GetString()!).RootElement;
@@ -199,7 +199,7 @@ public sealed class GameUserSessionTests
             var repository = CreateRepository<GameAppServerConfigEntity>(db);
             await repository.InsertAsync(MakeServerConfig(319200000000101, "frame", "[1,2,3]", Md5Frame));
             await repository.InsertAsync(MakeServerConfig(319200000000102, "badge", "[4,5]", Md5Badge));
-            await repository.InsertAsync(MakeServerConfig(319200000000103, "notify", "{}", Md5Badge, enabled: false));
+            await repository.InsertAsync(MakeServerConfig(319200000000103, "notify", "{}", Md5Badge, false));
             var controller = CreateController(db, 8010);
 
             var request = MakeLogin(8010);
@@ -222,7 +222,7 @@ public sealed class GameUserSessionTests
             var repository = CreateRepository<GameAppServerConfigEntity>(db);
             await repository.InsertAsync(MakeServerConfig(319200000000101, "frame", "[1,2,3]", Md5Frame));
             await repository.InsertAsync(MakeServerConfig(319200000000102, "badge", "[4,5]", Md5Badge));
-            await repository.InsertAsync(MakeServerConfig(319200000000103, "notify", "{}", Md5Badge, enabled: false));
+            await repository.InsertAsync(MakeServerConfig(319200000000103, "notify", "{}", Md5Badge, false));
             await repository.InsertAsync(MakeServerConfig(319200000000201, "frame", "[9]", Md5FrameApp));
 
             // 同键启用记录主键较大者生效，禁用键不下发。
@@ -232,7 +232,6 @@ public sealed class GameUserSessionTests
             Assert.Equal("[9]", appView["frame"].Config);
             Assert.Equal(Md5Badge, appView["badge"].Md5);
             Assert.False(appView.ContainsKey("notify"));
-
         }
     }
 
@@ -253,7 +252,7 @@ public sealed class GameUserSessionTests
     public void Controller_HasExplicitRouteAndHttpPostVerbs()
     {
         Assert.Equal("api/[controller]/[action]",
-                     typeof(GameUserSessionController).GetCustomAttribute<RouteAttribute>()?.Template);
+            typeof(GameUserSessionController).GetCustomAttribute<RouteAttribute>()?.Template);
         Assert.NotNull(typeof(GameUserSessionController).GetMethod(nameof(GameUserSessionController.Login))!.GetCustomAttribute<HttpPostAttribute>());
     }
 
@@ -266,7 +265,7 @@ public sealed class GameUserSessionTests
             CreateRepository<GamePlayerOrderEntity>(db), CreateRepository<GameAppServerConfigEntity>(db));
         db.InitBusinessTables(typeof(GameAppPlayerProfileEntity), typeof(GamePenaltyEntity));
         var user = db.MainDb.Queryable<GameUserEntity>().InSingle(userId);
-        if (user == null && seedIdentity) { user = db.SeedUser(userId, "session-player-" + userId); }
+        if (user == null && seedIdentity) user = db.SeedUser(userId, "session-player-" + userId);
         var issuer = new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy("session-fixture-policy", 60));
         var token = issuer.IssueAsync(user ?? MakeUser(userId, GameUserStatus.Active, 0), "Fixture", FixtureApplicationId).GetAwaiter().GetResult();
         var context = new DefaultHttpContext();
@@ -281,8 +280,7 @@ public sealed class GameUserSessionTests
     {
         db.InitBusinessTables(typeof(T));
         db.InitBusinessTables(typeof(ApplicationEntity));
-        if (!db.MainDb.Queryable<ApplicationEntity>().Any(x => x.Id == FixtureApplicationId))
-            { db.SeedApplication(FixtureApplicationId, "session-fixture"); }
+        if (!db.MainDb.Queryable<ApplicationEntity>().Any(x => x.Id == FixtureApplicationId)) db.SeedApplication(FixtureApplicationId, "session-fixture");
         return new SqlSugarRepository<T>(db.MainDb);
     }
 
@@ -295,7 +293,7 @@ public sealed class GameUserSessionTests
             Channel = 60,
             RequestId = 1724115000,
             InstallId = "install-uuid-1",
-            DeviceModel = deviceModel,
+            DeviceModel = deviceModel
         };
     }
 
@@ -303,6 +301,7 @@ public sealed class GameUserSessionTests
     /// 测试用 md5 版本号（登录链路只比较相等性，不校验格式；值任意但区分行）
     /// </summary>
     private const string Md5Frame = "a67d42b17043bc244f73d8557a871b0a";
+
     private const string Md5Badge = "0f1e2d3c4b5a69788796a5b4c3d2e1f0";
     private const string Md5FrameApp = "1a2b3c4d5e6f708192a3b4c5d6e7f809";
 
@@ -315,7 +314,7 @@ public sealed class GameUserSessionTests
             Key = key,
             Config = config,
             Md5 = md5,
-            Enabled = enabled,
+            Enabled = enabled
         };
     }
 
@@ -330,7 +329,7 @@ public sealed class GameUserSessionTests
             BranchesJson = "{}",
             InstallationId = installationId,
             DeviceModel = deviceModel,
-            ClientVersion = "1.47.0",
+            ClientVersion = "1.47.0"
         };
     }
 
@@ -355,7 +354,7 @@ public sealed class GameUserSessionTests
             Phone = string.Empty,
             Avatar = string.Empty,
             Status = status,
-            DeletedTime = deletedTime,
+            DeletedTime = deletedTime
         };
     }
 
@@ -379,7 +378,7 @@ public sealed class GameUserSessionTests
             SubChannel = string.Empty,
             Country = "US",
             Content = string.Empty,
-            AdventureSuffix = string.Empty,
+            AdventureSuffix = string.Empty
         };
     }
 }

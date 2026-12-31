@@ -42,7 +42,7 @@ public class SqlSugarPagedExtensionsTests
         Assert.Equal(4, result.TotalPages);
         Assert.True(result.HasPrevPage);
         Assert.True(result.HasNextPage);
-        Assert.Equal(new[] { 4, 5, 6, }, result.Items);
+        Assert.Equal(new[] { 4, 5, 6 }, result.Items);
     }
 
     [Fact]

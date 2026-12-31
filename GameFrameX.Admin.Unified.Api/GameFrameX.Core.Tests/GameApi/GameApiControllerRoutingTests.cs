@@ -18,16 +18,16 @@ public class GameApiControllerRoutingTests
     {
         var assembly = typeof(GameUserArchiveController).Assembly;
         var controllers = assembly.GetExportedTypes()
-                                  .Where(t => typeof(ControllerBase).IsAssignableFrom(t) && !t.IsAbstract)
-                                  .ToList();
+            .Where(t => typeof(ControllerBase).IsAssignableFrom(t) && !t.IsAbstract)
+            .ToList();
         Assert.NotEmpty(controllers);
 
         var missing = controllers
-                      .Where(t => t.GetCustomAttribute<RouteAttribute>() == null)
-                      .Select(t => t.Name)
-                      .ToList();
+            .Where(t => t.GetCustomAttribute<RouteAttribute>() == null)
+            .Select(t => t.Name)
+            .ToList();
         Assert.True(missing.Count == 0,
-                    "以下 Controller 缺类级 [Route]（MapControllers 下无法路由，运行时 404）：" + string.Join(", ", missing));
+            "以下 Controller 缺类级 [Route]（MapControllers 下无法路由，运行时 404）：" + string.Join(", ", missing));
     }
 
     [Fact]
@@ -35,7 +35,7 @@ public class GameApiControllerRoutingTests
     {
         var assembly = typeof(GameUserArchiveController).Assembly;
         var controllers = assembly.GetExportedTypes()
-                                  .Where(t => typeof(ControllerBase).IsAssignableFrom(t) && !t.IsAbstract);
+            .Where(t => typeof(ControllerBase).IsAssignableFrom(t) && !t.IsAbstract);
 
         var missing = new List<string>();
         foreach (var controller in controllers)
@@ -46,18 +46,16 @@ public class GameApiControllerRoutingTests
                 // MVC 的过滤器生命周期方法不参与 action 发现。
                 var definition = action.GetBaseDefinition();
                 if (definition.DeclaringType == typeof(Controller)
-                    && definition.Name == nameof(Controller.OnActionExecutionAsync)) { continue; }
+                    && definition.Name == nameof(Controller.OnActionExecutionAsync))
+                    continue;
                 var hasVerb = action.IsDefined(typeof(HttpPostAttribute))
                               || action.GetCustomAttribute<HttpGetAttribute>() != null
                               || action.GetCustomAttribute<HttpPutAttribute>() != null;
-                if (!hasVerb)
-                {
-                    missing.Add(controller.Name + "." + action.Name);
-                }
+                if (!hasVerb) missing.Add(controller.Name + "." + action.Name);
             }
         }
 
         Assert.True(missing.Count == 0,
-                    "以下公开 action 缺 HTTP 谓词特性（默认 GET 约定与 POST-only 契约不符）：" + string.Join(", ", missing));
+            "以下公开 action 缺 HTTP 谓词特性（默认 GET 约定与 POST-only 契约不符）：" + string.Join(", ", missing));
     }
 }

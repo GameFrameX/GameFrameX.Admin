@@ -141,7 +141,7 @@ public sealed class ClientApiPenaltyEnforcementTests
             Status = status,
             Reason = "test penalty",
             ExpireTime = expiresAt?.ToUnixTimeSeconds(),
-            OperatorId = 1,
+            OperatorId = 1
         };
         db.MainDb.Insertable(entity).ExecuteCommand();
     }

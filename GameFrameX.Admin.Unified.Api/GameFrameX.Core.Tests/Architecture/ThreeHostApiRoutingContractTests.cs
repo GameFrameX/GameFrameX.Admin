@@ -16,6 +16,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ActionConstraints;
 using Microsoft.AspNetCore.Mvc.ApplicationModels;
 using Microsoft.AspNetCore.Mvc.Routing;
+
 namespace GameFrameX.Core.Tests.Architecture;
 
 /// <summary>
@@ -66,10 +67,10 @@ public sealed class ThreeHostApiRoutingContractTests
         // 依赖既有路径，显式 [Route] 锁定旧 token 解析结果。MVC 路由模板收集与 GetCustomAttributes(inherit: true)
         // 同源，此处断言 controller 级路由唯一且等于旧值，防止基类 token 路由叠加出 api/GameAnnouncement 别名端点。
         var routes = typeof(GameAnnouncementController)
-                     .GetCustomAttributes(typeof(RouteAttribute), true)
-                     .OfType<RouteAttribute>()
-                     .Select(route => route.Template)
-                     .ToArray();
+            .GetCustomAttributes(typeof(RouteAttribute), true)
+            .OfType<RouteAttribute>()
+            .Select(route => route.Template)
+            .ToArray();
 
         Assert.Equal(new[] { "api/GameAnnouncementService/[action]" }, routes);
     }
@@ -163,13 +164,11 @@ public sealed class ThreeHostApiRoutingContractTests
 
         var actionModel = new ActionModel(method, method.GetCustomAttributes(true));
         foreach (var parameter in method.GetParameters())
-        {
             actionModel.Parameters.Add(new ParameterModel(parameter, parameter.GetCustomAttributes(true))
             {
                 // 框架由 ControllerActionApplicationModelProvider 赋值；ctor 不推导，漏掉则路由参数匹配失效
-                ParameterName = parameter.Name!,
+                ParameterName = parameter.Name!
             });
-        }
 
         var controllerModel = new ControllerModel(controllerType.GetTypeInfo(), controllerType.GetCustomAttributes(true));
         controllerModel.Actions.Add(actionModel);

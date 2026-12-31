@@ -35,12 +35,12 @@ internal sealed class AuthTestHost : IDisposable
     {
         SqlSugarCache.Configure(new FakeCache());
         var mainConfig = CreateConfig(MainConfigId);
-        _client = new SqlSugarScope(new List<ConnectionConfig> { mainConfig, });
+        _client = new SqlSugarScope(new List<ConnectionConfig> { mainConfig });
         SqlSugarSetup.InitDatabase(_client, mainConfig, new[]
         {
             typeof(SystemUserEntity),
             typeof(SystemConfigEntity),
-            typeof(UserEntity),
+            typeof(UserEntity)
         });
     }
 
@@ -57,7 +57,7 @@ internal sealed class AuthTestHost : IDisposable
 
     public SystemAuthService BuildService()
     {
-        var httpContextAccessor = new HttpContextAccessor { HttpContext = HttpContext, };
+        var httpContextAccessor = new HttpContextAccessor { HttpContext = HttpContext };
 #pragma warning disable CS8604 // SystemUserEntity/SystemConfigEntity 是 platform table，构造不实际使用 dbConnectionProvider；ICaptcha 在 captcha IsEnabled=false 路径不调用
         var systemUserRepository = new SqlSugarRepository<SystemUserEntity>(_client);
         var systemConfigRepository = new SqlSugarRepository<SystemConfigEntity>(_client);
@@ -82,18 +82,12 @@ internal sealed class AuthTestHost : IDisposable
     public async Task SeedSuperAdminAsync(string account, string password, bool? isEnabled = null, bool passwordConfigured = true)
     {
         var user = BuildUser<SystemUserEntity>(1, account, password, AccountTypeEnum.SuperAdmin);
-        if (isEnabled.HasValue)
-        {
-            user.IsEnabled = isEnabled.Value;
-        }
+        if (isEnabled.HasValue) user.IsEnabled = isEnabled.Value;
 
         // PasswordConfigured 是严格 bool：CLR 默认 false=「未配置」，须双向显式赋值，
         // 不能依赖 nullable 时代「默认 null=已配置」的隐式语义
         user.PasswordConfigured = passwordConfigured;
-        if (!passwordConfigured)
-        {
-            user.Password = string.Empty;
-        }
+        if (!passwordConfigured) user.Password = string.Empty;
 
         var mainDb = _client.GetConnectionScope(MainConfigId);
         await mainDb.Insertable(user).ExecuteCommandAsync();
@@ -150,7 +144,7 @@ internal sealed class AuthTestHost : IDisposable
             LastLoginIp = string.Empty,
             LastLoginAddress = string.Empty,
             LastLoginDevice = string.Empty,
-            Signature = string.Empty,
+            Signature = string.Empty
         };
     }
 

@@ -113,7 +113,7 @@ public sealed class RoleTemplateLifecycleTests
                     var template = await holder.SeedRoleAsync("NEW-ADMIN", RoleUsageEnum.ApplicationTemplate, true);
                     await holder.SeedMembershipAsync(application, IdentityLifecycleDatabase.Operator, administrator.Id);
                     await holder.Db.Ado.BeginTranAsync();
-                    await Members(holder).GrantAsync(new ApplicationMemberChangeRequest { ApplicationId = application, UserId = IdentityLifecycleDatabase.Target, RoleIds = new() { template.Id } });
+                    await Members(holder).GrantAsync(new ApplicationMemberChangeRequest { ApplicationId = application, UserId = IdentityLifecycleDatabase.Target, RoleIds = new List<long> { template.Id } });
                     var maintenance = Task.Run(() => Record.ExceptionAsync(() => MaintainAsync(maintainer, template, operation)));
                     await holder.WaitForBlockedSessionAsync(maintenance);
                     await holder.Db.Ado.CommitTranAsync();
@@ -153,12 +153,12 @@ public sealed class RoleTemplateLifecycleTests
                     await new SqlSugarTransactionRunner(holder.Db).ExecuteAsync(async () =>
                     {
                         if (operation == 3)
-                            { await holder.Roles.DeleteRoleAsync(new DeleteRoleRequest { Id = template.Id }); }
+                            await holder.Roles.DeleteRoleAsync(new DeleteRoleRequest { Id = template.Id });
                         else
-                            { await MaintainAsync(holder, template, operation); }
+                            await MaintainAsync(holder, template, operation);
                         grant = Task.Run(() => Record.ExceptionAsync(() => Members(grantor).GrantAsync(new ApplicationMemberChangeRequest
                         {
-                            ApplicationId = application, UserId = IdentityLifecycleDatabase.Target, RoleIds = new() { administrator.Id, template.Id }
+                            ApplicationId = application, UserId = IdentityLifecycleDatabase.Target, RoleIds = new List<long> { administrator.Id, template.Id }
                         })));
                         await holder.WaitForBlockedSessionAsync(grant);
                     });
@@ -216,14 +216,20 @@ public sealed class RoleTemplateLifecycleTests
         }
     }
 
-    private static ApplicationMemberService Members(IdentityLifecycleSession session) =>
-        new(session.CurrentUserContext, session.Db, new ApplicationAuthorizationService(session.Db));
+    private static ApplicationMemberService Members(IdentityLifecycleSession session)
+    {
+        return new ApplicationMemberService(session.CurrentUserContext, session.Db, new ApplicationAuthorizationService(session.Db));
+    }
 
-    private static ApplicationMemberChangeRequest Change(long application, long role) =>
-        new() { ApplicationId = application, UserId = IdentityLifecycleDatabase.Operator, RoleIds = new() { role } };
+    private static ApplicationMemberChangeRequest Change(long application, long role)
+    {
+        return new ApplicationMemberChangeRequest { ApplicationId = application, UserId = IdentityLifecycleDatabase.Operator, RoleIds = new List<long> { role } };
+    }
 
-    private static async Task<RoleEntity> LoadAsync(IdentityLifecycleSession session, long role) =>
-        await session.Db.Queryable<RoleEntity>().Where(row => row.Id == role).FirstAsync();
+    private static async Task<RoleEntity> LoadAsync(IdentityLifecycleSession session, long role)
+    {
+        return await session.Db.Queryable<RoleEntity>().Where(row => row.Id == role).FirstAsync();
+    }
 
     private static async Task MaintainAsync(IdentityLifecycleSession session, RoleEntity role, int operation)
     {
@@ -232,10 +238,11 @@ public sealed class RoleTemplateLifecycleTests
             Assert.Equal(1, await session.Roles.SetStatusAsync(new RoleRequest { Id = role.Id, IsEnabled = false }));
             return;
         }
+
         await session.Roles.UpdateRoleAsync(new UpdateRoleRequest
         {
             Id = role.Id, Name = role.Name + "-changed", Code = role.Code,
-            IsEnabled = operation == 0, IsApplicationAdministrator = operation != 0,
+            IsEnabled = operation == 0, IsApplicationAdministrator = operation != 0
         });
     }
 }

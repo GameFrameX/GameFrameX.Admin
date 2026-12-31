@@ -77,7 +77,7 @@ public class ComputerUtilityGetIpFromOnlineTests
         // ：移除 new HttpClient() 兜底，未注入 HttpClient 必须显式失败而非静默新建。
 #pragma warning disable CS8625 // 测试意图：传入 null HttpClient 验证 ArgumentNullException
         Assert.Throws<ArgumentNullException>(() =>
-                                                 new AppStoreServerApiClient("key", "keyId", "issuerId", "bundleId", ApplePayEnvironment.Production, null));
+            new AppStoreServerApiClient("key", "keyId", "issuerId", "bundleId", ApplePayEnvironment.Production, null));
 #pragma warning restore CS8625
     }
 
@@ -93,22 +93,16 @@ public class ComputerUtilityGetIpFromOnlineTests
             _throwOnSend = throwOnSend;
         }
 
-        public int CallCount
-        {
-            get { return _callCount; }
-        }
+        public int CallCount => _callCount;
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref _callCount);
-            if (_throwOnSend)
-            {
-                return Task.FromException<HttpResponseMessage>(new HttpRequestException("simulated transport failure"));
-            }
+            if (_throwOnSend) return Task.FromException<HttpResponseMessage>(new HttpRequestException("simulated transport failure"));
 
             return Task.FromResult(new HttpResponseMessage
             {
-                Content = new StringContent(_response ?? string.Empty),
+                Content = new StringContent(_response ?? string.Empty)
             });
         }
     }

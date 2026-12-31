@@ -145,7 +145,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
         var content = JsonHelper.Serialize(new GamePlayerOrderRewardSnapshot
         {
             PlayerId = PlayerId, ProductId = "30001", Amount = 100, IsNeedPay = true, GrantKind = FulfillmentItems.TypedGrantKind,
-            RewardsItem = new List<PropertyItemResponse>(),
+            RewardsItem = new List<PropertyItemResponse>()
         });
         await FulfillmentTestSeed.RewriteContentAsync(_db, OrderId, content, FulfillmentItems.CanonicalDigest(content));
 
@@ -168,7 +168,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
         var content = JsonHelper.Serialize(new GamePlayerOrderRewardSnapshot
         {
             PlayerId = PlayerId, ProductId = "30001", Amount = 100, IsNeedPay = true,
-            RewardsItem = new List<PropertyItemResponse>(),
+            RewardsItem = new List<PropertyItemResponse>()
         });
         await FulfillmentTestSeed.RewriteContentAsync(_db, OrderId, content, FulfillmentItems.CanonicalDigest(content));
 
@@ -197,7 +197,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
     [Fact]
     public async Task DeliverAsync_AlreadyShippedOrder_VoidsPurchaseRowWithoutDelivering()
     {
-        await FulfillmentTestSeed.SeedAsync(_db, OrderId, status: GamePlayerOrderStatusEnum.Shipped);
+        await FulfillmentTestSeed.SeedAsync(_db, OrderId, GamePlayerOrderStatusEnum.Shipped);
 
         var result = await _dispatcher.DeliverAsync(OrderId);
 
@@ -558,7 +558,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
     [InlineData(GamePlayerOrderStatusEnum.Shipped, 99, GamePlayerOrderStatusEnum.Shipped)]
     public async Task Expiry_ClosesOnlyUnpaidAtOwnDeadline(GamePlayerOrderStatusEnum initial, long expires, GamePlayerOrderStatusEnum expected)
     {
-        await FulfillmentTestSeed.SeedAsync(_db, OrderId, status: initial);
+        await FulfillmentTestSeed.SeedAsync(_db, OrderId, initial);
         await _db.Updateable<GamePlayerOrderEntity>().SetColumns(o => new GamePlayerOrderEntity { PaymentConfigVersionId = 42, ExpiresAt = expires }).Where(o => o.Id == OrderId).ExecuteCommandAsync();
         var expiry = new ChannelPaymentExpiry(_db, new ClientApiTestHttpClientFactory(_gameServer), _dispatcher);
 
@@ -575,21 +575,27 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
     [InlineData("CNY", true)]
     public async Task RoundFour_XsollaExpiryChecksCurrencyAndRecordsTrade(string currency, bool confirmed)
     {
-        await FulfillmentTestSeed.SeedAsync(_db, OrderId, status: GamePlayerOrderStatusEnum.Unpaid, providerTransactionId: "901");
+        await FulfillmentTestSeed.SeedAsync(_db, OrderId, GamePlayerOrderStatusEnum.Unpaid, providerTransactionId: "901");
         await _db.Updateable<GamePlayerOrderEntity>().SetColumns(o => new GamePlayerOrderEntity
         {
-            PayChannel = "xsolla", PaymentConfigVersionId = 42, ExpiresAt = 100, EffectivePackageId = 6001, SourcePackageId = 6001,
+            PayChannel = "xsolla", PaymentConfigVersionId = 42, ExpiresAt = 100, EffectivePackageId = 6001, SourcePackageId = 6001
         }).Where(o => o.Id == OrderId).ExecuteCommandAsync();
         await _db.Insertable(new GamePaymentConfigVersionEntity
         {
             Id = 42, ApplicationId = ReadServiceTestAuthorization.ApplicationId, PackageId = 6001, PayChannel = "xsolla",
-            ConfigJson = "{}", MerchantFingerprint = GameFrameX.Core.Service.Business.PaymentVersions.Fingerprint("xsolla", "{}"),
+            ConfigJson = "{}", MerchantFingerprint = Service.Business.PaymentVersions.Fingerprint("xsolla", "{}")
         }).ExecuteCommandAsync();
-        _gameServer.TransactionQueryJson = JsonHelper.Serialize(new { transactions = new[] { new
+        _gameServer.TransactionQueryJson = JsonHelper.Serialize(new
         {
-            transaction_id = 901, external_id = "7001", status = "done", user = new { id = "20001" },
-            amount = new { amount = 1, currency }, purchase = new { items = new[] { new { sku = "30001", quantity = 1 } } },
-        } } });
+            transactions = new[]
+            {
+                new
+                {
+                    transaction_id = 901, external_id = "7001", status = "done", user = new { id = "20001" },
+                    amount = new { amount = 1, currency }, purchase = new { items = new[] { new { sku = "30001", quantity = 1 } } }
+                }
+            }
+        });
         await new ChannelPaymentExpiry(_db, new ClientApiTestHttpClientFactory(_gameServer), _dispatcher).RunAsync(100, default);
         Assert.Equal(confirmed ? GamePlayerOrderStatusEnum.Shipped : GamePlayerOrderStatusEnum.Unpaid, (await OrderAsync()).Status);
         Assert.Equal(confirmed ? 1 : 0, _gameServer.GrantCalls);
@@ -602,15 +608,30 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
         return new GamePlayerOrderFulfillmentDispatcher(_db, new FulfillmentClient(new ClientApiTestHttpClientFactory(gameServer), FulfillmentTestOptions.Signed), new FulfillmentOptions(), _clock, _intents);
     }
 
-    private Task<GamePlayerOrderEntity> OrderAsync() => _db.Queryable<GamePlayerOrderEntity>().SingleAsync(row => row.Id == OrderId);
+    private Task<GamePlayerOrderEntity> OrderAsync()
+    {
+        return _db.Queryable<GamePlayerOrderEntity>().SingleAsync(row => row.Id == OrderId);
+    }
 
-    private Task<GamePlayerEntity> PlayerAsync() => _db.Queryable<GamePlayerEntity>().SingleAsync(row => row.Id == PlayerId);
+    private Task<GamePlayerEntity> PlayerAsync()
+    {
+        return _db.Queryable<GamePlayerEntity>().SingleAsync(row => row.Id == PlayerId);
+    }
 
-    private Task<GamePlayerOrderFulfillmentEntity> PurchaseAsync() => _intents.FindPurchaseAsync(ReadServiceTestAuthorization.ApplicationId, OrderId)!;
+    private Task<GamePlayerOrderFulfillmentEntity> PurchaseAsync()
+    {
+        return _intents.FindPurchaseAsync(ReadServiceTestAuthorization.ApplicationId, OrderId)!;
+    }
 
-    private Task<GamePlayerOrderFulfillmentEntity> RefundAsync() => _intents.FindRefundAsync(ReadServiceTestAuthorization.ApplicationId, OrderId)!;
+    private Task<GamePlayerOrderFulfillmentEntity> RefundAsync()
+    {
+        return _intents.FindRefundAsync(ReadServiceTestAuthorization.ApplicationId, OrderId)!;
+    }
 
-    private Task<List<GamePlayerOrderFulfillmentEntity>> LedgersAsync() => _db.Queryable<GamePlayerOrderFulfillmentEntity>().Where(row => row.OrderId == OrderId).ToListAsync();
+    private Task<List<GamePlayerOrderFulfillmentEntity>> LedgersAsync()
+    {
+        return _db.Queryable<GamePlayerOrderFulfillmentEntity>().Where(row => row.OrderId == OrderId).ToListAsync();
+    }
 
     public void Dispose()
     {
@@ -636,7 +657,7 @@ internal static class FulfillmentTestSeed
             UpdatedId = 1, UpdatedName = "test", IsDeleted = false, IsEnabled = true, DeleteTime = 0, DeletedId = 0, DeletedName = string.Empty, RowVersion = 0,
             Name = "test-area", Description = "test-area", HttpManageUrl = GameServerAddress, TcpSocketUrl = "tcp://game-server.test", WebSocketUrl = "wss://game-server.test",
             CurrentLoad = 0, CreationTime = now, LastMaintenanceTime = now, ServerVersion = "test", ServerType = "test", LocalizationKey = "test", AllowedPlayerProfile = "test",
-            ServerEvents = "test", AccessControls = "test", ServerContainerId = "test", ServerParams = "test", AppVersion = "test",
+            ServerEvents = "test", AccessControls = "test", ServerContainerId = "test", ServerParams = "test", AppVersion = "test"
         }).ExecuteCommandAsync();
 
         await db.Insertable(new GamePlayerEntity
@@ -644,13 +665,13 @@ internal static class FulfillmentTestSeed
             Id = playerId, CreatedId = 1, CreatedTime = now, CreatedName = "test", UpdateCount = 0, UpdateTime = now, UpdatedId = 1, UpdatedName = "test",
             IsDeleted = false, IsEnabled = true, DeleteTime = 0, DeletedId = 0, DeletedName = string.Empty, RowVersion = 0, Name = "test-player", Description = "test-player",
             UserId = playerUserId, AreaId = areaId, Level = 1, IsSandbox = false, LastLoginTime = now, State = 0, Avatar = 0, CurrentExp = 0, CurrentLevelConfigId = 0,
-            Gender = false, AvatarFrame = 0, AllRecharge = 0, OnlineTime = 0,
+            Gender = false, AvatarFrame = 0, AllRecharge = 0, OnlineTime = 0
         }).ExecuteCommandAsync();
 
         var content = JsonHelper.Serialize(new GamePlayerOrderRewardSnapshot
         {
             PlayerId = playerId, ProductId = "30001", Amount = 100, IsNeedPay = true,
-            RewardsItem = new List<PropertyItemResponse> { new() { Id = 1, ItemId = 1, Count = 10, } },
+            RewardsItem = new List<PropertyItemResponse> { new() { Id = 1, ItemId = 1, Count = 10 } }
         });
         await db.Insertable(new GamePlayerOrderEntity
         {
@@ -661,12 +682,9 @@ internal static class FulfillmentTestSeed
             PlayerRegisterTime = now, AppleTransactionId = string.Empty, AppleOriginalTransactionId = string.Empty, AppleReceiptEnvironment = string.Empty, AppleVerifiedTime = now,
             ProviderTransactionId = providerTransactionId, PaidAt = now, Currency = "CNY",
             Content = content,
-            GrantDigest = FulfillmentItems.CanonicalDigest(content),
+            GrantDigest = FulfillmentItems.CanonicalDigest(content)
         }).ExecuteCommandAsync();
-        if (!isDirect && status == GamePlayerOrderStatusEnum.NotShipped && !string.IsNullOrWhiteSpace(providerTransactionId))
-        {
-            await SeedConfirmedTransactionAsync(db, orderId);
-        }
+        if (!isDirect && status == GamePlayerOrderStatusEnum.NotShipped && !string.IsNullOrWhiteSpace(providerTransactionId)) await SeedConfirmedTransactionAsync(db, orderId);
     }
 
     /// <summary>改写订单快照：内容与摘要分别指定（摘要缺省置空），用于模拟旧快照或摘要不一致。</summary>
@@ -680,7 +698,7 @@ internal static class FulfillmentTestSeed
     public static string Content { get; } = JsonHelper.Serialize(new GamePlayerOrderRewardSnapshot
     {
         PlayerId = 20001, ProductId = "30001", Amount = 100, IsNeedPay = true,
-        RewardsItem = new List<PropertyItemResponse> { new() { Id = 1, ItemId = 1, Count = 10, } },
+        RewardsItem = new List<PropertyItemResponse> { new() { Id = 1, ItemId = 1, Count = 10 } }
     });
 
     /// <summary>直连订单的已确认渠道流水（正常由支付确认事务写入）。</summary>
@@ -691,7 +709,7 @@ internal static class FulfillmentTestSeed
         {
             ApplicationId = order.ApplicationId, Environment = order.Environment, Channel = order.PayChannel, MerchantScope = order.MerchantScope,
             ProviderTransactionId = order.ProviderTransactionId, OutTradeNo = order.OrderId, AmountMinor = order.Amount, Currency = order.Currency ?? string.Empty,
-            PaidAt = order.PaidAt ?? 0, Result = ChannelTransactionResult.Confirmed, OrderId = order.Id,
+            PaidAt = order.PaidAt ?? 0, Result = ChannelTransactionResult.Confirmed, OrderId = order.Id
         }).ExecuteCommandAsync();
     }
 }

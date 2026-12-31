@@ -94,7 +94,7 @@ internal static class ClientApiEndpointCoverageMatrix
 
         Endpoint("GameWebShop.Get", "POST", "api/GameWebShop/Get", "web-shop", true, true, false, false, "lists enabled webshop goods", "missing-context", "disabled-goods-hidden"),
         Endpoint("GameWebShop.Buy", "POST", "api/GameWebShop/Buy", "web-shop", true, true, false, false, "creates webshop buy request", "player-not-found", "area-not-found", "area-cannot-buy", "goods-not-found", "notify-url-context-missing"),
-        Endpoint("GameWebShop.NotifyWebShop", "GET", "{appId:long:min(1)}/{packageId:long:min(1)}/NotifyWebShop", "web-shop-callback", false, false, false, true, "valid webshop notify sends mail once", "invalid-route", "signature-failed", "player-not-found", "goods-not-found", "duplicate-callback"),
+        Endpoint("GameWebShop.NotifyWebShop", "GET", "{appId:long:min(1)}/{packageId:long:min(1)}/NotifyWebShop", "web-shop-callback", false, false, false, true, "valid webshop notify sends mail once", "invalid-route", "signature-failed", "player-not-found", "goods-not-found", "duplicate-callback")
     };
 
     public static IReadOnlyDictionary<string, ClientApiEndpointCoverage> ByKey { get; } =

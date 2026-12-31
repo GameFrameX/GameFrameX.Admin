@@ -26,7 +26,7 @@ public sealed class OnlineControlledCommandServiceTests : IDisposable
         {
             ConfigId = "main",
             DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
+            ConnectionString = $"DataSource={_dbPath}"
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
@@ -34,7 +34,6 @@ public sealed class OnlineControlledCommandServiceTests : IDisposable
         SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
         _authorization = new ReadServiceTestAuthorization(_db, "api/onlineControlledCommand/execute");
         _db.CodeFirst.InitTables(
-
             typeof(GameAreaEntity));
     }
 
@@ -46,7 +45,7 @@ public sealed class OnlineControlledCommandServiceTests : IDisposable
     {
         await OnlineAssetTestSupport.SeedScopeAsync(_db);
         var fake = new OnlineAssetTestSupport.FakeOnlineServerClient();
-        fake.SetPayload(new OnlineControlledCommandAckResponse { Status = "Accepted", });
+        fake.SetPayload(new OnlineControlledCommandAckResponse { Status = "Accepted" });
         var service = CreateService(fake);
 
         await service.ExecuteAsync(new OnlineControlledCommandRequest
@@ -55,7 +54,7 @@ public sealed class OnlineControlledCommandServiceTests : IDisposable
             Command = OnlineControlledCommandKind.CancelTicket,
             TicketId = "ticket-1",
             Reason = "取消排队",
-            ReviewerOperatorId = "reviewer-1",
+            ReviewerOperatorId = "reviewer-1"
         });
         await service.ExecuteAsync(new OnlineControlledCommandRequest
         {
@@ -63,7 +62,7 @@ public sealed class OnlineControlledCommandServiceTests : IDisposable
             Command = OnlineControlledCommandKind.EndAbnormalMatch,
             MatchId = "match-1",
             Reason = "对局卡死",
-            ReviewerOperatorId = "reviewer-1",
+            ReviewerOperatorId = "reviewer-1"
         });
         await service.ExecuteAsync(new OnlineControlledCommandRequest
         {
@@ -72,7 +71,7 @@ public sealed class OnlineControlledCommandServiceTests : IDisposable
             PlayerId = "player-9",
             Direction = ControlledCommandDirection.Apply,
             Reason = "暂停账号",
-            ReviewerOperatorId = "reviewer-1",
+            ReviewerOperatorId = "reviewer-1"
         });
         await service.ExecuteAsync(new OnlineControlledCommandRequest
         {
@@ -81,7 +80,7 @@ public sealed class OnlineControlledCommandServiceTests : IDisposable
             PlayerId = "player-9",
             Direction = ControlledCommandDirection.Lift,
             Reason = "解除隔离",
-            ReviewerOperatorId = "reviewer-1",
+            ReviewerOperatorId = "reviewer-1"
         });
 
         Assert.Equal(4, fake.Calls.Count);
@@ -124,9 +123,9 @@ public sealed class OnlineControlledCommandServiceTests : IDisposable
     [Fact]
     public async Task ExecuteAsync_DerivesIdempotencyKey_ByCommandDirectionTargetServer()
     {
-        await OnlineAssetTestSupport.SeedScopeAsync(_db, secondArea: true);
+        await OnlineAssetTestSupport.SeedScopeAsync(_db, true);
         var fake = new OnlineAssetTestSupport.FakeOnlineServerClient();
-        fake.SetPayload(new OnlineControlledCommandAckResponse { Status = "Accepted", });
+        fake.SetPayload(new OnlineControlledCommandAckResponse { Status = "Accepted" });
         var service = CreateService(fake);
 
         var suspendApply = BuildSuspendRequest(ControlledCommandDirection.Apply, OnlineAssetTestSupport.Area1001);
@@ -144,7 +143,7 @@ public sealed class OnlineControlledCommandServiceTests : IDisposable
             Command = OnlineControlledCommandKind.CancelTicket,
             TicketId = "ticket-1",
             Reason = "取消排队",
-            ReviewerOperatorId = "reviewer-1",
+            ReviewerOperatorId = "reviewer-1"
         });
 
         var keys = fake.Calls.Select(c => Assert.IsType<OnlineControlledCommandDispatchRequest>(c.Request).IdempotencyKey).ToList();
@@ -171,7 +170,7 @@ public sealed class OnlineControlledCommandServiceTests : IDisposable
             Command = OnlineControlledCommandKind.SuspendResumePlayer,
             PlayerId = "player-9",
             Reason = "暂停账号",
-            ReviewerOperatorId = "reviewer-1",
+            ReviewerOperatorId = "reviewer-1"
         }));
 
         Assert.Equal((int)CommonErrorCode.ParameterValidationFailed, exception.Code);
@@ -195,7 +194,7 @@ public sealed class OnlineControlledCommandServiceTests : IDisposable
             TicketId = "ticket-1",
             Direction = ControlledCommandDirection.Apply,
             Reason = "取消排队",
-            ReviewerOperatorId = "reviewer-1",
+            ReviewerOperatorId = "reviewer-1"
         }));
 
         Assert.Equal((int)CommonErrorCode.ParameterValidationFailed, exception.Code);
@@ -219,7 +218,7 @@ public sealed class OnlineControlledCommandServiceTests : IDisposable
             MatchId = "match-1",
             TicketId = "ticket-extra",
             Reason = "对局卡死",
-            ReviewerOperatorId = "reviewer-1",
+            ReviewerOperatorId = "reviewer-1"
         }));
         Assert.Equal((int)CommonErrorCode.ParameterValidationFailed, mismatched.Code);
 
@@ -228,7 +227,7 @@ public sealed class OnlineControlledCommandServiceTests : IDisposable
             ServerId = OnlineAssetTestSupport.Area1001,
             Command = OnlineControlledCommandKind.EndAbnormalMatch,
             Reason = "对局卡死",
-            ReviewerOperatorId = "reviewer-1",
+            ReviewerOperatorId = "reviewer-1"
         }));
         Assert.Equal((int)CommonErrorCode.ParameterValidationFailed, missing.Code);
 
@@ -251,7 +250,7 @@ public sealed class OnlineControlledCommandServiceTests : IDisposable
             Command = OnlineControlledCommandKind.CancelTicket,
             TicketId = "ticket-1",
             Reason = " ",
-            ReviewerOperatorId = "reviewer-1",
+            ReviewerOperatorId = "reviewer-1"
         }));
         Assert.Equal((int)CommonErrorCode.ParameterValidationFailed, noReason.Code);
 
@@ -261,7 +260,7 @@ public sealed class OnlineControlledCommandServiceTests : IDisposable
             Command = OnlineControlledCommandKind.CancelTicket,
             TicketId = "ticket-1",
             Reason = "取消排队",
-            ReviewerOperatorId = string.Empty,
+            ReviewerOperatorId = string.Empty
         }));
         Assert.Equal((int)CommonErrorCode.ParameterValidationFailed, noReviewer.Code);
 
@@ -277,7 +276,7 @@ public sealed class OnlineControlledCommandServiceTests : IDisposable
             PlayerId = "player-9",
             Direction = direction,
             Reason = "开关方向幂等键自检",
-            ReviewerOperatorId = "reviewer-1",
+            ReviewerOperatorId = "reviewer-1"
         };
     }
 
@@ -294,9 +293,6 @@ public sealed class OnlineControlledCommandServiceTests : IDisposable
     {
         _authorization.Dispose();
         _scopeOwner.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        if (File.Exists(_dbPath)) File.Delete(_dbPath);
     }
 }

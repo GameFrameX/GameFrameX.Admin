@@ -30,10 +30,7 @@ internal sealed class TestAuthenticationHandler : AuthenticationHandler<Authenti
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         var userId = Request.Headers[UserHeader];
-        if (userId.Count != 1 || !long.TryParse(userId[0], out var id))
-        {
-            return AuthenticateResult.NoResult();
-        }
+        if (userId.Count != 1 || !long.TryParse(userId[0], out var id)) return AuthenticateResult.NoResult();
 
         var accountType = Request.Headers[SuperAdministratorHeader].Count == 1
             ? AccountTypeEnum.SuperAdmin
@@ -41,16 +38,13 @@ internal sealed class TestAuthenticationHandler : AuthenticationHandler<Authenti
         var claims = new List<Claim>
         {
             new(ClaimConst.UserId, id.ToString()),
-            new(ClaimConst.AccountType, ((int)accountType).ToString()),
+            new(ClaimConst.AccountType, ((int)accountType).ToString())
         };
         // 与真实签发身份保持相同的令牌版本声明，继续接受宿主的版本校验。
         var settings = await Context.RequestServices.GetRequiredService<PlatformJwtRuntimeProvider>().GetRequiredSettingsAsync();
         claims.Add(new Claim(PlatformJwtConfigConstants.TokenVersionClaim, settings.TokenVersion.ToString()));
         var loginMode = Request.Headers[LoginModeHeader];
-        if (loginMode.Count == 1)
-        {
-            claims.Add(new Claim(ClaimConst.LoginMode, loginMode[0]!));
-        }
+        if (loginMode.Count == 1) claims.Add(new Claim(ClaimConst.LoginMode, loginMode[0]!));
 
         var identity = new ClaimsIdentity(claims, SchemeName);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));
@@ -59,20 +53,14 @@ internal sealed class TestAuthenticationHandler : AuthenticationHandler<Authenti
     protected override Task HandleChallengeAsync(AuthenticationProperties properties)
     {
         // 刷新令牌路径可能已写出主体失效响应，与真实 Bearer challenge 一样保留已开始的响应。
-        if (!Response.HasStarted)
-        {
-            Response.StatusCode = StatusCodes.Status401Unauthorized;
-        }
+        if (!Response.HasStarted) Response.StatusCode = StatusCodes.Status401Unauthorized;
         return Task.CompletedTask;
     }
 
     protected override Task HandleForbiddenAsync(AuthenticationProperties properties)
     {
         // 已写出的 401/404 不可覆盖；未开始的响应交真实 Bearer 处理器补齐统一信封。
-        if (!Response.HasStarted)
-        {
-            Response.StatusCode = StatusCodes.Status403Forbidden;
-        }
+        if (!Response.HasStarted) Response.StatusCode = StatusCodes.Status403Forbidden;
         return Task.CompletedTask;
     }
 }

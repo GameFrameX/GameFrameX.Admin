@@ -23,9 +23,9 @@ internal static class OnlineAuditSearchTestData
                     TargetPlayerId = "player-9",
                     OccurredAt = TB,
                     Summary = "人工发放",
-                    CorrelationId = "corr-b",
-                },
-            },
+                    CorrelationId = "corr-b"
+                }
+            }
         });
         return fake;
     }

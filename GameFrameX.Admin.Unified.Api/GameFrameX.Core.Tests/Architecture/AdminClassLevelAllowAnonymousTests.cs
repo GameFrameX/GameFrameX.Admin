@@ -17,15 +17,15 @@ public sealed class AdminClassLevelAllowAnonymousTests
     public void AdminApiControllers_ShouldNotHaveClassLevelAllowAnonymous()
     {
         var offenders = LoadAdminAssemblies()
-                        .SelectMany(SafeGetTypes)
-                        .Where(IsAdminController)
-                        .Where(type => type.GetCustomAttribute<AllowAnonymousAttribute>() != null)
-                        .Select(type => type.FullName!)
-                        .OrderBy(name => name, StringComparer.Ordinal)
-                        .ToList();
+            .SelectMany(SafeGetTypes)
+            .Where(IsAdminController)
+            .Where(type => type.GetCustomAttribute<AllowAnonymousAttribute>() != null)
+            .Select(type => type.FullName!)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToList();
 
         Assert.True(offenders.Count == 0,
-                    $"IAdminApiController 服务类禁止类级 [AllowAnonymous]（公开端点须 action 级标注）：{string.Join(", ", offenders)}");
+            $"IAdminApiController 服务类禁止类级 [AllowAnonymous]（公开端点须 action 级标注）：{string.Join(", ", offenders)}");
     }
 
     /// <summary>
@@ -35,8 +35,8 @@ public sealed class AdminClassLevelAllowAnonymousTests
     private static IEnumerable<Assembly> LoadAdminAssemblies()
     {
         return Directory.EnumerateFiles(AppContext.BaseDirectory, "GameFrameX*.dll")
-                        .Select(path => Assembly.Load(AssemblyName.GetAssemblyName(path)))
-                        .ToList();
+            .Select(path => Assembly.Load(AssemblyName.GetAssemblyName(path)))
+            .ToList();
     }
 
     private static IEnumerable<Type> SafeGetTypes(Assembly assembly)

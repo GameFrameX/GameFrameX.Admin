@@ -30,13 +30,13 @@ public sealed class ThreeHostRouteInventoryTests
             .Select(line => line.Split('|')).Select(fields => fields[2] + " " + fields[1].TrimStart('/'));
         Assert.Equal(baseline.Order(StringComparer.Ordinal), Routes("Web.Api"));
 
-        if (Environment.GetEnvironmentVariable("GAMEFRAMEX_WRITE_ROUTE_INVENTORY") == "1")
-        {
-            File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "three-host-route-inventory.md"), Render(endpoints));
-        }
+        if (Environment.GetEnvironmentVariable("GAMEFRAMEX_WRITE_ROUTE_INVENTORY") == "1") File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "three-host-route-inventory.md"), Render(endpoints));
 
-        string[] Routes(string host) => endpoints.Where(item => item.Host == host)
-            .Select(item => item.Verb + " " + item.Current).Order(StringComparer.Ordinal).ToArray();
+        string[] Routes(string host)
+        {
+            return endpoints.Where(item => item.Host == host)
+                .Select(item => item.Verb + " " + item.Current).Order(StringComparer.Ordinal).ToArray();
+        }
     }
 
     private static string FindProjectDirectory([global::System.Runtime.CompilerServices.CallerFilePath] string file = "")
@@ -50,10 +50,8 @@ public sealed class ThreeHostRouteInventoryTests
         {
             var action = route.Metadata.GetMetadata<ControllerActionDescriptor>();
             if (action == null)
-            {
                 // 健康检查和 SignalR 由 ControllerRegistrationTests 单独核验。
                 continue;
-            }
 
             var current = route.RoutePattern.RawText!.TrimStart('/');
             var handler = action.ControllerTypeInfo.FullName + "." + action.MethodInfo.Name;
@@ -91,19 +89,18 @@ public sealed class ThreeHostRouteInventoryTests
 
     private static (string Target, string Impact) Plan(string host, string route)
     {
-        if (host == "Client.Api" && ClientApiEndpointCoverageMatrix.ByKey.Values.Any(item => item.Route == route && item.IsPublicCallback))
-        {
-            return (route, "渠道回调固定");
-        }
+        if (host == "Client.Api" && ClientApiEndpointCoverageMatrix.ByKey.Values.Any(item => item.Route == route && item.IsPublicCallback)) return (route, "渠道回调固定");
 
-        if (host == "Web.Api" && route is "swagger/checkUrl" or "swagger/submitUrl")
-        {
-            return (route, "Swagger 认证固定");
-        }
+        if (host == "Web.Api" && route is "swagger/checkUrl" or "swagger/submitUrl") return (route, "Swagger 认证固定");
 
         var segments = route.Split('/');
         Assert.True(segments.Length >= 3 && segments[0] == "api", route);
-        static string Capitalize(string value) => char.ToUpperInvariant(value[0]) + value[1..];
+
+        static string Capitalize(string value)
+        {
+            return char.ToUpperInvariant(value[0]) + value[1..];
+        }
+
         var module = Capitalize(segments[1]);
         var action = Capitalize(segments[2]);
         (segments[1], segments[2]) = (module, action) switch
@@ -159,6 +156,7 @@ public sealed class ThreeHostRouteInventoryTests
             var renamed = group.Count(item => !item.Current.Equals(item.Target, StringComparison.OrdinalIgnoreCase));
             report.AppendLine($"| {group.Key} | {group.Count()} | {unchanged} | {group.Count() - unchanged - renamed} | {renamed} |");
         }
+
         report.AppendLine("\n## 迁移顺序与验收\n");
         report.AppendLine("1. 先核对账号、玩家及业务数据归属。路径改名不改变 UserId、PlayerId 或数据库映射。");
         report.AppendLine("2. 管理端按业务模块同步路由约定、授权键、菜单、OpenAPI、Vue 客户端和页面，验证权限边界和真实浏览器交互。");
@@ -169,11 +167,9 @@ public sealed class ThreeHostRouteInventoryTests
         foreach (var group in endpoints.GroupBy(item => item.Host))
         {
             report.AppendLine($"\n## {group.Key}\n\n| 方法 | 当前路径 | 目标路径 | 影响 | 当前处理方法 |\n|---|---|---|---|---|");
-            foreach (var item in group.OrderBy(item => item.Current, StringComparer.Ordinal).ThenBy(item => item.Verb, StringComparer.Ordinal))
-            {
-                report.AppendLine($"| {item.Verb} | `/{item.Current}` | `/{item.Target}` | {item.Impact} | `{item.Handler}` |");
-            }
+            foreach (var item in group.OrderBy(item => item.Current, StringComparer.Ordinal).ThenBy(item => item.Verb, StringComparer.Ordinal)) report.AppendLine($"| {item.Verb} | `/{item.Current}` | `/{item.Target}` | {item.Impact} | `{item.Handler}` |");
         }
+
         return report.ToString();
     }
 }

@@ -9,9 +9,9 @@ public class OnlineUserHubBoundaryTests
     public void Constructor_DoesNotResolveOnlineUserRepository()
     {
         var constructorParameterTypes = typeof(OnlineUserHub)
-                                        .GetConstructors()
-                                        .SelectMany(u => u.GetParameters())
-                                        .Select(u => u.ParameterType);
+            .GetConstructors()
+            .SelectMany(u => u.GetParameters())
+            .Select(u => u.ParameterType);
 
         Assert.DoesNotContain(typeof(SqlSugarRepository<OnlineUserEntity>), constructorParameterTypes);
     }
@@ -22,8 +22,8 @@ public class OnlineUserHubBoundaryTests
         Assert.Equal("/hubs/onlineUser", OnlineUserHub.HubPath);
 
         var attributeTypeNames = typeof(OnlineUserHub)
-                                 .GetCustomAttributes(false)
-                                 .Select(u => u.GetType().FullName);
+            .GetCustomAttributes(false)
+            .Select(u => u.GetType().FullName);
 
         Assert.DoesNotContain("历史框架.InstantMessaging.MapHubAttribute", attributeTypeNames);
     }

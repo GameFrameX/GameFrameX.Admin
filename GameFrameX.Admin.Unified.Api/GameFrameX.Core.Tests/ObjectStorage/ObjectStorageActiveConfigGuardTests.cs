@@ -30,8 +30,8 @@ public class ObjectStorageActiveConfigGuardTests
     {
         var list = new List<ObjectStorageConfigEntity>
         {
-            new() { Id = 1, Provider = "local", },
-            new() { Id = 2, Provider = "aliyun", },
+            new() { Id = 1, Provider = "local" },
+            new() { Id = 2, Provider = "aliyun" }
         };
 
         Assert.ThrowsAny<Exception>(() => FileService.EnsureSingleActiveConfig(list));
@@ -40,9 +40,9 @@ public class ObjectStorageActiveConfigGuardTests
     [Fact]
     public void EnsureSingleActiveConfig_Single_ReturnsIt()
     {
-        var single = new ObjectStorageConfigEntity { Id = 7, Provider = "local", };
+        var single = new ObjectStorageConfigEntity { Id = 7, Provider = "local" };
 
-        var result = FileService.EnsureSingleActiveConfig(new List<ObjectStorageConfigEntity> { single, });
+        var result = FileService.EnsureSingleActiveConfig(new List<ObjectStorageConfigEntity> { single });
 
         Assert.Same(single, result);
     }

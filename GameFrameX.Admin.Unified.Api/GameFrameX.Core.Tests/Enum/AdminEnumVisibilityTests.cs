@@ -18,7 +18,7 @@ public class AdminEnumVisibilityTests
     private static readonly string[] LegacyWhitelistAssemblies =
     {
         "GameFrameX.Core",
-        "GameFrameX.Entity",
+        "GameFrameX.Entity"
     };
 
     private static List<Type> GetLegacyWhitelistPublicEnums()
@@ -27,14 +27,14 @@ public class AdminEnumVisibilityTests
         var assemblies = new[]
         {
             typeof(ProjectTypeCatalog).Assembly, // GameFrameX.Core
-            typeof(AccountTypeEnum).Assembly, // GameFrameX.Entity
+            typeof(AccountTypeEnum).Assembly // GameFrameX.Entity
         };
 
         return assemblies
-               .Where(a => LegacyWhitelistAssemblies.Contains(a.GetName().Name, StringComparer.Ordinal))
-               .SelectMany(a => a.GetExportedTypes())
-               .Where(t => t.IsEnum)
-               .ToList();
+            .Where(a => LegacyWhitelistAssemblies.Contains(a.GetName().Name, StringComparer.Ordinal))
+            .SelectMany(a => a.GetExportedTypes())
+            .Where(t => t.IsEnum)
+            .ToList();
     }
 
     /// <summary>
@@ -88,7 +88,7 @@ public class AdminEnumVisibilityTests
         "GameFrameX.Entity.Game.Mail.MailCampaignExpirePolicy",
         "GameFrameX.Entity.Game.Mail.MailCampaignPublishStatus",
         "GameFrameX.Entity.Game.Mail.MailCampaignServerCode",
-        "GameFrameX.Entity.Enum.GameAreaMergePlanStatus",
+        "GameFrameX.Entity.Enum.GameAreaMergePlanStatus"
     };
 
     /// <summary>
@@ -100,11 +100,11 @@ public class AdminEnumVisibilityTests
     {
         var whitelistEnums = GetLegacyWhitelistPublicEnums();
         var unmarked = whitelistEnums
-                       .Where(t => !NonAdminEnums.Contains(t.FullName!))
-                       .Where(t => t.GetCustomAttribute<AdminEnumAttribute>() == null)
-                       .Select(t => t.FullName)
-                       .OrderBy(name => name, StringComparer.Ordinal)
-                       .ToList();
+            .Where(t => !NonAdminEnums.Contains(t.FullName!))
+            .Where(t => t.GetCustomAttribute<AdminEnumAttribute>() == null)
+            .Select(t => t.FullName)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToList();
 
         Assert.True(
             unmarked.Count == 0,
@@ -150,6 +150,6 @@ public class AdminEnumVisibilityTests
     private enum UnmarkedTestEnum
     {
         A,
-        B,
+        B
     }
 }

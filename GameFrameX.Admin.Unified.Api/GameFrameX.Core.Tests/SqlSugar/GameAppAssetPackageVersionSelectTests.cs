@@ -26,7 +26,7 @@ public sealed class GameAppAssetPackageVersionSelectTests : IDisposable
         {
             ConfigId = "main",
             DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
+            ConnectionString = $"DataSource={_dbPath}"
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _db = new SqlSugarScope(new List<ConnectionConfig> { config });
@@ -42,7 +42,7 @@ public sealed class GameAppAssetPackageVersionSelectTests : IDisposable
 
         var rows = await BuildSelectAsync(1);
 
-        Assert.Equal(new[] { "2.0.0", "1.0.0", }, rows.Select(u => u.Value).ToArray());
+        Assert.Equal(new[] { "2.0.0", "1.0.0" }, rows.Select(u => u.Value).ToArray());
         Assert.Equal(rows.Select(u => u.Value), rows.Select(u => u.Label));
     }
 
@@ -76,13 +76,13 @@ public sealed class GameAppAssetPackageVersionSelectTests : IDisposable
         return await service.SelectAsync(new PageGameAppAssetPackageVersionSelectRequest
         {
             AppPackageId = appPackageId,
-            SearchKey = searchKey,
+            SearchKey = searchKey
         });
     }
 
     private SqlSugarRepository<T> Repository<T>() where T : EntityBase, new()
     {
-        return new SqlSugarRepository<T> { Context = _db, };
+        return new SqlSugarRepository<T> { Context = _db };
     }
 
     private async Task SeedAsync()
@@ -101,7 +101,7 @@ public sealed class GameAppAssetPackageVersionSelectTests : IDisposable
             ChannelName = "default",
             IsEnabled = true,
             CreatedTime = now,
-            IsDeleted = false,
+            IsDeleted = false
         }).ExecuteCommandAsync();
 
         await _db.Insertable(new GameAppPackageEntity
@@ -116,7 +116,7 @@ public sealed class GameAppAssetPackageVersionSelectTests : IDisposable
             ChannelName = "default",
             IsEnabled = true,
             CreatedTime = now,
-            IsDeleted = false,
+            IsDeleted = false
         }).ExecuteCommandAsync();
 
         await _db.Insertable(new GameAppPackageEntity
@@ -131,7 +131,7 @@ public sealed class GameAppAssetPackageVersionSelectTests : IDisposable
             ChannelName = "default",
             IsEnabled = true,
             CreatedTime = now,
-            IsDeleted = false,
+            IsDeleted = false
         }).ExecuteCommandAsync();
 
         await _db.Insertable(new GameAppAssetPackageVersionEntity
@@ -148,7 +148,7 @@ public sealed class GameAppAssetPackageVersionSelectTests : IDisposable
             ResourceVersion = "1.0.0",
             Description = "first",
             CreatedTime = now - 20,
-            IsDeleted = false,
+            IsDeleted = false
         }).ExecuteCommandAsync();
 
         await _db.Insertable(new GameAppAssetPackageVersionEntity
@@ -165,7 +165,7 @@ public sealed class GameAppAssetPackageVersionSelectTests : IDisposable
             ResourceVersion = "1.0.0",
             Description = "duplicate",
             CreatedTime = now - 10,
-            IsDeleted = false,
+            IsDeleted = false
         }).ExecuteCommandAsync();
 
         await _db.Insertable(new GameAppAssetPackageVersionEntity
@@ -182,7 +182,7 @@ public sealed class GameAppAssetPackageVersionSelectTests : IDisposable
             ResourceVersion = "2.0.0",
             Description = "latest",
             CreatedTime = now,
-            IsDeleted = false,
+            IsDeleted = false
         }).ExecuteCommandAsync();
 
         await _db.Insertable(new GameAppAssetPackageVersionEntity
@@ -199,7 +199,7 @@ public sealed class GameAppAssetPackageVersionSelectTests : IDisposable
             ResourceVersion = "9.9.9",
             Description = "other package",
             CreatedTime = now,
-            IsDeleted = false,
+            IsDeleted = false
         }).ExecuteCommandAsync();
     }
 
@@ -209,9 +209,6 @@ public sealed class GameAppAssetPackageVersionSelectTests : IDisposable
     {
         _authorization.Dispose();
         _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        if (File.Exists(_dbPath)) File.Delete(_dbPath);
     }
 }

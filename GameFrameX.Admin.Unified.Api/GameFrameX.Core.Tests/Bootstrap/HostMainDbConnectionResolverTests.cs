@@ -13,7 +13,7 @@ public class HostMainDbConnectionResolverTests
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["DbConnection:DbType"] = "PostgreSQL",
-            ["DbConnection:ConnectionString"] = "Host=pg-main;Port=5432;Database=gameframex_admin;Username=u;Password=p;",
+            ["DbConnection:ConnectionString"] = "Host=pg-main;Port=5432;Database=gameframex_admin;Username=u;Password=p;"
         }).Build();
 
         var main = HostMainDbConnectionResolver.Resolve(configuration);
@@ -30,13 +30,13 @@ public class HostMainDbConnectionResolverTests
         WithEnvironmentVariables(new Dictionary<string, string?>
         {
             ["DBTYPE"] = null,
-            ["CONNECTIONSTRING"] = null,
+            ["CONNECTIONSTRING"] = null
         }, () =>
         {
             var configuration = new ConfigurationBuilder().AddCommandLine(new[]
             {
                 "--DbConnection:DbType", "PostgreSQL",
-                "--DbConnection:ConnectionString", "Host=cli-args;Port=5432;Database=main;Username=u;Password=p;",
+                "--DbConnection:ConnectionString", "Host=cli-args;Port=5432;Database=main;Username=u;Password=p;"
             }).Build();
 
             var main = HostMainDbConnectionResolver.Resolve(configuration, CreateEmptyBaseDirectory());
@@ -53,13 +53,13 @@ public class HostMainDbConnectionResolverTests
         // 仅半套环境变量且无配置节 / 无共享文件时按配置缺失报错
         WithEnvironmentVariables(new Dictionary<string, string?>
         {
-            ["CONNECTIONSTRING"] = "Host=half-set;Port=5432;Database=main;Username=u;Password=p;",
+            ["CONNECTIONSTRING"] = "Host=half-set;Port=5432;Database=main;Username=u;Password=p;"
         }, () =>
         {
             var configuration = new ConfigurationBuilder().Build();
 
             var exception = Assert.Throws<InvalidOperationException>(() =>
-                                                                         HostMainDbConnectionResolver.Resolve(configuration, CreateEmptyBaseDirectory()));
+                HostMainDbConnectionResolver.Resolve(configuration, CreateEmptyBaseDirectory()));
             Assert.Contains("配置缺失", exception.Message);
         });
     }
@@ -71,13 +71,13 @@ public class HostMainDbConnectionResolverTests
         WithEnvironmentVariables(new Dictionary<string, string?>
         {
             ["DBTYPE"] = null,
-            ["CONNECTIONSTRING"] = null,
+            ["CONNECTIONSTRING"] = null
         }, () =>
         {
             var configuration = new ConfigurationBuilder().Build();
 
             var exception = Assert.Throws<InvalidOperationException>(() =>
-                                                                         HostMainDbConnectionResolver.Resolve(configuration, CreateEmptyBaseDirectory()));
+                HostMainDbConnectionResolver.Resolve(configuration, CreateEmptyBaseDirectory()));
             Assert.Contains("配置缺失", exception.Message);
         });
     }
@@ -92,7 +92,7 @@ public class HostMainDbConnectionResolverTests
             WithEnvironmentVariables(new Dictionary<string, string?>
             {
                 ["DBTYPE"] = null,
-                ["CONNECTIONSTRING"] = null,
+                ["CONNECTIONSTRING"] = null
             }, () =>
             {
                 var configuration = new ConfigurationBuilder().Build();
@@ -120,7 +120,7 @@ public class HostMainDbConnectionResolverTests
             var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["DbConnection:DbType"] = "PostgreSQL",
-                ["DbConnection:ConnectionString"] = "Host=explicit-section;Port=5432;Database=main;Username=u;Password=p;",
+                ["DbConnection:ConnectionString"] = "Host=explicit-section;Port=5432;Database=main;Username=u;Password=p;"
             }).Build();
 
             var main = HostMainDbConnectionResolver.Resolve(configuration, baseDir);
@@ -162,19 +162,13 @@ public class HostMainDbConnectionResolverTests
         var originalValues = values.ToDictionary(item => item.Key, item => Environment.GetEnvironmentVariable(item.Key));
         try
         {
-            foreach (var (key, value) in values)
-            {
-                Environment.SetEnvironmentVariable(key, value);
-            }
+            foreach (var (key, value) in values) Environment.SetEnvironmentVariable(key, value);
 
             action();
         }
         finally
         {
-            foreach (var (key, value) in originalValues)
-            {
-                Environment.SetEnvironmentVariable(key, value);
-            }
+            foreach (var (key, value) in originalValues) Environment.SetEnvironmentVariable(key, value);
         }
     }
 }

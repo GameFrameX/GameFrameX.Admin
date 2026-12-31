@@ -27,7 +27,7 @@ public class BackendDuplicationDtoContractTests
         "Package",
         "Platform",
         "Priority",
-        "RolloutPercent",
+        "RolloutPercent"
     };
 
     private static readonly string[] ReleaseVersionEditFields =
@@ -42,7 +42,7 @@ public class BackendDuplicationDtoContractTests
         "OldVersion",
         "Package",
         "Platform",
-        "Title",
+        "Title"
     };
 
 
@@ -58,7 +58,7 @@ public class BackendDuplicationDtoContractTests
         "Name",
         "Sort",
         "SubTitleTemplate",
-        "TitleTemplate",
+        "TitleTemplate"
     };
 
     private static readonly string[] AnnouncementSharedFields =
@@ -72,13 +72,13 @@ public class BackendDuplicationDtoContractTests
         "Priority",
         "StartTime",
         "Title",
-        "TitleLocalizationKey",
+        "TitleLocalizationKey"
     };
 
     [Fact]
     public void RemoteConfig_UpdateKeepsExistingFieldSetWithoutAuditNames()
     {
-        AssertContainsExactly<AddGameAppRemoteConfigRequest>(RemoteConfigEditFields.Concat(new[] { "CreatedName", "UpdatedName", }));
+        AssertContainsExactly<AddGameAppRemoteConfigRequest>(RemoteConfigEditFields.Concat(new[] { "CreatedName", "UpdatedName" }));
         AssertContainsExactly<UpdateGameAppRemoteConfigRequest>(RemoteConfigEditFields.Concat(UpdateContractFields));
         Assert.DoesNotContain("CreatedName", PublicPropertyNames<UpdateGameAppRemoteConfigRequest>());
         Assert.DoesNotContain("UpdatedName", PublicPropertyNames<UpdateGameAppRemoteConfigRequest>());
@@ -88,7 +88,7 @@ public class BackendDuplicationDtoContractTests
     [Fact]
     public void ReleaseVersion_UpdateKeepsExistingFieldSetWithoutAuditNames()
     {
-        AssertContainsExactly<AddGameAppReleaseVersionRequest>(ReleaseVersionEditFields.Concat(new[] { "CreatedName", "UpdatedName", }));
+        AssertContainsExactly<AddGameAppReleaseVersionRequest>(ReleaseVersionEditFields.Concat(new[] { "CreatedName", "UpdatedName" }));
         AssertContainsExactly<UpdateGameAppReleaseVersionRequest>(ReleaseVersionEditFields.Concat(UpdateContractFields));
         Assert.DoesNotContain("CreatedName", PublicPropertyNames<UpdateGameAppReleaseVersionRequest>());
         Assert.DoesNotContain("UpdatedName", PublicPropertyNames<UpdateGameAppReleaseVersionRequest>());
@@ -99,7 +99,7 @@ public class BackendDuplicationDtoContractTests
     [Fact]
     public void GameBusinessDtos_ShareEditFieldsAndKeepUpdateContract()
     {
-        AssertContainsExactly<AddGameMailTemplateEntityRequest>(MailTemplateSharedFields.Concat(new[] { "Id", }));
+        AssertContainsExactly<AddGameMailTemplateEntityRequest>(MailTemplateSharedFields.Concat(new[] { "Id" }));
         AssertContainsExactly<UpdateGameMailTemplateEntityRequest>(MailTemplateSharedFields.Concat(UpdateContractFields));
         AssertUpdateContract<UpdateGameMailTemplateEntityRequest>();
 
@@ -117,7 +117,7 @@ public class BackendDuplicationDtoContractTests
         AssertDeclaredOn<GameAnnouncementBaseRequest, UpdateGameAnnouncementEntityRequest>(AnnouncementSharedFields);
     }
 
-    private static readonly string[] UpdateContractFields = { "Id", "RowVersion", };
+    private static readonly string[] UpdateContractFields = { "Id", "RowVersion" };
 
     private static void AssertContainsExactly<T>(IEnumerable<string> expected)
     {
@@ -129,10 +129,10 @@ public class BackendDuplicationDtoContractTests
     private static string[] PublicPropertyNames<T>()
     {
         return typeof(T)
-               .GetProperties(BindingFlags.Instance | BindingFlags.Public)
-               .Select(property => property.Name)
-               .OrderBy(name => name, StringComparer.Ordinal)
-               .ToArray();
+            .GetProperties(BindingFlags.Instance | BindingFlags.Public)
+            .Select(property => property.Name)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToArray();
     }
 
     private static void AssertDeclaredOn<TBase, TDerived>(IEnumerable<string> propertyNames)

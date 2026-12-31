@@ -40,7 +40,7 @@ public class EmailSenderTests
             database.MainDb.Insertable(new EmailConfigEntity
             {
                 Id = 1, ApplicationId = database.TestApplication.Id, IsEnabled = true, FromEmailAddress = "sender@example.test",
-                FromEmailSecretId = "secret-id", FromEmailSecretKey = "secret-key",
+                FromEmailSecretId = "secret-id", FromEmailSecretKey = "secret-key"
             }).ExecuteCommand();
             var sender = CreateSender(database);
             Assert.Equal("sender@example.test", await sender.GetFromEmailAddressAsync());
@@ -49,6 +49,7 @@ public class EmailSenderTests
             Assert.Null(await sender.GetSnapshotAsync(EmailPurpose.Default));
         }
     }
+
     private static EmailSender CreateSender(ClientApiTestDb database)
     {
         var context = new DefaultHttpContext();

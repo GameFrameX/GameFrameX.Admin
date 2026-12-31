@@ -34,8 +34,7 @@ public sealed class DispatchPostgresWebHost : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        if (!PostgresTestDatabase.TryCreate(out _database, out _unavailable, "gfx_dispatch"))
-            { return; }
+        if (!PostgresTestDatabase.TryCreate(out _database, out _unavailable, "gfx_dispatch")) return;
         var config = _database!.BuildDbConfig("main", false);
         config.MoreSettings.IsAutoRemoveDataCache = false;
         _db = new SqlSugarClient(config);
@@ -47,18 +46,16 @@ public sealed class DispatchPostgresWebHost : IAsyncLifetime
         var testsBin = new DirectoryInfo(AppContext.BaseDirectory);
         var webBin = Path.Combine(testsBin.Parent!.Parent!.Parent!.Parent!.FullName, "GameFrameX.Web.Api", "bin",
             testsBin.Parent.Name, testsBin.Name);
-        foreach (var file in Directory.EnumerateFiles(webBin, "*.dll").Concat(Directory.EnumerateFiles(webBin, "*.json")))
-            { File.Copy(file, Path.Combine(_work.FullName, Path.GetFileName(file))); }
+        foreach (var file in Directory.EnumerateFiles(webBin, "*.dll").Concat(Directory.EnumerateFiles(webBin, "*.json"))) File.Copy(file, Path.Combine(_work.FullName, Path.GetFileName(file)));
         var configuration = _work.CreateSubdirectory("Configuration");
-        foreach (var file in Directory.EnumerateFiles(Path.Combine(webBin, "Configuration"), "*.json"))
-            { File.Copy(file, Path.Combine(configuration.FullName, Path.GetFileName(file))); }
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(webBin, "Configuration"), "*.json")) File.Copy(file, Path.Combine(configuration.FullName, Path.GetFileName(file)));
         var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         var address = new Uri($"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}");
         listener.Stop();
         var start = new ProcessStartInfo("dotnet", "GameFrameX.Web.Api.dll")
         {
-            WorkingDirectory = _work.FullName, UseShellExecute = false, RedirectStandardError = true, RedirectStandardOutput = true,
+            WorkingDirectory = _work.FullName, UseShellExecute = false, RedirectStandardError = true, RedirectStandardOutput = true
         };
         start.Environment["DBTYPE"] = "PostgreSQL";
         start.Environment["CONNECTIONSTRING"] = _database.ConnectionString;
@@ -84,12 +81,16 @@ public sealed class DispatchPostgresWebHost : IAsyncLifetime
                 {
                     using (var ready = await _root.GetAsync("/health", timeout.Token))
                     {
-                        if (ready.IsSuccessStatusCode) { break; }
+                        if (ready.IsSuccessStatusCode) break;
                     }
                 }
-                catch (HttpRequestException) { }
+                catch (HttpRequestException)
+                {
+                }
+
                 await Task.Delay(200, timeout.Token);
             }
+
             await LoginAsync(_root, "superadmin", password);
             ApplicationA = await AddApplicationAsync("WIRE_A");
             ApplicationB = await AddApplicationAsync("WIRE_B");
@@ -117,18 +118,30 @@ public sealed class DispatchPostgresWebHost : IAsyncLifetime
         }
     }
 
-    internal Task<JsonElement> PublishMailAsync(long id) =>
-        SuccessAsync(_root, "gameMailCampaign/publish", new { id }, ApplicationA);
+    internal Task<JsonElement> PublishMailAsync(long id)
+    {
+        return SuccessAsync(_root, "gameMailCampaign/publish", new { id }, ApplicationA);
+    }
 
-    internal void RequirePostgres() => Skip.If(_unavailable.Length > 0, _unavailable);
+    internal void RequirePostgres()
+    {
+        Skip.If(_unavailable.Length > 0, _unavailable);
+    }
 
-    internal Task SetGrantAsync(bool grant) => SuccessAsync(_root, "role/grantMenu", new { id = _role, menuIdList = grant ? new[] { _button } : Array.Empty<long>() });
+    internal Task SetGrantAsync(bool grant)
+    {
+        return SuccessAsync(_root, "role/grantMenu", new { id = _role, menuIdList = grant ? new[] { _button } : Array.Empty<long>() });
+    }
 
-    private async Task<long> AddApplicationAsync(string code) =>
-        long.Parse(Property(await SuccessAsync(_root, "application/add", new { name = code, code }), "Id").ToString());
+    private async Task<long> AddApplicationAsync(string code)
+    {
+        return long.Parse(Property(await SuccessAsync(_root, "application/add", new { name = code, code }), "Id").ToString());
+    }
 
-    internal static JsonElement Property(JsonElement value, string name) =>
-        value.EnumerateObject().Single(field => field.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Value;
+    internal static JsonElement Property(JsonElement value, string name)
+    {
+        return value.EnumerateObject().Single(field => field.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Value;
+    }
 
     private static async Task LoginAsync(HttpClient client, string account, string password)
     {
@@ -140,7 +153,7 @@ public sealed class DispatchPostgresWebHost : IAsyncLifetime
     {
         using (var request = new HttpRequestMessage(HttpMethod.Post, "/api/" + route) { Content = JsonContent.Create(body) })
         {
-            if (application.HasValue) { request.Headers.Add("X-Application-Id", application.Value.ToString()); }
+            if (application.HasValue) request.Headers.Add("X-Application-Id", application.Value.ToString());
             using (var response = await client.SendAsync(request))
             {
                 var result = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -166,17 +179,18 @@ public sealed class DispatchPostgresWebHost : IAsyncLifetime
         }
     }
 
-    internal Task SeedMailAsync(long application, long key, long server, MailCampaignPublishStatus status) =>
-        InsertAsync(new GameMailCampaignEntity
+    internal Task SeedMailAsync(long application, long key, long server, MailCampaignPublishStatus status)
+    {
+        return InsertAsync(new GameMailCampaignEntity
         {
             Id = key, ApplicationId = application, AreaId = server, IsDeleted = false, IsEnabled = true, PublishStatus = status,
             TitlesJson = "[]", ContentsJson = "[]", SenderNamesJson = "[]", AttachmentsJson = "[]", ServerIdsJson = "[]", ChannelIdsJson = "[]"
         });
+    }
 
     private async Task InsertAsync<T>(T entity) where T : class, new()
     {
-        foreach (var field in typeof(T).GetProperties().Where(field => field.CanWrite && field.PropertyType == typeof(string) && field.GetValue(entity) == null))
-            { field.SetValue(entity, string.Empty); }
+        foreach (var field in typeof(T).GetProperties().Where(field => field.CanWrite && field.PropertyType == typeof(string) && field.GetValue(entity) == null)) field.SetValue(entity, string.Empty);
         await _db.Insertable(entity).ExecuteCommandAsync();
     }
 
@@ -188,7 +202,7 @@ public sealed class DispatchPostgresWebHost : IAsyncLifetime
         {
             if (_web != null && !_web.HasExited)
             {
-                _web.Kill(entireProcessTree: true);
+                _web.Kill(true);
                 await _web.WaitForExitAsync();
             }
         }
@@ -197,7 +211,7 @@ public sealed class DispatchPostgresWebHost : IAsyncLifetime
             _web?.Dispose();
             _db?.Dispose();
             _database?.Dispose();
-            _work?.Delete(recursive: true);
+            _work?.Delete(true);
         }
     }
 }

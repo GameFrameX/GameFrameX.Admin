@@ -48,7 +48,7 @@ public class PlatformPasswordPolicyConfigTests
         {
             StrongPassword = true,
             PasswordStrengthValidation = regex,
-            PasswordStrengthValidationMsg = msg,
+            PasswordStrengthValidationMsg = msg
         };
 
         Assert.ThrowsAny<Exception>(() => PlatformPasswordPolicyConfigProvider.Validate(settings));
@@ -134,9 +134,9 @@ public class PlatformPasswordPolicyConfigTests
         Assert.Equal(123L, output.UpdateTime);
 
         var keyPropertyNames = output.GetType().GetProperties()
-                                     .Where(p => p.Name.Contains("PublicKey") || p.Name.Contains("PrivateKey") || p.Name.Contains("CryptoType"))
-                                     .Select(p => p.Name)
-                                     .ToList();
+            .Where(p => p.Name.Contains("PublicKey") || p.Name.Contains("PrivateKey") || p.Name.Contains("CryptoType"))
+            .Select(p => p.Name)
+            .ToList();
         Assert.Empty(keyPropertyNames);
 
         var serialized = JsonSerializer.Serialize(output);
@@ -151,7 +151,7 @@ public class PlatformPasswordPolicyConfigTests
         {
             StrongPassword = true,
             PasswordStrengthValidation = "^[A-Z]+$",
-            PasswordStrengthValidationMsg = "提示",
+            PasswordStrengthValidationMsg = "提示"
         };
 
         var settings = PlatformPasswordPolicyConfigService.ToSettings(input);

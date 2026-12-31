@@ -32,10 +32,7 @@ public sealed class HostBootstrapSnowflakeCompactLayoutTests
     {
         // 单例经 ModuleInitializer 已应用紧凑布局；此处首次（或后续）访问触发生成。
         var ids = new List<long>(2000);
-        for (var i = 0; i < 2000; i++)
-        {
-            ids.Add(SnowFlakeIdHelper.Instance.NextId());
-        }
+        for (var i = 0; i < 2000; i++) ids.Add(SnowFlakeIdHelper.Instance.NextId());
 
         Assert.All(ids, id => Assert.True(id > 0, $"Id 应为正数：{id}"));
         // 2^53 JS 安全域（决策核心目标：Admin 页面主键展示不丢精度）
@@ -43,10 +40,7 @@ public sealed class HostBootstrapSnowflakeCompactLayoutTests
         // 紧凑量级：当前 13-14 位数字（epoch 2026-09-01，2030 年前 ≤15 位）
         Assert.All(ids, id => Assert.True(id >= 1_000_000_000_000L && id < 100_000_000_000_000L, $"Id 不在 13-14 位量级：{id}"));
         // 同进程内严格单调（时间戳左移占高位 + 序列低位自增）
-        for (var i = 1; i < ids.Count; i++)
-        {
-            Assert.True(ids[i] > ids[i - 1], $"Id 非单调递增：{ids[i - 1]} -> {ids[i]}");
-        }
+        for (var i = 1; i < ids.Count; i++) Assert.True(ids[i] > ids[i - 1], $"Id 非单调递增：{ids[i - 1]} -> {ids[i]}");
 
         Assert.Equal(ids.Count, ids.Distinct().Count());
     }
@@ -113,35 +107,32 @@ public sealed class HostBootstrapSnowflakeCompactLayoutTests
             var menuId = StableSeedId.Menu($"route:guard:{i}");
             var roleMenuId = StableSeedId.RoleMenu($"admin", $"route:guard:{i}");
 
-            Assert.True(menuId > 0 && menuId < (1L << 46), $"菜单种子 Id 超出 46 位值域：{menuId}");
-            Assert.True(roleMenuId > 0 && roleMenuId < (1L << 46), $"角色菜单种子 Id 超出 46 位值域：{roleMenuId}");
+            Assert.True(menuId > 0 && menuId < 1L << 46, $"菜单种子 Id 超出 46 位值域：{menuId}");
+            Assert.True(roleMenuId > 0 && roleMenuId < 1L << 46, $"角色菜单种子 Id 超出 46 位值域：{roleMenuId}");
             Assert.True(seen.Add(menuId), $"菜单种子 Id 碰撞：{menuId}");
             Assert.True(seen.Add(roleMenuId), $"角色菜单种子 Id 碰撞：{roleMenuId}");
         }
     }
 
     [Theory]
-    [InlineData("0", 9, 0)]        // 配置命中：显式 0 覆盖兜底
-    [InlineData("7", 9, 7)]        // 配置命中：上边界
-    [InlineData(null, 2, 2)]       // 缺省：回落 host 兜底
-    [InlineData("", 3, 3)]         // 空串：视为未配置回落兜底
-    [InlineData("   ", 3, 3)]      // 纯空白：视为未配置回落兜底
+    [InlineData("0", 9, 0)] // 配置命中：显式 0 覆盖兜底
+    [InlineData("7", 9, 7)] // 配置命中：上边界
+    [InlineData(null, 2, 2)] // 缺省：回落 host 兜底
+    [InlineData("", 3, 3)] // 空串：视为未配置回落兜底
+    [InlineData("   ", 3, 3)] // 纯空白：视为未配置回落兜底
     public void ResolveWorkerId_ConfigurationOverridesFallback(string? configured, int fallback, int expected)
     {
         var builder = new ConfigurationBuilder();
-        if (configured is not null)
-        {
-            builder.AddInMemoryCollection(new Dictionary<string, string?> { ["SnowFlake:WorkerId"] = configured });
-        }
+        if (configured is not null) builder.AddInMemoryCollection(new Dictionary<string, string?> { ["SnowFlake:WorkerId"] = configured });
 
         Assert.Equal(expected, SnowFlakeExtension.ResolveWorkerId(builder.Build(), fallback));
     }
 
     [Theory]
-    [InlineData("abc")]   // 非数字：配置错误
-    [InlineData("-1")]    // 负号：NumberStyles.None 不容忍符号
-    [InlineData(" 5")]    // 带空白：环境变量注入须为纯数字
-    [InlineData("1.0")]   // 小数点：非整数
+    [InlineData("abc")] // 非数字：配置错误
+    [InlineData("-1")] // 负号：NumberStyles.None 不容忍符号
+    [InlineData(" 5")] // 带空白：环境变量注入须为纯数字
+    [InlineData("1.0")] // 小数点：非整数
     public void ResolveWorkerId_MalformedValue_FailsFastInsteadOfSilentFallback(string configured)
     {
         // 配置错误若静默回退兜底值，会以「看似正常」的 WorkerId 与其它同库实例撞库——必须显式失败。

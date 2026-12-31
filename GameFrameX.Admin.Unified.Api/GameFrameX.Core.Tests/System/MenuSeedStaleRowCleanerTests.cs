@@ -25,7 +25,7 @@ public class MenuSeedStaleRowCleanerTests
                 Key = "route:demo",
                 Pid = 0,
                 Type = MenuTypeEnum.Menu,
-                Title = "演示页面",
+                Title = "演示页面"
             });
             var seedButton = Normalize(new GlobalMenuEntity
             {
@@ -34,7 +34,7 @@ public class MenuSeedStaleRowCleanerTests
                 Pid = parentRoute.Id,
                 Type = MenuTypeEnum.Button,
                 Permission = "demoEntity:page",
-                Title = "查询",
+                Title = "查询"
             });
             var staleButton = Normalize(new GlobalMenuEntity
             {
@@ -43,7 +43,7 @@ public class MenuSeedStaleRowCleanerTests
                 Pid = parentRoute.Id,
                 Type = MenuTypeEnum.Button,
                 Permission = "demoEntity:page",
-                Title = "查询(旧)",
+                Title = "查询(旧)"
             });
             var autoButton = Normalize(new GlobalMenuEntity
             {
@@ -51,14 +51,14 @@ public class MenuSeedStaleRowCleanerTests
                 Key = "permission:auto:demo:page",
                 Pid = staleButton.Id,
                 Type = MenuTypeEnum.Button,
-                Title = "自动权限:api/demo/page",
+                Title = "自动权限:api/demo/page"
             });
-            db.Insertable(new List<GlobalMenuEntity> { parentRoute, seedButton, staleButton, autoButton, }).ExecuteCommand();
+            db.Insertable(new List<GlobalMenuEntity> { parentRoute, seedButton, staleButton, autoButton }).ExecuteCommand();
 
             var seedIdsByKey = new Dictionary<string, long>(StringComparer.Ordinal)
             {
                 { "route:demo", StableSeedId.Menu("route:demo") },
-                { "demoEntity:page", StableSeedId.Menu("demoEntity:page") },
+                { "demoEntity:page", StableSeedId.Menu("demoEntity:page") }
             };
 
             var removedKeys = MenuSeedStaleRowCleaner.RemoveStaleRows(db, seedIdsByKey);
@@ -120,7 +120,7 @@ public class MenuSeedStaleRowCleanerTests
                 Key = "route:adCallbackConfigEntity",
                 Pid = 0,
                 Type = MenuTypeEnum.Menu,
-                Title = "广告回调配置(旧)",
+                Title = "广告回调配置(旧)"
             });
             var legacyPage = Normalize(new GlobalMenuEntity
             {
@@ -129,22 +129,22 @@ public class MenuSeedStaleRowCleanerTests
                 Pid = legacyRoute.Id,
                 Type = MenuTypeEnum.Button,
                 Permission = "advertisementCallbackConfig:page",
-                Title = "查询(旧)",
+                Title = "查询(旧)"
             });
-            db.Insertable(new List<GlobalMenuEntity> { legacyRoute, legacyPage, }).ExecuteCommand();
+            db.Insertable(new List<GlobalMenuEntity> { legacyRoute, legacyPage }).ExecuteCommand();
 
             // 修复前：ValidateDbMenus 因 Permission 重复拒绝加载
             var before = Assert.Throws<InvalidOperationException>(() => MenuSeedCatalog.LoadFromDb(db));
             Assert.Contains("global_menu.Permission 重复: advertisementCallbackConfig:page", before.Message);
 
             var removedKeys = MenuSeedStaleRowCleaner.RemoveStaleRows(db, seedIdsByKey);
-            Assert.Equal(new[] { "adCallbackConfigEntity:page", "route:adCallbackConfigEntity", }, removedKeys.OrderBy(u => u, StringComparer.Ordinal).ToArray());
+            Assert.Equal(new[] { "adCallbackConfigEntity:page", "route:adCallbackConfigEntity" }, removedKeys.OrderBy(u => u, StringComparer.Ordinal).ToArray());
 
             // 清理后加载通过，且该 Permission 只剩一条有效定义（种子全称 Key 行）
             MenuSeedCatalog.LoadFromDb(db);
             var permissionRows = MenuSeedCatalog.AllDefinitions
-                                                .Where(u => u.Permission == "advertisementCallbackConfig:page")
-                                                .ToList();
+                .Where(u => u.Permission == "advertisementCallbackConfig:page")
+                .ToList();
             var row = Assert.Single(permissionRows);
             Assert.Equal("advertisementCallbackConfig:page", row.Key);
         }
@@ -173,7 +173,7 @@ public class MenuSeedStaleRowCleanerTests
                 Pid = 0,
                 Type = MenuTypeEnum.Dir,
                 Name = "dashboard",
-                Title = "工作台(旧)",
+                Title = "工作台(旧)"
             });
             db.Insertable(legacyDashboard).ExecuteCommand();
 
@@ -183,7 +183,7 @@ public class MenuSeedStaleRowCleanerTests
             Assert.Contains("34586757242182/route:dashboard", before.Message);
 
             var removedKeys = MenuSeedStaleRowCleaner.RemoveStaleRows(db, seedIdsByKey);
-            Assert.Equal(new[] { "route:dashboard", }, removedKeys);
+            Assert.Equal(new[] { "route:dashboard" }, removedKeys);
 
             // 清理后加载通过，route:dashboard 只剩种子权威 Id 行
             MenuSeedCatalog.LoadFromDb(db);
@@ -210,12 +210,12 @@ public class MenuSeedStaleRowCleanerTests
                 Key = "route:demo",
                 Pid = 0,
                 Type = MenuTypeEnum.Menu,
-                Title = "演示页面",
+                Title = "演示页面"
             });
             db.Insertable(soleRow).ExecuteCommand();
             var seedIdsByKey = new Dictionary<string, long>(StringComparer.Ordinal)
             {
-                { "route:demo", StableSeedId.Menu("route:demo") },
+                { "route:demo", StableSeedId.Menu("route:demo") }
             };
 
             var removedKeys = MenuSeedStaleRowCleaner.RemoveStaleRows(db, seedIdsByKey);
@@ -242,7 +242,7 @@ public class MenuSeedStaleRowCleanerTests
                 Pid = 0,
                 Type = MenuTypeEnum.Button,
                 Permission = "demoEntity:page",
-                Title = "查询",
+                Title = "查询"
             });
             var second = Normalize(new GlobalMenuEntity
             {
@@ -251,9 +251,9 @@ public class MenuSeedStaleRowCleanerTests
                 Pid = 0,
                 Type = MenuTypeEnum.Button,
                 Permission = "demoEntity:page",
-                Title = "查询(旧)",
+                Title = "查询(旧)"
             });
-            db.Insertable(new List<GlobalMenuEntity> { first, second, }).ExecuteCommand();
+            db.Insertable(new List<GlobalMenuEntity> { first, second }).ExecuteCommand();
 
             var error = Assert.Throws<InvalidOperationException>(() => MenuSeedCatalog.LoadFromDb(db));
 
@@ -278,10 +278,16 @@ public class MenuSeedStaleRowCleanerTests
             client.CodeFirst.InitTables<GlobalMenuEntity, RoleMenuEntity>();
             var currentKey = "gamePenalty:" + operation;
             var previousKey = "gamePenaltyEntity:" + operation;
-            var current = Normalize(new GlobalMenuEntity { Id = StableSeedId.Menu(currentKey), Key = currentKey,
-                Type = MenuTypeEnum.Button, Permission = "gamePenalty." + operation, Title = "处罚" });
-            var previous = Normalize(new GlobalMenuEntity { Id = StableSeedId.Menu(previousKey), Key = previousKey,
-                Type = MenuTypeEnum.Button, Permission = matches ? current.Permission : "other.action", Title = "处罚" });
+            var current = Normalize(new GlobalMenuEntity
+            {
+                Id = StableSeedId.Menu(currentKey), Key = currentKey,
+                Type = MenuTypeEnum.Button, Permission = "gamePenalty." + operation, Title = "处罚"
+            });
+            var previous = Normalize(new GlobalMenuEntity
+            {
+                Id = StableSeedId.Menu(previousKey), Key = previousKey,
+                Type = MenuTypeEnum.Button, Permission = matches ? current.Permission : "other.action", Title = "处罚"
+            });
             client.Insertable(new[] { previous, current }).ExecuteCommand();
             client.Insertable(new RoleMenuEntity { Id = 1, RoleId = 99, MenuId = previous.Id }).ExecuteCommand();
             var seeds = BuildSeedIdsByKey(new[] { current });
@@ -337,7 +343,7 @@ public class MenuSeedStaleRowCleanerTests
             UpdateCount = 0,
             DeletedId = 0,
             DeletedName = string.Empty,
-            DeleteTime = 0,
+            DeleteTime = 0
         };
     }
 
@@ -348,9 +354,9 @@ public class MenuSeedStaleRowCleanerTests
     private static Dictionary<string, long> BuildSeedIdsByKey(IReadOnlyList<GlobalMenuEntity> seedRows)
     {
         return seedRows
-               .Where(u => !string.IsNullOrWhiteSpace(u.Key))
-               .GroupBy(u => u.Key!, StringComparer.Ordinal)
-               .ToDictionary(u => u.Key, u => u.First().Id, StringComparer.Ordinal);
+            .Where(u => !string.IsNullOrWhiteSpace(u.Key))
+            .GroupBy(u => u.Key!, StringComparer.Ordinal)
+            .ToDictionary(u => u.Key, u => u.First().Id, StringComparer.Ordinal);
     }
 
     private static void DisposeClient(SqlSugarClient client, PostgresTestDatabase database)

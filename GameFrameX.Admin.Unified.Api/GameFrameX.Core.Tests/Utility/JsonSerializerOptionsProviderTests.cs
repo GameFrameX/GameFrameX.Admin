@@ -17,7 +17,7 @@ public class JsonSerializerOptionsProviderTests
         var json = JsonSerializer.Serialize(new JsonContract
         {
             DisplayName = "Admin",
-            CreatedTime = new DateTime(2026, 7, 10, 8, 9, 10, DateTimeKind.Local),
+            CreatedTime = new DateTime(2026, 7, 10, 8, 9, 10, DateTimeKind.Local)
         }, options);
 
         Assert.Contains("\"DisplayName\":\"Admin\"", json);
@@ -29,7 +29,7 @@ public class JsonSerializerOptionsProviderTests
     {
         var options = new JsonSerializerOptions();
         JsonSerializerOptionsProvider.Configure(options);
-        var value = new CyclicJsonContract { Name = "root", };
+        var value = new CyclicJsonContract { Name = "root" };
         value.Self = value;
 
         var json = JsonSerializer.Serialize(value, options);
@@ -46,7 +46,7 @@ public class JsonSerializerOptionsProviderTests
         var json = JsonSerializer.Serialize(new IdentifierJsonContract
         {
             Id = 4664278385747429000,
-            CreatedTime = 1784073600,
+            CreatedTime = 1784073600
         }, options);
 
         Assert.Contains("\"Id\":\"4664278385747429000\"", json);

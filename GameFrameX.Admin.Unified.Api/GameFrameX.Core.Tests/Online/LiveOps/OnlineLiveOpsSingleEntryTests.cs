@@ -33,24 +33,15 @@ public sealed class OnlineLiveOpsSingleEntryTests
         var offenders = new List<string>();
         foreach (var type in typeof(OnlineLiveOpsDispatchService).Assembly.GetTypes())
         {
-            if (type.IsAbstract || type.IsInterface || type == typeof(OnlineLiveOpsDispatchService))
-            {
-                continue;
-            }
+            if (type.IsAbstract || type.IsInterface || type == typeof(OnlineLiveOpsDispatchService)) continue;
 
             if (type.Namespace is null ||
                 !type.Namespace.StartsWith("GameFrameX.Application.Platform.Online.LiveOps", StringComparison.Ordinal))
-            {
                 continue;
-            }
 
             foreach (var constructor in type.GetConstructors(BindingFlags.Public | BindingFlags.Instance))
-            {
                 if (constructor.GetParameters().Any(parameter => parameter.ParameterType == typeof(IOnlineServerClient)))
-                {
                     offenders.Add(type.FullName!);
-                }
-            }
         }
 
         Assert.Empty(offenders);
@@ -80,11 +71,11 @@ public sealed class OnlineLiveOpsSingleEntryTests
     {
         var siblings = new[]
         {
-            typeof(GameFrameX.Application.GmCenter.LiveOps.PlayerSegment.GameOnlinePlayerSegmentService),
+            typeof(GameOnlinePlayerSegmentService),
             typeof(GameOnlineConfigRolloutService),
             typeof(GameAppRemoteConfigService),
             typeof(GameAnnouncementService),
-            typeof(GameMailCampaignService),
+            typeof(GameMailCampaignService)
         };
 
         foreach (var sibling in siblings)
@@ -108,16 +99,13 @@ public sealed class OnlineLiveOpsSingleEntryTests
             [nameof(LiveOpsSourceKind.DeviceGroup)] = 2,
             [nameof(LiveOpsSourceKind.ScheduledTask)] = 3,
             [nameof(LiveOpsSourceKind.Announcement)] = 4,
-            [nameof(LiveOpsSourceKind.MailCampaign)] = 5,
+            [nameof(LiveOpsSourceKind.MailCampaign)] = 5
         };
 
         var actual = global::System.Enum.GetNames<LiveOpsSourceKind>()
             .ToDictionary(name => name, name => Convert.ToInt64(global::System.Enum.Parse<LiveOpsSourceKind>(name)));
         Assert.Equal(expected.Count, actual.Count);
-        foreach (var pair in expected)
-        {
-            Assert.Equal(pair.Value, actual[pair.Key]);
-        }
+        foreach (var pair in expected) Assert.Equal(pair.Value, actual[pair.Key]);
     }
 
     /// <summary>

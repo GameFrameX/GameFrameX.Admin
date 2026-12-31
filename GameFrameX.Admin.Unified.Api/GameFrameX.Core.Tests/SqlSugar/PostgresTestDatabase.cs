@@ -58,13 +58,12 @@ public sealed class PostgresTestDatabase : IDisposable
         {
             database = null;
             unavailableReason = "PostgreSQL 不可达（" + e.Message + "）。DDL 行为测试必须连真实 PG"
-                + "（SQLite 不加列、丢默认值，测不出 23502 类问题）。请启动获授权的隔离 PostgreSQL 测试实例"
-                + " 或设置 " + ConnectionStringEnvironmentVariable + "。";
+                                + "（SQLite 不加列、丢默认值，测不出 23502 类问题）。请启动获授权的隔离 PostgreSQL 测试实例"
+                                + " 或设置 " + ConnectionStringEnvironmentVariable + "。";
             return false;
         }
 
-        if (databasePrefix.Length == 0 || databasePrefix.Any(character => !(char.IsAsciiLetterLower(character) || char.IsAsciiDigit(character) || character == '_')))
-            { throw new ArgumentException("测试库前缀只能使用小写字母、数字和下划线", nameof(databasePrefix)); }
+        if (databasePrefix.Length == 0 || databasePrefix.Any(character => !(char.IsAsciiLetterLower(character) || char.IsAsciiDigit(character) || character == '_'))) throw new ArgumentException("测试库前缀只能使用小写字母、数字和下划线", nameof(databasePrefix));
         var databaseName = databasePrefix + "_" + Guid.NewGuid().ToString("N");
         ExecuteNonQuery(maintainConnectionString, "CREATE DATABASE \"" + databaseName + "\"");
         database = new PostgresTestDatabase(databaseName, maintainConnectionString);
@@ -75,10 +74,7 @@ public sealed class PostgresTestDatabase : IDisposable
     /// <summary>为必须使用独占 PostgreSQL 的测试建库，缺少连接时立即失败。</summary>
     public static PostgresTestDatabase CreateRequired()
     {
-        if (!TryCreate(out var database, out var reason))
-        {
-            throw new InvalidOperationException(reason);
-        }
+        if (!TryCreate(out var database, out var reason)) throw new InvalidOperationException(reason);
 
         return database!;
     }
@@ -100,18 +96,18 @@ public sealed class PostgresTestDatabase : IDisposable
             DbSettings = new DbSettings
             {
                 // 测试库已由本类创建，跳过 CreateDatabase
-                EnableInitDb = false,
+                EnableInitDb = false
             },
             TableSettings = new TableSettings
             {
                 EnableInitTable = true,
-                EnableIncreTable = false,
+                EnableIncreTable = false
             },
             SeedSettings = new SeedSettings
             {
                 EnableInitSeed = enableSeed,
-                EnableIncreSeed = false,
-            },
+                EnableIncreSeed = false
+            }
         };
         SqlSugarSetup.SetDbConfig(config);
         return config;

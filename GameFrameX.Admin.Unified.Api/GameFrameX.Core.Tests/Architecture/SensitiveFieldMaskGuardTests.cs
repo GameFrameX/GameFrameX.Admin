@@ -25,7 +25,7 @@ public sealed class SensitiveFieldMaskGuardTests
     {
         "GameFrameX.Core/",
         "GameFrameX.Core.Tests/",
-        "ObjectStorage/GameFrameX.ObjectStorage.Abstract/",
+        "ObjectStorage/GameFrameX.ObjectStorage.Abstract/"
     };
 
     private static readonly string[] ExcludedDirectoryNameFragments = { "/bin/", "/obj/", "/.git/", "/.menu-test/", "/node_modules/" };
@@ -35,10 +35,10 @@ public sealed class SensitiveFieldMaskGuardTests
     {
         var violations = new List<string>();
         var sourceFiles = Directory.EnumerateFiles(RepositoryRoot, "*.cs", SearchOption.AllDirectories)
-                                   .Select(path => Path.GetRelativePath(RepositoryRoot, path).Replace('\\', '/'))
-                                   .Where(IsGuardedSourceFile)
-                                   .OrderBy(path => path, StringComparer.Ordinal)
-                                   .ToList();
+            .Select(path => Path.GetRelativePath(RepositoryRoot, path).Replace('\\', '/'))
+            .Where(IsGuardedSourceFile)
+            .OrderBy(path => path, StringComparer.Ordinal)
+            .ToList();
 
         foreach (var relativePath in sourceFiles)
         {
@@ -46,15 +46,9 @@ public sealed class SensitiveFieldMaskGuardTests
             for (var i = 0; i < lines.Length; i++)
             {
                 var line = lines[i];
-                if (line.TrimStart().StartsWith("//"))
-                {
-                    continue;
-                }
+                if (line.TrimStart().StartsWith("//")) continue;
 
-                if (MaskLiteralPattern.IsMatch(line))
-                {
-                    violations.Add($"{relativePath}:{i + 1}: {line.Trim()}");
-                }
+                if (MaskLiteralPattern.IsMatch(line)) violations.Add($"{relativePath}:{i + 1}: {line.Trim()}");
             }
         }
 
@@ -74,10 +68,7 @@ public sealed class SensitiveFieldMaskGuardTests
 
     private static bool IsGuardedSourceFile(string relativePath)
     {
-        if (ExcludedDirectoryNameFragments.Any(fragment => relativePath.Contains(fragment, StringComparison.Ordinal)))
-        {
-            return false;
-        }
+        if (ExcludedDirectoryNameFragments.Any(fragment => relativePath.Contains(fragment, StringComparison.Ordinal))) return false;
 
         return !ExcludedDirectoryPrefixes.Any(prefix => relativePath.StartsWith(prefix, StringComparison.Ordinal));
     }
@@ -85,10 +76,7 @@ public sealed class SensitiveFieldMaskGuardTests
     private static string GetRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
-        {
-            directory = directory.Parent;
-        }
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent;
 
         return directory?.FullName ?? throw new InvalidOperationException("Repository root not found from " + AppContext.BaseDirectory);
     }

@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SqlSugar;
 
 namespace GameFrameX.Core.Tests.Platform.Job;
+
 /// <summary>
 /// 业务定时任务扫描派发作业（GameTimeJobDispatchJob）语义测试——调度合一后的行为契约：
 /// cron 到期执行、IsOnce 只执行一次且删行、增删改后调度随之更新、任务名解析失败不空转。
@@ -39,7 +40,7 @@ public sealed class GameTimeJobDispatchJobTests : IDisposable
         _provider = services.BuildServiceProvider();
 
         _dispatcher = new GameTimeJobDispatchJob(_provider.GetRequiredService<IServiceScopeFactory>(),
-                                                 NullLogger<GameTimeJobDispatchJob>.Instance);
+            NullLogger<GameTimeJobDispatchJob>.Instance);
 
         GameTimeJobDispatchJob.ResetTrackingForTests();
         GameTimeJobDispatchJob.BusinessJobTypeResolver = name => name == "probe" ? typeof(ProbeScheduleJob) : null;
@@ -58,7 +59,7 @@ public sealed class GameTimeJobDispatchJobTests : IDisposable
     [Fact]
     public async Task CronDue_ExecutesOncePerOccurrence()
     {
-        InsertRow(9001, cron: "* * * * * *", isOnce: false, mailId: 777);
+        InsertRow(9001, "* * * * * *", false, 777);
 
         // 首次扫描：初始化 NextRun（下一个整秒），不执行——与旧引擎"加载时从当下起算"语义一致。
         await DispatchAsync();
@@ -66,7 +67,7 @@ public sealed class GameTimeJobDispatchJobTests : IDisposable
         // 时间越过下一秒：到期执行一次，MailId 经异步流局部上下文传入。
         _fakeNow = _fakeNow.AddSeconds(2);
         await DispatchAsync();
-        Assert.Equal(new[] { 777L, }, ProbeScheduleJob.ReceivedMailIdentifiers);
+        Assert.Equal(new[] { 777L }, ProbeScheduleJob.ReceivedMailIdentifiers);
 
         // 同一周期内重复扫描不重复执行（NextRun 已推进到下一秒）。
         _fakeNow = _fakeNow.AddMilliseconds(500);
@@ -78,13 +79,13 @@ public sealed class GameTimeJobDispatchJobTests : IDisposable
     [Fact]
     public async Task IsOnceTask_ExecutesOnceAndDeletesRow()
     {
-        InsertRow(9002, cron: "* * * * * *", isOnce: true, mailId: 888);
+        InsertRow(9002, "* * * * * *", true, 888);
 
         await DispatchAsync();
         _fakeNow = _fakeNow.AddSeconds(2);
         await DispatchAsync();
 
-        Assert.Equal(new[] { 888L, }, ProbeScheduleJob.ReceivedMailIdentifiers);
+        Assert.Equal(new[] { 888L }, ProbeScheduleJob.ReceivedMailIdentifiers);
         Assert.Equal(0, CountRows());
 
         // 行已删除：此后即使时间推进也不再执行（只执行一次语义）。
@@ -97,7 +98,7 @@ public sealed class GameTimeJobDispatchJobTests : IDisposable
     public async Task ScheduleChanges_AppliedWithoutRestart()
     {
         // 修改：远期 cron（每年一次）初始化后，改成每秒触发——指纹变化重置 NextRun，随后到期执行。
-        InsertRow(9003, cron: "0 0 3 1 1 *", isOnce: false, mailId: 1);
+        InsertRow(9003, "0 0 3 1 1 *", false, 1);
         await DispatchAsync();
         _fakeNow = _fakeNow.AddSeconds(10);
         await DispatchAsync();
@@ -121,20 +122,20 @@ public sealed class GameTimeJobDispatchJobTests : IDisposable
         Assert.Empty(ProbeScheduleJob.ReceivedMailIdentifiers);
 
         // 新增：新行进入跟踪，一个周期后到期执行。
-        InsertRow(9004, cron: "* * * * * *", isOnce: false, mailId: 2);
+        InsertRow(9004, "* * * * * *", false, 2);
         _fakeNow = _fakeNow.AddSeconds(5);
         await DispatchAsync();
         Assert.Empty(ProbeScheduleJob.ReceivedMailIdentifiers);
 
         _fakeNow = _fakeNow.AddSeconds(1);
         await DispatchAsync();
-        Assert.Equal(new[] { 2L, }, ProbeScheduleJob.ReceivedMailIdentifiers);
+        Assert.Equal(new[] { 2L }, ProbeScheduleJob.ReceivedMailIdentifiers);
     }
 
     [Fact]
     public async Task DeletedRow_DroppedFromSchedule()
     {
-        InsertRow(9005, cron: "* * * * * *", isOnce: false, mailId: 3);
+        InsertRow(9005, "* * * * * *", false, 3);
         await DispatchAsync();
 
         // 删除：行消失后调度移除，时间推进也不执行。
@@ -148,7 +149,7 @@ public sealed class GameTimeJobDispatchJobTests : IDisposable
     [Fact]
     public async Task UnresolvableName_DoesNotExecuteAndDoesNotSpin()
     {
-        InsertRow(9006, cron: "* * * * * *", isOnce: false, mailId: 4, name: "missing");
+        InsertRow(9006, "* * * * * *", false, 4, "missing");
 
         await DispatchAsync();
         _fakeNow = _fakeNow.AddSeconds(2);
@@ -187,13 +188,13 @@ public sealed class GameTimeJobDispatchJobTests : IDisposable
     {
         InsertRow(9012, "* * * * * *", true, 73);
         await DispatchAsync();
-        if (invalid == "membership") { _database.MainDb.Deleteable<ApplicationMemberEntity>().Where(row => row.UserId == 201).ExecuteCommand(); }
-        if (invalid == "send-action") { _database.MainDb.Deleteable<RoleMenuEntity>().Where(row => row.RoleId == 301 && row.MenuId == 401).ExecuteCommand(); }
-        if (invalid == "schedule-action") { _database.MainDb.Deleteable<RoleMenuEntity>().Where(row => row.RoleId == 301 && row.MenuId == 402).ExecuteCommand(); }
-        if (invalid == "disabled") { _database.MainDb.Updateable<UserEntity>().SetColumns(row => row.IsEnabled == false).Where(row => row.Id == 201).ExecuteCommand(); }
-        if (invalid == "deleted") { _database.MainDb.Deleteable<UserEntity>().Where(row => row.Id == 201).ExecuteCommand(); }
-        if (invalid == "mail") { _database.MainDb.Updateable<GameMailEntity>().SetColumns(row => row.ApplicationId == 102).Where(row => row.Id == 73).ExecuteCommand(); }
-        if (invalid == "missing-creator") { _database.MainDb.Updateable<GameTimeJobEntity>().SetColumns(row => new GameTimeJobEntity { CreatedId = null, SubmittedBy = null }).Where(row => row.Id == 9012).ExecuteCommand(); }
+        if (invalid == "membership") _database.MainDb.Deleteable<ApplicationMemberEntity>().Where(row => row.UserId == 201).ExecuteCommand();
+        if (invalid == "send-action") _database.MainDb.Deleteable<RoleMenuEntity>().Where(row => row.RoleId == 301 && row.MenuId == 401).ExecuteCommand();
+        if (invalid == "schedule-action") _database.MainDb.Deleteable<RoleMenuEntity>().Where(row => row.RoleId == 301 && row.MenuId == 402).ExecuteCommand();
+        if (invalid == "disabled") _database.MainDb.Updateable<UserEntity>().SetColumns(row => row.IsEnabled == false).Where(row => row.Id == 201).ExecuteCommand();
+        if (invalid == "deleted") _database.MainDb.Deleteable<UserEntity>().Where(row => row.Id == 201).ExecuteCommand();
+        if (invalid == "mail") _database.MainDb.Updateable<GameMailEntity>().SetColumns(row => row.ApplicationId == 102).Where(row => row.Id == 73).ExecuteCommand();
+        if (invalid == "missing-creator") _database.MainDb.Updateable<GameTimeJobEntity>().SetColumns(row => new GameTimeJobEntity { CreatedId = null, SubmittedBy = null }).Where(row => row.Id == 9012).ExecuteCommand();
         _fakeNow = _fakeNow.AddSeconds(2);
         await DispatchAsync();
         _fakeNow = _fakeNow.AddSeconds(2);
@@ -224,16 +225,16 @@ public sealed class GameTimeJobDispatchJobTests : IDisposable
             MailId = mailId,
             Source = "Manual",
             IsEnabled = true,
-            IsDeleted = false,
+            IsDeleted = false
         }).ExecuteCommand();
     }
 
     private void UpdateRowCron(long rowId, string cron)
     {
         _database.MainDb.Updateable<GameTimeJobEntity>()
-                 .SetColumns(row => row.Cron == cron)
-                 .Where(row => row.Id == rowId)
-                 .ExecuteCommand();
+            .SetColumns(row => row.Cron == cron)
+            .Where(row => row.Id == rowId)
+            .ExecuteCommand();
     }
 
     private int CountRows()
@@ -247,7 +248,10 @@ public sealed class GameTimeJobDispatchJobTests : IDisposable
         public static readonly ConcurrentQueue<long> ReceivedMailIdentifiers = new();
         private readonly ConcurrentQueue<ApplicationExecutionContext> _executions;
 
-        public ProbeScheduleJob(ConcurrentQueue<ApplicationExecutionContext> executions) => _executions = executions;
+        public ProbeScheduleJob(ConcurrentQueue<ApplicationExecutionContext> executions)
+        {
+            _executions = executions;
+        }
 
         public async Task<Task> ExecuteAsync(CancellationToken cancellationToken)
         {
@@ -259,6 +263,9 @@ public sealed class GameTimeJobDispatchJobTests : IDisposable
             return Task.CompletedTask;
         }
 
-        public Task ExecuteAsync(JobExecutingContext context, CancellationToken stoppingToken) => ExecuteAsync(stoppingToken);
+        public Task ExecuteAsync(JobExecutingContext context, CancellationToken stoppingToken)
+        {
+            return ExecuteAsync(stoppingToken);
+        }
     }
 }

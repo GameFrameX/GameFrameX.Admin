@@ -20,7 +20,7 @@ public sealed class GameRedeemCodeUseRecordChannelTests : IDisposable
         var config = new ConnectionConfig
         {
             DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
+            ConnectionString = $"DataSource={_dbPath}"
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _db = new SqlSugarScope(config);
@@ -101,22 +101,22 @@ public sealed class GameRedeemCodeUseRecordChannelTests : IDisposable
         // 注：区服 LeftJoin 是 BuildPageQuery 既有逻辑（非 范围）且本测试不校验区服列，此处不复刻；
         // 同时可避免与 GamePlayerOrderShipServiceTests（不以 ConfigureBaseSettings 初始化、PascalCase 表名）共享 SqlSugar 静态实体缓存导致的 join 表名漂移。
         return _db.Queryable<GameRedeemCodeUseRecordEntity>()
-                  .WhereIF(areaId > 0, u => u.AreaId == areaId)
-                  .WhereIF(!string.IsNullOrWhiteSpace(code), u => u.Code == code)
-                  .WhereIF(playerId > 0, u => u.PlayerId == playerId)
-                  .LeftJoin<GameRedeemCodeEntity>((u, c) => u.Code == c.Code && u.AreaId == c.AreaId)
-                  .LeftJoin<GameRedeemCodeChannelEntity>((u, c, channel) => c.ChannelId == channel.Id)
-                  .WhereIF(channelId > 0, (u, c, channel) => c.ChannelId == channelId)
-                  .Select((u, c, channel) => new GameRedeemCodeUseRecordResponse
-                  {
-                      Id = u.Id,
-                      AreaId = u.AreaId,
-                      Code = u.Code,
-                      PlayerId = u.PlayerId,
-                      PlayerIdString = u.PlayerId.ToString(),
-                      ChannelId = c.ChannelId,
-                      ChannelName = channel.Name,
-                  });
+            .WhereIF(areaId > 0, u => u.AreaId == areaId)
+            .WhereIF(!string.IsNullOrWhiteSpace(code), u => u.Code == code)
+            .WhereIF(playerId > 0, u => u.PlayerId == playerId)
+            .LeftJoin<GameRedeemCodeEntity>((u, c) => u.Code == c.Code && u.AreaId == c.AreaId)
+            .LeftJoin<GameRedeemCodeChannelEntity>((u, c, channel) => c.ChannelId == channel.Id)
+            .WhereIF(channelId > 0, (u, c, channel) => c.ChannelId == channelId)
+            .Select((u, c, channel) => new GameRedeemCodeUseRecordResponse
+            {
+                Id = u.Id,
+                AreaId = u.AreaId,
+                Code = u.Code,
+                PlayerId = u.PlayerId,
+                PlayerIdString = u.PlayerId.ToString(),
+                ChannelId = c.ChannelId,
+                ChannelName = channel.Name
+            });
     }
 
     private async Task SeedAsync()
@@ -129,50 +129,47 @@ public sealed class GameRedeemCodeUseRecordChannelTests : IDisposable
 
         await _db.Insertable(new GameRedeemCodeChannelEntity
         {
-            Id = 10, Name = "渠道A", IsDeleted = false, CreatedTime = now,
+            Id = 10, Name = "渠道A", IsDeleted = false, CreatedTime = now
         }).ExecuteCommandAsync();
         await _db.Insertable(new GameRedeemCodeChannelEntity
         {
-            Id = 11, Name = "渠道B", IsDeleted = false, CreatedTime = now,
+            Id = 11, Name = "渠道B", IsDeleted = false, CreatedTime = now
         }).ExecuteCommandAsync();
 
         await _db.Insertable(new GameRedeemCodeEntity
         {
-            Id = 100, AreaId = 1, Code = "CODE1", ChannelId = 10, IsActive = true, UsageLimit = 100, UsedCount = 0, StartTime = nowDt, EndTime = nowDt, Description = "d1", Contents = "[]", IsDeleted = false, CreatedTime = now,
+            Id = 100, AreaId = 1, Code = "CODE1", ChannelId = 10, IsActive = true, UsageLimit = 100, UsedCount = 0, StartTime = nowDt, EndTime = nowDt, Description = "d1", Contents = "[]", IsDeleted = false, CreatedTime = now
         }).ExecuteCommandAsync();
         await _db.Insertable(new GameRedeemCodeEntity
         {
-            Id = 101, AreaId = 1, Code = "CODE2", ChannelId = null, IsActive = true, UsageLimit = 100, UsedCount = 0, StartTime = nowDt, EndTime = nowDt, Description = "d2", Contents = "[]", IsDeleted = false, CreatedTime = now,
+            Id = 101, AreaId = 1, Code = "CODE2", ChannelId = null, IsActive = true, UsageLimit = 100, UsedCount = 0, StartTime = nowDt, EndTime = nowDt, Description = "d2", Contents = "[]", IsDeleted = false, CreatedTime = now
         }).ExecuteCommandAsync();
         await _db.Insertable(new GameRedeemCodeEntity
         {
-            Id = 102, AreaId = 2, Code = "CODE3", ChannelId = 11, IsActive = true, UsageLimit = 100, UsedCount = 0, StartTime = nowDt, EndTime = nowDt, Description = "d3", Contents = "[]", IsDeleted = false, CreatedTime = now,
+            Id = 102, AreaId = 2, Code = "CODE3", ChannelId = 11, IsActive = true, UsageLimit = 100, UsedCount = 0, StartTime = nowDt, EndTime = nowDt, Description = "d3", Contents = "[]", IsDeleted = false, CreatedTime = now
         }).ExecuteCommandAsync();
 
         await _db.Insertable(new GameRedeemCodeUseRecordEntity
         {
-            Id = 1, AreaId = 1, Code = "CODE1", PlayerId = 1, IsDeleted = false, CreatedTime = now,
+            Id = 1, AreaId = 1, Code = "CODE1", PlayerId = 1, IsDeleted = false, CreatedTime = now
         }).ExecuteCommandAsync();
         await _db.Insertable(new GameRedeemCodeUseRecordEntity
         {
-            Id = 2, AreaId = 1, Code = "CODE2", PlayerId = 2, IsDeleted = false, CreatedTime = now,
+            Id = 2, AreaId = 1, Code = "CODE2", PlayerId = 2, IsDeleted = false, CreatedTime = now
         }).ExecuteCommandAsync();
         await _db.Insertable(new GameRedeemCodeUseRecordEntity
         {
-            Id = 3, AreaId = 2, Code = "CODE3", PlayerId = 3, IsDeleted = false, CreatedTime = now,
+            Id = 3, AreaId = 2, Code = "CODE3", PlayerId = 3, IsDeleted = false, CreatedTime = now
         }).ExecuteCommandAsync();
         await _db.Insertable(new GameRedeemCodeUseRecordEntity
         {
-            Id = 4, AreaId = 1, Code = "CODE1", PlayerId = 4, IsDeleted = false, CreatedTime = now,
+            Id = 4, AreaId = 1, Code = "CODE1", PlayerId = 4, IsDeleted = false, CreatedTime = now
         }).ExecuteCommandAsync();
     }
 
     public void Dispose()
     {
         _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        if (File.Exists(_dbPath)) File.Delete(_dbPath);
     }
 }

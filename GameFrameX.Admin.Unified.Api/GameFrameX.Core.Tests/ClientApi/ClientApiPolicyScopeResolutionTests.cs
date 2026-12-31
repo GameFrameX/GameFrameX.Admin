@@ -19,12 +19,15 @@ public sealed class ClientApiPolicyScopeResolutionTests : IDisposable
         var expireTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 3600;
         _database.MainDb.Insertable(new[]
         {
-            new ClientApiPolicyEntity { Id = 1, ApplicationId = _database.TestApplication.Id, SigningKey = "old-key", IsEnabled = true, },
-            new ClientApiPolicyEntity { Id = 2, ApplicationId = _database.TestApplication.Id, SigningKey = "current-key", LifetimeMinutes = 60,
+            new ClientApiPolicyEntity { Id = 1, ApplicationId = _database.TestApplication.Id, SigningKey = "old-key", IsEnabled = true },
+            new ClientApiPolicyEntity
+            {
+                Id = 2, ApplicationId = _database.TestApplication.Id, SigningKey = "current-key", LifetimeMinutes = 60,
                 TicketExpireTime = expireTime, EnableKeyAutoCreate = true, EnableSandBoxRecharge = true,
-                EnableReturnHttpManager = true, IsEnabled = true, },
-            new ClientApiPolicyEntity { Id = 3, ApplicationId = _database.TestApplication.Id, SigningKey = "disabled-key", IsEnabled = false, },
-            new ClientApiPolicyEntity { Id = 999, ApplicationId = _database.SeedApplication(202, "policy-other").Id, SigningKey = "foreign", IsEnabled = true, },
+                EnableReturnHttpManager = true, IsEnabled = true
+            },
+            new ClientApiPolicyEntity { Id = 3, ApplicationId = _database.TestApplication.Id, SigningKey = "disabled-key", IsEnabled = false },
+            new ClientApiPolicyEntity { Id = 999, ApplicationId = _database.SeedApplication(202, "policy-other").Id, SigningKey = "foreign", IsEnabled = true }
         }).ExecuteCommand();
         var provider = CreateProvider();
 
@@ -39,7 +42,7 @@ public sealed class ClientApiPolicyScopeResolutionTests : IDisposable
     {
         _database.MainDb.Insertable(new ClientApiPolicyEntity
         {
-            Id = 1, ApplicationId = _database.TestApplication.Id, SigningKey = "disabled", IsEnabled = false, EnableSandBoxRecharge = true,
+            Id = 1, ApplicationId = _database.TestApplication.Id, SigningKey = "disabled", IsEnabled = false, EnableSandBoxRecharge = true
         }).ExecuteCommand();
         var provider = CreateProvider();
 
@@ -63,13 +66,13 @@ public sealed class ClientApiPolicyScopeResolutionTests : IDisposable
     {
         _database.MainDb.Insertable(new ClientApiPolicyEntity
         {
-            Id = 1, ApplicationId = _database.TestApplication.Id, SigningKey = "cached-key", IsEnabled = true,
+            Id = 1, ApplicationId = _database.TestApplication.Id, SigningKey = "cached-key", IsEnabled = true
         }).ExecuteCommand();
         var provider = CreateProvider();
         Assert.Equal("cached-key", (await provider.GetTokenPolicyAsync()).SigningKey);
         _database.MainDb.Insertable(new ClientApiPolicyEntity
         {
-            Id = 2, ApplicationId = _database.TestApplication.Id, SigningKey = "new-key", IsEnabled = true, EnableSandBoxRecharge = true,
+            Id = 2, ApplicationId = _database.TestApplication.Id, SigningKey = "new-key", IsEnabled = true, EnableSandBoxRecharge = true
         }).ExecuteCommand();
 
         Assert.False((await provider.GetOrderPolicyAsync()).EnableSandBoxRecharge);

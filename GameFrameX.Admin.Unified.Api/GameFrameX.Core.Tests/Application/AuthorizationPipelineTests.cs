@@ -62,7 +62,7 @@ public sealed class AuthorizationPipelineTests : AuthorizationPipelineTestSuite,
     /// <summary>
     /// 临时 SQLite 文件库夹具。
     /// </summary>
-    public sealed class SqliteFixture : AuthorizationPipelineTestSuite.PipelineFixture
+    public sealed class SqliteFixture : PipelineFixture
     {
     }
 }

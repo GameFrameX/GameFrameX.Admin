@@ -44,49 +44,37 @@ public sealed class AdminEndpointGoldenSnapshotTests
             var controllerModel = new ControllerModel(type.GetTypeInfo(), type.GetCustomAttributes(true));
             foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance))
             {
-                if (!IsAction(method))
-                {
-                    continue;
-                }
+                if (!IsAction(method)) continue;
 
                 var actionModel = new ActionModel(method, method.GetCustomAttributes(true));
                 foreach (var parameter in method.GetParameters())
-                {
                     actionModel.Parameters.Add(new ParameterModel(parameter, parameter.GetCustomAttributes(true))
                     {
                         // MVC 框架由 ControllerActionApplicationModelProvider 回填；手工组装需补上，
                         // 否则 GET 单参数路径化（GetRouteParameterName 读 Parameters）判定失效
-                        ParameterName = parameter.Name!,
+                        ParameterName = parameter.Name!
                     });
-                }
 
                 actionModel.Controller = controllerModel;
                 controllerModel.Actions.Add(actionModel);
             }
 
-            if (controllerModel.Actions.Count > 0)
-            {
-                applicationModel.Controllers.Add(controllerModel);
-            }
+            if (controllerModel.Actions.Count > 0) applicationModel.Controllers.Add(controllerModel);
         }
 
         new AdminApiControllerConvention().Apply(applicationModel);
 
         var lines = new List<string>();
         foreach (var controller in applicationModel.Controllers)
+        foreach (var action in controller.Actions)
+        foreach (var selector in action.Selectors)
         {
-            foreach (var action in controller.Actions)
-            {
-                foreach (var selector in action.Selectors)
-                {
-                    var verbs = string.Join(
-                        ",",
-                        selector.ActionConstraints.OfType<HttpMethodActionConstraint>()
-                                .SelectMany(constraint => constraint.HttpMethods)
-                                .Order(StringComparer.Ordinal));
-                    lines.Add(controller.ControllerType.FullName + "|" + selector.AttributeRouteModel?.Template + "|" + verbs);
-                }
-            }
+            var verbs = string.Join(
+                ",",
+                selector.ActionConstraints.OfType<HttpMethodActionConstraint>()
+                    .SelectMany(constraint => constraint.HttpMethods)
+                    .Order(StringComparer.Ordinal));
+            lines.Add(controller.ControllerType.FullName + "|" + selector.AttributeRouteModel?.Template + "|" + verbs);
         }
 
         return lines.Order(StringComparer.Ordinal);
@@ -108,10 +96,7 @@ public sealed class AdminEndpointGoldenSnapshotTests
             }
 
             // 测试宿主显式注册的授权探针不属于生产宿主；快照仅冻结随产品交付的端点。
-            if (assembly == typeof(AdminEndpointGoldenSnapshotTests).Assembly)
-            {
-                continue;
-            }
+            if (assembly == typeof(AdminEndpointGoldenSnapshotTests).Assembly) continue;
 
             Type[] loadedTypes;
             try
@@ -142,20 +127,11 @@ public sealed class AdminEndpointGoldenSnapshotTests
     // 复刻 MVC ControllerActionDescriptorProvider 的 action 判定核心语义
     private static bool IsAction(MethodInfo method)
     {
-        if (method.IsStatic || method.IsAbstract || method.IsGenericMethod || method.IsSpecialName)
-        {
-            return false;
-        }
+        if (method.IsStatic || method.IsAbstract || method.IsGenericMethod || method.IsSpecialName) return false;
 
-        if (method.DeclaringType == typeof(object))
-        {
-            return false;
-        }
+        if (method.DeclaringType == typeof(object)) return false;
 
-        if (method.Name == "Dispose" && method.GetParameters().Length == 0)
-        {
-            return false;
-        }
+        if (method.Name == "Dispose" && method.GetParameters().Length == 0) return false;
 
         return method.GetCustomAttribute<NonActionAttribute>(true) == null;
     }
@@ -163,10 +139,7 @@ public sealed class AdminEndpointGoldenSnapshotTests
     private static string GetRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
-        {
-            directory = directory.Parent;
-        }
+        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent;
 
         return directory?.FullName ?? throw new DirectoryNotFoundException("Could not find GameFrameX.Admin.Unified.slnx.");
     }

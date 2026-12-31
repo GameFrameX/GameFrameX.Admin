@@ -25,7 +25,7 @@ public sealed class OnlineOverviewQueryServiceTests : IDisposable
         {
             ConfigId = "main",
             DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
+            ConnectionString = $"DataSource={_dbPath}"
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
@@ -33,7 +33,6 @@ public sealed class OnlineOverviewQueryServiceTests : IDisposable
         SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
         _authorization = new ReadServiceTestAuthorization(_db, "api/onlineOverviewQuery/snapshot");
         _db.CodeFirst.InitTables(
-
             typeof(GameAreaEntity));
     }
 
@@ -54,15 +53,15 @@ public sealed class OnlineOverviewQueryServiceTests : IDisposable
             ReconnectRate = 0.025,
             QueueSummaries = new List<OnlineOverviewQueueSummaryResponse>
             {
-                new() { Mode = "ranked", Region = "cn-east", QueueDepth = 42, AverageWaitSeconds = 65, ThroughputPerMinute = 120, },
+                new() { Mode = "ranked", Region = "cn-east", QueueDepth = 42, AverageWaitSeconds = 65, ThroughputPerMinute = 120 }
             },
-            ServerTime = 1700000300,
+            ServerTime = 1700000300
         });
         var service = CreateService(fake);
 
         var response = await service.SnapshotAsync(new OnlineOverviewRequest
         {
-            ServerId = OnlineAssetTestSupport.Area1001,
+            ServerId = OnlineAssetTestSupport.Area1001
         });
 
         var call = Assert.Single(fake.Calls);
@@ -93,7 +92,7 @@ public sealed class OnlineOverviewQueryServiceTests : IDisposable
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() => service.SnapshotAsync(new OnlineOverviewRequest
         {
-            ServerId = 9999,
+            ServerId = 9999
         }));
 
         Assert.Equal(404, exception.HttpStatusCode);
@@ -114,9 +113,6 @@ public sealed class OnlineOverviewQueryServiceTests : IDisposable
     {
         _authorization.Dispose();
         _scopeOwner.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        if (File.Exists(_dbPath)) File.Delete(_dbPath);
     }
 }

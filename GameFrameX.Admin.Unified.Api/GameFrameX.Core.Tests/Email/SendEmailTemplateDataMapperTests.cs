@@ -12,7 +12,7 @@ public class SendEmailTemplateDataMapperTests
             ["username"] = "player@example.test",
             ["verification_code"] = "123456",
             ["expiry_minutes"] = "5",
-            ["content"] = "ignored until template contract supports it",
+            ["content"] = "ignored until template contract supports it"
         });
 
         Assert.Equal("player@example.test", data.Username);

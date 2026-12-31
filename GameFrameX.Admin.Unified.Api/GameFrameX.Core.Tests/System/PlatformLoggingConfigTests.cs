@@ -79,7 +79,7 @@ public class PlatformLoggingConfigTests
     public void ToOutput_MasksElasticSearchServerUris()
     {
         var settings = PlatformLoggingConfigProvider.CreateDefaultSettings();
-        settings.ElasticSearch.ServerUris = new List<string> { "http://user:pass@es-host:9200", "http://second:9200", };
+        settings.ElasticSearch.ServerUris = new List<string> { "http://user:pass@es-host:9200", "http://second:9200" };
 
         var output = PlatformLoggingConfigService.ToOutput(settings, null);
 
@@ -91,19 +91,19 @@ public class PlatformLoggingConfigTests
     /// ES URI 更新语义：全为掩码占位视为未变更保留库内原值；含非占位项按非占位项替换；空列表清空。
     /// </summary>
     [Theory]
-    [InlineData(new[] { "***", "***", }, "keep")] // 全掩码 → 保留原值
-    [InlineData(new[] { "http://new:9200", }, "replace")] // 新值 → 替换
+    [InlineData(new[] { "***", "***" }, "keep")] // 全掩码 → 保留原值
+    [InlineData(new[] { "http://new:9200" }, "replace")] // 新值 → 替换
     [InlineData(new string[0], "clear")] // 空 → 清空
     public void ToSettings_ResolvesServerUrisByMaskSemantic(string[] inputUris, string expectation)
     {
         var current = PlatformLoggingConfigProvider.CreateDefaultSettings();
-        current.ElasticSearch.ServerUris = new List<string> { "http://original:9200", "http://original2:9200", };
+        current.ElasticSearch.ServerUris = new List<string> { "http://original:9200", "http://original2:9200" };
         var input = new PlatformLoggingConfigUpdateRequest
         {
             File = new PlatformLoggingFileUpdateRequest(),
             Database = new PlatformLoggingDatabaseUpdateRequest(),
-            ElasticSearch = new PlatformLoggingElasticSearchUpdateRequest { ServerUris = inputUris.ToList(), },
-            Monitor = new PlatformLoggingMonitorUpdateRequest(),
+            ElasticSearch = new PlatformLoggingElasticSearchUpdateRequest { ServerUris = inputUris.ToList() },
+            Monitor = new PlatformLoggingMonitorUpdateRequest()
         };
 
         var result = PlatformLoggingConfigService.ToSettings(input, current);
@@ -111,10 +111,10 @@ public class PlatformLoggingConfigTests
         switch (expectation)
         {
             case "keep":
-                Assert.Equal(new[] { "http://original:9200", "http://original2:9200", }, result.ElasticSearch.ServerUris);
+                Assert.Equal(new[] { "http://original:9200", "http://original2:9200" }, result.ElasticSearch.ServerUris);
                 break;
             case "replace":
-                Assert.Equal(new[] { "http://new:9200", }, result.ElasticSearch.ServerUris);
+                Assert.Equal(new[] { "http://new:9200" }, result.ElasticSearch.ServerUris);
                 break;
             case "clear":
                 Assert.Empty(result.ElasticSearch.ServerUris);
@@ -127,10 +127,7 @@ public class PlatformLoggingConfigTests
         var current = new DirectoryInfo(Directory.GetCurrentDirectory());
         while (current != null)
         {
-            if (File.Exists(Path.Combine(current.FullName, "GameFrameX.Admin.Unified.slnx")))
-            {
-                return current.FullName;
-            }
+            if (File.Exists(Path.Combine(current.FullName, "GameFrameX.Admin.Unified.slnx"))) return current.FullName;
 
             current = current.Parent;
         }

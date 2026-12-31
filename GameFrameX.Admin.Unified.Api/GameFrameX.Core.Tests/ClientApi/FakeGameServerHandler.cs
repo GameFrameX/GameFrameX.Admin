@@ -135,10 +135,7 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var path = request.RequestUri!.AbsolutePath;
-        if (TransactionQueryJson != null && path.EndsWith("/transactions", StringComparison.Ordinal))
-        {
-            return new HttpResponseMessage(global::System.Net.HttpStatusCode.OK) { Content = new StringContent(TransactionQueryJson) };
-        }
+        if (TransactionQueryJson != null && path.EndsWith("/transactions", StringComparison.Ordinal)) return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(TransactionQueryJson) };
         using (var document = JsonDocument.Parse(request.Content == null ? "{}" : await request.Content.ReadAsStringAsync(cancellationToken)))
         {
             var root = document.RootElement;
@@ -168,7 +165,7 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
                         ["committedAt"] = InvalidNegativeReceiptField == "committedAt" ? 0 : NegativeCommittedAt ?? _clock.GetUtcNow().ToUnixTimeSeconds(),
                         ["orderId"] = orderId,
                         ["idempotencyKey"] = key,
-                        ["grantDigest"] = TamperNextAckGrantDigest ?? requestedDigest,
+                        ["grantDigest"] = TamperNextAckGrantDigest ?? requestedDigest
                     };
                     InvalidNegativeReceiptField = null;
                     TamperNextAckGrantDigest = null;
@@ -177,6 +174,7 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
                         negative.Remove(OmitAckField);
                         OmitAckField = null;
                     }
+
                     return Envelope(negative);
                 }
 
@@ -193,14 +191,13 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
             {
                 GrantCalls++;
             }
-            else { if (path.EndsWith(RevokeRoute, StringComparison.Ordinal))
-            {
-                RevokeCalls++;
-            }
             else
             {
-                return Envelope(404, "unknown path", null);
-            } }
+                if (path.EndsWith(RevokeRoute, StringComparison.Ordinal))
+                    RevokeCalls++;
+                else
+                    return Envelope(404, "unknown path", null);
+            }
 
             if (BeforeSendFailure is { } failure)
             {
@@ -224,9 +221,10 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
                 {
                     ["granted"] = false, ["final"] = true, ["receiptId"] = $"denied-{key}",
                     ["committedAt"] = _clock.GetUtcNow().ToUnixTimeSeconds(),
-                    ["orderId"] = orderId, ["idempotencyKey"] = key, ["grantDigest"] = grantDigest,
+                    ["orderId"] = orderId, ["idempotencyKey"] = key, ["grantDigest"] = grantDigest
                 });
             }
+
             if (NextBusinessCode is { } forced)
             {
                 NextBusinessCode = null;
@@ -250,6 +248,7 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
                 _receipts[key] = receipt;
                 GrantsDelivered++;
             }
+
             var ack = AckOf(receipt, TamperNextAckOrderId ? "PO261217WRONGORDER00000000000" : orderId, key, grantDigest);
             TamperNextAckOrderId = false;
             if (TamperNextAckGrantDigest != null)
@@ -257,11 +256,9 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
                 ack["grantDigest"] = TamperNextAckGrantDigest;
                 TamperNextAckGrantDigest = null;
             }
+
             // 回执已持久化：先执行发放后置钩子（例如此刻登记退款），再按注入丢弃应答。
-            if (AfterGrant != null)
-            {
-                await AfterGrant();
-            }
+            if (AfterGrant != null) await AfterGrant();
 
             if (DropNextAckAfterPersist)
             {
@@ -290,7 +287,7 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
             ["orderId"] = orderId,
             ["idempotencyKey"] = key,
             ["grantDigest"] = grantDigest,
-            ["items"] = new Dictionary<int, long>(),
+            ["items"] = new Dictionary<int, long>()
         };
     }
 
@@ -309,12 +306,8 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
     private static string ReadString(JsonElement root, string name)
     {
         foreach (var property in root.EnumerateObject())
-        {
             if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase) && property.Value.ValueKind == JsonValueKind.String)
-            {
                 return property.Value.GetString() ?? string.Empty;
-            }
-        }
 
         return string.Empty;
     }
@@ -324,20 +317,21 @@ internal sealed class FakeGameServerHandler : HttpMessageHandler
         var items = new Dictionary<int, long>();
         foreach (var property in root.EnumerateObject())
         {
-            if (!string.Equals(property.Name, "items", StringComparison.OrdinalIgnoreCase) || property.Value.ValueKind != JsonValueKind.Array)
-            {
-                continue;
-            }
+            if (!string.Equals(property.Name, "items", StringComparison.OrdinalIgnoreCase) || property.Value.ValueKind != JsonValueKind.Array) continue;
 
             foreach (var item in property.Value.EnumerateArray())
             {
                 var id = 0;
                 var count = 0L;
                 foreach (var field in item.EnumerateObject())
-                {
-                    if (string.Equals(field.Name, "id", StringComparison.OrdinalIgnoreCase)) { id = field.Value.GetInt32(); }
-                    else { if (string.Equals(field.Name, "count", StringComparison.OrdinalIgnoreCase)) { count = field.Value.GetInt64(); } }
-                }
+                    if (string.Equals(field.Name, "id", StringComparison.OrdinalIgnoreCase))
+                    {
+                        id = field.Value.GetInt32();
+                    }
+                    else
+                    {
+                        if (string.Equals(field.Name, "count", StringComparison.OrdinalIgnoreCase)) count = field.Value.GetInt64();
+                    }
 
                 items[id] = items.TryGetValue(id, out var existing) ? existing + count : count;
             }

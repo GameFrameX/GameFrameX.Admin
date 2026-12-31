@@ -41,7 +41,7 @@ public class RemoteConfigRolloutMatcherTests
             new[]
             {
                 new RemoteConfigScoredCandidate(lowPriorityExact, 100),
-                new RemoteConfigScoredCandidate(highPriorityDefault, 10),
+                new RemoteConfigScoredCandidate(highPriorityDefault, 10)
             },
             "device-a");
 
@@ -61,7 +61,7 @@ public class RemoteConfigRolloutMatcherTests
             {
                 new RemoteConfigScoredCandidate(previous, 10),
                 new RemoteConfigScoredCandidate(latest, 10),
-                new RemoteConfigScoredCandidate(disabled, 10),
+                new RemoteConfigScoredCandidate(disabled, 10)
             },
             "device-a");
 
@@ -87,7 +87,7 @@ public class RemoteConfigRolloutMatcherTests
             CheckAppVersionUrl = "",
             CheckResourceUrl = "",
             AotCodeList = "",
-            Description = "",
+            Description = ""
         };
     }
 }

@@ -29,29 +29,27 @@ public sealed class GameSessionLoginTests
 {
     private sealed class FixtureLoginProvider : GameLoginProvider<FixtureLoginProvider.Parameters>
     {
-        public override string Name
-        {
-            get
-            {
-                return "fixture";
-            }
-        }
+        public override string Name => "fixture";
+
         public sealed class Parameters
         {
             public string Code { get; init; } = string.Empty;
             public int Region { get; init; }
         }
+
         protected override bool Validate(Parameters parameters)
         {
             return ValidText(parameters.Code) && parameters.Region == 7;
         }
+
         public int Attempts { get; private set; }
 
         protected override Task<GameLoginProof?> VerifyCredentialAsync(long applicationId, long packageId, Parameters credential, CancellationToken cancellation)
         {
             Attempts++;
             return Task.FromResult<GameLoginProof?>(credential.Code == "accepted"
-                ? new GameLoginProof { Subject = new string('a', 48) } : null);
+                ? new GameLoginProof { Subject = new string('a', 48) }
+                : null);
         }
     }
 
@@ -59,6 +57,7 @@ public sealed class GameSessionLoginTests
     {
         private readonly Dictionary<StoredSession, WeChatMiniGameSession> sessions = new();
         public bool WrongPayer { get; set; }
+
         public Task SaveAsync(long applicationId, long packageId, string appId, long userId, string openId, string sessionKey,
             string unionId, long expiresAt, CancellationToken cancellationToken)
         {
@@ -70,8 +69,8 @@ public sealed class GameSessionLoginTests
             CancellationToken cancellationToken)
         {
             return Task.FromResult(WrongPayer
-                    ? new WeChatMiniGameSession { OpenId = "different", SessionKey = "fixture" }
-                    : sessions.GetValueOrDefault(new StoredSession(applicationId, packageId, appId, userId)));
+                ? new WeChatMiniGameSession { OpenId = "different", SessionKey = "fixture" }
+                : sessions.GetValueOrDefault(new StoredSession(applicationId, packageId, appId, userId)));
         }
     }
 
@@ -95,12 +94,21 @@ public sealed class GameSessionLoginTests
     private sealed class Keys : IGameLoginTicketKeyResolver
     {
         public GameLoginTicketSigningKey SigningKey { get; }
+
         public Keys(RSA rsa)
         {
             SigningKey = GameLoginTicketSigningKey.CreateRsa("fixture", rsa.ExportPkcs8PrivateKeyPem(), rsa.ExportSubjectPublicKeyInfoPem());
         }
-        public Task<GameLoginTicketSigningKey> ResolveSigningKeyAsync() => Task.FromResult(SigningKey);
-        public Task<IReadOnlyCollection<GameLoginTicketPublicKey>> GetPublicKeysAsync() => throw new NotSupportedException();
+
+        public Task<GameLoginTicketSigningKey> ResolveSigningKeyAsync()
+        {
+            return Task.FromResult(SigningKey);
+        }
+
+        public Task<IReadOnlyCollection<GameLoginTicketPublicKey>> GetPublicKeysAsync()
+        {
+            throw new NotSupportedException();
+        }
     }
 
     // 联调模式转发到本地游戏服。第一次返回后模拟超时，确保 Admin 没有收到 PlayerId 也能安全重试。
@@ -118,21 +126,21 @@ public sealed class GameSessionLoginTests
             Assert.DoesNotContain(token.Claims, claim => claim.Type == "playerId");
             HttpResponseMessage result;
             if (request.RequestUri!.IsLoopback)
-            {
                 using (var client = new HttpClient())
                 {
                     result = await client.PostAsJsonAsync(request.RequestUri, new Dictionary<string, string> { ["Ticket"] = ticket! }, cancellationToken);
                 }
-            }
             else
-            {
                 result = new HttpResponseMessage(HttpStatusCode.OK)
                 {
-                    Content = new StringContent(JsonSerializer.Serialize(new { AccountId = account, AreaId = "901",
+                    Content = new StringContent(JsonSerializer.Serialize(new
+                    {
+                        AccountId = account, AreaId = "901",
                         PlayerId = account == "891" ? "501" : token.GetClaim("loginScope").Value.Contains("device") ? "502" : "503",
-                        RequestId = token.Id }))
+                        RequestId = token.Id
+                    }))
                 };
-            }
+
             var response = JsonSerializer.Deserialize<JsonElement>(await result.Content.ReadAsStringAsync(cancellationToken));
             Observed.Add(response.GetProperty("PlayerId").GetString()!);
             if (Interlocked.Exchange(ref loseResponse, 0) == 1)
@@ -140,6 +148,7 @@ public sealed class GameSessionLoginTests
                 result.Dispose();
                 throw new TaskCanceledException();
             }
+
             return result;
         }
     }
@@ -164,6 +173,7 @@ public sealed class GameSessionLoginTests
                     .Where(row => row.Id == 901).ExecuteCommandAsync();
                 File.WriteAllText(fixture + ".public", signing.ExportSubjectPublicKeyInfoPem());
             }
+
             database.SeedPackage(701, "game-session", application);
             database.SeedPackage(702, "other-session", database.SeedApplication(12002, "other").Id);
 
@@ -201,9 +211,12 @@ public sealed class GameSessionLoginTests
             builder.Services.AddSingleton(new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy(testKey, 60)));
             builder.Services.AddSingleton<IWeChatMiniGameIdentityClient>(new Provider());
             builder.Services.AddSingleton<IWeChatMiniGameOptionsProvider>(new WeChatMiniGameDeliveryTests.StubOptionsProvider(
-                new WeChatMiniGameOptions { ApplicationId = application, PackageId = 701, AppId = "fixture-app", AppSecret = "fixture-only",
+                new WeChatMiniGameOptions
+                {
+                    ApplicationId = application, PackageId = 701, AppId = "fixture-app", AppSecret = "fixture-only",
                     Enabled = true, Environment = "release", EffectivePackageId = 701, VersionId = 802,
-                    AppKey = "fixture", ZoneId = "1", OfferId = "100", Platform = "android" }));
+                    AppKey = "fixture", ZoneId = "1", OfferId = "100", Platform = "android"
+                }));
             builder.Configuration["GameSessionLogin:701:AreaId"] = "901";
             var transport = new RegistrationTransport();
             builder.Services.AddHttpClient(nameof(GamePlayerSessionService)).ConfigurePrimaryHttpMessageHandler(() => transport);
@@ -222,7 +235,7 @@ public sealed class GameSessionLoginTests
                 VerifiedSignatureKey? verified = null;
                 host.Use(async (context, next) =>
                 {
-                    if (verified != null) { context.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem] = verified; }
+                    if (verified != null) context.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem] = verified;
                     await next();
                 });
                 host.MapControllers();
@@ -233,14 +246,14 @@ public sealed class GameSessionLoginTests
                         string channel = "wechatminigame", string? device = null, long package = 701, bool rejected = false)
                     {
                         using (var response = await client.PostAsJsonAsync("/api/GameAccount/Login", new
-                        {
-                            PackageId = package.ToString(), Channel = channel,
-                            Provider = access != null ? "session" : device != null ? "device" : "wechatminigame",
-                            Credential = access != null ? (object)new { AccessToken = access } : device != null ? (object)new { DeviceSecret = device } : new { Code = code }
-                        }, new JsonSerializerOptions()))
+                               {
+                                   PackageId = package.ToString(), Channel = channel,
+                                   Provider = access != null ? "session" : device != null ? "device" : "wechatminigame",
+                                   Credential = access != null ? (object)new { AccessToken = access } : device != null ? (object)new { DeviceSecret = device } : new { Code = code }
+                               }, new JsonSerializerOptions()))
                         {
                             Assert.Equal(rejected ? HttpStatusCode.Unauthorized : HttpStatusCode.OK, response.StatusCode);
-                            if (rejected) { return null; }
+                            if (rejected) return null;
                             var body = await response.Content.ReadAsStringAsync();
                             Assert.DoesNotContain("private-session", body);
                             Assert.DoesNotContain("existing-player", body);
@@ -265,19 +278,19 @@ public sealed class GameSessionLoginTests
                         HttpStatusCode expected = HttpStatusCode.OK)
                     {
                         using (var response = await client.PostAsJsonAsync("/api/GameAccount/Login", new
-                        {
-                            PackageId = "701", Provider = provider, Channel = channel,
-                            Credential = provider switch
-                            {
-                                "device" => (object)new { DeviceSecret = credential },
-                                "session" => new { AccessToken = credential },
-                                "password" => new { Identifier = credential, Password = "test-password" },
-                                _ => new { Code = credential, Region = 7 }
-                            }
-                        }, new JsonSerializerOptions()))
+                               {
+                                   PackageId = "701", Provider = provider, Channel = channel,
+                                   Credential = provider switch
+                                   {
+                                       "device" => (object)new { DeviceSecret = credential },
+                                       "session" => new { AccessToken = credential },
+                                       "password" => new { Identifier = credential, Password = "test-password" },
+                                       _ => new { Code = credential, Region = 7 }
+                                   }
+                               }, new JsonSerializerOptions()))
                         {
                             Assert.Equal(expected, response.StatusCode);
-                            if (!response.IsSuccessStatusCode) { return null; }
+                            if (!response.IsSuccessStatusCode) return null;
                             using (var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync()))
                             {
                                 AssertEnvelope(document.RootElement);
@@ -289,24 +302,27 @@ public sealed class GameSessionLoginTests
                     }
 
                     using (var mixed = await client.PostAsJsonAsync("/api/GameAccount/Login", new
-                    {
-                        PackageId = "701", Channel = "device", Provider = "device",
-                        Credential = new string('a', 48), Code = "unexpected"
-                    }))
+                           {
+                               PackageId = "701", Channel = "device", Provider = "device",
+                               Credential = new string('a', 48), Code = "unexpected"
+                           }))
                     {
                         Assert.Equal(HttpStatusCode.BadRequest, mixed.StatusCode);
                     }
-                    foreach (var malformed in new object[] { new { }, "legacy", new { DeviceSecret = 1 }, new { Code = "wrong" },
-                        new { DeviceSecret = new string('a', 48), Unknown = true } })
-                    {
+
+                    foreach (var malformed in new object[]
+                             {
+                                 new { }, "legacy", new { DeviceSecret = 1 }, new { Code = "wrong" },
+                                 new { DeviceSecret = new string('a', 48), Unknown = true }
+                             })
                         using (var invalid = await client.PostAsJsonAsync("/api/GameAccount/Login", new
-                        {
-                            PackageId = "701", Channel = "device", Provider = "device", Credential = malformed
-                        }, new JsonSerializerOptions()))
+                               {
+                                   PackageId = "701", Channel = "device", Provider = "device", Credential = malformed
+                               }, new JsonSerializerOptions()))
                         {
                             Assert.True(invalid.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized);
                         }
-                    }
+
                     await Submit("device", " ", "device", HttpStatusCode.Unauthorized);
                     await Submit("device", "invalid", "device", HttpStatusCode.Unauthorized);
                     await Submit("unknown", "x", "device", HttpStatusCode.Forbidden);
@@ -333,13 +349,14 @@ public sealed class GameSessionLoginTests
                     {
                         Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
                     }
+
                     var machine = new Microsoft.AspNetCore.Http.DefaultHttpContext();
                     ClientIdentityTestContext.ApplyCredential(database, machine, application);
                     verified = (VerifiedSignatureKey)machine.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem]!;
-                    var originalKey = Environment.GetEnvironmentVariable(GameFrameX.Core.Service.Business.SecretCrypto.KeyEnvironmentVariable);
+                    var originalKey = Environment.GetEnvironmentVariable(Service.Business.SecretCrypto.KeyEnvironmentVariable);
                     try
                     {
-                        Environment.SetEnvironmentVariable(GameFrameX.Core.Service.Business.SecretCrypto.KeyEnvironmentVariable, Guid.NewGuid().ToString("N"));
+                        Environment.SetEnvironmentVariable(Service.Business.SecretCrypto.KeyEnvironmentVariable, Guid.NewGuid().ToString("N"));
                         using (var authorized = await client.PostAsJsonAsync("/api/GameAccount/Login", authorization, JsonSerializerOptions.Default))
                         {
                             Assert.Equal(HttpStatusCode.OK, authorized.StatusCode);
@@ -352,8 +369,9 @@ public sealed class GameSessionLoginTests
                     finally
                     {
                         verified = null;
-                        Environment.SetEnvironmentVariable(GameFrameX.Core.Service.Business.SecretCrypto.KeyEnvironmentVariable, originalKey);
+                        Environment.SetEnvironmentVariable(Service.Business.SecretCrypto.KeyEnvironmentVariable, originalKey);
                     }
+
                     var old = (await Login("first"))!;
                     Assert.Equal(existing.Id.ToString(), old.AccountId);
                     await Login("first", rejected: true);
@@ -369,6 +387,7 @@ public sealed class GameSessionLoginTests
                     await Login(access: old.AccessToken, channel: "device", package: 702, rejected: true);
                     var device = (await Login(channel: "device", device: new string('a', 48)))!;
                     Assert.Equal(device.AccountId, (await Login(channel: "device", access: device.AccessToken))!.AccountId);
+
                     string ExpiredToken(string key)
                     {
                         var original = new JsonWebToken(device.AccessToken);
@@ -383,6 +402,7 @@ public sealed class GameSessionLoginTests
                                 Microsoft.IdentityModel.Tokens.SecurityAlgorithms.HmacSha256)
                         });
                     }
+
                     async Task CheckExpired(string token, string channel, bool expired, HttpStatusCode expected = HttpStatusCode.Unauthorized)
                     {
                         using (var request = new HttpRequestMessage(HttpMethod.Post, "/api/GamePlayer/List"))
@@ -393,20 +413,22 @@ public sealed class GameSessionLoginTests
                             {
                                 Assert.Equal(expected, response.StatusCode);
                                 using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-                                Assert.Equal(expired, body.RootElement.GetProperty("code").GetInt32() == (int)GameFrameX.Core.Enum.Errors.AuthErrorCode.TokenExpired);
+                                Assert.Equal(expired, body.RootElement.GetProperty("code").GetInt32() == (int)AuthErrorCode.TokenExpired);
                             }
                         }
                     }
+
                     var deviceAccount = long.Parse(device.AccountId);
-                    await database.MainDb.Updateable<GameUserEntity>().SetColumns(row => row.Status == GameFrameX.Entity.Enum.GameUserStatus.Banned)
+                    await database.MainDb.Updateable<GameUserEntity>().SetColumns(row => row.Status == Entity.Enum.GameUserStatus.Banned)
                         .Where(row => row.Id == deviceAccount).ExecuteCommandAsync();
                     await CheckExpired(ExpiredToken(testKey), "device", false, HttpStatusCode.Forbidden);
-                    await database.MainDb.Updateable<GameUserEntity>().SetColumns(row => row.Status == GameFrameX.Entity.Enum.GameUserStatus.Active)
+                    await database.MainDb.Updateable<GameUserEntity>().SetColumns(row => row.Status == Entity.Enum.GameUserStatus.Active)
                         .Where(row => row.Id == deviceAccount).ExecuteCommandAsync();
                     await CheckExpired(ExpiredToken(testKey), "device", true);
                     await CheckExpired(ExpiredToken(testKey), "wechatminigame", false);
                     await CheckExpired(ExpiredToken(Guid.NewGuid().ToString("N")), "device", false);
                     Assert.Equal(3, database.MainDb.Queryable<GameUserEntity>().Count());
+
                     async Task<JsonElement> Player(GameAccountLoginResponse identity, string operation, string? player = null,
                         HttpStatusCode expected = HttpStatusCode.OK, string? distribution = null)
                     {
@@ -417,7 +439,7 @@ public sealed class GameSessionLoginTests
                             using (var response = await client.SendAsync(message))
                             {
                                 Assert.Equal(expected, response.StatusCode);
-                                if (!response.IsSuccessStatusCode) { return default; }
+                                if (!response.IsSuccessStatusCode) return default;
                                 var body = await response.Content.ReadFromJsonAsync<JsonElement>();
                                 AssertEnvelope(body);
                                 Assert.Equal(identity.AccountId, body.GetProperty("data").GetProperty("AccountId").GetString());
@@ -425,6 +447,7 @@ public sealed class GameSessionLoginTests
                             }
                         }
                     }
+
                     Assert.Equal(0, database.MainDb.Queryable<GamePlayerEntity>().Count());
                     Assert.Empty((await Player(fresh, "List")).GetProperty("PlayerIds").EnumerateArray());
                     await Player(fresh, "Register", expected: HttpStatusCode.ServiceUnavailable);
@@ -449,6 +472,7 @@ public sealed class GameSessionLoginTests
                     {
                         database.MainDb.Ado.ExecuteCommand($"DROP TRIGGER reject_player ON {table}; DROP FUNCTION reject_player();");
                     }
+
                     var results = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Player(fresh, "Register")));
                     var playerId = results[0].GetProperty("PlayerId").GetString()!;
                     Assert.NotEqual(fresh.AccountId, playerId);
@@ -467,34 +491,38 @@ public sealed class GameSessionLoginTests
                     var oldTicket = (await Player(old, "Login", original)).GetProperty("Token").GetString();
                     var repeatTicket = (await Player(repeat, "Login", original)).GetProperty("Token").GetString();
                     var resumeTicket = (await Player(resume, "Login", original)).GetProperty("Token").GetString();
+
                     async Task<JsonElement> Order(string operation, GameAccountLoginResponse? account,
                         string? orderId = null, HttpStatusCode expected = HttpStatusCode.OK, string player = "501",
                         long app = 12001, string? ownerId = null, long price = 600, string area = "901", long package = 701, string environment = "release")
                     {
                         using (var request = new HttpRequestMessage(HttpMethod.Post, "/api/GamePlayerOrder/" + operation + "WithSession"))
                         {
-                            if (account != null) { request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", account.AccessToken); }
+                            if (account != null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", account.AccessToken);
                             request.Content = JsonContent.Create(new
                             {
                                 PackageId = package, Channel = account == device ? "device" : "wechatminigame",
                                 PlayerId = player, AreaId = area, OrderId = orderId,
                                 ExpectedEnvironment = operation == "Create" ? environment : null,
-                                Order = operation != "Create" ? null : new
-                                {
-                                    AppId = app, PackageId = package, AccountId = ownerId ?? old.AccountId, PlayerId = player,
-                                    AreaId = area, ProductId = "100001", Price = price, Channel = "wechatminigame"
-                                }
+                                Order = operation != "Create"
+                                    ? null
+                                    : new
+                                    {
+                                        AppId = app, PackageId = package, AccountId = ownerId ?? old.AccountId, PlayerId = player,
+                                        AreaId = area, ProductId = "100001", Price = price, Channel = "wechatminigame"
+                                    }
                             }, options: new JsonSerializerOptions());
                             using (var response = await client.SendAsync(request))
                             {
                                 Assert.Equal(expected, response.StatusCode);
-                                if (!response.IsSuccessStatusCode) { return default; }
+                                if (!response.IsSuccessStatusCode) return default;
                                 var body = await response.Content.ReadFromJsonAsync<JsonElement>();
                                 AssertEnvelope(body, body.GetProperty("code").GetInt32());
                                 return body;
                             }
                         }
                     }
+
                     await Order("Create", null, expected: HttpStatusCode.Unauthorized);
                     await Order("Create", device, expected: HttpStatusCode.Forbidden, player: "502");
                     await Order("Create", fresh, expected: HttpStatusCode.Forbidden);
@@ -546,6 +574,7 @@ public sealed class GameSessionLoginTests
                         builder.Configuration[channels + distribution + ":Providers:device"] = "true";
                         builder.Configuration[channels + distribution + ":Providers:fixture"] = "true";
                     }
+
                     builder.Configuration[channels + "store:Providers:password"] = "true";
                     await Submit("password", "registered-player", "store", HttpStatusCode.Forbidden);
                     var signedContext = new Microsoft.AspNetCore.Http.DefaultHttpContext();
@@ -581,13 +610,14 @@ public sealed class GameSessionLoginTests
                     builder.Configuration[channels + "store:Providers:session"] = "false";
                     await Submit("session", sameDevice.AccessToken, "store", HttpStatusCode.Forbidden);
                     if (!string.IsNullOrEmpty(fixture))
-                    {
                         using (var output = File.Open(fixture, FileMode.CreateNew))
                         {
-                            JsonSerializer.Serialize(output, new { ApplicationId = application, PublicKey = signing.ExportSubjectPublicKeyInfoPem(),
-                                Old = oldTicket, Repeat = repeatTicket, Resume = resumeTicket, Fresh = freshTicket, Device = deviceTicket, Password = passwordTicket });
+                            JsonSerializer.Serialize(output, new
+                            {
+                                ApplicationId = application, PublicKey = signing.ExportSubjectPublicKeyInfoPem(),
+                                Old = oldTicket, Repeat = repeatTicket, Resume = resumeTicket, Fresh = freshTicket, Device = deviceTicket, Password = passwordTicket
+                            });
                         }
-                    }
                 }
             }
         }

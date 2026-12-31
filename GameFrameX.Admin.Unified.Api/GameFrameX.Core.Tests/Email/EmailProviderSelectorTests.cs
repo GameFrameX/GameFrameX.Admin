@@ -18,7 +18,7 @@ public class EmailProviderSelectorTests : IDisposable
             DbType = DbType.Sqlite,
             ConnectionString = $"DataSource={_dbPath}",
             InitKeyType = InitKeyType.Attribute,
-            IsAutoCloseConnection = true,
+            IsAutoCloseConnection = true
         });
         _db.CodeFirst.InitTables<SystemEmailProviderEntity, EmailConfigEntity>();
     }
@@ -69,7 +69,7 @@ public class EmailProviderSelectorTests : IDisposable
         await InsertAsync(3, 0, 999, 20, true);
         await InsertAsync(4, 7, 1, 10, true);
 
-        var selected = await EmailConfigSelector.SelectAsync(_db, 7, applicationId: 101);
+        var selected = await EmailConfigSelector.SelectAsync(_db, 7, 101);
 
         Assert.NotNull(selected);
         Assert.Equal(4, selected.Id);
@@ -83,7 +83,7 @@ public class EmailProviderSelectorTests : IDisposable
         await InsertAsync(3, 7, 200, 20, true);
         await InsertAsync(4, 7, 200, 20, true);
 
-        var selected = await EmailConfigSelector.SelectAsync(_db, 7, applicationId: 101);
+        var selected = await EmailConfigSelector.SelectAsync(_db, 7, 101);
 
         Assert.NotNull(selected);
         Assert.Equal(4, selected.Id);
@@ -93,7 +93,7 @@ public class EmailProviderSelectorTests : IDisposable
     public async Task ConfigSelector_DefaultPurposeFallbackStaysInExplicitApplication()
     {
         await InsertAsync(1, 0, 100, 10, true);
-        var selected = await EmailConfigSelector.SelectAsync(_db, 7, applicationId: 101);
+        var selected = await EmailConfigSelector.SelectAsync(_db, 7, 101);
 
         Assert.Equal(1, selected?.Id);
     }
@@ -104,7 +104,7 @@ public class EmailProviderSelectorTests : IDisposable
         await InsertAsync(1, 7, 100, 10, false);
         await InsertAsync(2, 7, 100, 10, false);
 
-        var selected = await EmailConfigSelector.SelectAsync(_db, 7, applicationId: 101);
+        var selected = await EmailConfigSelector.SelectAsync(_db, 7, 101);
 
         Assert.Null(selected);
     }
@@ -142,7 +142,7 @@ public class EmailProviderSelectorTests : IDisposable
             SecretId = "sid",
             SecretKey = "skey",
             TemplateId = 1,
-            Priority = priority,
+            Priority = priority
         }).ExecuteCommandAsync();
     }
 
@@ -171,16 +171,13 @@ public class EmailProviderSelectorTests : IDisposable
             FromEmailSecretId = "sid",
             FromEmailSecretKey = "skey",
             Priority = priority,
-            Remark = "test",
+            Remark = "test"
         }).ExecuteCommandAsync();
     }
 
     public void Dispose()
     {
         _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        if (File.Exists(_dbPath)) File.Delete(_dbPath);
     }
 }

@@ -23,7 +23,7 @@ public sealed class GameUserMiscTests
         {
             var controller = CreateController(db, 4001);
 
-            var result = await controller.MarkLogout(new GameUserMarkLogoutRequest { UserId = 4001, Version = "1.0.0", });
+            var result = await controller.MarkLogout(new GameUserMarkLogoutRequest { UserId = 4001, Version = "1.0.0" });
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(result));
             Assert.Equal(0, data.GetProperty("Rcode").GetInt64());
 
@@ -50,8 +50,8 @@ public sealed class GameUserMiscTests
             var result = await controller.RandomRobots(new GameUserRandomRobotsRequest
             {
                 UserId = 4002,
-                ExcludeUserIds = new List<long> { 4101, },
-                RobotCount = 3,
+                ExcludeUserIds = new List<long> { 4101 },
+                RobotCount = 3
             });
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(result));
             Assert.Equal(0, data.GetProperty("Rcode").GetInt64());
@@ -93,9 +93,9 @@ public sealed class GameUserMiscTests
         {
             UserId = userId,
             Version = "1.0.0",
-            SyncList = new List<string> { "item", },
-            Item = new List<string> { "item_1,1", },
-            Name = name,
+            SyncList = new List<string> { "item" },
+            Item = new List<string> { "item_1,1" },
+            Name = name
         };
     }
 }

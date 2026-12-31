@@ -47,10 +47,11 @@ public class SqlSugarDatabaseInitializationTests : IDisposable
         typeof(SystemLogDiffEntity),
         typeof(LogVisitEntity),
         typeof(LogOperationEntity),
-        typeof(LogDiffEntity),
+        typeof(LogDiffEntity)
     };
 
     private readonly PostgresTestDatabase _database = PostgresTestDatabase.CreateRequired();
+
     [Fact]
     public void InitDatabase_SeedsOnlyPlatformDefaults_AndKeepsOperatorChanges()
     {
@@ -59,7 +60,9 @@ public class SqlSugarDatabaseInitializationTests : IDisposable
         {
             var config = CreateConfig("main");
             config.SeedSettings.EnableInitSeed = true;
-            var types = new[] { typeof(GlobalMenuEntity), typeof(GlobalMenuSeedData), typeof(ChannelDefinitionEntity),
+            var types = new[]
+            {
+                typeof(GlobalMenuEntity), typeof(GlobalMenuSeedData), typeof(ChannelDefinitionEntity),
                 typeof(SystemConfigEntity), typeof(SystemConfigSeedData),
                 typeof(BusinessChannelSeedData), typeof(GameAppDeviceGroupEntity), typeof(GameAppDeviceGroupSeedData),
                 typeof(GameAppVersionDefinitionEntity), typeof(GameAppVersionDefinitionSeedData),
@@ -81,27 +84,28 @@ public class SqlSugarDatabaseInitializationTests : IDisposable
                 typeof(GameAppPackageEntity), typeof(GameAppPackageSeedData),
                 typeof(GameWebShopEntity), typeof(GameWebShopSeedData),
                 typeof(GameAppAssetPackageVersionEntity), typeof(GameAppAssetPackageVersionSeedData),
-                typeof(GameAppRemoteConfigEntity), typeof(GameAppRemoteConfigSeedData) };
+                typeof(GameAppRemoteConfigEntity), typeof(GameAppRemoteConfigSeedData)
+            };
             SqlSugarSetup.InitDatabase(scope, config, types);
             var database = scope.GetConnectionScope("main");
-            Assert.Empty(database.Queryable<GameFrameX.Entity.Business.ApplicationEntity>().ToList());
-            Assert.Empty(database.Queryable<GameFrameX.Entity.Business.ApplicationMemberEntity>().ToList());
+            Assert.Empty(database.Queryable<ApplicationEntity>().ToList());
+            Assert.Empty(database.Queryable<ApplicationMemberEntity>().ToList());
             foreach (var entityType in types.Where(type => type.IsDefined(typeof(SugarTable), false)
-                         && type.GetProperty(GameFrameX.Core.SqlSugar.ApplicationOwnedEntities.ApplicationIdentifierMember) != null))
-                { Assert.False(database.Queryable(TableName(database, entityType), "business").Any(), entityType.Name); }
+                                                           && type.GetProperty(ApplicationOwnedEntities.ApplicationIdentifierMember) != null))
+                Assert.False(database.Queryable(TableName(database, entityType), "business").Any(), entityType.Name);
             var menus = database.Queryable<GlobalMenuEntity>().OrderBy(row => row.Id).ToList();
             Assert.NotEmpty(menus);
             var configs = database.Queryable<SystemConfigEntity>().OrderBy(row => row.Id).ToList();
             Assert.Equal(new SystemConfigSeedData().HasData().Select(row => row.Id).Order(), configs.Select(row => row.Id));
             var operatorConfig = configs.Single(row => row.Code == "sys_demo");
             database.Updateable<SystemConfigEntity>().SetColumns(row => new SystemConfigEntity
-                { Name = "运维修改", Value = "operator-value", IsEnabled = false, IsDeleted = true })
+                    { Name = "运维修改", Value = "operator-value", IsEnabled = false, IsDeleted = true })
                 .Where(row => row.Id == operatorConfig.Id).ExecuteCommand();
             SqlSugarSetup.InitDatabase(scope, config, types);
-            Assert.Empty(database.Queryable<GameFrameX.Entity.Business.ApplicationEntity>().ToList());
+            Assert.Empty(database.Queryable<ApplicationEntity>().ToList());
             foreach (var entityType in types.Where(type => type.IsDefined(typeof(SugarTable), false)
-                         && type.GetProperty(GameFrameX.Core.SqlSugar.ApplicationOwnedEntities.ApplicationIdentifierMember) != null))
-                { Assert.False(database.Queryable(TableName(database, entityType), "business").Any(), entityType.Name); }
+                                                           && type.GetProperty(ApplicationOwnedEntities.ApplicationIdentifierMember) != null))
+                Assert.False(database.Queryable(TableName(database, entityType), "business").Any(), entityType.Name);
             Assert.Equal(menus.Select(row => row.Id), database.Queryable<GlobalMenuEntity>().OrderBy(row => row.Id).Select(row => row.Id).ToList());
             var actualConfigs = database.Queryable<SystemConfigEntity>().Filter(null, true).OrderBy(row => row.Id).ToList();
             Assert.Equal(configs.Select(row => row.Id), actualConfigs.Select(row => row.Id));
@@ -122,9 +126,9 @@ public class SqlSugarDatabaseInitializationTests : IDisposable
             var config = CreateConfig("main");
             config.SeedSettings.EnableInitSeed = true;
             var userSeeds = typeof(SystemUserSeedData).Assembly.GetTypes().Where(type => !type.IsAbstract
-                && type.GetInterfaces().Any(contract => contract.IsGenericType
-                    && contract.GetGenericTypeDefinition() == typeof(ISqlSugarEntitySeedData<>)
-                    && new[] { typeof(UserEntity), typeof(SystemUserEntity) }.Contains(contract.GetGenericArguments()[0]))).ToArray();
+                                                                                         && type.GetInterfaces().Any(contract => contract.IsGenericType
+                                                                                                                                 && contract.GetGenericTypeDefinition() == typeof(ISqlSugarEntitySeedData<>)
+                                                                                                                                 && new[] { typeof(UserEntity), typeof(SystemUserEntity) }.Contains(contract.GetGenericArguments()[0]))).ToArray();
             var types = userSeeds.Concat(new[] { typeof(SystemUserEntity), typeof(UserEntity), typeof(GlobalMenuEntity), typeof(GlobalMenuSeedData) }).ToArray();
             SqlSugarSetup.InitDatabase(scope, config, types);
             var database = scope.GetConnectionScope("main");
@@ -132,12 +136,8 @@ public class SqlSugarDatabaseInitializationTests : IDisposable
             Assert.Empty(database.Queryable<UserEntity>().ToList());
             var existing = new UserEntity { Id = 5001, Account = "existing-operator", Password = "existing-hash" };
             foreach (var property in typeof(UserEntity).GetProperties().Where(property => property.PropertyType == typeof(string) && property.CanWrite))
-            {
                 if (property.GetValue(existing) == null)
-                {
                     property.SetValue(existing, string.Empty);
-                }
-            }
 
             database.Insertable(existing).ExecuteCommand();
             SqlSugarSetup.InitDatabase(scope, config, types);
@@ -241,7 +241,7 @@ public class SqlSugarDatabaseInitializationTests : IDisposable
         {
             var config = CreateConfig("main");
 
-            SqlSugarSetup.InitDatabase(scope, config, new[] { typeof(GlobalMenuEntity), });
+            SqlSugarSetup.InitDatabase(scope, config, new[] { typeof(GlobalMenuEntity) });
 
             var mainDb = scope.GetConnectionScope("main");
             var legacyId = -1001L;
@@ -316,8 +316,8 @@ public class SqlSugarDatabaseInitializationTests : IDisposable
             var businessDb = scope.GetConnectionScope("1003");
 
             var sql = businessDb.Queryable<GameTimeJobEntity>()
-                              .Select<GameTimeJobResponse>()
-                              .ToSql();
+                .Select<GameTimeJobResponse>()
+                .ToSql();
 
             Assert.Contains("game_time_job_entity", sql.Key, StringComparison.Ordinal);
         }

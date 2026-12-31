@@ -1,3 +1,5 @@
+using GameFrameX.Application.ServerCenter.GameAreaMerge.Dto;
+using GameFrameX.Core.BaseInputOutput;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Core.Enum.Errors;
 using GameFrameX.Core.Exceptions;
@@ -14,10 +16,14 @@ public sealed class GameAreaMergeServiceTests
     {
         using (var context = new GameAreaMergeTestContext())
         {
-            GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.Insert(context.Database, new GameAreaEntity {
-                Id = 901, ApplicationId = context.OtherApplicationId, Name = "foreign", IsEnabled = true });
-            GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.Insert(context.Database, new GameAreaMergePlanEntity {
-                Id = 902, TargetServerId = 901, SourceServerIds = "damaged,102", Status = GameAreaMergePlanStatus.Draft });
+            Application.ReadServiceTestAuthorization.Insert(context.Database, new GameAreaEntity
+            {
+                Id = 901, ApplicationId = context.OtherApplicationId, Name = "foreign", IsEnabled = true
+            });
+            Application.ReadServiceTestAuthorization.Insert(context.Database, new GameAreaMergePlanEntity
+            {
+                Id = 902, TargetServerId = 901, SourceServerIds = "damaged,102", Status = GameAreaMergePlanStatus.Draft
+            });
             var first = await context.CreateAsync();
             Assert.True(first.Id > 0);
             var conflict = await Assert.ThrowsAsync<BusinessException>(() => context.CreateAsync());
@@ -51,19 +57,20 @@ public sealed class GameAreaMergeServiceTests
                 await context.Database.Deleteable<ApplicationMemberEntity>()
                     .Where(member => member.ApplicationId == context.ApplicationId && member.UserId == 12).ExecuteCommandAsync();
             }
+
             var beforePlan = JsonHelper.Serialize(await context.Database.Queryable<GameAreaMergePlanEntity>().InSingleAsync(plan.Id));
             var beforeAreas = JsonHelper.Serialize(await context.Database.Queryable<GameAreaEntity>().OrderBy(area => area.Id).ToListAsync());
             var beforeCalls = context.Handler.Actions.ToArray();
             var service = context.For(action);
             var exception = await Assert.ThrowsAsync<BusinessException>(() => action switch
             {
-                "add" => service.AddAsync(new() { TargetServerId = 101, SourceServerIds = new() { 102, 103 }, Reason = "拒绝" }),
-                "dryRun" => service.DryRunAsync(new() { Id = plan.Id }),
-                "approve" => service.ApproveAsync(new() { Id = plan.Id, ReviewerOperatorId = 13, Reason = "拒绝" }),
-                "execute" => service.ExecuteAsync(new() { Id = plan.Id, BackupConfirmed = true, BackupIdentifier = "denied" }),
-                "cancel" => service.CancelAsync(new() { Id = plan.Id, Reason = "拒绝" }),
-                "detail" => service.DetailAsync(new() { Id = plan.Id }),
-                _ => throw new ArgumentOutOfRangeException(nameof(action)),
+                "add" => service.AddAsync(new CreateGameAreaMergePlanRequest { TargetServerId = 101, SourceServerIds = new List<long> { 102, 103 }, Reason = "拒绝" }),
+                "dryRun" => service.DryRunAsync(new BaseIdRequest { Id = plan.Id }),
+                "approve" => service.ApproveAsync(new ApproveGameAreaMergePlanRequest { Id = plan.Id, ReviewerOperatorId = 13, Reason = "拒绝" }),
+                "execute" => service.ExecuteAsync(new ExecuteGameAreaMergePlanRequest { Id = plan.Id, BackupConfirmed = true, BackupIdentifier = "denied" }),
+                "cancel" => service.CancelAsync(new CancelGameAreaMergePlanRequest { Id = plan.Id, Reason = "拒绝" }),
+                "detail" => service.DetailAsync(new BaseIdRequest { Id = plan.Id }),
+                _ => throw new ArgumentOutOfRangeException(nameof(action))
             });
             Assert.Equal(revokeMembership ? (int)CommonErrorCode.NotFound : (int)AuthErrorCode.Unauthorized, exception.Code);
             Assert.Equal(beforePlan, JsonHelper.Serialize(await context.Database.Queryable<GameAreaMergePlanEntity>().InSingleAsync(plan.Id)));
@@ -92,32 +99,34 @@ public sealed class GameAreaMergeServiceTests
     public async Task Workflow_PersistsEveryPhase_AndIgnoresDisconnectedRequest()
     {
         using (var context = new GameAreaMergeTestContext())
-        { using (var disconnected = new CancellationTokenSource())
         {
-            var plan = await context.CreateAsync();
-            Assert.Equal(GameAreaMergePlanStatus.Draft, plan.Status);
-            plan = await context.For("dryRun").DryRunAsync(new() { Id = plan.Id });
-            Assert.Equal(GameAreaMergePlanStatus.DryRunCompleted, plan.Status);
-            Assert.NotNull(plan.DryRunReportSnapshot);
-            context.Login(12);
-            plan = await context.For("approve").ApproveAsync(new() { Id = plan.Id, Reason = "复核", ReviewerOperatorId = 12 });
-            Assert.Equal(GameAreaMergePlanStatus.Approved, plan.Status);
-            context.Accessor.HttpContext!.RequestAborted = disconnected.Token;
-            context.Handler.OnExecuteAsync = () =>
+            using (var disconnected = new CancellationTokenSource())
             {
-                disconnected.Cancel();
-                Assert.Equal(GameAreaMergePlanStatus.Executing, context.Database.Queryable<GameAreaMergePlanEntity>().InSingle(plan.Id).Status);
-                return Task.CompletedTask;
-            };
-            plan = await context.For("execute").ExecuteAsync(new() { Id = plan.Id, BackupConfirmed = true, BackupIdentifier = "backup-001" });
-            Assert.Equal(GameAreaMergePlanStatus.Completed, plan.Status);
-            Assert.NotNull(plan.CompletedTime);
-            Assert.NotNull(plan.ExecutionStartedTime);
-            Assert.Equal("backup-001", plan.BackupIdentifier);
-            Assert.Equal(11, plan.ApplicantOperatorId);
-            Assert.Equal(12, plan.ReviewerOperatorId);
-            Assert.Equal(new[] { "plan_server_merge", "dry_run_server_merge", "execute_server_merge" }, context.Handler.Actions);
-        } }
+                var plan = await context.CreateAsync();
+                Assert.Equal(GameAreaMergePlanStatus.Draft, plan.Status);
+                plan = await context.For("dryRun").DryRunAsync(new BaseIdRequest { Id = plan.Id });
+                Assert.Equal(GameAreaMergePlanStatus.DryRunCompleted, plan.Status);
+                Assert.NotNull(plan.DryRunReportSnapshot);
+                context.Login(12);
+                plan = await context.For("approve").ApproveAsync(new ApproveGameAreaMergePlanRequest { Id = plan.Id, Reason = "复核", ReviewerOperatorId = 12 });
+                Assert.Equal(GameAreaMergePlanStatus.Approved, plan.Status);
+                context.Accessor.HttpContext!.RequestAborted = disconnected.Token;
+                context.Handler.OnExecuteAsync = () =>
+                {
+                    disconnected.Cancel();
+                    Assert.Equal(GameAreaMergePlanStatus.Executing, context.Database.Queryable<GameAreaMergePlanEntity>().InSingle(plan.Id).Status);
+                    return Task.CompletedTask;
+                };
+                plan = await context.For("execute").ExecuteAsync(new ExecuteGameAreaMergePlanRequest { Id = plan.Id, BackupConfirmed = true, BackupIdentifier = "backup-001" });
+                Assert.Equal(GameAreaMergePlanStatus.Completed, plan.Status);
+                Assert.NotNull(plan.CompletedTime);
+                Assert.NotNull(plan.ExecutionStartedTime);
+                Assert.Equal("backup-001", plan.BackupIdentifier);
+                Assert.Equal(11, plan.ApplicantOperatorId);
+                Assert.Equal(12, plan.ReviewerOperatorId);
+                Assert.Equal(new[] { "plan_server_merge", "dry_run_server_merge", "execute_server_merge" }, context.Handler.Actions);
+            }
+        }
     }
 
     [Theory]
@@ -130,9 +139,9 @@ public sealed class GameAreaMergeServiceTests
         using (var context = new GameAreaMergeTestContext())
         {
             var plan = await context.CreateAsync();
-            await context.For("dryRun").DryRunAsync(new() { Id = plan.Id });
+            await context.For("dryRun").DryRunAsync(new BaseIdRequest { Id = plan.Id });
             context.Login(currentOperator);
-            var exception = await Assert.ThrowsAsync<BusinessException>(() => context.For("approve").ApproveAsync(new() { Id = plan.Id, ReviewerOperatorId = reviewer, Reason = "复核" }));
+            var exception = await Assert.ThrowsAsync<BusinessException>(() => context.For("approve").ApproveAsync(new ApproveGameAreaMergePlanRequest { Id = plan.Id, ReviewerOperatorId = reviewer, Reason = "复核" }));
             Assert.Equal((int)AreaMergeErrorCode.ReviewRequired, exception.Code);
         }
     }
@@ -144,9 +153,9 @@ public sealed class GameAreaMergeServiceTests
         {
             var plan = await context.CreateAsync();
             context.Handler.GlobalRowsTouched = 1;
-            await context.For("dryRun").DryRunAsync(new() { Id = plan.Id });
+            await context.For("dryRun").DryRunAsync(new BaseIdRequest { Id = plan.Id });
             context.Login(12);
-            var exception = await Assert.ThrowsAsync<BusinessException>(() => context.For("approve").ApproveAsync(new() { Id = plan.Id, ReviewerOperatorId = 12, Reason = "复核" }));
+            var exception = await Assert.ThrowsAsync<BusinessException>(() => context.For("approve").ApproveAsync(new ApproveGameAreaMergePlanRequest { Id = plan.Id, ReviewerOperatorId = 12, Reason = "复核" }));
             Assert.Equal((int)AreaMergeErrorCode.GlobalDomainTouched, exception.Code);
         }
     }
@@ -159,7 +168,7 @@ public sealed class GameAreaMergeServiceTests
         using (var context = new GameAreaMergeTestContext())
         {
             var plan = await context.ApproveAsync();
-            var exception = await Assert.ThrowsAsync<BusinessException>(() => context.For("execute").ExecuteAsync(new() { Id = plan.Id, BackupConfirmed = confirmed, BackupIdentifier = identifier }));
+            var exception = await Assert.ThrowsAsync<BusinessException>(() => context.For("execute").ExecuteAsync(new ExecuteGameAreaMergePlanRequest { Id = plan.Id, BackupConfirmed = confirmed, BackupIdentifier = identifier }));
             Assert.Equal((int)AreaMergeErrorCode.BackupRequired, exception.Code);
             Assert.DoesNotContain("execute_server_merge", context.Handler.Actions);
         }
@@ -172,10 +181,10 @@ public sealed class GameAreaMergeServiceTests
         {
             var plan = await context.ApproveAsync();
             context.Handler.AlreadyExecuted = true;
-            var completed = await context.For("execute").ExecuteAsync(new() { Id = plan.Id, BackupConfirmed = true, BackupIdentifier = "backup" });
+            var completed = await context.For("execute").ExecuteAsync(new ExecuteGameAreaMergePlanRequest { Id = plan.Id, BackupConfirmed = true, BackupIdentifier = "backup" });
             Assert.Equal(GameAreaMergePlanStatus.Completed, completed.Status);
             Assert.Contains("\"AlreadyExecuted\":true", completed.ExecutionReportSnapshot);
-            await context.For("execute").ExecuteAsync(new() { Id = plan.Id });
+            await context.For("execute").ExecuteAsync(new ExecuteGameAreaMergePlanRequest { Id = plan.Id });
             Assert.Single(context.Handler.Actions, action => action == "execute_server_merge");
         }
     }
@@ -190,19 +199,15 @@ public sealed class GameAreaMergeServiceTests
             var plan = action == "dry_run_server_merge" ? await context.CreateAsync() : await context.ApproveAsync();
             context.Handler.FailAction = action;
             if (action == "dry_run_server_merge")
-            {
-                await Assert.ThrowsAsync<HttpRequestException>(() => context.For("dryRun").DryRunAsync(new() { Id = plan.Id }));
-            }
+                await Assert.ThrowsAsync<HttpRequestException>(() => context.For("dryRun").DryRunAsync(new BaseIdRequest { Id = plan.Id }));
             else
-            {
-                await Assert.ThrowsAsync<HttpRequestException>(() => context.For("execute").ExecuteAsync(new() { Id = plan.Id, BackupConfirmed = true, BackupIdentifier = "backup" }));
-            }
-            var failed = await context.For("detail").DetailAsync(new() { Id = plan.Id });
+                await Assert.ThrowsAsync<HttpRequestException>(() => context.For("execute").ExecuteAsync(new ExecuteGameAreaMergePlanRequest { Id = plan.Id, BackupConfirmed = true, BackupIdentifier = "backup" }));
+            var failed = await context.For("detail").DetailAsync(new BaseIdRequest { Id = plan.Id });
             Assert.Equal(GameAreaMergePlanStatus.Failed, failed.Status);
             Assert.NotNull(failed.FailedTime);
-            await Assert.ThrowsAsync<BusinessException>(() => context.For("execute").ExecuteAsync(new() { Id = plan.Id, BackupConfirmed = true, BackupIdentifier = "backup" }));
+            await Assert.ThrowsAsync<BusinessException>(() => context.For("execute").ExecuteAsync(new ExecuteGameAreaMergePlanRequest { Id = plan.Id, BackupConfirmed = true, BackupIdentifier = "backup" }));
             context.Handler.FailAction = null;
-            var rehearsed = await context.For("dryRun").DryRunAsync(new() { Id = plan.Id });
+            var rehearsed = await context.For("dryRun").DryRunAsync(new BaseIdRequest { Id = plan.Id });
             Assert.Equal(GameAreaMergePlanStatus.DryRunCompleted, rehearsed.Status);
             Assert.Null(rehearsed.ReviewerOperatorId);
             Assert.False(rehearsed.BackupConfirmed);
@@ -222,19 +227,14 @@ public sealed class GameAreaMergeServiceTests
         {
             var plan = await context.CreateAsync();
             await context.Database.Updateable<GameAreaMergePlanEntity>().SetColumns(item => item.Status == state).Where(item => item.Id == plan.Id).ExecuteCommandAsync();
-            if (state != GameAreaMergePlanStatus.Draft && state != GameAreaMergePlanStatus.Failed)
-            {
-                await Assert.ThrowsAsync<BusinessException>(() => context.For("dryRun").DryRunAsync(new() { Id = plan.Id }));
-            }
+            if (state != GameAreaMergePlanStatus.Draft && state != GameAreaMergePlanStatus.Failed) await Assert.ThrowsAsync<BusinessException>(() => context.For("dryRun").DryRunAsync(new BaseIdRequest { Id = plan.Id }));
             if (state != GameAreaMergePlanStatus.DryRunCompleted)
             {
                 context.Login(12);
-                await Assert.ThrowsAsync<BusinessException>(() => context.For("approve").ApproveAsync(new() { Id = plan.Id, ReviewerOperatorId = 12, Reason = "复核" }));
+                await Assert.ThrowsAsync<BusinessException>(() => context.For("approve").ApproveAsync(new ApproveGameAreaMergePlanRequest { Id = plan.Id, ReviewerOperatorId = 12, Reason = "复核" }));
             }
-            if (state != GameAreaMergePlanStatus.Approved && state != GameAreaMergePlanStatus.Completed)
-            {
-                await Assert.ThrowsAsync<BusinessException>(() => context.For("execute").ExecuteAsync(new() { Id = plan.Id, BackupConfirmed = true, BackupIdentifier = "backup" }));
-            }
+
+            if (state != GameAreaMergePlanStatus.Approved && state != GameAreaMergePlanStatus.Completed) await Assert.ThrowsAsync<BusinessException>(() => context.For("execute").ExecuteAsync(new ExecuteGameAreaMergePlanRequest { Id = plan.Id, BackupConfirmed = true, BackupIdentifier = "backup" }));
         }
     }
 
@@ -245,7 +245,7 @@ public sealed class GameAreaMergeServiceTests
     {
         using (var context = new GameAreaMergeTestContext())
         {
-            var exception = await Assert.ThrowsAsync<BusinessException>(() => context.For("add").AddAsync(new() { TargetServerId = target, SourceServerIds = new() { source }, Reason = "合服" }));
+            var exception = await Assert.ThrowsAsync<BusinessException>(() => context.For("add").AddAsync(new CreateGameAreaMergePlanRequest { TargetServerId = target, SourceServerIds = new List<long> { source }, Reason = "合服" }));
             Assert.Equal((int)AreaMergeErrorCode.InvalidServers, exception.Code);
         }
     }
@@ -257,7 +257,7 @@ public sealed class GameAreaMergeServiceTests
     {
         using (var context = new GameAreaMergeTestContext())
         {
-            var exception = await Assert.ThrowsAsync<BusinessException>(() => context.For("add").AddAsync(new() { TargetServerId = target, SourceServerIds = new() { source }, Reason = "合服" }));
+            var exception = await Assert.ThrowsAsync<BusinessException>(() => context.For("add").AddAsync(new CreateGameAreaMergePlanRequest { TargetServerId = target, SourceServerIds = new List<long> { source }, Reason = "合服" }));
             Assert.Equal(404, exception.HttpStatusCode);
             Assert.Equal(20000001, exception.Code);
         }

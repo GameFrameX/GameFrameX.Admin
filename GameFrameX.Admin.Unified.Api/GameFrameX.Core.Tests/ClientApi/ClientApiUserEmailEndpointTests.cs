@@ -19,7 +19,7 @@ public sealed class ClientApiUserEmailEndpointTests
             var controller = CreateController(database, nameof(GameAccountController.SendRegister));
             var request = new GameAccountEmailCodeRequest
             {
-                Email = $"{Guid.NewGuid():N}@example.test", Language = "zh",
+                Email = $"{Guid.NewGuid():N}@example.test", Language = "zh"
             };
             var first = ClientApiResultReader.Read(await controller.SendRegister(request, sender));
             var second = ClientApiResultReader.Read(await controller.SendRegister(request, sender));
@@ -43,7 +43,7 @@ public sealed class ClientApiUserEmailEndpointTests
             var controller = CreateController(database, nameof(GameAccountController.SendReset));
             var result = ClientApiResultReader.Read(await controller.SendReset(new GameAccountEmailCodeRequest
             {
-                Email = $"{Guid.NewGuid():N}@example.test", Language = "en",
+                Email = $"{Guid.NewGuid():N}@example.test", Language = "en"
             }, sender));
             Assert.Equal(0, ClientApiResultReader.Code(result));
             Assert.Equal(0, sender.SendCount);
@@ -74,8 +74,14 @@ public sealed class ClientApiUserEmailEndpointTests
             return Task.FromResult(true);
         }
 
-        public Task<string?> GetFromEmailAddressAsync() => Task.FromResult<string?>(null);
-        public Task<EmailOptionsSnapshot?> GetSnapshotAsync(EmailPurpose purpose) =>
-            Task.FromResult<EmailOptionsSnapshot?>(null);
+        public Task<string?> GetFromEmailAddressAsync()
+        {
+            return Task.FromResult<string?>(null);
+        }
+
+        public Task<EmailOptionsSnapshot?> GetSnapshotAsync(EmailPurpose purpose)
+        {
+            return Task.FromResult<EmailOptionsSnapshot?>(null);
+        }
     }
 }

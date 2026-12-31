@@ -36,7 +36,7 @@ public class SqlSugarUnifiedConfigTests
         {
             DbType = DbType.Sqlite,
             ConnectionString = "DataSource=:memory:",
-            IsAutoCloseConnection = true,
+            IsAutoCloseConnection = true
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
 
@@ -77,7 +77,7 @@ public class SqlSugarUnifiedConfigTests
         {
             DbType = DbType.Sqlite,
             ConnectionString = "DataSource=:memory:",
-            IsAutoCloseConnection = true,
+            IsAutoCloseConnection = true
         };
         using (var scope = new SqlSugarScope(config))
         {
@@ -97,7 +97,7 @@ public class SqlSugarUnifiedConfigTests
         {
             DbType = DbType.Sqlite,
             ConnectionString = "DataSource=:memory:",
-            IsAutoCloseConnection = true,
+            IsAutoCloseConnection = true
         };
         using (var scope = new SqlSugarScope(config))
         {

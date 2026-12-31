@@ -13,13 +13,13 @@ public class PaymentWebhookPolicyTests
 
         Assert.False(PaymentWebhookPolicy.HasGooglePubSubPushAuthenticationConfig(new GooglePaymentOptionSetting
         {
-            GooglePaymentPubSubPushAudience = "https://client.example/google",
+            GooglePaymentPubSubPushAudience = "https://client.example/google"
         }));
 
         Assert.True(PaymentWebhookPolicy.HasGooglePubSubPushAuthenticationConfig(new GooglePaymentOptionSetting
         {
             GooglePaymentPubSubPushAudience = "https://client.example/google",
-            GooglePaymentPubSubPushServiceAccountEmail = "pubsub-push@example.iam.gserviceaccount.com",
+            GooglePaymentPubSubPushServiceAccountEmail = "pubsub-push@example.iam.gserviceaccount.com"
         }));
     }
 
@@ -52,8 +52,8 @@ public class PaymentWebhookPolicyTests
             new GooglePaymentOptionSetting
             {
                 GooglePaymentPubSubPushAudience = "https://client.example/google",
-                GooglePaymentPubSubPushServiceAccountEmail = "pubsub-push@example.iam.gserviceaccount.com",
-            },
+                GooglePaymentPubSubPushServiceAccountEmail = "pubsub-push@example.iam.gserviceaccount.com"
+            }
         };
 
         Assert.False(await authenticator.ValidateAsync(string.Empty, settings));
@@ -64,7 +64,7 @@ public class PaymentWebhookPolicyTests
     public async Task GooglePubSubPushAuthenticator_RejectsWhenNoConfiguredCandidateExists()
     {
         var authenticator = new GooglePubSubPushAuthenticator();
-        var settings = new[] { new GooglePaymentOptionSetting(), };
+        var settings = new[] { new GooglePaymentOptionSetting() };
 
         Assert.False(await authenticator.ValidateAsync("Bearer fake-token", settings));
     }

@@ -25,7 +25,7 @@ public sealed class OnlinePlayerTimelineQueryServiceTests : IDisposable
         {
             ConfigId = "main",
             DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
+            ConnectionString = $"DataSource={_dbPath}"
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
@@ -33,7 +33,6 @@ public sealed class OnlinePlayerTimelineQueryServiceTests : IDisposable
         SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
         _authorization = new ReadServiceTestAuthorization(_db, "api/onlinePlayerTimelineQuery/query");
         _db.CodeFirst.InitTables(
-
             typeof(GameAreaEntity));
     }
 
@@ -57,11 +56,11 @@ public sealed class OnlinePlayerTimelineQueryServiceTests : IDisposable
                     OccurredAt = 1700000200,
                     Source = "online-social",
                     CorrelationId = "corr-1",
-                    PayloadSummary = "mute 30m",
-                },
+                    PayloadSummary = "mute 30m"
+                }
             },
             NextCursor = "next-1",
-            HasMore = true,
+            HasMore = true
         });
         var service = CreateService(fake);
 
@@ -73,7 +72,7 @@ public sealed class OnlinePlayerTimelineQueryServiceTests : IDisposable
             StartTime = 1700000000,
             EndTime = 1700000300,
             Cursor = "cursor-0",
-            PageSize = 50,
+            PageSize = 50
         });
 
         var call = Assert.Single(fake.Calls);
@@ -113,7 +112,7 @@ public sealed class OnlinePlayerTimelineQueryServiceTests : IDisposable
         var response = await service.QueryAsync(new OnlinePlayerTimelineRequest
         {
             ServerId = OnlineAssetTestSupport.Area1001,
-            PlayerId = "player-9",
+            PlayerId = "player-9"
         });
 
         Assert.NotNull(response.Events);
@@ -135,7 +134,7 @@ public sealed class OnlinePlayerTimelineQueryServiceTests : IDisposable
         var exception = await Assert.ThrowsAsync<BusinessException>(() => service.QueryAsync(new OnlinePlayerTimelineRequest
         {
             ServerId = 9999,
-            PlayerId = "player-9",
+            PlayerId = "player-9"
         }));
 
         Assert.Equal(404, exception.HttpStatusCode);
@@ -156,9 +155,6 @@ public sealed class OnlinePlayerTimelineQueryServiceTests : IDisposable
     {
         _authorization.Dispose();
         _scopeOwner.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        if (File.Exists(_dbPath)) File.Delete(_dbPath);
     }
 }

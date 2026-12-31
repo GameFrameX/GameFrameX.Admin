@@ -18,7 +18,7 @@ public sealed class MiddlewareResponseWriterTests
         var context = CreateContext();
 
         await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status400BadRequest,
-                HttpJsonResultData<object>.Error((int)TransportErrorCode.DecryptionFailed, ErrorLocalizer.Localize(TransportErrorCode.DecryptionFailed)));
+            HttpJsonResultData<object>.Error((int)TransportErrorCode.DecryptionFailed, ErrorLocalizer.Localize(TransportErrorCode.DecryptionFailed)));
 
         Assert.Equal(StatusCodes.Status400BadRequest, context.Response.StatusCode);
         Assert.Equal("application/json", context.Response.ContentType);
@@ -58,8 +58,8 @@ public sealed class MiddlewareResponseWriterTests
         {
             Response =
             {
-                Body = new MemoryStream(),
-            },
+                Body = new MemoryStream()
+            }
         };
     }
 

@@ -13,20 +13,11 @@ internal sealed class ClientApiRecordingHttpHandler : HttpMessageHandler
 {
     private readonly Dictionary<string, string> _responses = new(StringComparer.OrdinalIgnoreCase);
 
-    public IReadOnlyList<string> RequestPaths
-    {
-        get { return _requestPaths; }
-    }
+    public IReadOnlyList<string> RequestPaths => _requestPaths;
 
-    public IReadOnlyList<string> RequestUris
-    {
-        get { return _requestUris; }
-    }
+    public IReadOnlyList<string> RequestUris => _requestUris;
 
-    public IReadOnlyList<string> RequestBodies
-    {
-        get { return _requestBodies; }
-    }
+    public IReadOnlyList<string> RequestBodies => _requestBodies;
 
     private readonly List<string> _requestPaths = new();
     private readonly List<string> _requestUris = new();
@@ -42,12 +33,12 @@ internal sealed class ClientApiRecordingHttpHandler : HttpMessageHandler
             PriceId = 3001,
             Amount = 650u,
             IsNeedPay = true,
-            RewardsItem = new List<GameFrameX.Application.CommerceCenter.GamePlayerOrder.Dto.PropertyItemResponse> { new() { Id = 1, ItemId = 1, Count = 10, }, },
+            RewardsItem = new List<GameFrameX.Application.CommerceCenter.GamePlayerOrder.Dto.PropertyItemResponse> { new() { Id = 1, ItemId = 1, Count = 10 } },
             MaxBuyCount = 1,
-            AdventureSuffix = "main",
+            AdventureSuffix = "main"
         })).ToString());
-        handler.SetJson("/game/api/req_player_send_item", HttpJsonResultData<string>.Success(JsonHelper.Serialize(new GameFrameX.Client.Api.GameRedeemCode.Dto.PlayerSendItemResponse())).ToString());
-        handler.SetJson("/game/api/req_player_refund_order", HttpJsonResultData<string>.Success(JsonHelper.Serialize(new GameFrameX.Application.CommerceCenter.GamePlayerOrder.Dto.GamePlayerOrderDeliveryReceiptResponse())).ToString());
+        handler.SetJson("/game/api/req_player_send_item", HttpJsonResultData<string>.Success(JsonHelper.Serialize(new PlayerSendItemResponse())).ToString());
+        handler.SetJson("/game/api/req_player_refund_order", HttpJsonResultData<string>.Success(JsonHelper.Serialize(new GamePlayerOrderDeliveryReceiptResponse())).ToString());
         handler.SetJson("https://zlpay.zilancreative.com/submit.php", "window.location.replace('/pay/ok')");
         return handler;
     }
@@ -68,21 +59,18 @@ internal sealed class ClientApiRecordingHttpHandler : HttpMessageHandler
         _requestUris.Add(uri?.ToString() ?? string.Empty);
         var path = uri?.AbsolutePath ?? string.Empty;
         _requestPaths.Add(path);
-        if (request.Content != null)
-        {
-            _requestBodies.Add(await request.Content.ReadAsStringAsync(cancellationToken));
-        }
+        if (request.Content != null) _requestBodies.Add(await request.Content.ReadAsStringAsync(cancellationToken));
 
         var key = _responses.ContainsKey(uri?.ToString() ?? string.Empty)
-                      ? uri!.ToString()
-                      : path;
+            ? uri!.ToString()
+            : path;
         var payload = _responses.TryGetValue(key, out var response)
-                          ? response
-                          : HttpJsonResultData<string>.NotFound().ToString();
+            ? response
+            : HttpJsonResultData<string>.NotFound().ToString();
 
         return new HttpResponseMessage(HttpStatusCode.OK)
         {
-            Content = new StringContent(payload, Encoding.UTF8, "application/json"),
+            Content = new StringContent(payload, Encoding.UTF8, "application/json")
         };
     }
 }

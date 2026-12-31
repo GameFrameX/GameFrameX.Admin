@@ -33,7 +33,7 @@ public sealed class PaymentPackageIdentityTests
             {
                 UserName = "guest-c108",
                 Password = "right-password",
-                PackageId = CommerceTestContext.PackageId,
+                PackageId = CommerceTestContext.PackageId
             });
 
             Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
@@ -57,7 +57,7 @@ public sealed class PaymentPackageIdentityTests
             var result = await controller.Register(new GameAccountGuestRegisterRequest
             {
                 UserName = "guest-c108",
-                Password = "right-password",
+                Password = "right-password"
             });
 
             var root = ClientApiResultReader.Read(result);
@@ -132,5 +132,4 @@ public sealed class PaymentPackageIdentityTests
             Assert.Equal((int)PaymentErrorCode.PackageIdentityRequired, ClientApiResultReader.Code(root));
         }
     }
-
 }

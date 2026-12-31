@@ -25,12 +25,12 @@ public sealed class GameUserArchiveOtherProgressTests
             {
                 UserId = 5001,
                 Version = "1.0.0",
-                SyncList = new List<string> { "item", },
+                SyncList = new List<string> { "item" },
                 User = new List<GameUserArchiveUserBranch>
                 {
-                    new() { Gold = "999", Gem = "88", SkipProp = "7", Level = "66", Progress = 500, Energy = "30", Day = 3, },
+                    new() { Gold = "999", Gem = "88", SkipProp = "7", Level = "66", Progress = 500, Energy = "30", Day = 3 }
                 },
-                Item = new List<string> { "item_1,1", },
+                Item = new List<string> { "item_1,1" },
                 CurrentTask = "task_9",
                 CurrentChapter = 5,
                 OrderChapterId = 2,
@@ -39,10 +39,10 @@ public sealed class GameUserArchiveOtherProgressTests
                 Badge = "badge_1",
                 BadgeCount = 1,
                 Frame = "frame_1",
-                FrameCount = 2,
+                FrameCount = 2
             });
 
-            var result = await controller.GetOtherProgress(new GameUserArchiveOtherProgressRequest { OtherId = 5001, Version = "1.0.0", });
+            var result = await controller.GetOtherProgress(new GameUserArchiveOtherProgressRequest { OtherId = 5001, Version = "1.0.0" });
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(result));
             Assert.Equal(0, data.GetProperty("Rcode").GetInt64());
             Assert.True(data.GetProperty("SyncTime").GetInt64() > 0);
@@ -64,7 +64,7 @@ public sealed class GameUserArchiveOtherProgressTests
         {
             var controller = CreateController(db);
 
-            var result = await controller.GetOtherProgress(new GameUserArchiveOtherProgressRequest { OtherId = 5999, Version = "1.0.0", });
+            var result = await controller.GetOtherProgress(new GameUserArchiveOtherProgressRequest { OtherId = 5999, Version = "1.0.0" });
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(result));
             Assert.Equal(1, data.GetProperty("Rcode").GetInt64());
         }

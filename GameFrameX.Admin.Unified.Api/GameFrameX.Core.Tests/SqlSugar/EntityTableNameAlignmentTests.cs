@@ -15,15 +15,15 @@ public class EntityTableNameAlignmentTests
     public void AllEntities_ClassNameUnderlinedEqualsPhysicalTableName()
     {
         var failures = EntityTypes()
-                       .Select(type => new
-                       {
-                           Type = type,
-                           Expected = UtilMethods.ToUnderLine(type.Name),
-                           Actual = SqlSugarEntityBoundary.GetPhysicalTableName(type, type.Name),
-                       })
-                       .Where(item => !string.Equals(item.Expected, item.Actual, StringComparison.Ordinal))
-                       .Select(item => $"{item.Type.Name}|className={item.Expected}|physical={item.Actual}")
-                       .ToList();
+            .Select(type => new
+            {
+                Type = type,
+                Expected = UtilMethods.ToUnderLine(type.Name),
+                Actual = SqlSugarEntityBoundary.GetPhysicalTableName(type, type.Name)
+            })
+            .Where(item => !string.Equals(item.Expected, item.Actual, StringComparison.Ordinal))
+            .Select(item => $"{item.Type.Name}|className={item.Expected}|physical={item.Actual}")
+            .ToList();
 
         Assert.Empty(failures);
     }
@@ -31,7 +31,7 @@ public class EntityTableNameAlignmentTests
     private static IEnumerable<Type> EntityTypes()
     {
         return typeof(SystemUserEntity).Assembly.GetTypes()
-                                       .Where(type => type is { IsClass: true, IsAbstract: false, }
-                                                      && type.IsDefined(typeof(SugarTable), false));
+            .Where(type => type is { IsClass: true, IsAbstract: false }
+                           && type.IsDefined(typeof(SugarTable), false));
     }
 }

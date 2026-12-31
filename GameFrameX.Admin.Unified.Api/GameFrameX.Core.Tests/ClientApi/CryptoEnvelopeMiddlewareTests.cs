@@ -59,14 +59,17 @@ public sealed class CryptoEnvelopeMiddlewareTests
     private const ulong E2Mid = 2;
     private const long E2Ts = 1755244801;
     private const string E2IvHex = "101112131415161718191a1b";
-    private const string E2PayloadHex = "7b22726f7773223a5b7b226964223a302c2273636f7265223a307d2c7b226964223a312c2273636f7265223a377d2c7b226964223a322c2273636f7265223a31347d2c7b226964223a332c2273636f7265223a32317d2c7b226964223a342c2273636f7265223a32387d2c7b226964223a352c2273636f7265223a33357d2c7b226964223a362c2273636f7265223a34327d2c7b226964223a372c2273636f7265223a34397d2c7b226964223a382c2273636f7265223a35367d2c7b226964223a392c2273636f7265223a36337d2c7b226964223a31302c2273636f7265223a37307d2c7b226964223a31312c2273636f7265223a37377d2c7b226964223a31322c2273636f7265223a38347d2c7b226964223a31332c2273636f7265223a39317d2c7b226964223a31342c2273636f7265223a39387d2c7b226964223a31352c2273636f7265223a3130357d2c7b226964223a31362c2273636f7265223a3131327d2c7b226964223a31372c2273636f7265223a3131397d2c7b226964223a31382c2273636f7265223a3132367d2c7b226964223a31392c2273636f7265223a3133337d2c7b226964223a32302c2273636f7265223a3134307d2c7b226964223a32312c2273636f7265223a3134377d2c7b226964223a32322c2273636f7265223a3135347d2c7b226964223a32332c2273636f7265223a3136317d2c7b226964223a32342c2273636f7265223a3136387d2c7b226964223a32352c2273636f7265223a3137357d2c7b226964223a32362c2273636f7265223a3138327d2c7b226964223a32372c2273636f7265223a3138397d2c7b226964223a32382c2273636f7265223a3139367d2c7b226964223a32392c2273636f7265223a3230337d2c7b226964223a33302c2273636f7265223a3231307d2c7b226964223a33312c2273636f7265223a3231377d2c7b226964223a33322c2273636f7265223a3232347d2c7b226964223a33332c2273636f7265223a3233317d2c7b226964223a33342c2273636f7265223a3233387d2c7b226964223a33352c2273636f7265223a3234357d2c7b226964223a33362c2273636f7265223a3235327d2c7b226964223a33372c2273636f7265223a3235397d2c7b226964223a33382c2273636f7265223a3236367d2c7b226964223a33392c2273636f7265223a3237337d5d7d";
+
+    private const string E2PayloadHex =
+        "7b22726f7773223a5b7b226964223a302c2273636f7265223a307d2c7b226964223a312c2273636f7265223a377d2c7b226964223a322c2273636f7265223a31347d2c7b226964223a332c2273636f7265223a32317d2c7b226964223a342c2273636f7265223a32387d2c7b226964223a352c2273636f7265223a33357d2c7b226964223a362c2273636f7265223a34327d2c7b226964223a372c2273636f7265223a34397d2c7b226964223a382c2273636f7265223a35367d2c7b226964223a392c2273636f7265223a36337d2c7b226964223a31302c2273636f7265223a37307d2c7b226964223a31312c2273636f7265223a37377d2c7b226964223a31322c2273636f7265223a38347d2c7b226964223a31332c2273636f7265223a39317d2c7b226964223a31342c2273636f7265223a39387d2c7b226964223a31352c2273636f7265223a3130357d2c7b226964223a31362c2273636f7265223a3131327d2c7b226964223a31372c2273636f7265223a3131397d2c7b226964223a31382c2273636f7265223a3132367d2c7b226964223a31392c2273636f7265223a3133337d2c7b226964223a32302c2273636f7265223a3134307d2c7b226964223a32312c2273636f7265223a3134377d2c7b226964223a32322c2273636f7265223a3135347d2c7b226964223a32332c2273636f7265223a3136317d2c7b226964223a32342c2273636f7265223a3136387d2c7b226964223a32352c2273636f7265223a3137357d2c7b226964223a32362c2273636f7265223a3138327d2c7b226964223a32372c2273636f7265223a3138397d2c7b226964223a32382c2273636f7265223a3139367d2c7b226964223a32392c2273636f7265223a3230337d2c7b226964223a33302c2273636f7265223a3231307d2c7b226964223a33312c2273636f7265223a3231377d2c7b226964223a33322c2273636f7265223a3232347d2c7b226964223a33332c2273636f7265223a3233317d2c7b226964223a33342c2273636f7265223a3233387d2c7b226964223a33352c2273636f7265223a3234357d2c7b226964223a33362c2273636f7265223a3235327d2c7b226964223a33372c2273636f7265223a3235397d2c7b226964223a33382c2273636f7265223a3236367d2c7b226964223a33392c2273636f7265223a3237337d5d7d";
+
     private const string E2OracleCtBase64 = "fLNKLSeKC6OJpLW1eVgbzamOBJ4xi8Z7Z6RaV4CKSftA0Mpz3rvnQAyJr05vYuIxrGOiKcxuqIcH4casPVzb6dcgtmlxyAABDzf2kzYXPBzQb0ejiKuO7O6jjeozErkaId7C1/UoM5M9r/nDCbTQ8cP6WCC9oyH8vnpKSTcC8Q+XleXiFK8uzWAmLGyUNBXsI7XJ1pD6njk2uAm7qi55pg3h6i481UjJ4Nl96kJGBUlNQe17rVo0DX+C7b7+E4cqJdOEjc3BRpAWKOL+lDxQv1Ms/KsLrYhOjgY6X+ukfs6NITdXMvo=";
 
     private static CryptoEnvelopeOptions CreateOptions(bool enabled)
     {
         return new CryptoEnvelopeOptions
         {
-            IsEnabled = enabled,
+            IsEnabled = enabled
         };
     }
 
@@ -76,16 +79,10 @@ public sealed class CryptoEnvelopeMiddlewareTests
         context.Response.Body = new MemoryStream();
         context.Request.Method = "POST";
         context.Request.Path = path;
-        if (!string.IsNullOrEmpty(query))
-        {
-            context.Request.QueryString = new QueryString(query);
-        }
+        if (!string.IsNullOrEmpty(query)) context.Request.QueryString = new QueryString(query);
 
         context.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(envelopeJson));
-        if (cryptoHeader != null)
-        {
-            context.Request.Headers[CryptoEnvelopeMiddleware.CryptoHeader] = cryptoHeader;
-        }
+        if (cryptoHeader != null) context.Request.Headers[CryptoEnvelopeMiddleware.CryptoHeader] = cryptoHeader;
 
 
         return context;
@@ -186,10 +183,7 @@ public sealed class CryptoEnvelopeMiddlewareTests
     private static byte[] HexToBytes(string hex)
     {
         var bytes = new byte[hex.Length / 2];
-        for (var i = 0; i < bytes.Length; i++)
-        {
-            bytes[i] = Convert.ToByte(hex.Substring(i * 2, 2), 16);
-        }
+        for (var i = 0; i < bytes.Length; i++) bytes[i] = Convert.ToByte(hex.Substring(i * 2, 2), 16);
 
         return bytes;
     }
@@ -458,7 +452,7 @@ public sealed class CryptoEnvelopeMiddlewareTests
         var c2s = CryptoEnvelopeMiddleware.DeriveDirectionalKey(HexToBytes(DeriveSessionKeyHex), "c2s");
         var iv = HexToBytes(E2IvHex);
         var aad = CryptoEnvelopeMiddleware.BuildAad(E1Path, E1Ts, 77);
-        var ct = CraftCtBase64(c2s, iv, new byte[] { 0x02, 0x78, }, aad);
+        var ct = CraftCtBase64(c2s, iv, new byte[] { 0x02, 0x78 }, aad);
         var envelope = "{\"v\":1,\"kid\":\"" + VectorKid + "\",\"mid\":77,\"ts\":" + E1Ts.ToString()
                        + ",\"iv\":\"" + Convert.ToBase64String(iv) + "\",\"ct\":\"" + ct + "\"}";
         var nextCalled = false;
@@ -661,7 +655,7 @@ public sealed class CryptoEnvelopeMiddlewareTests
 
         static SessionKeyEntity Key(long? notBefore, long? expire, bool enabled)
         {
-            return new SessionKeyEntity { NotBeforeTime = notBefore, ExpireTime = expire, IsEnabled = enabled, };
+            return new SessionKeyEntity { NotBeforeTime = notBefore, ExpireTime = expire, IsEnabled = enabled };
         }
     }
 
@@ -691,17 +685,14 @@ public sealed class CryptoEnvelopeMiddlewareTests
                 IsEnabled = enabled,
                 NotBeforeTime = notBefore,
                 ExpireTime = expire,
-                CreatedTime = 1000,
+                CreatedTime = 1000
             });
         }
 
         public Task<SessionKeyLookup> ResolveAsync(string kid)
         {
             var entity = _keys.FirstOrDefault(x => x.Kid == kid);
-            if (entity == null)
-            {
-                return Task.FromResult(new SessionKeyLookup(SessionKeyLookupResult.NotFound, kid, null));
-            }
+            if (entity == null) return Task.FromResult(new SessionKeyLookup(SessionKeyLookupResult.NotFound, kid, null));
 
             var result = SessionKeyResolver.Judge(entity, TimerHelper.UnixTimeSeconds());
             return Task.FromResult(new SessionKeyLookup(result, kid, result == SessionKeyLookupResult.Active ? entity.Secret : null));

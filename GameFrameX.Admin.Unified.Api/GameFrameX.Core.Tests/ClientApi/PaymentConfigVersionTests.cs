@@ -22,11 +22,15 @@ public sealed class PaymentConfigVersionTests
                 var package = db.SeedPackage(7001, "mini.game");
                 var app = package.ApplicationId;
                 var channel = WeChatMiniGameDeliveryTests.Options("sandbox", app);
-                var config = new GamePaymentConfigEntity { Id = 501, PackageId = 7001, ApplicationId = app,
-                    PayChannel = "wechatminigame", IsSandbox = true, IsEnabled = true, IsDeleted = false, Remark = "" };
+                var config = new GamePaymentConfigEntity
+                {
+                    Id = 501, PackageId = 7001, ApplicationId = app,
+                    PayChannel = "wechatminigame", IsSandbox = true, IsEnabled = true, IsDeleted = false, Remark = ""
+                };
                 Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, null);
                 Assert.Throws<InvalidOperationException>(() => PaymentConfigCrypto.EncryptConfigJson(config.PayChannel, JsonSerializer.Serialize(channel)));
                 Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, "offline-test-only");
+
                 async Task Publish()
                 {
                     var json = JsonSerializer.Serialize(channel);
@@ -34,12 +38,15 @@ public sealed class PaymentConfigVersionTests
                     Assert.True(SecretCrypto.IsEncrypted(config.ConfigJson));
                     var result = await db.MainDb.Ado.UseTranAsync(async () =>
                     {
-                        if (config.CurrentVersionId == null) { await db.MainDb.Insertable(config).ExecuteCommandAsync(); }
-                        else { await db.MainDb.Updateable(config).ExecuteCommandAsync(); }
+                        if (config.CurrentVersionId == null)
+                            await db.MainDb.Insertable(config).ExecuteCommandAsync();
+                        else
+                            await db.MainDb.Updateable(config).ExecuteCommandAsync();
                         await PaymentVersions.PublishAsync(db.MainDb, config, json);
                     });
                     Assert.True(result.IsSuccess, result.ErrorMessage);
                 }
+
                 await Publish();
                 var source = new DatabaseMiniGameOptions(db.MainDb);
                 source.ValidateStartup();
@@ -52,9 +59,12 @@ public sealed class PaymentConfigVersionTests
                 {
                     var release = WeChatMiniGameDeliveryTests.Options("release", app);
                     var json = JsonSerializer.Serialize(release);
-                    var peer = new GamePaymentConfigEntity { Id = 502, PackageId = 7001, ApplicationId = app,
+                    var peer = new GamePaymentConfigEntity
+                    {
+                        Id = 502, PackageId = 7001, ApplicationId = app,
                         PayChannel = "wechatminigame", IsSandbox = false, IsEnabled = true, IsDeleted = false, Remark = "",
-                        ConfigJson = PaymentConfigCrypto.EncryptConfigJson(config.PayChannel, json) };
+                        ConfigJson = PaymentConfigCrypto.EncryptConfigJson(config.PayChannel, json)
+                    };
                     await db.MainDb.Insertable(peer).ExecuteCommandAsync();
                     await PaymentVersions.PublishAsync(db.MainDb, peer, json);
                     source.ValidateStartup();
@@ -69,12 +79,16 @@ public sealed class PaymentConfigVersionTests
                 {
                     await db.MainDb.Ado.RollbackTranAsync();
                 }
+
                 await db.MainDb.Ado.BeginTranAsync();
                 try
                 {
-                    var duplicate = new GamePaymentConfigEntity { Id = 503, PackageId = 7003, ApplicationId = app,
+                    var duplicate = new GamePaymentConfigEntity
+                    {
+                        Id = 503, PackageId = 7003, ApplicationId = app,
                         PayChannel = "wechatminigame", IsSandbox = true, IsEnabled = true, IsDeleted = false, Remark = "",
-                        ConfigJson = config.ConfigJson };
+                        ConfigJson = config.ConfigJson
+                    };
                     db.SeedPackage(7003, "mini.duplicate");
                     await db.MainDb.Insertable(duplicate).ExecuteCommandAsync();
                     await PaymentVersions.PublishAsync(db.MainDb, duplicate, JsonSerializer.Serialize(channel));
@@ -84,6 +98,7 @@ public sealed class PaymentConfigVersionTests
                 {
                     await db.MainDb.Ado.RollbackTranAsync();
                 }
+
                 var original = source.FindPayment(app, 7001, "sandbox");
                 Assert.NotNull(original);
                 channel.MessagePushToken = "rotated-token";
@@ -135,6 +150,9 @@ public sealed class PaymentConfigVersionTests
                 Assert.Equal(original.AppKey, source.FindBound(app, 7001, 7001, "sandbox", original.VersionId)?.AppKey);
             }
         }
-        finally { Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, oldKey); }
+        finally
+        {
+            Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, oldKey);
+        }
     }
 }

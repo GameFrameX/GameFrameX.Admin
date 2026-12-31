@@ -32,7 +32,6 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
         SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
         _authorization = new ReadServiceTestAuthorization(_db, "api/onlineAssetGrantCommand/grant", "api/onlineAssetGrantCommand/revoke");
         _db.CodeFirst.InitTables(
-
             typeof(GameAreaEntity));
     }
 
@@ -49,7 +48,7 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
         {
             TransactionId = "tx-1",
             IdempotencyKey = "BO-CALLER-1",
-            Status = "Accepted",
+            Status = "Accepted"
         });
         var service = CreateService(fake);
 
@@ -61,8 +60,8 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
             BusinessOrderNumber = "BO-CALLER-1",
             GrantItems = new List<OnlineAssetGrantItemRequest>
             {
-                new() { ItemOrCurrencyType = "gold", Quantity = 100, },
-            },
+                new() { ItemOrCurrencyType = "gold", Quantity = 100 }
+            }
         });
 
         var call = Assert.Single(fake.Calls);
@@ -86,7 +85,7 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
     {
         await OnlineAssetTestSupport.SeedScopeAsync(_db);
         var fake = new OnlineAssetTestSupport.FakeOnlineServerClient();
-        fake.SetPayload(new OnlineAssetGrantAckResponse { TransactionId = "tx-2", Status = "Accepted", });
+        fake.SetPayload(new OnlineAssetGrantAckResponse { TransactionId = "tx-2", Status = "Accepted" });
         var service = CreateService(fake);
 
         var response = await _authorization.For("api/onlineAssetGrantCommand/grant", service).GrantAsync(new OnlineAssetGrantRequest
@@ -96,8 +95,8 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
             Reason = "manual grant",
             GrantItems = new List<OnlineAssetGrantItemRequest>
             {
-                new() { ItemOrCurrencyType = "gold", Quantity = 1, },
-            },
+                new() { ItemOrCurrencyType = "gold", Quantity = 1 }
+            }
         });
 
         var call = Assert.Single(fake.Calls);
@@ -125,8 +124,8 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
             Reason = string.Empty,
             GrantItems = new List<OnlineAssetGrantItemRequest>
             {
-                new() { ItemOrCurrencyType = "gold", Quantity = 1, },
-            },
+                new() { ItemOrCurrencyType = "gold", Quantity = 1 }
+            }
         }));
 
         Assert.Equal((int)CommonErrorCode.ParameterValidationFailed, exception.Code);
@@ -148,7 +147,7 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
             ServerId = OnlineAssetTestSupport.Area1001,
             PlayerId = "player-1",
             Reason = "manual",
-            GrantItems = new List<OnlineAssetGrantItemRequest>(),
+            GrantItems = new List<OnlineAssetGrantItemRequest>()
         }));
 
         Assert.Equal((int)CommonErrorCode.ParameterValidationFailed, exception.Code);
@@ -172,8 +171,8 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
             Reason = "manual",
             GrantItems = new List<OnlineAssetGrantItemRequest>
             {
-                new() { ItemOrCurrencyType = "gold", Quantity = 0, },
-            },
+                new() { ItemOrCurrencyType = "gold", Quantity = 0 }
+            }
         }));
 
         Assert.Equal((int)CommonErrorCode.ParameterValidationFailed, exception.Code);
@@ -188,7 +187,7 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
     {
         await OnlineAssetTestSupport.SeedScopeAsync(_db);
         var fake = new OnlineAssetTestSupport.FakeOnlineServerClient();
-        fake.SetPayload(new OnlineAssetGrantAckResponse { TransactionId = "tx-r1", Status = "Accepted", });
+        fake.SetPayload(new OnlineAssetGrantAckResponse { TransactionId = "tx-r1", Status = "Accepted" });
         var service = CreateService(fake);
 
         var response = await _authorization.For("api/onlineAssetGrantCommand/revoke", service).RevokeAsync(new OnlineAssetRevokeRequest
@@ -196,7 +195,7 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
             ServerId = OnlineAssetTestSupport.Area1001,
             PlayerId = "player-1",
             TransactionId = "tx-original",
-            Reason = "rollback",
+            Reason = "rollback"
         });
 
         var call = Assert.Single(fake.Calls);
@@ -223,7 +222,7 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
             ServerId = OnlineAssetTestSupport.Area1001,
             PlayerId = "player-1",
             TransactionId = string.Empty,
-            Reason = "rollback",
+            Reason = "rollback"
         }));
 
         Assert.Equal((int)CommonErrorCode.ParameterValidationFailed, exception.Code);
@@ -250,8 +249,8 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
             BusinessOrderNumber = "BO-DUP-1",
             GrantItems = new List<OnlineAssetGrantItemRequest>
             {
-                new() { ItemOrCurrencyType = "gold", Quantity = 1, },
-            },
+                new() { ItemOrCurrencyType = "gold", Quantity = 1 }
+            }
         }));
 
         Assert.Equal((int)OnlineErrorCode.DuplicateRequest, exception.Code);
@@ -275,8 +274,8 @@ public sealed class OnlineAssetGrantCommandServiceTests : IDisposable
             Reason = "manual",
             GrantItems = new List<OnlineAssetGrantItemRequest>
             {
-                new() { ItemOrCurrencyType = "gold", Quantity = 1, },
-            },
+                new() { ItemOrCurrencyType = "gold", Quantity = 1 }
+            }
         }));
 
         Assert.Equal(404, exception.HttpStatusCode);

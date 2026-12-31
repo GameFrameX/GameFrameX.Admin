@@ -72,7 +72,7 @@ public class GameCommodityEntityContractTests
         var json = JsonSerializer.Serialize(new GameCommodityResponse
         {
             Id = 4664278385747429000,
-            CategoryId = 7451234567890123,
+            CategoryId = 7451234567890123
         }, options);
 
         Assert.Contains("\"CategoryId\":\"7451234567890123\"", json);

@@ -23,7 +23,11 @@ namespace GameFrameX.Core.Tests.Application;
 public sealed class ProfileDeactivationTests
 {
     private readonly Xunit.Abstractions.ITestOutputHelper _output;
-    public ProfileDeactivationTests(Xunit.Abstractions.ITestOutputHelper output) => _output = output;
+
+    public ProfileDeactivationTests(Xunit.Abstractions.ITestOutputHelper output)
+    {
+        _output = output;
+    }
 
     [SkippableFact]
     public async Task PostgreSql_RealHttp_DeactivationPreservesBannedProfileAndOtherApplication()
@@ -70,22 +74,23 @@ public sealed class ProfileDeactivationTests
                                     Assert.Equal(ApplicationTestHost.Member, stopped.DeletedId);
                                     var stoppedBefore = JsonSerializer.Serialize(stopped);
                                     foreach (var action in new[] { "delete", "ban", "unseal" })
-                                    {
                                         using (var repeated = await host.Post("api/gameUser/" + action, ApplicationTestHost.Member, host.A, new { id = host.Player }))
                                         {
                                             Assert.Equal(HttpStatusCode.NotFound, repeated.StatusCode);
                                             Assert.Equal(await Error(absent), await Error(repeated));
                                         }
-                                    }
+
                                     Assert.Equal(stoppedBefore, JsonSerializer.Serialize(await RawProfile(host.Db, host.A, host.Player)));
                                     Assert.Equal(globalBefore, JsonSerializer.Serialize(await host.Db.Queryable<GameUserEntity>().InSingleAsync(host.Player)));
                                     Assert.Equal(otherBefore, JsonSerializer.Serialize(await host.Profile(host.B)));
-                                    _output.WriteLine(JsonSerializer.Serialize(new { provider = "PostgreSQL", applicationId = host.A, userId = host.Player,
+                                    _output.WriteLine(JsonSerializer.Serialize(new
+                                    {
+                                        provider = "PostgreSQL", applicationId = host.A, userId = host.Player,
                                         stopped.Id, stopped.IsDeleted, stopped.Status, stopped.DeleteTime, stopped.DeletedId,
-                                        globalAccountUnchanged = true, otherApplicationUnchanged = true, repeatedMutations = "404", retainedProfileCount = 2 }));
+                                        globalAccountUnchanged = true, otherApplicationUnchanged = true, repeatedMutations = "404", retainedProfileCount = 2
+                                    }));
                                     Assert.Equal(2, await host.Db.Queryable<GameAppPlayerProfileEntity>().ClearFilter().CountAsync(p => p.UserId == host.Player));
                                     foreach (var action in new[] { "page", "select", "selectString" })
-                                    {
                                         using (var a = await host.Post("api/gameUser/" + action, ApplicationTestHost.Member, host.A, new { id = host.Player, page = 1, pageSize = 20 }))
                                         {
                                             using (var b = await host.Post("api/gameUser/" + action, ApplicationTestHost.OperatorA, host.B, new { id = host.Player, page = 1, pageSize = 20 }))
@@ -96,7 +101,6 @@ public sealed class ProfileDeactivationTests
                                                 Assert.Contains(host.Player.ToString(), await b.Content.ReadAsStringAsync());
                                             }
                                         }
-                                    }
                                 }
                             }
                         }
@@ -104,7 +108,10 @@ public sealed class ProfileDeactivationTests
                 }
             }
         }
-        finally { await host.DisposeAsync(); }
+        finally
+        {
+            await host.DisposeAsync();
+        }
     }
 
     [Fact]
@@ -127,13 +134,15 @@ public sealed class ProfileDeactivationTests
                 }
                 else
                 {
-                    var menu = await host.Db.Queryable<GameFrameX.Entity.Global.GlobalMenuEntity>().FirstAsync(m => m.Key == "gameUserEntity:" + action);
+                    var menu = await host.Db.Queryable<Entity.Global.GlobalMenuEntity>().FirstAsync(m => m.Key == "gameUserEntity:" + action);
                     Assert.NotNull(menu);
                     menuId = menu.Id;
                 }
+
                 menuIds.Add(menuId);
                 await host.SeedEndpointAsync("POST", GameFrameX.Core.Authorization.ApiEndpointIdentity.NormalizeRoutePath("api/gameUser/" + action), false, menuId);
             }
+
             foreach (var action in new[] { "page", "detail", "select", "selectString" })
             {
                 var button = 77200L + menuIds.Count;
@@ -142,6 +151,7 @@ public sealed class ProfileDeactivationTests
                 await host.SeedEndpointAsync(action == "detail" ? "GET" : "POST", route, false, button);
                 menuIds.Add(button);
             }
+
             var role = await host.SeedTemplateRoleAsync("PROFILE_OPERATOR", menuIds.ToArray());
             await host.GrantFromSuperAdministratorAsync(a, ApplicationTestHost.Member, role);
             await host.GrantFromSuperAdministratorAsync(b, ApplicationTestHost.Member, role);
@@ -188,18 +198,25 @@ public sealed class ProfileDeactivationTests
                     SetContext(a, "selectString");
                     Assert.Empty(await service.SelectStringAsync(new BaseSelectPageRequest()));
                 }
+
                 Assert.Equal(stoppedBefore, JsonSerializer.Serialize(await RawProfile(host.Db, a, user.Id)));
                 Assert.Equal(2, await host.Db.Queryable<GameAppPlayerProfileEntity>().ClearFilter().CountAsync(p => p.UserId == user.Id));
                 Assert.True(await host.Db.Queryable<GamePlayerEntity>().AnyAsync(r => r.UserId == user.Id));
                 Assert.Equal(globalBefore, JsonSerializer.Serialize(await host.Db.Queryable<GameUserEntity>().InSingleAsync(user.Id)));
                 Assert.Equal(otherBefore, JsonSerializer.Serialize(await RawProfile(host.Db, b, user.Id)));
-                _output.WriteLine(JsonSerializer.Serialize(new { provider = "SQLite", applicationId = a, userId = user.Id,
+                _output.WriteLine(JsonSerializer.Serialize(new
+                {
+                    provider = "SQLite", applicationId = a, userId = user.Id,
                     stopped.Id, stopped.IsDeleted, stopped.Status, stopped.DeleteTime, stopped.DeletedId, stopped.DeletedName,
-                    globalAccountUnchanged = true, otherApplicationUnchanged = true, playerRetainedWithoutRevival = true, retainedProfileCount = 2 }));
+                    globalAccountUnchanged = true, otherApplicationUnchanged = true, playerRetainedWithoutRevival = true, retainedProfileCount = 2
+                }));
                 SetContext(b, "detail");
                 Assert.Equal(user.Id, (await service.GetAsync(new BaseIdRequest { Id = user.Id })).Id);
             }
-            finally { new HttpContextAccessor().HttpContext = null; }
+            finally
+            {
+                new HttpContextAccessor().HttpContext = null;
+            }
         }
     }
 
@@ -218,13 +235,17 @@ public sealed class ProfileDeactivationTests
         }
     }
 
-    private static Task<GameAppPlayerProfileEntity> RawProfile(ISqlSugarClient db, long application, long user) =>
-        db.Queryable<GameAppPlayerProfileEntity>().ClearFilter().FirstAsync(p => p.ApplicationId == application && p.UserId == user);
+    private static Task<GameAppPlayerProfileEntity> RawProfile(ISqlSugarClient db, long application, long user)
+    {
+        return db.Queryable<GameAppPlayerProfileEntity>().ClearFilter().FirstAsync(p => p.ApplicationId == application && p.UserId == user);
+    }
 
     private static async Task Insert<T>(ISqlSugarClient db, T entity) where T : class, new()
     {
         foreach (var property in typeof(T).GetProperties().Where(p => p.CanWrite && p.PropertyType == typeof(string)))
-            { if (property.GetValue(entity) == null) { property.SetValue(entity, string.Empty); } }
+            if (property.GetValue(entity) == null)
+                property.SetValue(entity, string.Empty);
+
         await db.Insertable(entity).ExecuteCommandAsync();
     }
 
@@ -235,8 +256,8 @@ public sealed class ProfileDeactivationTests
             User = new ClaimsPrincipal(new ClaimsIdentity(new[]
             {
                 new Claim(ClaimConst.UserId, ApplicationTestHost.Member.ToString()),
-                new Claim(ClaimConst.RealName, "profile-actor"),
-            }, "profile-regression")),
+                new Claim(ClaimConst.RealName, "profile-actor")
+            }, "profile-regression"))
         };
         context.Request.Method = action == "detail" ? "GET" : "POST";
         context.Request.Path = "/api/gameUser/" + action;

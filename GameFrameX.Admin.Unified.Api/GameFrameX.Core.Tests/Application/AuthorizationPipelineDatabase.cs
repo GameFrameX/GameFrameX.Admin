@@ -41,7 +41,7 @@ public sealed class AuthorizationPipelineDatabase : IDisposable
     public const long MailButton = 81101;
     public const long ReaderButton = 81102;
     public const long PlatformButton = 81103;
-    public static readonly long CreateApplicationButton = global::GameFrameX.Core.Const.MenuSeed.StableSeedId.Menu("application:add");
+    public static readonly long CreateApplicationButton = Const.MenuSeed.StableSeedId.Menu("application:add");
 
     private static readonly Type[] EntityTypes =
     {
@@ -60,7 +60,7 @@ public sealed class AuthorizationPipelineDatabase : IDisposable
         typeof(ApplicationMemberEntity),
         typeof(SystemConfigEntity),
         typeof(LogOperationEntity),
-        typeof(SystemLogOperationEntity),
+        typeof(SystemLogOperationEntity)
     };
 
     private readonly SqlSugarScope _client;
@@ -82,11 +82,11 @@ public sealed class AuthorizationPipelineDatabase : IDisposable
                 ConfigId = "main",
                 DbType = DbType.Sqlite,
                 ConnectionString = $"DataSource={_sqlitePath}",
-                DbSettings = new DbSettings { EnableInitDb = true, EnableDiffLog = false, },
-                TableSettings = new TableSettings { EnableInitTable = true, EnableIncreTable = false, },
-                SeedSettings = new SeedSettings { EnableInitSeed = true, EnableIncreSeed = false, },
+                DbSettings = new DbSettings { EnableInitDb = true, EnableDiffLog = false },
+                TableSettings = new TableSettings { EnableInitTable = true, EnableIncreTable = false },
+                SeedSettings = new SeedSettings { EnableInitSeed = true, EnableIncreSeed = false },
                 // 与生产宿主一致：审计列与雪花主键由 AOP 注入。
-                AopEvents = new AopEvents { DataExecuting = SqlSugarAopHelper.HandleBaseAudit, },
+                AopEvents = new AopEvents { DataExecuting = SqlSugarAopHelper.HandleBaseAudit }
             };
             SqlSugarSetup.SetDbConfig(config);
             ProviderName = "SQLite";
@@ -94,12 +94,12 @@ public sealed class AuthorizationPipelineDatabase : IDisposable
         else
         {
             _postgres = postgres;
-            config = postgres.BuildDbConfig("main", enableSeed: true);
-            config.AopEvents = new AopEvents { DataExecuting = SqlSugarAopHelper.HandleBaseAudit, };
+            config = postgres.BuildDbConfig("main", true);
+            config.AopEvents = new AopEvents { DataExecuting = SqlSugarAopHelper.HandleBaseAudit };
             ProviderName = "PostgreSQL";
         }
 
-        _client = new SqlSugarScope(new List<ConnectionConfig> { config, });
+        _client = new SqlSugarScope(new List<ConnectionConfig> { config });
         try
         {
             SqlSugarSetup.InitDatabase(_client, config, EntityTypes);
@@ -130,7 +130,7 @@ public sealed class AuthorizationPipelineDatabase : IDisposable
             AccountType = AccountTypeEnum.SystemAdmin,
             RealName = account,
             IsEnabled = true,
-            IsDeleted = false,
+            IsDeleted = false
         };
         FillEmptyStrings(user);
         await _client.Insertable(user).ExecuteCommandAsync();
@@ -146,7 +146,7 @@ public sealed class AuthorizationPipelineDatabase : IDisposable
             AccountType = AccountTypeEnum.SuperAdmin,
             RealName = account,
             IsEnabled = true,
-            IsDeleted = false,
+            IsDeleted = false
         };
         FillEmptyStrings(user);
         await _client.Insertable(user).ExecuteCommandAsync();
@@ -162,7 +162,7 @@ public sealed class AuthorizationPipelineDatabase : IDisposable
             Key = key,
             Title = key,
             IsEnabled = true,
-            IsDeleted = false,
+            IsDeleted = false
         }).ExecuteCommandAsync();
     }
 
@@ -175,16 +175,16 @@ public sealed class AuthorizationPipelineDatabase : IDisposable
             Code = code,
             Usage = usage,
             IsApplicationAdministrator = isApplicationAdministrator,
-            IsEnabled = true,
+            IsEnabled = true
         };
         await _client.Insertable(role).ExecuteCommandAsync();
-        await _client.Insertable(menuIds.Select(menuId => new RoleMenuEntity { RoleId = role.Id, MenuId = menuId, }).ToList()).ExecuteCommandAsync();
+        await _client.Insertable(menuIds.Select(menuId => new RoleMenuEntity { RoleId = role.Id, MenuId = menuId }).ToList()).ExecuteCommandAsync();
         return role.Id;
     }
 
     public async Task GrantPlatformRoleAsync(long userId, long roleId)
     {
-        await _client.Insertable(new UserRoleEntity { UserId = userId, RoleId = roleId, }).ExecuteCommandAsync();
+        await _client.Insertable(new UserRoleEntity { UserId = userId, RoleId = roleId }).ExecuteCommandAsync();
     }
 
     /// <summary>
@@ -196,7 +196,7 @@ public sealed class AuthorizationPipelineDatabase : IDisposable
         {
             Name = code,
             Code = code,
-            IsEnabled = true,
+            IsEnabled = true
         };
         await _client.Insertable(application).ExecuteReturnEntityAsync();
         return application.Id;
@@ -211,7 +211,7 @@ public sealed class AuthorizationPipelineDatabase : IDisposable
         {
             ApplicationId = applicationId,
             UserId = userId,
-            RoleId = roleId,
+            RoleId = roleId
         }).ToList()).ExecuteCommandAsync();
     }
 
@@ -221,16 +221,16 @@ public sealed class AuthorizationPipelineDatabase : IDisposable
     public async Task RevokeMembershipAsync(long applicationId, long userId)
     {
         await _client.Deleteable<ApplicationMemberEntity>()
-                      .Where(member => member.ApplicationId == applicationId && member.UserId == userId)
-                      .ExecuteCommandAsync();
+            .Where(member => member.ApplicationId == applicationId && member.UserId == userId)
+            .ExecuteCommandAsync();
     }
 
     public async Task<List<long>> MemberRoleIdsAsync(long applicationId, long userId)
     {
         return await _client.Queryable<ApplicationMemberEntity>()
-                            .Where(member => member.ApplicationId == applicationId && member.UserId == userId)
-                            .Select(member => member.RoleId)
-                            .ToListAsync();
+            .Where(member => member.ApplicationId == applicationId && member.UserId == userId)
+            .Select(member => member.RoleId)
+            .ToListAsync();
     }
 
     /// <summary>
@@ -239,9 +239,9 @@ public sealed class AuthorizationPipelineDatabase : IDisposable
     public async Task RemoveSuperAdministratorAsync(long userId)
     {
         await _client.Updateable<SystemUserEntity>()
-                     .SetColumns(account => account.IsDeleted == true)
-                     .Where(account => account.Id == userId)
-                     .ExecuteCommandAsync();
+            .SetColumns(account => account.IsDeleted == true)
+            .Where(account => account.Id == userId)
+            .ExecuteCommandAsync();
     }
 
     /// <summary>
@@ -278,27 +278,24 @@ public sealed class AuthorizationPipelineDatabase : IDisposable
     public async Task BindEndpointAsync(string method, string routePath, params long[] menuIds)
     {
         var endpoint = await _client.Queryable<GlobalApiEndpointEntity>()
-                                    .Where(item => item.HttpMethod == method && item.RoutePath == routePath)
-                                    .FirstAsync();
+            .Where(item => item.HttpMethod == method && item.RoutePath == routePath)
+            .FirstAsync();
         Assert.NotNull(endpoint);
         // 部分动作来自真实菜单种子，测试只补充缺少的绑定。
         var existing = await _client.Queryable<GlobalMenuEndpointEntity>()
-                                    .Where(binding => binding.EndpointId == endpoint.Id)
-                                    .Select(binding => binding.MenuId).ToListAsync();
+            .Where(binding => binding.EndpointId == endpoint.Id)
+            .Select(binding => binding.MenuId).ToListAsync();
         var missing = menuIds.Except(existing)
-                             .Select(menuId => new GlobalMenuEndpointEntity { MenuId = menuId, EndpointId = endpoint.Id })
-                             .ToList();
-        if (missing.Count > 0) { await _client.Insertable(missing).ExecuteCommandAsync(); }
+            .Select(menuId => new GlobalMenuEndpointEntity { MenuId = menuId, EndpointId = endpoint.Id })
+            .ToList();
+        if (missing.Count > 0) await _client.Insertable(missing).ExecuteCommandAsync();
     }
 
     public void Dispose()
     {
         _client.Dispose();
         _postgres?.Dispose();
-        if (_sqlitePath != null && File.Exists(_sqlitePath))
-        {
-            File.Delete(_sqlitePath);
-        }
+        if (_sqlitePath != null && File.Exists(_sqlitePath)) File.Delete(_sqlitePath);
     }
 
     /// <summary>
@@ -306,9 +303,6 @@ public sealed class AuthorizationPipelineDatabase : IDisposable
     /// </summary>
     private static void FillEmptyStrings(SystemUserBase user)
     {
-        foreach (var property in user.GetType().GetProperties().Where(item => item.PropertyType == typeof(string) && item.CanWrite))
-        {
-            property.SetValue(user, property.GetValue(user) ?? string.Empty);
-        }
+        foreach (var property in user.GetType().GetProperties().Where(item => item.PropertyType == typeof(string) && item.CanWrite)) property.SetValue(user, property.GetValue(user) ?? string.Empty);
     }
 }

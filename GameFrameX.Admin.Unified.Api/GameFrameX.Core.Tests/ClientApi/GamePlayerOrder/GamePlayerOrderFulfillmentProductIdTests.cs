@@ -93,7 +93,7 @@ public sealed class GamePlayerOrderFulfillmentProductIdTests
     {
         using (var fixture = await GamePlayerOrderFulfillmentFixture.CreateAsync())
         {
-            var order = await fixture.CreatePaidOrderAsync(amountMinor: 600, productId: "100001");
+            var order = await fixture.CreatePaidOrderAsync(600, "100001");
             var key = FulfillmentKeys.Purchase(fixture.ApplicationId, order.OrderId);
             fixture.GameServer.BeforeSendFailure = HttpRequestError.NameResolutionError;
 

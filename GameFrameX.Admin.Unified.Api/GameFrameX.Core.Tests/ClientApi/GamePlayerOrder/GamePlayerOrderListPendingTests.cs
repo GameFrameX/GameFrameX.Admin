@@ -24,9 +24,9 @@ public sealed class GamePlayerOrderListPendingTests
             var controller = GamePlayerOrderTestContext.CreateController(db, options: ContractOptions());
             var created = await CreateCurrencyOrdersAsync(db, controller, 5);
 
-            var first = await PageAsync(controller, List(limit: 2));
-            var second = await PageAsync(controller, List(limit: 2, cursor: first.Cursor));
-            var third = await PageAsync(controller, List(limit: 2, cursor: second.Cursor));
+            var first = await PageAsync(controller, List(2));
+            var second = await PageAsync(controller, List(2, first.Cursor));
+            var third = await PageAsync(controller, List(2, second.Cursor));
 
             Assert.Equal(2, first.Ids.Count);
             Assert.Equal(2, second.Ids.Count);
@@ -40,7 +40,6 @@ public sealed class GamePlayerOrderListPendingTests
             Assert.True(first.AsOf > 0);
             Assert.Equal(JsonValueKind.Null, third.Root.GetProperty("NextCursor").ValueKind);
             Assert.Equal(JsonValueKind.Null, third.Root.GetProperty(nameof(GamePlayerOrderListPendingResponse.Items))[0].GetProperty(nameof(GamePlayerOrderQueryResponse.PayPayload)).ValueKind);
-
         }
     }
 
@@ -75,7 +74,7 @@ public sealed class GamePlayerOrderListPendingTests
             await SetStatusAsync(db, orders[5], GamePlayerOrderStatusEnum.Refunded);
             // orders[4] 保持待支付。
 
-            var page = await PageAsync(controller, List(limit: 10));
+            var page = await PageAsync(controller, List(10));
 
             Assert.Equal(new[] { orders[4], orders[3], orders[2] }, page.Ids);
         }
@@ -89,27 +88,27 @@ public sealed class GamePlayerOrderListPendingTests
             await GamePlayerOrderTestContext.SeedAsync(db);
             var controller = GamePlayerOrderTestContext.CreateController(db, options: ContractOptions());
             var created = await CreateCurrencyOrdersAsync(db, controller, 4);
-            var first = await PageAsync(controller, List(limit: 2));
+            var first = await PageAsync(controller, List(2));
             Assert.Equal(new[] { created[3], created[2] }, first.Ids);
 
             // 翻页期间：新增一笔更新的订单、首页首单变为已付（仍在途）、次页首单被关闭（离开在途）、次页次单变为已付。
             var added = GamePlayerOrderTestContext.OrderIdOf(await controller.Create(
-                GamePlayerOrderTestContext.Create(db.TestApplication.Id, productId: "100001")));
+                GamePlayerOrderTestContext.Create(db.TestApplication.Id, "100001")));
             await SetStatusAsync(db, created[3], GamePlayerOrderStatusEnum.NotShipped);
             await SetStatusAsync(db, created[1], GamePlayerOrderStatusEnum.Voided);
             await SetStatusAsync(db, created[0], GamePlayerOrderStatusEnum.NotShipped);
 
             // 键集分页按 (创建时间, 内部键) 继续：新增订单排在游标之前，只出现在下一轮首页；离开在途的订单不占位，次页只剩仍在途的成员，状态取当前事实。
-            var second = await PageAsync(controller, List(limit: 2, cursor: first.Cursor));
+            var second = await PageAsync(controller, List(2, first.Cursor));
             Assert.Equal(new[] { created[0] }, second.Ids);
             Assert.Null(second.Cursor);
             Assert.Equal((int)GamePlayerOrderStatusEnum.NotShipped, second.Root.GetProperty(nameof(GamePlayerOrderListPendingResponse.Items))[0].GetProperty(nameof(GamePlayerOrderQueryResponse.Status)).GetInt32());
             Assert.DoesNotContain(added, first.Ids.Concat(second.Ids));
             // 同一游标重放得到同一页成员。
-            var secondAgain = await PageAsync(controller, List(limit: 2, cursor: first.Cursor));
+            var secondAgain = await PageAsync(controller, List(2, first.Cursor));
             Assert.Equal(second.Ids, secondAgain.Ids);
             // 新一轮首页反映新增、终局排除与最新状态。
-            var fresh = await PageAsync(controller, List(limit: 10));
+            var fresh = await PageAsync(controller, List(10));
             Assert.Equal(new[] { added, created[3], created[2], created[0] }, fresh.Ids);
             Assert.Equal((int)GamePlayerOrderStatusEnum.NotShipped, fresh.Root.GetProperty(nameof(GamePlayerOrderListPendingResponse.Items))[1].GetProperty(nameof(GamePlayerOrderQueryResponse.Status)).GetInt32());
         }
@@ -123,10 +122,10 @@ public sealed class GamePlayerOrderListPendingTests
             await GamePlayerOrderTestContext.SeedAsync(db);
             var controller = GamePlayerOrderTestContext.CreateController(db, options: ContractOptions());
             await CreateCurrencyOrdersAsync(db, controller, 3);
-            var first = await PageAsync(controller, List(limit: 1));
+            var first = await PageAsync(controller, List(1));
             var tampered = (first.Cursor![0] == 'A' ? 'B' : 'A') + first.Cursor[1..];
 
-            var root = ClientApiResultReader.Read(await controller.ListPendingOrders(List(limit: 1, cursor: tampered)));
+            var root = ClientApiResultReader.Read(await controller.ListPendingOrders(List(1, tampered)));
 
             Assert.Equal((int)GamePlayerOrderErrorCode.InvalidCursor, ClientApiResultReader.Code(root));
         }
@@ -141,10 +140,10 @@ public sealed class GamePlayerOrderListPendingTests
             var clock = new MutableTimeProvider(1_800_000_000);
             var controller = GamePlayerOrderTestContext.CreateController(db, clock: clock);
             await CreateCurrencyOrdersAsync(db, controller, 3);
-            var first = await PageAsync(controller, List(limit: 1));
+            var first = await PageAsync(controller, List(1));
 
             clock.AdvanceSeconds(15 * 60 + 1);
-            var root = ClientApiResultReader.Read(await controller.ListPendingOrders(List(limit: 1, cursor: first.Cursor)));
+            var root = ClientApiResultReader.Read(await controller.ListPendingOrders(List(1, first.Cursor)));
 
             Assert.Equal((int)GamePlayerOrderErrorCode.InvalidCursor, ClientApiResultReader.Code(root));
         }
@@ -158,14 +157,14 @@ public sealed class GamePlayerOrderListPendingTests
             await GamePlayerOrderTestContext.SeedAsync(db);
             var controller = GamePlayerOrderTestContext.CreateController(db, options: ContractOptions());
             await CreateCurrencyOrdersAsync(db, controller, 2);
-            var first = await PageAsync(controller, List(limit: 1));
+            var first = await PageAsync(controller, List(1));
             var foreignController = GamePlayerOrderTestContext.CreateController(db, userId: GamePlayerOrderTestContext.ForeignUserId);
             await foreignController.Create(
-                GamePlayerOrderTestContext.Create(db.TestApplication.Id, productId: "100001", playerId: "3003", accountId: "1002"));
+                GamePlayerOrderTestContext.Create(db.TestApplication.Id, "100001", playerId: "3003", accountId: "1002"));
 
             // 同一游标在其他角色/区服下仍可解析：只按该调用方自己的在途订单从游标位置继续，不会越过身份边界读到别人的订单。
-            var otherArea = await PageAsync(controller, List(limit: 1, cursor: first.Cursor, playerId: "3002", areaId: "2002"));
-            var otherAccount = await PageAsync(foreignController, List(limit: 1, cursor: first.Cursor, playerId: "3003"));
+            var otherArea = await PageAsync(controller, List(1, first.Cursor, "3002", "2002"));
+            var otherAccount = await PageAsync(foreignController, List(1, first.Cursor, "3003"));
 
             Assert.Empty(otherArea.Ids);
             Assert.Null(otherArea.Cursor);
@@ -185,7 +184,7 @@ public sealed class GamePlayerOrderListPendingTests
             // 游标只是 (创建时间, 内部键) 的键集位置：签名有效但没有更早的订单时返回空页，而不是报错。
             var beyond = new GamePlayerOrderCursorCodec(ContractOptions(), TimeProvider.System).Encode(1, 1);
 
-            var page = await PageAsync(controller, List(limit: 1, cursor: beyond));
+            var page = await PageAsync(controller, List(1, beyond));
 
             Assert.Empty(page.Ids);
             Assert.Null(page.Cursor);
@@ -203,7 +202,7 @@ public sealed class GamePlayerOrderListPendingTests
             await GamePlayerOrderTestContext.SeedAsync(db);
             var controller = GamePlayerOrderTestContext.CreateController(db, options: ContractOptions());
 
-            var root = ClientApiResultReader.Read(await controller.ListPendingOrders(List(limit: limit)));
+            var root = ClientApiResultReader.Read(await controller.ListPendingOrders(List(limit)));
 
             Assert.Equal((int)GamePlayerOrderErrorCode.InvalidRequest, ClientApiResultReader.Code(root));
         }
@@ -219,7 +218,7 @@ public sealed class GamePlayerOrderListPendingTests
             await CreateCurrencyOrdersAsync(db, controller, 3);
 
             var byDefault = await PageAsync(controller, List());
-            var byMax = await PageAsync(controller, List(limit: 100));
+            var byMax = await PageAsync(controller, List(100));
 
             Assert.Equal(3, byDefault.Ids.Count);
             Assert.Equal(3, byMax.Ids.Count);
@@ -236,18 +235,18 @@ public sealed class GamePlayerOrderListPendingTests
             var controller = GamePlayerOrderTestContext.CreateController(db, options: ContractOptions());
             var own = await CreateCurrencyOrdersAsync(db, controller, 2);
             await controller.Create(
-                GamePlayerOrderTestContext.Create(db.TestApplication.Id, productId: "100001", playerId: "3002", areaId: "2002"));
+                GamePlayerOrderTestContext.Create(db.TestApplication.Id, "100001", playerId: "3002", areaId: "2002"));
             var foreignController = GamePlayerOrderTestContext.CreateController(db, userId: GamePlayerOrderTestContext.ForeignUserId);
             await foreignController.Create(
-                GamePlayerOrderTestContext.Create(db.TestApplication.Id, productId: "100001", playerId: "3003", accountId: "1002"));
+                GamePlayerOrderTestContext.Create(db.TestApplication.Id, "100001", playerId: "3003", accountId: "1002"));
             var otherEnvironment = await db.MainDb.Queryable<GamePlayerOrderEntity>().SingleAsync(row => row.OrderId == own[0]);
             otherEnvironment.Environment = GamePlayerOrderEnvironment.Release;
             await db.MainDb.Updateable(otherEnvironment).ExecuteCommandAsync();
 
-            var page = await PageAsync(controller, List(limit: 10));
+            var page = await PageAsync(controller, List(10));
 
             Assert.Equal(new[] { own[1], own[0] }, page.Ids);
-            var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.ListPendingOrders(List(limit: 10))));
+            var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.ListPendingOrders(List(10))));
             Assert.Equal(new[] { "sandbox", "release" }, data.GetProperty(nameof(GamePlayerOrderListPendingResponse.Items)).EnumerateArray().Select(x => x.GetProperty(nameof(GamePlayerOrderQueryResponse.Env)).GetString()));
         }
     }
@@ -280,7 +279,7 @@ public sealed class GamePlayerOrderListPendingTests
             AreaId = areaId,
             Limit = limit,
             Cursor = cursor,
-            PackageId = CommerceTestContext.PackageId,
+            PackageId = CommerceTestContext.PackageId
         };
     }
 
@@ -298,10 +297,8 @@ public sealed class GamePlayerOrderListPendingTests
     {
         var ids = new List<string>();
         for (var index = 1; index <= count; index++)
-        {
             ids.Add(GamePlayerOrderTestContext.OrderIdOf(await controller.Create(
-                GamePlayerOrderTestContext.Create(db.TestApplication.Id, productId: "100001"))));
-        }
+                GamePlayerOrderTestContext.Create(db.TestApplication.Id, "100001"))));
 
         return ids;
     }

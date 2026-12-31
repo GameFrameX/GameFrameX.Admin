@@ -23,7 +23,7 @@ public class PlatformCaptchaConfigConcurrencyTests : IDisposable
             DbType = DbType.Sqlite,
             ConnectionString = $"DataSource={_dbPath}",
             InitKeyType = InitKeyType.Attribute,
-            IsAutoCloseConnection = true,
+            IsAutoCloseConnection = true
         });
         _db.CodeFirst.InitTables<SystemConfigEntity>();
     }
@@ -47,9 +47,9 @@ public class PlatformCaptchaConfigConcurrencyTests : IDisposable
 
         // 并发写入：另一请求先把 Value 改为 version=2
         await _db.Updateable<SystemConfigEntity>()
-                 .SetColumns(u => new SystemConfigEntity { Value = SerializeWithVersion(2), UpdateTime = NowSeconds(), })
-                 .Where(u => u.Id == row.Id)
-                 .ExecuteCommandAsync();
+            .SetColumns(u => new SystemConfigEntity { Value = SerializeWithVersion(2), UpdateTime = NowSeconds() })
+            .Where(u => u.Id == row.Id)
+            .ExecuteCommandAsync();
 
         // 用过期基准（version=1 的旧 Value）做 CAS，应 0 行受影响
         var affected = await CasUpdateAsync(row.Id, row.Value, SerializeWithVersion(3));
@@ -86,23 +86,18 @@ public class PlatformCaptchaConfigConcurrencyTests : IDisposable
                     break;
                 }
 
-                if (++attempt >= 8)
-                {
-                    throw new InvalidOperationException("CAS 重试耗尽");
-                }
+                if (++attempt >= 8) throw new InvalidOperationException("CAS 重试耗尽");
             }
 
             if (i == 0)
-            {
                 await _db.Updateable<SystemConfigEntity>()
-                         .SetColumns(u => new SystemConfigEntity { Value = SerializeWithVersion(99), UpdateTime = NowSeconds(), })
-                         .Where(u => u.Id == seeded.Id)
-                         .ExecuteCommandAsync();
-            }
+                    .SetColumns(u => new SystemConfigEntity { Value = SerializeWithVersion(99), UpdateTime = NowSeconds() })
+                    .Where(u => u.Id == seeded.Id)
+                    .ExecuteCommandAsync();
         }
 
         // 三次保存均成功，版本严格单调递增（并发写入的 99 会被下一次重读覆盖为更高的递增值）
-        Assert.Equal(new long[] { 6, 100, 101, }, written);
+        Assert.Equal(new long[] { 6, 100, 101 }, written);
     }
 
     private async Task<SystemConfigEntity> SeedRowAsync(long version)
@@ -129,7 +124,7 @@ public class PlatformCaptchaConfigConcurrencyTests : IDisposable
             RowVersion = 0,
             DeleteTime = 0,
             DeletedId = 0,
-            DeletedName = string.Empty,
+            DeletedName = string.Empty
         };
         await _db.Insertable(row).ExecuteCommandAsync();
         return await _db.Queryable<SystemConfigEntity>().FirstAsync(u => u.Id == row.Id);
@@ -139,22 +134,22 @@ public class PlatformCaptchaConfigConcurrencyTests : IDisposable
     private Task<int> CasUpdateAsync(long id, string? originalValue, string? nextValue)
     {
         return _db.Updateable<SystemConfigEntity>()
-                  .SetColumns(u => new SystemConfigEntity
-                  {
-                      Name = "平台图形验证码配置",
-                      Value = nextValue,
-                      SysFlag = YesNoEnum.Y,
-                      GroupCode = "Security",
-                      Remark = "平台私有登录图形验证码配置",
-                      UpdateTime = NowSeconds(),
-                  })
-                  .Where(u => u.Id == id && u.Value == originalValue)
-                  .ExecuteCommandAsync();
+            .SetColumns(u => new SystemConfigEntity
+            {
+                Name = "平台图形验证码配置",
+                Value = nextValue,
+                SysFlag = YesNoEnum.Y,
+                GroupCode = "Security",
+                Remark = "平台私有登录图形验证码配置",
+                UpdateTime = NowSeconds()
+            })
+            .Where(u => u.Id == id && u.Value == originalValue)
+            .ExecuteCommandAsync();
     }
 
     private static string SerializeWithVersion(long version)
     {
-        return PlatformCaptchaConfigProvider.Serialize(new PlatformCaptchaSettings { Version = version, });
+        return PlatformCaptchaConfigProvider.Serialize(new PlatformCaptchaSettings { Version = version });
     }
 
     private static long NowSeconds()
@@ -165,9 +160,6 @@ public class PlatformCaptchaConfigConcurrencyTests : IDisposable
     public void Dispose()
     {
         _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        if (File.Exists(_dbPath)) File.Delete(_dbPath);
     }
 }

@@ -61,7 +61,6 @@ public sealed class OnlineConsoleMenuSeedTests
         Assert.Equal(MenuTypeEnum.Button, auditPage.Type);
         Assert.Equal(StableSeedId.Menu("route:onlineAuditSearch"), auditPage.Pid);
         Assert.Equal("onlineAuditSearch:page", auditPage.Permission);
-
     }
 
     [Fact]

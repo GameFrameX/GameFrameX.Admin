@@ -22,7 +22,7 @@ public sealed class HmacSignatureGuardTests
     private static readonly HashSet<string> HmacConstructorExemptions = new(StringComparer.Ordinal)
     {
         "GameFrameX.Core/SignatureAuth/CanonicalRequestBuilder.cs",
-        "GameFrameX.Core.Tests/ClientApi/SignatureValidationMiddlewareTests.cs",
+        "GameFrameX.Core.Tests/ClientApi/SignatureValidationMiddlewareTests.cs"
     };
 
     // 守护测试自身需要书写被守护的关键字（G1/G3），自引用豁免
@@ -45,16 +45,16 @@ public sealed class HmacSignatureGuardTests
         // AdMob 与 UnityAds 第三方回调的签名串格式各异；HMAC 计算已收口到 CanonicalRequestBuilder，目录内不自带 HMAC 实现。
         "Advertisement",
         // 签名在 SMTP 与腾讯云 SES 的 SDK 内完成，不在 C267 守护范围。
-        "Email",
+        "Email"
     };
 
     [Fact]
     public void G1_HmacSignatureHelper_AllReferencesRemoved()
     {
         var offenders = EnumerateProductSources()
-                        .Where(f => f != GuardSelfPath)
-                        .Where(f => File.ReadAllText(Path.Combine(RepositoryRoot, f)).Contains("HmacSignatureHelper"))
-                        .ToList();
+            .Where(f => f != GuardSelfPath)
+            .Where(f => File.ReadAllText(Path.Combine(RepositoryRoot, f)).Contains("HmacSignatureHelper"))
+            .ToList();
         AssertNoOffenders(offenders, "G1 HmacSignatureHelper 不得复活");
     }
 
@@ -63,9 +63,9 @@ public sealed class HmacSignatureGuardTests
     {
         var pattern = new Regex(@"new\s+HMACSHA(256|1)?\s*\(", RegexOptions.Compiled);
         var offenders = EnumerateProductSources()
-                        .Where(f => !HmacConstructorExemptions.Contains(f))
-                        .Where(f => pattern.IsMatch(File.ReadAllText(Path.Combine(RepositoryRoot, f))))
-                        .ToList();
+            .Where(f => !HmacConstructorExemptions.Contains(f))
+            .Where(f => pattern.IsMatch(File.ReadAllText(Path.Combine(RepositoryRoot, f))))
+            .ToList();
         AssertNoOffenders(offenders, "G2 HMAC 构造只允许出现在豁免清单内的文件");
     }
 
@@ -73,9 +73,9 @@ public sealed class HmacSignatureGuardTests
     public void G3_SignatureAuthenticationScheme_FullyRemoved()
     {
         var offenders = EnumerateProductSources()
-                        .Where(f => f != GuardSelfPath)
-                        .Where(f => File.ReadAllText(Path.Combine(RepositoryRoot, f)).Contains("SignatureAuthentication"))
-                        .ToList();
+            .Where(f => f != GuardSelfPath)
+            .Where(f => File.ReadAllText(Path.Combine(RepositoryRoot, f)).Contains("SignatureAuthentication"))
+            .ToList();
         AssertNoOffenders(offenders, "G3 SignatureAuthentication 链路不得复活");
     }
 
@@ -84,8 +84,8 @@ public sealed class HmacSignatureGuardTests
     {
         var pattern = new Regex(@"serverSign\s*(==|!=)\s*sign", RegexOptions.Compiled);
         var offenders = EnumerateProductSources()
-                        .Where(f => pattern.IsMatch(File.ReadAllText(Path.Combine(RepositoryRoot, f))))
-                        .ToList();
+            .Where(f => pattern.IsMatch(File.ReadAllText(Path.Combine(RepositoryRoot, f))))
+            .ToList();
         AssertNoOffenders(offenders, "G4 禁止用字符串序数比较签名");
     }
 
@@ -102,10 +102,10 @@ public sealed class HmacSignatureGuardTests
     {
         var enumerated = EnumerateProductSources().ToHashSet(StringComparer.Ordinal);
         var onDisk = new DirectoryInfo(Path.Combine(RepositoryRoot, PaymentScopeDirectory))
-                     .EnumerateFiles("*.cs", SearchOption.AllDirectories)
-                     .Select(file => ToRelativePath(file.FullName))
-                     .Where(path => !IsBuildOutput(path))
-                     .ToList();
+            .EnumerateFiles("*.cs", SearchOption.AllDirectories)
+            .Select(file => ToRelativePath(file.FullName))
+            .Where(path => !IsBuildOutput(path))
+            .ToList();
 
         Assert.NotEmpty(onDisk);
         var missing = onDisk.Where(path => !enumerated.Contains(path)).ToList();
@@ -118,17 +118,17 @@ public sealed class HmacSignatureGuardTests
     public void SolutionProjects_AreEitherScannedOrDeclaredOutOfScope()
     {
         var projectDirectories = XDocument.Load(Path.Combine(RepositoryRoot, "GameFrameX.Admin.Unified.slnx"))
-                                     .Descendants("Project")
-                                     .Select(project => project.Attribute("Path")?.Value)
-                                     .Where(path => !string.IsNullOrWhiteSpace(path))
-                                     .Select(path => path!.Split('\\', '/')[0])
-                                     .ToList();
+            .Descendants("Project")
+            .Select(project => project.Attribute("Path")?.Value)
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .Select(path => path!.Split('\\', '/')[0])
+            .ToList();
 
         Assert.Contains(PaymentScopeDirectory, projectDirectories);
         var unregistered = projectDirectories
-                           .Where(directory => !IsScanScopeDirectory(directory) && !OutOfScopeDirectories.Contains(directory))
-                           .Distinct(StringComparer.Ordinal)
-                           .ToList();
+            .Where(directory => !IsScanScopeDirectory(directory) && !OutOfScopeDirectories.Contains(directory))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
         Assert.True(unregistered.Count == 0,
             "slnx 出现未登记的顶层工程目录，签名守护会漏扫它：让目录名以 GameFrameX. 开头进入扫描域，"
             + "或在 OutOfScopeDirectories 登记并写明理由：" + string.Join(", ", unregistered));
@@ -142,17 +142,12 @@ public sealed class HmacSignatureGuardTests
     {
         var root = new DirectoryInfo(RepositoryRoot);
         foreach (var projectDir in root.EnumerateDirectories().Where(directory => IsScanScopeDirectory(directory.Name)))
+        foreach (var file in projectDir.EnumerateFiles("*.cs", SearchOption.AllDirectories))
         {
-            foreach (var file in projectDir.EnumerateFiles("*.cs", SearchOption.AllDirectories))
-            {
-                var relative = ToRelativePath(file.FullName);
-                if (IsBuildOutput(relative))
-                {
-                    continue;
-                }
+            var relative = ToRelativePath(file.FullName);
+            if (IsBuildOutput(relative)) continue;
 
-                yield return relative;
-            }
+            yield return relative;
         }
     }
 
@@ -176,10 +171,7 @@ public sealed class HmacSignatureGuardTests
     private static string GetRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
-        {
-            directory = directory.Parent;
-        }
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent;
 
         return directory?.FullName ?? throw new InvalidOperationException("Repository root not found from " + AppContext.BaseDirectory);
     }

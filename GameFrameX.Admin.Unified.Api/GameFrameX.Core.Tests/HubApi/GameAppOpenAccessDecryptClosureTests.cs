@@ -71,8 +71,7 @@ public sealed class GameAppOpenAccessDecryptClosureTests : IDisposable
         var middleware = new GameAppOpenAccessAuthMiddleware(_ => Task.CompletedTask);
 
         // 密文存在而密钥缺失：fail-closed 抛 InvalidOperationException（指向环境变量，不回显密文）
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => middleware.InvokeAsync(httpContext, CreateCacheService()));
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => middleware.InvokeAsync(httpContext, CreateCacheService()));
         Assert.Contains(SecretCrypto.KeyEnvironmentVariable, exception.Message, StringComparison.Ordinal);
     }
 
@@ -108,10 +107,7 @@ public sealed class GameAppOpenAccessDecryptClosureTests : IDisposable
 
         _db.MainDb.Updateable(credential).ExecuteCommand();
         var context = CreateSignedRequest("hub-open-access-secret");
-        if (scenario == "tampered")
-        {
-            context.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes("{\"tampered\":true}"));
-        }
+        if (scenario == "tampered") context.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes("{\"tampered\":true}"));
 
         var nextCalled = false;
         var middleware = new GameAppOpenAccessAuthMiddleware(_ =>
@@ -127,7 +123,7 @@ public sealed class GameAppOpenAccessDecryptClosureTests : IDisposable
         {
             "scope" => AuthErrorCode.AuthorizeInvalid,
             "tampered" => AuthErrorCode.SignatureVerifyFailed,
-            _ => AuthErrorCode.Unauthorized,
+            _ => AuthErrorCode.Unauthorized
         };
         context.Response.Body.Position = 0;
         using (var document = await JsonDocument.ParseAsync(context.Response.Body))
@@ -150,7 +146,7 @@ public sealed class GameAppOpenAccessDecryptClosureTests : IDisposable
         var middleware = new GameAppOpenAccessAuthMiddleware(context =>
         {
             nextCount++;
-            Assert.Equal("7801", context.User.FindFirst(GameFrameX.Core.Const.ClaimConst.UserId)?.Value);
+            Assert.Equal("7801", context.User.FindFirst(Const.ClaimConst.UserId)?.Value);
             Assert.Null(context.User.FindFirst("TenantId")); // c406-keep
             return Task.CompletedTask;
         });
@@ -167,7 +163,7 @@ public sealed class GameAppOpenAccessDecryptClosureTests : IDisposable
     {
         var bindUser = new UserEntity
         {
-            Id = 7801, Account = "ci-user", RealName = "CI", Password = "not-a-real-password",
+            Id = 7801, Account = "ci-user", RealName = "CI", Password = "not-a-real-password"
         };
         UserService.NormalizeNewUser(bindUser); // 补齐 NOT NULL 字符串列默认值
         _db.MainDb.Insertable(bindUser).ExecuteCommand();
@@ -177,7 +173,7 @@ public sealed class GameAppOpenAccessDecryptClosureTests : IDisposable
             Id = 7802, BindUserId = 7801,
             Scenario = "ci", Purpose = "unit-test", SubjectName = "unit-test",
             ScopesJson = "[\"PackageBuildReport\"]",
-            AccessKey = "ak-c372-vector", AccessSecret = storedAccessSecret,
+            AccessKey = "ak-c372-vector", AccessSecret = storedAccessSecret
         }).ExecuteCommand();
     }
 

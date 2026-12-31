@@ -27,7 +27,7 @@ public class ProjectJsonSerializerOptionsHostContractTests
         {
             Id = 4664278385747429000,
             CreatedTime = 1784073600,
-            Name = "hub",
+            Name = "hub"
         }, options);
 
         Assert.Contains("\"Id\":\"4664278385747429000\"", json);
@@ -56,7 +56,7 @@ public class ProjectJsonSerializerOptionsHostContractTests
         {
             Id = 1,
             CreatedTime = 2,
-            Name = "x",
+            Name = "x"
         }, options);
 
         Assert.Contains("\"Id\":\"1\"", json);

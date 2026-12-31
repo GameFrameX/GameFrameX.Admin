@@ -16,7 +16,10 @@ public sealed class PurchaseSettlementPostgresTests
 {
     private readonly Xunit.Abstractions.ITestOutputHelper _output;
 
-    public PurchaseSettlementPostgresTests(Xunit.Abstractions.ITestOutputHelper output) => _output = output;
+    public PurchaseSettlementPostgresTests(Xunit.Abstractions.ITestOutputHelper output)
+    {
+        _output = output;
+    }
 
     [SkippableFact]
     public async Task TwoDispatchers_RacingOnExpiredLease_SettleOnce()
@@ -34,9 +37,9 @@ public sealed class PurchaseSettlementPostgresTests
             fixture.GameServer.AfterGrant = null;
 
             Assert.Equal(FulfillmentOutcome.Settled, inline.Outcome);
-            await fixture.FactsAsync(GamePlayerOrderFulfillmentStatusEnum.Success, GamePlayerOrderStatusEnum.Shipped, 100, grants: 1, queries: 1);
+            await fixture.FactsAsync(GamePlayerOrderFulfillmentStatusEnum.Success, GamePlayerOrderStatusEnum.Shipped, 100, 1, 1);
             Assert.Equal(0, await fixture.Recovery.DispatchDueAsync("recovery"));
-            await fixture.FactsAsync(GamePlayerOrderFulfillmentStatusEnum.Success, GamePlayerOrderStatusEnum.Shipped, 100, grants: 1, queries: 1);
+            await fixture.FactsAsync(GamePlayerOrderFulfillmentStatusEnum.Success, GamePlayerOrderStatusEnum.Shipped, 100, 1, 1);
         }
     }
 
@@ -64,9 +67,10 @@ public sealed class PurchaseSettlementPostgresTests
             {
                 release.TrySetResult();
             }
+
             Assert.True((await inline).IsSettled);
 
-            await fixture.FactsAsync(GamePlayerOrderFulfillmentStatusEnum.Success, GamePlayerOrderStatusEnum.Shipped, 100, grants: 1, queries: 0);
+            await fixture.FactsAsync(GamePlayerOrderFulfillmentStatusEnum.Success, GamePlayerOrderStatusEnum.Shipped, 100, 1, 0);
         }
     }
 
@@ -76,7 +80,7 @@ public sealed class PurchaseSettlementPostgresTests
         await using (var fixture = await SettlementFixture.StartAsync())
         {
             Assert.True((await fixture.Inline.DeliverAsync(fixture.OrderId)).IsSettled);
-            await fixture.FactsAsync(GamePlayerOrderFulfillmentStatusEnum.Success, GamePlayerOrderStatusEnum.Shipped, 100, grants: 1, queries: 0);
+            await fixture.FactsAsync(GamePlayerOrderFulfillmentStatusEnum.Success, GamePlayerOrderStatusEnum.Shipped, 100, 1, 0);
 
             var refund = await fixture.Refunds.RecordChannelRefundAsync(fixture.OrderId, "settlement");
             var replay = await fixture.Refunds.RecordChannelRefundAsync(fixture.OrderId, "settlement");
@@ -126,7 +130,7 @@ public sealed class PurchaseSettlementPostgresTests
             var config = pg.BuildDbConfig("main", false);
             GameFrameX.Core.SqlSugar.SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
             // 账本行主键依赖审计 AOP 分配雪花 Id，缺少时所有账本行主键同为 0 而互相冲突。
-            config.AopEvents = new global::SqlSugar.AopEvents { DataExecuting = GameFrameX.Core.SqlSugar.SqlSugarAopHelper.HandleBaseAudit };
+            config.AopEvents = new AopEvents { DataExecuting = GameFrameX.Core.SqlSugar.SqlSugarAopHelper.HandleBaseAudit };
             Db = new SqlSugarScope(config);
             Db.CodeFirst.InitTables<GameAreaEntity, GamePlayerEntity, GamePlayerOrderEntity, GamePlayerOrderFulfillmentEntity, GamePlayerOrderChannelTransactionEntity>();
             GameServer = new FakeGameServerHandler(Clock);
@@ -165,7 +169,10 @@ public sealed class PurchaseSettlementPostgresTests
             return fixture;
         }
 
-        internal Task<GamePlayerOrderEntity> OrderAsync() => Db.Queryable<GamePlayerOrderEntity>().SingleAsync(row => row.Id == OrderId);
+        internal Task<GamePlayerOrderEntity> OrderAsync()
+        {
+            return Db.Queryable<GamePlayerOrderEntity>().SingleAsync(row => row.Id == OrderId);
+        }
 
         internal async Task FactsAsync(GamePlayerOrderFulfillmentStatusEnum status, GamePlayerOrderStatusEnum orderStatus, int recharge, int grants, int queries)
         {

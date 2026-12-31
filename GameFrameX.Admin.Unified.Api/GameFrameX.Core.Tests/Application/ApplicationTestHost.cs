@@ -51,16 +51,17 @@ public sealed class ApplicationTestHost : IDisposable
         typeof(ApplicationEntity),
         typeof(ApplicationMemberEntity),
         typeof(SystemConfigEntity),
-        typeof(GameFrameX.Entity.Log.SystemLogOperationEntity),
-        typeof(GameFrameX.Entity.Log.LogOperationEntity),
+        typeof(Entity.Log.SystemLogOperationEntity),
+        typeof(Entity.Log.LogOperationEntity)
     };
 
     private DbConnectionConfig _config = null!;
     private readonly List<IDisposable> _sessions = new();
     private readonly List<string> _dbPaths = new();
+
     private readonly ApplicationTestHttpContextAccessor _httpContextAccessor = new()
     {
-        HttpContext = new DefaultHttpContext(),
+        HttpContext = new DefaultHttpContext()
     };
 
     public ApplicationTestHost()
@@ -73,10 +74,10 @@ public sealed class ApplicationTestHost : IDisposable
             ConfigId = "main",
             DbType = DbType.Sqlite,
             ConnectionString = $"DataSource={dbPath}",
-            DbSettings = new DbSettings { EnableInitDb = true, EnableDiffLog = false, },
-            TableSettings = new TableSettings { EnableInitTable = true, EnableIncreTable = false, },
-            SeedSettings = new SeedSettings { EnableInitSeed = true, EnableIncreSeed = false, },
-            AopEvents = new AopEvents { DataExecuting = SqlSugarAopHelper.HandleBaseAudit, },
+            DbSettings = new DbSettings { EnableInitDb = true, EnableDiffLog = false },
+            TableSettings = new TableSettings { EnableInitTable = true, EnableIncreTable = false },
+            SeedSettings = new SeedSettings { EnableInitSeed = true, EnableIncreSeed = false },
+            AopEvents = new AopEvents { DataExecuting = SqlSugarAopHelper.HandleBaseAudit }
         });
     }
 
@@ -140,7 +141,7 @@ public sealed class ApplicationTestHost : IDisposable
             AccountType = AccountTypeEnum.SystemAdmin,
             RealName = account,
             IsEnabled = true,
-            IsDeleted = false,
+            IsDeleted = false
         };
         FillEmptyStrings(user);
         await Db.Insertable(user).ExecuteCommandAsync();
@@ -156,7 +157,7 @@ public sealed class ApplicationTestHost : IDisposable
             AccountType = AccountTypeEnum.SuperAdmin,
             RealName = account,
             IsEnabled = true,
-            IsDeleted = false,
+            IsDeleted = false
         };
         FillEmptyStrings(user);
         await Db.Insertable(user).ExecuteCommandAsync();
@@ -170,10 +171,10 @@ public sealed class ApplicationTestHost : IDisposable
             Name = code,
             Code = code,
             Usage = RoleUsageEnum.ApplicationTemplate,
-            IsEnabled = true,
+            IsEnabled = true
         };
         await Db.Insertable(role).ExecuteCommandAsync();
-        await Db.Insertable(menuIds.Select(menuId => new RoleMenuEntity { RoleId = role.Id, MenuId = menuId, }).ToList()).ExecuteCommandAsync();
+        await Db.Insertable(menuIds.Select(menuId => new RoleMenuEntity { RoleId = role.Id, MenuId = menuId }).ToList()).ExecuteCommandAsync();
         return role.Id;
     }
 
@@ -188,7 +189,7 @@ public sealed class ApplicationTestHost : IDisposable
             Title = key,
             IsHide = hidden,
             IsEnabled = true,
-            IsDeleted = false,
+            IsDeleted = false
         }).ExecuteCommandAsync();
     }
 
@@ -201,28 +202,28 @@ public sealed class ApplicationTestHost : IDisposable
             RoutePath = routePath,
             IsPlatformScoped = platformScoped,
             IsEnabled = true,
-            IsDeleted = false,
+            IsDeleted = false
         };
         await Db.Insertable(endpoint).ExecuteCommandAsync();
-        await Db.Insertable(boundMenuIds.Select(menuId => new GlobalMenuEndpointEntity { MenuId = menuId, EndpointId = endpoint.Id, }).ToList()).ExecuteCommandAsync();
+        await Db.Insertable(boundMenuIds.Select(menuId => new GlobalMenuEndpointEntity { MenuId = menuId, EndpointId = endpoint.Id }).ToList()).ExecuteCommandAsync();
         return endpoint.Id;
     }
 
     public async Task<long> SeedApplicationAsync(string code)
     {
-        SignIn(SuperAdministrator, superAdministrator: true);
-        var application = await Applications.AddAsync(new AddApplicationRequest { Name = code, Code = code, });
+        SignIn(SuperAdministrator, true);
+        var application = await Applications.AddAsync(new AddApplicationRequest { Name = code, Code = code });
         return application.Id;
     }
 
     public async Task GrantFromSuperAdministratorAsync(long applicationId, long userId, params long[] roleIds)
     {
-        SignIn(SuperAdministrator, superAdministrator: true);
+        SignIn(SuperAdministrator, true);
         await Members.GrantAsync(new ApplicationMemberChangeRequest
         {
             ApplicationId = applicationId,
             UserId = userId,
-            RoleIds = roleIds.ToList(),
+            RoleIds = roleIds.ToList()
         });
     }
 
@@ -233,51 +234,44 @@ public sealed class ApplicationTestHost : IDisposable
         {
             ApplicationId = applicationId,
             UserId = userId,
-            RoleIds = roleIds.ToList(),
+            RoleIds = roleIds.ToList()
         });
     }
 
     public async Task RevokeFromSuperAdministratorAsync(long applicationId, long userId)
     {
-        SignIn(SuperAdministrator, superAdministrator: true);
+        SignIn(SuperAdministrator, true);
         await Members.RevokeAsync(new ApplicationMemberChangeRequest
         {
             ApplicationId = applicationId,
-            UserId = userId, RoleIds = new(),
+            UserId = userId, RoleIds = new List<long>()
         });
     }
 
     public async Task<long> AdministratorTemplateIdAsync()
     {
         return await Db.Queryable<RoleEntity>()
-                        .Where(role => role.Code == CommonConst.ApplicationAdministratorRole)
-                        .Select(role => role.Id)
-                        .FirstAsync();
+            .Where(role => role.Code == CommonConst.ApplicationAdministratorRole)
+            .Select(role => role.Id)
+            .FirstAsync();
     }
 
     public async Task<List<long>> MemberRoleIdsAsync(long applicationId, long userId)
     {
         return await Db.Queryable<ApplicationMemberEntity>()
-                        .Where(member => member.ApplicationId == applicationId && member.UserId == userId)
-                        .Select(member => member.RoleId)
-                        .ToListAsync();
+            .Where(member => member.ApplicationId == applicationId && member.UserId == userId)
+            .Select(member => member.RoleId)
+            .ToListAsync();
     }
 
     public void Dispose()
     {
-        foreach (var session in _sessions)
-        {
-            session.Dispose();
-        }
+        foreach (var session in _sessions) session.Dispose();
 
         (Db as IDisposable)?.Dispose();
         foreach (var dbPath in _dbPaths)
-        {
             if (File.Exists(dbPath))
-            {
                 File.Delete(dbPath);
-            }
-        }
     }
 
     /// <summary>
@@ -288,7 +282,7 @@ public sealed class ApplicationTestHost : IDisposable
         // 与生产宿主一致：审计列与雪花主键由 AOP 注入；须经连接配置挂载才对所有上下文生效。
         _config = config;
         SqlSugarSetup.SetDbConfig(config);
-        Db = new SqlSugarScope(new List<ConnectionConfig> { config, });
+        Db = new SqlSugarScope(new List<ConnectionConfig> { config });
         SqlSugarSetup.InitDatabase((SqlSugarScope)Db, config, EntityTypes);
         InitialAdminBootstrap.RunAsync(Db).GetAwaiter().GetResult();
 
@@ -300,10 +294,10 @@ public sealed class ApplicationTestHost : IDisposable
         UserRoles = new UserRoleService(new SqlSugarRepository<UserRoleEntity>(Db), new SqlSugarRepository<RoleEntity>(Db), cache, transaction);
         var menuScopes = new MenuActionScopeService(Db);
         var services = new ServiceCollection()
-                       .AddSingleton(new SqlSugarRepository<GlobalMenuEntity>(Db))
-                       .AddSingleton(new SqlSugarRepository<RoleMenuEntity>(Db))
-                       .AddSingleton(cache)
-                       .BuildServiceProvider();
+            .AddSingleton(new SqlSugarRepository<GlobalMenuEntity>(Db))
+            .AddSingleton(new SqlSugarRepository<RoleMenuEntity>(Db))
+            .AddSingleton(cache)
+            .BuildServiceProvider();
         Roles = new RoleService(CurrentUserContext, new SqlSugarRepository<RoleEntity>(Db), RoleMenus, UserRoles, services, menuScopes);
         Authorization = new ApplicationAuthorizationService(Db);
         Applications = new ApplicationService(CurrentUserContext, Db, transaction, Authorization);
@@ -320,9 +314,6 @@ public sealed class ApplicationTestHost : IDisposable
     /// </summary>
     private static void FillEmptyStrings(SystemUserBase user)
     {
-        foreach (var property in user.GetType().GetProperties().Where(item => item.PropertyType == typeof(string) && item.CanWrite))
-        {
-            property.SetValue(user, property.GetValue(user) ?? string.Empty);
-        }
+        foreach (var property in user.GetType().GetProperties().Where(item => item.PropertyType == typeof(string) && item.CanWrite)) property.SetValue(user, property.GetValue(user) ?? string.Empty);
     }
 }

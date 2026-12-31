@@ -35,7 +35,7 @@ public sealed class RoleTemplateContractTests
             Skip.If(database == null, "未配置隔离 PostgreSQL。");
             using (var session = await CreateSessionAsync(database!))
             {
-                session.SignIn(IdentityLifecycleDatabase.SuperAdministrator, "root", superAdministrator: true);
+                session.SignIn(IdentityLifecycleDatabase.SuperAdministrator, "root", true);
 
                 await session.Roles.AddRoleAsync(new AddRoleRequest
                 {
@@ -45,13 +45,13 @@ public sealed class RoleTemplateContractTests
                     IsApplicationAdministrator = false,
                     OrderNo = 30,
                     IsEnabled = true,
-                    MenuIdList = new List<long> { ApplicationPageMenu, MailButton, },
+                    MenuIdList = new List<long> { ApplicationPageMenu, MailButton }
                 });
                 var template = await FindRoleAsync(session, "READ_ONLY");
                 Assert.Equal(RoleUsageEnum.ApplicationTemplate, template.Usage);
                 Assert.False(template.IsApplicationAdministrator);
 
-                var page = await session.Roles.PageAsync(new PageRoleRequest { Page = 1, PageSize = 50, });
+                var page = await session.Roles.PageAsync(new PageRoleRequest { Page = 1, PageSize = 50 });
                 var listed = Assert.Single(page.Items, role => role.Code == "READ_ONLY");
                 Assert.Equal(RoleUsageEnum.ApplicationTemplate, listed.Usage);
                 Assert.False(listed.IsApplicationAdministrator);
@@ -59,7 +59,7 @@ public sealed class RoleTemplateContractTests
                 var listRole = Assert.Single(allRoles, role => role.Id == template.Id);
                 Assert.Equal(RoleUsageEnum.ApplicationTemplate, listRole.Usage);
                 Assert.False(listRole.IsApplicationAdministrator);
-                Assert.Contains(MailButton, await session.Roles.GetOwnMenuListAsync(new RoleRequest { Id = template.Id, }));
+                Assert.Contains(MailButton, await session.Roles.GetOwnMenuListAsync(new RoleRequest { Id = template.Id }));
 
                 // 旧客户端的编辑载荷：只带名称、编码、菜单，不带用途与管理员标识。
                 await session.Roles.UpdateRoleAsync(new UpdateRoleRequest
@@ -69,13 +69,13 @@ public sealed class RoleTemplateContractTests
                     Code = "READ_ONLY",
                     OrderNo = 30,
                     IsEnabled = true,
-                    MenuIdList = new List<long> { ApplicationPageMenu, MailButton, },
+                    MenuIdList = new List<long> { ApplicationPageMenu, MailButton }
                 });
                 template = await FindRoleAsync(session, "READ_ONLY");
                 Assert.Equal("只读模板-已改名", template.Name);
                 Assert.Equal(RoleUsageEnum.ApplicationTemplate, template.Usage);
                 Assert.False(template.IsApplicationAdministrator);
-                Assert.Contains(MailButton, await session.Roles.GetOwnMenuListAsync(new RoleRequest { Id = template.Id, }));
+                Assert.Contains(MailButton, await session.Roles.GetOwnMenuListAsync(new RoleRequest { Id = template.Id }));
 
                 await session.Roles.UpdateRoleAsync(new UpdateRoleRequest
                 {
@@ -84,12 +84,12 @@ public sealed class RoleTemplateContractTests
                     Code = "READ_ONLY",
                     OrderNo = 30,
                     IsEnabled = true,
-                    IsApplicationAdministrator = true,
+                    IsApplicationAdministrator = true
                 });
                 template = await FindRoleAsync(session, "READ_ONLY");
                 Assert.True(template.IsApplicationAdministrator);
                 Assert.Equal(RoleUsageEnum.ApplicationTemplate, template.Usage);
-                Assert.Contains(MailButton, await session.Roles.GetOwnMenuListAsync(new RoleRequest { Id = template.Id, }));
+                Assert.Contains(MailButton, await session.Roles.GetOwnMenuListAsync(new RoleRequest { Id = template.Id }));
 
                 await session.Roles.UpdateRoleAsync(new UpdateRoleRequest
                 {
@@ -98,7 +98,7 @@ public sealed class RoleTemplateContractTests
                     Code = "READ_ONLY",
                     OrderNo = 30,
                     IsEnabled = true,
-                    IsApplicationAdministrator = false,
+                    IsApplicationAdministrator = false
                 });
                 Assert.False((await FindRoleAsync(session, "READ_ONLY")).IsApplicationAdministrator);
             }
@@ -115,28 +115,28 @@ public sealed class RoleTemplateContractTests
         {
             using (var session = await CreateSessionAsync(database))
             {
-                session.SignIn(IdentityLifecycleDatabase.SuperAdministrator, "root", superAdministrator: true);
+                session.SignIn(IdentityLifecycleDatabase.SuperAdministrator, "root", true);
 
                 var administratorOnPlatform = await Assert.ThrowsAsync<BusinessException>(() => session.Roles.AddRoleAsync(new AddRoleRequest
                 {
                     Name = "伪应用管理员",
                     Code = "FAKE_ADMIN",
                     Usage = RoleUsageEnum.Platform,
-                    IsApplicationAdministrator = true,
+                    IsApplicationAdministrator = true
                 }));
                 var platformWithApplicationAction = await Assert.ThrowsAsync<BusinessException>(() => session.Roles.AddRoleAsync(new AddRoleRequest
                 {
                     Name = "越界平台角色",
                     Code = "PLATFORM_OVERREACH",
                     Usage = RoleUsageEnum.Platform,
-                    MenuIdList = new List<long> { MailButton, },
+                    MenuIdList = new List<long> { MailButton }
                 }));
                 var templateWithPlatformAction = await Assert.ThrowsAsync<BusinessException>(() => session.Roles.AddRoleAsync(new AddRoleRequest
                 {
                     Name = "越界模板",
                     Code = "TEMPLATE_OVERREACH",
                     Usage = RoleUsageEnum.ApplicationTemplate,
-                    MenuIdList = new List<long> { AccountButton, },
+                    MenuIdList = new List<long> { AccountButton }
                 }));
 
                 Assert.Equal(CommonErrorCode.ParameterValidationFailed, administratorOnPlatform.ErrorCode);
@@ -157,21 +157,21 @@ public sealed class RoleTemplateContractTests
         {
             using (var session = await CreateSessionAsync(database))
             {
-                session.SignIn(IdentityLifecycleDatabase.SuperAdministrator, "root", superAdministrator: true);
+                session.SignIn(IdentityLifecycleDatabase.SuperAdministrator, "root", true);
                 var application = await session.SeedApplicationAsync("USAGE-CHANGE");
                 var heldTemplate = await session.SeedRoleAsync("HELD_TEMPLATE", RoleUsageEnum.ApplicationTemplate);
                 await session.SeedBusinessUserAsync(TemplateHolder, "template-holder");
                 await session.SeedMembershipAsync(application, TemplateHolder, heldTemplate.Id);
                 var boundPlatformRole = await session.SeedRoleAsync("BOUND_PLATFORM", RoleUsageEnum.Platform);
-                await session.Db.Insertable(new UserRoleEntity { Id = SnowFlakeIdHelper.Instance.NextId(), UserId = TemplateHolder, RoleId = boundPlatformRole.Id, }).ExecuteCommandAsync();
-                var unboundTemplate = await session.SeedRoleAsync("UNBOUND_TEMPLATE", RoleUsageEnum.ApplicationTemplate, isApplicationAdministrator: true);
+                await session.Db.Insertable(new UserRoleEntity { Id = SnowFlakeIdHelper.Instance.NextId(), UserId = TemplateHolder, RoleId = boundPlatformRole.Id }).ExecuteCommandAsync();
+                var unboundTemplate = await session.SeedRoleAsync("UNBOUND_TEMPLATE", RoleUsageEnum.ApplicationTemplate, true);
 
                 var held = await Assert.ThrowsAsync<BusinessException>(() => session.Roles.UpdateRoleAsync(new UpdateRoleRequest
                 {
                     Id = heldTemplate.Id,
                     Name = "HELD_TEMPLATE",
                     Code = "HELD_TEMPLATE",
-                    Usage = RoleUsageEnum.Platform,
+                    Usage = RoleUsageEnum.Platform
                 }));
                 var bound = await Assert.ThrowsAsync<BusinessException>(() => session.Roles.UpdateRoleAsync(new UpdateRoleRequest
                 {
@@ -179,7 +179,7 @@ public sealed class RoleTemplateContractTests
                     Name = "BOUND_PLATFORM",
                     Code = "BOUND_PLATFORM",
                     Usage = RoleUsageEnum.ApplicationTemplate,
-                    IsApplicationAdministrator = true,
+                    IsApplicationAdministrator = true
                 }));
 
                 Assert.Equal(RoleMenuErrorCode.RoleBoundUsageImmutable, held.ErrorCode);
@@ -194,7 +194,7 @@ public sealed class RoleTemplateContractTests
                     Id = unboundTemplate.Id,
                     Name = "UNBOUND_TEMPLATE",
                     Code = "UNBOUND_TEMPLATE",
-                    Usage = RoleUsageEnum.Platform,
+                    Usage = RoleUsageEnum.Platform
                 });
                 var converted = (await LoadRoleAsync(session, unboundTemplate.Id))!;
                 Assert.Equal(RoleUsageEnum.Platform, converted.Usage);
@@ -206,7 +206,7 @@ public sealed class RoleTemplateContractTests
                     Name = "UNBOUND_TEMPLATE",
                     Code = "UNBOUND_TEMPLATE",
                     Usage = RoleUsageEnum.ApplicationTemplate,
-                    IsApplicationAdministrator = true,
+                    IsApplicationAdministrator = true
                 });
                 converted = (await LoadRoleAsync(session, unboundTemplate.Id))!;
                 Assert.Equal(RoleUsageEnum.ApplicationTemplate, converted.Usage);
@@ -225,23 +225,23 @@ public sealed class RoleTemplateContractTests
         {
             using (var session = await CreateSessionAsync(database))
             {
-                session.SignIn(IdentityLifecycleDatabase.SuperAdministrator, "root", superAdministrator: true);
+                session.SignIn(IdentityLifecycleDatabase.SuperAdministrator, "root", true);
                 var application = await session.SeedApplicationAsync("TEMPLATE-DELETE");
                 var heldTemplate = await session.SeedRoleAsync("HELD_TEMPLATE", RoleUsageEnum.ApplicationTemplate);
                 await session.SeedBusinessUserAsync(TemplateHolder, "template-holder");
                 await session.SeedMembershipAsync(application, TemplateHolder, heldTemplate.Id);
                 var unheldTemplate = await session.SeedRoleAsync("UNHELD_TEMPLATE", RoleUsageEnum.ApplicationTemplate);
-                await session.Db.Insertable(new RoleMenuEntity { Id = SnowFlakeIdHelper.Instance.NextId(), RoleId = unheldTemplate.Id, MenuId = MailButton, }).ExecuteCommandAsync();
+                await session.Db.Insertable(new RoleMenuEntity { Id = SnowFlakeIdHelper.Instance.NextId(), RoleId = unheldTemplate.Id, MenuId = MailButton }).ExecuteCommandAsync();
                 var builtIn = (await LoadRoleByCodeAsync(session, CommonConst.ApplicationAdministratorRole))!;
 
-                var held = await Assert.ThrowsAsync<BusinessException>(() => session.Roles.DeleteRoleAsync(new DeleteRoleRequest { Id = heldTemplate.Id, }));
-                var builtInDelete = await Assert.ThrowsAsync<BusinessException>(() => session.Roles.DeleteRoleAsync(new DeleteRoleRequest { Id = builtIn.Id, }));
+                var held = await Assert.ThrowsAsync<BusinessException>(() => session.Roles.DeleteRoleAsync(new DeleteRoleRequest { Id = heldTemplate.Id }));
+                var builtInDelete = await Assert.ThrowsAsync<BusinessException>(() => session.Roles.DeleteRoleAsync(new DeleteRoleRequest { Id = builtIn.Id }));
                 var builtInFlag = await Assert.ThrowsAsync<BusinessException>(() => session.Roles.UpdateRoleAsync(new UpdateRoleRequest
                 {
                     Id = builtIn.Id,
                     Name = builtIn.Name,
                     Code = builtIn.Code,
-                    IsApplicationAdministrator = false,
+                    IsApplicationAdministrator = false
                 }));
 
                 Assert.Equal(RoleMenuErrorCode.RoleHeldByApplicationMember, held.ErrorCode);
@@ -253,7 +253,7 @@ public sealed class RoleTemplateContractTests
                 Assert.True(builtInAfter.IsApplicationAdministrator);
                 Assert.Equal(RoleUsageEnum.ApplicationTemplate, builtInAfter.Usage);
 
-                await session.Roles.DeleteRoleAsync(new DeleteRoleRequest { Id = unheldTemplate.Id, });
+                await session.Roles.DeleteRoleAsync(new DeleteRoleRequest { Id = unheldTemplate.Id });
 
                 Assert.False(await session.Db.Queryable<RoleEntity>().AnyAsync(role => role.Id == unheldTemplate.Id));
                 Assert.Equal(0, await session.Db.Queryable<RoleMenuEntity>().CountAsync(binding => binding.RoleId == unheldTemplate.Id));
@@ -279,7 +279,7 @@ public sealed class RoleTemplateContractTests
                     var application = await holder.SeedApplicationAsync("ROMA");
                     var template = await holder.SeedRoleAsync("GRANTED_TEMPLATE", RoleUsageEnum.ApplicationTemplate);
                     await holder.SeedBusinessUserAsync(TemplateHolder, "template-holder");
-                    deleter.SignIn(IdentityLifecycleDatabase.SuperAdministrator, "root", superAdministrator: true);
+                    deleter.SignIn(IdentityLifecycleDatabase.SuperAdministrator, "root", true);
 
                     await holder.Db.Ado.BeginTranAsync();
                     Assert.Equal(1, await holder.Db.Updateable<RoleEntity>()
@@ -318,7 +318,7 @@ public sealed class RoleTemplateContractTests
                 using (var deleter = database.OpenSession())
                 {
                     var template = await holder.SeedRoleAsync("GRANTED_TEMPLATE", RoleUsageEnum.ApplicationTemplate);
-                    deleter.SignIn(IdentityLifecycleDatabase.SuperAdministrator, "root", superAdministrator: true);
+                    deleter.SignIn(IdentityLifecycleDatabase.SuperAdministrator, "root", true);
 
                     await holder.Db.Ado.BeginTranAsync();
                     Assert.Equal(1, await holder.Db.Updateable<RoleEntity>()
@@ -342,7 +342,7 @@ public sealed class RoleTemplateContractTests
     {
         try
         {
-            await session.Roles.DeleteRoleAsync(new DeleteRoleRequest { Id = roleId, });
+            await session.Roles.DeleteRoleAsync(new DeleteRoleRequest { Id = roleId });
             return null;
         }
         catch (BusinessException exception)

@@ -44,7 +44,7 @@ public class GlobalMenuSeedAudiencePrefixGuardTests
             "route:platformPasswordPolicyConfig", "route:globalChannelDefinition", "route:systemMenu",
             "route:systemConfig", "route:systemDict", "route:systemJob", "route:systemOpenAccess",
             "route:platformCaptchaConfig", "route:systemEmailProviderEntity", "route:systemDatabase",
-            "route:systemBackendGuide", "route:systemSqlSugar",
+            "route:systemBackendGuide", "route:systemSqlSugar"
         };
         Assert.Equal(protectedKeys.OrderBy(key => key), menus
             .Where(menu => menu.Type == MenuTypeEnum.Menu && menu.SuperAdminOnly)
@@ -72,10 +72,7 @@ public class GlobalMenuSeedAudiencePrefixGuardTests
 
     private static string FirstSegment(string? value)
     {
-        if (string.IsNullOrEmpty(value))
-        {
-            return string.Empty;
-        }
+        if (string.IsNullOrEmpty(value)) return string.Empty;
 
         return value.TrimStart('/').Split('/')[0];
     }
@@ -86,17 +83,14 @@ public class GlobalMenuSeedAudiencePrefixGuardTests
     private static List<GlobalMenuEntity> CollectViewLeafMenus(IReadOnlyCollection<GlobalMenuEntity> menus)
     {
         return menus
-               .Where(m => m.Type == MenuTypeEnum.Menu)
-               .Where(m =>
-               {
-                   var component = m.Component;
-                   if (string.IsNullOrEmpty(component))
-                   {
-                       return false;
-                   }
+            .Where(m => m.Type == MenuTypeEnum.Menu)
+            .Where(m =>
+            {
+                var component = m.Component;
+                if (string.IsNullOrEmpty(component)) return false;
 
-                   return component != "Layout" && !component.StartsWith("layout/", StringComparison.Ordinal);
-               })
-               .ToList();
+                return component != "Layout" && !component.StartsWith("layout/", StringComparison.Ordinal);
+            })
+            .ToList();
     }
 }

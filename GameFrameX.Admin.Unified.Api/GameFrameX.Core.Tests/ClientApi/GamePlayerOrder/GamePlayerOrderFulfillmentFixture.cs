@@ -58,7 +58,7 @@ internal sealed class GamePlayerOrderFulfillmentFixture : IDisposable
     {
         var controller = GamePlayerOrderTestContext.CreateController(Db, clock: Clock);
         var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Create(
-            GamePlayerOrderTestContext.Create(Db.TestApplication.Id, productId: productId))));
+            GamePlayerOrderTestContext.Create(Db.TestApplication.Id, productId))));
         var publicId = data.GetProperty("OrderId").GetString();
         return await Db.MainDb.Queryable<GamePlayerOrderEntity>().SingleAsync(row => row.OrderId == publicId);
     }
@@ -96,7 +96,7 @@ internal sealed class GamePlayerOrderFulfillmentFixture : IDisposable
             ProviderTransactionId = transactionId ?? "txn-" + order.OrderId,
             AmountMinor = amountMinor ?? order.Amount,
             Currency = order.Currency,
-            PaidAt = 1_800_000_100,
+            PaidAt = 1_800_000_100
         };
     }
 

@@ -4,7 +4,6 @@ using GameFrameX.Core.Tests.HttpTesting;
 // 本项目主要遵循 MIT 许可证和 Apache 许可证（版本 2.0）进行分发和使用。许可证位于源代码树根目录中的 LICENSE 文件。
 //
 // 不得利用本项目从事危害国家安全、扰乱社会秩序、侵犯他人合法权益等法律法规禁止的活动！任何基于本项目二次开发而产生的一切法律纠纷和责任，我们不承担任何责任！
-
 using System.Collections.Concurrent;
 using System.Reflection;
 using SKIT.FlurlHttpClient.Wechat.TenpayV3;
@@ -43,6 +42,7 @@ public sealed class ClientApiWeChatPayCallbackTests
     /// 平台证书只在首个用例注册一次，后续用例复用（模拟生产常驻进程行为）
     /// </summary>
     private const string TestMerchantId = "1900000109";
+
     private const string WechatApplicationId = "wx4a4b5c6d7e8f9012";
     private const string TestMerchantCertSerial = "C108-WECHAT-MERCHANT-SERIAL";
     private const string TestTransactionId = "4200001234567890123456789012";
@@ -133,7 +133,7 @@ public sealed class ClientApiWeChatPayCallbackTests
                 var handler = CallbackGameServerHandler.Create();
                 var controller = CreateController(db, handler, setting);
                 AttachWechatCallback(controller, db, material.BuildSuccessNotification(7101, 650));
-                if (foreignPackage) { CommerceTestContext.UseForeignPackage(controller, db); }
+                if (foreignPackage) CommerceTestContext.UseForeignPackage(controller, db);
 
                 var result = await controller.NotifyWeChatPay();
 
@@ -146,6 +146,7 @@ public sealed class ClientApiWeChatPayCallbackTests
                     Assert.Empty(handler.RequestPaths);
                     return;
                 }
+
                 Assert.Equal(200, contentResult.StatusCode);
                 Assert.Contains("\"code\":\"SUCCESS\"", contentResult.Content);
                 var order = await db.MainDb.Queryable<GamePlayerOrderEntity>().FirstAsync(u => u.Id == 7101);
@@ -170,7 +171,7 @@ public sealed class ClientApiWeChatPayCallbackTests
                 var notification = material.BuildSuccessNotification(7101, 650);
                 using (var wrongRsa = RSA.Create(2048))
                 {
-                    notification = notification with { Signature = material.SignWith(wrongRsa, notification.Timestamp, notification.Nonce, notification.Body), };
+                    notification = notification with { Signature = material.SignWith(wrongRsa, notification.Timestamp, notification.Nonce, notification.Body) };
                     var controller = CreateController(db, ClientApiRecordingHttpHandler.WithGameServerDefaults(), setting);
                     AttachWechatCallback(controller, db, notification);
 
@@ -254,29 +255,29 @@ public sealed class ClientApiWeChatPayCallbackTests
                 builder.WebHost.UseUrls("http://127.0.0.1:0");
                 // 游戏服对端按发货线协议应答：统一信封的 data 字符串内是终局已发放回执，回显请求的订单公开单号与意图键。
                 await using (var receiver = IsolatedControllerHost<PlayerDeliveryTestController>.Build<RequestDelegate>(builder, async (HttpContext http) =>
-                {
-                    using (var payload = await JsonDocument.ParseAsync(http.Request.Body))
-                    {
-                        var fields = payload.RootElement.EnumerateObject().ToDictionary(field => field.Name, field => field.Value, StringComparer.OrdinalIgnoreCase);
-                        var wireOrderId = fields["OrderId"].GetString()!;
-                        Assert.Equal($"provider-{orderId}", wireOrderId);
-                        var key = fields["IdempotencyKey"].GetString()!;
-                        requests.Add(key);
-                        grants.Add(key);
-                        var receipt = JsonSerializer.Serialize(new
-                        {
-                            granted = true,
-                            final = true,
-                            receiptId = Guid.NewGuid().ToString("D"),
-                            committedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-                            orderId = wireOrderId,
-                            idempotencyKey = key,
-                            grantDigest = fields["GrantDigest"].GetString(),
-                            items = new Dictionary<int, long> { [1] = 1 },
-                        });
-                        await http.Response.WriteAsJsonAsync(new { code = 0, message = string.Empty, data = receipt });
-                    }
-                }))
+                             {
+                                 using (var payload = await JsonDocument.ParseAsync(http.Request.Body))
+                                 {
+                                     var fields = payload.RootElement.EnumerateObject().ToDictionary(field => field.Name, field => field.Value, StringComparer.OrdinalIgnoreCase);
+                                     var wireOrderId = fields["OrderId"].GetString()!;
+                                     Assert.Equal($"provider-{orderId}", wireOrderId);
+                                     var key = fields["IdempotencyKey"].GetString()!;
+                                     requests.Add(key);
+                                     grants.Add(key);
+                                     var receipt = JsonSerializer.Serialize(new
+                                     {
+                                         granted = true,
+                                         final = true,
+                                         receiptId = Guid.NewGuid().ToString("D"),
+                                         committedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                                         orderId = wireOrderId,
+                                         idempotencyKey = key,
+                                         grantDigest = fields["GrantDigest"].GetString(),
+                                         items = new Dictionary<int, long> { [1] = 1 }
+                                     });
+                                     await http.Response.WriteAsJsonAsync(new { code = 0, message = string.Empty, data = receipt });
+                                 }
+                             }))
                 {
                     await receiver.StartAsync();
                     var url = receiver.Urls.Single();
@@ -330,9 +331,9 @@ public sealed class ClientApiWeChatPayCallbackTests
             new WechatCallbackPaymentFactory(setting, previous),
             new TestGooglePubSubPushAuthenticator(false),
             new TestGooglePlayPurchaseService(null),
-            Array.Empty<GameFrameX.Payment.Abstract.IPurchasePaymentPayloadProvider>(), Microsoft.Extensions.Options.Options.Create(new GameFrameX.Application.CommerceCenter.GamePlayerOrder.GamePlayerOrderOptions()),
+            Array.Empty<IPurchasePaymentPayloadProvider>(), Microsoft.Extensions.Options.Options.Create(new GamePlayerOrderOptions()),
             TimeProvider.System, new ClientApiTestHttpClientFactory(handler), new GameFrameX.Client.Api.GamePlayerOrder.WeChatMiniGame.DatabaseMiniGameOptions(db.MainDb),
-            new GameFrameX.Application.CommerceCenter.GamePlayerOrder.GamePlayerOrderPaymentService(db.MainDb, TimeProvider.System));
+            new GamePlayerOrderPaymentService(db.MainDb, TimeProvider.System));
 #pragma warning restore CS8625
     }
 
@@ -358,7 +359,7 @@ public sealed class ClientApiWeChatPayCallbackTests
         context.Request.Headers["Wechatpay-Nonce"] = notification.Nonce;
         context.Request.Headers["Wechatpay-Signature"] = notification.Signature;
         context.Request.Headers["Wechatpay-Serial"] = notification.SerialNumber;
-        controller.ControllerContext = new ControllerContext { HttpContext = context, };
+        controller.ControllerContext = new ControllerContext { HttpContext = context };
     }
 
     /// <summary>
@@ -372,6 +373,7 @@ public sealed class ClientApiWeChatPayCallbackTests
         private readonly RSA _platformRsa;
         private readonly X509Certificate2 _platformCertificate;
         private readonly List<string> _cacheKeys = new();
+
         private static ConcurrentDictionary<string, WechatTenpayClient> ClientCache =>
             (ConcurrentDictionary<string, WechatTenpayClient>)typeof(WechatTenpayClientFactory)
                 .GetField("ClientCache", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
@@ -403,7 +405,7 @@ public sealed class ClientApiWeChatPayCallbackTests
                 WechatPayApiV3Secret = secret ?? ApiV3Secret,
                 WechatPayCertificateSerialNumber = TestMerchantCertSerial + Guid.NewGuid().ToString("N"),
                 WechatPayCertificatePrivateKey = _platformRsa.ExportPkcs8PrivateKeyPem(),
-                WechatPayNotifyUrl = "https://callback.example.test",
+                WechatPayNotifyUrl = "https://callback.example.test"
             };
             RegisterPlatformCertificate(setting);
             return setting;
@@ -420,12 +422,15 @@ public sealed class ClientApiWeChatPayCallbackTests
                 MerchantV3Secret = setting.WechatPayApiV3Secret,
                 MerchantCertificateSerialNumber = setting.WechatPayCertificateSerialNumber,
                 MerchantCertificatePrivateKey = setting.WechatPayCertificatePrivateKey,
-                PlatformCertificateManager = manager,
+                PlatformCertificateManager = manager
             });
-            var material = JsonSerializer.SerializeToUtf8Bytes(new[] { setting.WechatPayMerchantId,
+            var material = JsonSerializer.SerializeToUtf8Bytes(new[]
+            {
+                setting.WechatPayMerchantId,
                 setting.WechatPayAppId, setting.WechatPayCertificateSerialNumber, setting.WechatPayApiV3Secret,
-                setting.WechatPayCertificatePrivateKey });
-            var cacheKey = Convert.ToHexString(global::System.Security.Cryptography.SHA256.HashData(material));
+                setting.WechatPayCertificatePrivateKey
+            });
+            var cacheKey = Convert.ToHexString(SHA256.HashData(material));
             _cacheKeys.Add(cacheKey);
             ClientCache[cacheKey] = client;
         }
@@ -442,7 +447,7 @@ public sealed class ClientApiWeChatPayCallbackTests
                 trade_state = "SUCCESS",
                 trade_state_description = "支付成功",
                 success_time = "2026-10-05T12:00:00+08:00",
-                amount = new { total = totalFen, currency = "CNY", payer_total = totalFen, payer_currency = "CNY", },
+                amount = new { total = totalFen, currency = "CNY", payer_total = totalFen, payer_currency = "CNY" }
             });
             var nonceBytes = RandomNumberGenerator.GetBytes(12);
             // 微信 resource.nonce 为 12 个可见 ASCII 字符（SDK 将其 UTF8 编码后须恰为 12 字节 GCM nonce），不能用 hex 编码
@@ -470,8 +475,8 @@ public sealed class ClientApiWeChatPayCallbackTests
                         algorithm = "AEAD_AES_256_GCM",
                         ciphertext = cipherText,
                         associated_data = "transaction",
-                        nonce = nonce,
-                    },
+                        nonce = nonce
+                    }
                 });
                 var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString();
                 return new WechatPayCallbackNotification(
@@ -495,7 +500,9 @@ public sealed class ClientApiWeChatPayCallbackTests
         public void Dispose()
         {
             foreach (var key in _cacheKeys)
-                { if (ClientCache.TryRemove(key, out var client)) { client.Dispose(); } }
+                if (ClientCache.TryRemove(key, out var client))
+                    client.Dispose();
+
             _platformCertificate.Dispose();
             _platformRsa.Dispose();
         }
@@ -564,7 +571,7 @@ public sealed class ClientApiWeChatPayCallbackTests
 
         public IEnumerable<string> GetSupportedChannels()
         {
-            return new[] { "wechat", };
+            return new[] { "wechat" };
         }
 
         public IPaymentOptionSetting GetOptionSetting(string channelName)
@@ -574,7 +581,7 @@ public sealed class ClientApiWeChatPayCallbackTests
 
         public IEnumerable<IPaymentOptionSetting> GetOptionSettings(string channelName)
         {
-            if (!IsSupported(channelName)) { return Array.Empty<IPaymentOptionSetting>(); }
+            if (!IsSupported(channelName)) return Array.Empty<IPaymentOptionSetting>();
             return new[] { _setting }.Concat(_previous);
         }
     }
@@ -601,10 +608,8 @@ public sealed class ClientApiWeChatPayCallbackTests
                     db.MainDb.Aop.OnLogExecuting = (sql, _) =>
                     {
                         if (!interrupted && sql.TrimStart().StartsWith("UPDATE", StringComparison.OrdinalIgnoreCase)
-                            && sql.Contains("provider_transaction_id", StringComparison.OrdinalIgnoreCase))
-                        {
+                                         && sql.Contains("provider_transaction_id", StringComparison.OrdinalIgnoreCase))
                             claimed = true;
-                        }
                         if (claimed && !interrupted && db.MainDb.Ado.Transaction == null)
                         {
                             interrupted = true;
@@ -622,6 +627,7 @@ public sealed class ClientApiWeChatPayCallbackTests
                     // 等两端都已获取连接再同时放行，避免同一父上下文内后一仓储覆盖前一仓储。
                     var ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                     var connections = new ConcurrentQueue<global::System.Data.IDbConnection>();
+
                     async Task<IActionResult> ReplayAsync()
                     {
                         using (var requestDatabase = new ClientApiTestDb(database))

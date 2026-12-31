@@ -182,7 +182,7 @@ public class PlatformJwtConfigTests
             IssuerSigningKey = "0123456789abcdef0123456789abcdef",
             ValidIssuer = "GameFrameX",
             ValidAudience = "GameFrameX",
-            TokenVersion = 1,
+            TokenVersion = 1
         };
     }
 }

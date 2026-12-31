@@ -24,7 +24,7 @@ public sealed class OnlineAssetAuditQueryServiceTests : IDisposable
         {
             ConfigId = "main",
             DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
+            ConnectionString = $"DataSource={_dbPath}"
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
@@ -32,7 +32,6 @@ public sealed class OnlineAssetAuditQueryServiceTests : IDisposable
         SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
         _authorization = new ReadServiceTestAuthorization(_db, "api/onlineAssetAuditQuery/page");
         _db.CodeFirst.InitTables(
-
             typeof(GameAreaEntity));
     }
 
@@ -56,11 +55,11 @@ public sealed class OnlineAssetAuditQueryServiceTests : IDisposable
                     PlayerId = "player-1",
                     Reason = "manual",
                     BusinessOrderNumber = "BO-1",
-                    OccurredAt = 1780000000,
-                },
+                    OccurredAt = 1780000000
+                }
             },
             NextCursor = "audit-next",
-            HasMore = true,
+            HasMore = true
         });
         var service = CreateService(fake);
 
@@ -73,7 +72,7 @@ public sealed class OnlineAssetAuditQueryServiceTests : IDisposable
             StartTime = 1780000000,
             EndTime = 1780000999,
             Cursor = "audit-prev",
-            PageSize = 30,
+            PageSize = 30
         });
 
         var call = Assert.Single(fake.Calls);
@@ -107,7 +106,7 @@ public sealed class OnlineAssetAuditQueryServiceTests : IDisposable
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() => service.PageAsync(new PageOnlineAssetAuditRequest
         {
-            ServerId = 9999,
+            ServerId = 9999
         }));
 
         Assert.Equal(404, exception.HttpStatusCode);
@@ -128,9 +127,6 @@ public sealed class OnlineAssetAuditQueryServiceTests : IDisposable
     {
         _authorization.Dispose();
         _scopeOwner.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        if (File.Exists(_dbPath)) File.Delete(_dbPath);
     }
 }

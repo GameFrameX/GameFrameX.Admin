@@ -46,8 +46,8 @@ public class ProjectDependencyInjectionSetupTests
         services.AddProjectDependencyInjection();
 
         var count = services.Count(descriptor =>
-                                       descriptor.ServiceType == typeof(DynamicJobCompiler)
-                                       && descriptor.ImplementationType == typeof(DynamicJobCompiler));
+            descriptor.ServiceType == typeof(DynamicJobCompiler)
+            && descriptor.ImplementationType == typeof(DynamicJobCompiler));
 
         Assert.Equal(1, count);
     }
@@ -55,8 +55,8 @@ public class ProjectDependencyInjectionSetupTests
     private static void AssertDescriptor(IServiceCollection services, Type serviceType, Type implementationType, ServiceLifetime lifetime)
     {
         var descriptor = services.SingleOrDefault(item =>
-                                                      item.ServiceType == serviceType
-                                                      && item.ImplementationType == implementationType);
+            item.ServiceType == serviceType
+            && item.ImplementationType == implementationType);
 
         Assert.NotNull(descriptor);
         Assert.Equal(lifetime, descriptor!.Lifetime);

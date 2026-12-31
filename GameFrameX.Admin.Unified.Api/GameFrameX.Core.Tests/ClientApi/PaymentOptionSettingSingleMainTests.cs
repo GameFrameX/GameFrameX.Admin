@@ -116,7 +116,7 @@ public sealed class PaymentOptionSettingSingleMainTests : IDisposable
         {
             ApplicationId = applicationId ?? _database.TestApplication.Id,
             Id = id, PayChannel = "apple", IsSandbox = sandbox, PackageId = packageId,
-            ConfigJson = "{\"ApplePaymentBundleId\":\"" + secret + "\"}", IsEnabled = true,
+            ConfigJson = "{\"ApplePaymentBundleId\":\"" + secret + "\"}", IsEnabled = true
         }).ExecuteCommand();
     }
 

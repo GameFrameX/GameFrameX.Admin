@@ -15,11 +15,11 @@ public class PaymentConfigSchemaTests
 
     public static IEnumerable<object[]> Channels()
     {
-        yield return new object[] { "apple", typeof(ApplePaymentOptionSetting), };
-        yield return new object[] { "google", typeof(GooglePaymentOptionSetting), };
-        yield return new object[] { "xsolla", typeof(XsollaPayOptionSetting), };
-        yield return new object[] { "alipay", typeof(AliPayOptionSetting), };
-        yield return new object[] { "wechat", typeof(WechatPayOptionSetting), };
+        yield return new object[] { "apple", typeof(ApplePaymentOptionSetting) };
+        yield return new object[] { "google", typeof(GooglePaymentOptionSetting) };
+        yield return new object[] { "xsolla", typeof(XsollaPayOptionSetting) };
+        yield return new object[] { "alipay", typeof(AliPayOptionSetting) };
+        yield return new object[] { "wechat", typeof(WechatPayOptionSetting) };
     }
 
     [Theory]
@@ -30,11 +30,11 @@ public class PaymentConfigSchemaTests
 
         Assert.NotNull(schema);
         var expectedKeys = optionType
-                           .GetProperties(BindingFlags.Public | BindingFlags.Instance)
-                           .Where(p => p.CanWrite && p.GetIndexParameters().Length == 0)
-                           .Select(p => p.Name)
-                           .OrderBy(name => name)
-                           .ToList();
+            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(p => p.CanWrite && p.GetIndexParameters().Length == 0)
+            .Select(p => p.Name)
+            .OrderBy(name => name)
+            .ToList();
         var actualKeys = schema.Fields.Select(f => f.Key).OrderBy(name => name).ToList();
 
         Assert.Equal(expectedKeys, actualKeys);
@@ -126,11 +126,11 @@ public class PaymentConfigSchemaTests
         // 锁死：5 个 Option 类都被 [PaymentChannel] 标注、Name 唯一、类型绑定正确。
         // 加渠道漏标 Attribute 或 Name 拼错都会让本断言失败。
         var names = PaymentChannelRegistry.GetChannelNames()
-                                          .Select(n => n.ToLowerInvariant())
-                                          .OrderBy(n => n)
-                                          .ToList();
+            .Select(n => n.ToLowerInvariant())
+            .OrderBy(n => n)
+            .ToList();
 
-        Assert.Equal(new[] { "alipay", "apple", "google", "wechat", "xsolla", }, names);
+        Assert.Equal(new[] { "alipay", "apple", "google", "wechat", "xsolla" }, names);
         Assert.Equal(typeof(ApplePaymentOptionSetting), PaymentChannelRegistry.GetOptionType("apple"));
         Assert.Equal(typeof(GooglePaymentOptionSetting), PaymentChannelRegistry.GetOptionType("google"));
         Assert.Equal(typeof(XsollaPayOptionSetting), PaymentChannelRegistry.GetOptionType("xsolla"));
@@ -148,10 +148,7 @@ public class PaymentConfigSchemaTests
         foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
             var an = assembly.GetName().Name;
-            if (string.IsNullOrEmpty(an) || !an.StartsWith("GameFrameX.Payment", StringComparison.Ordinal))
-            {
-                continue;
-            }
+            if (string.IsNullOrEmpty(an) || !an.StartsWith("GameFrameX.Payment", StringComparison.Ordinal)) continue;
 
             Type[] types;
             try
@@ -165,15 +162,9 @@ public class PaymentConfigSchemaTests
 
             foreach (var t in types)
             {
-                if (t.IsAbstract || t.IsInterface)
-                {
-                    continue;
-                }
+                if (t.IsAbstract || t.IsInterface) continue;
 
-                if (!typeof(IPaymentChannelHandler).IsAssignableFrom(t))
-                {
-                    continue;
-                }
+                if (!typeof(IPaymentChannelHandler).IsAssignableFrom(t)) continue;
 
                 object? instance;
                 try
@@ -187,25 +178,18 @@ public class PaymentConfigSchemaTests
                 }
 
                 if (instance == null)
-                {
                     // 反射返回 null（罕见场景），跳过不阻断对齐断言
                     continue;
-                }
 
                 var name = ((IPaymentChannelHandler)instance).ChannelName;
-                if (!string.IsNullOrWhiteSpace(name))
-                {
-                    handlerNames.Add(name);
-                }
+                if (!string.IsNullOrWhiteSpace(name)) handlerNames.Add(name);
             }
         }
 
         Assert.True(handlerNames.Count >= 1, "未发现任何 IPaymentChannelHandler 实现，反射扫描可能失效");
         foreach (var name in handlerNames)
-        {
             Assert.True(PaymentChannelRegistry.TryGet(name, out _),
-                        $"Handler 声明渠道 '{name}'，但 Registry 未注册（对应 Option 类漏标 [PaymentChannel] 或 Name 与 Handler.ChannelName 不一致）");
-        }
+                $"Handler 声明渠道 '{name}'，但 Registry 未注册（对应 Option 类漏标 [PaymentChannel] 或 Name 与 Handler.ChannelName 不一致）");
     }
 
     private static PaymentConfigField Field(PaymentConfigSchema schema, string key)

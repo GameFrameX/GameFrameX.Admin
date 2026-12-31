@@ -39,16 +39,17 @@ public sealed class WeChatMiniGameQueryTests
             Assert.Equal(observation, stored.ChannelQueryObservation);
             if (!channel.EnableOrderLookup)
             {
-                Assert.Equal(GameFrameX.Entity.Enum.GamePlayerOrderStatusEnum.Voided, stored.Status);
+                Assert.Equal(Entity.Enum.GamePlayerOrderStatusEnum.Voided, stored.Status);
                 Assert.Empty(http.RequestUris);
                 Assert.Equal(0, await db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().CountAsync());
                 return;
             }
+
             Assert.Equal("fixture-review", stored.PaymentReviewOwner);
             Assert.Equal(91, stored.PaymentReviewDueAt);
             Assert.Equal(requests > 0 ? "fixture-observed-transaction" : null, stored.ObservedChannelTransactionId);
             Assert.Equal(requests > 0 ? order.CreatedTime : (long?)null, stored.ObservedChannelPaidAt);
-            Assert.Equal(GameFrameX.Entity.Enum.GamePlayerOrderStatusEnum.Unpaid, stored.Status);
+            Assert.Equal(Entity.Enum.GamePlayerOrderStatusEnum.Unpaid, stored.Status);
             Assert.Equal(0, await db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().CountAsync());
         }
     }
@@ -69,7 +70,12 @@ public sealed class WeChatMiniGameQueryTests
         Assert.Equal(2, http.RequestUris.Count);
         var query = QueryHelpers.ParseQuery(new Uri(http.RequestUris.Last()).Query);
         var body = http.RequestBodies.Last();
-        string Mac(string key, string value) => Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(key), Encoding.UTF8.GetBytes(value))).ToLowerInvariant();
+
+        string Mac(string key, string value)
+        {
+            return Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(key), Encoding.UTF8.GetBytes(value))).ToLowerInvariant();
+        }
+
         Assert.Equal(Mac(session.SessionKey, body), query["signature"].ToString());
         Assert.Equal(Mac(options.AppKey, "/wxa/game/queryorderinfo&" + body), query["pay_sig"].ToString());
     }

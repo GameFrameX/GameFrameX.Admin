@@ -18,10 +18,7 @@ public sealed class OptimisticConcurrencyTests : IDisposable
 
     public OptimisticConcurrencyTests()
     {
-        if (!PostgresTestDatabase.TryCreate(out var database, out var reason, "optimistic_concurrency"))
-        {
-            throw new InvalidOperationException(reason);
-        }
+        if (!PostgresTestDatabase.TryCreate(out var database, out var reason, "optimistic_concurrency")) throw new InvalidOperationException(reason);
         _database = database!;
         var config = _database.BuildDbConfig("main", false);
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
@@ -33,7 +30,7 @@ public sealed class OptimisticConcurrencyTests : IDisposable
     public void VersionColumn_UsesSqlSugarOptimisticLockMetadata()
     {
         var versionColumn = _db.EntityMaintenance.GetEntityInfo<GameGoodsEntity>().Columns
-                               .Single(column => column.PropertyName == nameof(GameGoodsEntity.RowVersion));
+            .Single(column => column.PropertyName == nameof(GameGoodsEntity.RowVersion));
 
         Assert.True(versionColumn.IsEnableUpdateVersionValidation);
     }
@@ -41,7 +38,7 @@ public sealed class OptimisticConcurrencyTests : IDisposable
     [Fact]
     public void BaseUpdateInput_RequiresVersion()
     {
-        var input = new BaseUpdateRequest { Id = 1, };
+        var input = new BaseUpdateRequest { Id = 1 };
 
         var validationResults = new List<ValidationResult>();
         var isValid = Validator.TryValidateObject(input, new ValidationContext(input), validationResults, true);
@@ -87,7 +84,7 @@ public sealed class OptimisticConcurrencyTests : IDisposable
             Name = "initial",
             Description = "initial",
             CreatedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-            RowVersion = 0,
+            RowVersion = 0
         };
         await _db.Insertable(entity).ExecuteCommandAsync();
 
@@ -98,7 +95,7 @@ public sealed class OptimisticConcurrencyTests : IDisposable
 
         var firstRows = await _db.Updateable(firstSnapshot).ExecuteCommandWithOptLockAsync(true);
         await Assert.ThrowsAsync<VersionExceptions>(() =>
-                                                        _db.Updateable(secondSnapshot).ExecuteCommandWithOptLockAsync(true));
+            _db.Updateable(secondSnapshot).ExecuteCommandWithOptLockAsync(true));
 
         var persisted = await _db.Queryable<GameGoodsEntity>().InSingleAsync(entity.Id);
         Assert.Equal(1, firstRows);
@@ -125,7 +122,7 @@ public sealed class OptimisticConcurrencyTests : IDisposable
     [Fact]
     public async Task AccountBinding_UpdatesOnlySelectedFieldsAndRejectsStaleClears()
     {
-        using (var fixture = new GameFrameX.Core.Tests.ClientApi.ClientApiTestDb())
+        using (var fixture = new ClientApi.ClientApiTestDb())
         {
             var user = fixture.SeedUser(310, "binding-test", email: "before@example.test");
             var repository = fixture.Repository<GameUserEntity>();
@@ -181,9 +178,9 @@ public sealed class OptimisticConcurrencyTests : IDisposable
     public async Task DeleteAsync_WithoutRowVersion_SoftDeletesUsingCurrentVersion()
     {
         await SeedTestEntityAsync(4);
-        var service = new DeleteTestService(new SqlSugarRepository<OptimisticTestEntity> { Context = _db, });
+        var service = new DeleteTestService(new SqlSugarRepository<OptimisticTestEntity> { Context = _db });
 
-        await service.DeleteAsync(new BaseDeleteRequest { Id = 4, });
+        await service.DeleteAsync(new BaseDeleteRequest { Id = 4 });
 
         var persisted = await _db.Queryable<OptimisticTestEntity>().InSingleAsync(4);
         Assert.True(persisted.IsDeleted);
@@ -194,19 +191,19 @@ public sealed class OptimisticConcurrencyTests : IDisposable
     public async Task DeleteAsync_WithStaleRowVersion_ThrowsVersionConflict()
     {
         await SeedTestEntityAsync(5);
-        var service = new DeleteTestService(new SqlSugarRepository<OptimisticTestEntity> { Context = _db, });
+        var service = new DeleteTestService(new SqlSugarRepository<OptimisticTestEntity> { Context = _db });
 
         await Assert.ThrowsAsync<VersionExceptions>(() =>
-                                                         service.DeleteAsync(new BaseDeleteRequest { Id = 5, RowVersion = long.MaxValue, }));
+            service.DeleteAsync(new BaseDeleteRequest { Id = 5, RowVersion = long.MaxValue }));
     }
 
     [Fact]
     public async Task UpdateAsync_WithoutRowVersion_UpdatesUsingCurrentVersion()
     {
         await SeedTestEntityAsync(6);
-        var service = new CrudTestService(new SqlSugarRepository<OptimisticTestEntity> { Context = _db, });
+        var service = new CrudTestService(new SqlSugarRepository<OptimisticTestEntity> { Context = _db });
 
-        await service.UpdateAsync(new CrudTestUpdateRequest { Id = 6, Value = "updated-without-version", });
+        await service.UpdateAsync(new CrudTestUpdateRequest { Id = 6, Value = "updated-without-version" });
 
         Assert.Equal("updated-without-version", (await _db.Queryable<OptimisticTestEntity>().InSingleAsync(6)).Value);
     }
@@ -214,10 +211,10 @@ public sealed class OptimisticConcurrencyTests : IDisposable
     [Fact]
     public async Task UpdateAsync_MissingRecord_ThrowsRecordNotFound()
     {
-        var service = new CrudTestService(new SqlSugarRepository<OptimisticTestEntity> { Context = _db, });
+        var service = new CrudTestService(new SqlSugarRepository<OptimisticTestEntity> { Context = _db });
 
         await Assert.ThrowsAsync<BusinessException>(() =>
-                                                        service.UpdateAsync(new CrudTestUpdateRequest { Id = 999, Value = "missing", }));
+            service.UpdateAsync(new CrudTestUpdateRequest { Id = 999, Value = "missing" }));
     }
 
     private async Task SeedTestEntityAsync(long id)
@@ -227,7 +224,7 @@ public sealed class OptimisticConcurrencyTests : IDisposable
             Id = id,
             Value = "initial",
             CreatedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-            RowVersion = 0,
+            RowVersion = 0
         }).ExecuteCommandAsync();
     }
 
@@ -239,7 +236,10 @@ public sealed class OptimisticConcurrencyTests : IDisposable
 
     private sealed class DeleteTestService : BaseService<OptimisticTestEntity>
     {
-        public Task DeleteAsync(BaseDeleteRequest input) => InnerDeleteAsync(input);
+        public Task DeleteAsync(BaseDeleteRequest input)
+        {
+            return InnerDeleteAsync(input);
+        }
 
         public DeleteTestService(SqlSugarRepository<OptimisticTestEntity> repository) : base(repository)
         {

@@ -18,7 +18,7 @@ public sealed class AssetPackageScopeValidatorTests : IDisposable
         var config = new ConnectionConfig
         {
             DbType = DbType.Sqlite,
-            ConnectionString = string.Format("DataSource={0}", _dbPath),
+            ConnectionString = string.Format("DataSource={0}", _dbPath)
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _db = new SqlSugarScope(config);
@@ -46,9 +46,8 @@ public sealed class AssetPackageScopeValidatorTests : IDisposable
         await SeedAsync();
 
         Assert.ThrowsAny<Exception>(() =>
-                                        AssetPackageScopeValidator.ValidateAsync("missing", Query()).GetAwaiter().GetResult());
+            AssetPackageScopeValidator.ValidateAsync("missing", Query()).GetAwaiter().GetResult());
     }
-
 
 
     /// <summary>
@@ -63,7 +62,7 @@ public sealed class AssetPackageScopeValidatorTests : IDisposable
         await SeedAsync();
 
         Assert.ThrowsAny<Exception>(() =>
-                                        AssetPackageScopeValidator.ValidateAsync(assetPackageName, Query()).GetAwaiter().GetResult());
+            AssetPackageScopeValidator.ValidateAsync(assetPackageName, Query()).GetAwaiter().GetResult());
     }
 
     private ISugarQueryable<GameAppAssetPackageEntity> Query()
@@ -87,16 +86,13 @@ public sealed class AssetPackageScopeValidatorTests : IDisposable
             Name = name,
             Description = "资源包定义",
             CreatedTime = now,
-            IsDeleted = false,
+            IsDeleted = false
         };
     }
 
     public void Dispose()
     {
         _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        if (File.Exists(_dbPath)) File.Delete(_dbPath);
     }
 }

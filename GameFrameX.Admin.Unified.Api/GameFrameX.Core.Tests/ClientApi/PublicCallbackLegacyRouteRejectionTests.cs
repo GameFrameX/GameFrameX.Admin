@@ -37,21 +37,21 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
     public async Task AdvertisementCallback_RouteWithoutPackageIdSegment_ReturnsNotFound(string path)
     {
         using (var host = await new HostBuilder()
-                           .ConfigureWebHost(webBuilder =>
-                           {
-                               webBuilder.UseTestServer();
-                               webBuilder.ConfigureServices(services =>
-                               {
-                                   services.AddRouting();
-                                   services.AddControllers().AddApplicationPart(typeof(GameAdWebHookController).Assembly);
-                               });
-                               webBuilder.Configure(app =>
-                               {
-                                   app.UseRouting();
-                                   app.UseEndpoints(endpoints => endpoints.MapControllers());
-                               });
-                           })
-                           .StartAsync())
+                   .ConfigureWebHost(webBuilder =>
+                   {
+                       webBuilder.UseTestServer();
+                       webBuilder.ConfigureServices(services =>
+                       {
+                           services.AddRouting();
+                           services.AddControllers().AddApplicationPart(typeof(GameAdWebHookController).Assembly);
+                       });
+                       webBuilder.Configure(app =>
+                       {
+                           app.UseRouting();
+                           app.UseEndpoints(endpoints => endpoints.MapControllers());
+                       });
+                   })
+                   .StartAsync())
         {
             using (var client = host.GetTestClient())
             {
@@ -82,16 +82,21 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
             database.SeedApplication(8_000_000_002, "callback-b");
             database.SeedPackage(6002, "callback.b", 8_000_000_002);
             using (var host = await new HostBuilder().ConfigureWebHost(web =>
-            {
-                web.UseTestServer();
-                web.ConfigureServices(services =>
-                {
-                    services.AddSingleton<global::SqlSugar.ISqlSugarClient>(database.MainDb);
-                    services.AddSingleton<PublicCallbackRouteResolver>();
-                    services.AddControllers().AddApplicationPart(typeof(GameAdWebHookController).Assembly);
-                });
-                web.Configure(app => { app.UseRouting(); app.UseMiddleware<PublicCallbackResolutionMiddleware>(); app.UseEndpoints(endpoints => endpoints.MapControllers()); });
-            }).StartAsync())
+                   {
+                       web.UseTestServer();
+                       web.ConfigureServices(services =>
+                       {
+                           services.AddSingleton<global::SqlSugar.ISqlSugarClient>(database.MainDb);
+                           services.AddSingleton<PublicCallbackRouteResolver>();
+                           services.AddControllers().AddApplicationPart(typeof(GameAdWebHookController).Assembly);
+                       });
+                       web.Configure(app =>
+                       {
+                           app.UseRouting();
+                           app.UseMiddleware<PublicCallbackResolutionMiddleware>();
+                           app.UseEndpoints(endpoints => endpoints.MapControllers());
+                       });
+                   }).StartAsync())
             {
                 using (var response = await host.GetTestClient().SendAsync(new HttpRequestMessage(new HttpMethod(method), path)))
                 {
@@ -153,10 +158,11 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
             {
                 var envelope = document.RootElement;
                 Assert.Equal((int)CommonErrorCode.NotFound, envelope.GetProperty("code").GetInt32());
-                Assert.Equal(GameFrameX.Core.Localization.Errors.ErrorLocalizer.Localize(CommonErrorCode.NotFound), envelope.GetProperty("message").GetString());
+                Assert.Equal(Localization.Errors.ErrorLocalizer.Localize(CommonErrorCode.NotFound), envelope.GetProperty("message").GetString());
                 Assert.Equal(JsonValueKind.Null, envelope.GetProperty("data").ValueKind);
                 Assert.False(envelope.TryGetProperty("Code", out _));
             }
+
             Assert.False(context.Items.ContainsKey(PublicCallbackRouteContext.ItemKey));
             Assert.DoesNotContain(context.Items.Keys, key => string.Equals(key?.ToString(), "TenantId", StringComparison.OrdinalIgnoreCase)); // c406-keep
             Assert.DoesNotContain(context.Items.Keys, key => string.Equals(key?.ToString(), "AppId", StringComparison.OrdinalIgnoreCase)); // c406-keep
@@ -188,7 +194,7 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
             var key = database.MainDb.Queryable<AppSignatureKeyEntity>().Single(row => row.Kid == kid);
             var failClosed = signatureRequired && mode == RiskEnforcementModeEnum.FailClosed;
             await using (var host = await StartSignatureModeHostAsync(database, purchase,
-                new SignatureValidationOptions { IsEnabled = signatureRequired }, new SignatureMode(mode)))
+                             new SignatureValidationOptions { IsEnabled = signatureRequired }, new SignatureMode(mode)))
             using (var client = host.GetTestClient())
             {
                 var routes = host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
@@ -216,6 +222,7 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
                         Assert.Equal((int)TransportErrorCode.SignatureInvalid, EnvelopeCode(unsigned.Text));
                         Assert.Equal((int)TransportErrorCode.SignatureInvalid, EnvelopeCode(mismatched.Text));
                     }
+
                     Assert.Equal(string.Empty, valid.Text);
                 }
 
@@ -227,8 +234,11 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
                 var sessionShaped = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
                 {
                     PackageId = CommerceTestContext.PackageId, Channel = "wechatminigame", PlayerId = "3001", AreaId = "2001", ExpectedEnvironment = "release",
-                    Order = new { AppId = applicationId, PackageId = CommerceTestContext.PackageId, AccountId = GamePlayerOrderTestContext.UserId, PlayerId = "3001", AreaId = "2001",
-                        ProductId = "100121", Channel = "wechatminigame" }
+                    Order = new
+                    {
+                        AppId = applicationId, PackageId = CommerceTestContext.PackageId, AccountId = GamePlayerOrderTestContext.UserId, PlayerId = "3001", AreaId = "2001",
+                        ProductId = "100121", Channel = "wechatminigame"
+                    }
                 }));
                 foreach (var entry in new[] { new SignedRoute("QueryOrder", query), new SignedRoute("ListPendingOrders", pending) })
                 {
@@ -242,6 +252,7 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
                     Assert.Equal(failClosed ? 401 : 200, bearerOnly.Status);
                     Assert.NotEqual(0, EnvelopeCode(bearerOnly.Text));
                 }
+
                 // 建单：未签名（即使带玩家 Bearer）一律被拒且不落单；FailClosed 401，其余模式 ScopeMismatch。
                 var unsignedCreate = await PostAsync(client, "/api/GamePlayerOrder/Create", create, bearer: bearer);
                 Assert.Equal(failClosed ? 401 : 200, unsignedCreate.Status);
@@ -316,8 +327,8 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
         using (var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new ByteArrayContent(body) })
         {
             request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-            if (signature != null) { request.Headers.Add(SignatureValidationMiddleware.ColaSignatureHeader, signature); }
-            if (bearer != null) { request.Headers.Add("Authorization", bearer); }
+            if (signature != null) request.Headers.Add(SignatureValidationMiddleware.ColaSignatureHeader, signature);
+            if (bearer != null) request.Headers.Add("Authorization", bearer);
             using (var response = await client.SendAsync(request))
             {
                 return new Reply((int)response.StatusCode, await response.Content.ReadAsStringAsync());
@@ -328,7 +339,7 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
     /// <summary>信封 code；空体（路由 404）或非信封体返回 -1。</summary>
     private static int EnvelopeCode(string text)
     {
-        if (text.Length == 0) { return -1; }
+        if (text.Length == 0) return -1;
         using (var document = JsonDocument.Parse(text))
         {
             var root = document.RootElement;

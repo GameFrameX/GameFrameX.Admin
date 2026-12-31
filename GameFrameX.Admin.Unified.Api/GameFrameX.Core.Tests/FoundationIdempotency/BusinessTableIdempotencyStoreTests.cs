@@ -128,8 +128,7 @@ public sealed class BusinessTableIdempotencyStoreTests : IDisposable
         _db.InitBusinessTables(typeof(GameAdvertisementRewardEntity));
 
         var store = new AdvertisementRewardLedgerIdempotencyStore(_db.Repository<GameAdvertisementRewardEntity>(), BuildAdvertisementRewardTemplate($"adreward:{_packageId}:topon:adreward-key-missing"));
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => store.CompleteAsync(new IdempotencyCompletionRequest(new IdempotencyRecordIdentifier(AdvertisementRewardLedgerIdempotencyStore.IdempotencyScope, $"adreward:{_packageId}:topon:adreward-key-missing"), ReadOnlyMemory<byte>.Empty, 0)));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => store.CompleteAsync(new IdempotencyCompletionRequest(new IdempotencyRecordIdentifier(AdvertisementRewardLedgerIdempotencyStore.IdempotencyScope, $"adreward:{_packageId}:topon:adreward-key-missing"), ReadOnlyMemory<byte>.Empty, 0)));
     }
 
 
@@ -157,7 +156,7 @@ public sealed class BusinessTableIdempotencyStoreTests : IDisposable
             IdempotencyKey = idempotencyKey,
             CreatedName = "test",
             ReviewDecision = string.Empty,
-            ReviewNote = string.Empty,
+            ReviewNote = string.Empty
         };
     }
 
@@ -180,7 +179,7 @@ public sealed class BusinessTableIdempotencyStoreTests : IDisposable
             FailureReason = null,
 #pragma warning restore CS8625
             IsSandbox = false,
-            CreatedTime = TimerHelper.UnixTimeSeconds(),
+            CreatedTime = TimerHelper.UnixTimeSeconds()
         };
     }
 

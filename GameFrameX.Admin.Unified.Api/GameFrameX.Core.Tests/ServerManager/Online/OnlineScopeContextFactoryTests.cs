@@ -31,7 +31,7 @@ public sealed class OnlineScopeContextFactoryTests : IDisposable
         {
             ConfigId = "online-scope",
             DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
+            ConnectionString = $"DataSource={_dbPath}"
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
@@ -60,7 +60,7 @@ public sealed class OnlineScopeContextFactoryTests : IDisposable
 
     private SqlSugarRepository<T> Repository<T>() where T : EntityBase, new()
     {
-        return new SqlSugarRepository<T> { Context = _db, };
+        return new SqlSugarRepository<T> { Context = _db };
     }
 
     private async Task SeedAsync()
@@ -94,16 +94,13 @@ public sealed class OnlineScopeContextFactoryTests : IDisposable
             ControlApiPrefix = "ctl",
             OnlineAdminApiPrefix = "online/admin",
             CreatedTime = now,
-            IsDeleted = false,
+            IsDeleted = false
         };
     }
 
     public void Dispose()
     {
         _scopeOwner.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        if (File.Exists(_dbPath)) File.Delete(_dbPath);
     }
 }

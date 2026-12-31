@@ -29,7 +29,8 @@ public sealed class OnlineLiveOpsDispatchPostgresTests
     public async Task RemoteConfigAdd_ValidatesMissingStorageFieldBeforeInsert()
     {
         host.RequirePostgres();
-        var fields = new Dictionary<string, object> {
+        var fields = new Dictionary<string, object>
+        {
             ["channel"] = "test", ["platform"] = "Android", ["package"] = "default", ["language"] = "zh",
             ["appVersion"] = "1.0", ["content"] = "{}", ["checkResourceUrl"] = "http://127.0.0.1/check",
             ["checkAppVersionUrl"] = "http://127.0.0.1/version", ["description"] = ""
@@ -41,9 +42,12 @@ public sealed class OnlineLiveOpsDispatchPostgresTests
             {
                 var invalid = await incomplete.Content.ReadFromJsonAsync<JsonElement>();
                 var valid = await complete.Content.ReadFromJsonAsync<JsonElement>();
-                output.WriteLine("PREPARATION " + JsonSerializer.Serialize(new { omitted = "AotCodeList",
+                output.WriteLine("PREPARATION " + JsonSerializer.Serialize(new
+                {
+                    omitted = "AotCodeList",
                     incomplete = (int)incomplete.StatusCode, incompleteCode = invalid.GetProperty("code").GetInt32(),
-                    complete = (int)complete.StatusCode, completeCode = valid.GetProperty("code").GetInt32() }));
+                    complete = (int)complete.StatusCode, completeCode = valid.GetProperty("code").GetInt32()
+                }));
                 Assert.Equal(200, (int)complete.StatusCode);
                 Assert.Equal(0, valid.GetProperty("code").GetInt32());
                 Assert.Equal(400, (int)incomplete.StatusCode);
@@ -66,31 +70,32 @@ public sealed class OnlineLiveOpsDispatchPostgresTests
         receiver.Logging.ClearProviders();
         receiver.WebHost.UseUrls("http://127.0.0.1:0");
         var receipts = new List<object>();
-        int firstPublications = 0;
-        int effective = 0;
-        bool refuse = false;
-        string version = "confirmed-" + source;
+        var firstPublications = 0;
+        var effective = 0;
+        var refuse = false;
+        var version = "confirmed-" + source;
         await using (var app = IsolatedControllerHost<RemoteDispatchTestController>.Build<RequestDelegate>(receiver, async (HttpContext context) =>
-        {
-            var body = await context.Request.ReadFromJsonAsync<JsonElement>();
-            if (context.Request.Path == "/game/api/publish_mail_campaign" && source == 5)
-            {
-                firstPublications++;
-                var publication = new { Code = 0, CampaignId = 77, Version = 7, PublishedTime = 1797000000 };
-                receipts.Add(new { path = context.Request.Path.Value, body, ack = publication });
-                await context.Response.WriteAsJsonAsync(new { code = 0, data = JsonSerializer.Serialize(publication) });
-                return;
-            }
-            bool valid = context.Request.Path == "/online/admin/" + action && body.TryGetProperty(field, out var id)
-                && id.GetInt64() == key && body.GetProperty("ServerId").GetInt64() == server
-                && body.GetProperty("Reason").GetString() == Reason
-                && body.EnumerateObject().Count() == 3;
-            int code = refuse ? 5000 : valid ? 0 : 4000;
-            receipts.Add(new { path = context.Request.Path.Value, body, onlineCode = code, confirmVersion = code == 0 ? version : null });
-            if (code == 0) { effective++; }
-            var ack = new { Code = code, Data = code == 0 ? new { ConfirmVersion = version } : null };
-            await context.Response.WriteAsJsonAsync(new { code = 0, data = JsonSerializer.Serialize(ack) });
-        }))
+                     {
+                         var body = await context.Request.ReadFromJsonAsync<JsonElement>();
+                         if (context.Request.Path == "/game/api/publish_mail_campaign" && source == 5)
+                         {
+                             firstPublications++;
+                             var publication = new { Code = 0, CampaignId = 77, Version = 7, PublishedTime = 1797000000 };
+                             receipts.Add(new { path = context.Request.Path.Value, body, ack = publication });
+                             await context.Response.WriteAsJsonAsync(new { code = 0, data = JsonSerializer.Serialize(publication) });
+                             return;
+                         }
+
+                         var valid = context.Request.Path == "/online/admin/" + action && body.TryGetProperty(field, out var id)
+                                                                                       && id.GetInt64() == key && body.GetProperty("ServerId").GetInt64() == server
+                                                                                       && body.GetProperty("Reason").GetString() == Reason
+                                                                                       && body.EnumerateObject().Count() == 3;
+                         var code = refuse ? 5000 : valid ? 0 : 4000;
+                         receipts.Add(new { path = context.Request.Path.Value, body, onlineCode = code, confirmVersion = code == 0 ? version : null });
+                         if (code == 0) effective++;
+                         var ack = new { Code = code, Data = code == 0 ? new { ConfirmVersion = version } : null };
+                         await context.Response.WriteAsJsonAsync(new { code = 0, data = JsonSerializer.Serialize(ack) });
+                     }))
         {
             await app.StartAsync();
             await host.SeedAsync(source, host.ApplicationA, key, server, app.Urls.Single());
@@ -110,12 +115,17 @@ public sealed class OnlineLiveOpsDispatchPostgresTests
                         var actualCode = result.GetProperty("code").GetInt32();
                         var data = result.TryGetProperty("data", out var value) ? value : default;
                         // 仅保留合成目标、线协议正文与业务回执，TRX 内不记录登录令牌或账号密码。
-                        output.WriteLine("DISPATCH " + JsonSerializer.Serialize(new { source, action, scenario, businessKey, serverId, reason = Reason,
+                        output.WriteLine("DISPATCH " + JsonSerializer.Serialize(new
+                        {
+                            source, action, scenario, businessKey, serverId, reason = Reason,
                             outbound = receipts, requests = receipts.Count, effective, http = (int)reply.StatusCode, code = actualCode,
-                            data = data.ValueKind == JsonValueKind.Object ? (JsonElement?)data : null }));
+                            data = data.ValueKind == JsonValueKind.Object ? (JsonElement?)data : null
+                        }));
                         Assert.Equal(status, (int)reply.StatusCode);
-                        if (code.HasValue) { Assert.Equal(code.Value, actualCode); }
-                        else { Assert.NotEqual(0, actualCode); }
+                        if (code.HasValue)
+                            Assert.Equal(code.Value, actualCode);
+                        else
+                            Assert.NotEqual(0, actualCode);
                         Assert.Equal(calls, receipts.Count);
                         Assert.Equal(accepted, effective);
                         return data;
@@ -138,8 +148,11 @@ public sealed class OnlineLiveOpsDispatchPostgresTests
                 var published = await host.PublishMailAsync(key);
                 Assert.Equal(1, firstPublications);
                 Assert.Equal("7", DispatchPostgresWebHost.Property(published, "Version").ToString());
-                output.WriteLine("PUBLICATION " + JsonSerializer.Serialize(new { source, key, server, outbound = receipts,
-                    requests = firstPublications, http = 200, code = 0, data = published }));
+                output.WriteLine("PUBLICATION " + JsonSerializer.Serialize(new
+                {
+                    source, key, server, outbound = receipts,
+                    requests = firstPublications, http = 200, code = 0, data = published
+                }));
                 await host.SeedAsync(source, host.ApplicationA, key + 200, server + 200, app.Urls.Single());
                 await Dispatch("different-owned-server", key, server + 200, 400, 0, 0);
             }
@@ -149,6 +162,7 @@ public sealed class OnlineLiveOpsDispatchPostgresTests
                 await Dispatch("remote-rejection", key, server, 400, 1, 0, 32400003);
                 refuse = false;
             }
+
             var merged = source == 5;
             var positive = await Dispatch("positive", key, server, 200, merged ? 0 : 1, merged ? 0 : 1, 0);
             Assert.Equal(key.ToString(), DispatchPostgresWebHost.Property(positive, "businessKey").ToString());
@@ -162,6 +176,7 @@ public sealed class OnlineLiveOpsDispatchPostgresTests
                 Assert.Equal("7", DispatchPostgresWebHost.Property(repeated, "OnlineConfirmVersion").GetString());
                 Assert.Equal(1, firstPublications);
             }
+
             await host.SetGrantAsync(false);
             await Dispatch("revoked-grant", key, server, 403, 0, 0);
         }

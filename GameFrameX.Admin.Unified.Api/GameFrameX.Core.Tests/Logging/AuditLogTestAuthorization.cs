@@ -22,19 +22,18 @@ internal sealed class AuditLogTestAuthorization : IDisposable
             var actions = domain is "Operation" or "Exception" ? new[] { "page", "clear", "export" } : new[] { "page", "clear" };
             routes.AddRange(actions.Select(action => $"api/log{domain}/{action}"));
         }
+
         _application = new ReadServiceTestAuthorization(db, routes.ToArray());
         ReadServiceTestAuthorization.Insert(db, new SystemUserEntity
         {
-            Id = PlatformUser, Account = "audit-platform", AccountType = AccountTypeEnum.SuperAdmin, IsEnabled = true, IsDeleted = false,
+            Id = PlatformUser, Account = "audit-platform", AccountType = AccountTypeEnum.SuperAdmin, IsEnabled = true, IsDeleted = false
         });
         foreach (var route in routes.Where(r => r.StartsWith("api/log")).Select(r => r.Replace("api/log", "api/globalLog")))
-        {
             ReadServiceTestAuthorization.Insert(db, new GlobalApiEndpointEntity
             {
                 Id = endpointId++, RoutePath = route.ToLowerInvariant(), HttpMethod = ReadServiceTestAuthorization.Method(route),
-                IsEnabled = true, IsPlatformScoped = true, IsDeleted = false,
+                IsEnabled = true, IsPlatformScoped = true, IsDeleted = false
             });
-        }
     }
 
     public T For<T>(T service, string action) where T : class
@@ -42,11 +41,14 @@ internal sealed class AuditLogTestAuthorization : IDisposable
         var controller = AdminApiRouteNaming.ControllerRouteSegment(service.GetType());
         var route = $"api/{controller}/{action}";
         if (controller.StartsWith("globalLog", StringComparison.Ordinal))
-            { ReadServiceTestAuthorization.Enter(route, PlatformUser, 0, AccountTypeEnum.SuperAdmin); }
+            ReadServiceTestAuthorization.Enter(route, PlatformUser, 0, AccountTypeEnum.SuperAdmin);
         else
-            { _application.Enter(route); }
+            _application.Enter(route);
         return service;
     }
 
-    public void Dispose() => _application.Dispose();
+    public void Dispose()
+    {
+        _application.Dispose();
+    }
 }

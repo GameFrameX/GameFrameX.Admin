@@ -35,12 +35,15 @@ public sealed class ClientApiGameUserDeviceLoginEndpointTests
         }
     }
 
-    internal static async Task<string> Snapshot(ClientApiTestDb db) => JsonSerializer.Serialize(new
+    internal static async Task<string> Snapshot(ClientApiTestDb db)
     {
-        Users = await db.MainDb.Queryable<GameUserEntity>().ClearFilter().OrderBy(x => x.Id).ToListAsync(),
-        Profiles = await db.MainDb.Queryable<GameAppPlayerProfileEntity>().ClearFilter().OrderBy(x => x.Id).ToListAsync(),
-        Sessions = await db.MainDb.Queryable<SessionKeyEntity>().ClearFilter().OrderBy(x => x.Id).ToListAsync()
-    });
+        return JsonSerializer.Serialize(new
+        {
+            Users = await db.MainDb.Queryable<GameUserEntity>().ClearFilter().OrderBy(x => x.Id).ToListAsync(),
+            Profiles = await db.MainDb.Queryable<GameAppPlayerProfileEntity>().ClearFilter().OrderBy(x => x.Id).ToListAsync(),
+            Sessions = await db.MainDb.Queryable<SessionKeyEntity>().ClearFilter().OrderBy(x => x.Id).ToListAsync()
+        });
+    }
 
     private static GameAccountController CreateController(ClientApiTestDb db)
     {
@@ -59,6 +62,8 @@ public sealed class ClientApiGameUserDeviceLoginEndpointTests
         return token;
     }
 
-    private static ClientApiTokenIssuer CreateTokenIssuer() =>
-        new(FakeOptionsProvider.WithTokenPolicy("unit-test-signing-key", 60));
+    private static ClientApiTokenIssuer CreateTokenIssuer()
+    {
+        return new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy("unit-test-signing-key", 60));
+    }
 }

@@ -30,7 +30,7 @@ public sealed class DtoNamingConventionTests
         // wire JSON 形态不变），依据 gfx-doc/decisions/2026-08-27-c303-remote-config-naming-unification.md。
         "R2|GameFrameX.Client.Api/RemoteConfig/Dto/RemoteConfigLocation.cs|RemoteConfigLocation",
         // 上传与下载的 User 列表共享同一存档结构，双向使用由 ClientApiDtoContractTests 校验。
-        "R2|GameFrameX.Client.Api/GameUserArchive/Dto/GameUserArchiveUserBranch.cs|GameUserArchiveUserBranch",
+        "R2|GameFrameX.Client.Api/GameUserArchive/Dto/GameUserArchiveUserBranch.cs|GameUserArchiveUserBranch"
     };
 
     // R5 扫描根目录：Payment 渠道封装工程（Apple.AppStoreServer 官方 SDK 镜像工程整体不扫）
@@ -42,7 +42,7 @@ public sealed class DtoNamingConventionTests
         "Payment/GameFrameX.Payment.Xsolla",
         "Payment/GameFrameX.Payment.AliPay",
         "Payment/GameFrameX.Payment.Google",
-        "GameFrameX.Client.Api/Services",
+        "GameFrameX.Client.Api/Services"
     };
 
     [Theory]
@@ -56,10 +56,7 @@ public sealed class DtoNamingConventionTests
         foreach (var file in files)
         {
             // 物品条目是商城、订单和发货共用的响应契约。
-            if (ToRelative(file) == "GameFrameX.Application/CommerceCenter/GamePlayerOrder/Dto/PropertyItemResponse.cs")
-            {
-                continue;
-            }
+            if (ToRelative(file) == "GameFrameX.Application/CommerceCenter/GamePlayerOrder/Dto/PropertyItemResponse.cs") continue;
 
             var name = Path.GetFileNameWithoutExtension(file);
             Assert.Matches($"^{module}[A-Z][A-Za-z0-9]*(Request|Response)$", name);
@@ -78,10 +75,7 @@ public sealed class DtoNamingConventionTests
         foreach (var file in EnumerateDtoSourceFiles())
         {
             var path = ToRelative(file);
-            if (!path.StartsWith("GameFrameX.Client.Api/", StringComparison.Ordinal))
-            {
-                continue;
-            }
+            if (!path.StartsWith("GameFrameX.Client.Api/", StringComparison.Ordinal)) continue;
 
             var fullName = Path.ChangeExtension(path, null)!.Replace('/', '.');
             Assert.True(declarations.Remove(fullName), $"文件路径与 DTO 完整类型名不一致：{path}");
@@ -98,16 +92,10 @@ public sealed class DtoNamingConventionTests
         foreach (var file in EnumerateDtoSourceFiles())
         {
             var types = ReadTypeDeclarations(file);
-            if (types.Count == 0)
-            {
-                continue;
-            }
+            if (types.Count == 0) continue;
 
             var fileName = Path.GetFileNameWithoutExtension(file);
-            if (fileName != types[0].TypeName)
-            {
-                actual.Add($"R1|{ToRelative(file)}|{types[0].TypeName}");
-            }
+            if (fileName != types[0].TypeName) actual.Add($"R1|{ToRelative(file)}|{types[0].TypeName}");
         }
 
         AssertNoNewAndNoStale("R1", actual, "Dto 目录文件名必须等于文件内主类型名（git mv 对齐文件名，参照 C229 一类型一文件规则）。");
@@ -122,18 +110,12 @@ public sealed class DtoNamingConventionTests
             var relativePath = ToRelative(file);
             foreach (var declaration in ReadTypeDeclarations(file))
             {
-                if (IsSuffixRuleExempt(relativePath, declaration.Kind, declaration.TypeName))
-                {
-                    continue;
-                }
+                if (IsSuffixRuleExempt(relativePath, declaration.Kind, declaration.TypeName)) continue;
 
                 var matched = declaration.TypeName.EndsWith("Request", StringComparison.Ordinal)
                               || declaration.TypeName.EndsWith("Response", StringComparison.Ordinal);
 
-                if (!matched)
-                {
-                    actual.Add($"R2|{relativePath}|{declaration.TypeName}");
-                }
+                if (!matched) actual.Add($"R2|{relativePath}|{declaration.TypeName}");
             }
         }
 
@@ -146,29 +128,18 @@ public sealed class DtoNamingConventionTests
         var actual = new HashSet<string>(StringComparer.Ordinal);
         var projectDirectory = Path.Combine(RepositoryRoot, "GameFrameX.Core.BaseInputOutput");
         foreach (var file in Directory.EnumerateFiles(projectDirectory, "*.cs"))
+        foreach (var declaration in ReadTypeDeclarations(file))
         {
-            foreach (var declaration in ReadTypeDeclarations(file))
+            if (declaration.Kind == "enum") continue;
+
+            if (declaration.Kind == "interface")
             {
-                if (declaration.Kind == "enum")
-                {
-                    continue;
-                }
+                if (!declaration.TypeName.StartsWith("IBase", StringComparison.Ordinal) && !declaration.TypeName.StartsWith("ICrud", StringComparison.Ordinal)) actual.Add($"R3|{ToRelative(file)}|{declaration.TypeName}");
 
-                if (declaration.Kind == "interface")
-                {
-                    if (!declaration.TypeName.StartsWith("IBase", StringComparison.Ordinal) && !declaration.TypeName.StartsWith("ICrud", StringComparison.Ordinal))
-                    {
-                        actual.Add($"R3|{ToRelative(file)}|{declaration.TypeName}");
-                    }
-
-                    continue;
-                }
-
-                if (!declaration.TypeName.StartsWith("Base", StringComparison.Ordinal))
-                {
-                    actual.Add($"R3|{ToRelative(file)}|{declaration.TypeName}");
-                }
+                continue;
             }
+
+            if (!declaration.TypeName.StartsWith("Base", StringComparison.Ordinal)) actual.Add($"R3|{ToRelative(file)}|{declaration.TypeName}");
         }
 
         AssertNoNewAndNoStale("R3", actual, "Core.BaseInputOutput 公共类必须 Base 前缀（接口 IBase*/ICrud*），禁止 XxxBaseRequest 后缀式。");
@@ -179,15 +150,9 @@ public sealed class DtoNamingConventionTests
     {
         var actual = new HashSet<string>(StringComparer.Ordinal);
         foreach (var file in EnumerateAllSourceFiles())
-        {
-            foreach (var declaration in ReadTypeDeclarations(file))
-            {
-                if (RedundantPrefixRegex.IsMatch(declaration.TypeName))
-                {
-                    actual.Add($"R4|{ToRelative(file)}|{declaration.TypeName}");
-                }
-            }
-        }
+        foreach (var declaration in ReadTypeDeclarations(file))
+            if (RedundantPrefixRegex.IsMatch(declaration.TypeName))
+                actual.Add($"R4|{ToRelative(file)}|{declaration.TypeName}");
 
         AssertNoNewAndNoStale("R4", actual, "类型名禁止 Req/Resp 前缀与 Request/Response 后缀双重冗余（去掉前缀即可）。");
     }
@@ -202,21 +167,14 @@ public sealed class DtoNamingConventionTests
             Assert.True(Directory.Exists(directory), "R5 扫描目录不存在（工程改名/迁移后必须同步更新 PaymentSuffixRuleDirectories）:" + relativeDirectory);
             foreach (var file in Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories))
             {
-                if (IsBuildOutput(file))
-                {
-                    continue;
-                }
+                if (IsBuildOutput(file)) continue;
 
                 foreach (var declaration in ReadTypeDeclarations(file))
-                {
                     if (declaration.TypeName.EndsWith("Result", StringComparison.Ordinal)
                         || declaration.TypeName.EndsWith("Info", StringComparison.Ordinal)
                         || declaration.TypeName.EndsWith("Item", StringComparison.Ordinal)
                         || declaration.TypeName.EndsWith("Params", StringComparison.Ordinal))
-                    {
                         actual.Add($"R5|{ToRelative(file)}|{declaration.TypeName}");
-                    }
-                }
             }
         }
 
@@ -239,28 +197,17 @@ public sealed class DtoNamingConventionTests
 
     private static bool IsSuffixRuleExempt(string relativePath, string kind, string typeName)
     {
-        if (kind == "enum")
-        {
-            return true;
-        }
+        if (kind == "enum") return true;
 
-        if (typeName.EndsWith("Attribute", StringComparison.Ordinal))
-        {
-            return true;
-        }
+        if (typeName.EndsWith("Attribute", StringComparison.Ordinal)) return true;
 
-        if (relativePath.Contains("/Integrations/Payment/Dto/Google/", StringComparison.Ordinal))
-        {
-            return true;
-        }
+        if (relativePath.Contains("/Integrations/Payment/Dto/Google/", StringComparison.Ordinal)) return true;
 
         // 第三方 webhook payload 镜像：Xsolla 嵌套结构名跟随 Xsolla JSON 对象名（含 snake_case）、
         // Tapd WebHook 目录同理，不套自家后缀（决策文档 §二矩阵「第三方 SDK 镜像跟随第三方原始命名」）。
         if (relativePath.Contains("/Integrations/Payment/Dto/Xsolla/XsollaWebHook", StringComparison.Ordinal)
             || relativePath.Contains("Hub.Api/Dto/WebHook/", StringComparison.Ordinal))
-        {
             return true;
-        }
 
         return false;
     }
@@ -269,10 +216,7 @@ public sealed class DtoNamingConventionTests
     {
         var declarations = new List<TypeDeclaration>();
         var source = File.ReadAllText(file);
-        foreach (Match match in TypeDeclarationRegex.Matches(source))
-        {
-            declarations.Add(new TypeDeclaration(match.Groups[1].Value, match.Groups[2].Value));
-        }
+        foreach (Match match in TypeDeclarationRegex.Matches(source)) declarations.Add(new TypeDeclaration(match.Groups[1].Value, match.Groups[2].Value));
 
         return declarations;
     }
@@ -280,16 +224,11 @@ public sealed class DtoNamingConventionTests
     private static IEnumerable<string> EnumerateDtoSourceFiles()
     {
         foreach (var directory in EnumerateDirectoriesByName(RepositoryRoot, "Dto"))
+        foreach (var file in Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories))
         {
-            foreach (var file in Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories))
-            {
-                if (IsBuildOutput(file))
-                {
-                    continue;
-                }
+            if (IsBuildOutput(file)) continue;
 
-                yield return file;
-            }
+            yield return file;
         }
     }
 
@@ -297,10 +236,7 @@ public sealed class DtoNamingConventionTests
     {
         foreach (var file in Directory.EnumerateFiles(RepositoryRoot, "*.cs", SearchOption.AllDirectories))
         {
-            if (IsBuildOutput(file))
-            {
-                continue;
-            }
+            if (IsBuildOutput(file)) continue;
 
             yield return file;
         }
@@ -316,19 +252,12 @@ public sealed class DtoNamingConventionTests
             var directories = Directory.GetDirectories(current);
             foreach (var directory in directories)
             {
-                if (IsBuildOutputPath(directory))
-                {
-                    continue;
-                }
+                if (IsBuildOutputPath(directory)) continue;
 
                 if (Path.GetFileName(directory) == name)
-                {
                     yield return directory;
-                }
                 else
-                {
                     pending.Enqueue(directory);
-                }
             }
         }
     }
@@ -353,10 +282,7 @@ public sealed class DtoNamingConventionTests
     private static string GetRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
-        {
-            directory = directory.Parent;
-        }
+        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent;
 
         return directory?.FullName ?? throw new DirectoryNotFoundException("Could not find GameFrameX.Admin.Unified.slnx.");
     }

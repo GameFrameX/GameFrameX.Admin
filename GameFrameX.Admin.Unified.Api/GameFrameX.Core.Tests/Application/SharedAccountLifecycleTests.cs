@@ -32,10 +32,10 @@ public sealed class SharedAccountLifecycleTests
             Skip.If(database == null, "未配置隔离 PostgreSQL。");
             using (var session = database!.OpenSession())
             {
-                session.SignIn(IdentityLifecycleDatabase.SuperAdministrator, "root", superAdministrator: true);
+                session.SignIn(IdentityLifecycleDatabase.SuperAdministrator, "root", true);
                 var seeded = await SeedSharedAccountAsync(session);
 
-                await session.Users.DeleteUserAsync(new DeleteUserRequest { Id = seeded.UserId, });
+                await session.Users.DeleteUserAsync(new DeleteUserRequest { Id = seeded.UserId });
 
                 Assert.False(await session.LiveUserExistsAsync(seeded.UserId));
                 Assert.True((await session.UserAsync(seeded.UserId))!.IsDeleted);
@@ -70,6 +70,7 @@ public sealed class SharedAccountLifecycleTests
                     Assert.Equal(SharedAccountAuditRecorder.MembershipRevokedEvent, document.RootElement.GetProperty("event").GetString());
                     Assert.Equal(seeded.UserId, document.RootElement.GetProperty("userId").GetInt64());
                 }
+
                 Assert.Equal(IdentityLifecycleDatabase.SuperAdministrator, applicationA.CreatedId);
 
                 // 每个应用的记录只含该应用内被作废的角色，不带出另一应用的角色。
@@ -94,25 +95,21 @@ public sealed class SharedAccountLifecycleTests
             Skip.If(database == null, "未配置隔离 PostgreSQL。");
             using (var session = database!.OpenSession())
             {
-                session.SignIn(IdentityLifecycleDatabase.SuperAdministrator, "root", superAdministrator: true);
+                session.SignIn(IdentityLifecycleDatabase.SuperAdministrator, "root", true);
                 var seeded = await SeedSharedAccountAsync(session);
                 // 分别在全局事件和逐应用事件写入时失败，证明较晚失败也回滚先前已写入的审计。
                 var auditTable = applicationAudit ? session.Db.EntityMaintenance.GetTableName<LogOperationEntity>() : session.Db.EntityMaintenance.GetTableName<SystemLogOperationEntity>();
                 await session.Db.Ado.ExecuteCommandAsync("DROP TABLE " + auditTable);
 
-                await Assert.ThrowsAnyAsync<Exception>(() => session.Users.DeleteUserAsync(new DeleteUserRequest { Id = seeded.UserId, }));
+                await Assert.ThrowsAnyAsync<Exception>(() => session.Users.DeleteUserAsync(new DeleteUserRequest { Id = seeded.UserId }));
 
                 Assert.True(await session.LiveUserExistsAsync(seeded.UserId));
                 Assert.Equal(3, (await session.MembershipsAsync(seeded.UserId)).Count);
                 Assert.Equal(new[] { seeded.PlatformRole }, await session.UserRoleBindingsAsync(seeded.UserId));
                 if (applicationAudit)
-                {
                     Assert.Empty(await session.GlobalAuditAsync(seeded.Account));
-                }
                 else
-                {
                     Assert.Empty(await session.ApplicationAuditAsync(seeded.Account));
-                }
             }
         }
     }
@@ -132,9 +129,9 @@ public sealed class SharedAccountLifecycleTests
                 await session.Db.Updateable<UserEntity>().SetColumns(user => user.AccountType == AccountTypeEnum.SuperAdmin).Where(user => user.Id == 9100).ExecuteCommandAsync();
                 session.SignIn(IdentityLifecycleDatabase.Operator, "operator");
 
-                var missing = await Assert.ThrowsAsync<BusinessException>(() => session.Users.DeleteUserAsync(new DeleteUserRequest { Id = 424242, }));
-                var superAdministrator = await Assert.ThrowsAsync<BusinessException>(() => session.Users.DeleteUserAsync(new DeleteUserRequest { Id = 9100, }));
-                var self = await Assert.ThrowsAsync<BusinessException>(() => session.Users.DeleteUserAsync(new DeleteUserRequest { Id = IdentityLifecycleDatabase.Operator, }));
+                var missing = await Assert.ThrowsAsync<BusinessException>(() => session.Users.DeleteUserAsync(new DeleteUserRequest { Id = 424242 }));
+                var superAdministrator = await Assert.ThrowsAsync<BusinessException>(() => session.Users.DeleteUserAsync(new DeleteUserRequest { Id = 9100 }));
+                var self = await Assert.ThrowsAsync<BusinessException>(() => session.Users.DeleteUserAsync(new DeleteUserRequest { Id = IdentityLifecycleDatabase.Operator }));
 
                 Assert.Equal(SystemUserErrorCode.AccountNotFound, missing.ErrorCode);
                 Assert.Equal(SystemUserErrorCode.DeleteSuperAdminForbidden, superAdministrator.ErrorCode);
@@ -160,8 +157,8 @@ public sealed class SharedAccountLifecycleTests
                 using (var second = database.OpenSession())
                 {
                     await SeedSharedAccountAsync(first);
-                    first.SignIn(IdentityLifecycleDatabase.SuperAdministrator, "root", superAdministrator: true);
-                    second.SignIn(IdentityLifecycleDatabase.SuperAdministrator, "root", superAdministrator: true);
+                    first.SignIn(IdentityLifecycleDatabase.SuperAdministrator, "root", true);
+                    second.SignIn(IdentityLifecycleDatabase.SuperAdministrator, "root", true);
 
                     var outcomes = await Task.WhenAll(
                         Task.Run(() => TryDeleteAsync(first, SharedAccount)),
@@ -193,16 +190,16 @@ public sealed class SharedAccountLifecycleTests
                     var seeded = await SeedSharedAccountAsync(holder);
                     var lateApplication = await holder.SeedApplicationAsync("ROMA-LATE");
                     var lateTemplate = await holder.SeedRoleAsync("LATE_TEMPLATE", RoleUsageEnum.ApplicationTemplate);
-                    deleter.SignIn(IdentityLifecycleDatabase.SuperAdministrator, "root", superAdministrator: true);
+                    deleter.SignIn(IdentityLifecycleDatabase.SuperAdministrator, "root", true);
 
                     await holder.Db.Ado.BeginTranAsync();
                     var advanced = await holder.Db.Updateable<UserEntity>()
-                                            .SetColumns(user => user.RowVersion == user.RowVersion + 1)
-                                            .Where(user => user.Id == SharedAccount)
-                                            .ExecuteCommandAsync();
+                        .SetColumns(user => user.RowVersion == user.RowVersion + 1)
+                        .Where(user => user.Id == SharedAccount)
+                        .ExecuteCommandAsync();
                     Assert.Equal(1, advanced);
 
-                    var deletion = Task.Run(() => deleter.Users.DeleteUserAsync(new DeleteUserRequest { Id = SharedAccount, }));
+                    var deletion = Task.Run(() => deleter.Users.DeleteUserAsync(new DeleteUserRequest { Id = SharedAccount }));
                     await holder.WaitForBlockedSessionAsync(deletion);
                     Assert.False(deletion.IsCompleted);
                     Assert.True(await holder.LiveUserExistsAsync(SharedAccount));
@@ -228,7 +225,7 @@ public sealed class SharedAccountLifecycleTests
     {
         try
         {
-            await session.Users.DeleteUserAsync(new DeleteUserRequest { Id = userId, });
+            await session.Users.DeleteUserAsync(new DeleteUserRequest { Id = userId });
             return true;
         }
         catch (BusinessException exception)
@@ -259,7 +256,7 @@ public sealed class SharedAccountLifecycleTests
         var applicationB = await session.SeedApplicationAsync("ROMA-B");
         await session.SeedBusinessUserAsync(SharedAccount, SharedAccountName);
         await session.SeedBusinessUserAsync(IdentityLifecycleDatabase.Target, "untouched-bystander");
-        await session.Db.Insertable(new UserRoleEntity { Id = SnowFlakeIdHelper.Instance.NextId(), UserId = SharedAccount, RoleId = platformRole.Id, }).ExecuteCommandAsync();
+        await session.Db.Insertable(new UserRoleEntity { Id = SnowFlakeIdHelper.Instance.NextId(), UserId = SharedAccount, RoleId = platformRole.Id }).ExecuteCommandAsync();
         await session.SeedMembershipAsync(applicationA, SharedAccount, templateA1.Id);
         await session.SeedMembershipAsync(applicationA, SharedAccount, templateA2.Id);
         await session.SeedMembershipAsync(applicationB, SharedAccount, templateB.Id);

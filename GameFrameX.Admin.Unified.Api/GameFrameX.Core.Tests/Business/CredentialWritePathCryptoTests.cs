@@ -59,10 +59,15 @@ public sealed class CredentialWritePathCryptoTests : IDisposable
         {
             var key = new AppSignatureKeyEntity
             {
-                Id = 8811, ApplicationId = _db.TestApplication.Id, Kid = "migration-test", Secret = "offline-migration-value", IsEnabled = true,
+                Id = 8811, ApplicationId = _db.TestApplication.Id, Kid = "migration-test", Secret = "offline-migration-value", IsEnabled = true
             };
             _db.MainDb.Insertable(key).ExecuteCommand();
-            string ReadSecret() => database.Queryable<AppSignatureKeyEntity>().Single(row => row.Id == key.Id).Secret;
+
+            string ReadSecret()
+            {
+                return database.Queryable<AppSignatureKeyEntity>().Single(row => row.Id == key.Id).Secret;
+            }
+
             Assert.Equal(1, GameFrameX.Application.Platform.CredentialEncryptionMigration.Run(database, false));
             Assert.Equal(key.Secret, ReadSecret());
             Assert.Equal(1, GameFrameX.Application.Platform.CredentialEncryptionMigration.Run(database, true));
@@ -84,7 +89,7 @@ public sealed class CredentialWritePathCryptoTests : IDisposable
             var service = new AppSignatureKeyService(
                 new SqlSugarRepository<AppSignatureKeyEntity>(_db.MainDb));
 
-            var added = await authorization.For("api/appSignatureKey/add", service).AddAsync(new AppSignatureKeyAddRequest { Remark = "unit-add", });
+            var added = await authorization.For("api/appSignatureKey/add", service).AddAsync(new AppSignatureKeyAddRequest { Remark = "unit-add" });
             var storedAdded = _db.MainDb.Queryable<AppSignatureKeyEntity>().Filter(null, true).First(u => u.Id == added.Id);
             Assert.StartsWith(SecretCrypto.EncryptedPrefix, storedAdded.Secret, StringComparison.Ordinal);
             Assert.Equal(added.Secret, SecretCrypto.Decrypt(storedAdded.Secret));
@@ -115,7 +120,7 @@ public sealed class CredentialWritePathCryptoTests : IDisposable
                 Provider = "Pangle",
                 CallbackUrl = "https://cb.example.com/hook",
                 SigningSecret = "ad-plain-secret",
-                ConfigJson = configJson,
+                ConfigJson = configJson
             });
 
             var stored = _db.MainDb.Queryable<AdvertisementCallbackConfigEntity>().Filter(null, true).First(u => u.Id == added.Id);
@@ -140,7 +145,7 @@ public sealed class CredentialWritePathCryptoTests : IDisposable
                 SigningSecret = SensitiveFieldMask.MaskValue,
                 VerificationKeys = SensitiveFieldMask.MaskValue,
                 ConfigJson = "{\"callbackUrl\":\"https://cb.example.com/hook\",\"signingSecret\":\"******\"}",
-                RowVersion = stored.RowVersion,
+                RowVersion = stored.RowVersion
             });
             stored = _db.MainDb.Queryable<AdvertisementCallbackConfigEntity>().Filter(null, true).First(u => u.Id == added.Id);
             Assert.Equal(cipherJsonBefore, stored.ConfigJson);

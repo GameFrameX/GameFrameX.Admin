@@ -53,17 +53,24 @@ public sealed class ApplicationAuditScopePostgresTests
                 context.Items["AuthorizedApplicationId"] = 123L;
                 context.Items["AuthorizedSourceModule"] = "applicationMember";
             }
-            if (scope == "Global") { context.Items["AuthorizedPlatformAction"] = true; }
+
+            if (scope == "Global") context.Items["AuthorizedPlatformAction"] = true;
             var method = typeof(ApplicationMemberService).GetMethod(nameof(ApplicationMemberService.PageAsync))!;
             await fixture.CaptureAsync(context, method, () => Task.FromResult<object?>(new { Password = "private-password", Value = "scoped-data" }), failure, visit ? "logout" : "page");
             var db = fixture.Host.Db;
             LogVisitFields row;
             if (failure)
-                { row = scope == "Application" ? Assert.Single(await db.Queryable<LogExceptionEntity>().ToListAsync()) : Assert.Single(await db.Queryable<SystemLogExceptionEntity>().ToListAsync()); }
-            else { if (visit)
-                { row = Assert.Single(await db.Queryable<SystemLogVisitEntity>().ToListAsync()); }
+            {
+                row = scope == "Application" ? Assert.Single(await db.Queryable<LogExceptionEntity>().ToListAsync()) : Assert.Single(await db.Queryable<SystemLogExceptionEntity>().ToListAsync());
+            }
             else
-                { row = scope == "Application" ? Assert.Single(await db.Queryable<LogOperationEntity>().ToListAsync()) : Assert.Single(await db.Queryable<SystemLogOperationEntity>().ToListAsync()); } }
+            {
+                if (visit)
+                    row = Assert.Single(await db.Queryable<SystemLogVisitEntity>().ToListAsync());
+                else
+                    row = scope == "Application" ? Assert.Single(await db.Queryable<LogOperationEntity>().ToListAsync()) : Assert.Single(await db.Queryable<SystemLogOperationEntity>().ToListAsync());
+            }
+
             Assert.Equal(scope, row.EventScope);
             Assert.Equal(scope == "Application" ? 123L : (long?)null, row.ApplicationId);
             Assert.Equal(scope == "Application" ? "applicationMember" : null, row.SourceModule);
@@ -99,23 +106,33 @@ public sealed class ApplicationAuditScopePostgresTests
             {
                 context = fixture.Context();
                 context.Request.Headers["X-Application-Id"] = "999";
-                var change = new ApplicationMemberChangeRequest { ApplicationId = applicationId, UserId = ApplicationTestHost.Member, RoleIds = new() { await host.AdministratorTemplateIdAsync() } };
+                var change = new ApplicationMemberChangeRequest { ApplicationId = applicationId, UserId = ApplicationTestHost.Member, RoleIds = new List<long> { await host.AdministratorTemplateIdAsync() } };
                 var methodName = action switch { "grant" => nameof(ApplicationMemberService.GrantAsync), "revoke" => nameof(ApplicationMemberService.RevokeAsync), "page" => nameof(ApplicationMemberService.PageAsync), _ => nameof(ApplicationMemberService.GrantableRolesAsync) };
                 await fixture.CaptureAsync(context, typeof(ApplicationMemberService).GetMethod(methodName)!, async () =>
                 {
                     switch (action)
                     {
-                        case "grant": await host.Members.GrantAsync(change); return null;
-                        case "revoke": await host.Members.RevokeAsync(change); return null;
+                        case "grant":
+                            await host.Members.GrantAsync(change);
+                            return null;
+                        case "revoke":
+                            await host.Members.RevokeAsync(change);
+                            return null;
                         case "page": return await host.Members.PageAsync(new PageApplicationMemberRequest { ApplicationId = applicationId });
                         default: return await host.Members.GrantableRolesAsync(new ApplicationGrantableRolesRequest { ApplicationId = applicationId });
                     }
                 }, route: action, input: change);
                 Assert.Equal(applicationId, context.Items["AuthorizedApplicationId"]);
             }
+
             var rows = await host.Db.Queryable<LogOperationEntity>().ToListAsync();
             Assert.Equal(4, rows.Count);
-            Assert.All(rows, row => { Assert.Equal(applicationId, row.ApplicationId); Assert.Equal("Application", row.EventScope); Assert.Equal("applicationMember", row.SourceModule); });
+            Assert.All(rows, row =>
+            {
+                Assert.Equal(applicationId, row.ApplicationId);
+                Assert.Equal("Application", row.EventScope);
+                Assert.Equal("applicationMember", row.SourceModule);
+            });
             Assert.Contains(rows, row => row.ReturnResult!.Contains("private-member-name"));
 
             await host.Applications.AddAsync(new AddApplicationRequest { Name = "private-second-app", Code = "private-second-code" });
@@ -124,12 +141,16 @@ public sealed class ApplicationAuditScopePostgresTests
             await fixture.CaptureAsync(context, typeof(ApplicationService).GetMethod(nameof(ApplicationService.MyListAsync))!, async () => await host.Applications.MyListAsync());
             var globals = await host.Db.Queryable<SystemLogOperationEntity>().ToListAsync();
             Assert.Equal(2, globals.Count);
-            Assert.All(globals, row => { Assert.Equal("Global", row.EventScope); Assert.DoesNotContain("private-", JsonSerializer.Serialize(row)); });
+            Assert.All(globals, row =>
+            {
+                Assert.Equal("Global", row.EventScope);
+                Assert.DoesNotContain("private-", JsonSerializer.Serialize(row));
+            });
 
             host.SignIn(ApplicationTestHost.Member);
             context = fixture.Context();
             await fixture.CaptureAsync(context, typeof(ApplicationMemberService).GetMethod(nameof(ApplicationMemberService.PageAsync))!, async () => await host.Members.PageAsync(new PageApplicationMemberRequest { ApplicationId = applicationId }));
-            Assert.False(context.Items.ContainsKey(GameFrameX.Core.Service.Application.ApplicationMutationGuard.AuthorizedApplicationKey));
+            Assert.False(context.Items.ContainsKey(ApplicationMutationGuard.AuthorizedApplicationKey));
             Assert.Equal("Unknown", Assert.Single(await host.Db.Queryable<SystemLogExceptionEntity>().ToListAsync()).EventScope);
         }
     }
@@ -142,10 +163,12 @@ public sealed class ApplicationAuditScopePostgresTests
         using (var fixture = new Fixture())
         {
             var context = fixture.Context();
-            if (methodName == nameof(SystemAuthService.LoginAsync)) { context.User = new ClaimsPrincipal(new ClaimsIdentity()); }
+            if (methodName == nameof(SystemAuthService.LoginAsync)) context.User = new ClaimsPrincipal(new ClaimsIdentity());
             await fixture.CaptureAsync(context, typeof(SystemAuthService).GetMethod(methodName)!, () => Task.FromResult<object?>(new { Account = "login-account" }), route: methodName == nameof(SystemAuthService.Logout) ? "logout" : "login", input: new { Account = "login-account" });
             if (methodName == nameof(SystemAuthService.Logout))
-                { Assert.Equal("Global", Assert.Single(await fixture.Host.Db.Queryable<SystemLogVisitEntity>().ToListAsync()).EventScope); }
+            {
+                Assert.Equal("Global", Assert.Single(await fixture.Host.Db.Queryable<SystemLogVisitEntity>().ToListAsync()).EventScope);
+            }
             else
             {
                 var row = Assert.Single(await fixture.Host.Db.Queryable<SystemLogOperationEntity>().ToListAsync());
@@ -180,6 +203,7 @@ public sealed class ApplicationAuditScopePostgresTests
         private readonly ServiceProvider _services;
         private readonly HttpContextAccessor _accessor = new();
         public ApplicationTestHost Host { get; }
+
         public Fixture()
         {
             Skip.IfNot(PostgresTestDatabase.TryCreate(out var postgres, out var reason), reason);
@@ -191,9 +215,10 @@ public sealed class ApplicationAuditScopePostgresTests
             Host.Db.Insertable(new GameFrameX.Entity.System.SystemConfigEntity { Id = 912345, Code = CommonConst.SysOpLog, Name = "操作日志", Value = "True", GroupCode = "Log", Remark = "test" }).ExecuteCommand();
             _services = new ServiceCollection().AddSingleton<ISqlSugarClient>(Host.Db)
                 .AddSingleton(new SqlSugarRepository<GameFrameX.Entity.System.SystemConfigEntity>(Host.Db))
-                .AddSingleton(new SystemCacheService(new GameFrameX.Core.Cache.MemoryCacheService(), Options.Create(new CacheOptions())))
+                .AddSingleton(new SystemCacheService(new MemoryCacheService(), Options.Create(new CacheOptions())))
                 .AddScoped<SystemConfigService>().AddSingleton<IEventPublisher, Events>().BuildServiceProvider();
         }
+
         public DefaultHttpContext Context()
         {
             var context = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimConst.UserId, "9001"), new Claim(ClaimConst.Account, "root") }, "test")) };
@@ -202,6 +227,7 @@ public sealed class ApplicationAuditScopePostgresTests
             _accessor.HttpContext = context;
             return context;
         }
+
         public async Task CaptureAsync(HttpContext context, MethodInfo method, Func<Task<object?>> action, bool failure = false, string route = "probe", object? input = null)
         {
             var descriptor = new ControllerActionDescriptor { MethodInfo = method, ControllerName = method.DeclaringType!.Name, ActionName = route, AttributeRouteInfo = new Microsoft.AspNetCore.Mvc.Routing.AttributeRouteInfo { Template = "api/audit/" + route } };
@@ -211,8 +237,16 @@ public sealed class ApplicationAuditScopePostgresTests
             await filter.OnActionExecutionAsync(new ActionExecutingContext(actionContext, new List<IFilterMetadata>(), new Dictionary<string, object?> { ["input"] = input }, this), async () =>
             {
                 var result = new ActionExecutedContext(actionContext, new List<IFilterMetadata>(), this);
-                try { if (failure) { throw new InvalidOperationException("probe-failure"); } result.Result = new ObjectResult(await action()); }
-                catch (Exception exception) { result.Exception = exception; }
+                try
+                {
+                    if (failure) throw new InvalidOperationException("probe-failure");
+                    result.Result = new ObjectResult(await action());
+                }
+                catch (Exception exception)
+                {
+                    result.Exception = exception;
+                }
+
                 return result;
             });
             // 模拟后台消费：请求上下文消失后仍须使用队列快照中的可靠归属。
@@ -222,16 +256,36 @@ public sealed class ApplicationAuditScopePostgresTests
                 await writer.WriteAsync(queue.Messages, true);
             }
         }
-        public void Dispose() { _accessor.HttpContext = null; _services.Dispose(); Host.Dispose(); _postgres.Dispose(); }
+
+        public void Dispose()
+        {
+            _accessor.HttpContext = null;
+            _services.Dispose();
+            Host.Dispose();
+            _postgres.Dispose();
+        }
     }
+
     private sealed class Queue : ILoggingDispatchQueue
     {
         public List<LogMessage> Messages { get; } = new();
-        public void Enqueue(LogMessage message) => Messages.Add(message);
-        public Task WaitDrainedAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public void Enqueue(LogMessage message)
+        {
+            Messages.Add(message);
+        }
+
+        public Task WaitDrainedAsync(CancellationToken cancellationToken = default)
+        {
+            return Task.CompletedTask;
+        }
     }
+
     private sealed class Events : IEventPublisher
     {
-        public Task PublishAsync(string eventId, object? payload, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task PublishAsync(string eventId, object? payload, CancellationToken cancellationToken = default)
+        {
+            return Task.CompletedTask;
+        }
     }
 }

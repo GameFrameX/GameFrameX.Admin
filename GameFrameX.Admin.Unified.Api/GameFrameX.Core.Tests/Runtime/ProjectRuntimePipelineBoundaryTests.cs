@@ -12,7 +12,7 @@ public sealed class ProjectRuntimePipelineBoundaryTests
         var json = JsonHelper.Serialize(new RuntimeJsonSample
         {
             UserId = 123,
-            CreatedTime = new DateTime(2026, 7, 27, 8, 9, 10, DateTimeKind.Local),
+            CreatedTime = new DateTime(2026, 7, 27, 8, 9, 10, DateTimeKind.Local)
         }, JsonSerializerOptionsProvider.Admin);
 
         Assert.Contains("\"UserId\":\"123\"", json);
@@ -35,7 +35,7 @@ public sealed class ProjectRuntimePipelineBoundaryTests
             RowVersion = identifier,
             Identifiers = new List<long> { identifier },
             CreatedTime = 1784073600L,
-            StartTime = new DateTime(2026, 7, 27, 8, 9, 10, DateTimeKind.Local),
+            StartTime = new DateTime(2026, 7, 27, 8, 9, 10, DateTimeKind.Local)
         };
 
         var json = JsonHelper.Serialize(value, JsonSerializerOptionsProvider.Admin);
@@ -78,10 +78,7 @@ public sealed class ProjectRuntimePipelineBoundaryTests
         var current = new DirectoryInfo(Directory.GetCurrentDirectory());
         while (current != null)
         {
-            if (File.Exists(Path.Combine(current.FullName, "GameFrameX.Admin.Unified.slnx")))
-            {
-                return current.FullName;
-            }
+            if (File.Exists(Path.Combine(current.FullName, "GameFrameX.Admin.Unified.slnx"))) return current.FullName;
 
             current = current.Parent;
         }

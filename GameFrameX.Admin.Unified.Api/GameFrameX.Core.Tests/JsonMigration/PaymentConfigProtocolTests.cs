@@ -22,8 +22,10 @@ public sealed class PaymentConfigProtocolTests
 
     internal const string HistoricalJson = "{\"AppId\":\"wx-中文\",\"MchId\":\"m-1\",\"ApiKey\":\"k<>&'\",\"IsSandbox\":true}";
 
-    internal static PaymentConfigContract? Read(string json, JsonSerializerOptions options) =>
-        JsonHelper.Deserialize<PaymentConfigContract>(json, options);
+    internal static PaymentConfigContract? Read(string json, JsonSerializerOptions options)
+    {
+        return JsonHelper.Deserialize<PaymentConfigContract>(json, options);
+    }
 
     [Theory]
     [MemberData(nameof(JsonSerializerOptionsConsolidationTests.Pairs), MemberType = typeof(JsonSerializerOptionsConsolidationTests))]
@@ -44,6 +46,7 @@ public sealed class PaymentConfigProtocolTests
         Assert.NotNull(actual);
         Assert.Equal(JsonSerializer.SerializeToUtf8Bytes(expected), JsonSerializer.SerializeToUtf8Bytes(actual));
     }
+
     // 独立重建：git show bdb7fd0e:GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/JsonMigration/<文件>
     // JsonHelperMigrationParityTests.cs:217,249 用 System.Text.Json 默认选项分别按 IDictionary<string,string>
     // 与 string[] 写 UTF-8，数组另对照 JsonSerializerOptionsConsolidationTests.cs:678。

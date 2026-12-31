@@ -70,8 +70,8 @@ public class LogFieldSerializationGuardTests
 
         // 复刻 FillOperationFields 中 target.RequestParam 的赋值表达式（取首个参数的 value）。
         var requestParam = parameters == null || parameters.Count == 0
-                               ? null
-                               : parameters[0]?["value"]?.ToJsonString();
+            ? null
+            : parameters[0]?["value"]?.ToJsonString();
 
         Assert.NotNull(requestParam);
         Assert.Contains("\"account\":\"admin\"", requestParam);

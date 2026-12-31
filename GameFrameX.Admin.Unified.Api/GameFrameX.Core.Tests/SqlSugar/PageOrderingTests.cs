@@ -17,7 +17,7 @@ public sealed class PageOrderingTests
     [InlineData("Name")]
     public void ResolvePageOrder_MatchesPropertyIgnoringCase_AndKeepsRequestedDirection(string orderBy)
     {
-        var order = PageOrdering.ResolvePageOrder(typeof(PageOrderingRow), orderBy, descending: false);
+        var order = PageOrdering.ResolvePageOrder(typeof(PageOrderingRow), orderBy, false);
 
         Assert.Equal(nameof(PageOrderingRow.Name), order.Field.Name);
         Assert.False(order.Descending);
@@ -27,7 +27,7 @@ public sealed class PageOrderingTests
     [Fact]
     public void ResolvePageOrder_AppliesDescendingDirection()
     {
-        var order = PageOrdering.ResolvePageOrder(typeof(PageOrderingRow), "Name", descending: true);
+        var order = PageOrdering.ResolvePageOrder(typeof(PageOrderingRow), "Name", true);
 
         Assert.True(order.Descending);
     }
@@ -39,7 +39,7 @@ public sealed class PageOrderingTests
     [InlineData("NotAProperty")]
     public void ResolvePageOrder_FallsBackToDefaultDescending_WhenFieldIsMissing(string? orderBy)
     {
-        var order = PageOrdering.ResolvePageOrder(typeof(PageOrderingRow), orderBy, descending: false);
+        var order = PageOrdering.ResolvePageOrder(typeof(PageOrderingRow), orderBy, false);
 
         Assert.Equal(nameof(PageOrderingRow.CreatedTime), order.Field.Name);
         Assert.True(order.Descending);
@@ -58,7 +58,7 @@ public sealed class PageOrderingTests
     public void ResolvePageOrder_NeverMatchesCallerText(string orderBy)
     {
         // 请求值只用于查属性索引，不可能成为排序字段；未命中即回退默认
-        var order = PageOrdering.ResolvePageOrder(typeof(PageOrderingRow), orderBy, descending: false);
+        var order = PageOrdering.ResolvePageOrder(typeof(PageOrderingRow), orderBy, false);
 
         Assert.Equal(nameof(PageOrderingRow.CreatedTime), order.Field.Name);
     }
@@ -66,8 +66,8 @@ public sealed class PageOrderingTests
     [Fact]
     public void ResolvePageOrder_OmitsTieBreaker_WhenSortingById()
     {
-        Assert.Null(PageOrdering.ResolvePageOrder(typeof(PageOrderingRow), "Id", descending: true).TieBreaker);
-        var ascending = PageOrdering.ResolvePageOrder(typeof(PageOrderingRow), "id", descending: false);
+        Assert.Null(PageOrdering.ResolvePageOrder(typeof(PageOrderingRow), "Id", true).TieBreaker);
+        var ascending = PageOrdering.ResolvePageOrder(typeof(PageOrderingRow), "id", false);
         Assert.Equal(nameof(PageOrderingRow.Id), ascending.Field.Name);
         Assert.False(ascending.Descending);
         Assert.Null(ascending.TieBreaker);
@@ -76,7 +76,7 @@ public sealed class PageOrderingTests
     [Fact]
     public void ResolvePageOrder_OmitsTieBreaker_WhenOutputHasNoId()
     {
-        var order = PageOrdering.ResolvePageOrder(typeof(PageOrderingNoIdRow), null, descending: false, defaultField: "Label");
+        var order = PageOrdering.ResolvePageOrder(typeof(PageOrderingNoIdRow), null, false, "Label");
 
         Assert.Equal("Label", order.Field.Name);
         Assert.Null(order.TieBreaker);
@@ -85,7 +85,7 @@ public sealed class PageOrderingTests
     [Fact]
     public void ResolvePageOrder_Throws_WhenDefaultFieldIsNotAProperty()
     {
-        Assert.Throws<ArgumentException>(() => PageOrdering.ResolvePageOrder(typeof(PageOrderingRow), null, descending: false, defaultField: "Missing"));
+        Assert.Throws<ArgumentException>(() => PageOrdering.ResolvePageOrder(typeof(PageOrderingRow), null, false, "Missing"));
     }
 
     [Fact]
@@ -99,10 +99,10 @@ public sealed class PageOrderingTests
         var visibleIds = db.Queryable<SystemConfigEntity>().Where(row => row.Id > 0).Select(row => row.Id);
 
         // 三种生产形态：无 MergeTable；日志页的 MergeTable + ClearFilter；通用服务的 MergeTable + ClearFilter + In 范围交集
-        var plain = db.Queryable<SystemConfigEntity>().Select<SystemConfigResponse>().ApplyPageOrder("createdTime", descending: true).ToSqlString();
-        var merged = db.Queryable<SystemConfigEntity>().Select<SystemConfigResponse>().MergeTable().ClearFilter().ApplyPageOrder(null, descending: false).ToSqlString();
+        var plain = db.Queryable<SystemConfigEntity>().Select<SystemConfigResponse>().ApplyPageOrder("createdTime", true).ToSqlString();
+        var merged = db.Queryable<SystemConfigEntity>().Select<SystemConfigResponse>().MergeTable().ClearFilter().ApplyPageOrder(null, false).ToSqlString();
         var scoped = db.Queryable<SystemConfigEntity>().Select<SystemConfigResponse>().MergeTable().ClearFilter()
-            .In(row => row.Id, visibleIds).ApplyPageOrder("name", descending: true).ToSqlString();
+            .In(row => row.Id, visibleIds).ApplyPageOrder("name", true).ToSqlString();
 
         // 投影别名为小写引号标识符；无 MergeTable 时 PostgreSQL 按输出别名解析，MergeTable 之后派生表的列就是别名，两者都不能引用实体的下划线列名
         Assert.Contains("\"created_time\" AS \"createdtime\"", plain, StringComparison.Ordinal);
@@ -131,7 +131,7 @@ public sealed class PageOrderingTests
         {
             DbType = DbType.PostgreSQL,
             ConnectionString = "Host=127.0.0.1;Port=1;Database=gfx;Username=gfx;Password=gfx",
-            IsAutoCloseConnection = true,
+            IsAutoCloseConnection = true
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         return new SqlSugarClient(config);
@@ -148,7 +148,9 @@ public sealed class PageOrderingTests
 internal static class EntityColumnInfoExtensions
 {
     public static EntityColumnInfo Single(this EntityInfo info, string propertyName)
-        => info.Columns.Single(column => column.PropertyName == propertyName);
+    {
+        return info.Columns.Single(column => column.PropertyName == propertyName);
+    }
 }
 
 public sealed class PageOrderingRow

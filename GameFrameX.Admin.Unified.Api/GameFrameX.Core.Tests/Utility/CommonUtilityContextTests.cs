@@ -23,7 +23,7 @@ public class CommonUtilityContextTests
         context.Request.Scheme = "https";
         context.Request.Host = new HostString("internal.example");
         context.Request.Headers["X-Original-Host"] = "admin.example";
-        CommonUtility.Configure(new HttpContextAccessor { HttpContext = context, });
+        CommonUtility.Configure(new HttpContextAccessor { HttpContext = context });
 
         Assert.Equal("https://admin.example", CommonUtility.GetLocalhost());
     }

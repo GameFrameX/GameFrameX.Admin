@@ -57,12 +57,10 @@ public sealed class ClientApiEndpointCoverageTests
                     endpoints.Add(method + " " + sessionRoute["api/".Length..].Replace('/', '.'), sessionRoute);
                     continue;
                 }
+
                 var action = endpoint.Metadata.GetMetadata<ControllerActionDescriptor>();
                 Assert.NotNull(action);
-                if (action.ControllerTypeInfo.Assembly != typeof(GameAdWebHookController).Assembly)
-                {
-                    continue;
-                }
+                if (action.ControllerTypeInfo.Assembly != typeof(GameAdWebHookController).Assembly) continue;
 
                 var key = $"{action.ControllerName}.{action.MethodInfo.Name}";
                 var httpMethod = Assert.Single(endpoint.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods);
@@ -78,6 +76,7 @@ public sealed class ClientApiEndpointCoverageTests
                     var response = Assert.Single(envelope.GetGenericArguments());
                     Assert.True(response.IsClass && response != typeof(string));
                 }
+
                 if (action.ControllerName == "GamePlayerOrder")
                 {
                     var verb = Assert.Single(action.MethodInfo.GetCustomAttributes(false).OfType<IRouteTemplateProvider>());
@@ -90,10 +89,7 @@ public sealed class ClientApiEndpointCoverageTests
             Assert.Equal(9, sessionCount);
             var expected = ClientApiEndpointCoverageMatrix.ByKey;
             Assert.Equal(expected.Keys.Order(StringComparer.Ordinal), endpoints.Keys.Order(StringComparer.Ordinal));
-            foreach (var entry in expected)
-            {
-                Assert.Equal(entry.Value.Route, endpoints[entry.Key]);
-            }
+            foreach (var entry in expected) Assert.Equal(entry.Value.Route, endpoints[entry.Key]);
         }
     }
 
@@ -101,9 +97,9 @@ public sealed class ClientApiEndpointCoverageTests
     public void PublicCallbackEndpoints_DeclareOptionalPackageBoundary()
     {
         var callbacks = ClientApiEndpointCoverageMatrix.ByKey.Values
-                                                       .Where(endpoint => endpoint.IsPublicCallback)
-                                                       .Where(endpoint => endpoint.Group == "payment-callback" || endpoint.Group == "web-shop-callback")
-                                                       .ToArray();
+            .Where(endpoint => endpoint.IsPublicCallback)
+            .Where(endpoint => endpoint.Group == "payment-callback" || endpoint.Group == "web-shop-callback")
+            .ToArray();
 
         Assert.NotEmpty(callbacks);
         foreach (var endpoint in callbacks)
@@ -120,8 +116,8 @@ public sealed class ClientApiEndpointCoverageTests
     public void AccountLoginEndpoints_ProtectPascalCaseAccessTokenContract()
     {
         var loginEndpoints = ClientApiEndpointCoverageMatrix.ByKey.Values
-                                                            .Where(endpoint => endpoint.SuccessCase.Contains("returns AccessToken", StringComparison.Ordinal))
-                                                            .ToArray();
+            .Where(endpoint => endpoint.SuccessCase.Contains("returns AccessToken", StringComparison.Ordinal))
+            .ToArray();
 
         Assert.NotEmpty(loginEndpoints);
         Assert.All(loginEndpoints, endpoint => Assert.Contains("pascal-case", endpoint.FailureCases));
@@ -219,16 +215,12 @@ public sealed class ClientApiEndpointCoverageTests
                     Assert.Equal(2, operation.GetProperty("parameters").EnumerateArray()
                         .Count(parameter => parameter.GetProperty("in").GetString() == "path" && parameter.GetProperty("required").GetBoolean()));
                     foreach (var invalid in new[] { "0", "-1", "invalid", "9223372036854775808" })
-                    {
-                        foreach (var segments in new[] { $"{invalid}/1", $"1/{invalid}" })
+                    foreach (var segments in new[] { $"{invalid}/1", $"1/{invalid}" })
+                        using (var request = new HttpRequestMessage(new HttpMethod(payment.HttpMethod), $"/{segments}/{path.Split('/').Last()}"))
+                        using (var response = await client.SendAsync(request))
                         {
-                            using (var request = new HttpRequestMessage(new HttpMethod(payment.HttpMethod), $"/{segments}/{path.Split('/').Last()}"))
-                            using (var response = await client.SendAsync(request))
-                            {
-                                Assert.Equal(404, (int)response.StatusCode);
-                            }
+                            Assert.Equal(404, (int)response.StatusCode);
                         }
-                    }
                 }
                 else
                 {
@@ -266,7 +258,7 @@ public sealed class ClientApiEndpointCoverageTests
                     Assert.Equal(200, (int)response.StatusCode);
                     Assert.Equal(99999, result.RootElement.GetProperty("ErrCode").GetInt32());
                     var recorded = await database.MainDb.Queryable<GamePlayerOrderEntity>().SingleAsync(row => row.Id == order.Id);
-                    Assert.Equal(GameFrameX.Entity.Enum.GamePlayerOrderStatusEnum.NotShipped, recorded.Status);
+                    Assert.Equal(Entity.Enum.GamePlayerOrderStatusEnum.NotShipped, recorded.Status);
                     Assert.Equal(1, await database.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().CountAsync());
                 }
             }
@@ -292,10 +284,7 @@ public sealed class ClientApiEndpointCoverageTests
         var app = builder.Build();
         app.UseRouting();
         app.UseSwagger();
-        if (database != null)
-        {
-            app.UseMiddleware<PublicCallbackResolutionMiddleware>();
-        }
+        if (database != null) app.UseMiddleware<PublicCallbackResolutionMiddleware>();
 
         app.MapControllers();
         await app.StartAsync();

@@ -16,9 +16,9 @@ public class GamePlayerOrderFulfillmentServiceContractTests
     public void Service_Exposes_Required_Read_And_Management_Actions()
     {
         var methodNames = typeof(GamePlayerOrderFulfillmentService)
-                          .GetMethods(BindingFlags.Public | BindingFlags.Instance)
-                          .Select(m => m.Name)
-                          .ToHashSet();
+            .GetMethods(BindingFlags.Public | BindingFlags.Instance)
+            .Select(m => m.Name)
+            .ToHashSet();
 
         // 只读端点
         Assert.Contains("PageAsync", methodNames);
@@ -34,9 +34,9 @@ public class GamePlayerOrderFulfillmentServiceContractTests
     public void PageInput_Carries_Required_Filter_Fields()
     {
         var props = typeof(GamePlayerOrderFulfillmentPageRequest)
-                    .GetProperties()
-                    .Select(p => p.Name)
-                    .ToHashSet();
+            .GetProperties()
+            .Select(p => p.Name)
+            .ToHashSet();
 
         Assert.DoesNotContain("AppId", props); // c406-keep（负向断言：旧应用作用域字段不得回归）
         Assert.Contains("OrderId", props);
@@ -64,9 +64,9 @@ public class GamePlayerOrderFulfillmentServiceContractTests
     public void ActionInput_Carries_Id_And_Reason()
     {
         var props = typeof(GamePlayerOrderFulfillmentActionRequest)
-                    .GetProperties()
-                    .Select(p => p.Name)
-                    .ToHashSet();
+            .GetProperties()
+            .Select(p => p.Name)
+            .ToHashSet();
 
         Assert.Contains("Id", props);
         Assert.Contains("Reason", props);
@@ -78,7 +78,7 @@ public class GamePlayerOrderFulfillmentServiceContractTests
         //  / ：Admin 端点 result 统一对象契约。三个高风险动作端点返回 Task<GamePlayerOrderFulfillmentActionResponse>，
         // 失败抛 BusinessException 走 AdminResultFilter；不再暴露 HttpJsonResultData<string> 双重信封。
         var expected = typeof(Task<GamePlayerOrderFulfillmentActionResponse>);
-        foreach (var methodName in new[] { "RefundAsync", "CompensateAsync", "ResendAsync", })
+        foreach (var methodName in new[] { "RefundAsync", "CompensateAsync", "ResendAsync" })
         {
             var method = typeof(GamePlayerOrderFulfillmentService)
                 .GetMethod(methodName, BindingFlags.Public | BindingFlags.Instance);
@@ -92,10 +92,10 @@ public class GamePlayerOrderFulfillmentServiceContractTests
     {
         // ：Admin 服务边界内不再有 HttpJsonResultData 返回签名（对外 string 生态收敛在 Client.Api 的回调入口）。
         var offender = typeof(GamePlayerOrderFulfillmentService)
-                       .GetMethods(BindingFlags.Public | BindingFlags.Instance)
-                       .Where(m => m.DeclaringType == typeof(GamePlayerOrderFulfillmentService))
-                       .FirstOrDefault(m => m.ReturnType.IsGenericType
-                                            && m.ReturnType.GetGenericArguments()[0].Name.StartsWith("HttpJsonResultData"));
+            .GetMethods(BindingFlags.Public | BindingFlags.Instance)
+            .Where(m => m.DeclaringType == typeof(GamePlayerOrderFulfillmentService))
+            .FirstOrDefault(m => m.ReturnType.IsGenericType
+                                 && m.ReturnType.GetGenericArguments()[0].Name.StartsWith("HttpJsonResultData"));
         Assert.Null(offender);
     }
 
@@ -103,9 +103,9 @@ public class GamePlayerOrderFulfillmentServiceContractTests
     public void ActionOutput_Carries_OrderId_And_Type()
     {
         var props = typeof(GamePlayerOrderFulfillmentActionResponse)
-                    .GetProperties()
-                    .Select(p => p.Name)
-                    .ToHashSet();
+            .GetProperties()
+            .Select(p => p.Name)
+            .ToHashSet();
 
         Assert.Contains("OrderId", props);
         Assert.Contains("Type", props);
@@ -119,7 +119,7 @@ public class GamePlayerOrderFulfillmentServiceContractTests
         {
             Status = GamePlayerOrderFulfillmentStatusEnum.Review,
             FailureReason = "not-sent-exhausted",
-            ConsumedNegativeReceipts = "legacy-history",
+            ConsumedNegativeReceipts = "legacy-history"
         });
         var props = output.EnumerateObject().Select(property => property.Name).ToHashSet();
         Assert.False(output.TryGetProperty(nameof(GamePlayerOrderFulfillmentDetailResponse.ConsumedNegativeReceipts), out _));
@@ -130,7 +130,7 @@ public class GamePlayerOrderFulfillmentServiceContractTests
             "Id", "OrderId", "PayChannel", "ProviderTransactionId", "ProductId", "PlayerId", "AreaId", "AccountId", "Amount", "ItemsJson",
             "Type", "Status", "IdempotencyKey", "FailureReason", nameof(GamePlayerOrderFulfillmentDetailResponse.Disposition),
             "AttemptCount", "FirstAttemptAt", "NextRetryAt", "ReceiptId", "CommittedAt", "OperatorId",
-            "IsEnabled", "CreatedTime", "CreatedName", "UpdateTime", "UpdatedName", "RowVersion",
+            "IsEnabled", "CreatedTime", "CreatedName", "UpdateTime", "UpdatedName", "RowVersion"
         }.OrderBy(name => name, StringComparer.Ordinal).ToArray(), props.OrderBy(name => name, StringComparer.Ordinal).ToArray());
         Assert.Equal(typeof(GamePlayerOrderFulfillmentStatusEnum), typeof(GamePlayerOrderFulfillmentDetailResponse).GetProperty(nameof(GamePlayerOrderFulfillmentDetailResponse.Status))!.PropertyType);
         Assert.Equal(typeof(GamePlayerOrderFulfillmentTypeEnum), typeof(GamePlayerOrderFulfillmentDetailResponse).GetProperty(nameof(GamePlayerOrderFulfillmentDetailResponse.Type))!.PropertyType);
@@ -141,10 +141,10 @@ public class GamePlayerOrderFulfillmentServiceContractTests
     public void ActionEndpoints_ExcludeReconcilePurchase()
     {
         var methodNames = typeof(GamePlayerOrderFulfillmentService)
-                          .GetMethods(BindingFlags.Public | BindingFlags.Instance)
-                          .Where(m => m.DeclaringType == typeof(GamePlayerOrderFulfillmentService))
-                          .Select(m => m.Name)
-                          .ToHashSet();
+            .GetMethods(BindingFlags.Public | BindingFlags.Instance)
+            .Where(m => m.DeclaringType == typeof(GamePlayerOrderFulfillmentService))
+            .Select(m => m.Name)
+            .ToHashSet();
 
         Assert.DoesNotContain("ReconcilePurchase", methodNames);
         Assert.DoesNotContain("ReconcilePurchaseAsync", methodNames);

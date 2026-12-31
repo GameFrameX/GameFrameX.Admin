@@ -36,16 +36,16 @@ public sealed class ChannelDefinitionSoftDeleteVisibilityTests : IDisposable
     [Fact]
     public async Task PageAsync_SoftDeletedChannelExcluded_DisabledChannelStillVisible()
     {
-        SeedChannel(9101, "GFX_919_ACTIVE", isEnabled: true, isDeleted: false);
-        SeedChannel(9102, "GFX_919_DISABLED", isEnabled: false, isDeleted: false);
-        SeedChannel(9103, "GFX_919_SOFTDELETED", isEnabled: true, isDeleted: true);
+        SeedChannel(9101, "GFX_919_ACTIVE", true, false);
+        SeedChannel(9102, "GFX_919_DISABLED", false, false);
+        SeedChannel(9103, "GFX_919_SOFTDELETED", true, true);
 
         var service = CreateService();
         await _db.AssertDeniedAsync("channelDefinition/page", () => service.PageAsync(new PageChannelDefinitionRequest()));
         var page = await _db.CallAsync("channelDefinition/page", () => service.PageAsync(new PageChannelDefinitionRequest
         {
             Page = 1,
-            PageSize = 10,
+            PageSize = 10
         }));
 
         var codes = page.Items.Select(u => u.Code).ToList();
@@ -59,8 +59,8 @@ public sealed class ChannelDefinitionSoftDeleteVisibilityTests : IDisposable
     [Fact]
     public async Task AvailableAsync_SoftDeletedChannelExcluded()
     {
-        SeedChannel(9111, "GFX_919_AVAILABLE", isEnabled: true, isDeleted: false);
-        SeedChannel(9112, "GFX_919_SOFTDELETED", isEnabled: true, isDeleted: true);
+        SeedChannel(9111, "GFX_919_AVAILABLE", true, false);
+        SeedChannel(9112, "GFX_919_SOFTDELETED", true, true);
 
         var service = CreateService();
         await _db.AssertDeniedAsync("channelDefinition/available", () => service.AvailableAsync(new BaseSelectPageRequest()));
@@ -75,14 +75,14 @@ public sealed class ChannelDefinitionSoftDeleteVisibilityTests : IDisposable
     [Fact]
     public async Task GlobalSoftDeleteFilter_StillHidesSoftDeletedRow()
     {
-        SeedChannel(9121, "GFX_919_ACTIVE", isEnabled: true, isDeleted: false);
-        SeedChannel(9122, "GFX_919_SOFTDELETED", isEnabled: true, isDeleted: true);
+        SeedChannel(9121, "GFX_919_ACTIVE", true, false);
+        SeedChannel(9122, "GFX_919_SOFTDELETED", true, true);
 
         // 锁定过滤器装配真实生效：不绕过过滤器时软删行被 ISafeDeletedFilter 隐藏
         // （防止「过滤器未装上导致前两个测试恒绿」假阳性）。
         var rows = await _db.MainDb.Queryable<ChannelDefinitionEntity>()
-                            .Where(u => u.Code.StartsWith("GFX_919"))
-                            .ToListAsync();
+            .Where(u => u.Code.StartsWith("GFX_919"))
+            .ToListAsync();
         var codes = rows.Select(u => u.Code).ToList();
         Assert.Contains("GFX_919_ACTIVE", codes);
         Assert.DoesNotContain("GFX_919_SOFTDELETED", codes);
@@ -101,7 +101,7 @@ public sealed class ChannelDefinitionSoftDeleteVisibilityTests : IDisposable
             PlatformCode = "all",
             IsEnabled = isEnabled,
             IsDeleted = isDeleted,
-            CreatedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+            CreatedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
         }).ExecuteCommand();
     }
 

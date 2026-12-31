@@ -51,7 +51,7 @@ public sealed class CanonicalRequestBuilderTests
     public void CanonicalQuery_OrdersAlphabetically()
     {
         // 乱序传入 → 按 key Ordinal 字典序输出（解决前置代理改写参数顺序破签）
-        var query = Query(new("userid", "10086"), new("op", "BLLogin"));
+        var query = Query(new KeyValuePair<string, string>("userid", "10086"), new KeyValuePair<string, string>("op", "BLLogin"));
         Assert.Equal("op=BLLogin&userid=10086", CanonicalRequestBuilder.CanonicalQuery(query));
     }
 
@@ -59,7 +59,7 @@ public sealed class CanonicalRequestBuilderTests
     public void CanonicalQuery_PercentEncodesReservedChars()
     {
         // key / value 含保留字（如 + / 空格 / 中文）必须编码后拼接
-        var query = Query(new("a+b", "x/y"), new("kw", "红色 战机"));
+        var query = Query(new KeyValuePair<string, string>("a+b", "x/y"), new KeyValuePair<string, string>("kw", "红色 战机"));
         Assert.Equal("a%2Bb=x%2Fy&kw=%E7%BA%A2%E8%89%B2%20%E6%88%98%E6%9C%BA", CanonicalRequestBuilder.CanonicalQuery(query));
     }
 
@@ -67,14 +67,14 @@ public sealed class CanonicalRequestBuilderTests
     public void CanonicalQuery_StripsSignatureParam()
     {
         // Signature 参数不进待签串（防循环依赖）
-        var query = Query(new("Signature", "v2;k;1;1;abc="), new("op", "BLLogin"));
+        var query = Query(new KeyValuePair<string, string>("Signature", "v2;k;1;1;abc="), new KeyValuePair<string, string>("op", "BLLogin"));
         Assert.Equal("op=BLLogin", CanonicalRequestBuilder.CanonicalQuery(query));
     }
 
     [Fact]
     public void CanonicalQuery_EmptyValueKeepsEquals()
     {
-        var query = Query(new("op", ""), new("a", "1"));
+        var query = Query(new KeyValuePair<string, string>("op", ""), new KeyValuePair<string, string>("a", "1"));
         Assert.Equal("a=1&op=", CanonicalRequestBuilder.CanonicalQuery(query));
     }
 
@@ -82,7 +82,7 @@ public sealed class CanonicalRequestBuilderTests
     public void CanonicalQuery_DuplicateKeysKeepValueOrder()
     {
         // 重复 key：key 排序、value 保留出现顺序（不二次排序打乱语义）
-        var query = Query(new("tag", "beta"), new("tag", "alpha"), new("op", "x"));
+        var query = Query(new KeyValuePair<string, string>("tag", "beta"), new KeyValuePair<string, string>("tag", "alpha"), new KeyValuePair<string, string>("op", "x"));
         Assert.Equal("op=x&tag=beta&tag=alpha", CanonicalRequestBuilder.CanonicalQuery(query));
     }
 
@@ -105,7 +105,7 @@ public sealed class CanonicalRequestBuilderTests
     public void BodyHashHex_EmptyBody_MatchesSha256Constant()
     {
         Assert.Equal("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-                     CanonicalRequestBuilder.BodyHashHex(Array.Empty<byte>()));
+            CanonicalRequestBuilder.BodyHashHex(Array.Empty<byte>()));
     }
 
     [Fact]

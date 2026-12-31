@@ -13,13 +13,19 @@ namespace GameFrameX.Core.Tests.ClientApi;
 public sealed class GamePlayerOrderProcessTests
 {
     [Fact]
-    public Task TwoNodes_SettleEachOrderExactlyOnce_UnderConcurrentDispatch() => ExerciseAsync("normal");
+    public Task TwoNodes_SettleEachOrderExactlyOnce_UnderConcurrentDispatch()
+    {
+        return ExerciseAsync("normal");
+    }
 
     [Theory]
     [InlineData("lost-after-claim")]
     [InlineData("lost-before-send")]
     [InlineData("lost-after-grant")]
-    public Task HolderLostAtAnyPoint_NeverCausesSecondGrant(string fault) => ExerciseAsync(fault);
+    public Task HolderLostAtAnyPoint_NeverCausesSecondGrant(string fault)
+    {
+        return ExerciseAsync(fault);
+    }
 
     private static async Task ExerciseAsync(string fault)
     {
@@ -68,14 +74,14 @@ public sealed class GamePlayerOrderProcessTests
                     Assert.Equal(GamePlayerOrderStatusEnum.Shipped, (await fixture.ReloadAsync(paid)).Status);
                     break;
             }
+
             // 第二笔已付订单在故障演练之后创建，否则会被 survivor 的到期扫描一并投递，干扰各故障位置的调用计数。
             var currency = await CreatePaidAsync(fixture, 600, "100001");
 
             Assert.Equal(GamePlayerOrderStatusEnum.NotShipped, (await fixture.ReloadAsync(currency)).Status);
             var currencyLedger = await fixture.LedgerAsync(currency);
             var nodes = new[] { fixture.Dispatcher, survivor };
-            var calls = Enumerable.Range(0, 20).Select(i => FulfillmentTestDatabase.SeparateRequestAsync(
-                () => nodes[i % 2].DispatchAsync(currencyLedger.Id, i % 2 == 0 ? "node-a" : "node-b"))).ToArray();
+            var calls = Enumerable.Range(0, 20).Select(i => FulfillmentTestDatabase.SeparateRequestAsync(() => nodes[i % 2].DispatchAsync(currencyLedger.Id, i % 2 == 0 ? "node-a" : "node-b"))).ToArray();
             var results = await Task.WhenAll(calls);
 
             // 赢家结算一次；其余并发调用要么在赢家落定后读到成功行按幂等回放已入账，要么因租约被占用而忙，绝不第二次发放。
@@ -89,30 +95,24 @@ public sealed class GamePlayerOrderProcessTests
                 fixture.GameServer.ReceiptCount);
             Assert.Equal(1, fixture.GameServer.SeenKeys.Count(seen => seen == currencyLedger.IdempotencyKey));
             foreach (var ledger in new[] { settledCurrency, await fixture.LedgerAsync(paid) })
-            {
                 if (ledger.Status == GamePlayerOrderFulfillmentStatusEnum.Success)
                 {
                     var receipt = Assert.Single(fixture.GameServer.Receipts, pair => pair.Key == ledger.IdempotencyKey).Value;
                     Assert.Equal(receipt.ReceiptId, ledger.ReceiptId);
                     Assert.Equal(receipt.CommittedAt, ledger.CommittedAt);
                 }
-            }
 
             // 并发重放支付通知：重复交易只返回重复，不新建账本行，也不再触发发放。
             var grants = fixture.GameServer.GrantCalls;
-            var replays = Enumerable.Range(0, 20).Select(i => FulfillmentTestDatabase.SeparateRequestAsync(
-                () => fixture.CreatePaymentService().ConfirmPaidAsync(fixture.ApplicationId, GamePlayerOrderEnvironment.Sandbox,
-                    GamePlayerOrderFulfillmentFixture.Fact(i % 2 == 0 ? paid : currency)))).ToArray();
+            var replays = Enumerable.Range(0, 20).Select(i => FulfillmentTestDatabase.SeparateRequestAsync(() => fixture.CreatePaymentService().ConfirmPaidAsync(fixture.ApplicationId, GamePlayerOrderEnvironment.Sandbox,
+                GamePlayerOrderFulfillmentFixture.Fact(i % 2 == 0 ? paid : currency)))).ToArray();
             Assert.All(await Task.WhenAll(replays), outcome => Assert.Equal(ChannelTransactionResult.Duplicate, outcome.Result));
             Assert.Equal(0, await fixture.Dispatcher.DispatchDueAsync("node-a"));
             Assert.Equal(0, await survivor.DispatchDueAsync("node-b"));
             Assert.Equal(grants, fixture.GameServer.GrantCalls);
             Assert.Equal(2, await fixture.Db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().CountAsync());
 
-            if (fault == "normal")
-            {
-                await VerifyManualRetryAsync(fixture, survivor);
-            }
+            if (fault == "normal") await VerifyManualRetryAsync(fixture, survivor);
         }
     }
 
@@ -129,6 +129,7 @@ public sealed class GamePlayerOrderProcessTests
             // 发送前失败后的退避为 5 / 30 / 120 秒，推进到下一次允许投递的时刻。
             fixture.Clock.AdvanceSeconds(new[] { 5, 30, 120 }[Math.Min(attempt - 1, 2)]);
         }
+
         var exhausted = await fixture.LedgerAsync(manual);
         Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Review, exhausted.Status);
         Assert.Equal(FulfillmentReasons.NotSentExhausted, exhausted.FailureReason);

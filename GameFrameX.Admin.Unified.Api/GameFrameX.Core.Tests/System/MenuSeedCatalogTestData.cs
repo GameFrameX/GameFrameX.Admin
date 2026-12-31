@@ -14,12 +14,12 @@ internal static class MenuSeedCatalogTestData
         try
         {
             using (var db = new SqlSugarClient(new ConnectionConfig
-            {
-                DbType = DbType.Sqlite,
-                ConnectionString = $"DataSource={dbPath}",
-                InitKeyType = InitKeyType.Attribute,
-                IsAutoCloseConnection = true,
-            }))
+                   {
+                       DbType = DbType.Sqlite,
+                       ConnectionString = $"DataSource={dbPath}",
+                       InitKeyType = InitKeyType.Attribute,
+                       IsAutoCloseConnection = true
+                   }))
             {
                 db.CodeFirst.InitTables<GlobalMenuEntity>();
                 db.Insertable(BuildSampleMenus()).ExecuteCommand();
@@ -28,10 +28,7 @@ internal static class MenuSeedCatalogTestData
         }
         finally
         {
-            if (File.Exists(dbPath))
-            {
-                File.Delete(dbPath);
-            }
+            if (File.Exists(dbPath)) File.Delete(dbPath);
         }
     }
 
@@ -71,7 +68,7 @@ internal static class MenuSeedCatalogTestData
             UpdateCount = 0,
             DeletedId = 0,
             DeletedName = string.Empty,
-            DeleteTime = 0,
+            DeleteTime = 0
         }).ToArray();
 
         return menus;

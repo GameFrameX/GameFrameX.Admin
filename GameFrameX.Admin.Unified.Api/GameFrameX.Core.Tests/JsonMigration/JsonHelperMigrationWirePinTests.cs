@@ -48,7 +48,8 @@ public sealed class JsonHelperMigrationWirePinTests
         ["online.projection"] = "ConfigId=5|Reason=\"\\u539F\\u56E0\\u003Cb\\u003E\\u0026\\u0022\"|ServerId=77",
         ["online.projectionSearch"] = "DryRun=true|PlayerId=3001|Reason=\"r\"|ServerId=78|TargetPlayerId=7",
         ["platformConfig.captcha"] = "{\"isEnabled\":true,\"version\":3,\"captchaType\":10,\"codeLength\":6,\"expirySeconds\":120,\"ignoreCase\":false,\"imageOption\":{\"animation\":true,\"fontSize\":36,\"width\":150,\"height\":50,\"bubbleMinRadius\":5,\"bubbleMaxRadius\":10,\"bubbleCount\":3,\"bubbleThickness\":1,\"interferenceLineCount\":3,\"fontFamily\":\"kaiti\",\"frameDelay\":300,\"backgroundColor\":\"#ffffff\",\"foregroundColors\":\"\",\"quality\":100,\"textBold\":true}}",
-        ["platformConfig.logging"] = "{\"file\":{\"isEnabled\":true,\"fileName\":\"data/logs/{0:yyyyMMdd}_{1}.log\",\"append\":true,\"fileSizeLimitBytes\":10485760,\"maxRollingFiles\":30},\"database\":{\"isEnabled\":true,\"minimumLevel\":\"Information\"},\"elasticSearch\":{\"isEnabled\":false,\"serverUris\":[],\"defaultIndex\":\"adminnet\"},\"monitor\":{\"globalEnabled\":true,\"bahLogLevel\":\"Information\",\"withReturnValue\":true,\"returnValueThreshold\":500,\"jsonBehavior\":\"OnlyJson\",\"jsonIndented\":false,\"useUtcTimestamp\":false}}",
+        ["platformConfig.logging"] =
+            "{\"file\":{\"isEnabled\":true,\"fileName\":\"data/logs/{0:yyyyMMdd}_{1}.log\",\"append\":true,\"fileSizeLimitBytes\":10485760,\"maxRollingFiles\":30},\"database\":{\"isEnabled\":true,\"minimumLevel\":\"Information\"},\"elasticSearch\":{\"isEnabled\":false,\"serverUris\":[],\"defaultIndex\":\"adminnet\"},\"monitor\":{\"globalEnabled\":true,\"bahLogLevel\":\"Information\",\"withReturnValue\":true,\"returnValueThreshold\":500,\"jsonBehavior\":\"OnlyJson\",\"jsonIndented\":false,\"useUtcTimestamp\":false}}",
         ["platformConfig.passwordPolicy"] = "{\"strongPassword\":false,\"passwordStrengthValidation\":\"^(?=.*\\\\d)(?=.*[a-z])(?=.*[A-Z])(?=.*[~@#$%*\\\\-\\u002B=:,?\\\\\\\\\\\\[\\\\]\\\\{\\\\}]).{6,16}$\",\"passwordStrengthValidationMsg\":\"\\u5BC6\\u7801\\u5FC5\\u987B\\u5305\\u542B\\u5927\\u5C0F\\u5199\\u5B57\\u6BCD\\u3001\\u6570\\u5B57\\u548C\\u7279\\u6B8A\\u5B57\\u7B26\\u7684\\u7EC4\\u5408\\uFF0C\\u957F\\u5EA6\\u57286-16\\u4E4B\\u95F4\"}",
         ["platformConfig.rateLimit"] = "{\"isEnabled\":true,\"version\":1,\"permitLimit\":20,\"windowSeconds\":1,\"queueLimit\":0}",
         ["platformConfig.scopes"] = "[\"package-report\",\"\\u8303\\u56F4 \\u003Cb\\u003E\\u0026\\u0022\"]",
@@ -79,7 +80,7 @@ public sealed class JsonHelperMigrationWirePinTests
         ["shape.wechatAttachment"] = "{\"playerId\":\"3001\",\"AreaId\":1,\"OrderId\":\"PO-\\u003C\\u8BA2\\u5355\\u003E\\u0026\\u0022\"}",
         ["shape.wechatCodeUrl"] = "{\"codeUrl\":\"weixin://wxpay/bizpayurl?pr=\\u003C\\u4E2D\\u6587\\u003E\\u0026x=\\u00221\\u0022\"}",
         ["xsolla.transaction"] = "123456789012345|PO-外部\"<b>|3001|玩家<名字>|done|12.34|CNY|1|sku-中文|金币|2026-12-19T10:00:00.0000000+08:00|2026-12-19T02:00:00.0000000Z|True",
-        ["xsolla.transactions"] = "2|2|PO-外部\"<b>|2|",
+        ["xsolla.transactions"] = "2|2|PO-外部\"<b>|2|"
     };
 
 
@@ -166,18 +167,18 @@ public sealed class JsonHelperMigrationWirePinTests
     [Fact]
     public void InlineShapes_MigratedCallsReproduceThePinnedBytes()
     {
-        Assert.Equal(Expected["shape.wechatAttachment"], JsonHelper.Serialize(new { playerId = "3001", AreaId = 1L, OrderId = "PO-<订单>&\"", }, JsonSerializerOptions.Default));
-        Assert.Equal(Expected["shape.wechatCodeUrl"], JsonHelper.Serialize(new { codeUrl = "weixin://wxpay/bizpayurl?pr=<中文>&x=\"1\"", }, JsonSerializerOptions.Default));
+        Assert.Equal(Expected["shape.wechatAttachment"], JsonHelper.Serialize(new { playerId = "3001", AreaId = 1L, OrderId = "PO-<订单>&\"" }, JsonSerializerOptions.Default));
+        Assert.Equal(Expected["shape.wechatCodeUrl"], JsonHelper.Serialize(new { codeUrl = "weixin://wxpay/bizpayurl?pr=<中文>&x=\"1\"" }, JsonSerializerOptions.Default));
         Assert.Equal(Expected["shape.sessionConfig"], JsonHelper.Serialize(SessionConfig(), JsonSerializerOptions.Default));
-        Assert.Equal(Expected["shape.qualificationKeyArray"], JsonHelper.Serialize(new[] { "1300000000001", "sandbox", "1001", "3001", "2001", "premiumBattlepass", null, }, JsonSerializerOptions.Default));
-        Assert.Equal(Expected["shape.accountDeletedMessage"], JsonHelper.Serialize(new { @event = "account.deleted", userId = 5L, account = "账号<b>&\"", }, JsonSerializerOptions.Default));
-        Assert.Equal(Expected["shape.membershipRevokedMessage"], JsonHelper.Serialize(new { @event = "membership.revoked", userId = 5L, account = "账号", roleIds = new long[] { 9, 3, }, }, JsonSerializerOptions.Default));
+        Assert.Equal(Expected["shape.qualificationKeyArray"], JsonHelper.Serialize(new[] { "1300000000001", "sandbox", "1001", "3001", "2001", "premiumBattlepass", null }, JsonSerializerOptions.Default));
+        Assert.Equal(Expected["shape.accountDeletedMessage"], JsonHelper.Serialize(new { @event = "account.deleted", userId = 5L, account = "账号<b>&\"" }, JsonSerializerOptions.Default));
+        Assert.Equal(Expected["shape.membershipRevokedMessage"], JsonHelper.Serialize(new { @event = "membership.revoked", userId = 5L, account = "账号", roleIds = new long[] { 9, 3 } }, JsonSerializerOptions.Default));
         Assert.Equal(Expected["shape.archiveBranches"], JsonHelper.Serialize(ArchiveBranches(), JsonSerializerOptions.Default));
-        Assert.Equal(Expected["shape.cursorLikeList"], JsonHelper.Serialize(new List<long> { 1, 9007199254740993, -5, }, JsonSerializerOptions.Default));
+        Assert.Equal(Expected["shape.cursorLikeList"], JsonHelper.Serialize(new List<long> { 1, 9007199254740993, -5 }, JsonSerializerOptions.Default));
         // 特殊浮点与转换器（Foundation 默认拷贝选项里的浮点转换器、枚举字符串转换器、long Id 字符串化）
-        Assert.Equal(Expected["shape.specialFloats"], JsonHelper.Serialize(new { Value = double.NaN, Positive = double.PositiveInfinity, Negative = double.NegativeInfinity, Single = float.NaN, }, JsonSerializerOptionsProvider.Embedded));
-        Assert.Equal(Expected["shape.stringEnum"], JsonHelper.Serialize(new { Day = DayOfWeek.Monday, }, JsonSerializerOptionsProvider.Embedded));
-        Assert.Equal(Expected["shape.longIdentifierConverter"], JsonHelper.Serialize(new { Id = 9007199254740993L, OwnerId = 5L, Count = 3, ApplicationId = 1300000000001L, }, JsonSerializerOptionsProvider.Embedded));
+        Assert.Equal(Expected["shape.specialFloats"], JsonHelper.Serialize(new { Value = double.NaN, Positive = double.PositiveInfinity, Negative = double.NegativeInfinity, Single = float.NaN }, JsonSerializerOptionsProvider.Embedded));
+        Assert.Equal(Expected["shape.stringEnum"], JsonHelper.Serialize(new { Day = DayOfWeek.Monday }, JsonSerializerOptionsProvider.Embedded));
+        Assert.Equal(Expected["shape.longIdentifierConverter"], JsonHelper.Serialize(new { Id = 9007199254740993L, OwnerId = 5L, Count = 3, ApplicationId = 1300000000001L }, JsonSerializerOptionsProvider.Embedded));
     }
 
     private static IReadOnlyDictionary<string, string>? captured;
@@ -186,18 +187,18 @@ public sealed class JsonHelperMigrationWirePinTests
     {
         return new Dictionary<string, object>
         {
-            ["same"] = new Dictionary<string, string> { ["md5"] = "m-1", },
+            ["same"] = new Dictionary<string, string> { ["md5"] = "m-1" },
             ["full"] = new Dictionary<string, object>
             {
                 ["md5"] = "m-2",
-                ["config"] = JsonSerializer.SerializeToElement(new { a = 1, b = "中文<", nested = new[] { 1.5, true, (object?)null, }, }),
-            },
+                ["config"] = JsonSerializer.SerializeToElement(new { a = 1, b = "中文<", nested = new[] { 1.5, true, (object?)null } })
+            }
         };
     }
 
     private static Dictionary<string, List<string>> ArchiveBranches()
     {
-        return new Dictionary<string, List<string>> { ["Energy"] = new List<string> { "a", "中文", }, ["Board"] = new List<string>(), };
+        return new Dictionary<string, List<string>> { ["Energy"] = new() { "a", "中文" }, ["Board"] = new() };
     }
 
     private static async Task AssertPinnedAsync(string prefix)

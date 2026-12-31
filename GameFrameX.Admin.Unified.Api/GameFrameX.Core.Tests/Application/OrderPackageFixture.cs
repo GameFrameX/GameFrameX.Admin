@@ -10,7 +10,7 @@ internal static class OrderPackageFixture
 {
     internal static async Task BindAsync(ISqlSugarClient db, GamePlayerOrderEntity order)
     {
-        if (order.ApplicationId <= 0) { return; }
+        if (order.ApplicationId <= 0) return;
         var package = new GameAppPackageEntity
         {
             ApplicationId = order.ApplicationId, PackageName = Guid.NewGuid().ToString("N"),
@@ -27,7 +27,7 @@ internal static class OrderPackageFixture
     /// </summary>
     internal static bool IsNullableString(PropertyInfo property)
     {
-        if (property.GetCustomAttribute<SugarColumn>()?.IsNullable == true) { return true; }
+        if (property.GetCustomAttribute<SugarColumn>()?.IsNullable == true) return true;
         return new NullabilityInfoContext().Create(property).WriteState == NullabilityState.Nullable;
     }
 }

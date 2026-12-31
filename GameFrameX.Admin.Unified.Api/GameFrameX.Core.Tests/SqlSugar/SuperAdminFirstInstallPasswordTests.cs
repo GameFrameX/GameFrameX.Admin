@@ -29,7 +29,7 @@ public class SuperAdminFirstInstallPasswordTests : IDisposable
         typeof(SystemUserEntity),
         typeof(SystemUserSeedData),
         typeof(GlobalMenuEntity),
-        typeof(GlobalMenuSeedData),
+        typeof(GlobalMenuSeedData)
     };
 
     private readonly List<string> _dbPaths = new();
@@ -44,19 +44,21 @@ public class SuperAdminFirstInstallPasswordTests : IDisposable
     public void InitDatabase_FirstInstallWithoutEnv_SuperAdminAwaitingWizard()
     {
         using (new TemporaryEnvironment(SystemUserSeedData.InitialPasswordEnvironmentVariable, null))
-        { using (var scope = CreateScope("main"))
         {
-            var config = CreateConfig("main");
+            using (var scope = CreateScope("main"))
+            {
+                var config = CreateConfig("main");
 
-            SqlSugarSetup.InitDatabase(scope, config, MainSeedTypes);
+                SqlSugarSetup.InitDatabase(scope, config, MainSeedTypes);
 
-            var mainDb = scope.GetConnectionScope("main");
-            var superAdmin = mainDb.Queryable<SystemUserEntity>().First(u => u.Id == SuperAdminUserId);
-            Assert.NotNull(superAdmin);
-            // 向导路径：密码留空、未配置，等待 SetupSuperAdminPassword 端点初始化
-            Assert.False(superAdmin.PasswordConfigured);
-            Assert.Equal(string.Empty, superAdmin.Password);
-        } }
+                var mainDb = scope.GetConnectionScope("main");
+                var superAdmin = mainDb.Queryable<SystemUserEntity>().First(u => u.Id == SuperAdminUserId);
+                Assert.NotNull(superAdmin);
+                // 向导路径：密码留空、未配置，等待 SetupSuperAdminPassword 端点初始化
+                Assert.False(superAdmin.PasswordConfigured);
+                Assert.Equal(string.Empty, superAdmin.Password);
+            }
+        }
     }
 
     [Fact]
@@ -79,62 +81,68 @@ public class SuperAdminFirstInstallPasswordTests : IDisposable
     public void InitDatabase_SecondRun_SuperAdminPasswordAndStateUnchanged()
     {
         using (new TemporaryEnvironment(SystemUserSeedData.InitialPasswordEnvironmentVariable, null))
-        { using (var scope = CreateScope("main"))
         {
-            var config = CreateConfig("main");
+            using (var scope = CreateScope("main"))
+            {
+                var config = CreateConfig("main");
 
-            SqlSugarSetup.InitDatabase(scope, config, MainSeedTypes);
+                SqlSugarSetup.InitDatabase(scope, config, MainSeedTypes);
 
-            // 模拟用户已通过向导设置密码：直接改库值 + 配置状态，二次初始化后不得被重置
-            var mainDb = scope.GetConnectionScope("main");
-            mainDb.Updateable<SystemUserEntity>()
-                  .SetColumns(u => new SystemUserEntity { Password = "$argon2id$modified-by-user", PasswordConfigured = true })
-                  .Where(u => u.Id == SuperAdminUserId)
-                  .ExecuteCommand();
+                // 模拟用户已通过向导设置密码：直接改库值 + 配置状态，二次初始化后不得被重置
+                var mainDb = scope.GetConnectionScope("main");
+                mainDb.Updateable<SystemUserEntity>()
+                    .SetColumns(u => new SystemUserEntity { Password = "$argon2id$modified-by-user", PasswordConfigured = true })
+                    .Where(u => u.Id == SuperAdminUserId)
+                    .ExecuteCommand();
 
-            SqlSugarSetup.InitDatabase(scope, config, MainSeedTypes);
+                SqlSugarSetup.InitDatabase(scope, config, MainSeedTypes);
 
-            var secondSuperAdmin = mainDb.Queryable<SystemUserEntity>().First(u => u.Id == SuperAdminUserId);
-            Assert.Equal("$argon2id$modified-by-user", secondSuperAdmin.Password);
-            Assert.True(secondSuperAdmin.PasswordConfigured);
-        } }
+                var secondSuperAdmin = mainDb.Queryable<SystemUserEntity>().First(u => u.Id == SuperAdminUserId);
+                Assert.Equal("$argon2id$modified-by-user", secondSuperAdmin.Password);
+                Assert.True(secondSuperAdmin.PasswordConfigured);
+            }
+        }
     }
 
     [Fact]
     public void InitDatabase_FirstInstallPrintsWizardGuide_SecondRunPrintsNothing()
     {
         using (new TemporaryEnvironment(SystemUserSeedData.InitialPasswordEnvironmentVariable, null))
-        { using (var scope = CreateScope("main"))
         {
-            var config = CreateConfig("main");
+            using (var scope = CreateScope("main"))
+            {
+                var config = CreateConfig("main");
 
-            var firstRunOutput = CaptureConsole(() => SqlSugarSetup.InitDatabase(scope, config, MainSeedTypes));
+                var firstRunOutput = CaptureConsole(() => SqlSugarSetup.InitDatabase(scope, config, MainSeedTypes));
 
-            // 首装打印：账号 + 向导指引（不再打印任何明文密码）
-            Assert.Contains("superadmin", firstRunOutput);
-            Assert.Contains("向导", firstRunOutput);
-            Assert.DoesNotContain("初始密码（随机生成", firstRunOutput);
+                // 首装打印：账号 + 向导指引（不再打印任何明文密码）
+                Assert.Contains("superadmin", firstRunOutput);
+                Assert.Contains("向导", firstRunOutput);
+                Assert.DoesNotContain("初始密码（随机生成", firstRunOutput);
 
-            // 二次初始化（重启语义）：行已存在不插入，不再打印任何初始化指引
-            var secondRunOutput = CaptureConsole(() => SqlSugarSetup.InitDatabase(scope, config, MainSeedTypes));
-            Assert.DoesNotContain("首次安装", secondRunOutput);
-        } }
+                // 二次初始化（重启语义）：行已存在不插入，不再打印任何初始化指引
+                var secondRunOutput = CaptureConsole(() => SqlSugarSetup.InitDatabase(scope, config, MainSeedTypes));
+                Assert.DoesNotContain("首次安装", secondRunOutput);
+            }
+        }
     }
 
     [Fact]
     public void InitDatabase_FirstInstallWithEnv_PrintsEnvironmentGuidance()
     {
         using (new TemporaryEnvironment(SystemUserSeedData.InitialPasswordEnvironmentVariable, "Headless@2026"))
-        { using (var scope = CreateScope("main"))
         {
-            var config = CreateConfig("main");
+            using (var scope = CreateScope("main"))
+            {
+                var config = CreateConfig("main");
 
-            var firstRunOutput = CaptureConsole(() => SqlSugarSetup.InitDatabase(scope, config, MainSeedTypes));
+                var firstRunOutput = CaptureConsole(() => SqlSugarSetup.InitDatabase(scope, config, MainSeedTypes));
 
-            // env 路径打印：指引密码来自环境变量，不回显明文
-            Assert.Contains(SystemUserSeedData.InitialPasswordEnvironmentVariable, firstRunOutput);
-            Assert.DoesNotContain("Headless@2026", firstRunOutput);
-        } }
+                // env 路径打印：指引密码来自环境变量，不回显明文
+                Assert.Contains(SystemUserSeedData.InitialPasswordEnvironmentVariable, firstRunOutput);
+                Assert.DoesNotContain("Headless@2026", firstRunOutput);
+            }
+        }
     }
 
     private static string CaptureConsole(Action action)
@@ -159,12 +167,8 @@ public class SuperAdminFirstInstallPasswordTests : IDisposable
     public void Dispose()
     {
         foreach (var dbPath in _dbPaths)
-        {
             if (File.Exists(dbPath))
-            {
                 File.Delete(dbPath);
-            }
-        }
     }
 
     private SqlSugarScope CreateScope(params string[] configIds)
@@ -190,18 +194,18 @@ public class SuperAdminFirstInstallPasswordTests : IDisposable
             DbSettings = new DbSettings
             {
                 EnableInitDb = true,
-                EnableDiffLog = false,
+                EnableDiffLog = false
             },
             TableSettings = new TableSettings
             {
                 EnableInitTable = true,
-                EnableIncreTable = false,
+                EnableIncreTable = false
             },
             SeedSettings = new SeedSettings
             {
                 EnableInitSeed = true,
-                EnableIncreSeed = false,
-            },
+                EnableIncreSeed = false
+            }
         };
         SqlSugarSetup.SetDbConfig(config);
         return config;
@@ -227,13 +231,9 @@ public class SuperAdminFirstInstallPasswordTests : IDisposable
         public void Dispose()
         {
             if (_hadValue)
-            {
                 Environment.SetEnvironmentVariable(_name, _originalValue);
-            }
             else
-            {
                 Environment.SetEnvironmentVariable(_name, null);
-            }
         }
     }
 }

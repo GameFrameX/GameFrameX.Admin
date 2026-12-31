@@ -18,7 +18,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             db.SeedPlayer(3001, 1001, 2001);
             db.SeedRedeemCode(4001, "C108-REDEEM", 2001, JsonHelper.Serialize(new[]
             {
-                new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2, },
+                new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2 }
             }));
             var controller = CreateController(db, ClientApiRecordingHttpHandler.WithGameServerDefaults());
             CommerceTestContext.Attach(controller, db);
@@ -28,7 +28,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
                 PackageId = CommerceTestContext.PackageId,
                 AreaId = 2001,
                 Code = "C108-REDEEM",
-                PlayerId = 3001,
+                PlayerId = 3001
             });
 
             var root = ClientApiResultReader.Read(result);
@@ -60,7 +60,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
                 4001,
                 "C108-REDEEM",
                 2001,
-                JsonHelper.Serialize(new[] { new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2, }, }),
+                JsonHelper.Serialize(new[] { new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2 } }),
                 isActive,
                 1,
                 usedCount,
@@ -74,7 +74,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
                 PackageId = CommerceTestContext.PackageId,
                 AreaId = 2001,
                 Code = "C108-REDEEM",
-                PlayerId = 3001,
+                PlayerId = 3001
             });
 
             var root = ClientApiResultReader.Read(result);
@@ -93,7 +93,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             db.SeedPlayer(3001, 1001, 2001);
             db.SeedRedeemCode(4001, "C108-REDEEM", 2001, JsonHelper.Serialize(new[]
             {
-                new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2, },
+                new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2 }
             }));
             db.InitBusinessTables(typeof(GameRedeemCodeUseRecordEntity));
             await db.MainDb.Insertable(new GameRedeemCodeUseRecordEntity
@@ -101,7 +101,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
                 Id = 9001,
                 AreaId = 2001,
                 Code = "C108-REDEEM",
-                PlayerId = 3001,
+                PlayerId = 3001
             }).ExecuteCommandAsync();
             var controller = CreateController(db);
             CommerceTestContext.Attach(controller, db);
@@ -111,7 +111,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
                 PackageId = CommerceTestContext.PackageId,
                 AreaId = 2001,
                 Code = "C108-REDEEM",
-                PlayerId = 3001,
+                PlayerId = 3001
             });
 
             var root = ClientApiResultReader.Read(result);
@@ -136,7 +136,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
                 PackageId = CommerceTestContext.PackageId,
                 AreaId = 2001,
                 Code = "C108-REDEEM",
-                PlayerId = 3001,
+                PlayerId = 3001
             });
 
             var root = ClientApiResultReader.Read(result);
@@ -156,7 +156,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             // 兑换码无 ChannelId：保持现有行为，不受组级限制影响
             db.SeedRedeemCode(4001, "C108-NO-CHANNEL", 2001, JsonHelper.Serialize(new[]
             {
-                new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2, },
+                new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2 }
             }));
             var controller = CreateController(db);
             CommerceTestContext.Attach(controller, db);
@@ -166,7 +166,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
                 PackageId = CommerceTestContext.PackageId,
                 AreaId = 2001,
                 Code = "C108-NO-CHANNEL",
-                PlayerId = 3001,
+                PlayerId = 3001
             });
 
             var root = ClientApiResultReader.Read(result);
@@ -187,7 +187,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             db.SeedChannel(5001, "channel-zero", 0);
             db.SeedRedeemCode(4001, "C108-LIMIT0", 2001, JsonHelper.Serialize(new[]
             {
-                new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2, },
+                new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2 }
             }), channelId: 5001);
             var controller = CreateController(db);
             CommerceTestContext.Attach(controller, db);
@@ -197,7 +197,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
                 PackageId = CommerceTestContext.PackageId,
                 AreaId = 2001,
                 Code = "C108-LIMIT0",
-                PlayerId = 3001,
+                PlayerId = 3001
             });
 
             var root = ClientApiResultReader.Read(result);
@@ -219,11 +219,11 @@ public sealed class ClientApiRedeemCodeEndpointTests
             db.SeedChannel(5001, "channel-one", 1);
             db.SeedRedeemCode(4001, "C108-LIMIT1-A", 2001, JsonHelper.Serialize(new[]
             {
-                new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2, },
+                new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2 }
             }), channelId: 5001);
             db.SeedRedeemCode(4002, "C108-LIMIT1-B", 2001, JsonHelper.Serialize(new[]
             {
-                new PropertyItemResponse { Id = 12, ItemId = 12, Count = 1, },
+                new PropertyItemResponse { Id = 12, ItemId = 12, Count = 1 }
             }), channelId: 5001);
             db.InitBusinessTables(typeof(GameRedeemCodeChannelPlayerUsageEntity));
             await db.MainDb.Insertable(new GameRedeemCodeChannelPlayerUsageEntity
@@ -233,7 +233,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
                 PlayerId = 3001,
                 UsedCount = 1,
                 LastCode = "C108-LIMIT1-A",
-                LastUseTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                LastUseTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
             }).ExecuteCommandAsync();
             var controller = CreateController(db);
             CommerceTestContext.Attach(controller, db);
@@ -243,7 +243,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
                 PackageId = CommerceTestContext.PackageId,
                 AreaId = 2001,
                 Code = "C108-LIMIT1-B",
-                PlayerId = 3001,
+                PlayerId = 3001
             });
 
             var root = ClientApiResultReader.Read(result);
@@ -264,7 +264,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             db.SeedChannel(5001, "channel-two", 2);
             db.SeedRedeemCode(4001, "C108-ACC-A", 2001, JsonHelper.Serialize(new[]
             {
-                new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2, },
+                new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2 }
             }), channelId: 5001);
             var controller = CreateController(db);
             CommerceTestContext.Attach(controller, db);
@@ -274,13 +274,13 @@ public sealed class ClientApiRedeemCodeEndpointTests
                 PackageId = CommerceTestContext.PackageId,
                 AreaId = 2001,
                 Code = "C108-ACC-A",
-                PlayerId = 3001,
+                PlayerId = 3001
             });
 
             var root = ClientApiResultReader.Read(result);
             Assert.Equal(0, ClientApiResultReader.Code(root));
             var usage = await db.MainDb.Queryable<GameRedeemCodeChannelPlayerUsageEntity>()
-                                .Where(u => u.ChannelId == 5001 && u.PlayerId == 3001).FirstAsync();
+                .Where(u => u.ChannelId == 5001 && u.PlayerId == 3001).FirstAsync();
             Assert.NotNull(usage);
             Assert.Equal(1, usage.UsedCount);
             Assert.Equal("C108-ACC-A", usage.LastCode);
@@ -299,11 +299,11 @@ public sealed class ClientApiRedeemCodeEndpointTests
             db.SeedChannel(5001, "channel-inc", 2);
             db.SeedRedeemCode(4001, "C108-INC-A", 2001, JsonHelper.Serialize(new[]
             {
-                new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2, },
+                new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2 }
             }), channelId: 5001);
             db.SeedRedeemCode(4002, "C108-INC-B", 2001, JsonHelper.Serialize(new[]
             {
-                new PropertyItemResponse { Id = 12, ItemId = 12, Count = 1, },
+                new PropertyItemResponse { Id = 12, ItemId = 12, Count = 1 }
             }), channelId: 5001);
             db.InitBusinessTables(typeof(GameRedeemCodeChannelPlayerUsageEntity));
             await db.MainDb.Insertable(new GameRedeemCodeChannelPlayerUsageEntity
@@ -313,7 +313,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
                 PlayerId = 3001,
                 UsedCount = 1,
                 LastCode = "C108-INC-A",
-                LastUseTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                LastUseTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
             }).ExecuteCommandAsync();
             var controller = CreateController(db);
             CommerceTestContext.Attach(controller, db);
@@ -323,13 +323,13 @@ public sealed class ClientApiRedeemCodeEndpointTests
                 PackageId = CommerceTestContext.PackageId,
                 AreaId = 2001,
                 Code = "C108-INC-B",
-                PlayerId = 3001,
+                PlayerId = 3001
             });
 
             var root = ClientApiResultReader.Read(result);
             Assert.Equal(0, ClientApiResultReader.Code(root));
             var usage = await db.MainDb.Queryable<GameRedeemCodeChannelPlayerUsageEntity>()
-                                .Where(u => u.ChannelId == 5001 && u.PlayerId == 3001).FirstAsync();
+                .Where(u => u.ChannelId == 5001 && u.PlayerId == 3001).FirstAsync();
             Assert.Equal(2, usage.UsedCount);
             Assert.Equal("C108-INC-B", usage.LastCode);
         }
@@ -347,11 +347,11 @@ public sealed class ClientApiRedeemCodeEndpointTests
             db.SeedChannel(5002, "channel-b", 1);
             db.SeedRedeemCode(4001, "C108-CROSS-A", 2001, JsonHelper.Serialize(new[]
             {
-                new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2, },
+                new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2 }
             }), channelId: 5001);
             db.SeedRedeemCode(4002, "C108-CROSS-B", 2001, JsonHelper.Serialize(new[]
             {
-                new PropertyItemResponse { Id = 12, ItemId = 12, Count = 1, },
+                new PropertyItemResponse { Id = 12, ItemId = 12, Count = 1 }
             }), channelId: 5002);
             var controller = CreateController(db);
             CommerceTestContext.Attach(controller, db);
@@ -361,22 +361,22 @@ public sealed class ClientApiRedeemCodeEndpointTests
                 PackageId = CommerceTestContext.PackageId,
                 AreaId = 2001,
                 Code = "C108-CROSS-A",
-                PlayerId = 3001,
+                PlayerId = 3001
             });
             var second = await controller.Consume(new GameRedeemCodeConsumeRequest
             {
                 PackageId = CommerceTestContext.PackageId,
                 AreaId = 2001,
                 Code = "C108-CROSS-B",
-                PlayerId = 3001,
+                PlayerId = 3001
             });
 
             Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(first)));
             Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(second)));
             var countA = await db.MainDb.Queryable<GameRedeemCodeChannelPlayerUsageEntity>()
-                                 .Where(u => u.ChannelId == 5001 && u.PlayerId == 3001).CountAsync();
+                .Where(u => u.ChannelId == 5001 && u.PlayerId == 3001).CountAsync();
             var countB = await db.MainDb.Queryable<GameRedeemCodeChannelPlayerUsageEntity>()
-                                 .Where(u => u.ChannelId == 5002 && u.PlayerId == 3001).CountAsync();
+                .Where(u => u.ChannelId == 5002 && u.PlayerId == 3001).CountAsync();
             Assert.Equal(1, countA);
             Assert.Equal(1, countB);
         }
@@ -394,11 +394,11 @@ public sealed class ClientApiRedeemCodeEndpointTests
             db.SeedChannel(5001, "channel-shared", 1);
             db.SeedRedeemCode(4001, "C108-PLAYER-A", 2001, JsonHelper.Serialize(new[]
             {
-                new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2, },
+                new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2 }
             }), channelId: 5001);
             db.SeedRedeemCode(4002, "C108-PLAYER-B", 2001, JsonHelper.Serialize(new[]
             {
-                new PropertyItemResponse { Id = 12, ItemId = 12, Count = 1, },
+                new PropertyItemResponse { Id = 12, ItemId = 12, Count = 1 }
             }), channelId: 5001);
             var controller = CreateController(db);
             CommerceTestContext.Attach(controller, db);
@@ -408,7 +408,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
                 PackageId = CommerceTestContext.PackageId,
                 AreaId = 2001,
                 Code = "C108-PLAYER-A",
-                PlayerId = 3001,
+                PlayerId = 3001
             });
             CommerceTestContext.Attach(controller, db, 1002);
             var second = await controller.Consume(new GameRedeemCodeConsumeRequest
@@ -416,7 +416,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
                 PackageId = CommerceTestContext.PackageId,
                 AreaId = 2001,
                 Code = "C108-PLAYER-B",
-                PlayerId = 3002,
+                PlayerId = 3002
             });
 
             Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(first)));
@@ -435,7 +435,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
             // 兑换码指向不存在的渠道（未 seed）：安全拒绝为"兑换码不存在"
             db.SeedRedeemCode(4001, "C108-GHOST-CHANNEL", 2001, JsonHelper.Serialize(new[]
             {
-                new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2, },
+                new PropertyItemResponse { Id = 11, ItemId = 11, Count = 2 }
             }), channelId: 5999);
             var controller = CreateController(db);
             CommerceTestContext.Attach(controller, db);
@@ -445,7 +445,7 @@ public sealed class ClientApiRedeemCodeEndpointTests
                 PackageId = CommerceTestContext.PackageId,
                 AreaId = 2001,
                 Code = "C108-GHOST-CHANNEL",
-                PlayerId = 3001,
+                PlayerId = 3001
             });
 
             var root = ClientApiResultReader.Read(result);

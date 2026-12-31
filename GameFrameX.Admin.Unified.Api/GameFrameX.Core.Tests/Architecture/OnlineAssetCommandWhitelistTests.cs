@@ -22,11 +22,11 @@ public sealed class OnlineAssetCommandWhitelistTests
         ".Insertable(", ".Updateable(", ".Deleteable(", ".Saveable(",
         "InsertWithDiffLog", "InsertWithIdentity", ".InsertAsync(", ".UpdateAsync(", ".DeleteAsync(",
         ".Insert(", ".Update(", ".ExecuteCommand",
-        "ISqlSugarClient", "SqlSugarRepository",
+        "ISqlSugarClient", "SqlSugarRepository"
     };
 
     /// <summary>资产命令 action 常量（高危白名单：新增命令必须回 vault 评审并同步本测试）。</summary>
-    private static readonly string[] CommandActionTokens = { "grant_asset", "revoke_asset", };
+    private static readonly string[] CommandActionTokens = { "grant_asset", "revoke_asset" };
 
     /// <summary>查询 action → 唯一允许出现的源文件相对路径。</summary>
     private sealed record AllowedAction(string Action, string RelativeFile);
@@ -35,7 +35,7 @@ public sealed class OnlineAssetCommandWhitelistTests
     {
         new("query_wallet_ledger", "GameFrameX.Application/GmCenter/Asset/OnlineAssetLedgerQueryService.cs"),
         new("query_transaction_detail", "GameFrameX.Application/GmCenter/Asset/OnlineAssetTransactionQueryService.cs"),
-        new("query_asset_audit", "GameFrameX.Application/GmCenter/Asset/OnlineAssetAuditQueryService.cs"),
+        new("query_asset_audit", "GameFrameX.Application/GmCenter/Asset/OnlineAssetAuditQueryService.cs")
     };
 
     [Fact]
@@ -48,12 +48,8 @@ public sealed class OnlineAssetCommandWhitelistTests
         {
             var source = File.ReadAllText(file);
             foreach (var token in DataPlaneTokens)
-            {
                 if (source.Contains(token, StringComparison.Ordinal))
-                {
                     offenders.Add($"{Path.GetRelativePath(RepositoryRoot, file)} → {token}");
-                }
-            }
         }
 
         Assert.True(offenders.Count == 0,
@@ -69,19 +65,12 @@ public sealed class OnlineAssetCommandWhitelistTests
 
         foreach (var file in Directory.EnumerateFiles(ApplicationGameSourceDirectory, "*.cs", SearchOption.AllDirectories))
         {
-            if (string.Equals(file, allowedFile, StringComparison.Ordinal))
-            {
-                continue;
-            }
+            if (string.Equals(file, allowedFile, StringComparison.Ordinal)) continue;
 
             var source = File.ReadAllText(file);
             foreach (var token in CommandActionTokens)
-            {
                 if (source.Contains(token, StringComparison.Ordinal))
-                {
                     offenders.Add($"{Path.GetRelativePath(RepositoryRoot, file)} → {token}");
-                }
-            }
         }
 
         Assert.True(offenders.Count == 0,
@@ -99,15 +88,9 @@ public sealed class OnlineAssetCommandWhitelistTests
             var allowedFile = Path.Combine(RepositoryRoot, pair.RelativeFile.Replace('/', Path.DirectorySeparatorChar));
             foreach (var file in Directory.EnumerateFiles(ApplicationGameSourceDirectory, "*.cs", SearchOption.AllDirectories))
             {
-                if (string.Equals(file, allowedFile, StringComparison.Ordinal))
-                {
-                    continue;
-                }
+                if (string.Equals(file, allowedFile, StringComparison.Ordinal)) continue;
 
-                if (File.ReadAllText(file).Contains(pair.Action, StringComparison.Ordinal))
-                {
-                    offenders.Add($"{Path.GetRelativePath(RepositoryRoot, file)} → {pair.Action}");
-                }
+                if (File.ReadAllText(file).Contains(pair.Action, StringComparison.Ordinal)) offenders.Add($"{Path.GetRelativePath(RepositoryRoot, file)} → {pair.Action}");
             }
         }
 
@@ -119,10 +102,7 @@ public sealed class OnlineAssetCommandWhitelistTests
     private static string GetRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
-        {
-            directory = directory.Parent!;
-        }
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent!;
 
         return directory?.FullName ?? throw new InvalidOperationException("Repository root not found from " + AppContext.BaseDirectory);
     }

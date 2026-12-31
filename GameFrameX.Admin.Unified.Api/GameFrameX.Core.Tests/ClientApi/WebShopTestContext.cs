@@ -98,7 +98,7 @@ internal static class WebShopTestContext
             Channel = "聚支付平台",
             PayChannel = "网页支付",
             Platform = "web",
-            AdventureSuffix = string.Empty,
+            AdventureSuffix = string.Empty
         };
         await db.MainDb.Insertable(order).ExecuteCommandAsync();
         return order;
@@ -113,7 +113,7 @@ internal static class WebShopTestContext
             ProductId = "5001",
             Amount = 650,
             IsNeedPay = true,
-            RewardsItem = new List<GameFrameX.Application.CommerceCenter.GamePlayerOrder.Dto.PropertyItemResponse> { new() { Id = configId, ItemId = 11, Count = count, }, },
+            RewardsItem = new List<GameFrameX.Application.CommerceCenter.GamePlayerOrder.Dto.PropertyItemResponse> { new() { Id = configId, ItemId = 11, Count = count } }
         });
     }
 
@@ -130,7 +130,7 @@ internal static class WebShopTestContext
             Money = money,
             TradeStatus = tradeStatus,
             Param = "{\"PlayerId\":\"3001\",\"AreaId\":\"2001\",\"ShopId\":\"5001\"}",
-            SignType = "MD5",
+            SignType = "MD5"
         };
         request.Sign = overrideSign ?? GameWebShopController.CreateMd5Sign(SignParameters(request), SignKey);
         return request;
@@ -148,13 +148,13 @@ internal static class WebShopTestContext
             { "name", request.Name },
             { "money", request.Money.ToString(CultureInfo.InvariantCulture) },
             { "trade_status", request.TradeStatus },
-            { "param", request.Param },
+            { "param", request.Param }
         };
     }
 
     public static string ItemJson()
     {
-        return JsonHelper.Serialize(new[] { new GameFrameX.Client.Api.GameWebShop.Dto.PropertyItemResponse { Id = 11, ItemId = 11, Count = 2, }, });
+        return JsonHelper.Serialize(new[] { new GameFrameX.Client.Api.GameWebShop.Dto.PropertyItemResponse { Id = 11, ItemId = 11, Count = 2 } });
     }
 
     public static string ConfigJson(string notifyUrl = "https://client.example.test")
@@ -165,7 +165,7 @@ internal static class WebShopTestContext
             Type = "alipay",
             Sign = SignKey,
             NotifyUrl = notifyUrl,
-            ReturnUrl = "https://client.example.test/return",
+            ReturnUrl = "https://client.example.test/return"
         });
     }
 }

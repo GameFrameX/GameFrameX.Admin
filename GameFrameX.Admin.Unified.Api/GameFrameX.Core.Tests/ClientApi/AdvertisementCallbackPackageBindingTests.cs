@@ -105,10 +105,10 @@ public sealed class AdvertisementCallbackPackageBindingTests : IDisposable
     {
         using (var db = CreateDb())
         {
-            using (var authorization = new GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization(db.MainDb, "api/advertisementCallbackConfig/add"))
+            using (var authorization = new Application.ReadServiceTestAuthorization(db.MainDb, "api/advertisementCallbackConfig/add"))
             {
                 db.MainDb.Updateable<GameFrameX.Entity.Business.Game.App.GameAppPackageEntity>()
-                    .SetColumns(x => x.ApplicationId == GameFrameX.Core.Tests.Application.ReadServiceTestAuthorization.ApplicationId)
+                    .SetColumns(x => x.ApplicationId == Application.ReadServiceTestAuthorization.ApplicationId)
                     .Where(x => x.Id == PackageA).ExecuteCommand();
                 authorization.Enter("api/advertisementCallbackConfig/add");
                 var service = CreateConfigService(db);
@@ -167,9 +167,9 @@ public sealed class AdvertisementCallbackPackageBindingTests : IDisposable
             ConfigJson = JsonHelper.Serialize(new TopOnAdvertisementCallbackOption
             {
                 callbackUrl = "https://cb.example.test/hook",
-                signingSecret = signingSecret,
+                signingSecret = signingSecret
             }),
-            IsEnabled = true,
+            IsEnabled = true
         };
     }
 
@@ -194,9 +194,9 @@ public sealed class AdvertisementCallbackPackageBindingTests : IDisposable
             ConfigJson = JsonHelper.Serialize(new TopOnAdvertisementCallbackOption
             {
                 callbackUrl = "https://cb.example.test/hook",
-                signingSecret = signingSecret,
+                signingSecret = signingSecret
             }),
-            IsEnabled = true,
+            IsEnabled = true
         }).ExecuteCommand();
     }
 
@@ -210,7 +210,7 @@ public sealed class AdvertisementCallbackPackageBindingTests : IDisposable
     {
         var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
         handler.SetJson(DispatchPath, HttpJsonResultData<string>.Success(JsonHelper.Serialize(new GameAdWebHookController.PlayerSendAdvertisementItemResponse())).ToString());
-        var option = new TopOnAdvertisementCallbackOption { signingSecret = signingSecret, };
+        var option = new TopOnAdvertisementCallbackOption { signingSecret = signingSecret };
         var query = BuildTopOnQuery(option, transId);
         SignTopOn(signingSecret, option, query);
 
@@ -223,14 +223,14 @@ public sealed class AdvertisementCallbackPackageBindingTests : IDisposable
         var playerRepository = db.Repository<GamePlayerEntity>();
         var factory = new AdvertisementCallbackFactory(new IAdvertisementCallbackHandler[]
         {
-            new TopOnAdvertisementCallbackHandler(playerRepository),
+            new TopOnAdvertisementCallbackHandler(playerRepository)
         });
         var service = new GameAdvertisementRewardService(
             CreateOptionsProvider(db, packageId),
             db.Repository<GameAdvertisementRewardEntity>(),
             db.Repository<GameAreaEntity>(),
             new HttpClient(handler, false),
-            new HttpContextAccessor { HttpContext = httpContext, },
+            new HttpContextAccessor { HttpContext = httpContext },
             factory);
         return await service.ReceiveTopOnAsync();
     }
@@ -239,7 +239,7 @@ public sealed class AdvertisementCallbackPackageBindingTests : IDisposable
     {
         var context = new DefaultHttpContext();
         context.Items[PublicCallbackRouteContext.ItemKey] = new PublicCallbackRouteContext("topon", "ad", packageId);
-        return new ClientApiOptionsProvider(db.MainDb, new HttpContextAccessor { HttpContext = context, });
+        return new ClientApiOptionsProvider(db.MainDb, new HttpContextAccessor { HttpContext = context });
     }
 
     private static ClientApiTestDb CreateDb()
@@ -266,7 +266,7 @@ public sealed class AdvertisementCallbackPackageBindingTests : IDisposable
             [option.rewardNameParam] = "coin",
             [option.userIdParam] = PlayerId.ToString(),
             ["is_test"] = "0",
-            [option.signParam] = string.Empty,
+            [option.signParam] = string.Empty
         };
     }
 

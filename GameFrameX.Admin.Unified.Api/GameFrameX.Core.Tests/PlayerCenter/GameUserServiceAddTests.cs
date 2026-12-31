@@ -22,12 +22,14 @@ public sealed class GameUserServiceAddTests
             var request = new AddGameUserEntityByMailRequest
             {
                 Email = "registration@example.invalid", EmailPassword = "mail-password", Password = "login-password",
-                Name = "untrusted-registration", Status = GameUserStatus.Active,
+                Name = "untrusted-registration", Status = GameUserStatus.Active
             };
-            var failure = await Assert.ThrowsAsync<GameFrameX.Core.Exceptions.BusinessException>(async () =>
+            var failure = await Assert.ThrowsAsync<Exceptions.BusinessException>(async () =>
             {
-                if (byMail) { await service.AddByMailAsync(request); }
-                else { await service.AddAsync(request); }
+                if (byMail)
+                    await service.AddByMailAsync(request);
+                else
+                    await service.AddAsync(request);
             });
             Assert.Equal(20000001, failure.Code);
             Assert.False(await db.MainDb.Queryable<GameUserEntity>().AnyAsync());

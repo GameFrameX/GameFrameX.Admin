@@ -51,7 +51,7 @@ public sealed class ClientIdentityAttributionTests
             await service.EnsureAsync(202, 41);
             var first = await db.MainDb.Queryable<GameAppPlayerProfileEntity>().FirstAsync(x => x.ApplicationId == 101);
             await db.MainDb.Updateable<GameAppPlayerProfileEntity>().SetColumns(x => new GameAppPlayerProfileEntity
-            { IsDeleted = true, Status = (int)GameUserStatus.Banned, DeleteTime = 1234, DeletedId = 77, DeletedName = "operator" })
+                    { IsDeleted = true, Status = (int)GameUserStatus.Banned, DeleteTime = 1234, DeletedId = 77, DeletedName = "operator" })
                 .Where(x => x.Id == first.Id).ExecuteCommandAsync();
             await Assert.ThrowsAsync<BadHttpRequestException>(() => service.EnsureAsync(101, 41));
             await service.EnsureAsync(202, 41);
@@ -87,7 +87,8 @@ public sealed class ClientIdentityAttributionTests
             db.SeedApplication(101, "ticket-a");
             db.SeedApplication(202, "ticket-b");
             db.InitBusinessTables(typeof(GameLoginTicketKeyEntity));
-            await db.MainDb.Insertable(new[] {
+            await db.MainDb.Insertable(new[]
+            {
                 new GameLoginTicketKeyEntity { ApplicationId = 101, Kid = "ticket-a", Algorithm = "RS256", PublicKeyPem = "public-a", PrivateKeyPem = "private-a", IsEnabled = true },
                 new GameLoginTicketKeyEntity { ApplicationId = 202, Kid = "ticket-b", Algorithm = "RS256", PublicKeyPem = "public-b", PrivateKeyPem = "private-b", IsEnabled = true }
             }).ExecuteCommandAsync();
@@ -118,14 +119,14 @@ public sealed class ClientIdentityAttributionTests
             var sender = new GameFrameX.Client.Api.Services.Email.EmailSender(db.MainDb, new HttpContextAccessor { HttpContext = context });
             var controller = Create(db);
             controller.ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext { HttpContext = context };
-            var input = new GameFrameX.Client.Api.GameAccount.Dto.GameAccountVerifyEmailRequest { Email = "player@example.test", Code = "123456" };
+            var input = new GameAccountVerifyEmailRequest { Email = "player@example.test", Code = "123456" };
             Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.VerifyCode(input))));
             Assert.True((await db.MainDb.Queryable<GameUserEmailEntity>().InSingleAsync(51)).ExpirationTime > DateTimeOffset.UtcNow.ToUnixTimeSeconds());
             context.Items[ApplicationRuntimeResolver.VerifiedMachineApplicationItem] = 202L;
             Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.VerifyCode(input))));
             Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.VerifyCode(input))));
             context.Items.Clear();
-            await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.SendRegister(new GameFrameX.Client.Api.GameAccount.Dto.GameAccountEmailCodeRequest { Email = "player@example.test", Language = "zh" }, sender));
+            await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.SendRegister(new GameAccountEmailCodeRequest { Email = "player@example.test", Language = "zh" }, sender));
         }
     }
 

@@ -16,17 +16,17 @@ public sealed class MainDatabaseTimeJobServiceTests
             database.InitBusinessTables(typeof(GameTimeJobEntity));
             var service = new GameTimeJobService(new SqlSugarRepository<GameTimeJobEntity>
             {
-                Context = database.MainDb,
+                Context = database.MainDb
             });
             var created = await database.CallAsync("gameTimeJob/add", () => service.AddAsync(new AddGameTimeJobEntityRequest
             {
-                Name = "daily", Description = "daily", Cron = "0 0 1 * * ?", Source = "forged",
+                Name = "daily", Description = "daily", Cron = "0 0 1 * * ?", Source = "forged"
             }));
-            await database.AssertDeniedAsync("gameTimeJob/page", () => service.PageAsync(new() { Name = "daily" }));
-            var row = Assert.Single((await database.CallAsync("gameTimeJob/page", () => service.PageAsync(new() { Name = "daily" }))).Items);
+            await database.AssertDeniedAsync("gameTimeJob/page", () => service.PageAsync(new PageGameTimeJobEntityRequest { Name = "daily" }));
+            var row = Assert.Single((await database.CallAsync("gameTimeJob/page", () => service.PageAsync(new PageGameTimeJobEntityRequest { Name = "daily" }))).Items);
             Assert.Equal(created.Id, row.Id);
             Assert.Equal("Manual", row.Source);
-            Assert.Empty((await database.CallAsync("gameTimeJob/page", () => service.PageAsync(new() { Name = "missing" }))).Items);
+            Assert.Empty((await database.CallAsync("gameTimeJob/page", () => service.PageAsync(new PageGameTimeJobEntityRequest { Name = "missing" }))).Items);
         }
     }
 }

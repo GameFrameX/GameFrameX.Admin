@@ -42,7 +42,7 @@ public class SystemAuthServiceLoginTests
             var ex = await Assert.ThrowsAsync<BusinessException>(() => svc.LoginAsync(new LoginRequest
             {
                 Account = "nobody",
-                Password = "whatever",
+                Password = "whatever"
             }));
 
             Assert.Equal(AccountErrorCode.AccountOrPasswordError, ex.ErrorCode);
@@ -61,7 +61,7 @@ public class SystemAuthServiceLoginTests
             var ex = await Assert.ThrowsAsync<BusinessException>(() => svc.LoginAsync(new LoginRequest
             {
                 Account = "superadmin",
-                Password = "wrong-password",
+                Password = "wrong-password"
             }));
 
             Assert.Equal(AccountErrorCode.AccountOrPasswordError, ex.ErrorCode);
@@ -78,8 +78,8 @@ public class SystemAuthServiceLoginTests
             var svc = host.BuildService();
             await host.SeedSuperAdminAsync("superadmin", "123456");
 
-            var noneEx = await Assert.ThrowsAsync<BusinessException>(() => svc.LoginAsync(new LoginRequest { Account = "ghost", Password = "x", }));
-            var wrongEx = await Assert.ThrowsAsync<BusinessException>(() => svc.LoginAsync(new LoginRequest { Account = "superadmin", Password = "x", }));
+            var noneEx = await Assert.ThrowsAsync<BusinessException>(() => svc.LoginAsync(new LoginRequest { Account = "ghost", Password = "x" }));
+            var wrongEx = await Assert.ThrowsAsync<BusinessException>(() => svc.LoginAsync(new LoginRequest { Account = "superadmin", Password = "x" }));
 
             Assert.Equal(noneEx.ErrorCode?.ToString(), wrongEx.ErrorCode?.ToString());
             Assert.Equal(noneEx.Message, wrongEx.Message);
@@ -98,7 +98,7 @@ public class SystemAuthServiceLoginTests
             var output = await svc.LoginAsync(new LoginRequest
             {
                 Account = "superadmin",
-                Password = "123456",
+                Password = "123456"
             });
 
             Assert.Equal("fake-access-token", output.AccessToken);
@@ -123,7 +123,7 @@ public class SystemAuthServiceLoginTests
             var ex = await Assert.ThrowsAsync<BusinessException>(() => svc.LoginAsync(new LoginRequest
             {
                 Account = "superadmin",
-                Password = "123456",
+                Password = "123456"
             }));
 
             Assert.Equal(SystemUserErrorCode.AccountFrozen, (SystemUserErrorCode)ex.ErrorCode!);
@@ -145,7 +145,7 @@ public class SystemAuthServiceLoginTests
                 var ex = await Assert.ThrowsAsync<BusinessException>(() => svc.LoginAsync(new LoginRequest
                 {
                     Account = account,
-                    Password = "whatever",
+                    Password = "whatever"
                 }));
                 Assert.Equal("账号或密码错误", ex.Message);
             }
@@ -154,7 +154,7 @@ public class SystemAuthServiceLoginTests
             var lockoutEx = await Assert.ThrowsAsync<BusinessException>(() => svc.LoginAsync(new LoginRequest
             {
                 Account = account,
-                Password = "whatever",
+                Password = "whatever"
             }));
             Assert.Contains("已锁定", lockoutEx.Message);
         }

@@ -32,7 +32,7 @@ public class MailCampaignServerClientTests
             CampaignId = 9527,
             Version = 3,
             PublishedTime = 1780000000,
-            Message = "ok",
+            Message = "ok"
         })).ToString());
 
         var client = CreateClient(handler);
@@ -49,7 +49,7 @@ public class MailCampaignServerClientTests
         var handler = new FakeHandler(HttpJsonResultData<string>.Success(JsonHelper.Serialize(new PublishMailCampaignResponse
         {
             Code = MailCampaignServerCode.Ok,
-            CampaignId = 1,
+            CampaignId = 1
         })).ToString());
         var client = CreateClient(handler);
 
@@ -82,7 +82,7 @@ public class MailCampaignServerClientTests
             CampaignId = 9527,
             Version = 1,
             PublishedTime = 1780000000,
-            Message = "已存在",
+            Message = "已存在"
         })).ToString());
         var client = CreateClient(handler);
 
@@ -102,7 +102,7 @@ public class MailCampaignServerClientTests
         var client = CreateClient(handler);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                                                                client.PublishAsync(CreateArea(), NewPublishRequest()));
+            client.PublishAsync(CreateArea(), NewPublishRequest()));
     }
 
     [Fact]
@@ -112,14 +112,14 @@ public class MailCampaignServerClientTests
         {
             Code = MailCampaignServerCode.Ok,
             EstimatedHitCount = -1,
-            Message = "ok",
+            Message = "ok"
         })).ToString());
         var client = CreateClient(handler);
 
         var resp = await client.PreviewAsync(CreateArea(), new PreviewMailCampaignRequest
         {
             MailType = MailCampaignMailType.Operation,
-            Titles = new List<MailLocalizedContent> { new() { Language = "zh", Text = "t", }, },
+            Titles = new List<MailLocalizedContent> { new() { Language = "zh", Text = "t" } }
         });
 
         Assert.Equal("https://game-server.test/game/api/preview_mail_campaign", handler.LastRequestUrl);
@@ -135,14 +135,14 @@ public class MailCampaignServerClientTests
             Code = MailCampaignServerCode.Ok,
             CampaignId = 9527,
             RevokedTime = 1780000999,
-            Message = "ok",
+            Message = "ok"
         })).ToString());
         var client = CreateClient(handler);
 
         var resp = await client.RevokeAsync(CreateArea(), new RevokeMailCampaignRequest
         {
             CampaignId = 9527,
-            Operator = "admin01",
+            Operator = "admin01"
         });
 
         Assert.Equal("https://game-server.test/game/api/revoke_mail_campaign", handler.LastRequestUrl);
@@ -159,13 +159,13 @@ public class MailCampaignServerClientTests
         {
             Code = MailCampaignServerCode.Ok,
             Total = 0,
-            Campaigns = new List<ServerMailCampaignState>(),
+            Campaigns = new List<ServerMailCampaignState>()
         })).ToString());
         var client = CreateClient(handler);
 
         var resp = await client.QueryAsync(CreateArea(), new QueryMailCampaignRequest
         {
-            CampaignId = 9527,
+            CampaignId = 9527
         });
 
         Assert.Equal("https://game-server.test/game/api/query_mail_campaign", handler.LastRequestUrl);
@@ -178,7 +178,7 @@ public class MailCampaignServerClientTests
     {
         var handler = new FakeHandler(HttpJsonResultData<string>.Success(JsonHelper.Serialize(new PublishMailCampaignResponse
         {
-            Code = MailCampaignServerCode.Ok,
+            Code = MailCampaignServerCode.Ok
         })).ToString());
         var client = CreateClient(handler);
 
@@ -203,20 +203,20 @@ public class MailCampaignServerClientTests
             CampaignId = 0,
             TemplateId = 0,
             MailType = MailCampaignMailType.Operation,
-            Titles = new List<MailLocalizedContent> { new() { Language = "zh", Text = "title", }, },
-            Contents = new List<MailLocalizedContent> { new() { Language = "zh", Text = "body", }, },
-            SenderNames = new List<MailLocalizedContent> { new() { Language = "zh", Text = "sender", }, },
+            Titles = new List<MailLocalizedContent> { new() { Language = "zh", Text = "title" } },
+            Contents = new List<MailLocalizedContent> { new() { Language = "zh", Text = "body" } },
+            SenderNames = new List<MailLocalizedContent> { new() { Language = "zh", Text = "sender" } },
             Attachments = new List<MailCampaignAttachment>
             {
-                new() { SlotId = 1, RewardType = 1, ItemId = 1001, Amount = 10, IconId = 0, },
+                new() { SlotId = 1, RewardType = 1, ItemId = 1001, Amount = 10, IconId = 0 }
             },
-            ServerIds = new List<int> { 1, 2, },
+            ServerIds = new List<int> { 1, 2 },
             ChannelIds = new List<int>(),
             MinLevel = 0,
             MaxLevel = 0,
             ExpireAttachmentPolicy = MailCampaignExpirePolicy.KeepUnclaimed,
             ExpireTime = 0,
-            Operator = "admin01",
+            Operator = "admin01"
         };
     }
 
@@ -231,7 +231,7 @@ public class MailCampaignServerClientTests
         return new GameAreaEntity
         {
             HttpManageUrl = httpManageUrl,
-            FulfillmentApiPrefix = fulfillmentPrefix,
+            FulfillmentApiPrefix = fulfillmentPrefix
         };
     }
 
@@ -257,18 +257,15 @@ public class MailCampaignServerClientTests
             LastRequestMethod = request.Method.Method;
 
             var body = string.Empty;
-            if (request.Content != null)
-            {
-                body = request.Content.ReadAsStringAsync(cancellationToken).GetAwaiter().GetResult();
-            }
+            if (request.Content != null) body = request.Content.ReadAsStringAsync(cancellationToken).GetAwaiter().GetResult();
 
             LastRequestBodyJson = string.IsNullOrWhiteSpace(body)
-                                      ? new Dictionary<string, object?>()
-                                      : JsonSerializer.Deserialize<Dictionary<string, object?>>(body) ?? new Dictionary<string, object?>();
+                ? new Dictionary<string, object?>()
+                : JsonSerializer.Deserialize<Dictionary<string, object?>>(body) ?? new Dictionary<string, object?>();
 
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(_responsePayload),
+                Content = new StringContent(_responsePayload)
             });
         }
     }

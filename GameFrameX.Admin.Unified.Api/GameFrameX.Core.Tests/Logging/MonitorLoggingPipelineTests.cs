@@ -3,7 +3,7 @@ using GameFrameX.Core.Tests.Application;
 using System.Net;
 using System.Security.Claims;
 using System.Text;
-using global::System.Text.Json.Nodes;
+using System.Text.Json.Nodes;
 using GameFrameX.Application.Audit.Logging;
 using GameFrameX.Application.Audit.Logging.Dto;
 using GameFrameX.Core.Service.User;
@@ -68,7 +68,7 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
         SqlSugarCache.Configure(new FakeCache());
         var mainConfig = CreateDbConfig(MainConfigId);
         var config = CreateDbConfig(ConfigId);
-        _db = new SqlSugarScope(new List<ConnectionConfig> { mainConfig, config, });
+        _db = new SqlSugarScope(new List<ConnectionConfig> { mainConfig, config });
         SqlSugarSetup.InitDatabase(_db, mainConfig, new[]
         {
             typeof(SystemLogOperationEntity),
@@ -76,13 +76,13 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
             typeof(SystemLogExceptionEntity),
             typeof(SystemConfigEntity),
             typeof(SystemUserEntity),
-            typeof(LogOperationEntity),
+            typeof(LogOperationEntity)
         });
         SqlSugarSetup.InitDatabase(_db, config, new[]
         {
             typeof(LogOperationEntity),
             typeof(LogVisitEntity),
-            typeof(LogExceptionEntity),
+            typeof(LogExceptionEntity)
         });
         _db.GetConnectionScope(MainConfigId).Aop.DataExecuting = SqlSugarAopHelper.HandleBaseAudit;
         await SeedSysOpLogEnabledAsync();
@@ -107,17 +107,10 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
         }
 
         foreach (var dbPath in _dbPaths)
-        {
             if (File.Exists(dbPath))
-            {
                 File.Delete(dbPath);
-            }
-        }
 
-        if (Directory.Exists(_contentRoot))
-        {
-            Directory.Delete(_contentRoot, recursive: true);
-        }
+        if (Directory.Exists(_contentRoot)) Directory.Delete(_contentRoot, true);
     }
 
     /// <summary>
@@ -186,7 +179,7 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
             Assert.Equal(ReadServiceTestAuthorization.ApplicationId, row.ApplicationId);
             Assert.Equal("monitorpipeline", row.SourceModule);
             var context = new CurrentUserContext(new HttpContextAccessor());
-            var service = new LogOperationService(new() { Context = db }, new() { Context = db }, context);
+            var service = new LogOperationService(new SqlSugarRepository<SystemLogOperationEntity> { Context = db }, new SqlSugarRepository<LogOperationEntity> { Context = db }, context);
             var page = await authorization.For("api/logOperation/page", service).PageAsync(new PageLogRequest { Page = 1, PageSize = 20, SearchKey = "admin" });
             Assert.Equal(row.Id, Assert.Single(page.Items).Id);
 
@@ -384,7 +377,7 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
             ["controllerName"] = endpoint.Split('/')[0], ["actionName"] = endpoint.Split('/')[1],
             ["actionTypeName"] = "CredentialAction", ["requestUrl"] = (endpoint.StartsWith("swagger/") ? "/" : "/api/") + endpoint,
             ["parameters"] = new JsonArray(new JsonObject { ["name"] = "input", ["value"] = value.DeepClone() }),
-            ["returnInformation"] = new JsonObject { ["httpStatusCode"] = 200, ["value"] = value.DeepClone() },
+            ["returnInformation"] = new JsonObject { ["httpStatusCode"] = 200, ["value"] = value.DeepClone() }
         };
         var message = new LogMessage { Message = monitor.ToJsonString() };
         message.Context["loggingMonitor"] = message.Message;
@@ -404,11 +397,13 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
     {
         const string plain = "unique-http-credential-23456";
         using (var client = _host.GetTestClient())
-        { using (var response = await client.PostAsync("/api/monitorPipeline/credential", new StringContent("{\"Password\":\"" + plain + "\"}", Encoding.UTF8, "application/json")))
         {
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            Assert.Contains(plain, await response.Content.ReadAsStringAsync());
-        } }
+            using (var response = await client.PostAsync("/api/monitorPipeline/credential", new StringContent("{\"Password\":\"" + plain + "\"}", Encoding.UTF8, "application/json")))
+            {
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                Assert.Contains(plain, await response.Content.ReadAsStringAsync());
+            }
+        }
 
         await WaitDispatchDrainedAsync();
         var row = Assert.Single(await _db.GetConnectionScope(MainConfigId).Queryable<SystemLogOperationEntity>().ToListAsync());
@@ -423,11 +418,13 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
         const string hidden = "dup-key-inner-credential-45678";
         var body = "{\"Password\":\"" + echoed + "\",\"Remark\":\"{\\\"Password\\\":\\\"a\\\",\\\"Password\\\":\\\"" + hidden + "\\\"}\"}";
         using (var client = _host.GetTestClient())
-        { using (var response = await client.PostAsync("/api/monitorPipeline/credential", new StringContent(body, Encoding.UTF8, "application/json")))
         {
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            Assert.Contains(echoed, await response.Content.ReadAsStringAsync());
-        } }
+            using (var response = await client.PostAsync("/api/monitorPipeline/credential", new StringContent(body, Encoding.UTF8, "application/json")))
+            {
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                Assert.Contains(echoed, await response.Content.ReadAsStringAsync());
+            }
+        }
 
         await WaitDispatchDrainedAsync();
         var row = Assert.Single(await _db.GetConnectionScope(MainConfigId).Queryable<SystemLogOperationEntity>().ToListAsync());
@@ -456,7 +453,7 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
             SysFlag = YesNoEnum.Y,
             GroupCode = "Log",
             OrderNo = 50,
-            Remark = "Monitor 管线回归测试 seed",
+            Remark = "Monitor 管线回归测试 seed"
         }).ExecuteCommandAsync();
     }
 
@@ -472,10 +469,7 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
                     services.AddControllers().AddApplicationPart(typeof(MonitorPipelineTestController).Assembly);
                     // 模拟 AdminResultFilter 的生产拓扑：异常过滤器消化未处理异常并渲染 500，
                     // Monitor 过滤器经由 executedContext.Exception 主路径采集（异常不会逸出到宿主）
-                    services.Configure<MvcOptions>(mvcOptions =>
-                    {
-                        mvcOptions.Filters.Add(new TestUnhandledExceptionFilter());
-                    });
+                    services.Configure<MvcOptions>(mvcOptions => { mvcOptions.Filters.Add(new TestUnhandledExceptionFilter()); });
                     services.AddSingleton<ISqlSugarClient>(_db);
                     services.AddSingleton<IHttpContextAccessor, HttpContextAccessor>();
                     services.AddSingleton<ICache>(new FakeCache());
@@ -498,14 +492,10 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
                     app.UseRouting();
                     app.Use(async (context, next) =>
                     {
-                        if (context.Request.Path == "/api/monitorPipeline/page" && context.Request.Headers.ContainsKey(ApplicationAuthorizationService.ApplicationIdHeaderName))
-                            { await ApplicationReadGuard.RequireAsync(_db, "api/monitorPipeline/page"); }
+                        if (context.Request.Path == "/api/monitorPipeline/page" && context.Request.Headers.ContainsKey(ApplicationAuthorizationService.ApplicationIdHeaderName)) await ApplicationReadGuard.RequireAsync(_db, "api/monitorPipeline/page");
                         await next();
                     });
-                    app.UseEndpoints(endpoints =>
-                    {
-                        endpoints.MapControllers();
-                    });
+                    app.UseEndpoints(endpoints => { endpoints.MapControllers(); });
                 });
             })
             .Build();
@@ -517,16 +507,18 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
     private async Task<HttpStatusCode> PostAsync(string path, string identity, string json, long? applicationId = null)
     {
         using (var client = _host.GetTestClient())
-        { using (var request = new HttpRequestMessage(HttpMethod.Post, path))
         {
-            request.Headers.Add("X-Test-Identity", identity);
-            if (applicationId.HasValue) { request.Headers.Add(ApplicationAuthorizationService.ApplicationIdHeaderName, applicationId.Value.ToString()); }
-            request.Content = new StringContent(json, Encoding.UTF8, "application/json");
-            var response = await client.SendAsync(request);
-            var statusCode = response.StatusCode;
-            await WaitDispatchDrainedAsync();
-            return statusCode;
-        } }
+            using (var request = new HttpRequestMessage(HttpMethod.Post, path))
+            {
+                request.Headers.Add("X-Test-Identity", identity);
+                if (applicationId.HasValue) request.Headers.Add(ApplicationAuthorizationService.ApplicationIdHeaderName, applicationId.Value.ToString());
+                request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+                var response = await client.SendAsync(request);
+                var statusCode = response.StatusCode;
+                await WaitDispatchDrainedAsync();
+                return statusCode;
+            }
+        }
     }
 
     /// <summary>
@@ -551,14 +543,17 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
             claims.Add(new Claim(ClaimConst.UserId, "1"));
             claims.Add(new Claim(ClaimConst.AccountType, ((int)AccountTypeEnum.SuperAdmin).ToString()));
         }
-        else { if (identity == Identity)
+        else
         {
-            claims.Add(new Claim(ClaimConst.Account, "admin"));
-            claims.Add(new Claim(ClaimConst.RealName, "管理员角色"));
-            claims.Add(new Claim(ClaimConst.UserId, "2001"));
-            claims.Add(new Claim("Id", ConfigId));
-            claims.Add(new Claim(ClaimConst.AccountType, ((int)AccountTypeEnum.NormalUser).ToString()));
-        } }
+            if (identity == Identity)
+            {
+                claims.Add(new Claim(ClaimConst.Account, "admin"));
+                claims.Add(new Claim(ClaimConst.RealName, "管理员角色"));
+                claims.Add(new Claim(ClaimConst.UserId, "2001"));
+                claims.Add(new Claim("Id", ConfigId));
+                claims.Add(new Claim(ClaimConst.AccountType, ((int)AccountTypeEnum.NormalUser).ToString()));
+            }
+        }
 
         // 匿名：无 Claims 的未认证身份（authorizationClaims 输出 null）
         return new ClaimsPrincipal(new ClaimsIdentity(claims, TestSchemaName));
@@ -574,9 +569,9 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
             DbType = DbType.Sqlite,
             ConnectionString = $"DataSource={dbPath}",
             IsAutoCloseConnection = true,
-            DbSettings = new DbSettings { EnableInitDb = true, },
-            TableSettings = new TableSettings { EnableInitTable = true, EnableIncreTable = false, },
-            SeedSettings = new SeedSettings { EnableInitSeed = false, EnableIncreSeed = false, },
+            DbSettings = new DbSettings { EnableInitDb = true },
+            TableSettings = new TableSettings { EnableInitTable = true, EnableIncreTable = false },
+            SeedSettings = new SeedSettings { EnableInitSeed = false, EnableIncreSeed = false }
         };
         SqlSugarSetup.SetDbConfig(config);
         return config;
@@ -590,9 +585,9 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
     {
         public void OnException(ExceptionContext context)
         {
-            context.Result = new ObjectResult(new { Message = context.Exception.Message, })
+            context.Result = new ObjectResult(new { Message = context.Exception.Message })
             {
-                StatusCode = StatusCodes.Status500InternalServerError,
+                StatusCode = StatusCodes.Status500InternalServerError
             };
             context.ExceptionHandled = true;
         }

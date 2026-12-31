@@ -69,10 +69,10 @@ public sealed class GamePlayerOrderQueryTests
         {
             await GamePlayerOrderTestContext.SeedAsync(db);
             var controller = GamePlayerOrderTestContext.CreateController(db);
-            var currency = GamePlayerOrderTestContext.Create(db.TestApplication.Id, productId: "100001");
+            var currency = GamePlayerOrderTestContext.Create(db.TestApplication.Id, "100001");
             var first = GamePlayerOrderTestContext.OrderIdOf(await controller.Create(currency));
             var second = GamePlayerOrderTestContext.OrderIdOf(await controller.Create(
-                GamePlayerOrderTestContext.Create(db.TestApplication.Id, productId: "100001")));
+                GamePlayerOrderTestContext.Create(db.TestApplication.Id, "100001")));
 
             var queried = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.QueryOrder(Query(second))));
 
@@ -92,7 +92,7 @@ public sealed class GamePlayerOrderQueryTests
             var foreignController = GamePlayerOrderTestContext.CreateController(db, userId: GamePlayerOrderTestContext.ForeignUserId);
 
             var missing = ClientApiResultReader.Read(await controller.QueryOrder(Query("PO261217MISSINGMISSINGMISSING00")));
-            var wrongPlayer = ClientApiResultReader.Read(await controller.QueryOrder(Query(orderId, playerId: "3003")));
+            var wrongPlayer = ClientApiResultReader.Read(await controller.QueryOrder(Query(orderId, "3003")));
             var wrongArea = ClientApiResultReader.Read(await controller.QueryOrder(Query(orderId, areaId: "2002")));
             var foreignAccount = ClientApiResultReader.Read(await foreignController.QueryOrder(Query(orderId)));
 
@@ -147,7 +147,7 @@ public sealed class GamePlayerOrderQueryTests
             Assert.Equal((int)GamePlayerOrderErrorCode.OrderNotFound, ClientApiResultReader.Code(detail));
             var list = await controller.ListPendingOrders(new GamePlayerOrderListPendingRequest
             {
-                PlayerId = query.PlayerId, AreaId = query.AreaId, PackageId = query.PackageId,
+                PlayerId = query.PlayerId, AreaId = query.AreaId, PackageId = query.PackageId
             });
             var page = ClientApiResultReader.Read(list);
             Assert.Equal(0, ClientApiResultReader.Code(page));
@@ -183,7 +183,7 @@ public sealed class GamePlayerOrderQueryTests
             await GamePlayerOrderTestContext.SeedAsync(db);
             var controller = GamePlayerOrderTestContext.CreateController(db);
 
-            var root = ClientApiResultReader.Read(await controller.QueryOrder(Query("", playerId: "3001")));
+            var root = ClientApiResultReader.Read(await controller.QueryOrder(Query("", "3001")));
 
             Assert.Equal((int)GamePlayerOrderErrorCode.OrderNotFound, ClientApiResultReader.Code(root));
         }
@@ -196,7 +196,7 @@ public sealed class GamePlayerOrderQueryTests
             PlayerId = playerId,
             AreaId = areaId,
             OrderId = orderId,
-            PackageId = CommerceTestContext.PackageId,
+            PackageId = CommerceTestContext.PackageId
         };
     }
 
@@ -206,5 +206,4 @@ public sealed class GamePlayerOrderQueryTests
         order.Status = status;
         await db.MainDb.Updateable(order).ExecuteCommandAsync();
     }
-
 }

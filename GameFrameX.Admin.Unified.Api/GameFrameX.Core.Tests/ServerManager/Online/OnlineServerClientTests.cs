@@ -57,10 +57,10 @@ public sealed class OnlineServerClientTests : IDisposable
     {
         await SeedAsync();
 
-        var handler = new FakeHandler(SuccessEnvelope(new OnlineDemoData { PlayerId = "p-1", Reason = 1, }));
+        var handler = new FakeHandler(SuccessEnvelope(new OnlineDemoData { PlayerId = "p-1", Reason = 1 }));
         var client = CreateClient(handler);
 
-        await client.PostAsync<OnlineDemoData>("kick_player", new { Reason = 1, }, await CreateScopeAsync());
+        await client.PostAsync<OnlineDemoData>("kick_player", new { Reason = 1 }, await CreateScopeAsync());
 
         Assert.Equal("https://game-server.test/online/admin/kick_player", handler.LastRequestUrl);
         Assert.Equal("POST", handler.LastRequestMethod);
@@ -78,10 +78,10 @@ public sealed class OnlineServerClientTests : IDisposable
         area.OnlineAdminApiPrefix = "online/v2";
         await _db.Updateable(area).ExecuteCommandAsync();
 
-        var handler = new FakeHandler(SuccessEnvelope(new OnlineDemoData { PlayerId = "p-1", }));
+        var handler = new FakeHandler(SuccessEnvelope(new OnlineDemoData { PlayerId = "p-1" }));
         var client = CreateClient(handler);
 
-        await client.PostAsync<OnlineDemoData>("kick_player", new { Reason = 1, }, await CreateScopeAsync());
+        await client.PostAsync<OnlineDemoData>("kick_player", new { Reason = 1 }, await CreateScopeAsync());
 
         Assert.Equal("https://game-server.test/online/v2/kick_player", handler.LastRequestUrl);
     }
@@ -94,10 +94,10 @@ public sealed class OnlineServerClientTests : IDisposable
     {
         await SeedAsync();
 
-        var handler = new FakeHandler(SuccessEnvelope(new OnlineDemoData { PlayerId = "p-1", }));
+        var handler = new FakeHandler(SuccessEnvelope(new OnlineDemoData { PlayerId = "p-1" }));
         var client = CreateClient(handler);
 
-        await client.PostAsync<OnlineDemoData>("kick_player", new { tenantId = 999L, appId = 888L, gameAppId = 777L, ServerId = 777L, RequestId = "request-1", IdempotencyKey = "key-1", Reason = 3, UnknownField = "drop-me", }, await CreateScopeAsync()); // c406-keep
+        await client.PostAsync<OnlineDemoData>("kick_player", new { tenantId = 999L, appId = 888L, gameAppId = 777L, ServerId = 777L, RequestId = "request-1", IdempotencyKey = "key-1", Reason = 3, UnknownField = "drop-me" }, await CreateScopeAsync()); // c406-keep
 
         var body = handler.LastRequestBodyJson;
         Assert.False(body.ContainsKey("TenantId")); // c406-keep
@@ -141,10 +141,10 @@ public sealed class OnlineServerClientTests : IDisposable
     {
         await SeedAsync();
 
-        var handler = new FakeHandler(SuccessEnvelope(new OnlineDemoData { PlayerId = "p-9527", Reason = 2, }));
+        var handler = new FakeHandler(SuccessEnvelope(new OnlineDemoData { PlayerId = "p-9527", Reason = 2 }));
         var client = CreateClient(handler);
 
-        var data = await client.PostAsync<OnlineDemoData>("kick_player", new { Reason = 2, }, await CreateScopeAsync());
+        var data = await client.PostAsync<OnlineDemoData>("kick_player", new { Reason = 2 }, await CreateScopeAsync());
 
         Assert.Equal("p-9527", data.PlayerId);
         Assert.Equal(2, data.Reason);
@@ -158,7 +158,7 @@ public sealed class OnlineServerClientTests : IDisposable
     {
         await SeedAsync();
 
-        var handler = new FakeHandler(SuccessEnvelope(new OnlineDemoData { PlayerId = "p-1", }));
+        var handler = new FakeHandler(SuccessEnvelope(new OnlineDemoData { PlayerId = "p-1" }));
         var client = CreateClient(handler);
 
         await client.GetAsync<OnlineDemoData>("query_state", await CreateScopeAsync());
@@ -189,7 +189,7 @@ public sealed class OnlineServerClientTests : IDisposable
         var client = CreateClient(handler);
 
         var exception = await Assert.ThrowsAsync<BusinessException>(async () =>
-                                                                        await client.PostAsync<OnlineDemoData>("kick_player", new { Reason = 1, }, await CreateScopeAsync()));
+            await client.PostAsync<OnlineDemoData>("kick_player", new { Reason = 1 }, await CreateScopeAsync()));
 
         Assert.Equal(expectedMirrorCode, exception.Code);
     }
@@ -206,7 +206,7 @@ public sealed class OnlineServerClientTests : IDisposable
         var client = CreateClient(handler);
 
         var exception = await Assert.ThrowsAsync<BusinessException>(async () =>
-                                                                        await client.PostAsync<OnlineDemoData>("kick_player", new { Reason = 1, }, await CreateScopeAsync()));
+            await client.PostAsync<OnlineDemoData>("kick_player", new { Reason = 1 }, await CreateScopeAsync()));
 
         Assert.Equal(OnlineErrorCode.ScopeDenied, exception.ErrorCode);
         Assert.DoesNotContain("3005", exception.Message);
@@ -226,7 +226,7 @@ public sealed class OnlineServerClientTests : IDisposable
         var client = CreateClient(handler);
 
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-                                                               await client.PostAsync<OnlineDemoData>("kick_player", new { Reason = 1, }, await CreateScopeAsync()));
+            await client.PostAsync<OnlineDemoData>("kick_player", new { Reason = 1 }, await CreateScopeAsync()));
     }
 
     /// <summary>
@@ -237,11 +237,11 @@ public sealed class OnlineServerClientTests : IDisposable
     {
         await SeedAsync();
 
-        var handler = new FakeHandler(SuccessEnvelope(data: null));
+        var handler = new FakeHandler(SuccessEnvelope(null));
         var client = CreateClient(handler);
 
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-                                                               await client.PostAsync<OnlineDemoData>("kick_player", new { Reason = 1, }, await CreateScopeAsync()));
+            await client.PostAsync<OnlineDemoData>("kick_player", new { Reason = 1 }, await CreateScopeAsync()));
     }
 
     /// <summary>
@@ -252,14 +252,14 @@ public sealed class OnlineServerClientTests : IDisposable
     {
         await SeedAsync();
 
-        var handler = new FakeHandler(SuccessEnvelope(new OnlineDemoData { PlayerId = "p-1", }));
+        var handler = new FakeHandler(SuccessEnvelope(new OnlineDemoData { PlayerId = "p-1" }));
         var client = CreateClient(handler);
         var scope = await CreateScopeAsync();
 
         await _db.Deleteable<GameAreaEntity>().Where(u => u.Id == Area1001).ExecuteCommandAsync();
 
         var exception = await Assert.ThrowsAsync<BusinessException>(async () =>
-                                                                        await client.PostAsync<OnlineDemoData>("kick_player", new { Reason = 1, }, scope));
+            await client.PostAsync<OnlineDemoData>("kick_player", new { Reason = 1 }, scope));
         Assert.Equal(32200004, exception.Code);
     }
 
@@ -307,7 +307,7 @@ public sealed class OnlineServerClientTests : IDisposable
 
     private SqlSugarRepository<T> Repository<T>() where T : EntityBase, new()
     {
-        return new SqlSugarRepository<T> { Context = _db, };
+        return new SqlSugarRepository<T> { Context = _db };
     }
 
     /// <summary>
@@ -322,7 +322,7 @@ public sealed class OnlineServerClientTests : IDisposable
             Message = "ok",
             RequestId = "req-0000",
             ServerTime = 1780000000,
-            Data = data!,
+            Data = data!
         };
         return HttpJsonResultData<string>.Success(JsonHelper.Serialize(response)).ToString();
     }
@@ -338,7 +338,7 @@ public sealed class OnlineServerClientTests : IDisposable
             MessageKey = messageKey,
             Message = "rejected",
             RequestId = requestId,
-            ServerTime = 1780000000,
+            ServerTime = 1780000000
         };
         return HttpJsonResultData<string>.Success(JsonHelper.Serialize(response)).ToString();
     }
@@ -369,7 +369,7 @@ public sealed class OnlineServerClientTests : IDisposable
             ControlApiPrefix = "ctl",
             OnlineAdminApiPrefix = "online/admin",
             CreatedTime = now,
-            IsDeleted = false,
+            IsDeleted = false
         }).ExecuteCommandAsync();
     }
 
@@ -397,18 +397,15 @@ public sealed class OnlineServerClientTests : IDisposable
             LastRequestMethod = request.Method.Method;
 
             var body = string.Empty;
-            if (request.Content != null)
-            {
-                body = request.Content.ReadAsStringAsync(cancellationToken).GetAwaiter().GetResult();
-            }
+            if (request.Content != null) body = request.Content.ReadAsStringAsync(cancellationToken).GetAwaiter().GetResult();
 
             LastRequestBodyJson = string.IsNullOrWhiteSpace(body)
-                                      ? new Dictionary<string, object?>()
-                                      : JsonSerializer.Deserialize<Dictionary<string, object?>>(body) ?? new Dictionary<string, object?>();
+                ? new Dictionary<string, object?>()
+                : JsonSerializer.Deserialize<Dictionary<string, object?>>(body) ?? new Dictionary<string, object?>();
 
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(_responsePayload),
+                Content = new StringContent(_responsePayload)
             });
         }
     }

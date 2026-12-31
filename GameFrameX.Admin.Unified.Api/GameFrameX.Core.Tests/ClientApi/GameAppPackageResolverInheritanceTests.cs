@@ -135,8 +135,8 @@ public sealed class GameAppPackageResolverInheritanceTests : IDisposable
         var scope = new SqlSugarScope(mainConfig);
 
         var mainDb = scope;
-        mainDb.CodeFirst.InitTables(typeof(GameAppPackageEntity), typeof(GameFrameX.Entity.Business.ApplicationEntity));
-        mainDb.Insertable(new GameFrameX.Entity.Business.ApplicationEntity { Id = 110, Code = "inheritance-test", Name = "inheritance-test", IsEnabled = true, IsDeleted = false }).ExecuteCommand();
+        mainDb.CodeFirst.InitTables(typeof(GameAppPackageEntity), typeof(ApplicationEntity));
+        mainDb.Insertable(new ApplicationEntity { Id = 110, Code = "inheritance-test", Name = "inheritance-test", IsEnabled = true, IsDeleted = false }).ExecuteCommand();
 
         return new ResolverFixture(scope, mainDb);
     }
@@ -150,7 +150,7 @@ public sealed class GameAppPackageResolverInheritanceTests : IDisposable
             ConfigId = configId,
             DbType = DbType.Sqlite,
             ConnectionString = $"DataSource={dbPath}",
-            IsAutoCloseConnection = true,
+            IsAutoCloseConnection = true
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         return config;
@@ -160,12 +160,8 @@ public sealed class GameAppPackageResolverInheritanceTests : IDisposable
     public void Dispose()
     {
         foreach (var dbPath in _dbPaths)
-        {
             if (File.Exists(dbPath))
-            {
                 File.Delete(dbPath);
-            }
-        }
     }
 
     private sealed class ResolverFixture
@@ -185,37 +181,25 @@ public sealed class GameAppPackageResolverInheritanceTests : IDisposable
         public void SeedMaster(long id, string packageName, bool isEnabled = true, long updateTime = 0)
         {
             _mainDb.Insertable(BuildEntity(id, packageName, null, PackageKindEnum.Master, InheritanceModeEnum.Override, isEnabled, updateTime))
-                     .ExecuteCommand();
+                .ExecuteCommand();
         }
 
         public void SeedChild(long id, string packageName, long parentPackageId, InheritanceModeEnum mode, bool isEnabled = true, long updateTime = 0)
         {
             _mainDb.Insertable(BuildEntity(id, packageName, parentPackageId, PackageKindEnum.Derived, mode, isEnabled, updateTime))
-                     .ExecuteCommand();
+                .ExecuteCommand();
         }
 
         public void UpdatePackage(long id, string? packageName = null, long? parentPackageId = null, InheritanceModeEnum? mode = null, long updateTime = 0)
         {
             var existing = _mainDb.Queryable<GameAppPackageEntity>().First(p => p.Id == id);
-            if (existing == null)
-            {
-                return;
-            }
+            if (existing == null) return;
 
-            if (packageName != null)
-            {
-                existing.PackageName = packageName;
-            }
+            if (packageName != null) existing.PackageName = packageName;
 
-            if (parentPackageId.HasValue)
-            {
-                existing.ParentPackageId = parentPackageId;
-            }
+            if (parentPackageId.HasValue) existing.ParentPackageId = parentPackageId;
 
-            if (mode.HasValue)
-            {
-                existing.PlatformInheritanceMode = mode.Value;
-            }
+            if (mode.HasValue) existing.PlatformInheritanceMode = mode.Value;
 
             existing.UpdateTime = updateTime;
             _mainDb.Updateable(existing).ExecuteCommand();
@@ -240,7 +224,7 @@ public sealed class GameAppPackageResolverInheritanceTests : IDisposable
                 IsDeleted = false,
                 CreatedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
                 UpdateTime = updateTime,
-                RowVersion = 0,
+                RowVersion = 0
             };
         }
     }

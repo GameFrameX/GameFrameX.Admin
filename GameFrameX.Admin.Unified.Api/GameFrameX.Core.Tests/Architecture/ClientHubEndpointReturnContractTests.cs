@@ -21,16 +21,16 @@ public sealed class ClientHubEndpointReturnContractTests
         Assert.True(controllerCount >= 10, $"host 控制器扫描面异常，实际仅 {controllerCount} 个（预期 Client.Api + Hub.Api 共 12+ 个控制器）");
 
         var violations = assemblies
-                         .SelectMany(SafeGetTypes)
-                         .Where(IsClientHubController)
-                         .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
-                         .Where(method => !IsExcluded(method))
-                         .Select(method => new { Method = method, ReturnType = UnwrapTask(method.ReturnType), })
-                         .Where(item => IsForbiddenEnvelope(item.ReturnType))
-                         .Select(item => $"{item.Method.DeclaringType!.FullName}.{item.Method.Name} -> {item.ReturnType.Name}")
-                         .Order(StringComparer.Ordinal)
-                         .Distinct(StringComparer.Ordinal)
-                         .ToList();
+            .SelectMany(SafeGetTypes)
+            .Where(IsClientHubController)
+            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            .Where(method => !IsExcluded(method))
+            .Select(method => new { Method = method, ReturnType = UnwrapTask(method.ReturnType) })
+            .Where(item => IsForbiddenEnvelope(item.ReturnType))
+            .Select(item => $"{item.Method.DeclaringType!.FullName}.{item.Method.Name} -> {item.ReturnType.Name}")
+            .Order(StringComparer.Ordinal)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
 
         Assert.True(
             violations.Count == 0,
@@ -44,13 +44,13 @@ public sealed class ClientHubEndpointReturnContractTests
     private static IEnumerable<Assembly> LoadClientHubAssemblies()
     {
         return Directory.EnumerateFiles(AppContext.BaseDirectory, "GameFrameX*.dll")
-                        .Where(path =>
-                        {
-                            var name = Path.GetFileNameWithoutExtension(path);
-                            return name == "GameFrameX.Client.Api" || name == "GameFrameX.Hub.Api";
-                        })
-                        .Select(path => Assembly.Load(AssemblyName.GetAssemblyName(path)))
-                        .ToList();
+            .Where(path =>
+            {
+                var name = Path.GetFileNameWithoutExtension(path);
+                return name == "GameFrameX.Client.Api" || name == "GameFrameX.Hub.Api";
+            })
+            .Select(path => Assembly.Load(AssemblyName.GetAssemblyName(path)))
+            .ToList();
     }
 
     private static IEnumerable<Type> SafeGetTypes(Assembly assembly)
@@ -83,17 +83,12 @@ public sealed class ClientHubEndpointReturnContractTests
     /// </summary>
     private static bool IsForbiddenEnvelope(Type returnType)
     {
-        if (returnType == typeof(HttpJsonResultData<string>) || returnType == typeof(HttpJsonResultData<object>))
-        {
-            return true;
-        }
+        if (returnType == typeof(HttpJsonResultData<string>) || returnType == typeof(HttpJsonResultData<object>)) return true;
 
         if (returnType.IsGenericType
             && returnType.GetGenericTypeDefinition() == typeof(HttpJsonResultData<>)
             && returnType.GetGenericArguments()[0] == typeof(object))
-        {
             return true;
-        }
 
         // 裸 HttpJsonResultData（若存在非泛型形态）按类型名兜底，不引入对可能不存在类型的编译依赖
         return returnType.Name == "HttpJsonResultData" && !returnType.IsGenericType;
@@ -106,15 +101,9 @@ public sealed class ClientHubEndpointReturnContractTests
 
     private static Type UnwrapTask(Type returnType)
     {
-        if (returnType == typeof(Task) || returnType == typeof(void))
-        {
-            return typeof(void);
-        }
+        if (returnType == typeof(Task) || returnType == typeof(void)) return typeof(void);
 
-        if (returnType.IsGenericType && returnType.GetGenericTypeDefinition() == typeof(Task<>))
-        {
-            return returnType.GetGenericArguments()[0];
-        }
+        if (returnType.IsGenericType && returnType.GetGenericTypeDefinition() == typeof(Task<>)) return returnType.GetGenericArguments()[0];
 
         return returnType;
     }

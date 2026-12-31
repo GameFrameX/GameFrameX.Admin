@@ -15,7 +15,7 @@ public sealed class PlatformScopedEndpointContractTests
     private static readonly string[] ControllerBaseAssemblies =
     {
         "GameFrameX.Application",
-        "GameFrameX.Core",
+        "GameFrameX.Core"
     };
 
     [Fact]
@@ -23,9 +23,9 @@ public sealed class PlatformScopedEndpointContractTests
     {
         var baselinePath = Path.Combine(FindApiRoot(), "GameFrameX.Core.Tests", "Architecture", "PlatformScopedEndpoints.baseline.txt");
         var baseline = File.ReadAllLines(baselinePath)
-                          .Select(line => line.Split(" // ")[0].Trim())
-                          .Where(line => line.Length > 0)
-                          .ToHashSet(StringComparer.Ordinal);
+            .Select(line => line.Split(" // ")[0].Trim())
+            .Where(line => line.Length > 0)
+            .ToHashSet(StringComparer.Ordinal);
 
         var actual = EnumeratePlatformScopedActions();
 
@@ -47,20 +47,11 @@ public sealed class PlatformScopedEndpointContractTests
                 var classScoped = type.IsDefined(typeof(PlatformScopedAttribute), true);
                 foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.FlattenHierarchy))
                 {
-                    if (method.DeclaringType == typeof(object) || method.IsSpecialName || method.IsDefined(typeof(NonActionAttribute), true))
-                    {
-                        continue;
-                    }
+                    if (method.DeclaringType == typeof(object) || method.IsSpecialName || method.IsDefined(typeof(NonActionAttribute), true)) continue;
 
-                    if (method.IsDefined(typeof(AuthenticatedOnlyAttribute), true) || method.IsDefined(typeof(AllowAnonymousAttribute), true))
-                    {
-                        continue;
-                    }
+                    if (method.IsDefined(typeof(AuthenticatedOnlyAttribute), true) || method.IsDefined(typeof(AllowAnonymousAttribute), true)) continue;
 
-                    if (classScoped || method.IsDefined(typeof(PlatformScopedAttribute), true))
-                    {
-                        result.Add($"{type.FullName}|{method.Name}");
-                    }
+                    if (classScoped || method.IsDefined(typeof(PlatformScopedAttribute), true)) result.Add($"{type.FullName}|{method.Name}");
                 }
             }
         }
@@ -74,10 +65,7 @@ public sealed class PlatformScopedEndpointContractTests
         while (directory != null)
         {
             var candidate = Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx");
-            if (File.Exists(candidate))
-            {
-                return directory.FullName;
-            }
+            if (File.Exists(candidate)) return directory.FullName;
 
             directory = directory.Parent;
         }

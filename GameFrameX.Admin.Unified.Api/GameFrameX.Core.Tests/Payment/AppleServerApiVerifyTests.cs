@@ -53,7 +53,7 @@ public sealed class AppleServerApiVerifyTests
             var request = new GamePlayerOrderVerifyRequest
             {
                 UserId = 1001, PackageId = package, OrderId = orderId, PayChannel = 100,
-                ProductId = "9001",
+                ProductId = "9001"
             };
             var rejected = await controller.Verify(request, verifier);
             Assert.Equal(70400001, ClientApiResultReader.Code(ClientApiResultReader.Read(rejected)));
@@ -102,6 +102,7 @@ public sealed class AppleServerApiVerifyTests
                     MakeOrderEntity(), MakeTransactionData(), client, setting);
                 Assert.True(result.IsSuccess, result.ErrorMessage);
             }
+
             Assert.Equal(2, handler.RequestUrls.Count);
         }
     }
@@ -117,7 +118,7 @@ public sealed class AppleServerApiVerifyTests
             using (var httpClient = new HttpClient(handler, false))
             {
                 var result = await new ApplePaymentHandler().VerifyReceiptAsync(
-                                 MakeOrderEntity(), MakeTransactionData(), httpClient, setting);
+                    MakeOrderEntity(), MakeTransactionData(), httpClient, setting);
 
                 Assert.True(result.IsSuccess, result.ErrorMessage);
                 var apple = Assert.IsType<AppleVerifyReceiptResponse>(result.Output);
@@ -290,7 +291,7 @@ public sealed class AppleServerApiVerifyTests
                 OrderId = "pay-271",
                 PayChannel = 100,
                 TransactionId = "t-271",
-                ProductId = "gold.premium",
+                ProductId = "gold.premium"
             });
 
             Assert.True(result.State == GamePayVerifyState.Succeeded, result.Message);
@@ -342,7 +343,7 @@ public sealed class AppleServerApiVerifyTests
                 UserId = 7001,
                 OrderId = "pay-271",
                 PayChannel = 100,
-                TransactionId = "t-271",
+                TransactionId = "t-271"
             });
 
             // fail-closed：明确业务拒绝（不 500、不静默降级、零外呼）
@@ -366,7 +367,7 @@ public sealed class AppleServerApiVerifyTests
                 UserId = 7001,
                 OrderId = "pay-271",
                 PayChannel = 100,
-                TransactionId = "t-271",
+                TransactionId = "t-271"
             });
 
             Assert.Equal(GamePayVerifyState.Rejected, result.State);
@@ -387,7 +388,7 @@ public sealed class AppleServerApiVerifyTests
             {
                 UserId = 7001,
                 OrderId = "pay-271",
-                PayChannel = 100,
+                PayChannel = 100
             });
 
             Assert.Equal(GamePayVerifyState.Rejected, result.State);
@@ -408,7 +409,7 @@ public sealed class AppleServerApiVerifyTests
             {
                 UserId = 7001,
                 OrderId = "pay-271",
-                PayChannel = 100,
+                PayChannel = 100
             });
 
             Assert.Equal(GamePayVerifyState.Rejected, result.State);
@@ -479,7 +480,7 @@ public sealed class AppleServerApiVerifyTests
             Storefront = "USA",
             Price = 9900,
             Currency = "USD",
-            SignedDate = 1717171718000,
+            SignedDate = 1717171718000
         };
     }
 
@@ -492,7 +493,7 @@ public sealed class AppleServerApiVerifyTests
             OrderId = "pay-271",
             TransactionId = "t-271",
             ExpectedProductId = "gold.premium",
-            IsSandbox = false,
+            IsSandbox = false
         };
     }
 
@@ -509,7 +510,7 @@ public sealed class AppleServerApiVerifyTests
             Country = "US",
             ClientIp = "127.0.0.1",
             IsSandbox = isSandbox,
-            Amount = 990,
+            Amount = 990
         };
     }
 
@@ -531,7 +532,7 @@ public sealed class AppleServerApiVerifyTests
             SubChannel = string.Empty,
             Country = "US",
             Content = string.Empty,
-            AdventureSuffix = string.Empty,
+            AdventureSuffix = string.Empty
         };
     }
 
@@ -545,7 +546,7 @@ public sealed class AppleServerApiVerifyTests
             ApplePaymentIssuerId = "issuer-271",
             ApplePaymentPrivateKey = MakeTestP8Key(),
             ApplePaymentRootCertificate = material.RootCertificatePem,
-            ApplePaymentUseServerApiV2 = useServerApiV2,
+            ApplePaymentUseServerApiV2 = useServerApiV2
         };
     }
 
@@ -569,7 +570,7 @@ public sealed class AppleServerApiVerifyTests
         public void SetTransactionInfoResponse(string transactionId, string signedTransactionInfo)
         {
             _responses["/inApps/v1/transactions/" + transactionId] =
-                JsonHelper.Serialize(new TransactionInfoResponse { SignedTransactionInfo = signedTransactionInfo, });
+                JsonHelper.Serialize(new TransactionInfoResponse { SignedTransactionInfo = signedTransactionInfo });
         }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -579,7 +580,7 @@ public sealed class AppleServerApiVerifyTests
             var payload = _responses.TryGetValue(path, out var response) ? response : "{}";
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(payload, Encoding.UTF8, "application/json"),
+                Content = new StringContent(payload, Encoding.UTF8, "application/json")
             });
         }
     }
@@ -610,7 +611,7 @@ public sealed class AppleServerApiVerifyTests
 
         public IEnumerable<string> GetSupportedChannels()
         {
-            return new[] { "apple", };
+            return new[] { "apple" };
         }
 
         public IPaymentOptionSetting GetOptionSetting(string channelName)
@@ -620,7 +621,7 @@ public sealed class AppleServerApiVerifyTests
 
         public IEnumerable<IPaymentOptionSetting> GetOptionSettings(string channelName)
         {
-            return new[] { _setting, };
+            return new[] { _setting };
         }
     }
 }

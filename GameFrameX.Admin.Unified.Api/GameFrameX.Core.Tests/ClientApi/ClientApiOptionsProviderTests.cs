@@ -25,5 +25,4 @@ public class ClientApiOptionsProviderTests
         Assert.Equal("abc==", keys["123"]);
         Assert.Equal("xyz", keys["456"]);
     }
-
 }

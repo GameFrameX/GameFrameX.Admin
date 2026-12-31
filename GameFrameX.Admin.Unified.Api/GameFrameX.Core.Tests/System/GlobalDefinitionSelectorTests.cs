@@ -17,7 +17,7 @@ public sealed class GlobalDefinitionSelectorTests : IDisposable
         var configuration = new ConnectionConfig
         {
             DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_databasePath}",
+            ConnectionString = $"DataSource={_databasePath}"
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(configuration);
         _database = new SqlSugarScope(configuration);
@@ -34,7 +34,7 @@ public sealed class GlobalDefinitionSelectorTests : IDisposable
     {
         await _database.Insertable(new GlobalLanguageEntity
         {
-            Id = 101, Name = "English", Code = "en", Description = null!, IsDeleted = false,
+            Id = 101, Name = "English", Code = "en", Description = null!, IsDeleted = false
         }).ExecuteCommandAsync();
         var service = CreateLanguageService();
 
@@ -50,15 +50,15 @@ public sealed class GlobalDefinitionSelectorTests : IDisposable
     {
         await _database.Insertable(new[]
         {
-            new GlobalLanguageEntity { Id = 101, Name = "English", Code = "en", Description = "Latin", IsDeleted = false, },
-            new GlobalLanguageEntity { Id = 102, Name = "English alternative", Code = "en-alt", Description = "Latin", IsDeleted = false, },
-            new GlobalLanguageEntity { Id = 103, Name = "Deleted English", Code = "deleted", Description = "Latin", IsDeleted = true, },
+            new GlobalLanguageEntity { Id = 101, Name = "English", Code = "en", Description = "Latin", IsDeleted = false },
+            new GlobalLanguageEntity { Id = 102, Name = "English alternative", Code = "en-alt", Description = "Latin", IsDeleted = false },
+            new GlobalLanguageEntity { Id = 103, Name = "Deleted English", Code = "deleted", Description = "Latin", IsDeleted = true }
         }).ExecuteCommandAsync();
         var service = CreateLanguageService();
 
-        Assert.Empty(await service.SelectStringAsync(new BaseSelectPageRequest { SearchKey = " Latin ", }));
-        Assert.Single(await service.SelectStringAsync(new BaseSelectPageRequest { SearchKey = " English ", PageSize = 1, }));
-        Assert.Equal(2, (await service.SelectStringAsync(new BaseSelectPageRequest { SearchKey = "English", })).Count);
+        Assert.Empty(await service.SelectStringAsync(new BaseSelectPageRequest { SearchKey = " Latin " }));
+        Assert.Single(await service.SelectStringAsync(new BaseSelectPageRequest { SearchKey = " English ", PageSize = 1 }));
+        Assert.Equal(2, (await service.SelectStringAsync(new BaseSelectPageRequest { SearchKey = "English" })).Count);
     }
 
     [Fact]
@@ -66,10 +66,10 @@ public sealed class GlobalDefinitionSelectorTests : IDisposable
     {
         await _database.Insertable(new GlobalLanguageEntity
         {
-            Id = 101, Name = "English", Code = "en", Description = "Latin", IsDeleted = false,
+            Id = 101, Name = "English", Code = "en", Description = "Latin", IsDeleted = false
         }).ExecuteCommandAsync();
 
-        var result = Assert.Single(await CreateLanguageService().SelectAsync(new BaseSelectPageRequest { SearchKey = "Latin", }));
+        var result = Assert.Single(await CreateLanguageService().SelectAsync(new BaseSelectPageRequest { SearchKey = "Latin" }));
 
         Assert.Equal(101, result.Id);
         Assert.Equal("en", result.Value);
@@ -82,14 +82,14 @@ public sealed class GlobalDefinitionSelectorTests : IDisposable
         await SeedPlatformsAsync();
         var service = CreatePlatformService();
 
-        var result = await service.SelectStringAsync(new BaseSelectPageRequest { SearchKey = " Android ", });
+        var result = await service.SelectStringAsync(new BaseSelectPageRequest { SearchKey = " Android " });
 
-        Assert.Equal(new[] { "201", "202", }, result.Select(item => item.Id));
-        Assert.Equal(new[] { "Android", "Android alternative", }, result.Select(item => item.Value));
+        Assert.Equal(new[] { "201", "202" }, result.Select(item => item.Id));
+        Assert.Equal(new[] { "Android", "Android alternative" }, result.Select(item => item.Value));
         Assert.Null(result[0].Label);
         Assert.Equal("Mobile", result[1].Label);
-        Assert.Empty(await service.SelectStringAsync(new BaseSelectPageRequest { SearchKey = "Mobile", }));
-        Assert.Single(await service.SelectStringAsync(new BaseSelectPageRequest { SearchKey = "Android", PageSize = 1, }));
+        Assert.Empty(await service.SelectStringAsync(new BaseSelectPageRequest { SearchKey = "Mobile" }));
+        Assert.Single(await service.SelectStringAsync(new BaseSelectPageRequest { SearchKey = "Android", PageSize = 1 }));
     }
 
     [Fact]
@@ -98,14 +98,14 @@ public sealed class GlobalDefinitionSelectorTests : IDisposable
         await SeedPlatformsAsync();
         var service = CreatePlatformService();
 
-        var result = await service.SelectAsync(new BaseSelectPageRequest { SearchKey = " Android ", });
+        var result = await service.SelectAsync(new BaseSelectPageRequest { SearchKey = " Android " });
 
-        Assert.Equal(new long[] { 201, 202, }, result.Select(item => item.Id));
-        Assert.Equal(new[] { "Android", "Android alternative", }, result.Select(item => item.Value));
+        Assert.Equal(new long[] { 201, 202 }, result.Select(item => item.Id));
+        Assert.Equal(new[] { "Android", "Android alternative" }, result.Select(item => item.Value));
         Assert.Equal(string.Empty, result[0].Label);
         Assert.Equal("Mobile", result[1].Label);
-        Assert.Empty(await service.SelectAsync(new BaseSelectPageRequest { SearchKey = "Mobile", }));
-        Assert.Single(await service.SelectAsync(new BaseSelectPageRequest { SearchKey = "Android", PageSize = 1, }));
+        Assert.Empty(await service.SelectAsync(new BaseSelectPageRequest { SearchKey = "Mobile" }));
+        Assert.Single(await service.SelectAsync(new BaseSelectPageRequest { SearchKey = "Android", PageSize = 1 }));
     }
 
     [Fact]
@@ -113,15 +113,15 @@ public sealed class GlobalDefinitionSelectorTests : IDisposable
     {
         await _database.Insertable(new[]
         {
-            new GlobalLanguageEntity { Id = 101, Name = "English", Code = "en", Description = "Latin", },
-            new GlobalLanguageEntity { Id = 104, Name = "Flagged", Code = "flag", Description = "Flag", IsDefault = true, },
-            new GlobalLanguageEntity { Id = 103, Name = "default", Code = "name-default", Description = "Name default", },
-            new GlobalLanguageEntity { Id = 102, Name = "Code default", Code = "default", Description = "Code default", },
+            new GlobalLanguageEntity { Id = 101, Name = "English", Code = "en", Description = "Latin" },
+            new GlobalLanguageEntity { Id = 104, Name = "Flagged", Code = "flag", Description = "Flag", IsDefault = true },
+            new GlobalLanguageEntity { Id = 103, Name = "default", Code = "name-default", Description = "Name default" },
+            new GlobalLanguageEntity { Id = 102, Name = "Code default", Code = "default", Description = "Code default" }
         }).ExecuteCommandAsync();
 
         var result = await CreateLanguageService().SelectAsync(new BaseSelectPageRequest());
 
-        Assert.Equal(new long[] { 102, 103, 104, 101, }, result.Select(item => item.Id));
+        Assert.Equal(new long[] { 102, 103, 104, 101 }, result.Select(item => item.Id));
     }
 
     [Theory]
@@ -132,7 +132,7 @@ public sealed class GlobalDefinitionSelectorTests : IDisposable
     {
         await _database.Insertable(new GlobalLanguageEntity
         {
-            Id = 101, Name = "Fallback", Code = code, Description = description!,
+            Id = 101, Name = "Fallback", Code = code, Description = description!
         }).ExecuteCommandAsync();
 
         var result = Assert.Single(await CreateLanguageService().SelectAsync(new BaseSelectPageRequest()));
@@ -149,11 +149,11 @@ public sealed class GlobalDefinitionSelectorTests : IDisposable
     {
         await _database.Insertable(new[]
         {
-            new GlobalLanguageEntity { Id = 101, Name = "English", Code = " en ", Description = "Latin", },
-            new GlobalLanguageEntity { Id = 102, Name = "Other", Code = "other", Description = "Other", },
+            new GlobalLanguageEntity { Id = 101, Name = "English", Code = " en ", Description = "Latin" },
+            new GlobalLanguageEntity { Id = 102, Name = "Other", Code = "other", Description = "Other" }
         }).ExecuteCommandAsync();
 
-        var result = Assert.Single(await CreateLanguageService().SelectAsync(new BaseSelectPageRequest { SearchKey = searchKey, }));
+        var result = Assert.Single(await CreateLanguageService().SelectAsync(new BaseSelectPageRequest { SearchKey = searchKey }));
 
         Assert.Equal(101, result.Id);
         Assert.Equal("en", result.Value);
@@ -164,29 +164,26 @@ public sealed class GlobalDefinitionSelectorTests : IDisposable
     {
         await _database.Insertable(new[]
         {
-            new GlobalPlatformEntity { Id = 201, Name = "Android", Description = null!, IsDeleted = false, },
-            new GlobalPlatformEntity { Id = 202, Name = "Android alternative", Description = "Mobile", IsDeleted = false, },
-            new GlobalPlatformEntity { Id = 203, Name = "Deleted Android", Description = "Mobile", IsDeleted = true, },
-            new GlobalPlatformEntity { Id = 204, Name = "Other", Description = "Mobile", IsDeleted = false, },
+            new GlobalPlatformEntity { Id = 201, Name = "Android", Description = null!, IsDeleted = false },
+            new GlobalPlatformEntity { Id = 202, Name = "Android alternative", Description = "Mobile", IsDeleted = false },
+            new GlobalPlatformEntity { Id = 203, Name = "Deleted Android", Description = "Mobile", IsDeleted = true },
+            new GlobalPlatformEntity { Id = 204, Name = "Other", Description = "Mobile", IsDeleted = false }
         }).ExecuteCommandAsync();
     }
 
     private GlobalPlatformService CreatePlatformService()
     {
-        return new GlobalPlatformService(new SqlSugarRepository<GlobalPlatformEntity> { Context = _database, });
+        return new GlobalPlatformService(new SqlSugarRepository<GlobalPlatformEntity> { Context = _database });
     }
 
     private GlobalLanguageService CreateLanguageService()
     {
-        return new GlobalLanguageService(new SqlSugarRepository<GlobalLanguageEntity> { Context = _database, });
+        return new GlobalLanguageService(new SqlSugarRepository<GlobalLanguageEntity> { Context = _database });
     }
 
     public void Dispose()
     {
         _database.Dispose();
-        if (File.Exists(_databasePath))
-        {
-            File.Delete(_databasePath);
-        }
+        if (File.Exists(_databasePath)) File.Delete(_databasePath);
     }
 }

@@ -27,10 +27,10 @@ public sealed class AuditRetentionServiceTests : IDisposable
             var database = scope.GetConnectionScope(SqlSugarConst.MainConfigId);
             InitTables(database);
             var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            database.Insertable(new SystemLogVisitEntity { Id = 101, Account = "old-visit", CreatedTime = now - 40 * SecondsPerDay, }).ExecuteCommand();
-            database.Insertable(new SystemLogVisitEntity { Id = 102, Account = "fresh-visit", CreatedTime = now - SecondsPerDay, }).ExecuteCommand();
-            database.Insertable(new SystemLogOperationEntity { Id = 103, Account = "old-operation", CreatedTime = now - 200 * SecondsPerDay, }).ExecuteCommand();
-            database.Insertable(new SystemLogOperationEntity { Id = 104, Account = "fresh-operation", CreatedTime = now - SecondsPerDay, }).ExecuteCommand();
+            database.Insertable(new SystemLogVisitEntity { Id = 101, Account = "old-visit", CreatedTime = now - 40 * SecondsPerDay }).ExecuteCommand();
+            database.Insertable(new SystemLogVisitEntity { Id = 102, Account = "fresh-visit", CreatedTime = now - SecondsPerDay }).ExecuteCommand();
+            database.Insertable(new SystemLogOperationEntity { Id = 103, Account = "old-operation", CreatedTime = now - 200 * SecondsPerDay }).ExecuteCommand();
+            database.Insertable(new SystemLogOperationEntity { Id = 104, Account = "fresh-operation", CreatedTime = now - SecondsPerDay }).ExecuteCommand();
 
             var result = await CreateService(scope).ExecuteAsync(CancellationToken.None);
 
@@ -59,12 +59,9 @@ public sealed class AuditRetentionServiceTests : IDisposable
             var database = scope.GetConnectionScope(SqlSugarConst.MainConfigId);
             InitTables(database);
             var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            for (var index = 1; index <= 3; index++)
-            {
-                database.Insertable(new SystemLogVisitEntity { Id = 100 + index, Account = $"old-{index}", CreatedTime = now - 2 * SecondsPerDay, }).ExecuteCommand();
-            }
+            for (var index = 1; index <= 3; index++) database.Insertable(new SystemLogVisitEntity { Id = 100 + index, Account = $"old-{index}", CreatedTime = now - 2 * SecondsPerDay }).ExecuteCommand();
 
-            var options = CreateOptions(visitHotDataDays: 1, operationHotDataDays: 180, archiveRetentionDays: 0, batchSize: 2);
+            var options = CreateOptions(1, 180, 0, 2);
             var result = await CreateService(scope, options).ExecuteAsync(CancellationToken.None);
 
             Assert.Equal(3, result.Tables[0].ArchivedCount);
@@ -81,7 +78,7 @@ public sealed class AuditRetentionServiceTests : IDisposable
             var database = scope.GetConnectionScope(SqlSugarConst.MainConfigId);
             InitTables(database);
             var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            database.Insertable(new SystemLogVisitEntity { Id = 101, Account = "old-visit", CreatedTime = now - 40 * SecondsPerDay, }).ExecuteCommand();
+            database.Insertable(new SystemLogVisitEntity { Id = 101, Account = "old-visit", CreatedTime = now - 40 * SecondsPerDay }).ExecuteCommand();
 
             var service = CreateService(scope);
             await service.ExecuteAsync(CancellationToken.None);
@@ -101,10 +98,10 @@ public sealed class AuditRetentionServiceTests : IDisposable
             var database = scope.GetConnectionScope(SqlSugarConst.MainConfigId);
             InitTables(database);
             var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            database.Insertable(new SystemLogVisitArchiveEntity { Id = 201, Account = "stale-archive", CreatedTime = now - 40 * SecondsPerDay, ArchivedTime = now - 3 * SecondsPerDay, }).ExecuteCommand();
-            database.Insertable(new SystemLogVisitArchiveEntity { Id = 202, Account = "kept-archive", CreatedTime = now - 40 * SecondsPerDay, ArchivedTime = now - SecondsPerDay, }).ExecuteCommand();
+            database.Insertable(new SystemLogVisitArchiveEntity { Id = 201, Account = "stale-archive", CreatedTime = now - 40 * SecondsPerDay, ArchivedTime = now - 3 * SecondsPerDay }).ExecuteCommand();
+            database.Insertable(new SystemLogVisitArchiveEntity { Id = 202, Account = "kept-archive", CreatedTime = now - 40 * SecondsPerDay, ArchivedTime = now - SecondsPerDay }).ExecuteCommand();
 
-            var options = CreateOptions(visitHotDataDays: 30, operationHotDataDays: 180, archiveRetentionDays: 2, batchSize: 5000);
+            var options = CreateOptions(30, 180, 2, 5000);
             var result = await CreateService(scope, options).ExecuteAsync(CancellationToken.None);
 
             Assert.Equal(1, result.Tables[0].PurgedCount);
@@ -121,7 +118,7 @@ public sealed class AuditRetentionServiceTests : IDisposable
             var database = scope.GetConnectionScope(SqlSugarConst.MainConfigId);
             InitTables(database);
             var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            database.Insertable(new SystemLogOperationArchiveEntity { Id = 203, Account = "very-old", CreatedTime = now - 1000 * SecondsPerDay, ArchivedTime = now - 900 * SecondsPerDay, }).ExecuteCommand();
+            database.Insertable(new SystemLogOperationArchiveEntity { Id = 203, Account = "very-old", CreatedTime = now - 1000 * SecondsPerDay, ArchivedTime = now - 900 * SecondsPerDay }).ExecuteCommand();
 
             var result = await CreateService(scope).ExecuteAsync(CancellationToken.None);
 
@@ -138,9 +135,9 @@ public sealed class AuditRetentionServiceTests : IDisposable
             var database = scope.GetConnectionScope(SqlSugarConst.MainConfigId);
             InitTables(database);
             var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            database.Insertable(new SystemLogVisitEntity { Id = 101, Account = "old-visit", CreatedTime = now - 40 * SecondsPerDay, }).ExecuteCommand();
+            database.Insertable(new SystemLogVisitEntity { Id = 101, Account = "old-visit", CreatedTime = now - 40 * SecondsPerDay }).ExecuteCommand();
 
-            var options = CreateOptions(visitHotDataDays: 30, operationHotDataDays: 180, archiveRetentionDays: 0, batchSize: 5000);
+            var options = CreateOptions(30, 180, 0, 5000);
             options.Enabled = false;
             var result = await CreateService(scope, options).ExecuteAsync(CancellationToken.None);
 
@@ -181,7 +178,7 @@ public sealed class AuditRetentionServiceTests : IDisposable
             VisitHotDataDays = visitHotDataDays,
             OperationHotDataDays = operationHotDataDays,
             ArchiveRetentionDays = archiveRetentionDays,
-            BatchSize = batchSize,
+            BatchSize = batchSize
         };
     }
 
@@ -198,27 +195,26 @@ public sealed class AuditRetentionServiceTests : IDisposable
             DbSettings = new DbSettings
             {
                 EnableInitDb = true,
-                EnableDiffLog = false,
+                EnableDiffLog = false
             },
             TableSettings = new TableSettings
             {
                 EnableInitTable = true,
-                EnableIncreTable = false,
+                EnableIncreTable = false
             },
             SeedSettings = new SeedSettings
             {
                 EnableInitSeed = false,
-                EnableIncreSeed = false,
-            },
+                EnableIncreSeed = false
+            }
         };
         SqlSugarSetup.SetDbConfig(config);
-        return new SqlSugarScope(new List<ConnectionConfig> { config, });
+        return new SqlSugarScope(new List<ConnectionConfig> { config });
     }
 
     public void Dispose()
     {
         foreach (var dbPath in _dbPaths)
-        {
             try
             {
                 File.Delete(dbPath);
@@ -226,6 +222,5 @@ public sealed class AuditRetentionServiceTests : IDisposable
             catch (IOException)
             {
             }
-        }
     }
 }

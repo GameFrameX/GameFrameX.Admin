@@ -43,7 +43,7 @@ public sealed class ThirdPartyContractWireRoundTripTests
                     var client = new AppStoreServerApiClient(key.ExportPkcs8PrivateKeyPem(), "kid", "issuer", "test.app", ApplePayEnvironment.Sandbox, http);
                     var result = await client.ExtendSubscriptionRenewalDate("tx-42", new ExtendRenewalDateRequest
                     {
-                        ExtendByDays = 2, RequestIdentifier = "request-1",
+                        ExtendByDays = 2, RequestIdentifier = "request-1"
                     });
                     Assert.True(result.Success);
                     Assert.Equal("tx-42", result.OriginalTransactionId);
@@ -71,7 +71,7 @@ public sealed class ThirdPartyContractWireRoundTripTests
                     var client = new AppStoreServerApiClient(key.ExportPkcs8PrivateKeyPem(), "kid", "issuer", "test.app", ApplePayEnvironment.Sandbox, http);
                     await client.UploadMessage("message", new UploadMessageRequestBody
                     {
-                        Header = "header", Body = "body", Image = new UploadMessageImage { ImageIdentifier = "img", AltText = "alt" },
+                        Header = "header", Body = "body", Image = new UploadMessageImage { ImageIdentifier = "img", AltText = "alt" }
                     });
                     using (var message = JsonDocument.Parse(handler.Body))
                     {
@@ -114,7 +114,10 @@ public sealed class ThirdPartyContractWireRoundTripTests
 
     private sealed class ProtocolHandler : HttpMessageHandler
     {
-        public ProtocolHandler(string response) => Response = response;
+        public ProtocolHandler(string response)
+        {
+            Response = response;
+        }
 
         public string Response { get; set; }
         public string Body { get; private set; } = "";
@@ -135,7 +138,7 @@ public sealed class ThirdPartyContractWireRoundTripTests
     {
         var orderParams = new OrderManager.OrderParamsCreate
         {
-            Sandbox = true,
+            Sandbox = true
         };
         orderParams.User.Id.Value = "1125905017757380608";
         orderParams.User.Email.Value = "player@example.test";
@@ -270,7 +273,7 @@ public sealed class ThirdPartyContractWireRoundTripTests
             { "TransactionId", "transaction_id" },
             { "Signature", "signature" },
             { "KeyId", "key_id" },
-            { "CustomData", "custom_data" },
+            { "CustomData", "custom_data" }
         });
     }
 
@@ -281,7 +284,7 @@ public sealed class ThirdPartyContractWireRoundTripTests
         {
             { "Sid", "sid" },
             { "Oid", "oid" },
-            { "Hmac", "hmac" },
+            { "Hmac", "hmac" }
         });
     }
 
@@ -300,7 +303,7 @@ public sealed class ThirdPartyContractWireRoundTripTests
             { "TradeStatus", "trade_status" },
             { "Param", "param" },
             { "Sign", "sign" },
-            { "SignType", "sign_type" },
+            { "SignType", "sign_type" }
         });
     }
 
@@ -310,7 +313,7 @@ public sealed class ThirdPartyContractWireRoundTripTests
         var data = new SendEmailTemplateData
         {
             Username = "player@example.test",
-            VerificationCode = "123456",
+            VerificationCode = "123456"
         };
 
         using (var empty = JsonDocument.Parse(new SendEmailTemplateData().ToJson()))
@@ -357,7 +360,9 @@ public sealed class ThirdPartyContractWireRoundTripTests
         }
     }
 
-    private sealed class QueryController : ControllerBase { }
+    private sealed class QueryController : ControllerBase
+    {
+    }
 
     private static async Task AssertQueryBindingLocked<TType>(Dictionary<string, string> expectedByPropertyName) where TType : class, new()
     {
@@ -376,7 +381,7 @@ public sealed class ThirdPartyContractWireRoundTripTests
             foreach (var (propertyName, expectedName) in expectedByPropertyName)
             {
                 var property = typeof(TType).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public)
-                                ?? throw new InvalidOperationException($"缺少属性 {typeof(TType).Name}.{propertyName}");
+                               ?? throw new InvalidOperationException($"缺少属性 {typeof(TType).Name}.{propertyName}");
 
                 var fromQuery = property.GetCustomAttribute<FromQueryAttribute>();
                 Assert.True(fromQuery != null, $"{typeof(TType).Name}.{propertyName} 缺少 [FromQuery(Name)]，query 绑定将无法匹配原参数 {expectedName}");

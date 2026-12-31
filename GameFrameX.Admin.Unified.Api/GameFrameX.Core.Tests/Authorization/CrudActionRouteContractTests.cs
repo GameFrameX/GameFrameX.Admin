@@ -24,8 +24,8 @@ public sealed class CrudActionRouteContractTests
         Assert.NotNull(method);
 
         var attribute = method.GetCustomAttributes(typeof(HttpMethodAttribute), true)
-                              .Cast<HttpMethodAttribute>()
-                              .Single();
+            .Cast<HttpMethodAttribute>()
+            .Single();
 
         Assert.Equal(routeTemplate, attribute.Template);
         Assert.Contains(httpMethod, attribute.HttpMethods);

@@ -20,7 +20,7 @@ public sealed class GameAppPackageDisabledVisibilityTests : IDisposable
         var config = new ConnectionConfig
         {
             DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
+            ConnectionString = $"DataSource={_dbPath}"
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _db = new SqlSugarScope(config);
@@ -40,7 +40,7 @@ public sealed class GameAppPackageDisabledVisibilityTests : IDisposable
         var rows = await _db.Queryable<GameAppPackageEntity>().ToListAsync();
 
         var ids = rows.Select(u => u.Id).OrderBy(u => u).ToList();
-        Assert.Equal(new List<long> { 1, }, ids);
+        Assert.Equal(new List<long> { 1 }, ids);
         Assert.DoesNotContain(2L, ids);
     }
 
@@ -53,12 +53,12 @@ public sealed class GameAppPackageDisabledVisibilityTests : IDisposable
 
         // 修复后 BuildPageQuery 行为：绕过全部过滤器，手动补 IsDeleted==false。
         var rows = await _db.Queryable<GameAppPackageEntity>()
-                            .Filter(null, true)
-                            .Where(u => u.IsDeleted == false)
-                            .ToListAsync();
+            .Filter(null, true)
+            .Where(u => u.IsDeleted == false)
+            .ToListAsync();
 
         var ids = rows.Select(u => u.Id).OrderBy(u => u).ToList();
-        Assert.Equal(new List<long> { 1, 2, }, ids);
+        Assert.Equal(new List<long> { 1, 2 }, ids);
         Assert.DoesNotContain(3L, ids);
     }
 
@@ -72,12 +72,12 @@ public sealed class GameAppPackageDisabledVisibilityTests : IDisposable
         long? id = 1;
         // 修复后查询：绕过过滤器 + IsDeleted==false + 搜索过滤 WhereIF（精确复刻 ConfigureAdminFilters 谓词）。
         var rows = await _db.Queryable<GameAppPackageEntity>()
-                            .Filter(null, true)
-                            .Where(u => u.IsDeleted == false)
-                                                        .ToListAsync();
+            .Filter(null, true)
+            .Where(u => u.IsDeleted == false)
+            .ToListAsync();
 
         var ids = rows.Select(u => u.Id).OrderBy(u => u).ToList();
-        Assert.Equal(new List<long> { 1, 2, 3, }, ids);
+        Assert.Equal(new List<long> { 1, 2, 3 }, ids);
     }
 
     [Fact]
@@ -92,9 +92,9 @@ public sealed class GameAppPackageDisabledVisibilityTests : IDisposable
         // 修复后 SetStatusAsync 行为：绕过过滤器 + IsDeleted==false，按 Id 命中禁用记录，可继续重新启用。
         long? id = null;
         var found = await _db.Queryable<GameAppPackageEntity>()
-                             .Filter(null, true)
-                             .Where(u => u.IsDeleted == false)
-                                                          .FirstAsync(u => u.Id == 1);
+            .Filter(null, true)
+            .Where(u => u.IsDeleted == false)
+            .FirstAsync(u => u.Id == 1);
 
         Assert.NotNull(found);
         Assert.Equal(1, found!.Id);
@@ -115,7 +115,7 @@ public sealed class GameAppPackageDisabledVisibilityTests : IDisposable
             IsEnabled = isEnabled,
             IsDeleted = isDeleted,
             CreatedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-            RowVersion = 0,
+            RowVersion = 0
         };
         await _db.Insertable(entity).ExecuteCommandAsync();
     }
@@ -123,9 +123,6 @@ public sealed class GameAppPackageDisabledVisibilityTests : IDisposable
     public void Dispose()
     {
         _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        if (File.Exists(_dbPath)) File.Delete(_dbPath);
     }
 }

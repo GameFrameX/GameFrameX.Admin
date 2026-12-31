@@ -16,7 +16,7 @@ public sealed class AdvancedQueryMailFilterTests : IDisposable
 
     public AdvancedQueryMailFilterTests()
     {
-        var config = new ConnectionConfig { DbType = DbType.Sqlite, ConnectionString = $"DataSource={_dbPath}", };
+        var config = new ConnectionConfig { DbType = DbType.Sqlite, ConnectionString = $"DataSource={_dbPath}" };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _db = new SqlSugarScope(config);
         SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
@@ -61,9 +61,9 @@ public sealed class AdvancedQueryMailFilterTests : IDisposable
     private ISugarQueryable<GameMailEntity> BuildQuery(bool? isAllPost = null, GameMailStatus? status = null, GameMailType? mailType = null)
     {
         return _db.Queryable<GameMailEntity>()
-                  .WhereIF(isAllPost.HasValue, u => u.IsAllPost == isAllPost!.Value)
-                  .WhereIF(status.HasValue, u => u.Status == status!.Value)
-                  .WhereIF(mailType.HasValue, u => u.MailType == mailType!.Value);
+            .WhereIF(isAllPost.HasValue, u => u.IsAllPost == isAllPost!.Value)
+            .WhereIF(status.HasValue, u => u.Status == status!.Value)
+            .WhereIF(mailType.HasValue, u => u.MailType == mailType!.Value);
     }
 
     private async Task SeedAsync()
@@ -81,16 +81,13 @@ public sealed class AdvancedQueryMailFilterTests : IDisposable
         return new GameMailEntity
         {
             Id = id, Title = title, SubTitle = "", Body = "", PlayerIdListJson = "[]", AttachmentsJson = "[]",
-            IsAllPost = isAllPost, Status = status, MailType = mailType, IsDeleted = false, CreatedTime = now,
+            IsAllPost = isAllPost, Status = status, MailType = mailType, IsDeleted = false, CreatedTime = now
         };
     }
 
     public void Dispose()
     {
         _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        if (File.Exists(_dbPath)) File.Delete(_dbPath);
     }
 }

@@ -40,7 +40,6 @@ public sealed class OnlineAuditSearchServiceTests : IDisposable
         _db = _scopeOwner.GetConnectionScope("main");
         SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
         _db.CodeFirst.InitTables(
-
             typeof(GameAreaEntity),
             typeof(LogOperationEntity),
             typeof(SystemLogOperationEntity),
@@ -63,7 +62,7 @@ public sealed class OnlineAuditSearchServiceTests : IDisposable
 
         var response = await service.PageAsync(new PageOnlineAuditSearchRequest
         {
-            ServerId = OnlineAssetTestSupport.Area1001,
+            ServerId = OnlineAssetTestSupport.Area1001
         });
 
         Assert.Equal(4, response.Items.Count);
@@ -109,7 +108,7 @@ public sealed class OnlineAuditSearchServiceTests : IDisposable
         var response = await service.PageAsync(new PageOnlineAuditSearchRequest
         {
             ServerId = OnlineAssetTestSupport.Area1001,
-            TargetPlayerId = "player-9",
+            TargetPlayerId = "player-9"
         });
 
         Assert.Equal(3, response.Items.Count);
@@ -131,7 +130,7 @@ public sealed class OnlineAuditSearchServiceTests : IDisposable
         var firstPage = await service.PageAsync(new PageOnlineAuditSearchRequest
         {
             ServerId = OnlineAssetTestSupport.Area1001,
-            PageSize = 2,
+            PageSize = 2
         });
         Assert.Equal(2, firstPage.Items.Count);
         Assert.Equal(T4, firstPage.Items[0].OccurredAt);
@@ -143,7 +142,7 @@ public sealed class OnlineAuditSearchServiceTests : IDisposable
         {
             ServerId = OnlineAssetTestSupport.Area1001,
             PageSize = 2,
-            Cursor = firstPage.NextCursor,
+            Cursor = firstPage.NextCursor
         });
         Assert.Equal(2, secondPage.Items.Count);
         Assert.Equal(T3, secondPage.Items[0].OccurredAt);
@@ -188,7 +187,7 @@ public sealed class OnlineAuditSearchServiceTests : IDisposable
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() => service.PageAsync(new PageOnlineAuditSearchRequest
         {
-            Cursor = "not-a-number",
+            Cursor = "not-a-number"
         }));
 
         Assert.Equal((int)CommonErrorCode.ParameterValidationFailed, exception.Code);
@@ -207,7 +206,7 @@ public sealed class OnlineAuditSearchServiceTests : IDisposable
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() => service.PageAsync(new PageOnlineAuditSearchRequest
         {
-            ServerId = OnlineAssetTestSupport.Area1001,
+            ServerId = OnlineAssetTestSupport.Area1001
         }));
 
         Assert.Equal((int)OnlineErrorCode.ScopeDenied, exception.Code);
@@ -235,7 +234,7 @@ public sealed class OnlineAuditSearchServiceTests : IDisposable
             LogDateTime = T4,
             CreatedTime = T4,
             Message = "ok",
-            TraceId = "trace-1",
+            TraceId = "trace-1"
         }).ExecuteCommandAsync();
 
         await _db.Insertable(new LogOperationEntity
@@ -251,7 +250,7 @@ public sealed class OnlineAuditSearchServiceTests : IDisposable
             Account = "gm-2",
             LogDateTime = T1,
             CreatedTime = T1,
-            Message = "ok",
+            Message = "ok"
         }).ExecuteCommandAsync();
 
         await _db.Insertable(new GamePenaltyEntity
@@ -264,7 +263,7 @@ public sealed class OnlineAuditSearchServiceTests : IDisposable
             Status = PenaltyStatusEnum.Active,
             Reason = "刷屏处罚",
             OperatorId = 42,
-            CreatedTime = T2,
+            CreatedTime = T2
         }).ExecuteCommandAsync();
 
         await _db.Insertable(new GameOnlineConfigRolloutEntity
@@ -279,7 +278,7 @@ public sealed class OnlineAuditSearchServiceTests : IDisposable
             TargetVersion = 0,
             Reason = "灰度验证",
             DispatchOperator = "admin-op",
-            PublishedTime = T3,
+            PublishedTime = T3
         }).ExecuteCommandAsync();
     }
 
@@ -288,7 +287,7 @@ public sealed class OnlineAuditSearchServiceTests : IDisposable
         _authorization.Enter("api/onlineAuditSearch/page");
         var factory = new OnlineScopeContextFactory(OnlineAssetTestSupport.Repository<GameAreaEntity>(_db));
         return new OnlineAuditSearchService(
-            new SqlSugarRepository<SystemLogOperationEntity> { Context = _db, },
+            new SqlSugarRepository<SystemLogOperationEntity> { Context = _db },
             OnlineAssetTestSupport.Repository<GamePenaltyEntity>(_db),
             OnlineAssetTestSupport.Repository<GameOnlineConfigRolloutEntity>(_db),
             onlineServerClient,

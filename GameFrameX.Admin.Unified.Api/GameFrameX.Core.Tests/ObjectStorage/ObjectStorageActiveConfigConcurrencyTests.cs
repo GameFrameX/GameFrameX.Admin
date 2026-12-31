@@ -47,9 +47,9 @@ public class ObjectStorageActiveConfigConcurrencyTests : IDisposable
                 db.Ado.UseTran(() =>
                 {
                     db.Updateable<ObjectStorageConfigEntity>()
-                      .SetColumns(e => new ObjectStorageConfigEntity { IsEnabled = false, })
-                      .Where(e => e.IsEnabled == true && e.Id != newId)
-                      .ExecuteCommand();
+                        .SetColumns(e => new ObjectStorageConfigEntity { IsEnabled = false })
+                        .Where(e => e.IsEnabled == true && e.Id != newId)
+                        .ExecuteCommand();
                     db.Insertable(entity).ExecuteCommand();
                 });
             }
@@ -76,9 +76,9 @@ public class ObjectStorageActiveConfigConcurrencyTests : IDisposable
         // 切换：停用其它 + 写当前启用
         var newId = 999L;
         db.Updateable<ObjectStorageConfigEntity>()
-          .SetColumns(e => new ObjectStorageConfigEntity { IsEnabled = false, })
-          .Where(e => e.IsEnabled == true && e.Id != newId)
-          .ExecuteCommand();
+            .SetColumns(e => new ObjectStorageConfigEntity { IsEnabled = false })
+            .Where(e => e.IsEnabled == true && e.Id != newId)
+            .ExecuteCommand();
         var fresh = DefaultDatabaseSeeder.BuildDefaultObjectStorageConfig();
         fresh.Id = newId;
         db.Insertable(fresh).ExecuteCommand();
@@ -98,9 +98,9 @@ public class ObjectStorageActiveConfigConcurrencyTests : IDisposable
             ConfigId = dbNo.ToString(),
             DbType = DbType.Sqlite,
             ConnectionString = $"DataSource={dbPath}",
-            DbSettings = new DbSettings { EnableInitDb = true, },
-            TableSettings = new TableSettings { EnableInitTable = true, EnableIncreTable = false, },
-            SeedSettings = new SeedSettings { EnableInitSeed = false, EnableIncreSeed = false, },
+            DbSettings = new DbSettings { EnableInitDb = true },
+            TableSettings = new TableSettings { EnableInitTable = true, EnableIncreTable = false },
+            SeedSettings = new SeedSettings { EnableInitSeed = false, EnableIncreSeed = false }
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(dbConfig);
         var scope = new SqlSugarScope(dbConfig);
@@ -112,11 +112,7 @@ public class ObjectStorageActiveConfigConcurrencyTests : IDisposable
     public void Dispose()
     {
         foreach (var path in _dbPaths)
-        {
             if (File.Exists(path))
-            {
                 File.Delete(path);
-            }
-        }
     }
 }

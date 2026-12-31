@@ -91,7 +91,7 @@ public class GameServerEndpointUrlBuilderTests
         area.ClientDispatchApiPrefix = string.Empty;
 
         Assert.Throws<InvalidOperationException>(() =>
-                                                     GameServerEndpointUrlBuilder.Build(area, GameServerEndpointKindEnum.ClientDispatch, "req_player_create"));
+            GameServerEndpointUrlBuilder.Build(area, GameServerEndpointKindEnum.ClientDispatch, "req_player_create"));
     }
 
     [Fact]
@@ -103,7 +103,7 @@ public class GameServerEndpointUrlBuilderTests
 #pragma warning restore CS8625
 
         Assert.Throws<InvalidOperationException>(() =>
-                                                     GameServerEndpointUrlBuilder.Build(area, GameServerEndpointKindEnum.Fulfillment, "req_player_send_item"));
+            GameServerEndpointUrlBuilder.Build(area, GameServerEndpointKindEnum.Fulfillment, "req_player_send_item"));
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public class GameServerEndpointUrlBuilderTests
         area.GmApiPrefix = string.Empty;
 
         Assert.Throws<InvalidOperationException>(() =>
-                                                     GameServerEndpointUrlBuilder.Build(area, GameServerEndpointKindEnum.Gm, "run_cmd"));
+            GameServerEndpointUrlBuilder.Build(area, GameServerEndpointKindEnum.Gm, "run_cmd"));
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public class GameServerEndpointUrlBuilderTests
 #pragma warning restore CS8625
 
         Assert.Throws<InvalidOperationException>(() =>
-                                                     GameServerEndpointUrlBuilder.Build(area, GameServerEndpointKindEnum.Control, "reload"));
+            GameServerEndpointUrlBuilder.Build(area, GameServerEndpointKindEnum.Control, "reload"));
     }
 
     //  / ：OnlineAdmin 第五档（Online 平台管理，vault: .7）——默认前缀 / 自定义前缀 / 空值拒绝（同 Gm/Control 守卫）。
@@ -157,7 +157,7 @@ public class GameServerEndpointUrlBuilderTests
         area.OnlineAdminApiPrefix = string.Empty;
 
         Assert.Throws<InvalidOperationException>(() =>
-                                                     GameServerEndpointUrlBuilder.Build(area, GameServerEndpointKindEnum.OnlineAdmin, "kick_player"));
+            GameServerEndpointUrlBuilder.Build(area, GameServerEndpointKindEnum.OnlineAdmin, "kick_player"));
     }
 
     [Fact]
@@ -166,7 +166,7 @@ public class GameServerEndpointUrlBuilderTests
         var area = NewArea(string.Empty);
 
         Assert.Throws<InvalidOperationException>(() =>
-                                                     GameServerEndpointUrlBuilder.Build(area, GameServerEndpointKindEnum.Fulfillment, "post_mail"));
+            GameServerEndpointUrlBuilder.Build(area, GameServerEndpointKindEnum.Fulfillment, "post_mail"));
     }
 
     [Fact]
@@ -176,7 +176,7 @@ public class GameServerEndpointUrlBuilderTests
         area.FulfillmentApiPrefix = "game/api";
 
         Assert.Throws<InvalidOperationException>(() =>
-                                                     GameServerEndpointUrlBuilder.Build(area, GameServerEndpointKindEnum.Fulfillment, "post_mail"));
+            GameServerEndpointUrlBuilder.Build(area, GameServerEndpointKindEnum.Fulfillment, "post_mail"));
     }
 
     [Fact]
@@ -184,12 +184,12 @@ public class GameServerEndpointUrlBuilderTests
     {
 #pragma warning disable CS8625 // 测试意图：传入 null area 验证守卫抛 ArgumentNullException
         Assert.Throws<ArgumentNullException>(() =>
-                                                 GameServerEndpointUrlBuilder.Build(null, GameServerEndpointKindEnum.Fulfillment, "post_mail"));
+            GameServerEndpointUrlBuilder.Build(null, GameServerEndpointKindEnum.Fulfillment, "post_mail"));
 #pragma warning restore CS8625
     }
 
     private static GameAreaEntity NewArea(string root = "http://game.example")
     {
-        return new GameAreaEntity { HttpManageUrl = root, };
+        return new GameAreaEntity { HttpManageUrl = root };
     }
 }

@@ -15,13 +15,13 @@ public sealed class AsyncSuffixContractTests
     {
         "GameFrameX.Core.Tests",
         "GameFrameX.Client.Api",
-        "GameFrameX.Hub.Api",
+        "GameFrameX.Hub.Api"
     };
 
     private static readonly HashSet<string> ExemptTypeMetadataNames = new(StringComparer.Ordinal)
     {
         // Apple 官方移植代码，最小 diff 移植原则（豁免清单）
-        "GameFrameX.Payment.Apple.AppStoreServer.AppStoreServerApiClient",
+        "GameFrameX.Payment.Apple.AppStoreServer.AppStoreServerApiClient"
     };
 
     [Fact]
@@ -32,10 +32,7 @@ public sealed class AsyncSuffixContractTests
         foreach (var assemblyPath in Directory.EnumerateFiles(AppContext.BaseDirectory, "GameFrameX*.dll"))
         {
             var assemblyName = Path.GetFileNameWithoutExtension(assemblyPath);
-            if (ExemptAssemblyNames.Contains(assemblyName))
-            {
-                continue;
-            }
+            if (ExemptAssemblyNames.Contains(assemblyName)) continue;
 
             Assembly assembly;
             try
@@ -59,28 +56,16 @@ public sealed class AsyncSuffixContractTests
 
             foreach (var type in types)
             {
-                if (type.Name.Contains('<') || ExemptTypeMetadataNames.Contains(type.FullName))
-                {
-                    continue;
-                }
+                if (type.Name.Contains('<') || ExemptTypeMetadataNames.Contains(type.FullName)) continue;
 
                 foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
                 {
                     // 守护口径与 规范一致：public / internal / protected internal
-                    if (!method.IsPublic && !method.IsAssembly && !method.IsFamilyOrAssembly)
-                    {
-                        continue;
-                    }
+                    if (!method.IsPublic && !method.IsAssembly && !method.IsFamilyOrAssembly) continue;
 
-                    if (!IsTaskLike(method.ReturnType))
-                    {
-                        continue;
-                    }
+                    if (!IsTaskLike(method.ReturnType)) continue;
 
-                    if (!method.Name.EndsWith("Async", StringComparison.Ordinal))
-                    {
-                        offenders.Add(type.FullName + "." + method.Name + " : " + method.ReturnType.Name);
-                    }
+                    if (!method.Name.EndsWith("Async", StringComparison.Ordinal)) offenders.Add(type.FullName + "." + method.Name + " : " + method.ReturnType.Name);
                 }
             }
         }
@@ -93,10 +78,7 @@ public sealed class AsyncSuffixContractTests
     private static bool IsTaskLike(Type returnType)
     {
         var target = Nullable.GetUnderlyingType(returnType) ?? returnType;
-        if (target == typeof(Task) || target == typeof(ValueTask))
-        {
-            return true;
-        }
+        if (target == typeof(Task) || target == typeof(ValueTask)) return true;
 
         return target.IsGenericType
                && target.GetGenericTypeDefinition() is var definition

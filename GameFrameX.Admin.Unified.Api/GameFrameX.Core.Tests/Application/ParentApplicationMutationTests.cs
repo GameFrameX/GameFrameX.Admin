@@ -20,8 +20,15 @@ public sealed class ParentApplicationMutationTests
 
     private sealed class Fixture : AuthorizationPipelineTestSuite.PipelineFixture
     {
-        public Fixture(bool postgres) : base(postgres, "gfx_parent_mutation") { }
-        protected override void ConfigureServices(IServiceCollection services) => services.AddHttpClient();
+        public Fixture(bool postgres) : base(postgres, "gfx_parent_mutation")
+        {
+        }
+
+        protected override void ConfigureServices(IServiceCollection services)
+        {
+            services.AddHttpClient();
+        }
+
         public async Task PrepareAsync()
         {
             await InitializeAsync();
@@ -29,8 +36,9 @@ public sealed class ParentApplicationMutationTests
             Database.Db.CodeFirst.InitTables(typeof(GameAreaEntity), typeof(GamePlayerEntity), typeof(GamePenaltyEntity),
                 typeof(GamePenaltyAppealEntity), typeof(GameRedeemCodeEntity), typeof(GameRedeemCodeUseRecordEntity), typeof(GameAppPlayerProfileEntity));
             foreach (var controller in new[] { "gamePlayer", "gamePenaltyAppeal", "gameRedeemCodeUseRecord" })
-                { foreach (var action in new[] { "add", "update", "delete" })
-                    { await Database.BindEndpointAsync("POST", $"api/{controller}/{action}".ToLowerInvariant(), AuthorizationPipelineDatabase.MailButton); } }
+            foreach (var action in new[] { "add", "update", "delete" })
+                await Database.BindEndpointAsync("POST", $"api/{controller}/{action}".ToLowerInvariant(), AuthorizationPipelineDatabase.MailButton);
+
             await ReloadEndpointCatalogAsync();
         }
     }
@@ -48,9 +56,16 @@ public sealed class ParentApplicationMutationTests
     private sealed class Writer<T> : BaseService<T> where T : EntityBasic, new()
     {
         private readonly string _route;
-        public Writer(ISqlSugarClient db, string controller) : base(new SqlSugarRepository<T>(db)) => _route = "api/" + controller + "/update";
+
+        public Writer(ISqlSugarClient db, string controller) : base(new SqlSugarRepository<T>(db))
+        {
+            _route = "api/" + controller + "/update";
+        }
+
         public Task<T> UpdateAsync(ChangeRequest request, long app, long user)
-            => InnerUpdateAsync(request, app, user, _route);
+        {
+            return InnerUpdateAsync(request, app, user, _route);
+        }
     }
 
     [SkippableTheory]
@@ -70,24 +85,32 @@ public sealed class ParentApplicationMutationTests
             var a = await ParentsAsync(db, fixture.ApplicationA);
             var b = await ParentsAsync(db, fixture.ApplicationB);
             if (kind == "player")
-                { await CheckAsync(db, fixture, "gamePlayer", a.Player, b.Player,
-                    new ChangeRequest { AreaId = a.Area.Id }, new ChangeRequest { AreaId = b.Area.Id }); }
-            else { if (kind == "appeal")
             {
-                var first = await InsertAsync(db, new GamePenaltyAppealEntity { PenaltyId = a.Penalty.Id, AppellantId = 77, Reason = "original" });
-                var second = await InsertAsync(db, new GamePenaltyAppealEntity { PenaltyId = b.Penalty.Id, AppellantId = 77, Reason = "original" });
-                await CheckAsync(db, fixture, "gamePenaltyAppeal", first, second,
-                    new ChangeRequest { PenaltyId = a.Penalty.Id }, new ChangeRequest { PenaltyId = b.Penalty.Id });
+                await CheckAsync(db, fixture, "gamePlayer", a.Player, b.Player,
+                    new ChangeRequest { AreaId = a.Area.Id }, new ChangeRequest { AreaId = b.Area.Id });
             }
             else
             {
-                var first = await InsertAsync(db, new GameRedeemCodeUseRecordEntity { AreaId = a.Area.Id, PlayerId = a.Player.Id, Code = "code" });
-                var second = await InsertAsync(db, new GameRedeemCodeUseRecordEntity { AreaId = b.Area.Id, PlayerId = b.Player.Id, Code = "code" });
-                await CheckAsync(db, fixture, "gameRedeemCodeUseRecord", first, second,
-                    new ChangeRequest { AreaId = a.Area.Id, PlayerId = a.Player.Id }, new ChangeRequest { AreaId = b.Area.Id, PlayerId = b.Player.Id });
-            } }
+                if (kind == "appeal")
+                {
+                    var first = await InsertAsync(db, new GamePenaltyAppealEntity { PenaltyId = a.Penalty.Id, AppellantId = 77, Reason = "original" });
+                    var second = await InsertAsync(db, new GamePenaltyAppealEntity { PenaltyId = b.Penalty.Id, AppellantId = 77, Reason = "original" });
+                    await CheckAsync(db, fixture, "gamePenaltyAppeal", first, second,
+                        new ChangeRequest { PenaltyId = a.Penalty.Id }, new ChangeRequest { PenaltyId = b.Penalty.Id });
+                }
+                else
+                {
+                    var first = await InsertAsync(db, new GameRedeemCodeUseRecordEntity { AreaId = a.Area.Id, PlayerId = a.Player.Id, Code = "code" });
+                    var second = await InsertAsync(db, new GameRedeemCodeUseRecordEntity { AreaId = b.Area.Id, PlayerId = b.Player.Id, Code = "code" });
+                    await CheckAsync(db, fixture, "gameRedeemCodeUseRecord", first, second,
+                        new ChangeRequest { AreaId = a.Area.Id, PlayerId = a.Player.Id }, new ChangeRequest { AreaId = b.Area.Id, PlayerId = b.Player.Id });
+                }
+            }
         }
-        finally { await fixture.DisposeAsync(); }
+        finally
+        {
+            await fixture.DisposeAsync();
+        }
     }
 
     [SkippableTheory]
@@ -105,9 +128,8 @@ public sealed class ParentApplicationMutationTests
             using (var client = fixture.CreateClient())
             {
                 foreach (var pair in new[] { new { ApplicationId = fixture.ApplicationA, a.Area.Id }, new { ApplicationId = fixture.ApplicationB, b.Area.Id } })
-                {
                     using (var response = await fixture.SendAsync(client, "api/gamePlayer/add", AuthorizationPipelineDatabase.OperatorA,
-                        new { AreaId = pair.Id, UserId = 77, Name = "created-player", Description = "created", PlayerId = "77" }, applicationId: pair.ApplicationId))
+                               new { AreaId = pair.Id, UserId = 77, Name = "created-player", Description = "created", PlayerId = "77" }, applicationId: pair.ApplicationId))
                     {
                         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
                         var payload = JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsStringAsync());
@@ -115,20 +137,22 @@ public sealed class ParentApplicationMutationTests
                         Assert.Equal(pair.Id, row.AreaId);
                         Assert.Equal("created-player", row.Name);
                     }
-                }
+
                 var before = await db.Queryable<GamePlayerEntity>().CountAsync();
                 foreach (var areaId in new[] { b.Area.Id, long.MaxValue })
-                {
                     using (var denied = await fixture.SendAsync(client, "api/gamePlayer/add", AuthorizationPipelineDatabase.Member,
-                        new { AreaId = areaId, UserId = 77, Name = "rejected-player", Description = "rejected", PlayerId = "77" }, applicationId: fixture.ApplicationA))
+                               new { AreaId = areaId, UserId = 77, Name = "rejected-player", Description = "rejected", PlayerId = "77" }, applicationId: fixture.ApplicationA))
                     {
                         Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
                     }
-                }
+
                 Assert.Equal(before, await db.Queryable<GamePlayerEntity>().CountAsync());
             }
         }
-        finally { await fixture.DisposeAsync(); }
+        finally
+        {
+            await fixture.DisposeAsync();
+        }
     }
 
     /// <summary>
@@ -174,7 +198,10 @@ public sealed class ParentApplicationMutationTests
             Assert.Equal(original, JsonSerializer.Serialize(await RowAsync<GamePlayerEntity>(db, a.Player.Id)));
             Assert.Equal(fixture.ApplicationB, (await RowAsync<GameAreaEntity>(db, a.Area.Id)).ApplicationId);
         }
-        finally { await fixture.DisposeAsync(); }
+        finally
+        {
+            await fixture.DisposeAsync();
+        }
     }
 
     private static async Task CheckAsync<T>(ISqlSugarClient db, Fixture fixture, string controller, T a, T b,
@@ -222,7 +249,11 @@ public sealed class ParentApplicationMutationTests
             requestB.Id = b.Id;
             await AssertNotFoundAsync(() => writer.UpdateAsync(requestB, fixture.ApplicationA, AuthorizationPipelineDatabase.Member));
         }
-        finally { await db.Ado.RollbackTranAsync(); }
+        finally
+        {
+            await db.Ado.RollbackTranAsync();
+        }
+
         Assert.Equal(beforeA, JsonSerializer.Serialize(await RowAsync<T>(db, a.Id)));
         Assert.Equal(beforeB, JsonSerializer.Serialize(await RowAsync<T>(db, b.Id)));
 
@@ -263,8 +294,15 @@ public sealed class ParentApplicationMutationTests
         Assert.Equal(20000001, error.Code);
     }
 
-    private static string? Text(object value) => value is GamePlayerEntity player ? player.Name : value is GamePenaltyAppealEntity appeal ? appeal.Reason : ((GameRedeemCodeUseRecordEntity)value).Code;
-    private static Task<T> RowAsync<T>(ISqlSugarClient db, long id) where T : class, new() => db.Queryable<T>().ClearFilter().InSingleAsync(id);
+    private static string? Text(object value)
+    {
+        return value is GamePlayerEntity player ? player.Name : value is GamePenaltyAppealEntity appeal ? appeal.Reason : ((GameRedeemCodeUseRecordEntity)value).Code;
+    }
+
+    private static Task<T> RowAsync<T>(ISqlSugarClient db, long id) where T : class, new()
+    {
+        return db.Queryable<T>().ClearFilter().InSingleAsync(id);
+    }
 
     private static async Task<PenaltyParents> ParentsAsync(ISqlSugarClient db, long app)
     {
@@ -280,7 +318,9 @@ public sealed class ParentApplicationMutationTests
     private static async Task<T> InsertAsync<T>(ISqlSugarClient db, T entity) where T : class, new()
     {
         foreach (var property in typeof(T).GetProperties().Where(p => p.PropertyType == typeof(string) && p.CanWrite))
-            { if (property.GetValue(entity) == null) { property.SetValue(entity, string.Empty); } }
+            if (property.GetValue(entity) == null)
+                property.SetValue(entity, string.Empty);
+
         await db.Insertable(entity).ExecuteCommandAsync();
         return entity;
     }

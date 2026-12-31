@@ -28,7 +28,6 @@ namespace GameFrameX.Core.Tests.HubApi;
 /// </summary>
 public sealed class FeatureSwitchSyncControllerTests : IDisposable
 {
-
     private readonly string _mainDbPath = Path.Combine(Path.GetTempPath(), $"gfx_hub_switch_main_{Guid.NewGuid():N}.db");
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"gfx_hub_switch_{Guid.NewGuid():N}.db");
     private readonly SqlSugarScope _mainDb;
@@ -39,7 +38,7 @@ public sealed class FeatureSwitchSyncControllerTests : IDisposable
         {
             ConfigId = "main",
             DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_mainDbPath}",
+            ConnectionString = $"DataSource={_mainDbPath}"
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _mainDb = new SqlSugarScope(config);
@@ -54,8 +53,8 @@ public sealed class FeatureSwitchSyncControllerTests : IDisposable
         mainDb = provider;
         var controller = new FeatureSwitchSyncController(new FeatureSwitchDeliveryResolver(repository));
         var context = new DefaultHttpContext();
-        if (includeContext) { context.Items[ApplicationRuntimeResolver.VerifiedMachineApplicationItem] = 110L; }
-        controller.ControllerContext = new ControllerContext { HttpContext = context, };
+        if (includeContext) context.Items[ApplicationRuntimeResolver.VerifiedMachineApplicationItem] = 110L;
+        controller.ControllerContext = new ControllerContext { HttpContext = context };
         return controller;
     }
 
@@ -82,7 +81,7 @@ public sealed class FeatureSwitchSyncControllerTests : IDisposable
             Priority = 0,
             RolloutPercent = rolloutPercent,
             IsEnabled = true,
-            IsDeleted = false,
+            IsDeleted = false
         };
     }
 
@@ -95,10 +94,10 @@ public sealed class FeatureSwitchSyncControllerTests : IDisposable
         var controller = CreateController(out var mainDb);
         mainDb.Insertable(new[]
         {
-            Row(1, "economy.drop_rate", "{\"rate\":2}", audience: FeatureSwitchAudienceValues.Server),
-            Row(2, "login.banner", "{\"v\":1}", audience: FeatureSwitchAudienceValues.Both),
-            Row(3, "client.only", "{\"v\":3}", audience: FeatureSwitchAudienceValues.Client),
-            Row(4, "other.app", "{\"v\":4}", audience: FeatureSwitchAudienceValues.Server),
+            Row(1, "economy.drop_rate", "{\"rate\":2}", FeatureSwitchAudienceValues.Server),
+            Row(2, "login.banner", "{\"v\":1}", FeatureSwitchAudienceValues.Both),
+            Row(3, "client.only", "{\"v\":3}", FeatureSwitchAudienceValues.Client),
+            Row(4, "other.app", "{\"v\":4}", FeatureSwitchAudienceValues.Server)
         }).ExecuteCommand();
 
         var root = ClientApiResultReader.Read(await controller.Sync(new FeatureSwitchSyncRequest()));
@@ -123,7 +122,7 @@ public sealed class FeatureSwitchSyncControllerTests : IDisposable
         mainDb.Insertable(new[]
         {
             Row(1, "activity.android_only", "{\"v\":1}", platform: "android"),
-            Row(2, "activity.everyone", "{\"v\":2}"),
+            Row(2, "activity.everyone", "{\"v\":2}")
         }).ExecuteCommand();
 
         var result = await controller.Sync(new FeatureSwitchSyncRequest());
@@ -142,7 +141,7 @@ public sealed class FeatureSwitchSyncControllerTests : IDisposable
         var controller = CreateController(out var mainDb);
         mainDb.Insertable(new[]
         {
-            Row(1, "economy.zero_rollout", "{\"rate\":5}", rolloutPercent: 0),
+            Row(1, "economy.zero_rollout", "{\"rate\":5}", rolloutPercent: 0)
         }).ExecuteCommand();
 
         var result = await controller.Sync(new FeatureSwitchSyncRequest());
@@ -169,7 +168,7 @@ public sealed class FeatureSwitchSyncControllerTests : IDisposable
         var version = first.GetProperty("Version").GetString();
 
         var unchangedController = CreateController(out _);
-        var unchangedResult = await unchangedController.Sync(new FeatureSwitchSyncRequest { Version = version, });
+        var unchangedResult = await unchangedController.Sync(new FeatureSwitchSyncRequest { Version = version });
         var unchanged = ClientApiResultReader.Data(ClientApiResultReader.Read(unchangedResult));
         Assert.True(unchanged.GetProperty("Unchanged").GetBoolean());
         Assert.Equal(version, unchanged.GetProperty("Version").GetString());
@@ -177,7 +176,7 @@ public sealed class FeatureSwitchSyncControllerTests : IDisposable
 
         row.ValueJson = "{\"rate\":9}";
         mainDb.Updateable(row).ExecuteCommand();
-        var changedResult = await controller.Sync(new FeatureSwitchSyncRequest { Version = version, });
+        var changedResult = await controller.Sync(new FeatureSwitchSyncRequest { Version = version });
         var changed = ClientApiResultReader.Data(ClientApiResultReader.Read(changedResult));
         Assert.False(changed.GetProperty("Unchanged").GetBoolean());
         Assert.NotEqual(version, changed.GetProperty("Version").GetString());
@@ -190,7 +189,7 @@ public sealed class FeatureSwitchSyncControllerTests : IDisposable
     [Fact]
     public async Task Sync_WithoutMachineContext_IsRejected()
     {
-        var controller = CreateController(out _, includeContext: false);
+        var controller = CreateController(out _, false);
 
         var error = await Assert.ThrowsAsync<BadHttpRequestException>(() => controller.Sync(new FeatureSwitchSyncRequest()));
         Assert.Equal(403, error.StatusCode);
@@ -220,7 +219,7 @@ public sealed class FeatureSwitchSyncControllerTests : IDisposable
         {
             AccessKey = "ak-feature-switch-001",
             AccessSecret = "GFX-C347-FEATURE-SWITCH-SECRET",
-            IsEnabled = true,
+            IsEnabled = true
         };
         var body = Encoding.UTF8.GetBytes("{\"version\":\"abc123\"}");
         var provided = GameFrameX.Core.SignatureAuth.CanonicalRequestBuilder.HmacSha256(
@@ -235,13 +234,9 @@ public sealed class FeatureSwitchSyncControllerTests : IDisposable
     public void Dispose()
     {
         _mainDb.Dispose();
-        foreach (var path in new[] { _mainDbPath, _dbPath, })
-        {
+        foreach (var path in new[] { _mainDbPath, _dbPath })
             if (File.Exists(path))
-            {
                 File.Delete(path);
-            }
-        }
 
         GC.SuppressFinalize(this);
     }

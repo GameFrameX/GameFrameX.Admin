@@ -73,7 +73,7 @@ public sealed class FulfillmentClientSigningTests
             IdempotencyKey = "purchase:12001:KC20261229000001",
             OrderId = "KC20261229000001",
             PlayerId = 2001,
-            GrantDigest = "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            GrantDigest = "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
         }, CancellationToken.None);
 
         Assert.Null(response.Error);
@@ -104,7 +104,7 @@ public sealed class FulfillmentClientSigningTests
             PayChannel = "wechatminigame",
             Platform = "android",
             IsSandbox = true,
-            Reason = "user-request",
+            Reason = "user-request"
         }, CancellationToken.None);
 
         Assert.Null(response.Error);
@@ -114,6 +114,7 @@ public sealed class FulfillmentClientSigningTests
             Assert.Equal(2001, body.RootElement.GetProperty("PlayerId").GetInt64());
             Assert.False(body.RootElement.TryGetProperty("RoleId", out _));
         }
+
         AssertSigned(handler.RequestBodies[0], FulfillmentClient.RevokeRoute, FulfillmentTestOptions.SignSecret);
     }
 
@@ -180,7 +181,7 @@ public sealed class FulfillmentClientSigningTests
             IsSandbox = true,
             GrantSpec = "{\"currencyAmount\":160,\"currencyId\":\"Gem\",\"grantKind\":\"typed\",\"rewardType\":\"offerCurrency\"}",
             PaidAt = 1766966400,
-            TransactionReference = "wx-txn-0001",
+            TransactionReference = "wx-txn-0001"
         };
     }
 

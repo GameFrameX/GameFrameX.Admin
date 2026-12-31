@@ -28,16 +28,13 @@ public sealed class GameUserArchiveRoundTripTests
             var newSyncTime = ClientApiResultReader.Data(uploadRoot).GetProperty("NewSyncTime").GetInt64();
             Assert.True(newSyncTime > 0, "成功上传必须下发新版本戳");
 
-            var download = await controller.Download(new GameUserArchiveDownloadRequest { UserId = 2001, Version = "1.0.0", });
+            var download = await controller.Download(new GameUserArchiveDownloadRequest { UserId = 2001, Version = "1.0.0" });
             var downloadRoot = ClientApiResultReader.Read(download);
             Assert.Equal(0, ClientApiResultReader.Code(downloadRoot));
             var data = ClientApiResultReader.Data(downloadRoot);
             Assert.Equal(newSyncTime, data.GetProperty("SyncTime").GetInt64());
 
-            foreach (var pair in BuildBranchData())
-            {
-                AssertBranchEqual(pair.Key, data.GetProperty(pair.Key), pair.Value);
-            }
+            foreach (var pair in BuildBranchData()) AssertBranchEqual(pair.Key, data.GetProperty(pair.Key), pair.Value);
 
             Assert.Equal(string.Empty, data.GetProperty("Slot").GetString());
             Assert.Equal(string.Empty, data.GetProperty("AdStatus").GetString());
@@ -73,17 +70,17 @@ public sealed class GameUserArchiveRoundTripTests
                 UserId = 2002,
                 Version = "1.0.0",
                 SyncTime = firstSync,
-                SyncList = new List<string> { "item", },
-                User = new List<GameUserArchiveUserBranch> { CreateUserBranch(), },
-                Item = new List<string> { "item_99,5", },
-                CurrentTask = "task_1002",
+                SyncList = new List<string> { "item" },
+                User = new List<GameUserArchiveUserBranch> { CreateUserBranch() },
+                Item = new List<string> { "item_99,5" },
+                CurrentTask = "task_1002"
             };
             var second = await controller.Upload(partial);
             Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(second)));
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(
-                                                      await controller.Download(new GameUserArchiveDownloadRequest { UserId = 2002, Version = "1.0.0", })));
-            AssertBranchEqual("Item", data.GetProperty("Item"), new List<string> { "item_99,5", });
+                await controller.Download(new GameUserArchiveDownloadRequest { UserId = 2002, Version = "1.0.0" })));
+            AssertBranchEqual("Item", data.GetProperty("Item"), new List<string> { "item_99,5" });
             AssertBranchEqual("Energy", data.GetProperty("Energy"), BuildBranchData()["Energy"]);
             AssertBranchEqual("Board", data.GetProperty("Board"), BuildBranchData()["Board"]);
             Assert.Equal("task_1002", data.GetProperty("CurrentTask").GetString());
@@ -106,13 +103,13 @@ public sealed class GameUserArchiveRoundTripTests
                 UserId = 2003,
                 Version = "1.0.0",
                 SyncTime = firstSync,
-                SyncList = new List<string> { "board", },
-                User = new List<GameUserArchiveUserBranch> { CreateUserBranch(), },
+                SyncList = new List<string> { "board" },
+                User = new List<GameUserArchiveUserBranch> { CreateUserBranch() }
             };
             Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await controller.Upload(clearRequest))));
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(
-                                                      await controller.Download(new GameUserArchiveDownloadRequest { UserId = 2003, Version = "1.0.0", })));
+                await controller.Download(new GameUserArchiveDownloadRequest { UserId = 2003, Version = "1.0.0" })));
             Assert.Equal(0, data.GetProperty("Board").GetArrayLength());
             AssertBranchEqual("Item", data.GetProperty("Item"), BuildBranchData()["Item"]);
         }
@@ -126,7 +123,7 @@ public sealed class GameUserArchiveRoundTripTests
             var controller = CreateController(db, 2004);
 
             var firstSync = ClientApiResultReader.Data(ClientApiResultReader.Read(
-                                                           await controller.Upload(CreateFullUpload(2004, 0)))).GetProperty("NewSyncTime").GetInt64();
+                await controller.Upload(CreateFullUpload(2004, 0)))).GetProperty("NewSyncTime").GetInt64();
 
             // 期望值与服务端当前版本戳不符 → 乐观锁冲突：信封 code=0 + body Rcode=3
             // （客户端 SyncModel 上传 rcode==3 分支：强制 Download 后重放；信封错误码会被
@@ -139,7 +136,7 @@ public sealed class GameUserArchiveRoundTripTests
 
             // 冲突上传不得改写服务端档（版本戳与内容均保持首传状态）
             var download = ClientApiResultReader.Data(ClientApiResultReader.Read(
-                                                          await controller.Download(new GameUserArchiveDownloadRequest { UserId = 2004, Version = "1.0.0", })));
+                await controller.Download(new GameUserArchiveDownloadRequest { UserId = 2004, Version = "1.0.0" })));
             Assert.Equal(firstSync, download.GetProperty("SyncTime").GetInt64());
             Assert.Equal("task_1001", download.GetProperty("CurrentTask").GetString());
         }
@@ -153,9 +150,9 @@ public sealed class GameUserArchiveRoundTripTests
             var controller = CreateController(db, 2005);
 
             var firstSync = ClientApiResultReader.Data(ClientApiResultReader.Read(
-                                                           await controller.Upload(CreateFullUpload(2005, 0)))).GetProperty("NewSyncTime").GetInt64();
+                await controller.Upload(CreateFullUpload(2005, 0)))).GetProperty("NewSyncTime").GetInt64();
             var secondSync = ClientApiResultReader.Data(ClientApiResultReader.Read(
-                                                            await controller.Upload(CreateFullUpload(2005, firstSync)))).GetProperty("NewSyncTime").GetInt64();
+                await controller.Upload(CreateFullUpload(2005, firstSync)))).GetProperty("NewSyncTime").GetInt64();
 
             Assert.True(secondSync > firstSync, "连续成功上传的版本戳必须单调递增（乐观锁防重放）");
         }
@@ -178,7 +175,7 @@ public sealed class GameUserArchiveRoundTripTests
 
             // 兜底语义：SyncList 为 null 等价于「未命中任何表」，22 张分表下行均为空数组
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(
-                                                      await controller.Download(new GameUserArchiveDownloadRequest { UserId = 2006, Version = "1.0.0", })));
+                await controller.Download(new GameUserArchiveDownloadRequest { UserId = 2006, Version = "1.0.0" })));
             Assert.Equal(0, data.GetProperty("Board").GetArrayLength());
             Assert.Equal(0, data.GetProperty("Item").GetArrayLength());
             Assert.Equal(0, data.GetProperty("Energy").GetArrayLength());
@@ -204,7 +201,7 @@ public sealed class GameUserArchiveRoundTripTests
             Exp = "1000",
             Progress = 850,
             Energy = "30",
-            Day = 3,
+            Day = 3
         };
     }
 
@@ -217,7 +214,7 @@ public sealed class GameUserArchiveRoundTripTests
             Version = "1.0.0",
             SyncTime = syncTime,
             SyncList = new List<string>(branches.Keys),
-            User = new List<GameUserArchiveUserBranch> { CreateUserBranch(), },
+            User = new List<GameUserArchiveUserBranch> { CreateUserBranch() },
             Energy = branches["Energy"],
             Board = branches["Board"],
             CacheItem = branches["CacheItem"],
@@ -251,7 +248,7 @@ public sealed class GameUserArchiveRoundTripTests
             Badge = "badge_9",
             BadgeCount = 4,
             Frame = "frame_2",
-            FrameCount = 12,
+            FrameCount = 12
         };
     }
 
@@ -262,28 +259,28 @@ public sealed class GameUserArchiveRoundTripTests
     {
         return new Dictionary<string, List<string>>
         {
-            ["Energy"] = new() { "energy_1,1,100", "energy_2,2,200", },
-            ["Board"] = new() { "board_1,1,0,15", "board_2,2,1,20", },
-            ["CacheItem"] = new() { "cache_1,3,1", },
-            ["MainTask"] = new() { "task_1,1", "task_2,1", "task_3,1", },
-            ["ItemUnlock"] = new() { "unlock_1,1", },
-            ["ShopItem"] = new() { "shopitem_1,2,99", },
-            ["Shop"] = new() { "shop_1,1", },
-            ["Inventory"] = new() { "inv_1,10", },
-            ["Item"] = new() { "item_1,5", "item_2,3", },
-            ["Tutorial"] = new() { "tut_step_1,1", "tut_step_2,1", },
-            ["Orders"] = new() { "order_1,done,100", "order_2,pending,0", },
-            ["OrderMeta"] = new() { "meta_1,2,3", },
-            ["Misc"] = new() { "misc_key,misc_value", "misc_key2,42", },
-            ["Bundle"] = new() { "bundle_1,owned", },
-            ["BundleMeta"] = new() { "bmeta_1,1", },
-            ["ActivityData"] = new() { "act_1,{\"p\":1}", "act_2,done", },
-            ["Profile"] = new() { "profile_1,avatar", },
-            ["ReturnUser"] = new() { "return_1,3", },
-            ["MainTaskMeta"] = new() { "mtmeta_1,1", },
-            ["LocalRewards"] = new() { "account_bind,1", },
-            ["BiSync"] = new() { "bi_1,1680000000", },
-            ["Notice"] = new() { "notice_1,1", },
+            ["Energy"] = new() { "energy_1,1,100", "energy_2,2,200" },
+            ["Board"] = new() { "board_1,1,0,15", "board_2,2,1,20" },
+            ["CacheItem"] = new() { "cache_1,3,1" },
+            ["MainTask"] = new() { "task_1,1", "task_2,1", "task_3,1" },
+            ["ItemUnlock"] = new() { "unlock_1,1" },
+            ["ShopItem"] = new() { "shopitem_1,2,99" },
+            ["Shop"] = new() { "shop_1,1" },
+            ["Inventory"] = new() { "inv_1,10" },
+            ["Item"] = new() { "item_1,5", "item_2,3" },
+            ["Tutorial"] = new() { "tut_step_1,1", "tut_step_2,1" },
+            ["Orders"] = new() { "order_1,done,100", "order_2,pending,0" },
+            ["OrderMeta"] = new() { "meta_1,2,3" },
+            ["Misc"] = new() { "misc_key,misc_value", "misc_key2,42" },
+            ["Bundle"] = new() { "bundle_1,owned" },
+            ["BundleMeta"] = new() { "bmeta_1,1" },
+            ["ActivityData"] = new() { "act_1,{\"p\":1}", "act_2,done" },
+            ["Profile"] = new() { "profile_1,avatar" },
+            ["ReturnUser"] = new() { "return_1,3" },
+            ["MainTaskMeta"] = new() { "mtmeta_1,1" },
+            ["LocalRewards"] = new() { "account_bind,1" },
+            ["BiSync"] = new() { "bi_1,1680000000" },
+            ["Notice"] = new() { "notice_1,1" }
         };
     }
 
@@ -291,9 +288,6 @@ public sealed class GameUserArchiveRoundTripTests
     {
         Assert.True(actual.ValueKind == JsonValueKind.Array, $"分表 {branchName} 下行必须是数组");
         Assert.Equal(expected.Count, actual.GetArrayLength());
-        for (var i = 0; i < expected.Count; i++)
-        {
-            Assert.Equal(expected[i], actual[i].GetString());
-        }
+        for (var i = 0; i < expected.Count; i++) Assert.Equal(expected[i], actual[i].GetString());
     }
 }

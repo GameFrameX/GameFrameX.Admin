@@ -54,7 +54,7 @@ public class LogQueryIsolationTests
         var returnInformationJson = JsonSerializer.Serialize(new
         {
             httpStatusCode = 200,
-            value = JsonSerializer.Serialize(new { code = 200, type = "success", }),
+            value = JsonSerializer.Serialize(new { code = 200, type = "success" })
         });
 
         Assert.True(DatabaseLoggingWriter.IsSuccessfulUnifiedReturn(returnInformationJson));
@@ -66,7 +66,7 @@ public class LogQueryIsolationTests
         var returnInformationJson = JsonSerializer.Serialize(new
         {
             httpStatusCode = 500,
-            value = JsonSerializer.Serialize(new { code = 500, type = "error", }),
+            value = JsonSerializer.Serialize(new { code = 500, type = "error" })
         });
 
         Assert.False(DatabaseLoggingWriter.IsSuccessfulUnifiedReturn(returnInformationJson));
@@ -84,9 +84,9 @@ public class LogQueryIsolationTests
                 {
                     account = "admin",
                     serverId = 1300000000001,
-                    channel = (string?)null,
-                },
-            },
+                    channel = (string?)null
+                }
+            }
         });
 
         var scope = DatabaseLoggingWriter.TryReadLoginScope(parametersJson);

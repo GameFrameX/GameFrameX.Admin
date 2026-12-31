@@ -49,7 +49,7 @@ public sealed class ApplicationMembershipTests : IDisposable
             Id = 12345,
             Name = "激战罗马",
             Code = "ROMA",
-            Remark = "主应用",
+            Remark = "主应用"
         });
 
         Assert.NotEqual(12345, application.Id);
@@ -68,12 +68,12 @@ public sealed class ApplicationMembershipTests : IDisposable
     public async Task Create_DuplicateCode_ReportsExistsAndLeavesNoExtraRow()
     {
         _host.SignIn(ApplicationTestHost.OperatorA);
-        await _host.Applications.AddAsync(new AddApplicationRequest { Name = "激战罗马", Code = "ROMA", });
+        await _host.Applications.AddAsync(new AddApplicationRequest { Name = "激战罗马", Code = "ROMA" });
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() => _host.Applications.AddAsync(new AddApplicationRequest
         {
             Name = "激战罗马二",
-            Code = "ROMA",
+            Code = "ROMA"
         }));
 
         Assert.Equal(CommonErrorCode.RecordAlreadyExists, exception.ErrorCode);
@@ -89,7 +89,7 @@ public sealed class ApplicationMembershipTests : IDisposable
         await Assert.ThrowsAnyAsync<Exception>(() => _host.Applications.AddAsync(new AddApplicationRequest
         {
             Name = "激战罗马",
-            Code = "ROMA",
+            Code = "ROMA"
         }));
 
         Assert.Equal(0, await CountApplicationsAsync());
@@ -105,14 +105,14 @@ public sealed class ApplicationMembershipTests : IDisposable
             Name = "已删除的应用",
             Code = "ROMA",
             IsEnabled = true,
-            IsDeleted = true,
+            IsDeleted = true
         }).ExecuteCommandAsync();
         _host.SignIn(ApplicationTestHost.OperatorA);
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() => _host.Applications.AddAsync(new AddApplicationRequest
         {
             Name = "激战罗马",
-            Code = "ROMA",
+            Code = "ROMA"
         }));
 
         Assert.Equal(CommonErrorCode.RecordAlreadyExists, exception.ErrorCode);
@@ -157,17 +157,17 @@ public sealed class ApplicationMembershipTests : IDisposable
         {
             ApplicationId = applicationA,
             UserId = ApplicationTestHost.Member,
-            RoleIds = new List<long> { mailRole },
+            RoleIds = new List<long> { mailRole }
         }));
         Assert.Equal(CommonErrorCode.NotFound, crossApplication.ErrorCode);
 
-        _host.SignIn(ApplicationTestHost.SuperAdministrator, superAdministrator: true);
+        _host.SignIn(ApplicationTestHost.SuperAdministrator, true);
         // 批次中混入平台角色：整批原子拒绝，合法的角色也不写入。
         var mixed = await Assert.ThrowsAsync<BusinessException>(() => _host.Members.GrantAsync(new ApplicationMemberChangeRequest
         {
             ApplicationId = applicationB,
             UserId = ApplicationTestHost.Member,
-            RoleIds = new List<long> { mailRole, platformRole.Id, },
+            RoleIds = new List<long> { mailRole, platformRole.Id }
         }));
         Assert.Equal(AuthErrorCode.Unauthorized, mixed.ErrorCode);
         Assert.Empty(await _host.MemberRoleIdsAsync(applicationB, ApplicationTestHost.Member));
@@ -176,7 +176,7 @@ public sealed class ApplicationMembershipTests : IDisposable
         {
             ApplicationId = applicationB,
             UserId = ApplicationTestHost.Member,
-            RoleIds = new List<long> { mailRole },
+            RoleIds = new List<long> { mailRole }
         });
         Assert.Equal(new[] { mailRole }, await _host.MemberRoleIdsAsync(applicationB, ApplicationTestHost.Member));
         Assert.Empty(await _host.MemberRoleIdsAsync(applicationA, ApplicationTestHost.Member));
@@ -196,7 +196,7 @@ public sealed class ApplicationMembershipTests : IDisposable
         {
             ApplicationId = application,
             UserId = ApplicationTestHost.Member,
-            RoleIds = new List<long> { orderRole, mailRole },
+            RoleIds = new List<long> { orderRole, mailRole }
         });
 
         Assert.Equal(new[] { mailRole, orderRole }, (await _host.MemberRoleIdsAsync(application, ApplicationTestHost.Member)).OrderBy(id => id));
@@ -214,14 +214,14 @@ public sealed class ApplicationMembershipTests : IDisposable
         {
             ApplicationId = application,
             UserId = ApplicationTestHost.Member,
-            RoleIds = new List<long> { mailRole },
+            RoleIds = new List<long> { mailRole }
         }));
         Assert.Equal(AuthErrorCode.Unauthorized, grant.ErrorCode);
 
         var revoke = await Assert.ThrowsAsync<BusinessException>(() => _host.Members.RevokeAsync(new ApplicationMemberChangeRequest
         {
             ApplicationId = application,
-            UserId = ApplicationTestHost.OperatorA, RoleIds = new(),
+            UserId = ApplicationTestHost.OperatorA, RoleIds = new List<long>()
         }));
         Assert.Equal(AuthErrorCode.Unauthorized, revoke.ErrorCode);
         Assert.Equal(new[] { mailRole }, await _host.MemberRoleIdsAsync(application, ApplicationTestHost.OperatorA));
@@ -237,18 +237,18 @@ public sealed class ApplicationMembershipTests : IDisposable
         await _host.SeedButtonAsync(OrderButton, "gamePlayerOrder:page", PageMenu);
         await GrantFromSuperAdministratorAsync(application, ApplicationTestHost.SuperAdministrator, mailRole);
         await GrantFromSuperAdministratorAsync(application, ApplicationTestHost.OperatorA, await _host.AdministratorTemplateIdAsync());
-        _host.SignIn(ApplicationTestHost.SuperAdministrator, superAdministrator: true);
+        _host.SignIn(ApplicationTestHost.SuperAdministrator, true);
         await _host.Members.RevokeAsync(new ApplicationMemberChangeRequest
         {
             ApplicationId = application,
             UserId = ApplicationTestHost.SuperAdministrator,
-            RoleIds = new List<long> { await _host.AdministratorTemplateIdAsync() },
+            RoleIds = new List<long> { await _host.AdministratorTemplateIdAsync() }
         });
-        _host.SignIn(ApplicationTestHost.SuperAdministrator, superAdministrator: true);
+        _host.SignIn(ApplicationTestHost.SuperAdministrator, true);
 
         // 平台身份不传导到应用：持只读模板的超级管理员只能执行该模板授予的动作。
-        var read = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gameMail/page", BoundMenuIds = new HashSet<long> { MailButton }, };
-        var write = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gamePlayerOrder/page", BoundMenuIds = new HashSet<long> { OrderButton }, };
+        var read = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gameMail/page", BoundMenuIds = new HashSet<long> { MailButton } };
+        var write = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gamePlayerOrder/page", BoundMenuIds = new HashSet<long> { OrderButton } };
         Assert.Equal(ApplicationEndpointDecision.Allowed, await _host.Authorization.AuthorizeEndpointAsync(ApplicationTestHost.SuperAdministrator, true, read, application));
         Assert.Equal(ApplicationEndpointDecision.ActionForbidden, await _host.Authorization.AuthorizeEndpointAsync(ApplicationTestHost.SuperAdministrator, true, write, application));
 
@@ -256,14 +256,14 @@ public sealed class ApplicationMembershipTests : IDisposable
         {
             ApplicationId = application,
             UserId = ApplicationTestHost.Member,
-            RoleIds = new List<long> { mailRole },
+            RoleIds = new List<long> { mailRole }
         }));
         Assert.Equal(AuthErrorCode.Unauthorized, grant.ErrorCode);
         var page = await Assert.ThrowsAsync<BusinessException>(() => _host.Members.PageAsync(new PageApplicationMemberRequest
         {
             ApplicationId = application,
             Page = 1,
-            PageSize = 10,
+            PageSize = 10
         }));
         Assert.Equal(AuthErrorCode.Unauthorized, page.ErrorCode);
         Assert.Empty(await _host.MemberRoleIdsAsync(application, ApplicationTestHost.Member));
@@ -280,17 +280,17 @@ public sealed class ApplicationMembershipTests : IDisposable
         await GrantFromSuperAdministratorAsync(applicationB, ApplicationTestHost.OperatorA, mailRole);
         await GrantFromSuperAdministratorAsync(applicationB, ApplicationTestHost.OperatorB, orderRole);
         await _host.SeedButtonAsync(MailButton, "gameMail:page", PageMenu);
-        var endpoint = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gameMail/page", BoundMenuIds = new HashSet<long> { MailButton }, };
+        var endpoint = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gameMail/page", BoundMenuIds = new HashSet<long> { MailButton } };
         Assert.Equal(ApplicationEndpointDecision.Allowed, await _host.Authorization.AuthorizeEndpointAsync(ApplicationTestHost.Member, false, endpoint, applicationA));
 
         await _host.Db.Updateable<RoleEntity>()
-                    .SetColumns(role => role.IsEnabled == false)
-                    .Where(role => role.Id == mailRole)
-                    .ExecuteCommandAsync();
+            .SetColumns(role => role.IsEnabled == false)
+            .Where(role => role.Id == mailRole)
+            .ExecuteCommandAsync();
         await _host.Db.Updateable<RoleEntity>()
-                    .SetColumns(role => role.IsDeleted == true)
-                    .Where(role => role.Id == orderRole)
-                    .ExecuteCommandAsync();
+            .SetColumns(role => role.IsDeleted == true)
+            .Where(role => role.Id == orderRole)
+            .ExecuteCommandAsync();
 
         // 既有会话：模板停用提交后，下一次请求即失去权限；只剩失效角色的应用对本人等同零授权。
         Assert.Equal(ApplicationEndpointDecision.ApplicationNotFound, await _host.Authorization.AuthorizeEndpointAsync(ApplicationTestHost.Member, false, endpoint, applicationA));
@@ -298,10 +298,10 @@ public sealed class ApplicationMembershipTests : IDisposable
         Assert.Equal(0, (await _host.Applications.MyListAsync()).Total);
 
         // 成员列表与总数不统计失效角色：只剩失效模板的账号整条消失，仍持有有效模板的账号保留。
-        _host.SignIn(ApplicationTestHost.SuperAdministrator, superAdministrator: true);
-        var pageA = await _host.Members.PageAsync(new PageApplicationMemberRequest { ApplicationId = applicationA, Page = 1, PageSize = 10, });
+        _host.SignIn(ApplicationTestHost.SuperAdministrator, true);
+        var pageA = await _host.Members.PageAsync(new PageApplicationMemberRequest { ApplicationId = applicationA, Page = 1, PageSize = 10 });
         Assert.DoesNotContain(pageA.Items, item => item.UserId == ApplicationTestHost.Member);
-        var pageB = await _host.Members.PageAsync(new PageApplicationMemberRequest { ApplicationId = applicationB, Page = 1, PageSize = 10, });
+        var pageB = await _host.Members.PageAsync(new PageApplicationMemberRequest { ApplicationId = applicationB, Page = 1, PageSize = 10 });
         Assert.Equal(new[] { ApplicationTestHost.SuperAdministrator }, pageB.Items.Select(item => item.UserId));
         Assert.Equal(1, pageB.Total);
     }
@@ -312,13 +312,13 @@ public sealed class ApplicationMembershipTests : IDisposable
         var application = await _host.SeedApplicationAsync("ROMA");
         await GrantFromSuperAdministratorAsync(application, ApplicationTestHost.Member, await TemplateAsync("MAIL", MailButton));
         await _host.SeedButtonAsync(MailButton, "gameMail:page", PageMenu);
-        var endpoint = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gameMail/page", BoundMenuIds = new HashSet<long> { MailButton }, };
+        var endpoint = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gameMail/page", BoundMenuIds = new HashSet<long> { MailButton } };
         Assert.Equal(ApplicationEndpointDecision.Allowed, await _host.Authorization.AuthorizeEndpointAsync(ApplicationTestHost.Member, false, endpoint, application));
 
         await _host.Db.Updateable<ApplicationEntity>()
-                    .SetColumns(item => item.IsEnabled == false)
-                    .Where(item => item.Id == application)
-                    .ExecuteCommandAsync();
+            .SetColumns(item => item.IsEnabled == false)
+            .Where(item => item.Id == application)
+            .ExecuteCommandAsync();
 
         Assert.Equal(ApplicationEndpointDecision.ApplicationNotFound, await _host.Authorization.AuthorizeEndpointAsync(ApplicationTestHost.Member, false, endpoint, application));
         _host.SignIn(ApplicationTestHost.Member);
@@ -333,7 +333,7 @@ public sealed class ApplicationMembershipTests : IDisposable
         var deletedRole = await TemplateAsync("DELETED");
         await _host.Db.Updateable<RoleEntity>().SetColumns(role => role.IsEnabled == false).Where(role => role.Id == disabledRole).ExecuteCommandAsync();
         await _host.Db.Updateable<RoleEntity>().SetColumns(role => role.IsDeleted == true).Where(role => role.Id == deletedRole).ExecuteCommandAsync();
-        _host.SignIn(ApplicationTestHost.SuperAdministrator, superAdministrator: true);
+        _host.SignIn(ApplicationTestHost.SuperAdministrator, true);
 
         foreach (var roleId in new[] { disabledRole, deletedRole })
         {
@@ -341,7 +341,7 @@ public sealed class ApplicationMembershipTests : IDisposable
             {
                 ApplicationId = application,
                 UserId = ApplicationTestHost.Member,
-                RoleIds = new List<long> { roleId },
+                RoleIds = new List<long> { roleId }
             }));
             Assert.Equal(AuthErrorCode.Unauthorized, exception.ErrorCode);
         }
@@ -354,28 +354,24 @@ public sealed class ApplicationMembershipTests : IDisposable
     {
         var application = await _host.SeedApplicationAsync("ROMA");
         var mailRole = await TemplateAsync("MAIL");
-        _host.SignIn(ApplicationTestHost.SuperAdministrator, superAdministrator: true);
+        _host.SignIn(ApplicationTestHost.SuperAdministrator, true);
 
-        foreach (var entry in new[] { new { UserId = ApplicationTestHost.Outsider, Disable = true }, new { UserId = ApplicationTestHost.OperatorB, Disable = false }, })
+        foreach (var entry in new[] { new { UserId = ApplicationTestHost.Outsider, Disable = true }, new { UserId = ApplicationTestHost.OperatorB, Disable = false } })
         {
             var userId = entry.UserId;
             var disable = entry.Disable;
             var user = await _host.Db.Queryable<UserEntity>().FirstAsync(item => item.Id == userId);
             if (disable)
-            {
                 user.IsEnabled = false;
-            }
             else
-            {
                 user.IsDeleted = true;
-            }
 
             await _host.Db.Updateable(user).UpdateColumns(item => new { item.IsEnabled, item.IsDeleted }).ExecuteCommandAsync();
             var exception = await Assert.ThrowsAsync<BusinessException>(() => _host.Members.GrantAsync(new ApplicationMemberChangeRequest
             {
                 ApplicationId = application,
                 UserId = userId,
-                RoleIds = new List<long> { mailRole },
+                RoleIds = new List<long> { mailRole }
             }));
             Assert.Equal(CommonErrorCode.NotFound, exception.ErrorCode);
         }
@@ -393,10 +389,10 @@ public sealed class ApplicationMembershipTests : IDisposable
         {
             ApplicationId = application,
             UserId = ApplicationTestHost.Member,
-            RoleIds = new List<long> { mailRole, mailRole },
+            RoleIds = new List<long> { mailRole, mailRole }
         };
         await GrantFromSuperAdministratorAsync(application, ApplicationTestHost.Member, mailRole);
-        _host.SignIn(ApplicationTestHost.SuperAdministrator, superAdministrator: true);
+        _host.SignIn(ApplicationTestHost.SuperAdministrator, true);
 
         await _host.Members.GrantAsync(request);
         await _host.Members.GrantAsync(request);
@@ -411,7 +407,7 @@ public sealed class ApplicationMembershipTests : IDisposable
         var role = await TemplateAsync("MAIL");
         using (var session = _host.CreateSession())
         {
-            session.SignIn(ApplicationTestHost.SuperAdministrator, superAdministrator: true);
+            session.SignIn(ApplicationTestHost.SuperAdministrator, true);
             await session.Db.Ado.BeginTranAsync();
             try
             {
@@ -419,7 +415,7 @@ public sealed class ApplicationMembershipTests : IDisposable
                 {
                     ApplicationId = application,
                     UserId = ApplicationTestHost.Member,
-                    RoleIds = new List<long> { role },
+                    RoleIds = new List<long> { role }
                 });
                 Assert.True(await session.Db.Queryable<ApplicationMemberEntity>()
                     .AnyAsync(member => member.ApplicationId == application && member.UserId == ApplicationTestHost.Member));
@@ -442,7 +438,7 @@ public sealed class ApplicationMembershipTests : IDisposable
         await GrantFromSuperAdministratorAsync(applicationA, ApplicationTestHost.Member, mailRole);
         await GrantFromSuperAdministratorAsync(applicationB, ApplicationTestHost.Member, mailRole);
         await GrantFromSuperAdministratorAsync(applicationB, ApplicationTestHost.OperatorB, await _host.AdministratorTemplateIdAsync());
-        var endpoint = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gameMail/page", BoundMenuIds = new HashSet<long> { MailButton }, };
+        var endpoint = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gameMail/page", BoundMenuIds = new HashSet<long> { MailButton } };
         await _host.SeedButtonAsync(PageMenu, "mail:page");
         await _host.SeedButtonAsync(MailButton, "gameMail:page", PageMenu);
 
@@ -454,16 +450,16 @@ public sealed class ApplicationMembershipTests : IDisposable
         {
             ApplicationId = applicationA,
             UserId = ApplicationTestHost.Member,
-            RoleIds = new List<long> { mailRole },
+            RoleIds = new List<long> { mailRole }
         }));
         Assert.Equal(CommonErrorCode.NotFound, crossApplication.ErrorCode);
 
-        _host.SignIn(ApplicationTestHost.SuperAdministrator, superAdministrator: true);
+        _host.SignIn(ApplicationTestHost.SuperAdministrator, true);
         await _host.Members.RevokeAsync(new ApplicationMemberChangeRequest
         {
             ApplicationId = applicationA,
             UserId = ApplicationTestHost.Member,
-            RoleIds = new List<long> { mailRole },
+            RoleIds = new List<long> { mailRole }
         });
 
         Assert.Equal(ApplicationEndpointDecision.ApplicationNotFound, await _host.Authorization.AuthorizeEndpointAsync(ApplicationTestHost.Member, false, endpoint, applicationA));
@@ -478,12 +474,12 @@ public sealed class ApplicationMembershipTests : IDisposable
     public async Task Revoke_LastAdministratorOfApplication_IsRejected()
     {
         var application = await _host.SeedApplicationAsync("ROMA");
-        _host.SignIn(ApplicationTestHost.SuperAdministrator, superAdministrator: true);
+        _host.SignIn(ApplicationTestHost.SuperAdministrator, true);
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() => _host.Members.RevokeAsync(new ApplicationMemberChangeRequest
         {
             ApplicationId = application,
-            UserId = ApplicationTestHost.SuperAdministrator, RoleIds = new(),
+            UserId = ApplicationTestHost.SuperAdministrator, RoleIds = new List<long>()
         }));
 
         Assert.Equal(AuthErrorCode.Unauthorized, exception.ErrorCode);
@@ -498,14 +494,14 @@ public sealed class ApplicationMembershipTests : IDisposable
         await GrantFromSuperAdministratorAsync(applicationB, ApplicationTestHost.Member, await TemplateAsync("READER"));
 
         _host.SignIn(ApplicationTestHost.OperatorA);
-        var page = await _host.Members.PageAsync(new PageApplicationMemberRequest { ApplicationId = applicationA, Page = 1, PageSize = 10, });
+        var page = await _host.Members.PageAsync(new PageApplicationMemberRequest { ApplicationId = applicationA, Page = 1, PageSize = 10 });
         Assert.Equal("operator-a", Assert.Single(page.Items).Account);
 
         var hidden = await Assert.ThrowsAsync<BusinessException>(() => _host.Members.PageAsync(new PageApplicationMemberRequest
         {
             ApplicationId = applicationB,
             Page = 1,
-            PageSize = 10,
+            PageSize = 10
         }));
         Assert.Equal(CommonErrorCode.NotFound, hidden.ErrorCode);
 
@@ -515,7 +511,7 @@ public sealed class ApplicationMembershipTests : IDisposable
         {
             ApplicationId = applicationB,
             Page = 1,
-            PageSize = 10,
+            PageSize = 10
         }));
         Assert.Equal(AuthErrorCode.Unauthorized, notAdministrator.ErrorCode);
     }
@@ -529,8 +525,8 @@ public sealed class ApplicationMembershipTests : IDisposable
         var mailRole = await TemplateAsync("MAIL", MailButton);
         await _host.SeedButtonAsync(PageMenu, "order:page");
         await _host.SeedButtonAsync(OrderButton, "gamePlayerOrder:page", PageMenu);
-        var mailEndpoint = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gameMail/page", BoundMenuIds = new HashSet<long> { MailButton }, };
-        var orderEndpoint = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gamePlayerOrder/page", BoundMenuIds = new HashSet<long> { OrderButton }, };
+        var mailEndpoint = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gameMail/page", BoundMenuIds = new HashSet<long> { MailButton } };
+        var orderEndpoint = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gamePlayerOrder/page", BoundMenuIds = new HashSet<long> { OrderButton } };
         await GrantFromSuperAdministratorAsync(applicationA, ApplicationTestHost.Member, mailRole);
 
         Assert.Equal(ApplicationEndpointDecision.Allowed, await _host.Authorization.AuthorizeEndpointAsync(ApplicationTestHost.Member, false, mailEndpoint, applicationA));
@@ -546,10 +542,10 @@ public sealed class ApplicationMembershipTests : IDisposable
     {
         var application = await _host.SeedApplicationAsync("ROMA");
         await _host.SeedButtonAsync(PageMenu, "order:page");
-        await _host.SeedButtonAsync(AutoWriteButton, "permission:auto:gamePlayerOrder:export", PageMenu, hidden: true);
+        await _host.SeedButtonAsync(AutoWriteButton, "permission:auto:gamePlayerOrder:export", PageMenu, true);
         await GrantFromSuperAdministratorAsync(application, ApplicationTestHost.Member, await TemplateAsync("PAGE_READER", PageMenu));
-        var write = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gamePlayerOrder/export", BoundMenuIds = new HashSet<long> { AutoWriteButton }, };
-        var read = new EndpointPermissionEntry { HttpMethod = "GET", RoutePath = "api/gamePlayerOrder/detail", BoundMenuIds = new HashSet<long> { AutoWriteButton }, };
+        var write = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gamePlayerOrder/export", BoundMenuIds = new HashSet<long> { AutoWriteButton } };
+        var read = new EndpointPermissionEntry { HttpMethod = "GET", RoutePath = "api/gamePlayerOrder/detail", BoundMenuIds = new HashSet<long> { AutoWriteButton } };
 
         Assert.Equal(ApplicationEndpointDecision.ActionForbidden, await _host.Authorization.AuthorizeEndpointAsync(ApplicationTestHost.Member, false, write, application));
         Assert.Equal(ApplicationEndpointDecision.ActionForbidden, await _host.Authorization.AuthorizeEndpointAsync(ApplicationTestHost.Member, false, read, application));
@@ -562,7 +558,7 @@ public sealed class ApplicationMembershipTests : IDisposable
     public async Task EndpointCheck_WithoutAnyApplication_RejectsMissingTarget()
     {
         _host.SignOut();
-        var endpoint = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gamePlayerOrder/page", };
+        var endpoint = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gamePlayerOrder/page" };
 
         Assert.Equal(ApplicationEndpointDecision.ApplicationNotFound, await _host.Authorization.AuthorizeEndpointAsync(ApplicationTestHost.Member, false, endpoint, 1));
     }
@@ -572,8 +568,8 @@ public sealed class ApplicationMembershipTests : IDisposable
     {
         var applicationA = await CreateApplicationAsync(ApplicationTestHost.OperatorA, "ROMA");
         var applicationB = await CreateApplicationAsync(ApplicationTestHost.OperatorB, "OTHER");
-        var endpoint = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gamePlayerOrder/page", };
-        _host.SignIn(ApplicationTestHost.SuperAdministrator, superAdministrator: true);
+        var endpoint = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gamePlayerOrder/page" };
+        _host.SignIn(ApplicationTestHost.SuperAdministrator, true);
 
         Assert.Equal(ApplicationEndpointDecision.ApplicationNotFound, await _host.Authorization.AuthorizeEndpointAsync(ApplicationTestHost.SuperAdministrator, true, endpoint, applicationB));
         Assert.Empty((await _host.Applications.MyListAsync()).Items);
@@ -583,7 +579,7 @@ public sealed class ApplicationMembershipTests : IDisposable
         {
             ApplicationId = applicationA,
             UserId = ApplicationTestHost.Member,
-            RoleIds = new List<long> { unheldTemplateRole },
+            RoleIds = new List<long> { unheldTemplateRole }
         }));
         Assert.Equal(CommonErrorCode.NotFound, zeroGrantManage.ErrorCode);
 
@@ -594,9 +590,9 @@ public sealed class ApplicationMembershipTests : IDisposable
         {
             ApplicationId = applicationB,
             UserId = ApplicationTestHost.SuperAdministrator,
-            RoleIds = new List<long> { readerRole },
+            RoleIds = new List<long> { readerRole }
         });
-        _host.SignIn(ApplicationTestHost.SuperAdministrator, superAdministrator: true);
+        _host.SignIn(ApplicationTestHost.SuperAdministrator, true);
         Assert.Equal(ApplicationEndpointDecision.Allowed, await _host.Authorization.AuthorizeEndpointAsync(ApplicationTestHost.SuperAdministrator, true, endpoint, applicationB));
         Assert.Equal(ApplicationEndpointDecision.ApplicationNotFound, await _host.Authorization.AuthorizeEndpointAsync(ApplicationTestHost.SuperAdministrator, true, endpoint, applicationA));
         Assert.Equal(applicationB, Assert.Single((await _host.Applications.MyListAsync()).Items).Id);
@@ -611,18 +607,18 @@ public sealed class ApplicationMembershipTests : IDisposable
         var template = await Assert.ThrowsAsync<BusinessException>(() => _host.Users.GrantRoleAsync(new UserRoleRequest
         {
             UserId = ApplicationTestHost.Member,
-            RoleIdList = new List<long> { platformRole.Id, templateRole },
+            RoleIdList = new List<long> { platformRole.Id, templateRole }
         }));
         Assert.Equal(AuthErrorCode.Unauthorized, template.ErrorCode);
         Assert.False(await _host.Db.Queryable<UserRoleEntity>().AnyAsync(userRole => userRole.UserId == ApplicationTestHost.Member));
 
         var ownedApplication = await _host.SeedApplicationAsync("ROMA");
-        _host.SignIn(ApplicationTestHost.SuperAdministrator, superAdministrator: true);
+        _host.SignIn(ApplicationTestHost.SuperAdministrator, true);
         var platform = await Assert.ThrowsAsync<BusinessException>(() => _host.Members.GrantAsync(new ApplicationMemberChangeRequest
         {
             ApplicationId = ownedApplication,
             UserId = ApplicationTestHost.Member,
-            RoleIds = new List<long> { platformRole.Id },
+            RoleIds = new List<long> { platformRole.Id }
         }));
         Assert.Equal(AuthErrorCode.Unauthorized, platform.ErrorCode);
     }
@@ -636,7 +632,7 @@ public sealed class ApplicationMembershipTests : IDisposable
         await _host.SeedEndpointAsync("POST", "api/gameMail/page", false, MailButton);
         var platformButton = await _host.Db.Queryable<GlobalMenuEntity>().FirstAsync(menu => menu.Key == "systemRole:grantMenu");
         await _host.SeedEndpointAsync("POST", "api/role/grantMenu", true, platformButton.Id);
-        _host.SignIn(ApplicationTestHost.SuperAdministrator, superAdministrator: true);
+        _host.SignIn(ApplicationTestHost.SuperAdministrator, true);
         var platformRole = await _host.Db.Queryable<RoleEntity>().Where(role => role.Code == CommonConst.SysAdminRole).FirstAsync();
         var templateRole = await TemplateAsync("TEMPLATE");
 
@@ -645,7 +641,7 @@ public sealed class ApplicationMembershipTests : IDisposable
         var platformMixed = await Assert.ThrowsAsync<BusinessException>(() => _host.Roles.GrantMenuAsync(new RoleMenuRequest
         {
             Id = platformRole.Id,
-            MenuIdList = new List<long> { platformButton.Id, PageMenu, },
+            MenuIdList = new List<long> { platformButton.Id, PageMenu }
         }));
         Assert.Equal(before, await _host.Db.Queryable<RoleMenuEntity>().CountAsync(binding => binding.RoleId == platformRole.Id));
 
@@ -653,14 +649,14 @@ public sealed class ApplicationMembershipTests : IDisposable
         var templateMixed = await Assert.ThrowsAsync<BusinessException>(() => _host.Roles.GrantMenuAsync(new RoleMenuRequest
         {
             Id = templateRole,
-            MenuIdList = new List<long> { MailButton, platformButton.Id, },
+            MenuIdList = new List<long> { MailButton, platformButton.Id }
         }));
         Assert.Equal(AuthErrorCode.Unauthorized, templateMixed.ErrorCode);
         Assert.False(await _host.Db.Queryable<RoleMenuEntity>().AnyAsync(binding => binding.RoleId == templateRole));
 
         // 纯应用动作授予模板：成功，ownMenuList 只返回该模板自身的菜单定义。
-        await _host.Roles.GrantMenuAsync(new RoleMenuRequest { Id = templateRole, MenuIdList = new List<long> { PageMenu, MailButton, }, });
-        Assert.Equal(new[] { PageMenu, MailButton }, (await _host.Roles.GetOwnMenuListAsync(new RoleRequest { Id = templateRole, })).OrderBy(id => id));
+        await _host.Roles.GrantMenuAsync(new RoleMenuRequest { Id = templateRole, MenuIdList = new List<long> { PageMenu, MailButton } });
+        Assert.Equal(new[] { PageMenu, MailButton }, (await _host.Roles.GetOwnMenuListAsync(new RoleRequest { Id = templateRole })).OrderBy(id => id));
     }
 
     [Fact]
@@ -673,9 +669,9 @@ public sealed class ApplicationMembershipTests : IDisposable
         var mailRole = await TemplateAsync("MAIL", MailButton);
         await GrantFromSuperAdministratorAsync(applicationA, ApplicationTestHost.Member, mailRole);
         await GrantFromSuperAdministratorAsync(applicationB, ApplicationTestHost.Member, mailRole);
-        var endpoint = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gameMail/page", BoundMenuIds = new HashSet<long> { MailButton }, };
+        var endpoint = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gameMail/page", BoundMenuIds = new HashSet<long> { MailButton } };
         Assert.Equal(ApplicationEndpointDecision.Allowed, await _host.Authorization.AuthorizeEndpointAsync(ApplicationTestHost.Member, false, endpoint, applicationA));
-        _host.SignIn(ApplicationTestHost.SuperAdministrator, superAdministrator: true);
+        _host.SignIn(ApplicationTestHost.SuperAdministrator, true);
 
         await _host.Users.DeleteUserAsync(new DeleteUserRequest { Id = ApplicationTestHost.Member });
 
@@ -691,7 +687,7 @@ public sealed class ApplicationMembershipTests : IDisposable
         {
             Id = ApplicationTestHost.Outsider,
             NickName = "被冒改",
-            IsEnabled = false,
+            IsEnabled = false
         };
         _host.SignIn(ApplicationTestHost.Member);
 
@@ -707,7 +703,7 @@ public sealed class ApplicationMembershipTests : IDisposable
     private async Task<long> CreateApplicationAsync(long creatorId, string code)
     {
         _host.SignIn(creatorId);
-        var application = await _host.Applications.AddAsync(new AddApplicationRequest { Name = code, Code = code, });
+        var application = await _host.Applications.AddAsync(new AddApplicationRequest { Name = code, Code = code });
         return application.Id;
     }
 
@@ -723,12 +719,12 @@ public sealed class ApplicationMembershipTests : IDisposable
 
     private async Task GrantFromSuperAdministratorAsync(long applicationId, long userId, params long[] roleIds)
     {
-        _host.SignIn(ApplicationTestHost.SuperAdministrator, superAdministrator: true);
+        _host.SignIn(ApplicationTestHost.SuperAdministrator, true);
         await _host.Members.GrantAsync(new ApplicationMemberChangeRequest
         {
             ApplicationId = applicationId,
             UserId = userId,
-            RoleIds = roleIds.ToList(),
+            RoleIds = roleIds.ToList()
         });
     }
 }

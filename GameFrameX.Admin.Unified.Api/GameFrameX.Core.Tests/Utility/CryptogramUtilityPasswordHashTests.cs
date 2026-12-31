@@ -10,11 +10,11 @@ public class CryptogramUtilityPasswordHashTests
 {
     public static IEnumerable<object[]> Passwords()
     {
-        yield return new object[] { "123456", };
-        yield return new object[] { "password", };
-        yield return new object[] { "P@ssw0rd!#$%", };
-        yield return new object[] { "管理员密码123", };
-        yield return new object[] { new string('x', 128), };
+        yield return new object[] { "123456" };
+        yield return new object[] { "password" };
+        yield return new object[] { "P@ssw0rd!#$%" };
+        yield return new object[] { "管理员密码123" };
+        yield return new object[] { new string('x', 128) };
     }
 
     [Theory]

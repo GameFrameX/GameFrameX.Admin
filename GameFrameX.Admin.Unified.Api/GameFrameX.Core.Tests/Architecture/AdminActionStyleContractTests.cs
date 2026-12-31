@@ -70,7 +70,7 @@ public sealed class AdminActionStyleContractTests
         "GameWebShopOrderService",
         "ObjectStorageConfigService",
         "RoleService",
-        "UserService",
+        "UserService"
     };
 
     // ============ 绝对路径模板：TypeName.MethodName 粒度 ============
@@ -79,7 +79,7 @@ public sealed class AdminActionStyleContractTests
     {
         // SystemAuthService swagger 集成专用端点（规范 唯一长期豁免）
         "SystemAuthService.SwaggerCheckUrl",
-        "SystemAuthService.SwaggerSubmitUrlAsync",
+        "SystemAuthService.SwaggerSubmitUrlAsync"
     };
 
     // ============ Async 后缀：TypeName.MethodName 粒度 ============
@@ -87,7 +87,7 @@ public sealed class AdminActionStyleContractTests
     private static readonly HashSet<string> AsyncRouteSegmentLegacy = new(StringComparer.Ordinal)
     {
         // 无 Name 无模板，路由段 = getEndpointPermissionMapAsync（遗留）；动词收敛批消灭
-        "GlobalMenuService.GetEndpointPermissionMapAsync",
+        "GlobalMenuService.GetEndpointPermissionMapAsync"
     };
 
     // ============ 类级 [AllowAnonymous]：落地后本清单必须清零 ============
@@ -108,7 +108,7 @@ public sealed class AdminActionStyleContractTests
     private static readonly string[] AdminServiceDirectories =
     {
         "GameFrameX.Application",
-        "GameFrameX.Core/Service",
+        "GameFrameX.Core/Service"
     };
 
     [Fact]
@@ -118,8 +118,8 @@ public sealed class AdminActionStyleContractTests
         foreach (var type in EnumerateAdminServiceTypes())
         {
             var declaredPublicActions = type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-                                            .Where(m => !m.IsSpecialName && !m.IsDefined(typeof(NonActionAttribute), false))
-                                            .ToList();
+                .Where(m => !m.IsSpecialName && !m.IsDefined(typeof(NonActionAttribute), false))
+                .ToList();
             var hasViolation = false;
             foreach (var method in declaredPublicActions)
             {
@@ -131,14 +131,11 @@ public sealed class AdminActionStyleContractTests
                 }
             }
 
-            if (hasViolation)
-            {
-                actual.Add(type.Name);
-            }
+            if (hasViolation) actual.Add(type.Name);
         }
 
         AssertNoNewAndNoStale("S1", actual, ExplicitTemplateLegacyClasses,
-                              "Admin host 服务类每个公开 action 必须带非空相对模板的 [HttpXxx(...)]（规范 §1 全显式模板式）；override 继承基类显式特性视为合规。存量未重写服务走类粒度例外清单，按模块清零批次（A1→B3）移除。");
+            "Admin host 服务类每个公开 action 必须带非空相对模板的 [HttpXxx(...)]（规范 §1 全显式模板式）；override 继承基类显式特性视为合规。存量未重写服务走类粒度例外清单，按模块清零批次（A1→B3）移除。");
     }
 
     [Fact]
@@ -146,19 +143,14 @@ public sealed class AdminActionStyleContractTests
     {
         var actual = new HashSet<string>(StringComparer.Ordinal);
         foreach (var type in EnumerateAdminServiceTypes())
+        foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
         {
-            foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
-            {
-                var template = GetHttpTemplate(method);
-                if (template is not null && template.StartsWith("/", StringComparison.Ordinal))
-                {
-                    actual.Add(type.Name + "." + method.Name);
-                }
-            }
+            var template = GetHttpTemplate(method);
+            if (template is not null && template.StartsWith("/", StringComparison.Ordinal)) actual.Add(type.Name + "." + method.Name);
         }
 
         AssertNoNewAndNoStale("S2", actual, AbsoluteTemplateLegacy,
-                              "显式模板禁止绝对路径（以 / 开头会绕过 api/{controller} 前缀）；swagger 集成端点为规范 §1 唯一长期豁免。");
+            "显式模板禁止绝对路径（以 / 开头会绕过 api/{controller} 前缀）；swagger 集成端点为规范 §1 唯一长期豁免。");
     }
 
     [Fact]
@@ -170,25 +162,17 @@ public sealed class AdminActionStyleContractTests
         // 防止 URL 随方法名漂移（全量路由由 AdminEndpointGoldenSnapshotTests 冻结）。
         var actual = new HashSet<string>(StringComparer.Ordinal);
         foreach (var type in EnumerateAdminServiceTypes())
+        foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
         {
-            foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
-            {
-                if (method.IsSpecialName || method.IsDefined(typeof(NonActionAttribute), false))
-                {
-                    continue;
-                }
+            if (method.IsSpecialName || method.IsDefined(typeof(NonActionAttribute), false)) continue;
 
-                var configuredName = method.GetCustomAttribute<ApiDescriptionSettingsAttribute>(true)?.Name;
-                var segmentSource = configuredName ?? (GetHttpTemplate(method) is null ? method.Name : null);
-                if (segmentSource != null && segmentSource.EndsWith("Async", StringComparison.Ordinal))
-                {
-                    actual.Add(type.Name + "." + method.Name);
-                }
-            }
+            var configuredName = method.GetCustomAttribute<ApiDescriptionSettingsAttribute>(true)?.Name;
+            var segmentSource = configuredName ?? (GetHttpTemplate(method) is null ? method.Name : null);
+            if (segmentSource != null && segmentSource.EndsWith("Async", StringComparison.Ordinal)) actual.Add(type.Name + "." + method.Name);
         }
 
         AssertNoNewAndNoStale("S3", actual, AsyncRouteSegmentLegacy,
-                              "action 路由段来源（Name 特性 / 无模板时方法名）禁止 Async 后缀（C289 起方法名 Async 后缀由 AsyncSuffixContractTests 强制，URL 段契约独立守护）；URL 冻结期存量走例外。");
+            "action 路由段来源（Name 特性 / 无模板时方法名）禁止 Async 后缀（C289 起方法名 Async 后缀由 AsyncSuffixContractTests 强制，URL 段契约独立守护）；URL 冻结期存量走例外。");
     }
 
     [Fact]
@@ -196,15 +180,11 @@ public sealed class AdminActionStyleContractTests
     {
         var actual = new HashSet<string>(StringComparer.Ordinal);
         foreach (var type in EnumerateAdminServiceTypes())
-        {
             if (type.IsDefined(typeof(AllowAnonymousAttribute), false))
-            {
                 actual.Add(type.Name);
-            }
-        }
 
         AssertNoNewAndNoStale("S4", actual, ClassLevelAllowAnonymousLegacy,
-                              "服务类禁止类级 [AllowAnonymous]（类级特性使全部 action 含写操作匿名可达）；公开端点一律 action 级标注 + 目录 IsPublic 登记。C258 落地后例外清单必须清零。");
+            "服务类禁止类级 [AllowAnonymous]（类级特性使全部 action 含写操作匿名可达）；公开端点一律 action 级标注 + 目录 IsPublic 登记。C258 落地后例外清单必须清零。");
     }
 
     [Fact]
@@ -212,29 +192,19 @@ public sealed class AdminActionStyleContractTests
     {
         var actual = new HashSet<string>(StringComparer.Ordinal);
         foreach (var type in EnumerateAdminServiceTypes())
+        foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
         {
-            foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
-            {
-                if (method.IsSpecialName || method.IsDefined(typeof(NonActionAttribute), false))
-                {
-                    continue;
-                }
+            if (method.IsSpecialName || method.IsDefined(typeof(NonActionAttribute), false)) continue;
 
-                if (GetHttpTemplate(method) is null)
-                {
-                    // 无显式模板的存量（例外类）不重复计 DisplayName 例外；重写批补模板时同步补 DisplayName
-                    continue;
-                }
+            if (GetHttpTemplate(method) is null)
+                // 无显式模板的存量（例外类）不重复计 DisplayName 例外；重写批补模板时同步补 DisplayName
+                continue;
 
-                if (!method.IsDefined(typeof(DisplayNameAttribute), true))
-                {
-                    actual.Add(type.Name + "." + method.Name);
-                }
-            }
+            if (!method.IsDefined(typeof(DisplayNameAttribute), true)) actual.Add(type.Name + "." + method.Name);
         }
 
         AssertNoNewAndNoStale("S5", actual, DisplayNameLegacy,
-                              "公开 action 必须带 [DisplayName(\"中文\")]（规范 §7 元数据必填，Swagger 展示名）。");
+            "公开 action 必须带 [DisplayName(\"中文\")]（规范 §7 元数据必填，Swagger 展示名）。");
     }
 
     [Fact]
@@ -245,10 +215,7 @@ public sealed class AdminActionStyleContractTests
         {
             var source = File.ReadAllText(file);
             var count = BareChineseErrorRegex.Matches(StripComments(source)).Count;
-            if (count > 0)
-            {
-                actual[ToRelative(file)] = count;
-            }
+            if (count > 0) actual[ToRelative(file)] = count;
         }
 
         Assert.Empty(actual);
@@ -285,10 +252,7 @@ public sealed class AdminActionStyleContractTests
     private static string? GetHttpTemplate(MethodInfo method)
     {
         var attribute = method.GetCustomAttribute<HttpMethodAttribute>(true);
-        if (attribute is null)
-        {
-            return null;
-        }
+        if (attribute is null) return null;
 
         return string.IsNullOrWhiteSpace(attribute.Template) ? null : attribute.Template.Trim();
     }
@@ -299,20 +263,14 @@ public sealed class AdminActionStyleContractTests
         {
             typeof(GlobalDictionaryTypeService).Assembly, // GameFrameX.Application.Platform
             typeof(GamePenaltyService).Assembly, // GameFrameX.Application.Platform
-            typeof(BaseService<>).Assembly, // GameFrameX.Core
+            typeof(BaseService<>).Assembly // GameFrameX.Core
         };
         foreach (var assembly in assemblies.Distinct())
-        {
-            foreach (var type in assembly.GetTypes())
-            {
-                if (type.IsClass && !type.IsAbstract && !type.IsGenericTypeDefinition
-                    && typeof(IAdminApiController).IsAssignableFrom(type)
-                    && type.Assembly == assembly)
-                {
-                    yield return type;
-                }
-            }
-        }
+        foreach (var type in assembly.GetTypes())
+            if (type.IsClass && !type.IsAbstract && !type.IsGenericTypeDefinition
+                && typeof(IAdminApiController).IsAssignableFrom(type)
+                && type.Assembly == assembly)
+                yield return type;
     }
 
     private static IEnumerable<string> EnumerateAdminServiceSourceFiles()
@@ -320,17 +278,11 @@ public sealed class AdminActionStyleContractTests
         foreach (var directory in AdminServiceDirectories)
         {
             var path = Path.Combine(RepositoryRoot, directory);
-            if (!Directory.Exists(path))
-            {
-                continue;
-            }
+            if (!Directory.Exists(path)) continue;
 
             foreach (var file in Directory.EnumerateFiles(path, "*.cs", SearchOption.AllDirectories))
             {
-                if (IsBuildOutput(file))
-                {
-                    continue;
-                }
+                if (IsBuildOutput(file)) continue;
 
                 yield return file;
             }
@@ -364,13 +316,11 @@ public sealed class AdminActionStyleContractTests
 
         var actionModel = new ActionModel(method, method.GetCustomAttributes(true));
         foreach (var parameter in method.GetParameters())
-        {
             actionModel.Parameters.Add(new ParameterModel(parameter, parameter.GetCustomAttributes(true))
             {
                 // 框架由 ControllerActionApplicationModelProvider 赋值；ctor 不推导，漏掉则路由参数匹配失效
-                ParameterName = parameter.Name!,
+                ParameterName = parameter.Name!
             });
-        }
 
         var controllerModel = new ControllerModel(controllerType.GetTypeInfo(), controllerType.GetCustomAttributes(true));
         controllerModel.Actions.Add(actionModel);
@@ -396,10 +346,7 @@ public sealed class AdminActionStyleContractTests
     private static string GetRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
-        {
-            directory = directory.Parent;
-        }
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent;
 
         return directory?.FullName ?? throw new InvalidOperationException("Repository root not found from " + AppContext.BaseDirectory);
     }

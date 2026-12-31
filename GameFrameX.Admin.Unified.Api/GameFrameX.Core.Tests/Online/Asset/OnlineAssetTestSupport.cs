@@ -41,10 +41,7 @@ internal static class OnlineAssetTestSupport
         public Task<TResponse> PostAsync<TResponse>(string action, object request, OnlineScopeContext scope) where TResponse : class
         {
             Calls.Add(new OnlineCall(action, request, scope.ServerId));
-            if (_failures.TryGetValue(action, out var failure))
-            {
-                throw failure;
-            }
+            if (_failures.TryGetValue(action, out var failure)) throw failure;
 
             return Task.FromResult((TResponse)Payload);
         }
@@ -59,14 +56,14 @@ internal static class OnlineAssetTestSupport
 
     public static SqlSugarRepository<T> Repository<T>(SqlSugarScopeProvider db) where T : EntityBase, new()
     {
-        return new SqlSugarRepository<T> { Context = db, };
+        return new SqlSugarRepository<T> { Context = db };
     }
 
     public static CurrentUserContext CreateUserContext()
     {
         var identity = new global::System.Security.Claims.ClaimsIdentity("TestAuth");
-        var httpContext = new DefaultHttpContext { User = new global::System.Security.Claims.ClaimsPrincipal(identity), };
-        var accessor = new HttpContextAccessor { HttpContext = httpContext, };
+        var httpContext = new DefaultHttpContext { User = new global::System.Security.Claims.ClaimsPrincipal(identity) };
+        var accessor = new HttpContextAccessor { HttpContext = httpContext };
         return new CurrentUserContext(accessor);
     }
 
@@ -94,7 +91,7 @@ internal static class OnlineAssetTestSupport
             ControlApiPrefix = "ctl",
             OnlineAdminApiPrefix = "online/admin",
             CreatedTime = now,
-            IsDeleted = false,
+            IsDeleted = false
         };
     }
 
@@ -102,9 +99,6 @@ internal static class OnlineAssetTestSupport
     {
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         await db.Insertable(NewArea(Area1001, now)).ExecuteCommandAsync();
-        if (secondArea)
-        {
-            await db.Insertable(NewArea(Area1002, now)).ExecuteCommandAsync();
-        }
+        if (secondArea) await db.Insertable(NewArea(Area1002, now)).ExecuteCommandAsync();
     }
 }

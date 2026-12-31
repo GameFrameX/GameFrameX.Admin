@@ -41,7 +41,7 @@ public sealed class GamePlayerOrderCreateTests
     {
         using (var db = ClientApiTestDb.CreatePostgres())
         {
-            await db.MainDb.Updateable<GameFrameX.Entity.Business.ApplicationEntity>()
+            await db.MainDb.Updateable<ApplicationEntity>()
                 .SetColumns(application => application.Code == "jizhanluoma")
                 .Where(application => application.Id == db.TestApplication.Id).ExecuteCommandAsync();
             await GamePlayerOrderTestContext.SeedAsync(db);
@@ -52,7 +52,7 @@ public sealed class GamePlayerOrderCreateTests
             var provider = new FakePurchasePaymentPayloadProvider();
             var controller = GamePlayerOrderTestContext.CreateController(db, new[] { provider });
 
-            var result = await controller.Create(GamePlayerOrderTestContext.Create(db.TestApplication.Id, productId: productId));
+            var result = await controller.Create(GamePlayerOrderTestContext.Create(db.TestApplication.Id, productId));
 
             Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
             Assert.Equal(1, provider.Calls);
@@ -84,8 +84,10 @@ public sealed class GamePlayerOrderCreateTests
         {
             await GamePlayerOrderTestContext.SeedAsync(db);
             var policy = await db.MainDb.Queryable<GamePlayerOrderPolicyEntity>().SingleAsync();
-            if (missingStart) { policy.SeasonStartAt = null; }
-            else { policy.SeasonEndAt = null; }
+            if (missingStart)
+                policy.SeasonStartAt = null;
+            else
+                policy.SeasonEndAt = null;
             await db.MainDb.Updateable(policy).ExecuteCommandAsync();
             var controller = GamePlayerOrderTestContext.CreateController(db, clock: new MutableTimeProvider(1_800_000_000));
             var reply = ClientApiResultReader.Read(await controller.Create(GamePlayerOrderTestContext.Create(db.TestApplication.Id)));
@@ -104,13 +106,9 @@ public sealed class GamePlayerOrderCreateTests
             await GamePlayerOrderTestContext.SeedAsync(db);
             var policy = await db.MainDb.Queryable<GamePlayerOrderPolicyEntity>().SingleAsync();
             if (season == "future")
-            {
                 policy.SeasonStartAt = 1_800_000_001;
-            }
             else
-            {
                 policy.SeasonEndAt = 1_800_000_000;
-            }
             await db.MainDb.Updateable(policy).ExecuteCommandAsync();
             var controller = GamePlayerOrderTestContext.CreateController(db, clock: new MutableTimeProvider(1_800_000_000));
             var reply = ClientApiResultReader.Read(await controller.Create(GamePlayerOrderTestContext.Create(db.TestApplication.Id)));
@@ -127,10 +125,11 @@ public sealed class GamePlayerOrderCreateTests
             await GamePlayerOrderTestContext.SeedAsync(db);
             var controller = GamePlayerOrderTestContext.CreateController(db);
             var id = GamePlayerOrderTestContext.OrderIdOf(await controller.Create(GamePlayerOrderTestContext.Create(db.TestApplication.Id)));
-            await db.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(row => new GamePlayerOrderEntity {
+            await db.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(row => new GamePlayerOrderEntity
+            {
                 Status = GamePlayerOrderStatusEnum.Shipped
             }).Where(row => row.OrderId == id).ExecuteCommandAsync();
-            var next = await controller.Create(GamePlayerOrderTestContext.Create(db.TestApplication.Id, productId: "100122"));
+            var next = await controller.Create(GamePlayerOrderTestContext.Create(db.TestApplication.Id, "100122"));
             Assert.Equal((int)GamePlayerOrderErrorCode.OfferUnavailable, ClientApiResultReader.Code(ClientApiResultReader.Read(next)));
             Assert.Equal(1, await db.MainDb.Queryable<GamePlayerOrderEntity>().CountAsync());
         }
@@ -180,7 +179,7 @@ public sealed class GamePlayerOrderCreateTests
             var controller = GamePlayerOrderTestContext.CreateController(db);
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Create(
-                GamePlayerOrderTestContext.Create(db.TestApplication.Id, productId: "100122"))));
+                GamePlayerOrderTestContext.Create(db.TestApplication.Id, "100122"))));
 
             Assert.Equal(19800, data.GetProperty("AmountMinor").GetInt64());
             Assert.Equal("offer_AdvancedBattlePassAndLevels", data.GetProperty("OfferKey").GetString());
@@ -195,7 +194,7 @@ public sealed class GamePlayerOrderCreateTests
             await GamePlayerOrderTestContext.SeedAsync(db);
             var controller = GamePlayerOrderTestContext.CreateController(db);
 
-            var root = ClientApiResultReader.Read(await controller.Create(GamePlayerOrderTestContext.Create(db.TestApplication.Id, productId: "999999")));
+            var root = ClientApiResultReader.Read(await controller.Create(GamePlayerOrderTestContext.Create(db.TestApplication.Id, "999999")));
 
             Assert.Equal((int)GamePlayerOrderErrorCode.OfferUnavailable, ClientApiResultReader.Code(root));
             Assert.Equal(0, await db.MainDb.Queryable<GamePlayerOrderEntity>().CountAsync());
@@ -210,7 +209,7 @@ public sealed class GamePlayerOrderCreateTests
             await GamePlayerOrderTestContext.SeedAsync(db);
             var controller = GamePlayerOrderTestContext.CreateController(db);
 
-            var ambiguous = ClientApiResultReader.Read(await controller.Create(GamePlayerOrderTestContext.Create(db.TestApplication.Id, productId: "100300")));
+            var ambiguous = ClientApiResultReader.Read(await controller.Create(GamePlayerOrderTestContext.Create(db.TestApplication.Id, "100300")));
 
             Assert.Equal((int)GamePlayerOrderErrorCode.OfferUnavailable, ClientApiResultReader.Code(ambiguous));
             Assert.Empty(await db.MainDb.Queryable<GamePlayerOrderEntity>().ToListAsync());
@@ -225,7 +224,7 @@ public sealed class GamePlayerOrderCreateTests
             await GamePlayerOrderTestContext.SeedAsync(db);
             var controller = GamePlayerOrderTestContext.CreateController(db);
 
-            var root = ClientApiResultReader.Read(await controller.Create(GamePlayerOrderTestContext.Create(db.TestApplication.Id, productId: "100200")));
+            var root = ClientApiResultReader.Read(await controller.Create(GamePlayerOrderTestContext.Create(db.TestApplication.Id, "100200")));
 
             Assert.Equal((int)GamePlayerOrderErrorCode.OfferUnavailable, ClientApiResultReader.Code(root));
         }
@@ -272,7 +271,7 @@ public sealed class GamePlayerOrderCreateTests
             var controller = GamePlayerOrderTestContext.CreateController(db);
             await controller.Create(GamePlayerOrderTestContext.Create(db.TestApplication.Id));
             var secondTier = GamePlayerOrderTestContext.Create(db.TestApplication.Id,
-                productId: "100122");
+                "100122");
 
             var blocked = ClientApiResultReader.Read(await controller.Create(secondTier));
             Assert.Equal((int)GamePlayerOrderErrorCode.OfferUnavailable, ClientApiResultReader.Code(blocked));
@@ -291,7 +290,7 @@ public sealed class GamePlayerOrderCreateTests
         using var db = ClientApiTestDb.CreatePostgres();
         await GamePlayerOrderTestContext.SeedAsync(db);
         var controller = GamePlayerOrderTestContext.CreateController(db);
-        var request = GamePlayerOrderTestContext.Create(db.TestApplication.Id, productId: "100001");
+        var request = GamePlayerOrderTestContext.Create(db.TestApplication.Id, "100001");
         // 首次提交后调用方未接收回包，再次发送相同内容应得到新的服务端订单。
         await controller.Create(request);
         var next = GamePlayerOrderTestContext.OrderIdOf(await controller.Create(request));
@@ -311,9 +310,9 @@ public sealed class GamePlayerOrderCreateTests
             var controller = GamePlayerOrderTestContext.CreateController(db);
 
             var first = GamePlayerOrderTestContext.OrderIdOf(await controller.Create(
-                GamePlayerOrderTestContext.Create(db.TestApplication.Id, productId: "100001")));
+                GamePlayerOrderTestContext.Create(db.TestApplication.Id, "100001")));
             var second = GamePlayerOrderTestContext.OrderIdOf(await controller.Create(
-                GamePlayerOrderTestContext.Create(db.TestApplication.Id, productId: "100001")));
+                GamePlayerOrderTestContext.Create(db.TestApplication.Id, "100001")));
 
             Assert.NotEqual(first, second);
             Assert.All(await db.MainDb.Queryable<GamePlayerOrderEntity>().ToListAsync(), order =>
@@ -467,14 +466,14 @@ public sealed class GamePlayerOrderCreateTests
                 PlayerId = "3001",
                 AreaId = "2001",
                 OrderId = GamePlayerOrderTestContext.OrderIdOf(created),
-                PackageId = CommerceTestContext.PackageId,
+                PackageId = CommerceTestContext.PackageId
             });
             await controller.ListPendingOrders(new GamePlayerOrderListPendingRequest
             {
                 PlayerId = "3001",
                 AreaId = "2001",
                 Limit = 2,
-                PackageId = CommerceTestContext.PackageId,
+                PackageId = CommerceTestContext.PackageId
             });
 
             Assert.Empty(http.RequestPaths);
@@ -580,7 +579,7 @@ public sealed class GamePlayerOrderCreateTests
                 OrderPayableSeconds = 1800,
                 BattlePassSeason = "season-2026",
                 SeasonStartAt = 1_700_000_000,
-                SeasonEndAt = 1_900_000_000,
+                SeasonEndAt = 1_900_000_000
             }).ExecuteCommand();
             var controller = GamePlayerOrderTestContext.CreateController(db);
             var inArea = GamePlayerOrderTestContext.Create(db.TestApplication.Id, playerId: "3002", areaId: "2002");
@@ -592,5 +591,4 @@ public sealed class GamePlayerOrderCreateTests
             Assert.Equal(GamePlayerOrderTestContext.AreaCatalogVersion, Assert.Single(await db.MainDb.Queryable<GamePlayerOrderEntity>().ToListAsync()).CatalogVersion);
         }
     }
-
 }

@@ -78,10 +78,7 @@ public sealed class SensitiveLogRedactorTests
     public void RepeatedJsonStringEncoding_CannotHideCredentials()
     {
         var value = "{\"Password\":\"multilayer-credential\"}";
-        for (var index = 0; index < 4; index++)
-        {
-            value = JsonSerializer.Serialize(value);
-        }
+        for (var index = 0; index < 4; index++) value = JsonSerializer.Serialize(value);
 
         var result = SensitiveLogRedactor.Redact(value);
         Assert.DoesNotContain("multilayer-credential", result);

@@ -11,8 +11,8 @@ public class LongIdentifierStringSchemaFilterTests
 {
     private static OpenApiSchema ApplyFilter(IDictionary<string, IOpenApiSchema> properties)
     {
-        var schema = new OpenApiSchema { Properties = new Dictionary<string, IOpenApiSchema>(properties), };
-        new LongIdentifierStringSchemaFilter().Apply(schema, new SchemaFilterContext(typeof(object), schemaGenerator: null!, schemaRepository: new SchemaRepository()));
+        var schema = new OpenApiSchema { Properties = new Dictionary<string, IOpenApiSchema>(properties) };
+        new LongIdentifierStringSchemaFilter().Apply(schema, new SchemaFilterContext(typeof(object), null!, new SchemaRepository()));
         return schema;
     }
 
@@ -21,7 +21,7 @@ public class LongIdentifierStringSchemaFilterTests
     {
         var schema = ApplyFilter(new Dictionary<string, IOpenApiSchema>
         {
-            ["id"] = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int64", },
+            ["id"] = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int64" }
         });
 
         Assert.Equal(JsonSchemaType.String, schema.Properties["id"].Type);
@@ -34,11 +34,11 @@ public class LongIdentifierStringSchemaFilterTests
         var schema = ApplyFilter(new Dictionary<string, IOpenApiSchema>
         {
             // 非 Id 结尾的 int64（秒级时间戳）不动
-            ["createdTime"] = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int64", },
+            ["createdTime"] = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int64" },
             // Id 结尾但非 int64（int32 / 本来就是 string 的 DTO）不动
-            ["retryCountId"] = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int32", },
-            ["labelId"] = new OpenApiSchema { Type = JsonSchemaType.String, },
-            ["name"] = new OpenApiSchema { Type = JsonSchemaType.String, },
+            ["retryCountId"] = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int32" },
+            ["labelId"] = new OpenApiSchema { Type = JsonSchemaType.String },
+            ["name"] = new OpenApiSchema { Type = JsonSchemaType.String }
         });
 
         Assert.Equal(JsonSchemaType.Integer, schema.Properties["createdTime"].Type);
@@ -51,10 +51,10 @@ public class LongIdentifierStringSchemaFilterTests
     [Fact]
     public void Apply_IgnoresSchemaWithoutProperties()
     {
-        var schema = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int64", };
+        var schema = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int64" };
 
         // 不抛异常即为通过（空 Properties 分支）
-        new LongIdentifierStringSchemaFilter().Apply(schema, new SchemaFilterContext(typeof(object), schemaGenerator: null!, schemaRepository: new SchemaRepository()));
+        new LongIdentifierStringSchemaFilter().Apply(schema, new SchemaFilterContext(typeof(object), null!, new SchemaRepository()));
 
         Assert.Equal(JsonSchemaType.Integer, schema.Type);
     }

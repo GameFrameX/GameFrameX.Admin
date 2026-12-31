@@ -53,12 +53,12 @@ public class DbInitSettingsDefaultTests
     {
         // 模拟 C278 精简后的 Database.json：主库项仅保留 ConfigId / DbType / ConnectionString
         var configuration = new ConfigurationBuilder()
-                            .AddInMemoryCollection(new Dictionary<string, string?>
-                            {
-                                ["DbConnection:DbType"] = "Sqlite",
-                                ["DbConnection:ConnectionString"] = "DataSource=./db/GameFrameX.Admin.db;",
-                            })
-                            .Build();
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["DbConnection:DbType"] = "Sqlite",
+                ["DbConnection:ConnectionString"] = "DataSource=./db/GameFrameX.Admin.db;"
+            })
+            .Build();
 
         var config = configuration.GetSection("DbConnection").Get<DbConnectionConfig>();
 
@@ -74,11 +74,11 @@ public class DbInitSettingsDefaultTests
     public void JsonBinding_ExplicitSettingsNodes_StillOverrideDefaults()
     {
         var configuration = new ConfigurationBuilder()
-                            .AddInMemoryCollection(new Dictionary<string, string?>
-                            {
-                                ["DbConnection:DbSettings:EnableInitDb"] = "false",
-                            })
-                            .Build();
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["DbConnection:DbSettings:EnableInitDb"] = "false"
+            })
+            .Build();
 
         var config = configuration.GetSection("DbConnection").Get<DbConnectionConfig>();
 

@@ -43,7 +43,7 @@ public sealed class GameAnnouncementWireContractTests
                     AreaId = 915201,
                     StartTime = now - 60,
                     EndTime = now + 3600,
-                    IsActive = true,
+                    IsActive = true
                 };
                 if (populated)
                 {
@@ -66,6 +66,7 @@ public sealed class GameAnnouncementWireContractTests
                     entity.RowVersion = 9;
                     entity.IsEnabled = true;
                 }
+
                 db.Insertable(entity).ExecuteCommand();
                 var stored = db.Queryable<GameAnnouncementEntity>().Single(row => row.Id == entity.Id);
                 var controller = new GameAnnouncementController(new SqlSugarRepository<GameAnnouncementEntity>(db));

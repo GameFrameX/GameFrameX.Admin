@@ -11,7 +11,7 @@ internal sealed class FakeOptionsProvider : IClientApiOptionsProvider
     private EmailOptions _emailOptions = null!;
     private AdvertisementCallbackOptions _adOptions = new();
     private ClientApiTokenPolicyOptions _tokenPolicy = null!;
-    private GameLoginTicketPolicyOptions _ticketPolicy = new() { TicketExpireTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 60, };
+    private GameLoginTicketPolicyOptions _ticketPolicy = new() { TicketExpireTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 60 };
     private OrderPolicyOptions _orderPolicy = new();
     private AreaPolicyOptions _areaPolicy = new();
 
@@ -49,7 +49,7 @@ internal sealed class FakeOptionsProvider : IClientApiOptionsProvider
     {
         return new FakeOptionsProvider
         {
-            _tokenPolicy = new ClientApiTokenPolicyOptions { SigningKey = signingKey, LifetimeMinutes = lifetimeMinutes, },
+            _tokenPolicy = new ClientApiTokenPolicyOptions { SigningKey = signingKey, LifetimeMinutes = lifetimeMinutes }
         };
     }
 
@@ -57,7 +57,7 @@ internal sealed class FakeOptionsProvider : IClientApiOptionsProvider
     {
         return new FakeOptionsProvider
         {
-            _tokenPolicy = new ClientApiTokenPolicyOptions { SigningKey = null, LifetimeMinutes = 60, },
+            _tokenPolicy = new ClientApiTokenPolicyOptions { SigningKey = null, LifetimeMinutes = 60 }
         };
     }
 
@@ -66,8 +66,8 @@ internal sealed class FakeOptionsProvider : IClientApiOptionsProvider
     {
         return new FakeOptionsProvider
         {
-            _tokenPolicy = new ClientApiTokenPolicyOptions { SigningKey = "unit-test-signing-key", LifetimeMinutes = 60, },
-            _ticketPolicy = new GameLoginTicketPolicyOptions { TicketExpireTime = ticketExpireTime, EnableKeyAutoCreate = true, },
+            _tokenPolicy = new ClientApiTokenPolicyOptions { SigningKey = "unit-test-signing-key", LifetimeMinutes = 60 },
+            _ticketPolicy = new GameLoginTicketPolicyOptions { TicketExpireTime = ticketExpireTime, EnableKeyAutoCreate = true }
         };
     }
 
@@ -79,15 +79,15 @@ internal sealed class FakeOptionsProvider : IClientApiOptionsProvider
             {
                 FromEmailAddress = fromAddress,
                 FromEmailSecretId = "secret-id",
-                FromEmailSecretKey = "secret-key",
-            },
+                FromEmailSecretKey = "secret-key"
+            }
         };
     }
 
     public static FakeOptionsProvider WithoutEmailOptions()
     {
 #pragma warning disable CS8625 // 测试桩：模拟未配置邮件选项，接口契约允许返回 null
-        return new FakeOptionsProvider { _emailOptions = null, };
+        return new FakeOptionsProvider { _emailOptions = null };
 #pragma warning restore CS8625
     }
 
@@ -95,8 +95,8 @@ internal sealed class FakeOptionsProvider : IClientApiOptionsProvider
     {
         return new FakeOptionsProvider
         {
-            _tokenPolicy = new ClientApiTokenPolicyOptions { SigningKey = "unit-test-signing-key", LifetimeMinutes = 60, },
-            _areaPolicy = new AreaPolicyOptions { EnableReturnHttpManager = enableReturnHttpManager, },
+            _tokenPolicy = new ClientApiTokenPolicyOptions { SigningKey = "unit-test-signing-key", LifetimeMinutes = 60 },
+            _areaPolicy = new AreaPolicyOptions { EnableReturnHttpManager = enableReturnHttpManager }
         };
     }
 }

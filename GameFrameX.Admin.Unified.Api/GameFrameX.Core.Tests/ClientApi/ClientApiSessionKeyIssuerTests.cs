@@ -32,7 +32,7 @@ public sealed class ClientApiSessionKeyIssuerTests
 
             var saved = await db.MainDb.Queryable<SessionKeyEntity>().FirstAsync(e => e.Kid == result.Kid);
             Assert.NotNull(saved);
-            Assert.Equal(result.Secret, GameFrameX.Core.Service.Business.SecretCrypto.Decrypt(saved.Secret));
+            Assert.Equal(result.Secret, Service.Business.SecretCrypto.Decrypt(saved.Secret));
             Assert.Equal(db.TestApplication.Id, saved.ApplicationId);
             Assert.Equal(expireAt, saved.ExpireTime);
             Assert.NotNull(saved.NotBeforeTime);
@@ -53,7 +53,7 @@ public sealed class ClientApiSessionKeyIssuerTests
             {
                 Seed("sess-app-1-expired", now - 10, db.TestApplication.Id),
                 Seed("sess-app-1-live", now + 3600, db.TestApplication.Id),
-                Seed("sess-app-2-expired", now - 10, db.SeedApplication(202, "session-other").Id),
+                Seed("sess-app-2-expired", now - 10, db.SeedApplication(202, "session-other").Id)
             }).ExecuteCommand();
 
             var issuer = new ClientApiSessionKeyIssuer(db.Repository<SessionKeyEntity>());
@@ -76,7 +76,7 @@ public sealed class ClientApiSessionKeyIssuerTests
             NotBeforeTime = 0,
             ExpireTime = expireTime,
             IsEnabled = true,
-            IsDeleted = false,
+            IsDeleted = false
         };
     }
 }

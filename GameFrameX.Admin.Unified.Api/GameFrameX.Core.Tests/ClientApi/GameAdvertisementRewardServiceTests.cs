@@ -38,7 +38,7 @@ public sealed class GameAdvertisementRewardServiceTests
         {
             var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
             handler.SetJson(DispatchPath, HttpJsonResultData<string>.Success(JsonHelper.Serialize(new GameAdWebHookController.PlayerSendAdvertisementItemResponse())).ToString());
-            var option = new TopOnAdvertisementCallbackOption { signingSecret = "topon-secret", };
+            var option = new TopOnAdvertisementCallbackOption { signingSecret = "topon-secret" };
             var query = BuildTopOnQuery(option, "TX-1001", PlayerId, null);
             SignTopOn(option, query);
             var service = CreateService(db, option, handler, query);
@@ -105,6 +105,7 @@ public sealed class GameAdvertisementRewardServiceTests
             {
                 db.Ado.RollbackTran();
             }
+
             Assert.Equal("adreward:admob:mismatch", db.Queryable<GameAdvertisementRewardEntity>().Single(row => row.TransactionId == "mismatch").IdempotencyKey);
         }
     }
@@ -116,7 +117,7 @@ public sealed class GameAdvertisementRewardServiceTests
         {
             var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
             handler.SetJson(DispatchPath, HttpJsonResultData<string>.Success(JsonHelper.Serialize(new GameAdWebHookController.PlayerSendAdvertisementItemResponse())).ToString());
-            var option = new TopOnAdvertisementCallbackOption { signingSecret = "topon-secret", };
+            var option = new TopOnAdvertisementCallbackOption { signingSecret = "topon-secret" };
             var query = BuildTopOnQuery(option, "TX-2002", PlayerId, null);
             SignTopOn(option, query);
             query["sign"] = "deadbeef";
@@ -139,7 +140,7 @@ public sealed class GameAdvertisementRewardServiceTests
         {
             var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
             handler.SetJson(DispatchPath, HttpJsonResultData<string>.Success(JsonHelper.Serialize(new GameAdWebHookController.PlayerSendAdvertisementItemResponse())).ToString());
-            var option = new TopOnAdvertisementCallbackOption { signingSecret = "topon-secret", };
+            var option = new TopOnAdvertisementCallbackOption { signingSecret = "topon-secret" };
             var query = BuildTopOnQuery(option, "TX-3003", PlayerId, null);
             SignTopOn(option, query);
 
@@ -163,7 +164,7 @@ public sealed class GameAdvertisementRewardServiceTests
             var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
             handler.SetJson(DispatchPath, HttpJsonResultData<string>.Success(JsonHelper.Serialize(new GameAdWebHookController.PlayerSendAdvertisementItemResponse())).ToString());
             // schema 改名：交易参数从默认 trans_id 改为 tx_id（验签串字面量仍按 TopOn 协议固定）
-            var option = new TopOnAdvertisementCallbackOption { signingSecret = "topon-secret", transactionIdParam = "tx_id", };
+            var option = new TopOnAdvertisementCallbackOption { signingSecret = "topon-secret", transactionIdParam = "tx_id" };
             var query = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["tx_id"] = "TX-4004",
@@ -172,7 +173,7 @@ public sealed class GameAdvertisementRewardServiceTests
                 ["reward_amount"] = "10",
                 ["reward_name"] = "coin",
                 ["user_id"] = PlayerId.ToString(),
-                ["is_test"] = "0",
+                ["is_test"] = "0"
             };
             SignTopOn(option, query, "TX-4004");
             var service = CreateService(db, option, handler, query);
@@ -196,10 +197,10 @@ public sealed class GameAdvertisementRewardServiceTests
             var keyBytes = RandomNumberGenerator.GetBytes(32);
             var base64Key = Convert.ToBase64String(keyBytes);
             const string keyId = "12345";
-            var option = new GoogleAdMobAdvertisementCallbackOption { verificationKeys = $"{keyId}={base64Key}", };
+            var option = new GoogleAdMobAdvertisementCallbackOption { verificationKeys = $"{keyId}={base64Key}" };
             var query = BuildAdMobQuery(option, "AD-5005", BuildAdMobCustomData(PlayerId, UserId), keyId);
             SignAdMob(keyBytes, option, query);
-            var advertisementOptions = BuildAdvertisementOptions("GoogleAdMob", option, new Dictionary<string, string>(StringComparer.Ordinal) { [keyId] = base64Key, });
+            var advertisementOptions = BuildAdvertisementOptions("GoogleAdMob", option, new Dictionary<string, string>(StringComparer.Ordinal) { [keyId] = base64Key });
             var service = CreateService(db, advertisementOptions, handler, query);
 
             var result = await service.ReceiveAdMobAsync();
@@ -224,11 +225,11 @@ public sealed class GameAdvertisementRewardServiceTests
             var keyBytes = RandomNumberGenerator.GetBytes(32);
             var base64Key = Convert.ToBase64String(keyBytes);
             const string keyId = "12345";
-            var option = new GoogleAdMobAdvertisementCallbackOption { verificationKeys = $"{keyId}={base64Key}", };
+            var option = new GoogleAdMobAdvertisementCallbackOption { verificationKeys = $"{keyId}={base64Key}" };
             var query = BuildAdMobQuery(option, "AD-6006", BuildAdMobCustomData(PlayerId, UserId), keyId);
             SignAdMob(keyBytes, option, query);
             query["signature"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-            var advertisementOptions = BuildAdvertisementOptions("GoogleAdMob", option, new Dictionary<string, string>(StringComparer.Ordinal) { [keyId] = base64Key, });
+            var advertisementOptions = BuildAdvertisementOptions("GoogleAdMob", option, new Dictionary<string, string>(StringComparer.Ordinal) { [keyId] = base64Key });
             var service = CreateService(db, advertisementOptions, handler, query);
 
             var result = await service.ReceiveAdMobAsync();
@@ -248,11 +249,11 @@ public sealed class GameAdvertisementRewardServiceTests
         {
             var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
             handler.SetJson(DispatchPath, HttpJsonResultData<string>.Success(JsonHelper.Serialize(new GameAdWebHookController.PlayerSendAdvertisementItemResponse())).ToString());
-            var option = new UnityAdsAdvertisementCallbackOption { signingSecret = "unity-secret", };
+            var option = new UnityAdsAdvertisementCallbackOption { signingSecret = "unity-secret" };
             var query = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["sid"] = PlayerId.ToString(),
-                ["oid"] = "OID-7007",
+                ["oid"] = "OID-7007"
             };
             query["hmac"] = SignUnityAds(option.signingSecret, query["sid"], query["oid"]);
             var service = CreateService(db, BuildAdvertisementOptions("UnityAds", option), handler, query);
@@ -276,12 +277,12 @@ public sealed class GameAdvertisementRewardServiceTests
         {
             var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
             handler.SetJson(DispatchPath, HttpJsonResultData<string>.Success(JsonHelper.Serialize(new GameAdWebHookController.PlayerSendAdvertisementItemResponse())).ToString());
-            var option = new UnityAdsAdvertisementCallbackOption { signingSecret = "unity-secret", };
+            var option = new UnityAdsAdvertisementCallbackOption { signingSecret = "unity-secret" };
             var query = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["sid"] = PlayerId.ToString(),
                 ["oid"] = "OID-8008",
-                ["hmac"] = "deadbeef",
+                ["hmac"] = "deadbeef"
             };
             var service = CreateService(db, BuildAdvertisementOptions("UnityAds", option), handler, query);
 
@@ -301,7 +302,7 @@ public sealed class GameAdvertisementRewardServiceTests
         using (var db = CreateDb())
         {
             var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
-            var option = new TopOnAdvertisementCallbackOption { signingSecret = "topon-secret", };
+            var option = new TopOnAdvertisementCallbackOption { signingSecret = "topon-secret" };
             var query = BuildTopOnQuery(option, "TX-9009", PlayerId, null);
             SignTopOn(option, query);
 
@@ -341,7 +342,7 @@ public sealed class GameAdvertisementRewardServiceTests
             db.SeedPackage(6002, "ad.other", otherApplication);
             var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
             handler.SetJson(DispatchPath, HttpJsonResultData<string>.Success(JsonHelper.Serialize(new GameAdWebHookController.PlayerSendAdvertisementItemResponse())).ToString());
-            var option = new TopOnAdvertisementCallbackOption { signingSecret = "isolated-ad-secret", };
+            var option = new TopOnAdvertisementCallbackOption { signingSecret = "isolated-ad-secret" };
             var foreign = BuildTopOnQuery(option, "SAME-TX", 7101, null);
             SignTopOn(option, foreign);
             var rejected = await CreateService(db, option, handler, foreign).ReceiveTopOnAsync();
@@ -369,7 +370,7 @@ public sealed class GameAdvertisementRewardServiceTests
             db.SeedPlayer(7102, UserId, AreaId);
             var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
             handler.SetJson(DispatchPath, HttpJsonResultData<string>.Success(JsonHelper.Serialize(new GameAdWebHookController.PlayerSendAdvertisementItemResponse())).ToString());
-            var option = new TopOnAdvertisementCallbackOption { signingSecret = "isolated-ad-secret", };
+            var option = new TopOnAdvertisementCallbackOption { signingSecret = "isolated-ad-secret" };
             var query = BuildTopOnQuery(option, "BOUND-TX", PlayerId, null);
             SignTopOn(option, query);
             Assert.True((await CreateService(db, option, handler, query).ReceiveTopOnAsync()).IsValid);
@@ -449,7 +450,7 @@ public sealed class GameAdvertisementRewardServiceTests
         var service = new GameAdvertisementRewardService(provider, db.Repository<GameAdvertisementRewardEntity>(), db.Repository<GameAreaEntity>(), new HttpClient(handler), new HttpContextAccessor { HttpContext = context }, factory);
         return new GameAdWebHookController(db.Repository<GamePlayerAdvertisementEntity>(), db.Repository<GamePlayerEntity>(), provider, service, factory)
         {
-            ControllerContext = new ControllerContext { HttpContext = context },
+            ControllerContext = new ControllerContext { HttpContext = context }
         };
     }
 
@@ -476,14 +477,14 @@ public sealed class GameAdvertisementRewardServiceTests
 #pragma warning disable CS8620 // 测试输入 Dictionary<string,string> 与 QueryString.Create 期望的 string? 仅可空性差异，运行时等价
         httpContext.Request.QueryString = QueryString.Create(query);
 #pragma warning restore CS8620
-        var accessor = new HttpContextAccessor { HttpContext = httpContext, };
+        var accessor = new HttpContextAccessor { HttpContext = httpContext };
         var optionsProvider = new FakeAdvertisementOptionsProvider(advertisementOptions);
         var playerRepository = db.Repository<GamePlayerEntity>();
         var factory = new AdvertisementCallbackFactory(new IAdvertisementCallbackHandler[]
         {
             new TopOnAdvertisementCallbackHandler(playerRepository),
             new AdMobAdvertisementCallbackHandler(playerRepository),
-            new UnityAdsAdvertisementCallbackHandler(playerRepository),
+            new UnityAdsAdvertisementCallbackHandler(playerRepository)
         });
         return new GameAdvertisementRewardService(
             optionsProvider,
@@ -501,7 +502,7 @@ public sealed class GameAdvertisementRewardServiceTests
             Provider = provider,
             PackageId = packageId,
             ConfigJson = JsonHelper.Serialize(option),
-            AdMobKeys = adMobKeys ?? new Dictionary<string, string>(StringComparer.Ordinal),
+            AdMobKeys = adMobKeys ?? new Dictionary<string, string>(StringComparer.Ordinal)
         };
     }
 
@@ -516,7 +517,7 @@ public sealed class GameAdvertisementRewardServiceTests
             [option.rewardNameParam] = "coin",
             [option.userIdParam] = playerId.ToString(),
             ["is_test"] = "0",
-            [option.signParam] = signOverride ?? string.Empty,
+            [option.signParam] = signOverride ?? string.Empty
         };
         return query;
     }
@@ -531,7 +532,7 @@ public sealed class GameAdvertisementRewardServiceTests
             [option.rewardAmountParam] = "10",
             [option.customDataParam] = customData,
             [option.keyIdParam] = keyId,
-            [option.signatureParam] = string.Empty,
+            [option.signatureParam] = string.Empty
         };
     }
 
@@ -541,7 +542,7 @@ public sealed class GameAdvertisementRewardServiceTests
         {
             PlayerId = playerId.ToString(),
             UserId = userId.ToString(),
-            IsSandbox = "false",
+            IsSandbox = "false"
         });
     }
 
@@ -568,9 +569,9 @@ public sealed class GameAdvertisementRewardServiceTests
     private static void SignAdMob(byte[] keyBytes, GoogleAdMobAdvertisementCallbackOption option, Dictionary<string, string> query)
     {
         var stringToSign = string.Join("&", query
-                                            .Where(p => p.Key != option.signatureParam && p.Key != option.keyIdParam)
-                                            .OrderBy(p => p.Key, StringComparer.Ordinal)
-                                            .Select(p => p.Key + "=" + p.Value));
+            .Where(p => p.Key != option.signatureParam && p.Key != option.keyIdParam)
+            .OrderBy(p => p.Key, StringComparer.Ordinal)
+            .Select(p => p.Key + "=" + p.Value));
         var expected = CanonicalRequestBuilder.HmacSha256(keyBytes, stringToSign);
         query[option.signatureParam] = Convert.ToBase64String(expected);
     }

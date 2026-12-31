@@ -62,12 +62,12 @@ public sealed class ApplicationJobsPostgresTests
             var roleB = await database.SeedRoleAsync("PG_JOB_B", RoleUsageEnum.ApplicationTemplate, false, SendButton, ScheduleButton);
             await database.SeedMembershipAsync(appA, UserA, roleA);
             await database.SeedMembershipAsync(appB, UserB, roleB);
+
             async Task BindAsync(string route, long button)
             {
                 var normalized = ApiEndpointIdentity.NormalizeRoutePath(route);
                 var endpoint = await db.Queryable<GlobalApiEndpointEntity>().FirstAsync(row => row.HttpMethod == "POST" && row.RoutePath == normalized);
-                if (endpoint == null)
-                    { await InsertAsync(new GlobalApiEndpointEntity { Id = GameFrameX.Foundation.Utility.DistributedSystem.Snowflake.SnowFlakeIdHelper.Instance.NextId(), HttpMethod = "POST", RoutePath = normalized }); }
+                if (endpoint == null) await InsertAsync(new GlobalApiEndpointEntity { Id = Foundation.Utility.DistributedSystem.Snowflake.SnowFlakeIdHelper.Instance.NextId(), HttpMethod = "POST", RoutePath = normalized });
                 await database.BindEndpointAsync("POST", normalized, button);
             }
 
@@ -78,19 +78,21 @@ public sealed class ApplicationJobsPostgresTests
                     Id = mailId, ApplicationId = applicationId, CreatedId = userId, AreaId = areaId,
                     PlayerIdListJson = "[\"" + recipient + "\"]", Title = "mail-" + mailId, SubTitle = "subtitle", Body = "body-" + mailId,
                     AttachmentsJson = "[]", Status = GameMailStatus.Draft, MailType = GameMailType.SystemMail,
-                    ExpirationTime = DateTimeOffset.UtcNow.AddDays(7).ToUnixTimeSeconds(),
+                    ExpirationTime = DateTimeOffset.UtcNow.AddDays(7).ToUnixTimeSeconds()
                 });
                 await InsertAsync(new GameTimeJobEntity
                 {
                     Id = mailId + 1000, ApplicationId = applicationId, CreatedId = userId, SubmittedBy = userId, InstructionVersion = 1, RowVersion = 0, MailId = mailId,
-                    Name = nameof(GameMailDeliveryJob), Description = "mail-job-" + mailId, Source = "Manual", Cron = "* * * * * *", IsOnce = true,
+                    Name = nameof(GameMailDeliveryJob), Description = "mail-job-" + mailId, Source = "Manual", Cron = "* * * * * *", IsOnce = true
                 });
             }
 
-            async Task InsertAsync<T>(T entity) where T : GameFrameX.Entity.Base.EntityBasic, new()
+            async Task InsertAsync<T>(T entity) where T : Entity.Base.EntityBasic, new()
             {
                 foreach (var property in typeof(T).GetProperties().Where(property => property.CanWrite && property.PropertyType == typeof(string)))
-                    { if (property.GetValue(entity) == null) { property.SetValue(entity, string.Empty); } }
+                    if (property.GetValue(entity) == null)
+                        property.SetValue(entity, string.Empty);
+
                 entity.IsEnabled = true;
                 entity.IsDeleted = false;
                 await db.Insertable(entity).ExecuteCommandAsync();
@@ -121,13 +123,15 @@ public sealed class ApplicationJobsPostgresTests
                 using (var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true }))
                 {
                     using (var firstScope = provider.CreateScope())
-                    { using (var secondScope = provider.CreateScope())
                     {
-                        Assert.Same(db, firstScope.ServiceProvider.GetRequiredService<ISqlSugarClient>());
-                        Assert.Same(db, secondScope.ServiceProvider.GetRequiredService<ISqlSugarClient>());
-                        Assert.NotSame(firstScope.ServiceProvider.GetRequiredService<SqlSugarRepository<GameMailEntity>>(),
-                            secondScope.ServiceProvider.GetRequiredService<SqlSugarRepository<GameMailEntity>>());
-                    } }
+                        using (var secondScope = provider.CreateScope())
+                        {
+                            Assert.Same(db, firstScope.ServiceProvider.GetRequiredService<ISqlSugarClient>());
+                            Assert.Same(db, secondScope.ServiceProvider.GetRequiredService<ISqlSugarClient>());
+                            Assert.NotSame(firstScope.ServiceProvider.GetRequiredService<SqlSugarRepository<GameMailEntity>>(),
+                                secondScope.ServiceProvider.GetRequiredService<SqlSugarRepository<GameMailEntity>>());
+                        }
+                    }
 
                     var now = new DateTime(2026, 12, 12, 12, 0, 0);
                     GameTimeJobDispatchJob.ResetTrackingForTests();
@@ -157,12 +161,15 @@ public sealed class ApplicationJobsPostgresTests
                         await SeedMailAndJobAsync(604, appB, UserB, 92, 702);
                         await ScanAsync();
                         if (revocation == "membership")
-                            { await database.RevokeMembershipAsync(appA, UserA); }
+                        {
+                            await database.RevokeMembershipAsync(appA, UserA);
+                        }
                         else
                         {
                             var button = revocation == "send" ? SendButton : ScheduleButton;
                             await db.Deleteable<RoleMenuEntity>().Where(row => row.RoleId == roleA && row.MenuId == button).ExecuteCommandAsync();
                         }
+
                         now = now.AddSeconds(2);
                         await ScanAsync();
                         var denied = Assert.IsType<BusinessException>(Assert.Single(logger.Errors));
@@ -199,24 +206,33 @@ public sealed class ApplicationJobsPostgresTests
                         {
                             ReadServiceTestAuthorization.Enter("api/gameTimeJob/update", editor, appA);
                             var jobs = new GameTimeJobService(new SqlSugarRepository<GameTimeJobEntity>(db));
-                            await jobs.UpdateAsync(new UpdateGameTimeJobEntityRequest { Id = 1605, MailId = 605,
-                                Name = nameof(GameMailDeliveryJob), Cron = "* * * * * *", IsOnce = true, RowVersion = 0 });
+                            await jobs.UpdateAsync(new UpdateGameTimeJobEntityRequest
+                            {
+                                Id = 1605, MailId = 605,
+                                Name = nameof(GameMailDeliveryJob), Cron = "* * * * * *", IsOnce = true, RowVersion = 0
+                            });
                         }
-                        finally { contextAccessor.HttpContext = previous; }
+                        finally
+                        {
+                            contextAccessor.HttpContext = previous;
+                        }
+
                         var edited = await db.Queryable<GameTimeJobEntity>().InSingleAsync(1605);
                         Assert.Equal(UserB, edited.CreatedId);
                         Assert.Equal(editor, edited.SubmittedBy);
                         Assert.Equal(2, edited.InstructionVersion);
+
                         async Task Deliver(long actor, long mail, long version)
                         {
                             using (var scope = provider.CreateScope())
                             {
                                 using (var execution = new ApplicationExecutionContext(appA, actor, mail) { JobId = mail + 1000, InstructionVersion = version }.Enter())
                                 {
-                                    await (await scope.ServiceProvider.GetRequiredService<GameMailDeliveryJob>().ExecuteAsync(CancellationToken.None));
+                                    await await scope.ServiceProvider.GetRequiredService<GameMailDeliveryJob>().ExecuteAsync(CancellationToken.None);
                                 }
                             }
                         }
+
                         await Assert.ThrowsAsync<BusinessException>(() => Deliver(UserB, 605, 1));
                         Assert.Equal(3, handler.Requests.Count);
                         await db.Deleteable<RoleMenuEntity>().Where(row => row.RoleId == editorRole && row.MenuId == SendButton).ExecuteCommandAsync();
@@ -233,7 +249,7 @@ public sealed class ApplicationJobsPostgresTests
                         // 合成 V2 已升级行：来源仍是系统，实际编辑者未知。运行时守卫在迁移前同样拒绝认领。
                         await SeedMailAndJobAsync(607, appA, 0, 91, 701);
                         await db.Updateable<GameTimeJobEntity>().SetColumns(row => new GameTimeJobEntity
-                            { SubmittedBy = null, CreatedId = 0, UpdatedId = 0, Source = "System", UpdateCount = 1 })
+                                { SubmittedBy = null, CreatedId = 0, UpdatedId = 0, Source = "System", UpdateCount = 1 })
                             .Where(row => row.Id == 1607).ExecuteCommandAsync();
                         await Assert.ThrowsAsync<BusinessException>(() => Deliver(0, 607, 1));
                         await AssertMailAsync(607, appA, 0, 91, GameMailStatus.Draft);
@@ -293,13 +309,13 @@ public sealed class ApplicationJobsPostgresTests
             var body = await request.Content!.ReadAsStringAsync(cancellationToken);
             Requests.Enqueue(new CapturedMail(request.RequestUri!, body, execution!));
             var arrival = Interlocked.Increment(ref _arrivals);
-            if (arrival == 2) { _firstPair.TrySetResult(true); }
-            if (arrival <= 2) { await _firstPair.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken); }
+            if (arrival == 2) _firstPair.TrySetResult(true);
+            if (arrival <= 2) await _firstPair.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
             Assert.Equal(execution, ApplicationExecutionContext.Current);
             var envelope = HttpJsonResultData<string>.Success(JsonHelper.Serialize(new PostMailResponse()));
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(JsonHelper.Serialize(envelope), Encoding.UTF8, "application/json"),
+                Content = new StringContent(JsonHelper.Serialize(envelope), Encoding.UTF8, "application/json")
             };
         }
     }

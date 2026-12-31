@@ -16,18 +16,19 @@ public sealed class ManagedFileStaticAccessTests
     public async Task StaticFiles_ExposeOnlyPublicAvatarAndUnmanagedBrandAssets(bool postgres)
     {
         PostgresTestDatabase? isolated = null;
-        GameFrameX.Core.Cache.SqlSugarCache.Configure(new GameFrameX.Core.Cache.MemoryCacheService());
+        Cache.SqlSugarCache.Configure(new Cache.MemoryCacheService());
         if (postgres)
         {
             var available = PostgresTestDatabase.TryCreate(out isolated, out var reason);
             Skip.IfNot(available, reason);
         }
+
         using (var ownedDatabase = isolated)
         {
             var sqlitePath = Path.Combine(Path.GetTempPath(), $"gfx_private_files_{Guid.NewGuid():N}.db");
             var config = isolated?.BuildDbConfig("main", false) ?? new GameFrameX.Core.Option.DbConnectionConfig
             {
-                ConfigId = "main", DbType = DbType.Sqlite, ConnectionString = $"DataSource={sqlitePath}",
+                ConfigId = "main", DbType = DbType.Sqlite, ConnectionString = $"DataSource={sqlitePath}"
             };
             SqlSugarSetup.SetDbConfig(config);
             try
@@ -39,7 +40,7 @@ public sealed class ManagedFileStaticAccessTests
                     {
                         Row(1001, "Self", "signature"), Row(1002, "Self", "avatar"),
                         Row(1003, "Platform", "file"), Row(1004, "Application", "file"),
-                        Row(1005, "Unknown", "file"), Row(1006, "Self", "avatar"),
+                        Row(1005, "Unknown", "file"), Row(1006, "Self", "avatar")
                     };
                     rows[3].ApplicationId = 42;
                     rows[5].IsDeleted = true;
@@ -49,6 +50,7 @@ public sealed class ManagedFileStaticAccessTests
                         var path = row.Url!;
                         Assert.Equal(row.Id == 1002, await ManagedFileStaticAccess.CanServeAsync(db, path, "https://admin.test" + path));
                     }
+
                     Assert.False(await ManagedFileStaticAccess.CanServeAsync(db, "/Upload/999999.png", "https://admin.test/Upload/999999.png"));
                     Assert.False(await ManagedFileStaticAccess.CanServeAsync(db, "/Upload/legacy_orders.xlsx", "https://admin.test/Upload/legacy_orders.xlsx"));
                     Assert.False(await ManagedFileStaticAccess.CanServeAsync(db, "/Export/gamePlayerOrder/orders_export.xlsx", "https://admin.test/Export/gamePlayerOrder/orders_export.xlsx"));
@@ -57,14 +59,17 @@ public sealed class ManagedFileStaticAccessTests
             }
             finally
             {
-                if (!postgres) { global::System.IO.File.Delete(sqlitePath); }
+                if (!postgres) File.Delete(sqlitePath);
             }
         }
     }
 
-    private static FileEntity Row(long id, string scope, string source) => new()
+    private static FileEntity Row(long id, string scope, string source)
     {
-        Id = id, FileScope = scope, SourceModule = source, OwnerUserId = scope == "Self" ? 71 : null,
-        Url = $"/Upload/{id}.png", IsDeleted = false,
-    };
+        return new FileEntity
+        {
+            Id = id, FileScope = scope, SourceModule = source, OwnerUserId = scope == "Self" ? 71 : null,
+            Url = $"/Upload/{id}.png", IsDeleted = false
+        };
+    }
 }

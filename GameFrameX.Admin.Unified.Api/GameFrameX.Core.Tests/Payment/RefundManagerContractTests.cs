@@ -22,14 +22,11 @@ public class RefundManagerContractTests
             new XsollaRefundManager(),
             new AppleRefundManager(),
             new GoogleRefundManager(),
-            new AliPayRefundManager(),
+            new AliPayRefundManager()
         };
 
         var channelNames = PaymentChannelRegistry.GetChannelNames();
-        foreach (var manager in managers)
-        {
-            Assert.Contains(manager.ChannelName, channelNames);
-        }
+        foreach (var manager in managers) Assert.Contains(manager.ChannelName, channelNames);
 
         Assert.Equal(4, managers.Select(m => m.ChannelName).Distinct(StringComparer.OrdinalIgnoreCase).Count());
     }
@@ -69,7 +66,7 @@ public class RefundManagerContractTests
         {
             new XsollaRefundManager(),
             new GoogleRefundManager(),
-            new AliPayRefundManager(),
+            new AliPayRefundManager()
         };
 
         foreach (var manager in managers)
@@ -101,7 +98,7 @@ public class RefundManagerContractTests
     public async Task Xsolla_RefundAsync_WithoutTransactionId_Fails()
     {
         var settings = new GameFrameX.Payment.Xsolla.Option.XsollaPayOptionSetting();
-        var context = new RefundOrderContext { TransactionId = string.Empty, };
+        var context = new RefundOrderContext { TransactionId = string.Empty };
         var response = await new XsollaRefundManager().RefundAsync(context, settings, new HttpClient());
 
         Assert.False(response.IsSuccess);
@@ -121,7 +118,7 @@ public class RefundManagerContractTests
     public async Task AliPay_RefundAsync_WithoutOutTradeNo_Fails()
     {
         var settings = new GameFrameX.Payment.AliPay.AliPayOptionSetting();
-        var context = new RefundOrderContext { OutTradeNo = string.Empty, };
+        var context = new RefundOrderContext { OutTradeNo = string.Empty };
         var response = await new AliPayRefundManager().RefundAsync(context, settings, new HttpClient());
 
         Assert.False(response.IsSuccess);
@@ -133,29 +130,31 @@ public class RefundManagerContractTests
     {
         var service = new GameFrameX.Application.CommerceCenter.GamePlayerOrderFulfillment.GamePlayerOrderChannelRefundService(
             new IRefundManager[] { new AppleRefundManager() }, null!, null!);
-        var error = await Assert.ThrowsAsync<GameFrameX.Core.Exceptions.BusinessException>(() =>
+        var error = await Assert.ThrowsAsync<Exceptions.BusinessException>(() =>
             service.RefundByOrderAsync(new GameFrameX.Entity.Business.Game.GamePlayerOrderEntity { PayChannel = "apple" }, "test"));
-        Assert.Equal((int)GameFrameX.Core.Enum.Errors.PaymentErrorCode.RefundNotSupported, error.Code);
+        Assert.Equal((int)PaymentErrorCode.RefundNotSupported, error.Code);
     }
 
     [Theory]
-    [InlineData("wechat", false, GameFrameX.Core.Enum.Errors.PaymentErrorCode.RefundNotSupported)]
-    [InlineData(" WeChat ", true, GameFrameX.Core.Enum.Errors.PaymentErrorCode.RefundNotSupported)]
-    [InlineData("google", false, GameFrameX.Core.Enum.Errors.PaymentErrorCode.RefundNotSupported)]
-    [InlineData("unknown", false, GameFrameX.Core.Enum.Errors.PaymentErrorCode.PayChannelNotSupported)]
-    [InlineData("unknown", true, GameFrameX.Core.Enum.Errors.PaymentErrorCode.PayChannelNotSupported)]
-    [InlineData("alipay", false, GameFrameX.Core.Enum.Errors.PaymentErrorCode.RefundConfigMissing)]
+    [InlineData("wechat", false, PaymentErrorCode.RefundNotSupported)]
+    [InlineData(" WeChat ", true, PaymentErrorCode.RefundNotSupported)]
+    [InlineData("google", false, PaymentErrorCode.RefundNotSupported)]
+    [InlineData("unknown", false, PaymentErrorCode.PayChannelNotSupported)]
+    [InlineData("unknown", true, PaymentErrorCode.PayChannelNotSupported)]
+    [InlineData("alipay", false, PaymentErrorCode.RefundConfigMissing)]
     public async Task MissingBinding_ChecksCapabilityBeforeConfiguration(string channel, bool query,
-        GameFrameX.Core.Enum.Errors.PaymentErrorCode expected)
+        PaymentErrorCode expected)
     {
         var service = new GameFrameX.Application.CommerceCenter.GamePlayerOrderFulfillment.GamePlayerOrderChannelRefundService(
             new IRefundManager[] { new AppleRefundManager(), new GoogleRefundManager(), new XsollaRefundManager(), new AliPayRefundManager() },
             null!, null!);
         var order = new GameFrameX.Entity.Business.Game.GamePlayerOrderEntity { PayChannel = channel };
-        var error = await Assert.ThrowsAsync<GameFrameX.Core.Exceptions.BusinessException>(async () =>
+        var error = await Assert.ThrowsAsync<Exceptions.BusinessException>(async () =>
         {
-            if (query) { await service.QueryByOrderAsync(order); }
-            else { await service.RefundByOrderAsync(order, "test"); }
+            if (query)
+                await service.QueryByOrderAsync(order);
+            else
+                await service.RefundByOrderAsync(order, "test");
         });
         Assert.Equal((int)expected, error.Code);
     }
@@ -175,12 +174,14 @@ public class RefundManagerContractTests
             ApplicationId = 101, SourcePackageId = 202, EffectivePackageId = 201, PayChannel = "alipay",
             PaymentConfigVersionId = version, IsSandbox = sandbox
         };
-        var error = await Assert.ThrowsAsync<GameFrameX.Core.Exceptions.BusinessException>(async () =>
+        var error = await Assert.ThrowsAsync<Exceptions.BusinessException>(async () =>
         {
-            if (query) { await service.QueryByOrderAsync(order); }
-            else { await service.RefundByOrderAsync(order, "test"); }
+            if (query)
+                await service.QueryByOrderAsync(order);
+            else
+                await service.RefundByOrderAsync(order, "test");
         });
-        Assert.Equal((int)GameFrameX.Core.Enum.Errors.PaymentErrorCode.RefundConfigMissing, error.Code);
+        Assert.Equal((int)PaymentErrorCode.RefundConfigMissing, error.Code);
     }
 
     [Fact]

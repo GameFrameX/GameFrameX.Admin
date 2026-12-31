@@ -48,7 +48,7 @@ public sealed class ApplicationMenuContextPostgresTests
                 await host.GrantFromSuperAdministratorAsync(applicationB, ApplicationTestHost.Member, orderRole);
                 await host.Db.Insertable(new RoleEntity { Id = 84001, Code = "menu_platform", Name = "menu_platform", Usage = RoleUsageEnum.Platform, IsEnabled = true, IsDeleted = false }).ExecuteCommandAsync();
                 await host.RoleMenus.GrantRoleMenuAsync(new RoleMenuRequest { Id = 84001, MenuIdList = new List<long> { Id("globalLogOperation:page"), Id("application:add") } });
-                await host.UserRoles.GrantUserRoleAsync(new GameFrameX.Core.Service.User.Dto.UserRoleRequest { UserId = ApplicationTestHost.Member, RoleIdList = new List<long> { 84001 } });
+                await host.UserRoles.GrantUserRoleAsync(new Service.User.Dto.UserRoleRequest { UserId = ApplicationTestHost.Member, RoleIdList = new List<long> { 84001 } });
                 var accessor = new ApplicationTestHttpContextAccessor { HttpContext = ApplicationTestSession.BuildPrincipal(ApplicationTestHost.Member, false) };
                 using (var services = new ServiceCollection().AddSingleton<IHttpContextAccessor>(accessor).BuildServiceProvider())
                 {
@@ -169,15 +169,23 @@ public sealed class ApplicationMenuContextPostgresTests
         await host.SeedEndpointAsync("POST", route, platform, Id(key));
     }
 
-    private static long Id(string key) => StableSeedId.Menu(key);
-    private static void Select(IHttpContextAccessor accessor, long applicationId) => accessor.HttpContext!.Request.Headers[ApplicationAuthorizationService.ApplicationIdHeaderName] = applicationId.ToString();
+    private static long Id(string key)
+    {
+        return StableSeedId.Menu(key);
+    }
+
+    private static void Select(IHttpContextAccessor accessor, long applicationId)
+    {
+        accessor.HttpContext!.Request.Headers[ApplicationAuthorizationService.ApplicationIdHeaderName] = applicationId.ToString();
+    }
+
     private static IEnumerable<MenuResponse> Flatten(IEnumerable<MenuResponse> menus)
     {
         foreach (var menu in menus)
         {
             yield return menu;
-            if (menu.Children == null) { continue; }
-            foreach (var child in Flatten(menu.Children)) { yield return child; }
+            if (menu.Children == null) continue;
+            foreach (var child in Flatten(menu.Children)) yield return child;
         }
     }
 }

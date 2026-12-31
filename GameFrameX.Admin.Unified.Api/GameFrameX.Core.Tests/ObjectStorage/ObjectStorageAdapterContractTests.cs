@@ -113,7 +113,7 @@ public class ObjectStorageAdapterContractTests
     {
         var fake = new FakeObjectStorageAdapter();
         var context = _factory.BuildContext("local", "", null);
-        var payload = new byte[] { 1, 2, 3, };
+        var payload = new byte[] { 1, 2, 3 };
 
         using (var stream = new MemoryStream(payload))
         {
@@ -129,7 +129,7 @@ public class ObjectStorageAdapterContractTests
     public async Task FakeAdapter_OpenReadReturnsWhatWasPut()
     {
         var fake = new FakeObjectStorageAdapter();
-        fake.Stored["Upload/a.bin"] = new byte[] { 9, 8, 7, };
+        fake.Stored["Upload/a.bin"] = new byte[] { 9, 8, 7 };
         var context = _factory.BuildContext("local", "", null);
 
         using (var stream = await fake.OpenReadAsync(context, "Upload/a.bin", default))
@@ -137,7 +137,7 @@ public class ObjectStorageAdapterContractTests
             using (var ms = new MemoryStream())
             {
                 await stream.CopyToAsync(ms);
-                Assert.Equal(new byte[] { 9, 8, 7, }, ms.ToArray());
+                Assert.Equal(new byte[] { 9, 8, 7 }, ms.ToArray());
             }
         }
     }
@@ -155,7 +155,7 @@ public class ObjectStorageAdapterContractTests
     [Fact]
     public async Task FakeAdapter_TestConnectionReturnsBool()
     {
-        var fake = new FakeObjectStorageAdapter { ConnectionResult = true, };
+        var fake = new FakeObjectStorageAdapter { ConnectionResult = true };
         var context = _factory.BuildContext("local", "", null);
 
         Assert.True(await fake.TestConnectionAsync(context, default));
@@ -200,10 +200,7 @@ public class ObjectStorageAdapterContractTests
 
         public Task<Stream> OpenReadAsync(ObjectStorageAdapterContext context, string objectKey, CancellationToken cancellationToken = default)
         {
-            if (!Stored.TryGetValue(objectKey, out var bytes))
-            {
-                throw new FileNotFoundException("对象不存在：" + objectKey);
-            }
+            if (!Stored.TryGetValue(objectKey, out var bytes)) throw new FileNotFoundException("对象不存在：" + objectKey);
 
             return Task.FromResult<Stream>(new MemoryStream(bytes));
         }

@@ -23,8 +23,8 @@ public class PlatformCaptchaConfigTests
             ImageOption = new PlatformCaptchaImageSettings
             {
                 BubbleMinRadius = 20,
-                BubbleMaxRadius = 10,
-            },
+                BubbleMaxRadius = 10
+            }
         };
 
         Assert.ThrowsAny<Exception>(() => PlatformCaptchaConfigProvider.Validate(settings));
@@ -33,7 +33,7 @@ public class PlatformCaptchaConfigTests
     [Fact]
     public void Validate_RejectsInvalidVersion()
     {
-        var settings = new PlatformCaptchaSettings { Version = 0, };
+        var settings = new PlatformCaptchaSettings { Version = 0 };
 
         Assert.ThrowsAny<Exception>(() => PlatformCaptchaConfigProvider.Validate(settings));
     }

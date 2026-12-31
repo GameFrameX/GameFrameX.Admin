@@ -33,7 +33,7 @@ public class SystemAuthServiceSetupPasswordTests
             var output = await svc.SetupSuperAdminPasswordAsync(new SetupSuperAdminPasswordRequest
             {
                 Password = "Abc12345",
-                ConfirmPassword = "Abc12345",
+                ConfirmPassword = "Abc12345"
             });
 
             // 自动登录：复用 CreateTokenAsync 链（Fake Jwt 返回固定令牌 + SuperAdmin 身份）
@@ -63,7 +63,7 @@ public class SystemAuthServiceSetupPasswordTests
             var ex = await Assert.ThrowsAsync<BusinessException>(() => svc.SetupSuperAdminPasswordAsync(new SetupSuperAdminPasswordRequest
             {
                 Password = "Abc12345",
-                ConfirmPassword = "Abc12345",
+                ConfirmPassword = "Abc12345"
             }));
 
             // fail-closed：已配置（无论向导设置或 seed 已配置）永久拒绝，且原密码不被覆盖
@@ -85,7 +85,7 @@ public class SystemAuthServiceSetupPasswordTests
             var ex = await Assert.ThrowsAsync<BusinessException>(() => svc.SetupSuperAdminPasswordAsync(new SetupSuperAdminPasswordRequest
             {
                 Password = "Abc12345",
-                ConfirmPassword = "Abc54321",
+                ConfirmPassword = "Abc54321"
             }));
 
             Assert.Equal(SystemUserErrorCode.SetupPasswordConfirmMismatch, (SystemUserErrorCode)ex.ErrorCode!);
@@ -115,7 +115,7 @@ public class SystemAuthServiceSetupPasswordTests
                 var ex = await Assert.ThrowsAsync<BusinessException>(() => svc.SetupSuperAdminPasswordAsync(new SetupSuperAdminPasswordRequest
                 {
                     Password = "abc123",
-                    ConfirmPassword = "abc123",
+                    ConfirmPassword = "abc123"
                 }));
 
                 Assert.Equal(SystemUserErrorCode.PasswordPolicyViolation, ex.ErrorCode);
@@ -141,7 +141,7 @@ public class SystemAuthServiceSetupPasswordTests
             var ex = await Assert.ThrowsAsync<BusinessException>(() => svc.LoginAsync(new LoginRequest
             {
                 Account = "superadmin",
-                Password = "123456",
+                Password = "123456"
             }));
 
             // 未配置窗口内密码登录被拒并引导设置，不给"账号或密码错误"误导
@@ -166,7 +166,7 @@ public class SystemAuthServiceSetupPasswordTests
             await svc.SetupSuperAdminPasswordAsync(new SetupSuperAdminPasswordRequest
             {
                 Password = "Abc12345",
-                ConfirmPassword = "Abc12345",
+                ConfirmPassword = "Abc12345"
             });
             var configured = await svc.GetLoginConfigAsync();
             Assert.True(configured.Data.SuperAdminPasswordConfigured);

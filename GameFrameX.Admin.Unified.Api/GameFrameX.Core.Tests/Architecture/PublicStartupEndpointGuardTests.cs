@@ -15,7 +15,7 @@ public sealed class PublicStartupEndpointGuardTests
     {
         "GameFrameX.Client.Api.RemoteConfig.GameRemoteConfigController.GetInfo",
         "GameFrameX.Client.Api.GameAppVersion.GameAppVersionController.GetInfo",
-        "GameFrameX.Client.Api.GameAssetPackageVersion.GameAssetPackageVersionController.GetInfo",
+        "GameFrameX.Client.Api.GameAssetPackageVersion.GameAssetPackageVersionController.GetInfo"
     };
 
     [Fact]
@@ -24,22 +24,22 @@ public sealed class PublicStartupEndpointGuardTests
         // SignatureValidationMiddleware 仅注册于 Client.Api，但 Hub.Api / Web.Api 打标属误导性死代码，一并守护
         var assemblies = new[]
         {
-            typeof(GameRemoteConfigController).Assembly,                      // GameFrameX.Client.Api
+            typeof(GameRemoteConfigController).Assembly, // GameFrameX.Client.Api
             typeof(GameFrameX.Hub.Api.Controllers.PackageBuildReportController).Assembly, // GameFrameX.Hub.Api
-            typeof(GameFrameX.Web.Api.ApiRouting.AdminApiControllerConvention).Assembly,       // GameFrameX.Web.Api
+            typeof(GameFrameX.Web.Api.ApiRouting.AdminApiControllerConvention).Assembly // GameFrameX.Web.Api
         };
 
         var marked = assemblies
-                     .SelectMany(a => a.GetTypes())
-                     .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
-                     .Select(m => new { Method = m, Attr = m.GetCustomAttribute<PublicStartupEndpointAttribute>(inherit: false) })
-                     .Where(x => x.Attr != null)
-                     .Select(x => x.Method.DeclaringType!.FullName + "." + x.Method.Name)
-                     .OrderBy(x => x, StringComparer.Ordinal)
-                     .ToList();
+            .SelectMany(a => a.GetTypes())
+            .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            .Select(m => new { Method = m, Attr = m.GetCustomAttribute<PublicStartupEndpointAttribute>(false) })
+            .Where(x => x.Attr != null)
+            .Select(x => x.Method.DeclaringType!.FullName + "." + x.Method.Name)
+            .OrderBy(x => x, StringComparer.Ordinal)
+            .ToList();
 
         var expected = ExpectedMarkedEndpoints.OrderBy(x => x, StringComparer.Ordinal).ToList();
         Assert.True(marked.SequenceEqual(expected),
-                    $"[PublicStartupEndpoint] 集合漂移。实际：[{string.Join(", ", marked)}]；预期：[{string.Join(", ", expected)}]");
+            $"[PublicStartupEndpoint] 集合漂移。实际：[{string.Join(", ", marked)}]；预期：[{string.Join(", ", expected)}]");
     }
 }

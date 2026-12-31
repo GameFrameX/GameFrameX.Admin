@@ -131,7 +131,7 @@ public sealed class ClientApiWebShopEndpointTests
     {
         using (var db = ClientApiTestDb.CreatePostgres())
         {
-            SeedBuyGraph(db, null, out var handler, out var controller, configId: 0);
+            SeedBuyGraph(db, null, out var handler, out var controller, 0);
 
             var result = await controller.Buy(BuyRequest());
 
@@ -261,7 +261,7 @@ public sealed class ClientApiWebShopEndpointTests
             // 下单后商品被修改（换成 goods 12）并下架：发货仍按订单快照（goods 11 的游戏道具 90011）
             db.MainDb.Updateable<GameGoodsEntity>().SetColumns(goods => goods.ConfigId == 90012).Where(goods => goods.Id == 11).ExecuteCommand();
             db.MainDb.Updateable<GameWebShopEntity>()
-                .SetColumns(shop => new GameWebShopEntity { ItemJson = JsonHelper.Serialize(new[] { new GameFrameX.Client.Api.GameWebShop.Dto.PropertyItemResponse { Id = 12, ItemId = 12, Count = 9, }, }), IsUp = false })
+                .SetColumns(shop => new GameWebShopEntity { ItemJson = JsonHelper.Serialize(new[] { new GameFrameX.Client.Api.GameWebShop.Dto.PropertyItemResponse { Id = 12, ItemId = 12, Count = 9 } }), IsUp = false })
                 .Where(shop => shop.Id == 5001).ExecuteCommand();
             var intents = new GamePlayerOrderFulfillmentIntentService(db.MainDb, TimeProvider.System);
             var controller = WebShopTestContext.CreateController(db, handler, TimeProvider.System, intents, WebShopTestContext.CreateDispatcher(db, handler, TimeProvider.System, intents));
@@ -406,7 +406,7 @@ public sealed class ClientApiWebShopEndpointTests
         {
             var controller = CreateController(db);
 
-            var result = await controller.NotifyWebShop(new GameWebShopBuyNotifyRequest { OutTradeNo = "unknown-order", TradeStatus = "TRADE_SUCCESS", });
+            var result = await controller.NotifyWebShop(new GameWebShopBuyNotifyRequest { OutTradeNo = "unknown-order", TradeStatus = "TRADE_SUCCESS" });
 
             var root = ClientApiResultReader.Read(result);
             Assert.Equal((int)AreaErrorCode.AreaCannotBuy, ClientApiResultReader.Code(root));
@@ -539,12 +539,16 @@ public sealed class ClientApiWebShopEndpointTests
             db.SeedGoods(11, configId: 90011);
             var rewards = new[] { new GameFrameX.Application.CommerceCenter.GamePlayerOrder.Dto.PropertyItemResponse { Id = 11, Count = 2 } };
             var content = WebShopTestContext.SnapshotJson();
-            GamePlayerOrderEntity Draft(long packageId, string accountId, long areaId) => new()
+
+            GamePlayerOrderEntity Draft(long packageId, string accountId, long areaId)
             {
-                ApplicationId = db.TestApplication.Id, SourcePackageId = packageId, EffectivePackageId = packageId, AreaId = areaId, OrderId = "shop-own",
-                PlayerId = "3001", AccountId = accountId, Amount = 650, Content = content, GrantDigest = FulfillmentItems.CanonicalDigest(content),
-                Currency = WebShopTestContext.Currency, PayChannel = "网页支付", Channel = "聚支付平台", Platform = "web", Status = GamePlayerOrderStatusEnum.Unpaid, AdventureSuffix = string.Empty,
-            };
+                return new GamePlayerOrderEntity
+                {
+                    ApplicationId = db.TestApplication.Id, SourcePackageId = packageId, EffectivePackageId = packageId, AreaId = areaId, OrderId = "shop-own",
+                    PlayerId = "3001", AccountId = accountId, Amount = 650, Content = content, GrantDigest = FulfillmentItems.CanonicalDigest(content),
+                    Currency = WebShopTestContext.Currency, PayChannel = "网页支付", Channel = "聚支付平台", Platform = "web", Status = GamePlayerOrderStatusEnum.Unpaid, AdventureSuffix = string.Empty
+                };
+            }
 
             var packageError = await Assert.ThrowsAsync<GamePlayerOrderException>(() => service.CreateOrderAsync(Draft(6002, "1001", 2001), rewards));
             Assert.Equal(PaymentErrorCode.PackageIdentityRequired, packageError.PaymentCode);
@@ -587,6 +591,6 @@ public sealed class ClientApiWebShopEndpointTests
 
     private static GameWebShopBuyRequest BuyRequest()
     {
-        return new GameWebShopBuyRequest { PackageId = CommerceTestContext.PackageId, Id = 5001, AreaId = 2001, PlayerId = 3001, Type = "alipay", };
+        return new GameWebShopBuyRequest { PackageId = CommerceTestContext.PackageId, Id = 5001, AreaId = 2001, PlayerId = 3001, Type = "alipay" };
     }
 }

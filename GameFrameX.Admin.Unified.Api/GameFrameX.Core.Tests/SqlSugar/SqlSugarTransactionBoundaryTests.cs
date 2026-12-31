@@ -24,14 +24,14 @@ public sealed class SqlSugarTransactionBoundaryTests
         var assemblies = new[]
         {
             typeof(UserService).Assembly,
-            typeof(GameFrameX.Application.Platform.OpenAccess.SystemOpenAccessService).Assembly,
+            typeof(GameFrameX.Application.Platform.OpenAccess.SystemOpenAccessService).Assembly
         };
 
         var localTransactionMethods = assemblies
-                                      .SelectMany(u => u.GetTypes())
-                                      .SelectMany(u => u.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
-                                      .Where(u => u.GetCustomAttributes<SqlSugarTransactionAttribute>(true).Any())
-                                      .ToList();
+            .SelectMany(u => u.GetTypes())
+            .SelectMany(u => u.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+            .Where(u => u.GetCustomAttributes<SqlSugarTransactionAttribute>(true).Any())
+            .ToList();
         Assert.Contains(localTransactionMethods, u => u.DeclaringType == typeof(UserService) && u.Name == nameof(UserService.AddUserAsync));
         Assert.Contains(localTransactionMethods, u => u.DeclaringType == typeof(RoleService) && u.Name == nameof(RoleService.DeleteRoleAsync));
         Assert.Contains(localTransactionMethods, u => u.DeclaringType == typeof(GlobalMenuService) && u.Name == nameof(GlobalMenuService.DeleteMenuAsync));
@@ -51,8 +51,8 @@ public sealed class SqlSugarTransactionBoundaryTests
         var method = type.GetMethod(methodName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
         Assert.NotNull(method);
         Assert.DoesNotContain(method!.GetCustomAttributes(true),
-                              attribute => attribute.GetType() == typeof(SqlSugarTransactionAttribute));
+            attribute => attribute.GetType() == typeof(SqlSugarTransactionAttribute));
         Assert.Contains(type.GetFields(BindingFlags.Instance | BindingFlags.NonPublic),
-                        field => field.FieldType == typeof(SqlSugarTransactionRunner));
+            field => field.FieldType == typeof(SqlSugarTransactionRunner));
     }
 }

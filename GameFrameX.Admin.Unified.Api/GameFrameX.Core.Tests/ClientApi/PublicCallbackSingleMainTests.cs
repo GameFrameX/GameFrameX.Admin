@@ -24,8 +24,8 @@ public sealed class PublicCallbackSingleMainTests
             database.InitBusinessTables(typeof(GamePaymentConfigEntity));
             database.SeedPackage(7001, "outbound.payment");
             var configJson = channel == "alipay"
-                ? JsonSerializer.Serialize(new AliPayOptionSetting { AliPayNotifyUrl = "https://example.test", })
-                : JsonSerializer.Serialize(new WechatPayOptionSetting { WechatPayNotifyUrl = "https://example.test", });
+                ? JsonSerializer.Serialize(new AliPayOptionSetting { AliPayNotifyUrl = "https://example.test" })
+                : JsonSerializer.Serialize(new WechatPayOptionSetting { WechatPayNotifyUrl = "https://example.test" });
             database.MainDb.Insertable(new GamePaymentConfigEntity
             {
                 ApplicationId = database.TestApplication.Id,
@@ -34,7 +34,7 @@ public sealed class PublicCallbackSingleMainTests
                 PayChannel = channel,
                 IsSandbox = false,
                 IsEnabled = true,
-                ConfigJson = configJson,
+                ConfigJson = configJson
             }).ExecuteCommand();
 
             var context = new DefaultHttpContext();

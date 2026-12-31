@@ -30,7 +30,7 @@ public sealed class PrivateSelfSignatureTests
     [Fact]
     public async Task SelfSignature_RequiresActiveOwnerAndLiveFile_AndNeverRedirects()
     {
-        GameFrameX.Core.Cache.SqlSugarCache.Configure(new GameFrameX.Core.Cache.MemoryCacheService());
+        Cache.SqlSugarCache.Configure(new Cache.MemoryCacheService());
         using (var isolated = PostgresTestDatabase.CreateRequired())
         {
             var root = Path.Combine(Path.GetTempPath(), $"gfx_self_signature_{Guid.NewGuid():N}");
@@ -48,18 +48,29 @@ public sealed class PrivateSelfSignatureTests
                     app.UseStaticFiles();
                     LocalObjectStorageAdapter.Configure(app.Environment);
                     db.CodeFirst.InitTables(typeof(FileEntity), typeof(UserEntity), typeof(SystemUserEntity), typeof(ObjectStorageConfigEntity));
-                    var owner = new UserEntity { Id = 71, Account = "private-owner", RealName = "private-owner", Password = "", AccountType = AccountTypeEnum.SystemAdmin,
-                        Signature = "Upload/Signature/1001.png", IsEnabled = true, IsDeleted = false };
+                    var owner = new UserEntity
+                    {
+                        Id = 71, Account = "private-owner", RealName = "private-owner", Password = "", AccountType = AccountTypeEnum.SystemAdmin,
+                        Signature = "Upload/Signature/1001.png", IsEnabled = true, IsDeleted = false
+                    };
                     foreach (var property in typeof(UserEntity).GetProperties().Where(property => property.PropertyType == typeof(string) && property.CanWrite))
-                        { if (property.GetValue(owner) == null) { property.SetValue(owner, string.Empty); } }
+                        if (property.GetValue(owner) == null)
+                            property.SetValue(owner, string.Empty);
+
                     await db.Insertable(owner).ExecuteCommandAsync();
-                    await db.Insertable(new FileEntity { Id = 1001, FileScope = "Self", SourceModule = "signature", OwnerUserId = 71,
-                        Provider = "local", FilePath = "Upload/Signature", Suffix = ".png", Url = "https://storage.test/Upload/Signature/1001.png", IsDeleted = false }).ExecuteCommandAsync();
+                    await db.Insertable(new FileEntity
+                    {
+                        Id = 1001, FileScope = "Self", SourceModule = "signature", OwnerUserId = 71,
+                        Provider = "local", FilePath = "Upload/Signature", Suffix = ".png", Url = "https://storage.test/Upload/Signature/1001.png", IsDeleted = false
+                    }).ExecuteCommandAsync();
                     Directory.CreateDirectory(root + "/Upload/Signature");
-                    await global::System.IO.File.WriteAllTextAsync(root + "/Upload/Signature/1001.png", "private-signature-bytes");
+                    await File.WriteAllTextAsync(root + "/Upload/Signature/1001.png", "private-signature-bytes");
                     var accessor = new HttpContextAccessor { HttpContext = new DefaultHttpContext() };
-                    var principal = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimConst.UserId, "71"),
-                        new Claim(ClaimConst.AccountType, ((int)AccountTypeEnum.SystemAdmin).ToString()) }, "test"));
+                    var principal = new ClaimsPrincipal(new ClaimsIdentity(new[]
+                    {
+                        new Claim(ClaimConst.UserId, "71"),
+                        new Claim(ClaimConst.AccountType, ((int)AccountTypeEnum.SystemAdmin).ToString())
+                    }, "test"));
                     var service = new FileService(new CurrentUserContext(accessor), new SqlSugarRepository<FileEntity>(db),
                         new SqlSugarRepository<ObjectStorageConfigEntity>(db), new DefaultObjectStorageAdapterFactory(), app.Services,
                         NullLogger<FileService>.Instance);
@@ -69,8 +80,13 @@ public sealed class PrivateSelfSignatureTests
                         accessor.HttpContext.User = principal;
                         var response = Assert.IsType<FileStreamResult>(await service.SelfSignatureAsync());
                         using (response.FileStream)
-                        { using (var reader = new StreamReader(response.FileStream))
-                            { Assert.Equal("private-signature-bytes", await reader.ReadToEndAsync()); } }
+                        {
+                            using (var reader = new StreamReader(response.FileStream))
+                            {
+                                Assert.Equal("private-signature-bytes", await reader.ReadToEndAsync());
+                            }
+                        }
+
                         Assert.Equal("no-store", accessor.HttpContext.Response.Headers.CacheControl);
                         Assert.False(accessor.HttpContext.Response.Headers.ContainsKey("Location"));
                         // 本地同名文件确实存在，远端缺配置或配置已失效都不得回落到本地。

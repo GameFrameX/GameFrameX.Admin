@@ -29,7 +29,7 @@ public class PaymentConfigScopeTests
         var configs = new[]
         {
             new GamePaymentConfigEntity { Id = 1, PayChannel = "apple", PackageId = 0 },
-            new GamePaymentConfigEntity { Id = 2, PayChannel = "apple", PackageId = 200 },
+            new GamePaymentConfigEntity { Id = 2, PayChannel = "apple", PackageId = 200 }
         };
         Assert.Equal(2, GamePaymentConfigService.PickBestConfig(configs, 200)?.Id);
     }
@@ -40,7 +40,7 @@ public class PaymentConfigScopeTests
         var configs = new[]
         {
             new GamePaymentConfigEntity { Id = 1, PayChannel = "apple", PackageId = 0 },
-            new GamePaymentConfigEntity { Id = 2, PayChannel = "apple", PackageId = 300 },
+            new GamePaymentConfigEntity { Id = 2, PayChannel = "apple", PackageId = 300 }
         };
         Assert.Null(GamePaymentConfigService.PickBestConfig(configs, 200));
     }

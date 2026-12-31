@@ -19,7 +19,7 @@ public sealed class SchedulerTriggerLoopTests
     {
         CountingPeriodicJob.Reset();
 
-        await RunLoopUntilAsync(() => CountingPeriodicJob.ExecutionCount >= 2, includePersistence: true);
+        await RunLoopUntilAsync(() => CountingPeriodicJob.ExecutionCount >= 2, true);
 
         Assert.True(CountingPeriodicJob.ExecutionCount >= 2, $"周期触发器应在等待窗口内至少执行两次，实际 {CountingPeriodicJob.ExecutionCount} 次");
     }
@@ -29,7 +29,7 @@ public sealed class SchedulerTriggerLoopTests
     {
         CountingRunOnStartJob.Reset();
 
-        await RunLoopUntilAsync(() => CountingRunOnStartJob.ExecutionCount >= 1, includePersistence: true);
+        await RunLoopUntilAsync(() => CountingRunOnStartJob.ExecutionCount >= 1, true);
         // RunOnStart 已触发一次，下一次在 3600 秒后：多等一个 tick 确认不会再次执行。
         await Task.Delay(TimeSpan.FromSeconds(1.5));
 
@@ -41,7 +41,7 @@ public sealed class SchedulerTriggerLoopTests
     {
         CountingMaxRunsJob.Reset();
 
-        var resolvedFactory = await RunLoopUntilAsync(() => CountingMaxRunsJob.ExecutionCount >= 1, includePersistence: true);
+        var resolvedFactory = await RunLoopUntilAsync(() => CountingMaxRunsJob.ExecutionCount >= 1, true);
         // 到量后再等两个周期，确认不再触发。
         await Task.Delay(TimeSpan.FromSeconds(2.5));
 
@@ -55,12 +55,12 @@ public sealed class SchedulerTriggerLoopTests
     {
         CountingPeriodicJob.Reset();
 
-        var provider = BuildProvider(includePersistence: false);
+        var provider = BuildProvider(false);
         using (var cancellation = new CancellationTokenSource())
         {
             var hostedService = new ProjectSchedulerHostedService(provider.GetRequiredService<ISchedulerFactory>(),
-                                                                  provider.GetServices<IJobPersistence>(),
-                                                                  NullLogger<ProjectSchedulerHostedService>.Instance);
+                provider.GetServices<IJobPersistence>(),
+                NullLogger<ProjectSchedulerHostedService>.Instance);
             await hostedService.StartAsync(cancellation.Token);
 
             await Task.Delay(TimeSpan.FromSeconds(2.5));
@@ -77,8 +77,8 @@ public sealed class SchedulerTriggerLoopTests
         var provider = BuildProvider(includePersistence);
         var cancellation = new CancellationTokenSource();
         var hostedService = new ProjectSchedulerHostedService(provider.GetRequiredService<ISchedulerFactory>(),
-                                                              provider.GetServices<IJobPersistence>(),
-                                                              NullLogger<ProjectSchedulerHostedService>.Instance);
+            provider.GetServices<IJobPersistence>(),
+            NullLogger<ProjectSchedulerHostedService>.Instance);
         await hostedService.StartAsync(cancellation.Token);
 
         try
@@ -86,10 +86,7 @@ public sealed class SchedulerTriggerLoopTests
             var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
             while (DateTime.UtcNow < deadline)
             {
-                if (condition())
-                {
-                    break;
-                }
+                if (condition()) break;
 
                 await Task.Delay(TimeSpan.FromMilliseconds(100));
             }
@@ -107,10 +104,7 @@ public sealed class SchedulerTriggerLoopTests
     {
         var services = new ServiceCollection();
         services.AddSingleton<ISchedulerFactory, ProjectSchedulerFactory>();
-        if (includePersistence)
-        {
-            services.AddSingleton<IJobPersistence, NoOperationJobPersistence>();
-        }
+        if (includePersistence) services.AddSingleton<IJobPersistence, NoOperationJobPersistence>();
 
         return services.BuildServiceProvider();
     }

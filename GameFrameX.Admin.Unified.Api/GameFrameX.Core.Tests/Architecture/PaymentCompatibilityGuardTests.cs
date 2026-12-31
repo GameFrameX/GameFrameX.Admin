@@ -8,8 +8,7 @@ public sealed class PaymentCompatibilityGuardTests
     private static CompilationUnitSyntax ReadSource(string path)
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root != null && !File.Exists(Path.Combine(root.FullName, "GameFrameX.Admin.Unified.slnx")))
-            { root = root.Parent; }
+        while (root != null && !File.Exists(Path.Combine(root.FullName, "GameFrameX.Admin.Unified.slnx"))) root = root.Parent;
         Assert.NotNull(root);
         return SyntaxFactory.ParseCompilationUnit(File.ReadAllText(Path.Combine(root.FullName, path)));
     }
@@ -29,6 +28,7 @@ public sealed class PaymentCompatibilityGuardTests
             Assert.DoesNotContain("GameFrameX-Package-Id", token.ValueText, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotMatch("(?i)(enable|allow|use)(legacy|compat|defaultpayment|paymentfallback)", token.ValueText);
         }
+
         Assert.DoesNotContain(source.DescendantNodes().OfType<MemberAccessExpressionSyntax>(),
             access => access.Expression.GetLastToken().ValueText == "Request" &&
                       access.Name.Identifier.ValueText is "Query" or "Headers" or "Form");

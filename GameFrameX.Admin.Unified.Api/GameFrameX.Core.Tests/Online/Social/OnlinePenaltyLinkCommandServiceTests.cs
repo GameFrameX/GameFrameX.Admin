@@ -36,7 +36,7 @@ public sealed class OnlinePenaltyLinkCommandServiceTests : IDisposable
         {
             ConfigId = "main",
             DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
+            ConnectionString = $"DataSource={_dbPath}"
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
@@ -44,7 +44,6 @@ public sealed class OnlinePenaltyLinkCommandServiceTests : IDisposable
         SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
         _authorization = new ReadServiceTestAuthorization(_db, "api/onlinePenaltyLinkCommand/execute");
         _db.CodeFirst.InitTables(
-
             typeof(GameAreaEntity),
             typeof(GamePenaltyEntity));
     }
@@ -56,7 +55,7 @@ public sealed class OnlinePenaltyLinkCommandServiceTests : IDisposable
     public async Task ExecuteLinkAsync_MuteCommand_SendsMutePlayerWithStableIdempotencyKey()
     {
         await SeedScopeAsync();
-        var penaltyId = await SeedPenaltyAsync(actionType: PenaltyActionTypeEnum.Mute, areaId: Area1001, targetId: "player-1");
+        var penaltyId = await SeedPenaltyAsync(PenaltyActionTypeEnum.Mute, Area1001, "player-1");
         var fake = new FakeOnlineServerClient();
         var service = CreateService(fake);
 
@@ -82,7 +81,7 @@ public sealed class OnlinePenaltyLinkCommandServiceTests : IDisposable
     public async Task ExecuteLinkAsync_KickCommand_MapsToKickPlayerAction()
     {
         await SeedScopeAsync();
-        var penaltyId = await SeedPenaltyAsync(actionType: PenaltyActionTypeEnum.Ban, areaId: Area1001, targetId: "player-1");
+        var penaltyId = await SeedPenaltyAsync(PenaltyActionTypeEnum.Ban, Area1001, "player-1");
         var fake = new FakeOnlineServerClient();
         var service = CreateService(fake);
 
@@ -98,7 +97,7 @@ public sealed class OnlinePenaltyLinkCommandServiceTests : IDisposable
     public async Task ExecuteLinkAsync_GlobalPenalty_ExecutesPerAppServer()
     {
         await SeedScopeAsync();
-        var penaltyId = await SeedPenaltyAsync(actionType: PenaltyActionTypeEnum.Mute, areaId: null, targetId: "player-1");
+        var penaltyId = await SeedPenaltyAsync(PenaltyActionTypeEnum.Mute, null, "player-1");
         var fake = new FakeOnlineServerClient();
         var service = CreateService(fake);
 
@@ -117,7 +116,7 @@ public sealed class OnlinePenaltyLinkCommandServiceTests : IDisposable
     public async Task ExecuteLinkAsync_ServerBusinessFailure_ReportedPerServerWithoutThrowing()
     {
         await SeedScopeAsync();
-        var penaltyId = await SeedPenaltyAsync(actionType: PenaltyActionTypeEnum.Mute, areaId: Area1001, targetId: "player-1");
+        var penaltyId = await SeedPenaltyAsync(PenaltyActionTypeEnum.Mute, Area1001, "player-1");
         var fake = new FakeOnlineServerClient();
         fake.FailOn("mute_player", BusinessError.Oh(OnlineErrorCode.StateOperationForbidden));
         var service = CreateService(fake);
@@ -142,7 +141,7 @@ public sealed class OnlinePenaltyLinkCommandServiceTests : IDisposable
     public async Task ExecuteLinkAsync_TransportFailure_ReportedAsRetryableResult()
     {
         await SeedScopeAsync();
-        var penaltyId = await SeedPenaltyAsync(actionType: PenaltyActionTypeEnum.Mute, areaId: Area1001, targetId: "player-1");
+        var penaltyId = await SeedPenaltyAsync(PenaltyActionTypeEnum.Mute, Area1001, "player-1");
         var fake = new FakeOnlineServerClient();
         fake.FailOn("mute_player", new HttpRequestException("connection refused"));
         var service = CreateService(fake);
@@ -163,7 +162,7 @@ public sealed class OnlinePenaltyLinkCommandServiceTests : IDisposable
     public async Task ExecuteLinkAsync_RejectsPenaltyNotActive()
     {
         await SeedScopeAsync();
-        var penaltyId = await SeedPenaltyAsync(actionType: PenaltyActionTypeEnum.Mute, areaId: Area1001, targetId: "player-1", status: PenaltyStatusEnum.Revoked);
+        var penaltyId = await SeedPenaltyAsync(PenaltyActionTypeEnum.Mute, Area1001, "player-1", PenaltyStatusEnum.Revoked);
         var service = CreateService(new FakeOnlineServerClient());
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() => service.ExecuteLinkAsync(penaltyId, OnlinePenaltyCommandKind.Mute));
@@ -178,7 +177,7 @@ public sealed class OnlinePenaltyLinkCommandServiceTests : IDisposable
     public async Task ExecuteLinkAsync_RejectsNonLinkableAction()
     {
         await SeedScopeAsync();
-        var penaltyId = await SeedPenaltyAsync(actionType: PenaltyActionTypeEnum.RestrictTrade, areaId: Area1001, targetId: "player-1");
+        var penaltyId = await SeedPenaltyAsync(PenaltyActionTypeEnum.RestrictTrade, Area1001, "player-1");
         var service = CreateService(new FakeOnlineServerClient());
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() => service.ExecuteLinkAsync(penaltyId, OnlinePenaltyCommandKind.Mute));
@@ -207,8 +206,8 @@ public sealed class OnlinePenaltyLinkCommandServiceTests : IDisposable
     [Fact]
     public async Task ExecuteLinkAsync_RejectsGlobalPenaltyWithoutTargetServers()
     {
-        await SeedScopeAsync(appServers: false);
-        var penaltyId = await SeedPenaltyAsync(actionType: PenaltyActionTypeEnum.Mute, areaId: null, targetId: "player-1");
+        await SeedScopeAsync(false);
+        var penaltyId = await SeedPenaltyAsync(PenaltyActionTypeEnum.Mute, null, "player-1");
         var service = CreateService(new FakeOnlineServerClient());
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() => service.ExecuteLinkAsync(penaltyId, OnlinePenaltyCommandKind.Mute));
@@ -252,7 +251,7 @@ public sealed class OnlinePenaltyLinkCommandServiceTests : IDisposable
             OperatorId = 1,
             ExpireTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 3600,
             CreatedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-            IsDeleted = false,
+            IsDeleted = false
         };
         await _db.Insertable(penalty).ExecuteCommandAsync();
         return penalty.Id;
@@ -282,15 +281,14 @@ public sealed class OnlinePenaltyLinkCommandServiceTests : IDisposable
             ControlApiPrefix = "ctl",
             OnlineAdminApiPrefix = "online/admin",
             CreatedTime = now,
-            IsDeleted = false,
+            IsDeleted = false
         };
     }
 
     private SqlSugarRepository<T> Repository<T>() where T : EntityBase, new()
     {
-        return new SqlSugarRepository<T> { Context = _db, };
+        return new SqlSugarRepository<T> { Context = _db };
     }
-
 
 
     /// <summary>
@@ -310,12 +308,9 @@ public sealed class OnlinePenaltyLinkCommandServiceTests : IDisposable
         public Task<TResponse> PostAsync<TResponse>(string action, object request, OnlineScopeContext scope) where TResponse : class
         {
             Calls.Add(new OnlineCall(action, request, scope.ServerId));
-            if (_failures.TryGetValue(action, out var failure))
-            {
-                throw failure;
-            }
+            if (_failures.TryGetValue(action, out var failure)) throw failure;
 
-            var payload = new OnlineLinkCommandAckResponse { TokenRevokedConfirmed = true, };
+            var payload = new OnlineLinkCommandAckResponse { TokenRevokedConfirmed = true };
             return Task.FromResult((TResponse)(object)payload);
         }
 
@@ -336,9 +331,6 @@ public sealed class OnlinePenaltyLinkCommandServiceTests : IDisposable
     {
         _authorization.Dispose();
         _scopeOwner.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        if (File.Exists(_dbPath)) File.Delete(_dbPath);
     }
 }

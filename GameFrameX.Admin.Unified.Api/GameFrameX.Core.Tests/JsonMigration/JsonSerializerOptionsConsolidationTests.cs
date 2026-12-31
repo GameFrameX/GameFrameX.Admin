@@ -48,13 +48,13 @@ public sealed class JsonSerializerOptionsConsolidationTests
         "DictionaryKeyPolicy", "Encoder", "IgnoreNullValues", "IgnoreReadOnlyFields", "IgnoreReadOnlyProperties", "IncludeFields", "IndentCharacter", "IndentSize",
         "IsReadOnly", "MaxDepth", "NewLine", "NumberHandling", "PreferredObjectCreationHandling", "PropertyNameCaseInsensitive", "PropertyNamingPolicy",
         "ReadCommentHandling", "ReferenceHandler", "RespectNullableAnnotations", "RespectRequiredConstructorParameters", "TypeInfoResolver", "TypeInfoResolverChain",
-        "UnknownTypeHandling", "UnmappedMemberHandling", "WriteIndented",
+        "UnknownTypeHandling", "UnmappedMemberHandling", "WriteIndented"
     };
 
     /// <summary>被合并、迁移或替换的 16 个创建点（change.md 去向表编号；#11 按原 indented 参数拆成两行，共 17 行对照；原 #4、#5 随归属迁移代码删除）。</summary>
     private static readonly string[] ExpectedPairKeys =
     {
-        "02", "03", "07", "08", "09", "10", "11a", "11b", "13", "14", "15", "16", "17", "18", "19", "20", "21",
+        "02", "03", "07", "08", "09", "10", "11a", "11b", "13", "14", "15", "16", "17", "18", "19", "20", "21"
     };
 
     private static readonly OptionPair[] Registry =
@@ -66,36 +66,36 @@ public sealed class JsonSerializerOptionsConsolidationTests
         // #3 Application/CommerceCenter/GamePlayerOrderFulfillment/GamePlayerOrderChannelRefundService.cs:21-24
         // private static readonly JsonSerializerOptions ConfigSerializerOptions = new() { PropertyNameCaseInsensitive = true, };
         new("03", "GamePlayerOrderChannelRefundService.cs:21-24", "JsonSerializerOptionsProvider.PlainCaseInsensitive",
-            static () => new JsonSerializerOptions { PropertyNameCaseInsensitive = true, },
+            static () => new JsonSerializerOptions { PropertyNameCaseInsensitive = true },
             static () => JsonSerializerOptionsProvider.PlainCaseInsensitive),
         // #7 Client.Api/GrafanaLoki/GrafanaLokiAnalyticsData.cs:16-19
         // private static readonly JsonSerializerOptions WireOptions = new(JsonHelper.DefaultOptions) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, };
         new("07", "GrafanaLokiAnalyticsData.cs:16-19", "JsonSerializerOptionsProvider.FoundationSnakeCaseLower",
-            static () => new JsonSerializerOptions(JsonHelper.DefaultOptions) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, },
+            static () => new JsonSerializerOptions(JsonHelper.DefaultOptions) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower },
             static () => JsonSerializerOptionsProvider.FoundationSnakeCaseLower),
         // #8 Client.Api/Integrations/Payment/Dto/Google/GoogleWebHookRequest.cs:16-19
         // private static readonly JsonSerializerOptions WireOptions = new(JsonHelper.DefaultOptions) { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, };
         new("08", "GoogleWebHookRequest.cs:16-19", "JsonSerializerOptionsProvider.FoundationCamelCase",
-            static () => new JsonSerializerOptions(JsonHelper.DefaultOptions) { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, },
+            static () => new JsonSerializerOptions(JsonHelper.DefaultOptions) { PropertyNamingPolicy = JsonNamingPolicy.CamelCase },
             static () => JsonSerializerOptionsProvider.FoundationCamelCase),
         // #9 Client.Api/Integrations/Payment/Dto/Xsolla/XsollaWebHookRequest.cs:16-19
         // private static readonly JsonSerializerOptions WireOptions = new(JsonHelper.DefaultOptions) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, };
         new("09", "XsollaWebHookRequest.cs:16-19", "JsonSerializerOptionsProvider.FoundationSnakeCaseLower",
-            static () => new JsonSerializerOptions(JsonHelper.DefaultOptions) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, },
+            static () => new JsonSerializerOptions(JsonHelper.DefaultOptions) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower },
             static () => JsonSerializerOptionsProvider.FoundationSnakeCaseLower),
         // #10 Client.Api/Integrations/Payment/PaymentOptionSettingProvider.cs:34-37
         // private static readonly JsonSerializerOptions SerializerOptions = new() { PropertyNameCaseInsensitive = true, };
         new("10", "PaymentOptionSettingProvider.cs:34-37", "JsonSerializerOptionsProvider.PlainCaseInsensitive",
-            static () => new JsonSerializerOptions { PropertyNameCaseInsensitive = true, },
+            static () => new JsonSerializerOptions { PropertyNameCaseInsensitive = true },
             static () => JsonSerializerOptionsProvider.PlainCaseInsensitive),
         // #11 Core/Logging/FileLoggingSink.cs:133-137（方法内，indented = false）
         // new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, WriteIndented = indented, }
         new("11a", "FileLoggingSink.cs:133-137（indented = false）", "JsonSerializerOptionsProvider.PlainRelaxedEscaping",
-            static () => new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, WriteIndented = false, },
+            static () => new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, WriteIndented = false },
             static () => JsonSerializerOptionsProvider.PlainRelaxedEscaping),
         // #11 Core/Logging/FileLoggingSink.cs:133-137（方法内，indented = true）
         new("11b", "FileLoggingSink.cs:133-137（indented = true）", "JsonSerializerOptionsProvider.PlainIndentedRelaxedEscaping",
-            static () => new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, WriteIndented = true, },
+            static () => new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, WriteIndented = true },
             static () => JsonSerializerOptionsProvider.PlainIndentedRelaxedEscaping),
         // #13 Core/Service/File/FileService.cs:31
         // private static readonly JsonSerializerOptions ContentTypeJsonOptions = new();
@@ -135,17 +135,17 @@ public sealed class JsonSerializerOptionsConsolidationTests
         // #20 Hub.Api/Dto/WebHook/TapdWebHookData.cs:11-14
         // private static readonly JsonSerializerOptions WireOptions = new(JsonHelper.DefaultOptions) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, };
         new("20", "TapdWebHookData.cs:11-14", "JsonSerializerOptionsProvider.FoundationSnakeCaseLower",
-            static () => new JsonSerializerOptions(JsonHelper.DefaultOptions) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, },
+            static () => new JsonSerializerOptions(JsonHelper.DefaultOptions) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower },
             static () => JsonSerializerOptionsProvider.FoundationSnakeCaseLower),
         // #21 ObjectStorage/GameFrameX.ObjectStorage.Abstract/ObjectStorageConfigNormalizer.cs:16-19
         // private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = false, };
         new("21", "ObjectStorageConfigNormalizer.cs:16-19", "System.Text.Json.JsonSerializerOptions.Default",
-            static () => new JsonSerializerOptions { WriteIndented = false, },
-            static () => JsonSerializerOptions.Default),
+            static () => new JsonSerializerOptions { WriteIndented = false },
+            static () => JsonSerializerOptions.Default)
     };
 
     /// <summary>测试自用的结果渲染选项：按声明名严格输出，允许 NaN 等具名浮点字面量回写，与被测选项无关。</summary>
-    private static readonly JsonSerializerOptions RenderOptions = new() { NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals, };
+    private static readonly JsonSerializerOptions RenderOptions = new() { NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals };
 
     /// <summary>框架内部的反射默认解析器单例（DefaultJsonTypeInfoResolver.DefaultInstance 为 internal）。</summary>
     private static readonly IJsonTypeInfoResolver ReflectionDefaultResolver = ReadReflectionDefaultResolver();
@@ -155,23 +155,23 @@ public sealed class JsonSerializerOptionsConsolidationTests
         "PropertyNamingPolicy", "PropertyNameCaseInsensitive", "DictionaryKeyPolicy", "Encoder", "WriteIndented", "DefaultIgnoreCondition", "NumberHandling",
         "ReadCommentHandling", "AllowTrailingCommas", "ReferenceHandler", "TypeInfoResolver", "UnknownTypeHandling", "UnmappedMemberHandling", "MaxDepth",
         "AllowDuplicateProperties", "IndentCharacter", "IndentSize", "NewLine", "IgnoreReadOnlyProperties", "IgnoreReadOnlyFields", "IncludeFields",
-        "AllowOutOfOrderMetadataProperties", "PreferredObjectCreationHandling", "RespectNullableAnnotations", "RespectRequiredConstructorParameters", "Converters",
+        "AllowOutOfOrderMetadataProperties", "PreferredObjectCreationHandling", "RespectNullableAnnotations", "RespectRequiredConstructorParameters", "Converters"
     };
 
     public static IEnumerable<object[]> Pairs()
     {
-        return Registry.Select(pair => new object[] { pair.Key, });
+        return Registry.Select(pair => new object[] { pair.Key });
     }
 
     [Fact]
     public void PropertyList_MatchesReflection()
     {
         var reflected = typeof(JsonSerializerOptions)
-                        .GetProperties(BindingFlags.Public | BindingFlags.Instance)
-                        .Where(property => property.CanRead)
-                        .Select(property => property.Name)
-                        .OrderBy(name => name, StringComparer.Ordinal)
-                        .ToArray();
+            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(property => property.CanRead)
+            .Select(property => property.Name)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToArray();
 
         Assert.Equal(ExpectedPropertyNames.OrderBy(name => name, StringComparer.Ordinal).ToArray(), reflected);
     }
@@ -189,13 +189,10 @@ public sealed class JsonSerializerOptionsConsolidationTests
         {
             JsonSerializerOptionsProvider.PlainCaseInsensitive, JsonSerializerOptionsProvider.FoundationSnakeCaseLower, JsonSerializerOptionsProvider.FoundationCamelCase,
             JsonSerializerOptionsProvider.Embedded, JsonSerializerOptionsProvider.PlainRelaxedEscaping,
-            JsonSerializerOptionsProvider.PlainIndentedRelaxedEscaping,
+            JsonSerializerOptionsProvider.PlainIndentedRelaxedEscaping
         };
         var targets = Registry.Select(pair => pair.Current()).ToList();
-        foreach (var instance in providerInstances)
-        {
-            Assert.Contains(targets, target => ReferenceEquals(target, instance));
-        }
+        foreach (var instance in providerInstances) Assert.Contains(targets, target => ReferenceEquals(target, instance));
 
         Assert.Contains(targets, target => ReferenceEquals(target, JsonSerializerOptions.Default));
         Assert.Contains(targets, target => ReferenceEquals(target, JsonSerializerOptions.Web));
@@ -277,15 +274,10 @@ public sealed class JsonSerializerOptionsConsolidationTests
             CompareOutcomes(pair, payload.Name + " / JsonSerializer.Serialize", options => JsonSerializer.Serialize(payload.Value, options));
             CompareOutcomes(pair, payload.Name + " / JsonSerializer.SerializeToUtf8Bytes", options => Convert.ToHexString(JsonSerializer.SerializeToUtf8Bytes(payload.Value, options)));
             if (payload.Value is string[] strings)
-            {
                 Assert.Equal(JsonSerializer.SerializeToUtf8Bytes(strings, pair.Legacy()),
                     JsonHelper.SerializeToUtf8Bytes(payload.Value, pair.Current()));
-            }
 
-            if (payload.Value is not null)
-            {
-                CompareOutcomes(pair, payload.Name + " / 按运行时类型的 Type 重载", options => JsonSerializer.Serialize(payload.Value, payload.Value.GetType(), options));
-            }
+            if (payload.Value is not null) CompareOutcomes(pair, payload.Name + " / 按运行时类型的 Type 重载", options => JsonSerializer.Serialize(payload.Value, payload.Value.GetType(), options));
 
             CompareOutcomes(pair, payload.Name + " / JsonHelper.Serialize", options => JsonHelper.Serialize(payload.Value!, options));
             CompareOutcomes(pair, payload.Name + " / JsonHelper.SerializeToUtf8Bytes", options => Convert.ToHexString(JsonHelper.SerializeToUtf8Bytes(payload.Value!, options)));
@@ -300,14 +292,12 @@ public sealed class JsonSerializerOptionsConsolidationTests
         var legacy = pair.Legacy();
         var current = pair.Current();
         foreach (var json in Inputs())
+        foreach (var reader in Readers)
         {
-            foreach (var reader in Readers)
-            {
-                var expected = Outcome(() => reader.Read(json, legacy));
-                var actual = Outcome(() => reader.Read(json, current));
-                Assert.True(string.Equals(expected, actual, StringComparison.Ordinal),
-                    pair.Key + " " + pair.Origin + " → " + pair.Destination + " / 输入 " + Show(json) + " / " + reader.Name + "\n旧实例: " + expected + "\n新实例: " + actual);
-            }
+            var expected = Outcome(() => reader.Read(json, legacy));
+            var actual = Outcome(() => reader.Read(json, current));
+            Assert.True(string.Equals(expected, actual, StringComparison.Ordinal),
+                pair.Key + " " + pair.Origin + " → " + pair.Destination + " / 输入 " + Show(json) + " / " + reader.Name + "\n旧实例: " + expected + "\n新实例: " + actual);
         }
     }
 
@@ -321,15 +311,9 @@ public sealed class JsonSerializerOptionsConsolidationTests
         foreach (var sample in History())
         {
             CompareOutcomes(pair, sample.Name + " / JsonElement 直读", options => JsonSerializer.Deserialize<JsonElement>(sample.Json, options).GetRawText());
-            if (sample.TypedRead is not null)
-            {
-                CompareOutcomes(pair, sample.Name + " / 强类型读", options => sample.TypedRead(sample.Json, options));
-            }
+            if (sample.TypedRead is not null) CompareOutcomes(pair, sample.Name + " / 强类型读", options => sample.TypedRead(sample.Json, options));
 
-            if (sample.Write is null)
-            {
-                continue;
-            }
+            if (sample.Write is null) continue;
 
             CompareOutcomes(pair, sample.Name + " / 写", sample.Write);
             // 固定值（C422 抄录）只对产生它的那个实例成立：Web 默认、Embedded
@@ -347,17 +331,15 @@ public sealed class JsonSerializerOptionsConsolidationTests
     {
         var serialize = typeof(LogMessage).Assembly.GetType("GameFrameX.Core.Logging.FileLoggingSink")!.GetMethod("SerializeMessage", BindingFlags.NonPublic | BindingFlags.Static)!;
         foreach (var message in LoggingMessages())
+        foreach (var indented in new[] { false, true })
         {
-            foreach (var indented in new[] { false, true, })
+            var legacy = JsonSerializer.Serialize(message, new JsonSerializerOptions
             {
-                var legacy = JsonSerializer.Serialize(message, new JsonSerializerOptions
-                {
-                    Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-                    WriteIndented = indented,
-                });
-                var production = Outcome(() => (string)serialize.Invoke(null, new object[] { message, indented, })!);
-                Assert.True(string.Equals("返回 " + legacy, production, StringComparison.Ordinal), "FileLoggingSink indented=" + indented + "\n旧内联选项: " + legacy + "\n生产入口: " + production);
-            }
+                Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+                WriteIndented = indented
+            });
+            var production = Outcome(() => (string)serialize.Invoke(null, new object[] { message, indented })!);
+            Assert.True(string.Equals("返回 " + legacy, production, StringComparison.Ordinal), "FileLoggingSink indented=" + indented + "\n旧内联选项: " + legacy + "\n生产入口: " + production);
         }
     }
 
@@ -370,13 +352,14 @@ public sealed class JsonSerializerOptionsConsolidationTests
         var legacy = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 
         const string captchaJson = "{\"isEnabled\":true,\"version\":3,\"captchaType\":10,\"codeLength\":6,\"expirySeconds\":120,\"ignoreCase\":false,\"imageOption\":{\"animation\":true,\"fontSize\":36,\"width\":150,\"height\":50,\"bubbleMinRadius\":5,\"bubbleMaxRadius\":10,\"bubbleCount\":3,\"bubbleThickness\":1,\"interferenceLineCount\":3,\"fontFamily\":\"kaiti\",\"frameDelay\":300,\"backgroundColor\":\"#ffffff\",\"foregroundColors\":\"\",\"quality\":100,\"textBold\":true}}";
-        const string loggingJson = "{\"file\":{\"isEnabled\":true,\"fileName\":\"data/logs/{0:yyyyMMdd}_{1}.log\",\"append\":true,\"fileSizeLimitBytes\":10485760,\"maxRollingFiles\":30},\"database\":{\"isEnabled\":true,\"minimumLevel\":\"Information\"},\"elasticSearch\":{\"isEnabled\":false,\"serverUris\":[],\"defaultIndex\":\"adminnet\"},\"monitor\":{\"globalEnabled\":true,\"bahLogLevel\":\"Information\",\"withReturnValue\":true,\"returnValueThreshold\":500,\"jsonBehavior\":\"OnlyJson\",\"jsonIndented\":false,\"useUtcTimestamp\":false}}";
+        const string loggingJson =
+            "{\"file\":{\"isEnabled\":true,\"fileName\":\"data/logs/{0:yyyyMMdd}_{1}.log\",\"append\":true,\"fileSizeLimitBytes\":10485760,\"maxRollingFiles\":30},\"database\":{\"isEnabled\":true,\"minimumLevel\":\"Information\"},\"elasticSearch\":{\"isEnabled\":false,\"serverUris\":[],\"defaultIndex\":\"adminnet\"},\"monitor\":{\"globalEnabled\":true,\"bahLogLevel\":\"Information\",\"withReturnValue\":true,\"returnValueThreshold\":500,\"jsonBehavior\":\"OnlyJson\",\"jsonIndented\":false,\"useUtcTimestamp\":false}}";
         const string passwordPolicyJson = "{\"strongPassword\":false,\"passwordStrengthValidation\":\"^(?=.*\\\\d)(?=.*[a-z])(?=.*[A-Z])(?=.*[~@#$%*\\\\-\\u002B=:,?\\\\\\\\\\\\[\\\\]\\\\{\\\\}]).{6,16}$\",\"passwordStrengthValidationMsg\":\"\\u5BC6\\u7801\\u5FC5\\u987B\\u5305\\u542B\\u5927\\u5C0F\\u5199\\u5B57\\u6BCD\\u3001\\u6570\\u5B57\\u548C\\u7279\\u6B8A\\u5B57\\u7B26\\u7684\\u7EC4\\u5408\\uFF0C\\u957F\\u5EA6\\u57286-16\\u4E4B\\u95F4\"}";
         const string rateLimitJson = "{\"isEnabled\":true,\"version\":1,\"permitLimit\":20,\"windowSeconds\":1,\"queueLimit\":0}";
 
         var captcha = new PlatformCaptchaSettings
         {
-            Version = 3, CaptchaType = 10, CodeLength = 6, ExpirySeconds = 120, IgnoreCase = false, IsEnabled = true,
+            Version = 3, CaptchaType = 10, CodeLength = 6, ExpirySeconds = 120, IgnoreCase = false, IsEnabled = true
         };
         Assert.Equal(captchaJson, JsonHelper.Serialize(captcha, legacy));
         Assert.Equal(captchaJson, PlatformCaptchaConfigProvider.Serialize(captcha));
@@ -403,9 +386,9 @@ public sealed class JsonSerializerOptionsConsolidationTests
     public void WebHookParsers_ProductionParseAndSerialize_EqualLegacyLocalInstances()
     {
         // 旧实例：GrafanaLokiAnalyticsData.cs:16、XsollaWebHookRequest.cs:16、TapdWebHookData.cs:11
-        var legacySnake = new JsonSerializerOptions(JsonHelper.DefaultOptions) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, };
+        var legacySnake = new JsonSerializerOptions(JsonHelper.DefaultOptions) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
         // 旧实例：GoogleWebHookRequest.cs:16
-        var legacyCamel = new JsonSerializerOptions(JsonHelper.DefaultOptions) { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, };
+        var legacyCamel = new JsonSerializerOptions(JsonHelper.DefaultOptions) { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
         foreach (var json in WebhookInputs())
         {
@@ -426,14 +409,14 @@ public sealed class JsonSerializerOptionsConsolidationTests
 
         var google = new GoogleWebHookRequest
         {
-            Message = new GoogleWebHookInputMessage { Data = "中文<d>'\"", messageId = "m-1", message_id = "m-1", publishTime = "2026-12-19T10:00:00Z", publish_time = "2026-12-19T10:00:00Z", },
-            Subscription = "projects/p/topics/t",
+            Message = new GoogleWebHookInputMessage { Data = "中文<d>'\"", messageId = "m-1", message_id = "m-1", publishTime = "2026-12-19T10:00:00Z", publish_time = "2026-12-19T10:00:00Z" },
+            Subscription = "projects/p/topics/t"
         };
         Assert.Equal(JsonHelper.Serialize(google, legacyCamel), google.ToString());
 
         var loki = new GrafanaLokiAnalyticsData
         {
-            Streams = { new GrafanaLokiAnalyticsDataStreamsItem { Stream = { ["app"] = "admin", ["env"] = "prod", }, Values = { new List<string> { "1700000000000000000", "{\"k\":1}" }, }, }, },
+            Streams = { new GrafanaLokiAnalyticsDataStreamsItem { Stream = { ["app"] = "admin", ["env"] = "prod" }, Values = { new List<string> { "1700000000000000000", "{\"k\":1}" } } } }
         };
         Assert.Equal(JsonHelper.Serialize(loki, legacySnake), loki.ToJson());
     }
@@ -444,8 +427,8 @@ public sealed class JsonSerializerOptionsConsolidationTests
     {
         // 旧实例：ObjectStorageConfigNormalizer.cs:16
         // private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = false, };
-        var legacy = new JsonSerializerOptions { WriteIndented = false, };
-        foreach (var json in new[] { "{\"b\":1,\"a\":\"中文<\\\"值\\\">\",\"arr\":[1,2.5,null,true,\"中\"],\"big\":9007199254740993,\"esc\":\"\\u003Cb\\u003E\"}", "{}", "{\"中文键\":[{\"x\":null},true]}", })
+        var legacy = new JsonSerializerOptions { WriteIndented = false };
+        foreach (var json in new[] { "{\"b\":1,\"a\":\"中文<\\\"值\\\">\",\"arr\":[1,2.5,null,true,\"中\"],\"big\":9007199254740993,\"esc\":\"\\u003Cb\\u003E\"}", "{}", "{\"中文键\":[{\"x\":null},true]}" })
         {
             var legacyJson = JsonNode.Parse(json)!.ToJsonString(legacy);
             var production = ObjectStorageConfigNormalizer.MaskFields(null!, "aliyun", json);
@@ -467,17 +450,12 @@ public sealed class JsonSerializerOptionsConsolidationTests
             foreach (var node in tree.GetRoot().DescendantNodes())
             {
                 if (node is InvocationExpressionSyntax invocation && invocation.Expression is MemberAccessExpressionSyntax member
-                    && (member.Expression.ToString().Replace("global::", string.Empty) is "JsonSerializer" or "System.Text.Json.JsonSerializer" or "Json" or "ProjectJsonSerializer.Default")
-                    && (member.Name.Identifier.Text.StartsWith("Serialize", StringComparison.Ordinal)
-                        || member.Name.Identifier.Text.StartsWith("Deserialize", StringComparison.Ordinal)))
-                {
+                                                                  && member.Expression.ToString().Replace("global::", string.Empty) is "JsonSerializer" or "System.Text.Json.JsonSerializer" or "Json" or "ProjectJsonSerializer.Default"
+                                                                  && (member.Name.Identifier.Text.StartsWith("Serialize", StringComparison.Ordinal)
+                                                                      || member.Name.Identifier.Text.StartsWith("Deserialize", StringComparison.Ordinal)))
                     offenders.Add(relative + ":" + (tree.GetLineSpan(node.Span).StartLinePosition.Line + 1) + " 统一使用 JsonHelper");
-                }
 
-                if (relative == providerPath || !IsJsonSerializerOptionsCreation(node, out var kind))
-                {
-                    continue;
-                }
+                if (relative == providerPath || !IsJsonSerializerOptionsCreation(node, out var kind)) continue;
 
                 var line = tree.GetLineSpan(node.Span).StartLinePosition.Line + 1;
                 offenders.Add(relative + ":" + line + "（" + kind + "）");
@@ -486,7 +464,7 @@ public sealed class JsonSerializerOptionsConsolidationTests
 
         Assert.True(offenders.Count == 0,
             "请统一使用 JsonHelper，配置只在 JsonSerializerOptionsProvider 创建。" + Environment.NewLine
-            + string.Join(Environment.NewLine, offenders));
+                                                                      + string.Join(Environment.NewLine, offenders));
     }
 
     #region 旧初始化器（逐字抄录自 5e11bbac）
@@ -597,33 +575,33 @@ public sealed class JsonSerializerOptionsConsolidationTests
         {
             Id = 9007199254740993, OwnerId = 5, Count = 3, Name = "中文<>&'\"+", Day = DayOfWeek.Monday,
             At = new DateTime(2026, 12, 19, 1, 2, 3, DateTimeKind.Utc), LocalAt = new DateTime(2026, 12, 19, 9, 2, 3, DateTimeKind.Local),
-            Amount = 12.34m, Ratio = 0.5, Ids = new List<long> { 1, 9007199254740993, -5, }, Tags = new[] { "a", "中文", null!, "", },
-            Inner = new NestedContract { Note = "<n>&'", Amount = 1.5m, Deeper = new NestedContract { Note = "deep" }, },
-            Extra = new Dictionary<string, string> { ["KeyOne"] = "v<", ["键二"] = "值&", ["nil"] = null!, }, Note = null,
+            Amount = 12.34m, Ratio = 0.5, Ids = new List<long> { 1, 9007199254740993, -5 }, Tags = new[] { "a", "中文", null!, "" },
+            Inner = new NestedContract { Note = "<n>&'", Amount = 1.5m, Deeper = new NestedContract { Note = "deep" } },
+            Extra = new Dictionary<string, string> { ["KeyOne"] = "v<", ["键二"] = "值&", ["nil"] = null! }, Note = null
         };
         yield return new PayloadCase("PascalCase 对象（全字段，含 null 属性）", full);
-        yield return new PayloadCase("匿名对象", new { Schema = 1, Title = "履约<通知>&'\"", Nullable = (string?)null, Big = 9007199254740993L, Flag = true, Tags = new[] { "a", "中文", }, });
+        yield return new PayloadCase("匿名对象", new { Schema = 1, Title = "履约<通知>&'\"", Nullable = (string?)null, Big = 9007199254740993L, Flag = true, Tags = new[] { "a", "中文" } });
         yield return new PayloadCase("null 根", null);
         yield return new PayloadCase("全 null / 默认值属性对象", new SampleContract());
         yield return new PayloadCase("枚举根", DayOfWeek.Monday);
         yield return new PayloadCase("本地时间根", new DateTime(2026, 12, 19, 1, 2, 3, DateTimeKind.Local));
         yield return new PayloadCase("UTC 时间根", new DateTime(2026, 12, 19, 1, 2, 3, DateTimeKind.Utc));
         yield return new PayloadCase("long 根", 9007199254740993L);
-        yield return new PayloadCase("List<long> 根", new List<long> { 1, 9007199254740993, -5, });
+        yield return new PayloadCase("List<long> 根", new List<long> { 1, 9007199254740993, -5 });
         yield return new PayloadCase("含中文与 < > & ' + 的字符串根", "中文<>&'+\"\\");
         yield return new PayloadCase("字典根（PascalCase 键与中文键）", new Dictionary<string, object?>
         {
-            ["KeyOne"] = 1, ["键二"] = "值<", ["nil"] = null, ["nested"] = new Dictionary<string, string> { ["InnerKey"] = "v", },
+            ["KeyOne"] = 1, ["键二"] = "值<", ["nil"] = null, ["nested"] = new Dictionary<string, string> { ["InnerKey"] = "v" }
         });
-        yield return new PayloadCase("三层嵌套对象", new SampleContract { Id = 7, Inner = new NestedContract { Note = "<n>", Amount = 12.34m, Deeper = new NestedContract { Note = "deep<>&'", }, }, });
-        yield return new PayloadCase("NaN 与 Infinity 属性", new { Ratio = double.NaN, Positive = double.PositiveInfinity, Negative = double.NegativeInfinity, });
-        yield return new PayloadCase("JsonElement", JsonSerializer.SerializeToElement(new { a = 1, b = "<中文>", c = new[] { 1.5, true, (object?)null, }, }));
+        yield return new PayloadCase("三层嵌套对象", new SampleContract { Id = 7, Inner = new NestedContract { Note = "<n>", Amount = 12.34m, Deeper = new NestedContract { Note = "deep<>&'" } } });
+        yield return new PayloadCase("NaN 与 Infinity 属性", new { Ratio = double.NaN, Positive = double.PositiveInfinity, Negative = double.NegativeInfinity });
+        yield return new PayloadCase("JsonElement", JsonSerializer.SerializeToElement(new { a = 1, b = "<中文>", c = new[] { 1.5, true, (object?)null } }));
         yield return new PayloadCase("JsonNode", JsonNode.Parse("{\"a\":1,\"b\":\"中文\",\"c\":[1,null,true]}"));
-        yield return new PayloadCase("string[] 含 null 与空串", new[] { "appId", "wx-中文\"<b>&", null!, "", });
-        yield return new PayloadCase("内嵌列 List<GamePropItem>", new List<GamePropItem> { new() { Id = 31950207482437, ItemId = 10001, Count = 1, Star = 0, }, });
+        yield return new PayloadCase("string[] 含 null 与空串", new[] { "appId", "wx-中文\"<b>&", null!, "" });
+        yield return new PayloadCase("内嵌列 List<GamePropItem>", new List<GamePropItem> { new() { Id = 31950207482437, ItemId = 10001, Count = 1, Star = 0 } });
         yield return new PayloadCase("Loki 负载", new GrafanaLokiAnalyticsData
         {
-            Streams = { new GrafanaLokiAnalyticsDataStreamsItem { Stream = { ["app"] = "x", }, Values = { new List<string> { "1700000000000000000", "{\"k\":1}" }, }, }, },
+            Streams = { new GrafanaLokiAnalyticsDataStreamsItem { Stream = { ["app"] = "x" }, Values = { new List<string> { "1700000000000000000", "{\"k\":1}" } } } }
         });
         yield return new PayloadCase("空匿名对象", new { });
     }
@@ -660,7 +638,7 @@ public sealed class JsonSerializerOptionsConsolidationTests
             // 全大写键名（读大小写敏感的实例不会绑定）
             "{\"ID\":3,\"OWNERID\":\"5\",\"COUNT\":7,\"NAME\":\"n\",\"INNER\":{\"NOTE\":\"x\"}}",
             // 全 null 属性
-            "{\"Id\":null,\"OwnerId\":null,\"Count\":null,\"Name\":null,\"Ids\":null,\"Inner\":null,\"Day\":null,\"Ratio\":null}",
+            "{\"Id\":null,\"OwnerId\":null,\"Count\":null,\"Name\":null,\"Ids\":null,\"Inner\":null,\"Day\":null,\"Ratio\":null}"
         };
     }
 
@@ -674,7 +652,7 @@ public sealed class JsonSerializerOptionsConsolidationTests
             "{\"notification_type\":\"order_paid\",\"order\":{\"id\":1,\"external_id\":\"PO-1\",\"user\":{\"id\":\"u\",\"name\":\"玩家<名字>\"},\"purchase\":{\"items\":[{\"sku\":\"sku-中文\",\"name\":\"金币\",\"quantity\":2}]}},\"transaction\":{\"id\":1},\"custom_parameters\":{\"x\":1}}",
             "{\"notification_type\":\"user_validation\",\"user\":{\"id\":\"u\",\"name\":\"玩家<名字>\",\"country\":\"CN\"}}",
             "{\"workspace_id\":\"w-1\",\"event\":{\"workspace_id\":\"w-1\",\"object_info\":{\"current_owner\":\"o\",\"name\":\"需求<b>\",\"title\":\"标题\"},\"user\":\"u\",\"object_type\":\"story\",\"id\":\"101\",\"timestamp\":1700000000,\"event_key\":\"key\",\"from\":\"from\",\"event_id\":\"e-1\"}}",
-            "{\"notification_type\":\"order_paid\",}", "/* c */ {\"notification_type\":\"x\"}",
+            "{\"notification_type\":\"order_paid\",}", "/* c */ {\"notification_type\":\"x\"}"
         };
     }
 
@@ -684,7 +662,7 @@ public sealed class JsonSerializerOptionsConsolidationTests
         {
             LogLevel = Microsoft.Extensions.Logging.LogLevel.Information, LogName = "GameFrameX.Core.Tests",
             LogDateTime = new DateTime(2026, 12, 20, 10, 11, 12, DateTimeKind.Utc), EventId = new Microsoft.Extensions.Logging.EventId(7, "event-name"),
-            ThreadId = 3, TraceId = "trace-0001", Message = "中文<日志>&'\"",
+            ThreadId = 3, TraceId = "trace-0001", Message = "中文<日志>&'\""
         };
         var contextual = new LogMessage { LogLevel = Microsoft.Extensions.Logging.LogLevel.Warning, Message = null! };
         contextual.Context["orderId"] = 9007199254740993L;
@@ -693,7 +671,7 @@ public sealed class JsonSerializerOptionsConsolidationTests
         yield return contextual;
         yield return new LogMessage
         {
-            LogLevel = Microsoft.Extensions.Logging.LogLevel.Error, Message = "带<异常>", Exception = new InvalidOperationException("中文<异常>&'"),
+            LogLevel = Microsoft.Extensions.Logging.LogLevel.Error, Message = "带<异常>", Exception = new InvalidOperationException("中文<异常>&'")
         };
     }
 
@@ -702,7 +680,8 @@ public sealed class JsonSerializerOptionsConsolidationTests
         // 平台配置（system_config.Value 列，Web 默认实例读写）
         yield return new HistoryCase("平台配置 captcha", "{\"isEnabled\":true,\"version\":3,\"captchaType\":10,\"codeLength\":6,\"expirySeconds\":120,\"ignoreCase\":false,\"imageOption\":{\"animation\":true,\"fontSize\":36,\"width\":150,\"height\":50,\"bubbleMinRadius\":5,\"bubbleMaxRadius\":10,\"bubbleCount\":3,\"bubbleThickness\":1,\"interferenceLineCount\":3,\"fontFamily\":\"kaiti\",\"frameDelay\":300,\"backgroundColor\":\"#ffffff\",\"foregroundColors\":\"\",\"quality\":100,\"textBold\":true}}",
             static (json, options) => Render(JsonSerializer.Deserialize<PlatformCaptchaSettings>(json, options)));
-        yield return new HistoryCase("平台配置 logging", "{\"file\":{\"isEnabled\":true,\"fileName\":\"data/logs/{0:yyyyMMdd}_{1}.log\",\"append\":true,\"fileSizeLimitBytes\":10485760,\"maxRollingFiles\":30},\"database\":{\"isEnabled\":true,\"minimumLevel\":\"Information\"},\"elasticSearch\":{\"isEnabled\":false,\"serverUris\":[],\"defaultIndex\":\"adminnet\"},\"monitor\":{\"globalEnabled\":true,\"bahLogLevel\":\"Information\",\"withReturnValue\":true,\"returnValueThreshold\":500,\"jsonBehavior\":\"OnlyJson\",\"jsonIndented\":false,\"useUtcTimestamp\":false}}",
+        yield return new HistoryCase("平台配置 logging",
+            "{\"file\":{\"isEnabled\":true,\"fileName\":\"data/logs/{0:yyyyMMdd}_{1}.log\",\"append\":true,\"fileSizeLimitBytes\":10485760,\"maxRollingFiles\":30},\"database\":{\"isEnabled\":true,\"minimumLevel\":\"Information\"},\"elasticSearch\":{\"isEnabled\":false,\"serverUris\":[],\"defaultIndex\":\"adminnet\"},\"monitor\":{\"globalEnabled\":true,\"bahLogLevel\":\"Information\",\"withReturnValue\":true,\"returnValueThreshold\":500,\"jsonBehavior\":\"OnlyJson\",\"jsonIndented\":false,\"useUtcTimestamp\":false}}",
             static (json, options) => Render(JsonHelper.Deserialize<PlatformLoggingSettings>(json, options)));
         yield return new HistoryCase("平台配置 passwordPolicy", "{\"strongPassword\":false,\"passwordStrengthValidation\":\"^(?=.*\\\\d)(?=.*[a-z])(?=.*[A-Z])(?=.*[~@#$%*\\\\-\\u002B=:,?\\\\\\\\\\\\[\\\\]\\\\{\\\\}]).{6,16}$\",\"passwordStrengthValidationMsg\":\"\\u5BC6\\u7801\\u5FC5\\u987B\\u5305\\u542B\\u5927\\u5C0F\\u5199\\u5B57\\u6BCD\\u3001\\u6570\\u5B57\\u548C\\u7279\\u6B8A\\u5B57\\u7B26\\u7684\\u7EC4\\u5408\\uFF0C\\u957F\\u5EA6\\u57286-16\\u4E4B\\u95F4\"}",
             static (json, options) => Render(JsonSerializer.Deserialize<PlatformPasswordPolicySettings>(json, options)));
@@ -719,7 +698,7 @@ public sealed class JsonSerializerOptionsConsolidationTests
         // 内嵌列 JSON（Embedded 写、Foundation 默认读）
         yield return new HistoryCase("内嵌列（字符串 Id，Embedded 写出）", "[{\"Count\":1,\"ItemId\":10001,\"Id\":\"31950207482437\",\"Star\":0}]",
             static (json, options) => Render(JsonSerializer.Deserialize<List<GamePropItem>>(json, options)),
-            static options => JsonHelper.Serialize(new List<GamePropItem> { new() { Id = 31950207482437, ItemId = 10001, Count = 1, Star = 0, }, }, options),
+            static options => JsonHelper.Serialize(new List<GamePropItem> { new() { Id = 31950207482437, ItemId = 10001, Count = 1, Star = 0 } }, options),
             "[{\"Count\":1,\"ItemId\":10001,\"Id\":\"31950207482437\",\"Star\":0}]",
             JsonSerializerOptionsProvider.Embedded);
         yield return new HistoryCase("内嵌列（数字 Id，历史行）", "[{\"Count\":1,\"ItemId\":10001,\"Id\":10001,\"Star\":0}]",
@@ -738,12 +717,12 @@ public sealed class JsonSerializerOptionsConsolidationTests
             static (json, options) => Render(JsonSerializer.Deserialize<GrafanaLokiAnalyticsData>(json, options)),
             static options => JsonHelper.Serialize(new GrafanaLokiAnalyticsData
             {
-                Streams = { new GrafanaLokiAnalyticsDataStreamsItem { Stream = { ["app"] = "admin", }, Values = { new List<string> { "1700000000000000000", "{\"k\":1}" }, }, }, },
+                Streams = { new GrafanaLokiAnalyticsDataStreamsItem { Stream = { ["app"] = "admin" }, Values = { new List<string> { "1700000000000000000", "{\"k\":1}" } } } }
             }, options));
         // Google / Xsolla / TAPD 请求体
         yield return new HistoryCase("Google 请求体", "{\"message\":{\"data\":\"eyJvcmRlcklkIjoiUE8tMSJ9\",\"messageId\":\"msg-1\",\"publishTime\":\"2026-12-19T10:00:00Z\"},\"subscription\":\"projects/p/topics/t\"}",
             static (json, options) => Render(JsonSerializer.Deserialize<GoogleWebHookRequest>(json, options)),
-            static options => JsonHelper.Serialize(new GoogleWebHookRequest { Message = new GoogleWebHookInputMessage { Data = "PGQ+", messageId = "m", }, Subscription = "sub", }, options));
+            static options => JsonHelper.Serialize(new GoogleWebHookRequest { Message = new GoogleWebHookInputMessage { Data = "PGQ+", messageId = "m" }, Subscription = "sub" }, options));
         yield return new HistoryCase("Xsolla WebHook 请求体", "{\"notification_type\":\"order_paid\",\"order\":{\"id\":1,\"external_id\":\"PO-1\",\"user\":{\"id\":\"u\",\"name\":\"玩家<名字>\"},\"purchase\":{\"items\":[{\"sku\":\"sku-中文\",\"name\":\"金币\",\"quantity\":2}]}},\"transaction\":{\"id\":1},\"custom_parameters\":{\"x\":1}}",
             static (json, options) => Render(JsonSerializer.Deserialize<XsollaWebHookOrderPaidRequest>(json, options)));
         yield return new HistoryCase("TAPD WebHook 请求体", "{\"workspace_id\":\"w-1\",\"event\":{\"workspace_id\":\"w-1\",\"object_info\":{\"current_owner\":\"o\",\"name\":\"需求<b>\",\"title\":\"标题\"},\"user\":\"u\",\"object_type\":\"story\",\"id\":\"101\",\"timestamp\":1700000000,\"event_key\":\"key\",\"from\":\"from\",\"event_id\":\"e-1\"}}",
@@ -755,7 +734,7 @@ public sealed class JsonSerializerOptionsConsolidationTests
         // SES 模板数据
         yield return new HistoryCase("SES 模板数据", "{\"username\":\"玩家<中文>&\\\"\",\"verification_code\":\"654321\",\"expiry_minutes\":\"10\"}",
             static (json, options) => Render(JsonSerializer.Deserialize<TemplateDataContract>(json, options)),
-            static options => JsonSerializer.Serialize(new TemplateDataContract { Username = "玩家<中文>&\"", VerificationCode = "654321", ExpiryMinutes = "10", }, options));
+            static options => JsonSerializer.Serialize(new TemplateDataContract { Username = "玩家<中文>&\"", VerificationCode = "654321", ExpiryMinutes = "10" }, options));
         // 范围 JSON
         yield return new HistoryCase("范围 JSON（scopes）", "[\"package-report\",\"范围 <b>&\\\"\"]",
             static (json, options) => Render(JsonSerializer.Deserialize<List<string>>(json, options)));
@@ -806,7 +785,7 @@ public sealed class JsonSerializerOptionsConsolidationTests
         new("JsonHelper SampleContract", static (json, options) => Render(JsonHelper.Deserialize<SampleContract>(json!, options))),
         new("JsonHelper List<long>", static (json, options) => Render(JsonHelper.Deserialize<List<long>>(json!, options))),
         new("JsonHelper Type 重载", static (json, options) => Render(JsonHelper.Deserialize(json!, typeof(SampleContract), options), typeof(SampleContract))),
-        new("JsonHelper FromUtf8Bytes", static (json, options) => Render(JsonHelper.DeserializeFromUtf8Bytes<SampleContract>(Encoding.UTF8.GetBytes(json!), options))),
+        new("JsonHelper FromUtf8Bytes", static (json, options) => Render(JsonHelper.DeserializeFromUtf8Bytes<SampleContract>(Encoding.UTF8.GetBytes(json!), options)))
     };
 
     private sealed class HistoryCase
@@ -905,7 +884,7 @@ public sealed class JsonSerializerOptionsConsolidationTests
         {
             null => "<null>",
             JsonElement element => "JsonElement:" + element.GetRawText(),
-            _ => value!.GetType().FullName + ":" + Render(value, value!.GetType()),
+            _ => value!.GetType().FullName + ":" + Render(value, value!.GetType())
         };
     }
 
@@ -916,7 +895,7 @@ public sealed class JsonSerializerOptionsConsolidationTests
 
     private static void WarmUp(JsonSerializerOptions options)
     {
-        JsonSerializer.Serialize(new { WarmUp = 1, }, options);
+        JsonSerializer.Serialize(new { WarmUp = 1 }, options);
         JsonSerializer.Deserialize<JsonElement>("{\"WarmUp\":1}", options);
     }
 
@@ -924,10 +903,7 @@ public sealed class JsonSerializerOptionsConsolidationTests
     {
         foreach (var name in ExpectedPropertyNames)
         {
-            if (name == "IsReadOnly")
-            {
-                continue;
-            }
+            if (name == "IsReadOnly") continue;
 
             var expected = ReadProperty(legacy, name);
             var actual = ReadProperty(current, name);
@@ -983,15 +959,9 @@ public sealed class JsonSerializerOptionsConsolidationTests
 
     private static string DescribeResolver(IJsonTypeInfoResolver? resolver)
     {
-        if (resolver is null)
-        {
-            return "<null>";
-        }
+        if (resolver is null) return "<null>";
 
-        if (ReferenceEquals(resolver, ReflectionDefaultResolver))
-        {
-            return "DefaultJsonTypeInfoResolver.DefaultInstance";
-        }
+        if (ReferenceEquals(resolver, ReflectionDefaultResolver)) return "DefaultJsonTypeInfoResolver.DefaultInstance";
 
         if (resolver is DefaultJsonTypeInfoResolver defaultResolver)
         {
@@ -999,80 +969,44 @@ public sealed class JsonSerializerOptionsConsolidationTests
             return "DefaultJsonTypeInfoResolver 修饰器=[" + string.Join(",", modifiers) + "]";
         }
 
-        if (resolver is IList<IJsonTypeInfoResolver> chain)
-        {
-            return "chain=[" + string.Join(",", chain.Select(DescribeResolver)) + "]";
-        }
+        if (resolver is IList<IJsonTypeInfoResolver> chain) return "chain=[" + string.Join(",", chain.Select(DescribeResolver)) + "]";
 
         return resolver.GetType().FullName + "（其他实例）";
     }
 
     private static string DescribeEncoder(JavaScriptEncoder? encoder)
     {
-        if (encoder is null)
-        {
-            return "<默认编码器>";
-        }
+        if (encoder is null) return "<默认编码器>";
 
-        if (ReferenceEquals(encoder, JavaScriptEncoder.UnsafeRelaxedJsonEscaping))
-        {
-            return "JavaScriptEncoder.UnsafeRelaxedJsonEscaping";
-        }
+        if (ReferenceEquals(encoder, JavaScriptEncoder.UnsafeRelaxedJsonEscaping)) return "JavaScriptEncoder.UnsafeRelaxedJsonEscaping";
 
-        if (ReferenceEquals(encoder, JavaScriptEncoder.Default))
-        {
-            return "JavaScriptEncoder.Default";
-        }
+        if (ReferenceEquals(encoder, JavaScriptEncoder.Default)) return "JavaScriptEncoder.Default";
 
-        if (ReferenceEquals(encoder, UnicodeJsonEncoder.Singleton))
-        {
-            return "UnicodeJsonEncoder.Singleton";
-        }
+        if (ReferenceEquals(encoder, UnicodeJsonEncoder.Singleton)) return "UnicodeJsonEncoder.Singleton";
 
         return encoder.GetType().FullName + "（其他实例）";
     }
 
     private static string DescribeReferenceHandler(ReferenceHandler? handler)
     {
-        if (handler is null)
-        {
-            return "<null>";
-        }
+        if (handler is null) return "<null>";
 
-        if (ReferenceEquals(handler, ReferenceHandler.IgnoreCycles))
-        {
-            return "ReferenceHandler.IgnoreCycles";
-        }
+        if (ReferenceEquals(handler, ReferenceHandler.IgnoreCycles)) return "ReferenceHandler.IgnoreCycles";
 
-        if (ReferenceEquals(handler, ReferenceHandler.Preserve))
-        {
-            return "ReferenceHandler.Preserve";
-        }
+        if (ReferenceEquals(handler, ReferenceHandler.Preserve)) return "ReferenceHandler.Preserve";
 
         return handler.GetType().FullName + "（其他实例）";
     }
 
     private static string DescribeNamingPolicy(JsonNamingPolicy? policy)
     {
-        if (policy is null)
-        {
-            return "<null>";
-        }
+        if (policy is null) return "<null>";
 
-        if (ReferenceEquals(policy, JsonNamingPolicy.CamelCase))
-        {
-            return "JsonNamingPolicy.CamelCase";
-        }
+        if (ReferenceEquals(policy, JsonNamingPolicy.CamelCase)) return "JsonNamingPolicy.CamelCase";
 
-        if (ReferenceEquals(policy, JsonNamingPolicy.SnakeCaseLower))
-        {
-            return "JsonNamingPolicy.SnakeCaseLower";
-        }
+        if (ReferenceEquals(policy, JsonNamingPolicy.SnakeCaseLower)) return "JsonNamingPolicy.SnakeCaseLower";
 
-        if (ReferenceEquals(policy, JsonNamingPolicy.KebabCaseLower))
-        {
-            return "JsonNamingPolicy.KebabCaseLower";
-        }
+        if (ReferenceEquals(policy, JsonNamingPolicy.KebabCaseLower)) return "JsonNamingPolicy.KebabCaseLower";
 
         return policy.GetType().FullName + "（其他实例）";
     }
@@ -1086,10 +1020,7 @@ public sealed class JsonSerializerOptionsConsolidationTests
         foreach (var file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
         {
             var segments = Path.GetRelativePath(root, file).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            if (segments.Contains("bin") || segments.Contains("obj") || segments.Contains("GameFrameX.Core.Tests"))
-            {
-                continue;
-            }
+            if (segments.Contains("bin") || segments.Contains("obj") || segments.Contains("GameFrameX.Core.Tests")) continue;
 
             yield return file;
         }
@@ -1109,10 +1040,7 @@ public sealed class JsonSerializerOptionsConsolidationTests
             return true;
         }
 
-        if (node is not ImplicitObjectCreationExpressionSyntax implicitCreation)
-        {
-            return false;
-        }
+        if (node is not ImplicitObjectCreationExpressionSyntax implicitCreation) return false;
 
         // 目标类型 new：先看语法上的声明位置（字段 / 属性 / 变量 / 参数 / 返回类型），声明类型是别的类型就不是选项实例
         foreach (var ancestor in implicitCreation.Ancestors())
@@ -1124,7 +1052,7 @@ public sealed class JsonSerializerOptionsConsolidationTests
                 PropertyDeclarationSyntax property => property.Type.ToString(),
                 MethodDeclarationSyntax method => method.ReturnType.ToString(),
                 LocalFunctionStatementSyntax localFunction => localFunction.ReturnType.ToString(),
-                _ => string.Empty,
+                _ => string.Empty
             };
             if (declared.Length > 0)
             {
@@ -1133,10 +1061,7 @@ public sealed class JsonSerializerOptionsConsolidationTests
                 return isOptions;
             }
 
-            if (ancestor is BaseMethodDeclarationSyntax or LocalFunctionStatementSyntax or FieldDeclarationSyntax or PropertyDeclarationSyntax or CompilationUnitSyntax)
-            {
-                break;
-            }
+            if (ancestor is BaseMethodDeclarationSyntax or LocalFunctionStatementSyntax or FieldDeclarationSyntax or PropertyDeclarationSyntax or CompilationUnitSyntax) break;
         }
 
         // 实参位置的目标类型 new：没有声明位置可依据，按初始化器成员名或实参内容判定
@@ -1163,10 +1088,7 @@ public sealed class JsonSerializerOptionsConsolidationTests
     private static string SolutionRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
-        {
-            directory = directory.Parent;
-        }
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent;
 
         return directory?.FullName ?? throw new InvalidOperationException("Solution root not found from " + AppContext.BaseDirectory);
     }

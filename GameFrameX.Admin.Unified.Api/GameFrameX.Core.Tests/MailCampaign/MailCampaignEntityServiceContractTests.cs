@@ -17,9 +17,9 @@ public class MailCampaignEntityServiceContractTests
     public void Service_Exposes_Required_Crud_And_Campaign_Actions()
     {
         var methodNames = typeof(GameMailCampaignService)
-                          .GetMethods(BindingFlags.Public | BindingFlags.Instance)
-                          .Select(m => m.Name)
-                          .ToHashSet();
+            .GetMethods(BindingFlags.Public | BindingFlags.Instance)
+            .Select(m => m.Name)
+            .ToHashSet();
 
         // 通用 CRUD
         Assert.Contains("PageAsync", methodNames);

@@ -71,6 +71,7 @@ public sealed class WebShopFulfillmentTests
             await dispatcher.RetryManuallyAsync(ledger.Id);
             Assert.Equal(1, server.GrantCalls);
         }
+
         foreach (var field in new[] { "receiptId", "committedAt" })
         {
             server.NextNotGrantedFinal = true;
@@ -79,6 +80,7 @@ public sealed class WebShopFulfillmentTests
             await dispatcher.RetryManuallyAsync(ledger.Id);
             Assert.Equal(1, server.GrantCalls);
         }
+
         server.NextNotGrantedFinal = true;
         server.TamperNextAckGrantDigest = "different";
         await dispatcher.ReconcileAsync(ledger.Id, "operator");
@@ -146,7 +148,11 @@ public sealed class WebShopFulfillmentTests
         {
             var orderId = (await WebShopTestContext.SeedUnpaidOrderAsync(fixture.Db)).OrderId;
             var firstInGrant = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            fixture.GameServer.AfterGrant = async () => { firstInGrant.TrySetResult(); await Task.Delay(300); };
+            fixture.GameServer.AfterGrant = async () =>
+            {
+                firstInGrant.TrySetResult();
+                await Task.Delay(300);
+            };
             var controllers = Fixture.Controllers(fixture.Db, fixture.GameServer, fixture.Clock, fixture.Intents, fixture.Dispatcher, 2);
             var request = WebShopTestContext.SignedNotify(orderId);
 
@@ -356,13 +362,9 @@ public sealed class WebShopFulfillmentTests
             fixture.GameServer.BeforeSendFailure = HttpRequestError.NameResolutionError;
             Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await fixture.Controller.NotifyWebShop(WebShopTestContext.SignedNotify(orderId)))));
             if (mismatch == "player-deleted")
-            {
                 await fixture.Db.MainDb.Updateable<GamePlayerEntity>().SetColumns(player => player.IsDeleted == true).Where(player => player.Id == 3001).ExecuteCommandAsync();
-            }
             else
-            {
                 await fixture.Db.MainDb.Updateable<GamePlayerEntity>().SetColumns(player => player.AreaId == 9999).Where(player => player.Id == 3001).ExecuteCommandAsync();
-            }
 
             fixture.Clock.AdvanceSeconds(5);
             Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("worker"));
@@ -455,7 +457,7 @@ public sealed class WebShopFulfillmentTests
             var legacy = JsonHelper.Serialize(new GamePlayerOrderRewardSnapshot
             {
                 PlayerId = 3001, ProductId = "5001", Amount = 650, IsNeedPay = true,
-                RewardsItem = new List<PropertyItemResponse> { new() { Id = 941500777, ItemId = 941500777, Count = 2, }, },
+                RewardsItem = new List<PropertyItemResponse> { new() { Id = 941500777, ItemId = 941500777, Count = 2 } }
             });
             var orderId = (await WebShopTestContext.SeedUnpaidOrderAsync(fixture.Db, verified: false)).OrderId;
             var digest = matchingDigest ? FulfillmentItems.Sha256Hex(legacy) : string.Empty;
@@ -522,19 +524,36 @@ public sealed class WebShopFulfillmentTests
             return Enumerable.Range(0, count).Select(_ => WebShopTestContext.CreateController(db, handler, clock, intents, dispatcher)).ToArray();
         }
 
-        public async Task<long> OrderIdOf(string publicOrderId) => (await Db.MainDb.Queryable<GamePlayerOrderEntity>().FirstAsync(order => order.OrderId == publicOrderId)).Id;
+        public async Task<long> OrderIdOf(string publicOrderId)
+        {
+            return (await Db.MainDb.Queryable<GamePlayerOrderEntity>().FirstAsync(order => order.OrderId == publicOrderId)).Id;
+        }
 
-        public Task<GamePlayerOrderEntity> OrderAsync(string publicOrderId) => Db.MainDb.Queryable<GamePlayerOrderEntity>().FirstAsync(order => order.OrderId == publicOrderId);
+        public Task<GamePlayerOrderEntity> OrderAsync(string publicOrderId)
+        {
+            return Db.MainDb.Queryable<GamePlayerOrderEntity>().FirstAsync(order => order.OrderId == publicOrderId);
+        }
 
         /// <summary>角色行绕过软删过滤器读取：角色被软删除后仍要确认累充未变。</summary>
-        public Task<GamePlayerEntity> PlayerAsync() => Db.MainDb.Queryable<GamePlayerEntity>().ClearFilter().SingleAsync(player => player.Id == 3001);
+        public Task<GamePlayerEntity> PlayerAsync()
+        {
+            return Db.MainDb.Queryable<GamePlayerEntity>().ClearFilter().SingleAsync(player => player.Id == 3001);
+        }
 
-        public Task<GamePlayerOrderFulfillmentEntity> LedgerAsync() => Db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().SingleAsync(row => row.Type == GamePlayerOrderFulfillmentTypeEnum.Purchase);
+        public Task<GamePlayerOrderFulfillmentEntity> LedgerAsync()
+        {
+            return Db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().SingleAsync(row => row.Type == GamePlayerOrderFulfillmentTypeEnum.Purchase);
+        }
 
-        public Task<List<GamePlayerOrderFulfillmentEntity>> LedgersAsync() => Db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().ToListAsync();
+        public Task<List<GamePlayerOrderFulfillmentEntity>> LedgersAsync()
+        {
+            return Db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().ToListAsync();
+        }
 
-        public Task<List<GamePlayerOrderChannelTransactionEntity>> TransactionsAsync(string publicOrderId) =>
-            Db.MainDb.Queryable<GamePlayerOrderChannelTransactionEntity>().Where(row => row.OutTradeNo == publicOrderId).ToListAsync();
+        public Task<List<GamePlayerOrderChannelTransactionEntity>> TransactionsAsync(string publicOrderId)
+        {
+            return Db.MainDb.Queryable<GamePlayerOrderChannelTransactionEntity>().Where(row => row.OutTradeNo == publicOrderId).ToListAsync();
+        }
 
         public void Dispose()
         {

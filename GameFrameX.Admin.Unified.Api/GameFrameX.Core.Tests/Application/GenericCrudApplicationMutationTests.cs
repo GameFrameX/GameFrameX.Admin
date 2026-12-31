@@ -22,39 +22,44 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
     private const string Prefix = "api/gameMailTemplateCategory/";
     private readonly Fixture _fixture;
 
-    public GenericCrudApplicationMutationTests(Fixture fixture) => _fixture = fixture;
+    public GenericCrudApplicationMutationTests(Fixture fixture)
+    {
+        _fixture = fixture;
+    }
 
     public sealed class Fixture : AuthorizationPipelineTestSuite.PipelineFixture, IAsyncLifetime
     {
-        public Fixture() : base(usePostgres: true) { }
+        public Fixture() : base(true)
+        {
+        }
 
         public new async Task InitializeAsync()
         {
             await base.InitializeAsync();
             EnsureAvailable();
             Database.Db.CodeFirst.InitTables<GameMailTemplateCategoryEntity>();
-            foreach (var action in new[] { "add", "update", "delete" })
-                { await Database.BindEndpointAsync("POST", (Prefix + action).ToLowerInvariant(), AuthorizationPipelineDatabase.MailButton); }
+            foreach (var action in new[] { "add", "update", "delete" }) await Database.BindEndpointAsync("POST", (Prefix + action).ToLowerInvariant(), AuthorizationPipelineDatabase.MailButton);
             await ReloadEndpointCatalogAsync();
             var directory = Environment.GetEnvironmentVariable("GFX_C411_EVIDENCE_DIR");
-            if (string.IsNullOrEmpty(directory)) { return; }
+            if (string.IsNullOrEmpty(directory)) return;
             Directory.CreateDirectory(directory);
             var rows = new List<string> { "method\troute\tentity\tdeclaring_type\tclassification" };
             foreach (var endpoint in App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>())
             {
                 var descriptor = endpoint.Metadata.GetMetadata<ControllerActionDescriptor>();
                 var declaring = descriptor?.MethodInfo.DeclaringType;
-                if (declaring == null || !declaring.IsGenericType) { continue; }
+                if (declaring == null || !declaring.IsGenericType) continue;
                 var definition = declaring.GetGenericTypeDefinition();
-                if (definition != typeof(GenericUpdateDeleteService<,,,>) && definition != typeof(GenericCrudService<,,,,>)) { continue; }
+                if (definition != typeof(GenericUpdateDeleteService<,,,>) && definition != typeof(GenericCrudService<,,,,>)) continue;
                 var verbs = endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods;
-                if (verbs == null || !verbs.Contains("POST")) { continue; }
+                if (verbs == null || !verbs.Contains("POST")) continue;
                 var action = endpoint.RoutePattern.RawText?.Split('/').Last();
-                if (action is not ("add" or "update" or "delete")) { continue; }
+                if (action is not ("add" or "update" or "delete")) continue;
                 var entity = declaring.GenericTypeArguments[0];
                 var direct = ApplicationOwnedEntities.DirectEntityTypes.Contains(entity) && !ApplicationOwnedEntities.AuditEntityTypes.Contains(entity);
                 rows.Add($"POST\t{endpoint.RoutePattern.RawText}\t{entity.FullName}\t{definition.Name}\t{(direct ? "direct-application" : "entity-specific-policy")}");
             }
+
             await File.WriteAllLinesAsync(Path.Combine(directory, "C411-crud-routes.tsv"), rows.Take(1).Concat(rows.Skip(1).Order(StringComparer.Ordinal)));
         }
     }
@@ -67,7 +72,7 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
             var sibling = await Seed(_fixture.ApplicationA);
             var name = "category-" + Guid.NewGuid().ToString("N");
             using (var created = await _fixture.SendAsync(client, Prefix + "add", AuthorizationPipelineDatabase.Member,
-                new { Name = name, Description = "original", Icon = "mail", IsEnabled = true, ApplicationId = _fixture.ApplicationB }, applicationId: _fixture.ApplicationA))
+                       new { Name = name, Description = "original", Icon = "mail", IsEnabled = true, ApplicationId = _fixture.ApplicationB }, applicationId: _fixture.ApplicationA))
             {
                 Assert.Equal(HttpStatusCode.OK, created.StatusCode);
                 var response = JsonSerializer.Deserialize<JsonElement>(await created.Content.ReadAsStringAsync());
@@ -77,7 +82,7 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
                 Assert.Equal(_fixture.ApplicationA, initial.ApplicationId);
                 Assert.True(initial.CreatedTime > 0);
                 using (var updated = await _fixture.SendAsync(client, Prefix + "update", AuthorizationPipelineDatabase.Member,
-                    new { Id = id, Name = name + "-updated", Description = "changed", Icon = "updated", IsEnabled = true, ApplicationId = _fixture.ApplicationB }, applicationId: _fixture.ApplicationA))
+                           new { Id = id, Name = name + "-updated", Description = "changed", Icon = "updated", IsEnabled = true, ApplicationId = _fixture.ApplicationB }, applicationId: _fixture.ApplicationA))
                 {
                     Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
                     var persisted = await Row(id);
@@ -86,7 +91,7 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
                     Assert.Equal(initial.CreatedId, persisted.CreatedId);
                     Assert.Equal(AuthorizationPipelineDatabase.Member, persisted.UpdatedId);
                     using (var deleted = await _fixture.SendAsync(client, Prefix + "delete", AuthorizationPipelineDatabase.Member,
-                        new { Id = id }, applicationId: _fixture.ApplicationA))
+                               new { Id = id }, applicationId: _fixture.ApplicationA))
                     {
                         Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
                         Assert.True((await Row(id)).IsDeleted);
@@ -115,15 +120,15 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
             try
             {
                 using (var readOnly = await _fixture.SendAsync(client, Prefix + action, AuthorizationPipelineDatabase.Member,
-                    new { Id = entity.Id, Name = "forbidden", Description = "forbidden", Icon = "mail" }, applicationId: _fixture.ApplicationB))
+                           new { Id = entity.Id, Name = "forbidden", Description = "forbidden", Icon = "mail" }, applicationId: _fixture.ApplicationB))
                 {
                     Assert.Equal(HttpStatusCode.Forbidden, readOnly.StatusCode);
                     using (var outsider = await _fixture.SendAsync(client, Prefix + action, AuthorizationPipelineDatabase.Outsider,
-                        new { Id = entity.Id, Name = "forbidden", Description = "forbidden", Icon = "mail" }, applicationId: _fixture.ApplicationB))
+                               new { Id = entity.Id, Name = "forbidden", Description = "forbidden", Icon = "mail" }, applicationId: _fixture.ApplicationB))
                     {
                         Assert.Equal(HttpStatusCode.NotFound, outsider.StatusCode);
                         using (var missing = await _fixture.SendAsync(client, Prefix + action, AuthorizationPipelineDatabase.Member,
-                            new { Id = entity.Id, Name = "forbidden", Description = "forbidden", Icon = "mail" }, applicationId: long.MaxValue))
+                                   new { Id = entity.Id, Name = "forbidden", Description = "forbidden", Icon = "mail" }, applicationId: long.MaxValue))
                         {
                             Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
                             Assert.Equal(count, await _fixture.Database.Db.Queryable<GameMailTemplateCategoryEntity>().CountAsync());
@@ -136,7 +141,10 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
                     }
                 }
             }
-            finally { _fixture.Database.Db.Aop.OnDiffLogEvent = null; }
+            finally
+            {
+                _fixture.Database.Db.Aop.OnDiffLogEvent = null;
+            }
         }
     }
 
@@ -153,7 +161,7 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
             try
             {
                 using (var response = await _fixture.SendAsync(client, Prefix + action, AuthorizationPipelineDatabase.Member,
-                    new { Id = entity.Id, Name = "cross-application", Description = "cross", Icon = "mail" }, applicationId: _fixture.ApplicationA))
+                           new { Id = entity.Id, Name = "cross-application", Description = "cross", Icon = "mail" }, applicationId: _fixture.ApplicationA))
                 {
                     Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
                     var unchanged = await Row(entity.Id);
@@ -163,7 +171,10 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
                     Assert.Equal(0, events);
                 }
             }
-            finally { _fixture.Database.Db.Aop.OnDiffLogEvent = null; }
+            finally
+            {
+                _fixture.Database.Db.Aop.OnDiffLogEvent = null;
+            }
         }
     }
 
@@ -175,7 +186,7 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
         var service = new GameMailTemplateCategoryService(new SqlSugarRepository<GameMailTemplateCategoryEntity>(_fixture.Database.Db));
         var name = "no-context-" + Guid.NewGuid().ToString("N");
         await Assert.ThrowsAsync<BusinessException>(() => service.AddAsync(new AddGameMailTemplateCategoryEntityRequest
-        { Name = name, Description = "none", Icon = "none" }));
+            { Name = name, Description = "none", Icon = "none" }));
         Assert.False(await _fixture.Database.Db.Queryable<GameMailTemplateCategoryEntity>().AnyAsync(row => row.Name == name));
     }
 
@@ -202,6 +213,7 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
                         move.Parameters.AddWithValue("id", entity.Id);
                         await move.ExecuteNonQueryAsync();
                     }
+
                     var pending = _fixture.SendAsync(client, Prefix + action, AuthorizationPipelineDatabase.Member,
                         new { Id = entity.Id, Name = "raced", Description = "raced", Icon = "mail" }, applicationId: _fixture.ApplicationA);
                     var committed = false;
@@ -212,14 +224,18 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
                         while (DateTime.UtcNow < deadline && !pending.IsCompleted)
                         {
                             await using (var refresh = new Npgsql.NpgsqlCommand("SELECT pg_stat_clear_snapshot()", connection, transaction))
-                                { await refresh.ExecuteNonQueryAsync(); }
+                            {
+                                await refresh.ExecuteNonQueryAsync();
+                            }
+
                             await using (var activity = new Npgsql.NpgsqlCommand("SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%UPDATE%' AND query ILIKE '%game_mail_template_category_entity%')", connection, transaction))
                             {
                                 waiting = (bool)(await activity.ExecuteScalarAsync())!;
-                                if (waiting) { break; }
+                                if (waiting) break;
                                 await Task.Delay(20);
                             }
                         }
+
                         Assert.True(waiting, "The real request must reach its SQL write while the concurrent application change holds the row.");
                         await transaction.CommitAsync();
                         committed = true;
@@ -235,7 +251,7 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
                     }
                     finally
                     {
-                        if (!committed) { await transaction.RollbackAsync(); }
+                        if (!committed) await transaction.RollbackAsync();
                         using (var completed = await pending)
                         {
                         }
@@ -270,19 +286,21 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
         var service = new GameMailTemplateCategoryService(new SqlSugarRepository<GameMailTemplateCategoryEntity>(db));
         var endpoints = _fixture.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(endpoint => endpoint.Metadata.GetMetadata<ControllerActionDescriptor>()?.ControllerTypeInfo.AsType() == typeof(GameMailTemplateCategoryService)).ToList();
+
         void SetAction(string action)
         {
             var context = new DefaultHttpContext();
             context.User = new global::System.Security.Claims.ClaimsPrincipal(new global::System.Security.Claims.ClaimsIdentity(new[]
             {
-                new global::System.Security.Claims.Claim(GameFrameX.Core.Const.ClaimConst.UserId, AuthorizationPipelineDatabase.Member.ToString()),
+                new global::System.Security.Claims.Claim(Const.ClaimConst.UserId, AuthorizationPipelineDatabase.Member.ToString())
             }, "authenticated-service-test"));
             context.Request.Method = "POST";
             context.Request.Path = "/" + Prefix + action;
-            context.Request.Headers[GameFrameX.Core.Service.Application.ApplicationAuthorizationService.ApplicationIdHeaderName] = _fixture.ApplicationA.ToString();
+            context.Request.Headers[Service.Application.ApplicationAuthorizationService.ApplicationIdHeaderName] = _fixture.ApplicationA.ToString();
             context.SetEndpoint(endpoints.Single(endpoint => endpoint.RoutePattern.RawText == Prefix + action));
             accessor.HttpContext = context;
         }
+
         try
         {
             SetAction("add");
@@ -314,13 +332,20 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
 
     private sealed class BackgroundCrudService : BaseService<GameMailTemplateCategoryEntity>
     {
-        public BackgroundCrudService(SqlSugarRepository<GameMailTemplateCategoryEntity> repository) : base(repository) { }
+        public BackgroundCrudService(SqlSugarRepository<GameMailTemplateCategoryEntity> repository) : base(repository)
+        {
+        }
 
         public Task<GameMailTemplateCategoryEntity> InsertAsync(BaseAddRequest input, long applicationId, long userId)
-            => InnerAddAsync(input, applicationId, userId, Prefix + "add");
+        {
+            return InnerAddAsync(input, applicationId, userId, Prefix + "add");
+        }
     }
 
-    private Task<GameMailTemplateCategoryEntity> Row(long id) => _fixture.Database.Db.Queryable<GameMailTemplateCategoryEntity>().ClearFilter().InSingleAsync(id);
+    private Task<GameMailTemplateCategoryEntity> Row(long id)
+    {
+        return _fixture.Database.Db.Queryable<GameMailTemplateCategoryEntity>().ClearFilter().InSingleAsync(id);
+    }
 
     private async Task<GameMailTemplateCategoryEntity> Seed(long applicationId)
     {

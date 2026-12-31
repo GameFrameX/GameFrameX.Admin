@@ -71,14 +71,14 @@ public sealed class OnlineErrorCodeContractTests
     /// </summary>
     private static readonly VaultSegmentRow[] VaultSegmentTable =
     {
-        new VaultSegmentRow(1000, 320, "系统与网络"),
-        new VaultSegmentRow(2000, 321, "鉴权与 Session"),
-        new VaultSegmentRow(3000, 322, "租户、App、Server 作用域"),
-        new VaultSegmentRow(4000, 323, "参数与资源"),
-        new VaultSegmentRow(5000, 324, "业务状态"),
-        new VaultSegmentRow(6000, 325, "幂等与冲突"),
-        new VaultSegmentRow(7000, 326, "限流、安全和风控"),
-        new VaultSegmentRow(8000, 327, "临时失败与可重试"),
+        new(1000, 320, "系统与网络"),
+        new(2000, 321, "鉴权与 Session"),
+        new(3000, 322, "租户、App、Server 作用域"),
+        new(4000, 323, "参数与资源"),
+        new(5000, 324, "业务状态"),
+        new(6000, 325, "幂等与冲突"),
+        new(7000, 326, "限流、安全和风控"),
+        new(8000, 327, "临时失败与可重试")
     };
 
     /// <summary>
@@ -87,45 +87,42 @@ public sealed class OnlineErrorCodeContractTests
     private static readonly VaultMemberRow[] VaultMemberTable =
     {
         // 段 320 ← 协议段 1xxx
-        new VaultMemberRow("InternalError", 32000001),
-        new VaultMemberRow("NetworkTimeout", 32000002),
-        new VaultMemberRow("NetworkError", 32000003),
+        new("InternalError", 32000001),
+        new("NetworkTimeout", 32000002),
+        new("NetworkError", 32000003),
         // 段 321 ← 协议段 2xxx
-        new VaultMemberRow("TokenExpired", 32100001),
-        new VaultMemberRow("TokenRevoked", 32100002),
-        new VaultMemberRow("SessionInvalid", 32100003),
+        new("TokenExpired", 32100001),
+        new("TokenRevoked", 32100002),
+        new("SessionInvalid", 32100003),
         // 段 322 ← 协议段 3xxx
-        new VaultMemberRow("ScopeDenied", 32200001),
-        new VaultMemberRow("CrossDenied", 32200002),
-        new VaultMemberRow("CrossAppDenied", 32200003),
-        new VaultMemberRow("ServerScopeDenied", 32200004),
-        new VaultMemberRow("ScopeMissing", 32200005),
+        new("ScopeDenied", 32200001),
+        new("CrossDenied", 32200002),
+        new("CrossAppDenied", 32200003),
+        new("ServerScopeDenied", 32200004),
+        new("ScopeMissing", 32200005),
         // 段 323 ← 协议段 4xxx
-        new VaultMemberRow("ParameterInvalid", 32300001),
-        new VaultMemberRow("ResourceNotFound", 32300002),
+        new("ParameterInvalid", 32300001),
+        new("ResourceNotFound", 32300002),
         // 段 324 ← 协议段 5xxx
-        new VaultMemberRow("StateNotReady", 32400001),
-        new VaultMemberRow("StateEnded", 32400002),
-        new VaultMemberRow("StateOperationForbidden", 32400003),
+        new("StateNotReady", 32400001),
+        new("StateEnded", 32400002),
+        new("StateOperationForbidden", 32400003),
         // 段 325 ← 协议段 6xxx
-        new VaultMemberRow("DuplicateRequest", 32500001),
-        new VaultMemberRow("VersionConflict", 32500002),
+        new("DuplicateRequest", 32500001),
+        new("VersionConflict", 32500002),
         // 段 326 ← 协议段 7xxx
-        new VaultMemberRow("RateLimitExceeded", 32600001),
-        new VaultMemberRow("RiskControlRejected", 32600002),
-        new VaultMemberRow("AccountBanned", 32600003),
+        new("RateLimitExceeded", 32600001),
+        new("RiskControlRejected", 32600002),
+        new("AccountBanned", 32600003),
         // 段 327 ← 协议段 8xxx
-        new VaultMemberRow("ServiceBusy", 32700001),
-        new VaultMemberRow("DependencyUnavailable", 32700002),
+        new("ServiceBusy", 32700001),
+        new("DependencyUnavailable", 32700002)
     };
 
     private static List<MirrorMemberRow> EnumMembers()
     {
         var members = new List<MirrorMemberRow>();
-        foreach (var value in global::System.Enum.GetValues(typeof(OnlineErrorCode)).Cast<object>())
-        {
-            members.Add(new MirrorMemberRow(value.ToString() ?? string.Empty, Convert.ToInt32(value, CultureInfo.InvariantCulture)));
-        }
+        foreach (var value in global::System.Enum.GetValues(typeof(OnlineErrorCode)).Cast<object>()) members.Add(new MirrorMemberRow(value.ToString() ?? string.Empty, Convert.ToInt32(value, CultureInfo.InvariantCulture)));
 
         return members;
     }
@@ -178,15 +175,9 @@ public sealed class OnlineErrorCodeContractTests
             Assert.NotNull(text);
 
             var key = value.ToString(CultureInfo.InvariantCulture);
-            if (!zh.TryGetValue(key, out var zhText) || zhText != text!.ZhCN)
-            {
-                problems.Add($"{field.Name}={value}：zh-CN 码表缺失或文案与 [ErrorText] 不一致（表={zh.GetValueOrDefault(key) ?? "<缺失>"}，声明={text.ZhCN}）");
-            }
+            if (!zh.TryGetValue(key, out var zhText) || zhText != text!.ZhCN) problems.Add($"{field.Name}={value}：zh-CN 码表缺失或文案与 [ErrorText] 不一致（表={zh.GetValueOrDefault(key) ?? "<缺失>"}，声明={text.ZhCN}）");
 
-            if (!en.TryGetValue(key, out var enText) || enText != text.EnUS)
-            {
-                problems.Add($"{field.Name}={value}：en-US 码表缺失或文案与 [ErrorText] 不一致（表={en.GetValueOrDefault(key) ?? "<缺失>"}，声明={text.EnUS}）");
-            }
+            if (!en.TryGetValue(key, out var enText) || enText != text.EnUS) problems.Add($"{field.Name}={value}：en-US 码表缺失或文案与 [ErrorText] 不一致（表={en.GetValueOrDefault(key) ?? "<缺失>"}，声明={text.EnUS}）");
         }
 
         Assert.True(problems.Count == 0, string.Join("\n", problems));
@@ -203,10 +194,7 @@ public sealed class OnlineErrorCodeContractTests
             var inSegment = members.Where(m => m.Value / 100000 == segment).OrderBy(m => m.Value).ToList();
             Assert.NotEmpty(inSegment);
 
-            for (var i = 0; i < inSegment.Count; i++)
-            {
-                Assert.Equal(segment * 100000 + 1 + i, inSegment[i].Value);
-            }
+            for (var i = 0; i < inSegment.Count; i++) Assert.Equal(segment * 100000 + 1 + i, inSegment[i].Value);
         }
 
         // 八段之外不承载任何成员（对照 VaultSegmentTable 的段集合，防第九段悄悄出现）。

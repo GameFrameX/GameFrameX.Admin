@@ -21,7 +21,7 @@ public sealed class AdvancedQueryUserStatusFilterTests : IDisposable
 
     public AdvancedQueryUserStatusFilterTests()
     {
-        var config = new ConnectionConfig { DbType = DbType.Sqlite, ConnectionString = $"DataSource={_dbPath}", };
+        var config = new ConnectionConfig { DbType = DbType.Sqlite, ConnectionString = $"DataSource={_dbPath}" };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _db = new SqlSugarScope(config);
         SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
@@ -48,7 +48,7 @@ public sealed class AdvancedQueryUserStatusFilterTests : IDisposable
     private ISugarQueryable<GameUserEntity> BuildQuery(GameUserStatus? status)
     {
         return _db.Queryable<GameUserEntity>()
-                  .WhereIF(status.HasValue, u => u.Status == status!.Value);
+            .WhereIF(status.HasValue, u => u.Status == status!.Value);
     }
 
     private async Task SeedAsync()
@@ -66,16 +66,13 @@ public sealed class AdvancedQueryUserStatusFilterTests : IDisposable
         {
             Id = id, UserName = name, Name = name, Password = "p", Email = name + "@e", EmailPassword = "ep",
             Phone = "", Avatar = "", GoogleId = "", AppleId = "", FacebookId = "", TwitterId = "",
-            DiscordId = "", QqId = "", WeChatId = "", DeviceId = "", Status = status, IsDeleted = false, CreatedTime = now,
+            DiscordId = "", QqId = "", WeChatId = "", DeviceId = "", Status = status, IsDeleted = false, CreatedTime = now
         };
     }
 
     public void Dispose()
     {
         _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        if (File.Exists(_dbPath)) File.Delete(_dbPath);
     }
 }

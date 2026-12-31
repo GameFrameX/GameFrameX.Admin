@@ -27,7 +27,7 @@ public sealed class PackageScopeValidatorTests : IDisposable
         var config = new ConnectionConfig
         {
             DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
+            ConnectionString = $"DataSource={_dbPath}"
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _db = new SqlSugarScope(config);
@@ -73,7 +73,7 @@ public sealed class PackageScopeValidatorTests : IDisposable
 
         // com.app.b 已停用
         Assert.ThrowsAny<Exception>(() =>
-                                        PackageScopeValidator.ValidateAsync("com.app.b", Query()).GetAwaiter().GetResult());
+            PackageScopeValidator.ValidateAsync("com.app.b", Query()).GetAwaiter().GetResult());
     }
 
     /// <summary>
@@ -97,9 +97,8 @@ public sealed class PackageScopeValidatorTests : IDisposable
         await SeedAsync();
 
         Assert.ThrowsAny<Exception>(() =>
-                                        PackageScopeValidator.ValidateAsync("com.unknown", Query()).GetAwaiter().GetResult());
+            PackageScopeValidator.ValidateAsync("com.unknown", Query()).GetAwaiter().GetResult());
     }
-
 
 
     private ISugarQueryable<GameAppPackageEntity> Query()
@@ -129,16 +128,13 @@ public sealed class PackageScopeValidatorTests : IDisposable
             ChannelCode = "default",
             ChannelName = "默认渠道",
             CreatedTime = now,
-            IsDeleted = false,
+            IsDeleted = false
         };
     }
 
     public void Dispose()
     {
         _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        if (File.Exists(_dbPath)) File.Delete(_dbPath);
     }
 }

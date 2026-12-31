@@ -41,27 +41,27 @@ public sealed class RoleAuthorizationCacheTests : IDisposable
         _database.MainDb.Insertable(new[]
         {
             new GlobalApiEndpointEntity { Id = 201, HttpMethod = "POST", RoutePath = "api/cacheTest/first", IsPlatformScoped = true, IsEnabled = true, IsDeleted = false },
-            new GlobalApiEndpointEntity { Id = 202, HttpMethod = "POST", RoutePath = "api/cacheTest/second", IsPlatformScoped = true, IsEnabled = true, IsDeleted = false },
+            new GlobalApiEndpointEntity { Id = 202, HttpMethod = "POST", RoutePath = "api/cacheTest/second", IsPlatformScoped = true, IsEnabled = true, IsDeleted = false }
         }).ExecuteCommand();
         _database.MainDb.Insertable(new[]
         {
             new GlobalMenuEndpointEntity { Id = 301, MenuId = 101, EndpointId = 201 },
-            new GlobalMenuEndpointEntity { Id = 302, MenuId = 102, EndpointId = 202 },
+            new GlobalMenuEndpointEntity { Id = 302, MenuId = 102, EndpointId = 202 }
         }).ExecuteCommand();
         _database.MainDb.Insertable(new[]
         {
             new GlobalMenuEntity { Id = 101, Key = "cache-test:first", Title = "First", Type = MenuTypeEnum.Button, IsEnabled = true, IsDeleted = false },
-            new GlobalMenuEntity { Id = 102, Key = "cache-test:second", Title = "Second", Type = MenuTypeEnum.Button, IsEnabled = true, IsDeleted = false },
+            new GlobalMenuEntity { Id = 102, Key = "cache-test:second", Title = "Second", Type = MenuTypeEnum.Button, IsEnabled = true, IsDeleted = false }
         }).ExecuteCommand();
         _database.MainDb.Insertable(new[]
         {
             new RoleEntity { Id = 11, Name = "First role", IsEnabled = true, IsDeleted = false },
-            new RoleEntity { Id = 12, Name = "Second role", IsEnabled = true, IsDeleted = false },
+            new RoleEntity { Id = 12, Name = "Second role", IsEnabled = true, IsDeleted = false }
         }).ExecuteCommand();
         _database.MainDb.Insertable(new[]
         {
             new RoleMenuEntity { Id = 21, RoleId = 11, MenuId = 101 },
-            new RoleMenuEntity { Id = 22, RoleId = 12, MenuId = 102 },
+            new RoleMenuEntity { Id = 22, RoleId = 12, MenuId = 102 }
         }).ExecuteCommand();
         _database.MainDb.Insertable(new UserRoleEntity { Id = 31, UserId = 1, RoleId = 11 }).ExecuteCommand();
         var transaction = new SqlSugarTransactionRunner(_database.MainDb);
@@ -70,7 +70,7 @@ public sealed class RoleAuthorizationCacheTests : IDisposable
         _userRoles = new UserRoleService(new SqlSugarRepository<UserRoleEntity> { Context = _database.MainDb }, new SqlSugarRepository<RoleEntity> { Context = _database.MainDb }, _cache, transaction);
         var context = new CurrentUserContext(new HttpContextAccessor
         {
-            HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimConst.UserId, "1") }, "test")) },
+            HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimConst.UserId, "1") }, "test")) }
         });
         _services = new ServiceCollection().AddSingleton(_roleMenus).AddSingleton(_userRoles).AddSingleton(_cache).BuildServiceProvider();
         _menus = new GlobalMenuService(context, menuRepository, _cache, _services, _database.MainDb);
@@ -117,7 +117,7 @@ public sealed class RoleAuthorizationCacheTests : IDisposable
         Assert.Equal(new long[] { 101 }, await _menus.GetOwnMenuIdListAsync());
         await _roles.UpdateRoleAsync(new UpdateRoleRequest
         {
-            Id = 11, Name = "First role", IsEnabled = false, RowVersion = 0,
+            Id = 11, Name = "First role", IsEnabled = false, RowVersion = 0
         });
         Assert.Empty(await _menus.GetOwnMenuIdListAsync());
     }
@@ -129,11 +129,11 @@ public sealed class RoleAuthorizationCacheTests : IDisposable
         await _database.MainDb.Insertable(seedMenus).ExecuteCommandAsync();
         await _roleMenus.GrantRoleMenuAsync(new RoleMenuRequest
         {
-            Id = 11, MenuIdList = seedMenus.Select(menu => menu.Id).ToList(),
+            Id = 11, MenuIdList = seedMenus.Select(menu => menu.Id).ToList()
         });
         var granted = await _database.MainDb.Queryable<RoleMenuEntity>()
-                                     .Where(relation => relation.RoleId == 11)
-                                     .Select(relation => relation.MenuId).ToListAsync();
+            .Where(relation => relation.RoleId == 11)
+            .Select(relation => relation.MenuId).ToListAsync();
         var protectedIdentifiers = MenuSeedCatalog.SuperAdminOnlySubtreeMenuIds;
         var readableIdentifiers = MenuSeedCatalog.AdminReadableSuperAdminOnlyMenuIds;
         Assert.NotEmpty(protectedIdentifiers);
@@ -154,14 +154,14 @@ public sealed class RoleAuthorizationCacheTests : IDisposable
         {
             await _roleMenus.DeleteRoleMenuByRoleIdAsync(11);
         }
-        else { if (operation == "roleUsers")
-        {
-            await _userRoles.DeleteUserRoleByRoleIdAsync(11);
-        }
         else
         {
-            await _userRoles.DeleteUserRoleByUserIdAsync(1);
-        } }
+            if (operation == "roleUsers")
+                await _userRoles.DeleteUserRoleByRoleIdAsync(11);
+            else
+                await _userRoles.DeleteUserRoleByUserIdAsync(1);
+        }
+
         Assert.Null(_cache.Get<List<string>>(CacheConst.KeyUserButton + 1));
         Assert.Empty(await _menus.GetOwnMenuIdListAsync());
     }

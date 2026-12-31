@@ -69,8 +69,8 @@ public sealed class AppleJwsTestMaterial : IDisposable
             x5c = new[]
             {
                 Convert.ToBase64String(_leafCertificate.RawData),
-                Convert.ToBase64String(_rootCertificate.RawData),
-            },
+                Convert.ToBase64String(_rootCertificate.RawData)
+            }
         });
         var payloadJson = JsonHelper.Serialize(payload);
         var signingInput = Base64UrlEncoder.Encode(Encoding.UTF8.GetBytes(headerJson)) + "." + Base64UrlEncoder.Encode(Encoding.UTF8.GetBytes(payloadJson));

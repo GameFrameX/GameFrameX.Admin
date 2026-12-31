@@ -36,25 +36,25 @@ namespace GameFrameX.Core.Tests.ClientApi;
 
 internal sealed class ClientApiTestDb : IDisposable
 {
-    private readonly GameFrameX.Core.Tests.SqlSugar.PostgresTestDatabase? _postgres;
+    private readonly SqlSugar.PostgresTestDatabase? _postgres;
     private ApplicationEntity? _testApplication;
 
     public ClientApiTestDb() : this(CreateDatabase(), true)
     {
     }
 
-    public static ClientApiTestDb CreatePostgres() => new();
-
-    private static GameFrameX.Core.Tests.SqlSugar.PostgresTestDatabase CreateDatabase()
+    public static ClientApiTestDb CreatePostgres()
     {
-        if (!GameFrameX.Core.Tests.SqlSugar.PostgresTestDatabase.TryCreate(out var postgres, out var unavailable, "gfx_c108"))
-        {
-            throw new InvalidOperationException("PostgreSQL 测试库不可用：" + unavailable);
-        }
+        return new ClientApiTestDb();
+    }
+
+    private static SqlSugar.PostgresTestDatabase CreateDatabase()
+    {
+        if (!SqlSugar.PostgresTestDatabase.TryCreate(out var postgres, out var unavailable, "gfx_c108")) throw new InvalidOperationException("PostgreSQL 测试库不可用：" + unavailable);
         return postgres!;
     }
 
-    internal ClientApiTestDb(GameFrameX.Core.Tests.SqlSugar.PostgresTestDatabase database, bool ownsDatabase = false)
+    internal ClientApiTestDb(SqlSugar.PostgresTestDatabase database, bool ownsDatabase = false)
     {
         _postgres = ownsDatabase ? database : null;
         try
@@ -75,10 +75,13 @@ internal sealed class ClientApiTestDb : IDisposable
 
     public SqlSugarScope MainDb { get; }
 
-    public ReadServiceTestAuthorization AuthorizeAdmin(params string[] routes) => new(MainDb, TestApplication.Id, routes);
+    public ReadServiceTestAuthorization AuthorizeAdmin(params string[] routes)
+    {
+        return new ReadServiceTestAuthorization(MainDb, TestApplication.Id, routes);
+    }
 
     public ApplicationEntity TestApplication => _testApplication ??= SeedApplication(
-        GameFrameX.Foundation.Utility.DistributedSystem.Snowflake.SnowFlakeIdHelper.Instance.NextId(), "client-api-fixture");
+        Foundation.Utility.DistributedSystem.Snowflake.SnowFlakeIdHelper.Instance.NextId(), "client-api-fixture");
 
     /// <summary>创建真实测试应用；多应用场景必须分别创建并显式传给根对象种子。</summary>
     public ApplicationEntity SeedApplication(long applicationId, string code)
@@ -91,8 +94,7 @@ internal sealed class ClientApiTestDb : IDisposable
 
     private long RequireApplication(long applicationId)
     {
-        if (applicationId <= 0 || !MainDb.Queryable<ApplicationEntity>().Any(x => x.Id == applicationId))
-            { throw new InvalidOperationException($"Seed application {applicationId} before its business objects."); }
+        if (applicationId <= 0 || !MainDb.Queryable<ApplicationEntity>().Any(x => x.Id == applicationId)) throw new InvalidOperationException($"Seed application {applicationId} before its business objects.");
         return applicationId;
     }
 
@@ -100,7 +102,7 @@ internal sealed class ClientApiTestDb : IDisposable
     {
         InitBusinessTables(typeof(GameAreaEntity));
         var area = MainDb.Queryable<GameAreaEntity>().Single(x => x.Id == areaId)
-            ?? throw new InvalidOperationException($"Seed real area {areaId} before its business objects.");
+                   ?? throw new InvalidOperationException($"Seed real area {areaId} before its business objects.");
         return RequireApplication(area.ApplicationId);
     }
 
@@ -119,10 +121,7 @@ internal sealed class ClientApiTestDb : IDisposable
     public DefaultHttpContext CreateHttpContext(long? packageId = null)
     {
         var context = new DefaultHttpContext();
-        if (packageId.HasValue)
-        {
-            context.Items[PaymentOptionSettingProvider.PackageIdKey] = packageId.Value;
-        }
+        if (packageId.HasValue) context.Items[PaymentOptionSettingProvider.PackageIdKey] = packageId.Value;
 
         return context;
     }
@@ -148,7 +147,7 @@ internal sealed class ClientApiTestDb : IDisposable
 
     public void AttachContext(Controller controller, long? packageId = null)
     {
-        controller.ControllerContext = new ControllerContext { HttpContext = CreateHttpContext(packageId), };
+        controller.ControllerContext = new ControllerContext { HttpContext = CreateHttpContext(packageId) };
     }
 
     public GameAppPackageEntity SeedPackage(long packageId, string packageName, long? applicationId = null)
@@ -156,10 +155,7 @@ internal sealed class ClientApiTestDb : IDisposable
         InitBusinessTables(typeof(GameAppPackageEntity));
         // 幂等：同一测试库内重复播种同一分包不冲突，返回既有行。
         var existing = MainDb.Queryable<GameAppPackageEntity>().First(x => x.Id == packageId);
-        if (existing != null)
-        {
-            return existing;
-        }
+        if (existing != null) return existing;
 
         var entity = WithSelect(new GameAppPackageEntity
         {
@@ -172,7 +168,7 @@ internal sealed class ClientApiTestDb : IDisposable
             ChannelCode = "official",
             ChannelName = "Official",
             IsEnabled = true,
-            IsDeleted = false,
+            IsDeleted = false
         });
         MainDb.Insertable(entity).ExecuteCommand();
         return entity;
@@ -195,7 +191,7 @@ internal sealed class ClientApiTestDb : IDisposable
             ContainerSubnet = "10.1.0.0/16",
             ContainerGateway = "10.1.0.1",
             IsEnabled = true,
-            IsDeleted = false,
+            IsDeleted = false
         });
         MainDb.Insertable(entity).ExecuteCommand();
         return entity;
@@ -205,7 +201,7 @@ internal sealed class ClientApiTestDb : IDisposable
     {
         InitBusinessTables(typeof(GameAreaEntity));
         var classify = MainDb.Queryable<GameAreaClassifyEntity>().Single(x => x.Id == classifyId)
-            ?? throw new InvalidOperationException($"Seed area classification {classifyId} first.");
+                       ?? throw new InvalidOperationException($"Seed area classification {classifyId} first.");
         var entity = WithSelect(new GameAreaEntity
         {
             Id = areaId,
@@ -231,7 +227,7 @@ internal sealed class ClientApiTestDb : IDisposable
             AccessControls = "public",
             ServerContainerId = "container",
             ServerParams = "{}",
-            AppVersion = "1.0.0",
+            AppVersion = "1.0.0"
         });
         entity.IsEnabled = isEnabled;
         MainDb.Insertable(entity).ExecuteCommand();
@@ -265,7 +261,7 @@ internal sealed class ClientApiTestDb : IDisposable
             AotCodeList = "[]",
             Priority = 10,
             RolloutPercent = 100,
-            Description = "C108 global info",
+            Description = "C108 global info"
         });
         MainDb.Insertable(entity).ExecuteCommand();
         return entity;
@@ -288,7 +284,7 @@ internal sealed class ClientApiTestDb : IDisposable
             IsForce = true,
             Title = "Update",
             Announcement = "Upgrade now",
-            Description = "C108 app version",
+            Description = "C108 app version"
         });
         MainDb.Insertable(entity).ExecuteCommand();
         return entity;
@@ -309,7 +305,7 @@ internal sealed class ClientApiTestDb : IDisposable
             AssetPackageName = "main",
             RootPath = "https://cdn.example.test/assets",
             ResourceVersion = "2026.07.18",
-            Description = "C108 asset package",
+            Description = "C108 asset package"
         });
         MainDb.Insertable(entity).ExecuteCommand();
         return entity;
@@ -331,7 +327,7 @@ internal sealed class ClientApiTestDb : IDisposable
             Priority = 10,
             IsActive = isActive,
             IsEnabled = true,
-            IsDeleted = false,
+            IsDeleted = false
         });
         MainDb.Insertable(entity).ExecuteCommand();
         return entity;
@@ -366,7 +362,7 @@ internal sealed class ClientApiTestDb : IDisposable
             WeChatId = string.Empty,
             DeviceId = deviceId,
             IsEnabled = true,
-            IsDeleted = false,
+            IsDeleted = false
         });
         MainDb.Insertable(entity).ExecuteCommand();
         return entity;
@@ -393,7 +389,7 @@ internal sealed class ClientApiTestDb : IDisposable
             Gender = false,
             AvatarFrame = 0,
             AllRecharge = 0,
-            OnlineTime = 0,
+            OnlineTime = 0
         });
         MainDb.Insertable(entity).ExecuteCommand();
         return entity;
@@ -412,7 +408,7 @@ internal sealed class ClientApiTestDb : IDisposable
             ConfigId = configId,
             Star = false,
             IsEnabled = isEnabled,
-            IsDeleted = false,
+            IsDeleted = false
         });
         MainDb.Insertable(entity).ExecuteCommand();
         return entity;
@@ -434,7 +430,7 @@ internal sealed class ClientApiTestDb : IDisposable
             ItemJson = itemJson,
             IsUp = isUp,
             Sales = 0,
-            Weight = weight,
+            Weight = weight
         });
         MainDb.Insertable(entity).ExecuteCommand();
         return entity;
@@ -452,8 +448,8 @@ internal sealed class ClientApiTestDb : IDisposable
             IsNeedPay = true,
             RewardsItem = new List<PropertyItemResponse>
             {
-                new() { Id = 1, ItemId = 1, Count = 1, },
-            },
+                new() { Id = 1, ItemId = 1, Count = 1 }
+            }
         });
         var entity = WithBasic(new GamePlayerOrderEntity
         {
@@ -481,7 +477,7 @@ internal sealed class ClientApiTestDb : IDisposable
             AppleOriginalTransactionId = string.Empty,
             AppleReceiptEnvironment = string.Empty,
             AppleVerifiedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-            ProviderTransactionId = providerTransactionId ?? string.Empty,
+            ProviderTransactionId = providerTransactionId ?? string.Empty
         });
         MainDb.Insertable(entity).ExecuteCommand();
         return entity;
@@ -503,7 +499,7 @@ internal sealed class ClientApiTestDb : IDisposable
             UsedCount = usedCount,
             StartTime = startTime != null ? new DateTimeOffset(startTime.Value).ToUnixTimeSeconds() : DateTimeOffset.Now.AddHours(-1).ToUnixTimeSeconds(),
             EndTime = endTime != null ? new DateTimeOffset(endTime.Value).ToUnixTimeSeconds() : DateTimeOffset.Now.AddHours(1).ToUnixTimeSeconds(),
-            Contents = contents,
+            Contents = contents
         });
         MainDb.Insertable(entity).ExecuteCommand();
         return entity;
@@ -517,7 +513,7 @@ internal sealed class ClientApiTestDb : IDisposable
             Id = channelId,
             ApplicationId = RequireApplication(applicationId ?? TestApplication.Id),
             Name = name,
-            PlayerUsageLimit = playerUsageLimit,
+            PlayerUsageLimit = playerUsageLimit
         });
         MainDb.Insertable(entity).ExecuteCommand();
         return entity;
@@ -535,7 +531,7 @@ internal sealed class ClientApiTestDb : IDisposable
             SysFlag = YesNoEnum.Y,
             GroupCode = "c108",
             OrderNo = 100,
-            Remark = "C108 test config",
+            Remark = "C108 test config"
         });
         MainDb.Insertable(entity).ExecuteCommand();
         return entity;
@@ -555,7 +551,7 @@ internal sealed class ClientApiTestDb : IDisposable
             Code = code,
             ExpirationTime = expired ? DateTimeOffset.UtcNow.AddMinutes(-1).ToUnixTimeSeconds() : DateTimeOffset.UtcNow.AddMinutes(5).ToUnixTimeSeconds(),
             IsEnabled = true,
-            IsDeleted = false,
+            IsDeleted = false
         });
         MainDb.Insertable(entity).ExecuteCommand();
         return entity;
@@ -574,8 +570,7 @@ internal sealed class ClientApiTestDb : IDisposable
             .Where(x => x.PackageName == packageName)
             .WhereIF(applicationId.HasValue, x => x.ApplicationId == applicationId.Value)
             .ToList();
-        if (packages.Count != 1)
-            { throw new InvalidOperationException($"Seed exactly one package '{packageName}' before its configuration."); }
+        if (packages.Count != 1) throw new InvalidOperationException($"Seed exactly one package '{packageName}' before its configuration.");
         return RequireApplication(packages[0].ApplicationId);
     }
 

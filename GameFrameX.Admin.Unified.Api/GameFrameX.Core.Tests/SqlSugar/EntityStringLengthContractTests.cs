@@ -44,19 +44,19 @@ public class EntityStringLengthContractTests
         {
             "GameFrameX.Entity",
             "GameFrameX.Core",
-            "GameFrameX.Application",
+            "GameFrameX.Application"
         };
         var forbiddenPatterns = new[]
         {
             new Regex(@"\bLength\s*=\s*\d+\b", RegexOptions.Compiled),
-            new Regex(@"\b(?:MaxLength|StringLength)\s*\(\s*\d+", RegexOptions.Compiled),
+            new Regex(@"\b(?:MaxLength|StringLength)\s*\(\s*\d+", RegexOptions.Compiled)
         };
 
         var failures = roots.SelectMany(FindSourceDirectory)
-                            .SelectMany(root => Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
-                            .Where(path => !path.EndsWith($"{Path.DirectorySeparatorChar}EntityStringLength.cs", StringComparison.Ordinal))
-                            .SelectMany(path => FindForbiddenLengthLiterals(path, forbiddenPatterns))
-                            .ToList();
+            .SelectMany(root => Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+            .Where(path => !path.EndsWith($"{Path.DirectorySeparatorChar}EntityStringLength.cs", StringComparison.Ordinal))
+            .SelectMany(path => FindForbiddenLengthLiterals(path, forbiddenPatterns))
+            .ToList();
 
         Assert.Empty(failures);
     }
@@ -81,11 +81,7 @@ public class EntityStringLengthContractTests
     {
         var lines = File.ReadAllLines(path);
         for (var i = 0; i < lines.Length; i++)
-        {
             if (patterns.Any(pattern => pattern.IsMatch(lines[i])))
-            {
                 yield return $"{Path.GetFileName(path)}:{i + 1}:{lines[i].Trim()}";
-            }
-        }
     }
 }

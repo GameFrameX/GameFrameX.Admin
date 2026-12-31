@@ -51,7 +51,7 @@ public sealed class AdvancedQueryAreaFilterTests : IDisposable
     public async Task NoAdvancedFilter_ReturnsAll()
     {
         await SeedAsync();
-        await _database.AssertDeniedAsync("gameArea/page", () => _service.PageAsync(new()));
+        await _database.AssertDeniedAsync("gameArea/page", () => _service.PageAsync(new PageGameAreaEntityRequest()));
         var all = await QueryAsync(null, null, null, null);
         Assert.Equal(3, all.Count);
     }
@@ -60,7 +60,7 @@ public sealed class AdvancedQueryAreaFilterTests : IDisposable
     {
         var page = await _database.CallAsync("gameArea/page", () => _service.PageAsync(new PageGameAreaEntityRequest
         {
-            IsDefault = isDefault, IsRecommend = isRecommend, IsEnabled = isEnabled, Language = language,
+            IsDefault = isDefault, IsRecommend = isRecommend, IsEnabled = isEnabled, Language = language
         }));
         Assert.Equal(page.Items.Count(), page.Total);
         return page.Items.ToList();
@@ -87,7 +87,7 @@ public sealed class AdvancedQueryAreaFilterTests : IDisposable
             HttpManageUrl = "", TcpSocketUrl = "", WebSocketUrl = "", ServerVersion = "",
             ServerType = "", LocalizationKey = "", AllowedPlayerProfile = "", ServerEvents = "",
             AccessControls = "", ServerContainerId = "", ServerParams = "", AppVersion = "",
-            CurrentLoad = 0, CreationTime = new DateTimeOffset(new DateTime(2024, 1, 1)).ToUnixTimeSeconds(), LastMaintenanceTime = new DateTimeOffset(new DateTime(2024, 1, 1)).ToUnixTimeSeconds(),
+            CurrentLoad = 0, CreationTime = new DateTimeOffset(new DateTime(2024, 1, 1)).ToUnixTimeSeconds(), LastMaintenanceTime = new DateTimeOffset(new DateTime(2024, 1, 1)).ToUnixTimeSeconds()
         };
     }
 
