@@ -6,7 +6,7 @@
             v-model="queryParams"
             :fields="searchFields"
             :showAdd="true"
-            authPrefix="gamePenaltyEntity"
+            authPrefix="gamePenalty"
             @query="onQuery"
             @add="openAdd"
         />
@@ -14,9 +14,6 @@
     </Card>
     <Card style="margin-top: 8px">
       <template #content>
-        <!-- 表格动作列前缀用已落地的端点权限族 gamePenalty:*（联调发现：
-             legacy gamePenaltyEntity: 前缀无端点映射，showActionColumn 恒隐藏整列，#action-extra
-             内的「同步 Online 运行时」按钮结构性不可达；SearchForm 前缀属 allowlist 残差另论） -->
         <CrudDataTable :value="tableData" style="width: 100%" v-block-loading="loading" showGridlines stripedRows
                        rowKey="id" :totalRecords="tableParams.total" :rows="tableParams.pageSize"
                        :rowsPerPageOptions="[10, 20, 50, 100, 200, 500]"
@@ -192,9 +189,6 @@ const customActions: CrudAction[] = [
     onClick: onRevoke,
     visible: (row: any) => row.status === 1,
   },
-  // 「同步 Online 运行时」走 customActions 而非 #action-extra 插槽：showActionColumn 仅按
-  // customActions 的权限码门控整列，插槽按钮会被门控连带隐藏（联调发现——legacy
-  // gamePenaltyEntity: 前缀无显式按钮行，revoke 仅为 permission:auto 隐式行，列恒不渲染）
   {
     auth: 'syncOnlineRuntime',
     label: t('message.gameBusiness.trustSafety.penalty.syncOnline'),

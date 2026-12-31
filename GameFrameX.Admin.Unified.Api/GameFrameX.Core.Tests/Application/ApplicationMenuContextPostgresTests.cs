@@ -126,7 +126,7 @@ public sealed class ApplicationMenuContextPostgresTests
                 await BindAsync(host, "gamePlayerOrder:export", "api/gamePlayerOrder/export", false);
                 await BindAsync(host, "globalLogOperation:page", "api/globalLogOperation/page", true);
                 await BindAsync(host, "gamePaymentConfigEntity:page", "api/gamePaymentConfig/page", false);
-                await BindAsync(host, "gamePenaltyEntity:page", "api/gamePenalty/page", false);
+                await BindAsync(host, "gamePenalty:page", "api/gamePenalty/page", false);
                 var accessor = new ApplicationTestHttpContextAccessor { HttpContext = ApplicationTestSession.BuildPrincipal(ApplicationTestHost.SuperAdministrator, true) };
                 using (var services = new ServiceCollection().AddSingleton<IHttpContextAccessor>(accessor).BuildServiceProvider())
                 {

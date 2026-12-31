@@ -50,7 +50,7 @@ public class SqlSugarDatabaseInitializationTests : IDisposable
         typeof(LogDiffEntity),
     };
 
-    private readonly List<string> _dbPaths = new();
+    private readonly PostgresTestDatabase _database = PostgresTestDatabase.CreateRequired();
     [Fact]
     public void InitDatabase_SeedsOnlyPlatformDefaults_AndKeepsOperatorChanges()
     {
@@ -325,53 +325,17 @@ public class SqlSugarDatabaseInitializationTests : IDisposable
 
     public void Dispose()
     {
-        foreach (var dbPath in _dbPaths)
-        {
-            if (File.Exists(dbPath))
-            {
-                File.Delete(dbPath);
-            }
-        }
+        _database.Dispose();
     }
 
-    private SqlSugarScope CreateScope(params string[] configIds)
+    private SqlSugarScope CreateScope(string configId)
     {
-        return new SqlSugarScope(configIds.Select(configId =>
-        {
-            var config = CreateConfig(configId);
-            SqlSugarSetup.SetDbConfig(config);
-            return (ConnectionConfig)config;
-        }).ToList());
+        return new SqlSugarScope(CreateConfig(configId));
     }
 
     private DbConnectionConfig CreateConfig(string configId)
     {
-        var dbPath = Path.Combine(Path.GetTempPath(), $"gfx_admin_{configId}_{Guid.NewGuid():N}.db");
-        _dbPaths.Add(dbPath);
-
-        var config = new DbConnectionConfig
-        {
-            ConfigId = configId,
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={dbPath}",
-            DbSettings = new DbSettings
-            {
-                EnableInitDb = true,
-                EnableDiffLog = false,
-            },
-            TableSettings = new TableSettings
-            {
-                EnableInitTable = true,
-                EnableIncreTable = false,
-            },
-            SeedSettings = new SeedSettings
-            {
-                EnableInitSeed = false,
-                EnableIncreSeed = false,
-            },
-        };
-        SqlSugarSetup.SetDbConfig(config);
-        return config;
+        return _database.BuildDbConfig(configId, false);
     }
 
     private static bool TableExists(SqlSugarScopeProvider db, Type entityType)

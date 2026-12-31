@@ -169,8 +169,8 @@ public partial class GlobalMenuSeedData
             },
             new()
             {
-                Id = StableSeedId.Menu("gamePenaltyEntity:page"),
-                Key = "gamePenaltyEntity:page",
+                Id = StableSeedId.Menu("gamePenalty:page"),
+                Key = "gamePenalty:page",
                 Pid = StableSeedId.Menu("route:gamePenaltyEntity"),
                 Type = MenuTypeEnum.Button,
                 Name = null,
@@ -197,8 +197,8 @@ public partial class GlobalMenuSeedData
             },
             new()
             {
-                Id = StableSeedId.Menu("gamePenaltyEntity:add"),
-                Key = "gamePenaltyEntity:add",
+                Id = StableSeedId.Menu("gamePenalty:add"),
+                Key = "gamePenalty:add",
                 Pid = StableSeedId.Menu("route:gamePenaltyEntity"),
                 Type = MenuTypeEnum.Button,
                 Name = null,

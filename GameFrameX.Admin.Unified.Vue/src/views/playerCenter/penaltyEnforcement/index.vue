@@ -1,6 +1,6 @@
 <!--
   聚合架构页（非独立资源）：本页属信任中心「处罚执行」视图，复用 gamePenalty 的 API 与权限码
-  （authPrefix=gamePenaltyEntity），不复用 penalty 目录是刻意的域聚合。
+  （authPrefix=gamePenalty），不复用 penalty 目录是刻意的域聚合。
 -->
 <template>
   <div class="penaltyEnforcement-container">
@@ -10,7 +10,7 @@
             v-model="queryParams"
             :fields="searchFields"
             :showAdd="false"
-            authPrefix="gamePenaltyEntity"
+            authPrefix="gamePenalty"
             @query="onQuery"
         />
       </template>
@@ -20,7 +20,7 @@
         <CrudDataTable :value="tableData" style="width: 100%" v-block-loading="loading" showGridlines stripedRows
                        rowKey="id" :totalRecords="tableParams.total" :rows="tableParams.pageSize"
                        :rowsPerPageOptions="[10, 20, 50, 100, 200, 500]"
-                       authPrefix="gamePenaltyEntity"
+                       authPrefix="gamePenalty"
                        :customActions="customActions"
                        :columns="columns"
                        :exportQuery="queryParams"

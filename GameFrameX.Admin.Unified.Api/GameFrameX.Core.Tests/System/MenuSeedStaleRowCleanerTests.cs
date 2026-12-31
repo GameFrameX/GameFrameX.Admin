@@ -2,26 +2,21 @@ using GameFrameX.Application.SeedData.System;
 using GameFrameX.Core.Const.MenuSeed;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Entity.Global;
+using GameFrameX.Entity.Business;
+using GameFrameX.Core.Tests.SqlSugar;
 using SqlSugar;
 using Xunit;
 
 namespace GameFrameX.Core.Tests.System;
 
-/// <summary>
-/// MenuSeedStaleRowCleaner 单测：global_menu 种子演化残留行启动自愈清理。
-/// <para>复现形态：实体改名（禁简写）后旧 Key 行不再被种子 upsert 命中而留存，与新 Key 行同 Permission 并存，
-/// 导致 ValidateDbMenus 启动崩溃；清理后有效行恒等于「当前种子 ∪ permission:auto:* 运行期行」。</para>
-/// <para>测试客户端沿用 <see cref="MenuSeedCatalogTestData"/> 的裸 SqlSugarClient 惯例（不带生产
-/// ConfigureExternalServices）：SqlSugar 实体元数据静态缓存按类型共享，混用两种客户端配置会因表名/可空映射
-/// 不一致产生测试顺序耦合（详见 notes.md）。</para>
-/// </summary>
+/// <summary>使用独占 PostgreSQL 数据库验证菜单种子收敛与授权迁移。</summary>
 [Collection("MenuSeedCatalog")]
 public class MenuSeedStaleRowCleanerTests
 {
     [Fact]
-    public void Clean_SoftDeletesStaleRows_KeepsSeedAndAutoRows_AndReparentsDanglingAuto()
+    public void Clean_SoftDeletesStaleAndRetiredAutomaticRows_KeepsSeed()
     {
-        var db = CreateClient(out var dbPath);
+        var db = CreateClient(out var database);
         try
         {
             var parentRoute = Normalize(new GlobalMenuEntity
@@ -68,15 +63,14 @@ public class MenuSeedStaleRowCleanerTests
 
             var removedKeys = MenuSeedStaleRowCleaner.RemoveStaleRows(db, seedIdsByKey);
 
-            Assert.Equal(new[] { "demoOldEntity:page", }, removedKeys);
+            Assert.Equal(new[] { "demoOldEntity:page", "permission:auto:demo:page" }, removedKeys);
 
             var rows = db.Queryable<GlobalMenuEntity>().ToList();
             Assert.True(rows.Single(u => u.Key == "demoOldEntity:page").IsDeleted);
             Assert.False(rows.Single(u => u.Key == "route:demo").IsDeleted);
             Assert.False(rows.Single(u => u.Key == "demoEntity:page").IsDeleted);
             var auto = rows.Single(u => u.Key == "permission:auto:demo:page");
-            Assert.False(auto.IsDeleted);
-            Assert.Equal(0, auto.Pid);
+            Assert.True(auto.IsDeleted);
 
             // 幂等：残留已软删后再次清理不再命中任何行
             var secondRunKeys = MenuSeedStaleRowCleaner.RemoveStaleRows(db, seedIdsByKey);
@@ -84,14 +78,14 @@ public class MenuSeedStaleRowCleanerTests
         }
         finally
         {
-            DisposeClient(db, dbPath);
+            DisposeClient(db, database);
         }
     }
 
     [Fact]
     public void Clean_PureSeedDatabase_RemovesNothing()
     {
-        var db = CreateClient(out var dbPath);
+        var db = CreateClient(out var database);
         try
         {
             var seedRows = GlobalMenuSeedData.BuildData().Select(Normalize).ToList();
@@ -105,14 +99,14 @@ public class MenuSeedStaleRowCleanerTests
         }
         finally
         {
-            DisposeClient(db, dbPath);
+            DisposeClient(db, database);
         }
     }
 
     [Fact]
     public void Clean_ThenLoadFromDb_HealsLegacyDuplicatePermissionRows_GFX741()
     {
-        var db = CreateClient(out var dbPath);
+        var db = CreateClient(out var database);
         try
         {
             var seedRows = GlobalMenuSeedData.BuildData().Select(Normalize).ToList();
@@ -156,14 +150,14 @@ public class MenuSeedStaleRowCleanerTests
         }
         finally
         {
-            DisposeClient(db, dbPath);
+            DisposeClient(db, database);
         }
     }
 
     [Fact]
     public void Clean_ThenLoadFromDb_HealsDuplicateSeedKeyWrongIdRows_IdDrift()
     {
-        var db = CreateClient(out var dbPath);
+        var db = CreateClient(out var database);
         try
         {
             var seedRows = GlobalMenuSeedData.BuildData().Select(Normalize).ToList();
@@ -199,14 +193,14 @@ public class MenuSeedStaleRowCleanerTests
         }
         finally
         {
-            DisposeClient(db, dbPath);
+            DisposeClient(db, database);
         }
     }
 
     [Fact]
     public void Clean_WrongIdRowWithoutAuthoritativeRow_IsKept()
     {
-        var db = CreateClient(out var dbPath);
+        var db = CreateClient(out var database);
         try
         {
             // 权威行缺席（如本次启动未执行 upsert）时，同 Key 异 Id 行是该 Key 唯一有效定义，不得误删
@@ -231,14 +225,14 @@ public class MenuSeedStaleRowCleanerTests
         }
         finally
         {
-            DisposeClient(db, dbPath);
+            DisposeClient(db, database);
         }
     }
 
     [Fact]
     public void LoadFromDb_DuplicatePermissionError_ListsConflictingRowIdsAndKeys()
     {
-        var db = CreateClient(out var dbPath);
+        var db = CreateClient(out var database);
         try
         {
             var first = Normalize(new GlobalMenuEntity
@@ -268,28 +262,45 @@ public class MenuSeedStaleRowCleanerTests
         }
         finally
         {
-            DisposeClient(db, dbPath);
+            DisposeClient(db, database);
         }
     }
 
-    private static SqlSugarClient CreateClient(out string dbPath)
+    [Theory]
+    [InlineData("page", true)]
+    [InlineData("add", true)]
+    [InlineData("add", false)]
+    public void PenaltyMenuUpgrade_TransfersOnlyMatchingGrants(string operation, bool matches)
     {
-        dbPath = Path.Combine(Path.GetTempPath(), $"gfx_menu_cleaner_{Guid.NewGuid():N}.db");
-        var db = new SqlSugarClient(new ConnectionConfig
+        using (var database = PostgresTestDatabase.CreateRequired())
+        using (var client = new SqlSugarClient(database.BuildDbConfig("main", false)))
         {
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={dbPath}",
-            InitKeyType = InitKeyType.Attribute,
-            IsAutoCloseConnection = true,
-        });
-        db.CodeFirst.InitTables<GlobalMenuEntity>();
-        return db;
+            client.CodeFirst.InitTables<GlobalMenuEntity, RoleMenuEntity>();
+            var currentKey = "gamePenalty:" + operation;
+            var previousKey = "gamePenaltyEntity:" + operation;
+            var current = Normalize(new GlobalMenuEntity { Id = StableSeedId.Menu(currentKey), Key = currentKey,
+                Type = MenuTypeEnum.Button, Permission = "gamePenalty." + operation, Title = "处罚" });
+            var previous = Normalize(new GlobalMenuEntity { Id = StableSeedId.Menu(previousKey), Key = previousKey,
+                Type = MenuTypeEnum.Button, Permission = matches ? current.Permission : "other.action", Title = "处罚" });
+            client.Insertable(new[] { previous, current }).ExecuteCommand();
+            client.Insertable(new RoleMenuEntity { Id = 1, RoleId = 99, MenuId = previous.Id }).ExecuteCommand();
+            var seeds = BuildSeedIdsByKey(new[] { current });
+            Assert.Single(MenuSeedStaleRowCleaner.RemoveStaleRows(client, seeds));
+            Assert.Empty(MenuSeedStaleRowCleaner.RemoveStaleRows(client, seeds));
+            var grant = Assert.Single(client.Queryable<RoleMenuEntity>().ToList());
+            Assert.Equal(99, grant.RoleId);
+            Assert.Equal(matches ? current.Id : previous.Id, grant.MenuId);
+        }
     }
 
-    /// <summary>
-    /// 裸客户端（无生产 ConfigureExternalServices）建表列默认 NOT NULL，插入行须全量补齐字段
-    /// （同 <see cref="MenuSeedCatalogTestData.BuildSampleMenus"/> 的映射方式）。
-    /// </summary>
+    private static SqlSugarClient CreateClient(out PostgresTestDatabase database)
+    {
+        database = PostgresTestDatabase.CreateRequired();
+        var client = new SqlSugarClient(database.BuildDbConfig("main", false));
+        client.CodeFirst.InitTables<GlobalMenuEntity>();
+        return client;
+    }
+
     private static GlobalMenuEntity Normalize(GlobalMenuEntity source)
     {
         return new GlobalMenuEntity
@@ -342,16 +353,9 @@ public class MenuSeedStaleRowCleanerTests
                .ToDictionary(u => u.Key, u => u.First().Id, StringComparer.Ordinal);
     }
 
-    private static void DisposeClient(SqlSugarClient db, string dbPath)
+    private static void DisposeClient(SqlSugarClient client, PostgresTestDatabase database)
     {
-        db.Dispose();
-        foreach (var suffix in new[] { "", "-wal", "-shm", })
-        {
-            var file = dbPath + suffix;
-            if (File.Exists(file))
-            {
-                File.Delete(file);
-            }
-        }
+        client.Dispose();
+        database.Dispose();
     }
 }

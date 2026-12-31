@@ -57,7 +57,7 @@ public sealed class ApiEndpointCatalogSync : IHostedService
             {
                 liveEndpoints = CollectLiveEndpoints(actionDescriptors);
                 await ReconcileEndpointsAsync(endpointRepository, liveEndpoints, now);
-                await MigrateBindingsFromMenuPermissionAsync(menuRepository, endpointRepository, bindingRepository);
+                await SynchronizeDeclaredBindingsAsync(menuRepository, endpointRepository, bindingRepository);
                 await BindBusinessEndpointsAsync(endpointRepository, bindingRepository, menuRepository);
             });
             if (!tran.IsSuccess)
@@ -309,10 +309,10 @@ public sealed class ApiEndpointCatalogSync : IHostedService
     }
 
     /// <summary>
-    /// 一次性迁移：读 DB global_menu 按钮 Permission（routeName）→ RoutePath → 匹配 api_endpoint → 回填 global_menu_endpoint。
+    /// 按现行按钮声明同步端点绑定，恢复有效绑定并清理失效路由。
     /// 幂等。**不**读 .g.cs 文件，保证 删源生成器后仍可迁移。**不**动 Id/Key/role_menu。
     /// </summary>
-    private async Task MigrateBindingsFromMenuPermissionAsync(
+    private async Task SynchronizeDeclaredBindingsAsync(
         SqlSugarRepository<GlobalMenuEntity> menuRepository,
         SqlSugarRepository<GlobalApiEndpointEntity> endpointRepository,
         SqlSugarRepository<GlobalMenuEndpointEntity> bindingRepository)
@@ -390,7 +390,7 @@ public sealed class ApiEndpointCatalogSync : IHostedService
                                   .ExecuteCommandAsync();
         }
 
-        _logger.LogInformation("绑定迁移：按钮 {Button}，回填 {Filled}，孤立按钮 {Orphan}。", buttons.Count, toInsert.Count, orphanButtons);
+        _logger.LogInformation("绑定同步：按钮 {Button}，回填 {Filled}，孤立按钮 {Orphan}。", buttons.Count, toInsert.Count, orphanButtons);
     }
 
 
@@ -400,26 +400,27 @@ public sealed class ApiEndpointCatalogSync : IHostedService
         SqlSugarRepository<GlobalMenuEndpointEntity> bindingRepository,
         SqlSugarRepository<GlobalMenuEntity> menuRepository)
     {
-        var legacyMenuIds = await menuRepository.AsQueryable().ClearFilter()
-            .Where(menu => menu.Key != null && menu.Key.StartsWith("permission:auto:"))
-            .Select(menu => menu.Id).ToListAsync();
-        if (legacyMenuIds.Count > 0)
-            { await menuRepository.AsUpdateable().SetColumns(menu => new GlobalMenuEntity { IsDeleted = true })
-                .Where(menu => legacyMenuIds.Contains(menu.Id) && menu.IsDeleted == false).ExecuteCommandAsync(); }
+        var menus = await menuRepository.AsQueryable().ClearFilter().Where(menu => menu.IsDeleted == false).ToListAsync();
+        var retiredIds = menus.Where(menu => menu.Key?.StartsWith("permission:auto:", StringComparison.Ordinal) == true)
+            .Select(menu => menu.Id).ToList();
+        if (retiredIds.Count > 0)
+        {
+            await menuRepository.AsUpdateable().SetColumns(menu => new GlobalMenuEntity { IsDeleted = true })
+                .Where(menu => retiredIds.Contains(menu.Id) && menu.IsDeleted == false).ExecuteCommandAsync();
+            menus.RemoveAll(menu => retiredIds.Contains(menu.Id));
+        }
 
-        var obsoleteMenuIds = legacyMenuIds.Concat(new[] { "sessionKey:update", "appSignatureKey:update", "gameLoginTicketKey:update",
-            "gameAppAssetPackageVersion:restore", "systemUser:detail", "gameAppAssetPackageVersion:history" }
-            .Select(StableSeedId.Menu)).ToHashSet();
+        var bindableMenuIds = menus.Where(menu => menu.Type != MenuTypeEnum.Button || !string.IsNullOrWhiteSpace(menu.Permission))
+            .Select(menu => menu.Id).ToHashSet();
         var endpoints = await endpointRepository.AsQueryable()
             .Where(ep => ep.IsEnabled == true && ep.IsPublic == false && ep.IsAuthenticatedOnly == false).ToListAsync();
-        var buttons = await menuRepository.AsQueryable().ClearFilter().Where(menu => menu.Type == MenuTypeEnum.Button
-            && menu.Permission != null && menu.IsDeleted == false).ToListAsync();
+        var buttons = menus.Where(menu => menu.Type == MenuTypeEnum.Button && bindableMenuIds.Contains(menu.Id)).ToList();
         var declaredPaths = buttons.Select(menu => ApiEndpointIdentity.RouteNameToRoutePath(menu.Permission)).ToHashSet();
         var endpointsById = endpoints.ToDictionary(ep => ep.Id);
         var buttonsById = buttons.Where(menu => menu.IsEnabled == true).ToDictionary(menu => menu.Id);
         var bindings = await bindingRepository.AsQueryable().ClearFilter().ToListAsync();
         var explicitBindings = bindings.Where(row => !row.IsAuto && row.IsDeleted != true
-            && !obsoleteMenuIds.Contains(row.MenuId) && buttonsById.ContainsKey(row.MenuId) && endpointsById.ContainsKey(row.EndpointId)).ToList();
+            && buttonsById.ContainsKey(row.MenuId) && endpointsById.ContainsKey(row.EndpointId)).ToList();
         var explicitEndpoints = explicitBindings.Select(row => row.EndpointId).ToHashSet();
         var owners = explicitBindings.Where(row => endpointsById[row.EndpointId].RoutePath ==
                 ApiEndpointIdentity.RouteNameToRoutePath(buttonsById[row.MenuId].Permission))
@@ -438,7 +439,7 @@ public sealed class ApiEndpointCatalogSync : IHostedService
             }
         }
 
-        var staleIds = bindings.Where(row => row.IsDeleted != true && (obsoleteMenuIds.Contains(row.MenuId)
+        var staleIds = bindings.Where(row => row.IsDeleted != true && (!bindableMenuIds.Contains(row.MenuId)
             || row.IsAuto && !desired.Contains(new BindingKey(row.MenuId, row.EndpointId)))).Select(row => row.Id).ToList();
         if (staleIds.Count > 0)
             { await bindingRepository.AsUpdateable().SetColumns(row => new GlobalMenuEndpointEntity { IsDeleted = true })

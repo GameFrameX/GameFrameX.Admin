@@ -12,9 +12,6 @@ public static class AuthorizationRevisionSchema
     /// <summary>CodeFirst 无法声明触发器函数，按实体映射的物理表名逐次重建。</summary>
     private const string FunctionSql = "CREATE OR REPLACE FUNCTION advance_authorization_revision() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN UPDATE {0} SET revision=revision+1 WHERE id=1; RETURN NULL; END $$";
 
-    /// <summary>旧版以手写建表维护的代次表，首次升级时退役。</summary>
-    private const string LegacyTable = "application_authorization_revision";
-
     private static readonly string[] Tables = {
         "application_entity", "application_member_entity", "user_entity", "system_user_entity", "user_role_entity",
         "role_entity", "role_menu_entity", "global_menu_entity", "global_menu_endpoint_entity", "global_api_endpoint_entity"
@@ -40,7 +37,6 @@ public static class AuthorizationRevisionSchema
             db.Insertable(new SystemAuthorizationRevisionEntity { Id = 1, Revision = 1 }).ExecuteCommand();
         }
 
-        if (db.DbMaintenance.IsAnyTable(LegacyTable, false)) { db.Ado.ExecuteCommand($"DROP TABLE {Q(db, LegacyTable)}"); }
         foreach (var target in Tables)
         {
             if (!db.DbMaintenance.IsAnyTable(target, false)) { continue; }

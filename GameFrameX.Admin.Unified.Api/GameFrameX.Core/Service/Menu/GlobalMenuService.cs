@@ -415,7 +415,7 @@ public class GlobalMenuService : IAdminApiController
         }
 
         // 处罚生效状态是同一处罚分页的第二种视图，沿用该应用的处罚读取授权。
-        if (effective.Contains(StableSeedId.Menu("gamePenaltyEntity:page")))
+        if (effective.Contains(StableSeedId.Menu("gamePenalty:page")))
             { effective.Add(StableSeedId.Menu("route:penaltyEnforcement")); }
         if (effective.Contains(StableSeedId.Menu("onlinePlayerTimeline:execute")))
             { effective.Add(StableSeedId.Menu("route:controlledOperation")); }

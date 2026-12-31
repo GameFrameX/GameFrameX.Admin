@@ -227,8 +227,10 @@ gamePaymentConfigEntity:delete
 gamePaymentConfigEntity:page
 gamePaymentConfigEntity:schema
 gamePaymentConfigEntity:update
+gamePenalty:add
 gamePenalty:delete
 gamePenalty:detail
+gamePenalty:page
 gamePenalty:revoke
 gamePenalty:syncOnlineRuntime
 gamePenalty:update
@@ -238,8 +240,6 @@ gamePenaltyAppealEntity:delete
 gamePenaltyAppealEntity:page
 gamePenaltyAppealEntity:review
 gamePenaltyAppealEntity:update
-gamePenaltyEntity:add
-gamePenaltyEntity:page
 gameRedeemCodeChannelEntity:SelectString
 gameRedeemCodeChannelEntity:add
 gameRedeemCodeChannelEntity:delete
