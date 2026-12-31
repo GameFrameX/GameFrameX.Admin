@@ -27,26 +27,15 @@ namespace GameFrameX.Core.Tests.Application;
 [Collection("MenuSeedCatalog")]
 public sealed class PrivateSelfSignatureTests
 {
-    [SkippableTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task SelfSignature_RequiresActiveOwnerAndLiveFile_AndNeverRedirects(bool postgres)
+    [Fact]
+    public async Task SelfSignature_RequiresActiveOwnerAndLiveFile_AndNeverRedirects()
     {
-        PostgresTestDatabase? isolated = null;
         GameFrameX.Core.Cache.SqlSugarCache.Configure(new GameFrameX.Core.Cache.MemoryCacheService());
-        if (postgres)
-        {
-            var available = PostgresTestDatabase.TryCreate(out isolated, out var reason);
-            Skip.IfNot(available, reason);
-        }
-        using (var ownedDatabase = isolated)
+        using (var isolated = PostgresTestDatabase.CreateRequired())
         {
             var root = Path.Combine(Path.GetTempPath(), $"gfx_self_signature_{Guid.NewGuid():N}");
             Directory.CreateDirectory(root);
-            var config = isolated?.BuildDbConfig("main", false) ?? new DbConnectionConfig
-            {
-                ConfigId = "main", DbType = DbType.Sqlite, ConnectionString = $"DataSource={root}/test.db",
-            };
+            var config = isolated.BuildDbConfig("main", false);
             SqlSugarSetup.SetDbConfig(config);
             using (var db = new SqlSugarScope(config))
             {
@@ -65,7 +54,7 @@ public sealed class PrivateSelfSignatureTests
                         { if (property.GetValue(owner) == null) { property.SetValue(owner, string.Empty); } }
                     await db.Insertable(owner).ExecuteCommandAsync();
                     await db.Insertable(new FileEntity { Id = 1001, FileScope = "Self", SourceModule = "signature", OwnerUserId = 71,
-                        FilePath = "Upload/Signature", Suffix = ".png", Url = "https://storage.test/Upload/Signature/1001.png", IsDeleted = false }).ExecuteCommandAsync();
+                        Provider = "local", FilePath = "Upload/Signature", Suffix = ".png", Url = "https://storage.test/Upload/Signature/1001.png", IsDeleted = false }).ExecuteCommandAsync();
                     Directory.CreateDirectory(root + "/Upload/Signature");
                     await global::System.IO.File.WriteAllTextAsync(root + "/Upload/Signature/1001.png", "private-signature-bytes");
                     var accessor = new HttpContextAccessor { HttpContext = new DefaultHttpContext() };
@@ -84,6 +73,12 @@ public sealed class PrivateSelfSignatureTests
                             { Assert.Equal("private-signature-bytes", await reader.ReadToEndAsync()); } }
                         Assert.Equal("no-store", accessor.HttpContext.Response.Headers.CacheControl);
                         Assert.False(accessor.HttpContext.Response.Headers.ContainsKey("Location"));
+                        // 本地同名文件确实存在，远端缺配置或配置已失效都不得回落到本地。
+                        await db.Updateable<FileEntity>().SetColumns(row => row.Provider == "aliyunoss").Where(row => row.Id == 1001).ExecuteCommandAsync();
+                        await Denied(service, 404);
+                        await db.Updateable<FileEntity>().SetColumns(row => row.Provider == "local").SetColumns(row => row.StorageConfigId == 9999).Where(row => row.Id == 1001).ExecuteCommandAsync();
+                        await Denied(service, 404);
+                        await db.Updateable<FileEntity>().SetColumns(row => row.StorageConfigId == null).Where(row => row.Id == 1001).ExecuteCommandAsync();
                         await db.Updateable<FileEntity>().SetColumns(row => row.OwnerUserId == 72).Where(row => row.Id == 1001).ExecuteCommandAsync();
                         await Denied(service, 404);
                         await db.Updateable<FileEntity>().SetColumns(row => row.OwnerUserId == 71).SetColumns(row => row.IsDeleted == true).Where(row => row.Id == 1001).ExecuteCommandAsync();

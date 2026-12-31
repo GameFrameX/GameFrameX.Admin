@@ -731,7 +731,7 @@ public class FileService : IAdminApiController
 
     /// <summary>
     /// 解析既有文件的 Adapter + Context：StorageConfigId 命中则按精确配置（即使已禁用）；
-    /// 历史记录（StorageConfigId 为空）按本地 legacy 兜底。
+    /// 无配置的本地导出记录使用写入时的文件路径。
     /// </summary>
     private async Task<ResolvedFileAdapter> ResolveForExistingFileAsync(FileEntity file)
     {
@@ -746,7 +746,12 @@ public class FileService : IAdminApiController
             }
         }
 
-        // legacy 本地兜底：对象键落在文件记录的 FilePath 下。
+        // 导出服务允许显式本地存储。配置失效时禁止改用相同路径的本地文件。
+        if (file.StorageConfigId.HasValue || !string.Equals(file.Provider, "local", StringComparison.OrdinalIgnoreCase))
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
+
         var localAdapter = _adapterFactory.Resolve("local");
         var localContext = _adapterFactory.BuildContext("local", "{}", file.FilePath ?? "Upload");
         return new ResolvedFileAdapter(localAdapter, localContext);
