@@ -37,9 +37,9 @@ x-main-db: &main-db
   #  Username/Password → 登录账号/密码，默认值与下方 postgres 服务的初始化账号一致
   CONNECTIONSTRING: "Host=${POSTGRES_HOST:-postgres};Port=${POSTGRES_PORT:-5432};Database=gameframex_admin;Username=${POSTGRES_USER:-gameframex};Password=${POSTGRES_PASSWORD:-GameFrameX@Local2026}"
   # 运行凭证静态加密密钥（签名/会话/票据私钥/邮件/广告/支付等敏感列以 enc:sec:v1: 密文落库）：
-  #  留空 = 降级模式（明文直存/直读，功能不阻断）；设置后三 host 必须同值，且不得再变更
+  #  必填，三 host 必须同值，且不得再变更
   #  （密钥丢失 = 存量密文不可解）。同样写入根 .env（GAMEFRAMEX_SECRET_ENCRYPTION_KEY=...）。
-  GAMEFRAMEX_SECRET_ENCRYPTION_KEY: ${GAMEFRAMEX_SECRET_ENCRYPTION_KEY:-}
+  GAMEFRAMEX_SECRET_ENCRYPTION_KEY: ${GAMEFRAMEX_SECRET_ENCRYPTION_KEY:?请配置三端共享的业务凭证加密密钥}
 
 # 【修改数据库密码的完整步骤】（重要：只改本文件不生效！）
 #  POSTGRES_PASSWORD 只在数据卷「第一次初始化」时生效，已有数据的老库不会跟着变。

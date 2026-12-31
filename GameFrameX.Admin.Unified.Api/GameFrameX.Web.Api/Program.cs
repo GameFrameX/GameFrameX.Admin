@@ -6,6 +6,35 @@ using GameFrameX.Web.Api;
 //  / 信号③：进程级未处理异常兜底（后台线程致命异常 / 主线程崩溃打印阶段），须早于任何可能崩溃的构建代码
 CrashExitWatchdog.EnableDomainUnhandledExceptionFallback();
 
+// 离线维护只接受显式 PostgreSQL 连接，不启动 HTTP、种子或调度任务。
+if (args.Contains("--migrate-credentials", StringComparer.Ordinal))
+{
+    if (args.Length > 2 || args.Any(argument => argument is not ("--migrate-credentials" or "--apply")) ||
+        string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("CONNECTIONSTRING")))
+    {
+        throw new InvalidOperationException("请显式设置 CONNECTIONSTRING 并使用 --migrate-credentials [--apply]。");
+    }
+    var apply = args.Contains("--apply", StringComparer.Ordinal);
+    try
+    {
+        using (var database = MainDatabaseInitializer.OpenMaintenanceConnection(new SqlSugar.ConnectionConfig
+        {
+            DbType = SqlSugar.DbType.PostgreSQL,
+            ConnectionString = Environment.GetEnvironmentVariable("CONNECTIONSTRING")
+        }))
+        {
+            var count = GameFrameX.Application.Platform.CredentialEncryptionMigration.Run(database, apply);
+            Console.WriteLine($"凭证迁移{(apply ? "已提交" : "预检")}，涉及 {count} 行。");
+        }
+    }
+    catch (Exception exception)
+    {
+        Console.Error.WriteLine($"凭证迁移失败，检查连接、密钥和配置完整性。错误类型 {exception.GetType().Name}");
+        Environment.ExitCode = 1;
+    }
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Foundation 日志管道进程级开关（Loki 等）：环境变量 / 命令行同 Client/Hub 口径（如 IsGrafanaLoki、GrafanaLokiUrl）

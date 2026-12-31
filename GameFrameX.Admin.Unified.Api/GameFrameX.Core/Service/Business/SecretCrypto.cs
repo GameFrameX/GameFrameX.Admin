@@ -10,8 +10,7 @@ namespace GameFrameX.Core.Service.Business;
 /// <para>密文格式为 <c>enc:sec:v1:&lt;Base64&gt;</c>，底层复用 Foundation.Encryption 的 <see cref="AesHelper"/>（AES-GCM + PBKDF2 600,000 迭代派生）；
 /// 密钥取环境变量 <see cref="KeyEnvironmentVariable"/>（GAMEFRAMEX_SECRET_ENCRYPTION_KEY），用于主库保留运行凭据的静态加密。</para>
 /// <para>前缀刻意区别于 历史连接串的 <c>enc:v1:</c>：两类密文互不认领，防止连接串密文被凭证收口误当明文透传（反之亦然）。</para>
-/// <para>兼容语义：无 <c>enc:sec:v1:</c> 前缀的存量值视为明文直通；未配置密钥时写入侧保持明文直存（降级模式，首次打一条告警），
-/// 读取侧遇到带前缀密文则抛错提示补配密钥，绝不静默把密文当明文使用（fail-closed）。</para>
+/// <para>存量明文仅供迁移期间读取。新凭证写入必须配置加密密钥。</para>
 /// <para>性能约束：PBKDF2 派生开销大（单次数百毫秒级），加解密只允许发生在「配置加载」边界（进程级缓存 / 单次加载语义），
 /// 禁止每请求解密；对象存储 ConfigJson 的字段级收口与缓存见 <see cref="ObjectStorageConfigCrypto"/>。</para>
 /// </summary>
@@ -27,17 +26,19 @@ public static class SecretCrypto
     /// </summary>
     public const string KeyEnvironmentVariable = "GAMEFRAMEX_SECRET_ENCRYPTION_KEY";
 
-    /// <summary>
-    /// 降级模式（未配置密钥）告警只打一次的哨兵：0 = 未告警，1 = 已告警。
-    /// </summary>
-    private static int _degradedModeWarned;
+    /// <summary>启动及凭证写入时检查共享密钥。</summary>
+    internal static string RequireEncryptionKey()
+    {
+        var key = Environment.GetEnvironmentVariable(KeyEnvironmentVariable);
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            throw new InvalidOperationException($"请配置业务凭证加密密钥 {KeyEnvironmentVariable}。");
+        }
 
-    /// <summary>
-    /// 加密业务凭证明文用于落库。幂等：空值与已加密值（含连接串域的 <c>enc:v1:</c> 值，视为明文原样返回）原样透传；
-    /// 未配置密钥时明文直存（降级模式，保证无密钥部署可用，进程生命周期内告警一次）。
-    /// </summary>
-    /// <param name="plainSecret">明文凭证（可为 null，透传）</param>
-    /// <returns><c>enc:sec:v1:</c> 前缀密文，或降级模式下的原值</returns>
+        return key;
+    }
+
+    /// <summary>加密业务凭证，空值与已加密值保持不变。</summary>
     public static string? Encrypt(string? plainSecret)
     {
         if (string.IsNullOrWhiteSpace(plainSecret) || IsEncrypted(plainSecret))
@@ -45,19 +46,7 @@ public static class SecretCrypto
             return plainSecret;
         }
 
-        var key = Environment.GetEnvironmentVariable(KeyEnvironmentVariable);
-        if (string.IsNullOrWhiteSpace(key))
-        {
-            // 降级模式：无密钥时明文直存，与存量部署兼容；读取侧无前缀直通，行为一致。
-            if (Interlocked.CompareExchange(ref _degradedModeWarned, 1, 0) == 0)
-            {
-                Console.WriteLine($"[SecretCrypto] 警告：环境变量 {KeyEnvironmentVariable} 未配置，业务凭证以明文落库（降级模式）。配置后新写入即密文，存量明文由回填执行器加密。");
-            }
-
-            return plainSecret;
-        }
-
-        return EncryptedPrefix + AesHelper.Encrypt(plainSecret, key);
+        return EncryptedPrefix + AesHelper.Encrypt(plainSecret, RequireEncryptionKey());
     }
 
     /// <summary>
@@ -122,13 +111,5 @@ public static class SecretCrypto
     public static bool IsEncrypted(string? storedSecret)
     {
         return storedSecret != null && storedSecret.StartsWith(EncryptedPrefix, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// 判断加密密钥是否已配置（回填执行器与部署自检用：未配置时回填空转，直接跳过）。
-    /// </summary>
-    internal static bool IsKeyConfigured()
-    {
-        return !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(KeyEnvironmentVariable));
     }
 }

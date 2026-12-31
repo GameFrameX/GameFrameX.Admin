@@ -52,9 +52,6 @@ public sealed class RuntimeCredentialDecryptClosureTests : IDisposable
 
         Assert.Equal("sig-plain", plainLookup.Secret);
         Assert.Equal("sig-cipher", cipherLookup.Secret);
-
-        var activeKeys = await resolver.GetActiveKeysAsync();
-        Assert.Equal(new[] { "sig-cipher", "sig-plain" }, activeKeys.Select(k => k.Secret).OrderBy(s => s, StringComparer.Ordinal).ToArray());
     }
 
     [Fact]

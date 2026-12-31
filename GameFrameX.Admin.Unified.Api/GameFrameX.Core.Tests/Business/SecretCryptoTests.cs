@@ -5,7 +5,7 @@ namespace GameFrameX.Core.Tests.Business;
 // ：业务凭证静态加密收口 SecretCrypto 的行为契约。
 // change：gfx-doc/dev/system-management/changes/-secret-crypto-foundation/change.md
 // 覆盖：往返还原、enc:sec:v1: 前缀、明文兼容直通、幂等加密、空值透传、
-// 未配置密钥的降级直存、密文 + 缺密钥 / 错误密钥 / 篡改密文的失败语义、
+// 未配置密钥拒绝写入、密文 + 缺密钥 / 错误密钥 / 篡改密文的失败语义、
 // 与连接串域 enc:v1: 密文互不认领（双向）。
 // 测试程序集已 DisableTestParallelization，环境变量在本类内集中设置与还原。
 public sealed class SecretCryptoTests : IDisposable
@@ -75,11 +75,11 @@ public sealed class SecretCryptoTests : IDisposable
     }
 
     [Fact]
-    public void Encrypt_WithoutKey_ReturnsPlaintextDegradedMode()
+    public void Encrypt_WithoutKey_RejectsPlaintextWrite()
     {
         Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, null);
 
-        Assert.Equal(PlainSecret, SecretCrypto.Encrypt(PlainSecret));
+        Assert.Throws<InvalidOperationException>(() => SecretCrypto.Encrypt(PlainSecret));
     }
 
     [Fact]

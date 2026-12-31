@@ -26,6 +26,7 @@ public static class SqlSugarSetup
     /// <summary>三个宿主共用主库客户端和请求作用域的实体仓储。连接配置及审计回调由宿主提供。</summary>
     public static void AddMainDatabase(this IServiceCollection services, ISqlSugarClient database)
     {
+        GameFrameX.Core.Service.Business.SecretCrypto.RequireEncryptionKey();
         services.AddSingleton(database);
         services.AddScoped(typeof(SqlSugarRepository<>));
     }
@@ -506,7 +507,7 @@ public static class SqlSugarSetup
                 // global_menu.path / component 由 GlobalMenuSeedData upsert 作为唯一权威纠正源；
                 // dev/test 若被旧 seed 残留 / role-menu 派生数据阻碍一次性收敛，直接清库由 CodeFirst + seed 完整重建。
                 // ：实体改名后旧 Key 行不再被按主键 upsert 命中而残留，与新 Key 行同 Permission 并存
-                // 会让 ValidateDbMenus 启动崩溃；加载前先软删「非当前种子且非 permission:auto 运行期行」的自愈清理。
+                // 会让 ValidateDbMenus 启动崩溃；加载前先软删「非当前种子」的自愈清理。
                 // 同因扩展：旧布局 Id 行（StableSeedId 紧凑布局切换前）同样不被按主键 upsert 命中，与新权威 Id 行
                 // 同 Key 并存触发「global_menu.Key 重复」启动崩溃；一并按 Key→权威 Id 映射清理。
                 if (globalMenuSeedIdsByKey != null && globalMenuSeedIdsByKey.Count > 0)
@@ -515,7 +516,7 @@ public static class SqlSugarSetup
                     if (removedMenuKeys.Count > 0)
                     {
                         // static Log 未接线（NullLogger 会吞警告），启动期运维可见输出走 Console（同 HostMainDbConnectionResolver 先例）
-                        Console.WriteLine($"[Warning] global_menu 种子演化残留自愈清理：软删除 {removedMenuKeys.Count} 行（Key 不在当前种子或 Key 命中种子但 Id 漂移的重复行，均非 permission:auto 运行期行）：{string.Join(", ", removedMenuKeys)}。");
+                        Console.WriteLine($"[Warning] global_menu 种子演化残留自愈清理：软删除 {removedMenuKeys.Count} 行（Key 不在当前种子或 Key 命中种子但 Id 漂移的重复行）：{string.Join(", ", removedMenuKeys)}。");
                     }
                 }
 

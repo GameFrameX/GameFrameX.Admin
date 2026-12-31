@@ -41,6 +41,42 @@ public sealed class CredentialWritePathCryptoTests : IDisposable
     }
 
     [Fact]
+    public void AppleConfiguration_ProtectsRetiredAndCurrentSecretsRegardlessOfCasing()
+    {
+        const string json = @"{""ApplePaymentSharedSecret"":""retired"",""applePaymentPrivateKey"":""current""}";
+        var stored = PaymentConfigCrypto.EncryptConfigJson("apple", json);
+        var fields = JsonNode.Parse(stored)!.AsObject();
+        Assert.True(SecretCrypto.IsEncrypted(fields["ApplePaymentSharedSecret"]!.GetValue<string>()));
+        Assert.True(SecretCrypto.IsEncrypted(fields["applePaymentPrivateKey"]!.GetValue<string>()));
+        Assert.Equal(stored, PaymentConfigCrypto.EncryptConfigJson("apple", stored));
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(json), JsonNode.Parse(PaymentConfigCrypto.DecryptConfigJson("apple", stored))));
+    }
+
+    [Fact]
+    public void Migration_DryRunApplyRepeatAndWrongKey()
+    {
+        using (var database = MainDatabaseInitializer.OpenMaintenanceConnection(_db.MainDb.CurrentConnectionConfig))
+        {
+            var key = new AppSignatureKeyEntity
+            {
+                Id = 8811, ApplicationId = _db.TestApplication.Id, Kid = "migration-test", Secret = "offline-migration-value", IsEnabled = true,
+            };
+            _db.MainDb.Insertable(key).ExecuteCommand();
+            string ReadSecret() => database.Queryable<AppSignatureKeyEntity>().Single(row => row.Id == key.Id).Secret;
+            Assert.Equal(1, GameFrameX.Application.Platform.CredentialEncryptionMigration.Run(database, false));
+            Assert.Equal(key.Secret, ReadSecret());
+            Assert.Equal(1, GameFrameX.Application.Platform.CredentialEncryptionMigration.Run(database, true));
+            var stored = ReadSecret();
+            Assert.True(SecretCrypto.IsEncrypted(stored));
+            Assert.Equal(key.Secret, SecretCrypto.Decrypt(stored));
+            Assert.Equal(0, GameFrameX.Application.Platform.CredentialEncryptionMigration.Run(database, true));
+            Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, "other-unit-test-key");
+            Assert.Throws<InvalidOperationException>(() => GameFrameX.Application.Platform.CredentialEncryptionMigration.Run(database, true));
+            Assert.Equal(stored, ReadSecret());
+        }
+    }
+
+    [Fact]
     public async Task SignatureKey_AddAndRotate_RevealPlaintextOnce_StoreCipherOnly()
     {
         using (var authorization = _db.AuthorizeAdmin("api/appSignatureKey/add", "api/appSignatureKey/rotate"))

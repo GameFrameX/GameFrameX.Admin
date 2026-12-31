@@ -65,11 +65,11 @@ public sealed class ObjectStorageConfigCryptoTests : IDisposable
     }
 
     [Fact]
-    public void EncryptConfigJson_WithoutKey_ReturnsPlaintextDegradedMode()
+    public void EncryptConfigJson_WithoutKey_RejectsPlaintextWrite()
     {
         Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, null);
 
-        Assert.Equal(PlainJson, ObjectStorageConfigCrypto.EncryptConfigJson("aliyun", PlainJson));
+        Assert.Throws<InvalidOperationException>(() => ObjectStorageConfigCrypto.EncryptConfigJson("aliyun", PlainJson));
     }
 
     [Fact]

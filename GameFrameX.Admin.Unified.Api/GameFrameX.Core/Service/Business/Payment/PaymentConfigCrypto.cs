@@ -110,7 +110,7 @@ public static class PaymentConfigCrypto
         }
 
         var changed = false;
-        foreach (var key in sensitiveKeys)
+        foreach (var key in node.Select(entry => entry.Key).Where(key => sensitiveKeys.Contains(key, StringComparer.OrdinalIgnoreCase)).ToArray())
         {
             if (!node.TryGetPropertyValue(key, out var value) || value is not JsonValue text || !text.TryGetValue<string>(out var raw) || string.IsNullOrEmpty(raw))
             {
@@ -142,10 +142,16 @@ public static class PaymentConfigCrypto
                 return new List<string>();
             }
 
-            return optionType.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            var keys = optionType.GetProperties(BindingFlags.Public | BindingFlags.Instance)
                              .Where(property => property.GetCustomAttribute<PaymentFieldAttribute>() is { Sensitive: true })
                              .Select(property => property.Name)
                              .ToList();
+            // 已退役的共享密钥仍可能存在于历史版本，存储时同样保护，不向渠道表单暴露。
+            if (string.Equals(channel, "apple", StringComparison.OrdinalIgnoreCase))
+            {
+                keys.Add("ApplePaymentSharedSecret");
+            }
+            return keys;
         });
     }
 }
