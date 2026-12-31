@@ -39,7 +39,7 @@ internal static class ClientApiEndpointCoverageMatrix
 
         Endpoint("GameRedeemCode.Consume", "POST", "api/GameRedeemCode/Consume", "redeem-code", true, true, false, false, "consumes active code once and sends item", "missing-package", "code-not-found", "not-active", "expired", "limit-exhausted", "already-used", "area-not-found"),
 
-        // GamePlayer 会话体系（C475）：GamePlayerService 以最小 API 映射，身份只来自 /api/GameAccount/Login 的玩家 Bearer。
+        // GamePlayer 会话体系（C475）：GamePlayerController 通过 MVC 映射，身份只来自 /api/GameAccount/Login 的玩家 Bearer。
         Endpoint("GamePlayer.List", "POST", "api/GamePlayer/List", "player", false, false, true, false, "lists the caller's available role ids in the fixed area under the player session", "missing-bearer-401", "expired-token-401", "player-id-given-400", "area-offline-503", "all-roles-unavailable-409"),
         Endpoint("GamePlayer.Register", "POST", "api/GamePlayer/Register", "player", false, false, true, false, "returns the caller's existing role or registers one after the game server accepts the registration ticket", "missing-bearer-401", "player-id-given-400", "area-offline-503", "all-roles-unavailable-409", "game-server-rejected-409"),
         Endpoint("GamePlayer.Login", "POST", "api/GamePlayer/Login", "player", false, false, true, false, "issues a two-minute game_player_login ticket for an owned available role", "missing-bearer-401", "player-id-missing-400", "cross-user-player-403", "role-banned-403", "area-offline-503"),

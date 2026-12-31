@@ -37,7 +37,17 @@ public sealed class GameSessionLogin
         database = users.Context;
         profiles = new ApplicationPlayerProfileService(database);
     }
-    public sealed class LoginEndpoint : Attribute { }
+
+    /// <summary>玩家会话入口可省略传输签名，主动携带签名头的请求仍须经过验签中间件。</summary>
+    public sealed class LoginEndpoint : Attribute
+    {
+        public static bool RequiresSignatureValidation(HttpContext context)
+        {
+            return context.GetEndpoint()?.Metadata.GetMetadata<LoginEndpoint>() == null ||
+                context.Request.Headers.ContainsKey(SignatureValidationMiddleware.ColaSignatureHeader);
+        }
+    }
+
     internal const string ProviderPrefix = "GameSession/";
     internal const string ConfigurationSection = "GameSessionLogin";
     private readonly ISqlSugarClient database;

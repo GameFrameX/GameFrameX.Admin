@@ -1,6 +1,6 @@
+using GameFrameX.Core.Tests.HttpTesting;
 using System.Net;
 using System.Net.Http.Json;
-using GameFrameX.Core.Tests.ClientApi;
 using GameFrameX.Application.NoticeCenter.GameMail;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Enum;
@@ -303,32 +303,30 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
     }
 
     [Fact]
-    public async Task Sqlite_IndependentConnections_CompeteOnSnapshot_AndPreserveUncertainClaim()
+    public async Task Postgres_IndependentConnections_CompeteOnSnapshot_AndPreserveUncertainClaim()
     {
-        using (var fixture = new ClientApiTestDb())
+        _host.EnsureAvailable();
+        var mail = NewMail(_host.AreaA, 0);
+        await InsertWithStoredVersion(mail, 0);
+        var config = _host.Db.CurrentConnectionConfig;
+        Assert.Equal(DbType.PostgreSQL, config.DbType);
+        // 宿主已经完成建表。并发连接只认领同一快照，不能各自启动建表事务。
+        var winners = await Task.WhenAll(Enumerable.Range(0, 8).Select(async _ =>
         {
-            fixture.InitBusinessTables(typeof(GameMailEntity));
-            var mail = new GameMailEntity { Id = 901, ApplicationId = 101, AreaId = 91, Title = "mail", SubTitle = "sub", Body = "body",
-                AttachmentsJson = "[]", PlayerIdListJson = "[]", RowVersion = 0, IsEnabled = true };
-            fixture.MainDb.Insertable(mail).ExecuteCommand();
-            var config = fixture.MainDb.CurrentConnectionConfig;
-            var winners = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(async () =>
+            using (var database = new SqlSugarClient(new ConnectionConfig
             {
-                using (var database = GameFrameX.Core.SqlSugar.SqlSugarClientConfig.AddSqlSugarClientService(new ConnectionConfig
-                {
-                    ConfigId = "main", DbType = DbType.Sqlite, ConnectionString = config.ConnectionString,
-                }))
-                {
-                    return await GameMailDeliveryClaim.TryClaimAsync(database, mail);
-                }
-            })));
-            Assert.Single(winners.Where(winner => winner));
-            Assert.Equal(GameMailStatus.Sending, fixture.MainDb.Queryable<GameMailEntity>().InSingle(901).Status);
-            Assert.False(await GameMailDeliveryClaim.TryClaimAsync(fixture.MainDb, mail));
-            await GameMailDeliveryClaim.CompleteAsync(fixture.MainDb, mail);
-            Assert.Equal(GameMailStatus.Sent, fixture.MainDb.Queryable<GameMailEntity>().InSingle(901).Status);
-            Assert.False(await GameMailDeliveryClaim.TryClaimAsync(fixture.MainDb, mail));
-        }
+                ConfigId = "main", DbType = DbType.PostgreSQL, ConnectionString = config.ConnectionString,
+            }))
+            {
+                return await GameMailDeliveryClaim.TryClaimAsync(database, mail);
+            }
+        }));
+        Assert.Single(winners, winner => winner);
+        Assert.Equal(GameMailStatus.Sending, (await _host.Db.Queryable<GameMailEntity>().InSingleAsync(mail.Id)).Status);
+        Assert.False(await GameMailDeliveryClaim.TryClaimAsync(_host.Db, mail));
+        await GameMailDeliveryClaim.CompleteAsync(_host.Db, mail);
+        Assert.Equal(GameMailStatus.Sent, (await _host.Db.Queryable<GameMailEntity>().InSingleAsync(mail.Id)).Status);
+        Assert.False(await GameMailDeliveryClaim.TryClaimAsync(_host.Db, mail));
     }
 
     private GameMailEntity NewMail(long areaId, long? version) => new()
@@ -378,8 +376,7 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
             var remote = new Remote();
             var builder = WebApplication.CreateBuilder();
             builder.Logging.ClearProviders(); builder.WebHost.UseUrls("http://127.0.0.1:0");
-            remote._app = builder.Build();
-            remote._app.MapPost("/{**path}", async (HttpContext context) =>
+            remote._app = IsolatedControllerHost<RemoteDispatchTestController>.Build<RequestDelegate>(builder, async (HttpContext context) =>
             {
                 await context.Request.ReadFromJsonAsync<global::System.Text.Json.JsonElement>();
                 var calls = Interlocked.Increment(ref remote.Calls);

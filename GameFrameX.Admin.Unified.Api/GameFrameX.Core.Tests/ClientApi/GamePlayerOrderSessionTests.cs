@@ -59,6 +59,34 @@ public sealed class GamePlayerOrderSessionTests
     private const string ApplicationKid = "session-matrix-application";
     private const string ApplicationSecret = "session-matrix-application-secret";
 
+    [Fact]
+    public async Task PlayerActions_RejectInvalidSignatureBeforeSessionBinding()
+    {
+        await using (var fixture = await Fixture.StartAsync())
+        {
+            fixture.Signature.IsEnabled = true;
+            foreach (var action in new[] { "List", "Register", "Login", "Get", "ChangeName" })
+            {
+                var path = "/api/GamePlayer/" + action;
+                var wrongKey = fixture.ApplicationSignature() with { Key = "incorrect-test-key" };
+                var invalid = await fixture.SendToPathAsync(path, new { PackageId = Package, Channel = "wechatminigame" }, null, wrongKey);
+                Assert.Equal(401, invalid.Status);
+                Assert.Equal((int)GameFrameX.Core.Enum.Errors.TransportErrorCode.SignatureInvalid, invalid.Code);
+                using (var request = new HttpRequestMessage(HttpMethod.Post, path))
+                {
+                    request.Headers.Add(SignatureValidationMiddleware.ColaSignatureHeader, "invalid-signature");
+                    request.Content = JsonContent.Create(new { PackageId = Package, Channel = "wechatminigame" });
+                    using (var response = await fixture.Client.SendAsync(request))
+                    {
+                        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+                        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+                        Assert.Equal((int)GameFrameX.Core.Enum.Errors.TransportErrorCode.SignatureInvalid, body.GetProperty("code").GetInt32());
+                    }
+                }
+            }
+        }
+    }
+
     public static IEnumerable<object[]> Operations()
     {
         foreach (var operation in new[] { "Create", "QueryOrder", "ListPendingOrders" })
@@ -377,8 +405,7 @@ public sealed class GamePlayerOrderSessionTests
             var host = builder.Build();
 
             // 与 Client.Api Program.cs 同形：LoginEndpoint 端点不带 Signature 头时跳过验签，带了就验。
-            host.UseWhen(context => context.GetEndpoint()?.Metadata.GetMetadata<GameSessionLogin.LoginEndpoint>() == null ||
-                context.Request.Headers.ContainsKey(SignatureValidationMiddleware.ColaSignatureHeader),
+            host.UseWhen(GameSessionLogin.LoginEndpoint.RequiresSignatureValidation,
                 branch => branch.UseMiddleware<SignatureValidationMiddleware>());
             host.MapControllers();
             return host;
@@ -450,7 +477,11 @@ public sealed class GamePlayerOrderSessionTests
 
         public async Task<Reply> SendAsync(string operation, object body, string? bearer = null, Signature? signature = null)
         {
-            var path = "/api/GamePlayerOrder/" + operation + "WithSession";
+            return await SendToPathAsync("/api/GamePlayerOrder/" + operation + "WithSession", body, bearer, signature);
+        }
+
+        public async Task<Reply> SendToPathAsync(string path, object body, string? bearer, Signature? signature)
+        {
             var bytes = JsonSerializer.SerializeToUtf8Bytes(body, new JsonSerializerOptions());
             using (var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new ByteArrayContent(bytes) })
             {

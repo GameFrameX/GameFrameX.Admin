@@ -1,3 +1,4 @@
+using GameFrameX.Core.Logging;
 using GameFrameX.Client.Api.GamePlayerOrder.Dto;
 using GameFrameX.Client.Api.Services.Auth;
 using Microsoft.AspNetCore.Mvc;
@@ -6,6 +7,7 @@ namespace GameFrameX.Client.Api.GamePlayerOrder;
 
 /// <summary>会话入口仅接受游戏登录票据，校验后与机器接口共用订单核心。</summary>
 [ApiController]
+[SuppressMonitor]
 [GameSessionLogin.LoginEndpoint]
 [Route("api/GamePlayerOrder/[action]")]
 public sealed class GamePlayerOrderSessionController : ControllerBase

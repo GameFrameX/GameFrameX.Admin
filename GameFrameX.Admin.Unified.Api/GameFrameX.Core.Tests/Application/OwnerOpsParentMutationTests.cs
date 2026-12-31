@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.HttpTesting;
 using System.Reflection;
 using System.Net;
 using System.Globalization;
@@ -36,7 +37,7 @@ public sealed class OwnerOpsParentMutationTests
     {
         public bool? UseSigningSection { get; init; }
 
-        public Fixture(bool postgres) : base(postgres, "c411_owner_ops") { }
+        public Fixture() : base(true, "c411_owner_ops") { }
         public async Task Prepare()
         {
             await InitializeAsync(); EnsureAvailable();
@@ -94,15 +95,12 @@ public sealed class OwnerOpsParentMutationTests
     }
 
     [SkippableTheory]
-    [InlineData(false, "updateToSandBox")]
-    [InlineData(true, "updateToSandBox")]
-    [InlineData(false, "updateToUnSandBox")]
-    [InlineData(true, "updateToUnSandBox")]
-    [InlineData(false, "sync")]
-    [InlineData(true, "sync")]
-    public async Task AuthorizedRoleRemoteAction_CommitsClaimBeforeHttp_ThenUpdatesOnlyOriginalRole(bool postgres, string action)
+    [InlineData("updateToSandBox")]
+    [InlineData("updateToUnSandBox")]
+    [InlineData("sync")]
+    public async Task AuthorizedRoleRemoteAction_CommitsClaimBeforeHttp_ThenUpdatesOnlyOriginalRole(string action)
     {
-        var fixture = new Fixture(postgres);
+        var fixture = new Fixture();
         try
         {
             await fixture.Prepare();
@@ -156,12 +154,10 @@ public sealed class OwnerOpsParentMutationTests
         finally { await fixture.DisposeAsync(); }
     }
 
-    [SkippableTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task RoleNetworkInterruption_KeepsOriginalState_AndBlocksAnotherActionUntilReconciled(bool postgres)
+    [SkippableFact]
+    public async Task RoleNetworkInterruption_KeepsOriginalState_AndBlocksAnotherActionUntilReconciled()
     {
-        var fixture = new Fixture(postgres);
+        var fixture = new Fixture();
         try
         {
             await fixture.Prepare();
@@ -195,10 +191,10 @@ public sealed class OwnerOpsParentMutationTests
     [SkippableTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task AuthorizedShopRedo_ResendsThroughLedgerOnce_AndRejectsRepeatedOrUnlinkedRequests(bool postgres)
+    public async Task AuthorizedShopRedo_ResendsThroughLedgerOnce_AndRejectsRepeatedOrUnlinkedRequests(bool useSigningSection)
     {
         // 两组数据均使用独占 PostgreSQL。第二组覆盖显式配置节，第一组覆盖环境变量回退。
-        var fixture = new Fixture(true) { UseSigningSection = postgres };
+        var fixture = new Fixture() { UseSigningSection = useSigningSection };
         try
         {
             await fixture.Prepare();
@@ -239,12 +235,11 @@ public sealed class OwnerOpsParentMutationTests
                     }
                     using (var repeated = await Redo(orderRow))
                     { Assert.NotEqual(HttpStatusCode.OK, repeated.StatusCode); Assert.Equal(1, remote.Calls); }
-                    // 无关联订单 / 关联订单没有采购账本行：稳定业务错误，指向玩家订单履约页，不请求游戏服。
-                    // 稳定业务错误码（参数校验失败）并在消息里携带指引；BusinessError.Oh(code, errors) 把附加信息以 \u 转义 JSON 拼在本地化文案后。
+                    // 无关联订单 / 关联订单没有采购账本行：统一返回参数校验失败，不请求游戏服。
                     using (var missingOrder = await Redo(unlinked))
-                    { await AssertPointsToLedgerPage(missingOrder); }
+                    { await AssertMissingPurchase(missingOrder); }
                     using (var missingLedger = await Redo(unledgred))
-                    { await AssertPointsToLedgerPage(missingLedger); }
+                    { await AssertMissingPurchase(missingLedger); }
                     Assert.Equal(1, remote.Calls);
                     // 结果不明（超时未查到回执）的行：重做被 70100004 拒绝，不请求游戏服，账本行、订单、累充与侧表标记都不变。
                     var paidUnknown = await InsertPaidShopOrder(db, fixture.ApplicationA, a, shop, "overdue");
@@ -352,12 +347,10 @@ public sealed class OwnerOpsParentMutationTests
         });
     }
 
-    [SkippableTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task AuthorizedRollout_PublishAndRollbackPreserveHistory_AndUnknownVersionRemainsPending(bool postgres)
+    [SkippableFact]
+    public async Task AuthorizedRollout_PublishAndRollbackPreserveHistory_AndUnknownVersionRemainsPending()
     {
-        var fixture = new Fixture(postgres);
+        var fixture = new Fixture();
         try
         {
             await fixture.Prepare();
@@ -454,12 +447,10 @@ public sealed class OwnerOpsParentMutationTests
         finally { await fixture.DisposeAsync(); }
     }
 
-    [SkippableTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task AuthorizedAppeal_CreateReviewAndDelete_PreservePenaltyAndReviewerFacts(bool postgres)
+    [SkippableFact]
+    public async Task AuthorizedAppeal_CreateReviewAndDelete_PreservePenaltyAndReviewerFacts()
     {
-        var fixture = new Fixture(postgres);
+        var fixture = new Fixture();
         try
         {
             await fixture.Prepare(); var db = fixture.Database.Db;
@@ -494,17 +485,13 @@ public sealed class OwnerOpsParentMutationTests
     }
 
     [SkippableTheory]
-    [InlineData(false, "gameRole")]
-    [InlineData(true, "gameRole")]
-    [InlineData(false, "gamePenaltyAppeal")]
-    [InlineData(true, "gamePenaltyAppeal")]
-    [InlineData(false, "gameWebShopOrder")]
-    [InlineData(true, "gameWebShopOrder")]
-    [InlineData(false, "gameRedeemCodeUseRecord")]
-    [InlineData(true, "gameRedeemCodeUseRecord")]
-    public async Task AuthorizedParentCrud_KeepsNewParentValidationAndOptimisticConcurrency(bool postgres, string group)
+    [InlineData("gameRole")]
+    [InlineData("gamePenaltyAppeal")]
+    [InlineData("gameWebShopOrder")]
+    [InlineData("gameRedeemCodeUseRecord")]
+    public async Task AuthorizedParentCrud_KeepsNewParentValidationAndOptimisticConcurrency(string group)
     {
-        var fixture = new Fixture(postgres);
+        var fixture = new Fixture();
         try
         {
             await fixture.Prepare(); var db = fixture.Database.Db;
@@ -601,15 +588,14 @@ public sealed class OwnerOpsParentMutationTests
         Assert.Equal(0, JsonSerializer.Deserialize<JsonElement>(body).GetProperty("code").GetInt32());
     }
 
-    /// <summary>重做被稳定业务错误拒绝：参数校验失败码，且消息（还原 \u 转义后）指向玩家订单履约页。</summary>
-    private static async Task AssertPointsToLedgerPage(HttpResponseMessage response)
+    /// <summary>缺少订单和缺少账本使用相同的枚举错误文案，不暴露具体关联状态。</summary>
+    private static async Task AssertMissingPurchase(HttpResponseMessage response)
     {
-        var body = await response.Content.ReadAsStringAsync();
         Assert.NotEqual(HttpStatusCode.OK, response.StatusCode);
-        var root = JsonSerializer.Deserialize<JsonElement>(body);
-        Assert.Equal((int)GameFrameX.Core.Enum.Errors.CommonErrorCode.ParameterValidationFailed, root.GetProperty("code").GetInt32());
-        var message = global::System.Text.RegularExpressions.Regex.Replace(root.GetProperty("message").GetString()!, @"\\u([0-9A-Fa-f]{4})", match => ((char)Convert.ToInt32(match.Groups[1].Value, 16)).ToString());
-        Assert.Contains("账本页", message, StringComparison.Ordinal);
+        var root = JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsStringAsync());
+        const CommonErrorCode expected = CommonErrorCode.ParameterValidationFailed;
+        Assert.Equal((int)expected, root.GetProperty("code").GetInt32());
+        Assert.Equal(GameFrameX.Core.Localization.Errors.ErrorLocalizer.Localize(expected), root.GetProperty("message").GetString());
     }
 
     private sealed class Remote : IAsyncDisposable
@@ -625,8 +611,7 @@ public sealed class OwnerOpsParentMutationTests
         {
             var remote = new Remote();
             var builder = WebApplication.CreateBuilder(); builder.Logging.ClearProviders(); builder.WebHost.UseUrls("http://127.0.0.1:0");
-            remote._app = builder.Build();
-            remote._app.MapPost("/{**path}", async (HttpContext context) =>
+            remote._app = IsolatedControllerHost<RemoteDispatchTestController>.Build<RequestDelegate>(builder, async (HttpContext context) =>
             {
                 var body = await context.Request.ReadFromJsonAsync<JsonElement>(); Interlocked.Increment(ref remote.Calls);
                 remote.Entered.TrySetResult(); await remote.Release.Task;

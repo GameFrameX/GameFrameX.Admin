@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.HttpTesting;
 using static GameFrameX.Core.Tests.Online.Console.OnlineAuditSearchTestData;
 using System.Net.Http.Json;
 using GameFrameX.Application.GmCenter.Console;
@@ -91,22 +92,21 @@ public sealed class OnlineAuditSearchServicePostgresTests
                     ReadServiceTestAuthorization.Insert(db, new GameAreaEntity { Id = 1001, ApplicationId = ReadServiceTestAuthorization.ApplicationId, IsEnabled = true });
                     var builder = WebApplication.CreateBuilder();
                     builder.WebHost.UseUrls("http://127.0.0.1:0");
-                    await using (var server = builder.Build())
+                    var calls = 0;
+                    var events = Enumerable.Range(0, 30).Select(i => new OnlineAuditEventEntryResponse
                     {
-                        var calls = 0;
-                        var events = Enumerable.Range(0, 30).Select(i => new OnlineAuditEventEntryResponse
-                        {
-                            EventId = "item-" + i.ToString("D2"), OccurredAt = T4 - i / 2, OperatorId = i == 29 ? "needle" : "actor"
-                        }).ToList();
-                        server.MapPost("/query_online_audit_events", (OnlineAuditEventQueryRequest request) =>
-                        {
-                            Interlocked.Increment(ref calls);
-                            var offset = request.Cursor == null ? 0 : int.Parse(request.Cursor);
-                            var window = events.Where(row => request.EndTime == null || row.OccurredAt <= request.EndTime).ToList();
-                            var items = window.Skip(offset).Take(3).ToList();
-                            var more = offset + items.Count < window.Count;
-                            return Results.Json(new { Items = items, HasMore = more, NextCursor = more ? (offset + items.Count).ToString() : null, DescendingTime = true });
-                        });
+                        EventId = "item-" + i.ToString("D2"), OccurredAt = T4 - i / 2, OperatorId = i == 29 ? "needle" : "actor"
+                    }).ToList();
+                    await using (var server = IsolatedControllerHost<OnlineAuditQueryTestController>.Build<Func<OnlineAuditEventQueryRequest, IResult>>(builder, (OnlineAuditEventQueryRequest request) =>
+                    {
+                        Interlocked.Increment(ref calls);
+                        var offset = request.Cursor == null ? 0 : int.Parse(request.Cursor);
+                        var window = events.Where(row => request.EndTime == null || row.OccurredAt <= request.EndTime).ToList();
+                        var items = window.Skip(offset).Take(3).ToList();
+                        var more = offset + items.Count < window.Count;
+                        return Results.Json(new { Items = items, HasMore = more, NextCursor = more ? (offset + items.Count).ToString() : null, DescendingTime = true });
+                    }))
+                    {
                         await server.StartAsync();
                         using (var http = new HttpClient(new SocketsHttpHandler { UseProxy = false }) { BaseAddress = new Uri(server.Urls.Single()) })
                         {

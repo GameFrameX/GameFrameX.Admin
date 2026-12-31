@@ -184,9 +184,8 @@ internal static class Program
         app.UseMiddleware<PublicCallbackResolutionMiddleware>();
 
         // 传输签名验证中间件（hmac-foundation-migration）：公开回调已打标，中间件内部豁免
-        // 登录前没有共享签名材料，仅此端点使用渠道凭证或 Admin 访问令牌。
-        app.UseWhen(context => context.GetEndpoint()?.Metadata.GetMetadata<GameSessionLogin.LoginEndpoint>() == null ||
-            context.Request.Headers.ContainsKey(SignatureValidationMiddleware.ColaSignatureHeader),
+        // 登录前使用渠道凭证，角色及会话订单使用玩家 Bearer。携带签名头时仍须验签。
+        app.UseWhen(GameSessionLogin.LoginEndpoint.RequiresSignatureValidation,
             branch => branch.UseMiddleware<SignatureValidationMiddleware>());
 
         // 加密信封中间件（server-envelope-middleware）：挂签名之后——签名覆盖线上信封字节，验签先于解密；请求解密、响应加密
@@ -216,9 +215,7 @@ internal static class Program
             }
         });
 
-        app.MapHostHealthChecks();
-        app.MapControllers();
-        GamePlayerService.Map(app);
+        ConfigureEndpoints(app);
 
         //  / 信号①：逃逸 Run 的未处理异常若在运行时传播路径僵死（linux/arm64 容器实测），
         // watchdog 超时强退保证进程必死，容器 restart 策略才可触发；原样重抛保留默认崩溃语义
@@ -231,5 +228,11 @@ internal static class Program
             CrashExitWatchdog.Arm("GameFrameX.Client.Api host 未处理异常", exception);
             throw;
         }
+    }
+
+    internal static void ConfigureEndpoints(IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapHostHealthChecks();
+        endpoints.MapControllers();
     }
 }

@@ -290,12 +290,10 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
         builder.Services.AddClientApiEnvelopeResponses();
         builder.Services.AddHostControllers().AddApplicationPart(typeof(GameAdWebHookController).Assembly).AddControllersAsServices();
         builder.Services.AddSingleton(purchase);
-        // 最小 API 在启动时按「是否已注册为服务」推断参数来源：登录入口的 GameSessionLogin 必须登记为服务，否则被当成第二个正文参数。
         builder.Services.AddScoped<GameSessionLogin>();
         var host = builder.Build();
         host.UseMiddleware<PublicCallbackResolutionMiddleware>();
-        host.UseWhen(context => context.GetEndpoint()?.Metadata.GetMetadata<GameSessionLogin.LoginEndpoint>() == null ||
-            context.Request.Headers.ContainsKey(SignatureValidationMiddleware.ColaSignatureHeader),
+        host.UseWhen(GameSessionLogin.LoginEndpoint.RequiresSignatureValidation,
             branch => branch.UseMiddleware<SignatureValidationMiddleware>());
         host.MapControllers();
         await host.StartAsync();

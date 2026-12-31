@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.HttpTesting;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Json;
@@ -612,39 +613,39 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
 
     private sealed class LoopbackFulfillmentStub : IAsyncDisposable
     {
-        private readonly WebApplication _app;
+        private WebApplication _app = null!;
         public string Url => _app.Urls.Single();
         public int CallCount { get; private set; }
 
-        private LoopbackFulfillmentStub(WebApplication app) => _app = app;
 
         public static async Task<LoopbackFulfillmentStub> StartAsync()
         {
             var builder = WebApplication.CreateBuilder();
             builder.WebHost.UseUrls("http://127.0.0.1:0");
-            var app = builder.Build();
-            var stub = new LoopbackFulfillmentStub(app);
-            app.MapPost("/game/api/req_player_send_item", async context =>
+            var stub = new LoopbackFulfillmentStub();
+            stub._app = IsolatedControllerHost<PlayerDeliveryTestController>.Build<RequestDelegate>(builder, async context =>
             {
                 stub.CallCount += 1;
                 // 发货线协议应答：统一信封，data 字符串内是终局已发放回执，回显请求的意图键与订单公开单号。
-                using var payload = await JsonDocument.ParseAsync(context.Request.Body);
-                var fields = payload.RootElement.EnumerateObject().ToDictionary(field => field.Name, field => field.Value, StringComparer.OrdinalIgnoreCase);
-                var receipt = JsonSerializer.Serialize(new
+                using (var payload = await JsonDocument.ParseAsync(context.Request.Body))
                 {
-                    granted = true,
-                    final = true,
-                    receiptId = Guid.NewGuid().ToString("D"),
-                    committedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-                    orderId = fields["OrderId"].GetString(),
-                    grantDigest = fields["GrantDigest"].GetString(),
-                    idempotencyKey = fields["IdempotencyKey"].GetString(),
-                    items = new Dictionary<int, long> { [1] = 1 },
-                });
-                context.Response.ContentType = "application/json";
-                await context.Response.WriteAsync(HttpJsonResultData<string>.Success(receipt).ToString());
+                    var fields = payload.RootElement.EnumerateObject().ToDictionary(field => field.Name, field => field.Value, StringComparer.OrdinalIgnoreCase);
+                    var receipt = JsonSerializer.Serialize(new
+                    {
+                        granted = true,
+                        final = true,
+                        receiptId = Guid.NewGuid().ToString("D"),
+                        committedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                        orderId = fields["OrderId"].GetString(),
+                        grantDigest = fields["GrantDigest"].GetString(),
+                        idempotencyKey = fields["IdempotencyKey"].GetString(),
+                        items = new Dictionary<int, long> { [1] = 1 },
+                    });
+                    context.Response.ContentType = "application/json";
+                    await context.Response.WriteAsync(HttpJsonResultData<string>.Success(receipt).ToString());
+                }
             });
-            await app.StartAsync();
+            await stub._app.StartAsync();
             return stub;
         }
 

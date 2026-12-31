@@ -100,8 +100,7 @@ internal static class Program
         app.UseWhen(context => context.Request.Path.StartsWithSegments("/api/" + GameFrameX.Hub.Api.Const.OpenAccessScopeConst.FeatureSwitchSync, StringComparison.OrdinalIgnoreCase),
                     branch => branch.UseMiddleware<GameAppOpenAccessAuthMiddleware>());
 
-        app.MapHostHealthChecks();
-        app.MapControllers();
+        ConfigureEndpoints(app);
 
         //  / 信号①：逃逸 Run 的未处理异常若在运行时传播路径僵死（linux/arm64 容器实测），
         // watchdog 超时强退保证进程必死，容器 restart 策略才可触发；原样重抛保留默认崩溃语义
@@ -114,5 +113,11 @@ internal static class Program
             CrashExitWatchdog.Arm("GameFrameX.Hub.Api host 未处理异常", exception);
             throw;
         }
+    }
+
+    internal static void ConfigureEndpoints(IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapHostHealthChecks();
+        endpoints.MapControllers();
     }
 }

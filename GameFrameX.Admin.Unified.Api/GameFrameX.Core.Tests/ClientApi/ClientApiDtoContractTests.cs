@@ -8,7 +8,6 @@ using GameFrameX.Client.Api.GameUserArchive.Dto;
 using GameFrameX.Client.Api.Integrations.Advertisement;
 using GameFrameX.Client.Api.RemoteConfig.Dto;
 using GameFrameX.Client.Api.Services;
-using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Routing;
@@ -29,27 +28,20 @@ public sealed class ClientApiDtoContractTests
         {
             foreach (var endpoint in host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>())
             {
-                var action = endpoint.Metadata.GetMetadata<ControllerActionDescriptor>();
-                if (action != null)
+                var action = Assert.IsType<ControllerActionDescriptor>(endpoint.Metadata.GetMetadata<ControllerActionDescriptor>());
+                foreach (var parameter in action.MethodInfo.GetParameters())
                 {
-                    foreach (var parameter in action.MethodInfo.GetParameters())
+                    if (!parameter.IsDefined(typeof(FromServicesAttribute)))
                     {
-                        if (!parameter.IsDefined(typeof(FromServicesAttribute)))
-                        {
-                            CheckContract(parameter.ParameterType, "Request", requests);
-                        }
+                        CheckContract(parameter.ParameterType, "Request", requests);
                     }
+                }
 
-                    CheckContract(action.MethodInfo.ReturnType, "Response", responses);
-                }
-                else if (endpoint.Metadata.GetMetadata<IAcceptsMetadata>()?.RequestType is { } request)
-                {
-                    CheckContract(request, "Request", requests);
-                }
+                CheckContract(action.MethodInfo.ReturnType, "Response", responses);
             }
         }
 
-        foreach (var response in MinimalResponseTypes())
+        foreach (var response in SessionResponseTypes())
         {
             CheckContract(response, "Response", responses);
         }
@@ -62,8 +54,8 @@ public sealed class ClientApiDtoContractTests
         Assert.Equal(typeof(List<GameUserArchiveUserBranch>), new GameUserArchiveDownloadResponse().User.GetType());
     }
 
-    // 最小 API 的 IResult 隐去了数据类型。从编译产物读取信封的实际泛型实参，覆盖异步分支和间接返回。
-    private static IEnumerable<Type> MinimalResponseTypes()
+    // 会话控制器的 IResult 隐去了数据类型。从编译产物读取信封的实际泛型实参，覆盖异步分支和间接返回。
+    private static IEnumerable<Type> SessionResponseTypes()
     {
         using (var stream = File.OpenRead(ClientAssembly.Location))
         using (var reader = new PEReader(stream))

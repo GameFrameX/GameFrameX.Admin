@@ -353,25 +353,27 @@ public class Startup
             });
         }
 
-        app.UseEndpoints(endpoints =>
-        {
-            // 健康探针必须匿名放行：存活/就绪探针用于容器编排与负载均衡，不能依赖登录态。
-            // 否则 JwtHandler 对未登记端点 fail-closed（JwtHandler.CheckAuthorizeAsync），/health 返回 401，
-            // docker healthcheck 期望 200 会判定 unhealthy，进而阻塞 depends_on: service_healthy 的下游服务。
-            // 端点映射与三 host 共用 Core Bootstrap，Admin 特有要求：全局鉴权下必须 allowAnonymous。
-            endpoints.MapHostHealthChecks(allowAnonymous: true);
+        app.UseEndpoints(ConfigureEndpoints);
+    }
 
-            // 注册动态 API controller 端点。此前靠 c47ff90d 误删的 MapControllerRoute("default") 顺带注册
-            // attribute-routed controllers，删除后全部 /api/** 404（容器旧镜像仍含旧路由，回归未暴露）。
-            // 动态 API 全部 attribute route，用 MapControllers 精确注册，不再恢复 MVC 默认视图路由。
-            endpoints.MapControllers();
+    internal static void ConfigureEndpoints(IEndpointRouteBuilder endpoints)
+    {
+        // 健康探针必须匿名放行：存活/就绪探针用于容器编排与负载均衡，不能依赖登录态。
+        // 否则 JwtHandler 对未登记端点 fail-closed（JwtHandler.CheckAuthorizeAsync），/health 返回 401，
+        // docker healthcheck 期望 200 会判定 unhealthy，进而阻塞 depends_on: service_healthy 的下游服务。
+        // 端点映射与三 host 共用 Core Bootstrap，Admin 特有要求：全局鉴权下必须 allowAnonymous。
+        endpoints.MapHostHealthChecks(allowAnonymous: true);
 
-            // 注册集线器
-            // SignalR Hub 端点显式要求授权。移除全局 FallbackPolicy 后 Hub 不再被兜底保护，
-            // 此处补 RequireAuthorization 维持"需登录"语义、避免匿名裸奔（与移除前 401 行为一致；
-            // 完整的 SignalR query token 认证为独立后续任务，不在本次根治 Swagger 范围内）。
-            endpoints.MapHub<OnlineUserHub>(OnlineUserHub.HubPath).RequireAuthorization();
-        });
+        // 注册动态 API controller 端点。此前靠 c47ff90d 误删的 MapControllerRoute("default") 顺带注册
+        // attribute-routed controllers，删除后全部 /api/** 404（容器旧镜像仍含旧路由，回归未暴露）。
+        // 动态 API 全部 attribute route，用 MapControllers 精确注册，不再恢复 MVC 默认视图路由。
+        endpoints.MapControllers();
+
+        // 注册集线器
+        // SignalR Hub 端点显式要求授权。移除全局 FallbackPolicy 后 Hub 不再被兜底保护，
+        // 此处补 RequireAuthorization 维持"需登录"语义、避免匿名裸奔（与移除前 401 行为一致；
+        // 完整的 SignalR query token 认证为独立后续任务，不在本次根治 Swagger 范围内）。
+        endpoints.MapHub<OnlineUserHub>(OnlineUserHub.HubPath).RequireAuthorization();
     }
 
     private static T ResolveStartupService<T>(IServiceCollection services) where T : class

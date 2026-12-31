@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.HttpTesting;
 // GameFrameX 组织下的以及组织衍生的项目的版权、商标、专利和其他相关权利均受相应法律法规的保护。使用本项目应遵守相关法律法规和许可证的要求。
 //
 // 本项目主要遵循 MIT 许可证和 Apache 许可证（版本 2.0）进行分发和使用。许可证位于源代码树根目录中的 LICENSE 文件。
@@ -251,33 +252,32 @@ public sealed class ClientApiWeChatPayCallbackTests
                 var grants = new HashSet<string>();
                 var builder = WebApplication.CreateBuilder();
                 builder.WebHost.UseUrls("http://127.0.0.1:0");
-                await using (var receiver = builder.Build())
+                // 游戏服对端按发货线协议应答：统一信封的 data 字符串内是终局已发放回执，回显请求的订单公开单号与意图键。
+                await using (var receiver = IsolatedControllerHost<PlayerDeliveryTestController>.Build<RequestDelegate>(builder, async (HttpContext http) =>
                 {
-                    // 游戏服对端按发货线协议应答：统一信封的 data 字符串内是终局已发放回执，回显请求的订单公开单号与意图键。
-                    receiver.MapPost("/game/api/req_player_send_item", async (HttpContext http) =>
+                    using (var payload = await JsonDocument.ParseAsync(http.Request.Body))
                     {
-                        using (var payload = await JsonDocument.ParseAsync(http.Request.Body))
+                        var fields = payload.RootElement.EnumerateObject().ToDictionary(field => field.Name, field => field.Value, StringComparer.OrdinalIgnoreCase);
+                        var wireOrderId = fields["OrderId"].GetString()!;
+                        Assert.Equal($"provider-{orderId}", wireOrderId);
+                        var key = fields["IdempotencyKey"].GetString()!;
+                        requests.Add(key);
+                        grants.Add(key);
+                        var receipt = JsonSerializer.Serialize(new
                         {
-                            var fields = payload.RootElement.EnumerateObject().ToDictionary(field => field.Name, field => field.Value, StringComparer.OrdinalIgnoreCase);
-                            var wireOrderId = fields["OrderId"].GetString()!;
-                            Assert.Equal($"provider-{orderId}", wireOrderId);
-                            var key = fields["IdempotencyKey"].GetString()!;
-                            requests.Add(key);
-                            grants.Add(key);
-                            var receipt = JsonSerializer.Serialize(new
-                            {
-                                granted = true,
-                                final = true,
-                                receiptId = Guid.NewGuid().ToString("D"),
-                                committedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-                                orderId = wireOrderId,
-                                idempotencyKey = key,
-                                grantDigest = fields["GrantDigest"].GetString(),
-                                items = new Dictionary<int, long> { [1] = 1 },
-                            });
-                            await http.Response.WriteAsJsonAsync(new { code = 0, message = string.Empty, data = receipt });
-                        }
-                    });
+                            granted = true,
+                            final = true,
+                            receiptId = Guid.NewGuid().ToString("D"),
+                            committedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                            orderId = wireOrderId,
+                            idempotencyKey = key,
+                            grantDigest = fields["GrantDigest"].GetString(),
+                            items = new Dictionary<int, long> { [1] = 1 },
+                        });
+                        await http.Response.WriteAsJsonAsync(new { code = 0, message = string.Empty, data = receipt });
+                    }
+                }))
+                {
                     await receiver.StartAsync();
                     var url = receiver.Urls.Single();
                     await db.MainDb.Updateable<GameAreaEntity>().SetColumns(row => row.HttpManageUrl == url)

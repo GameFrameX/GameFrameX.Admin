@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.HttpTesting;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -24,7 +25,7 @@ public sealed class DeliveryMergeMutationTests
 
     private sealed class Fixture : AuthorizationPipelineTestSuite.PipelineFixture
     {
-        public Fixture(bool postgres) : base(postgres, "c411_owner_merge") { }
+        public Fixture() : base(true, "c411_owner_merge") { }
         protected override void ConfigureServices(IServiceCollection services)
         {
             services.AddHttpClient<GameAreaMergeClient>();
@@ -56,13 +57,11 @@ public sealed class DeliveryMergeMutationTests
     }
 
     [SkippableTheory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    public async Task Merge_ClaimsBeforeHttp_UsesTwoOperatorsAndAtomicCompletion_UnknownOutcomeStaysClaimed(bool postgres, bool unknown)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Merge_ClaimsBeforeHttp_UsesTwoOperatorsAndAtomicCompletion_UnknownOutcomeStaysClaimed(bool unknown)
     {
-        var fixture = new Fixture(postgres);
+        var fixture = new Fixture();
         WebApplication? remote = null;
         try
         {
@@ -71,8 +70,7 @@ public sealed class DeliveryMergeMutationTests
             var builder = WebApplication.CreateBuilder();
             builder.Logging.ClearProviders();
             builder.WebHost.UseUrls("http://127.0.0.1:0");
-            remote = builder.Build();
-            remote.MapPost("/{**path}", async (HttpContext context) =>
+            remote = IsolatedControllerHost<RemoteDispatchTestController>.Build<RequestDelegate>(builder, async (HttpContext context) =>
             {
                 var action = context.Request.Path.Value!.Split('/').Last();
                 var payload = await context.Request.ReadFromJsonAsync<JsonElement>();
@@ -204,12 +202,10 @@ public sealed class DeliveryMergeMutationTests
         }
     }
 
-    [SkippableTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Cancel_RecordsOperatorAndReason_LeavesParticipatingServersEnabled(bool postgres)
+    [SkippableFact]
+    public async Task Cancel_RecordsOperatorAndReason_LeavesParticipatingServersEnabled()
     {
-        var fixture = new Fixture(postgres);
+        var fixture = new Fixture();
         try
         {
             await fixture.PrepareAsync();

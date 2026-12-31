@@ -357,6 +357,46 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task PlayerRequestBinding_PreservesTransportErrorsBeforeAuthorization()
+    {
+        using (var database = ClientApiTestDb.CreatePostgres())
+        using (var rsa = RSA.Create(2048))
+        {
+            await SeedAsync(database);
+            await using (var host = await StartHostAsync(database, new GameServer(), new SigningKeys(rsa)))
+            using (var client = host.GetTestClient())
+            {
+                const string path = "/api/GamePlayer/Get";
+                foreach (var body in new[] { "", "null", "{", "{\"PlayerId\":true}" })
+                {
+                    using (var response = await client.PostAsync(path, new StringContent(body, Encoding.UTF8, "application/json")))
+                    {
+                        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+                        Assert.Empty(await response.Content.ReadAsByteArrayAsync());
+                    }
+                }
+
+                foreach (var mediaType in new[] { "text/plain", "text/json" })
+                {
+                    using (var response = await client.PostAsync(path, new StringContent("{}", Encoding.UTF8, mediaType)))
+                    {
+                        Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
+                        Assert.Empty(await response.Content.ReadAsByteArrayAsync());
+                    }
+                }
+
+                foreach (var body in new[] { "{}", "{\"playerId\":\"7001\"}" })
+                {
+                    using (var response = await client.PostAsync(path, new StringContent(body, Encoding.UTF8, "application/json")))
+                    {
+                        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+                    }
+                }
+            }
+        }
+    }
+
+    [Fact]
     public async Task Get_RequiresLiveSession()
     {
         using (var database = ClientApiTestDb.CreatePostgres())
@@ -1092,7 +1132,6 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
         builder.Services.AddScoped(_ => new ClientApiSessionKeyIssuer(database.Repository<SessionKeyEntity>()));
         var host = builder.Build();
         host.MapControllers();
-        GamePlayerService.Map(host);
         await host.StartAsync();
         return host;
     }

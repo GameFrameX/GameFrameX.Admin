@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.HttpTesting;
 using System.Net.Http.Json;
 using System.Text.Json;
 using GameFrameX.Entity.Game.Mail;
@@ -64,34 +65,33 @@ public sealed class OnlineLiveOpsDispatchPostgresTests
         var receiver = WebApplication.CreateBuilder();
         receiver.Logging.ClearProviders();
         receiver.WebHost.UseUrls("http://127.0.0.1:0");
-        await using (var app = receiver.Build())
+        var receipts = new List<object>();
+        int firstPublications = 0;
+        int effective = 0;
+        bool refuse = false;
+        string version = "confirmed-" + source;
+        await using (var app = IsolatedControllerHost<RemoteDispatchTestController>.Build<RequestDelegate>(receiver, async (HttpContext context) =>
         {
-            var receipts = new List<object>();
-            int firstPublications = 0;
-            int effective = 0;
-            bool refuse = false;
-            string version = "confirmed-" + source;
-            app.MapPost("/{**path}", async (HttpContext context) =>
+            var body = await context.Request.ReadFromJsonAsync<JsonElement>();
+            if (context.Request.Path == "/game/api/publish_mail_campaign" && source == 5)
             {
-                var body = await context.Request.ReadFromJsonAsync<JsonElement>();
-                if (context.Request.Path == "/game/api/publish_mail_campaign" && source == 5)
-                {
-                    firstPublications++;
-                    var publication = new { Code = 0, CampaignId = 77, Version = 7, PublishedTime = 1797000000 };
-                    receipts.Add(new { path = context.Request.Path.Value, body, ack = publication });
-                    await context.Response.WriteAsJsonAsync(new { code = 0, data = JsonSerializer.Serialize(publication) });
-                    return;
-                }
-                bool valid = context.Request.Path == "/online/admin/" + action && body.TryGetProperty(field, out var id)
-                    && id.GetInt64() == key && body.GetProperty("ServerId").GetInt64() == server
-                    && body.GetProperty("Reason").GetString() == Reason
-                    && body.EnumerateObject().Count() == 3;
-                int code = refuse ? 5000 : valid ? 0 : 4000;
-                receipts.Add(new { path = context.Request.Path.Value, body, onlineCode = code, confirmVersion = code == 0 ? version : null });
-                if (code == 0) { effective++; }
-                var ack = new { Code = code, Data = code == 0 ? new { ConfirmVersion = version } : null };
-                await context.Response.WriteAsJsonAsync(new { code = 0, data = JsonSerializer.Serialize(ack) });
-            });
+                firstPublications++;
+                var publication = new { Code = 0, CampaignId = 77, Version = 7, PublishedTime = 1797000000 };
+                receipts.Add(new { path = context.Request.Path.Value, body, ack = publication });
+                await context.Response.WriteAsJsonAsync(new { code = 0, data = JsonSerializer.Serialize(publication) });
+                return;
+            }
+            bool valid = context.Request.Path == "/online/admin/" + action && body.TryGetProperty(field, out var id)
+                && id.GetInt64() == key && body.GetProperty("ServerId").GetInt64() == server
+                && body.GetProperty("Reason").GetString() == Reason
+                && body.EnumerateObject().Count() == 3;
+            int code = refuse ? 5000 : valid ? 0 : 4000;
+            receipts.Add(new { path = context.Request.Path.Value, body, onlineCode = code, confirmVersion = code == 0 ? version : null });
+            if (code == 0) { effective++; }
+            var ack = new { Code = code, Data = code == 0 ? new { ConfirmVersion = version } : null };
+            await context.Response.WriteAsJsonAsync(new { code = 0, data = JsonSerializer.Serialize(ack) });
+        }))
+        {
             await app.StartAsync();
             await host.SeedAsync(source, host.ApplicationA, key, server, app.Urls.Single());
             await host.SeedAsync(source, host.ApplicationB, key + 100, server + 100, app.Urls.Single());

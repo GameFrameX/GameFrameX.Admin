@@ -97,24 +97,36 @@ public sealed class GamePlayerService
         NameMismatch,
     }
 
-    internal static void Map(WebApplication application)
+    internal Task<IResult> ListAsync(HttpContext context, GamePlayerRequest request)
     {
-        foreach (var operation in Enum.GetValues<Operation>())
-        {
-            if (operation == Operation.ChangeName)
-            {
-                application.MapPost("/api/GamePlayer/" + operation, (HttpContext context, GamePlayerService service, GamePlayerChangeNameRequest request) =>
-                        service.accounts.AuthorizePlayerAsync(context, request.PackageId, request.Channel,
-                            (identity, scope) => service.ExecuteAsync(identity, scope, operation, request.PlayerId, request.Name, context)))
-                    .WithMetadata(new GameSessionLogin.LoginEndpoint());
-                continue;
-            }
+        return AuthorizeAsync(context, Operation.List, request.PackageId, request.Channel, request.PlayerId, null);
+    }
 
-            application.MapPost("/api/GamePlayer/" + operation, (HttpContext context, GamePlayerService service, GamePlayerRequest request) =>
-                    service.accounts.AuthorizePlayerAsync(context, request.PackageId, request.Channel,
-                        (identity, scope) => service.ExecuteAsync(identity, scope, operation, request.PlayerId, null, context)))
-                .WithMetadata(new GameSessionLogin.LoginEndpoint());
-        }
+    internal Task<IResult> RegisterAsync(HttpContext context, GamePlayerRequest request)
+    {
+        return AuthorizeAsync(context, Operation.Register, request.PackageId, request.Channel, request.PlayerId, null);
+    }
+
+    internal Task<IResult> LoginAsync(HttpContext context, GamePlayerRequest request)
+    {
+        return AuthorizeAsync(context, Operation.Login, request.PackageId, request.Channel, request.PlayerId, null);
+    }
+
+    internal Task<IResult> GetAsync(HttpContext context, GamePlayerRequest request)
+    {
+        return AuthorizeAsync(context, Operation.Get, request.PackageId, request.Channel, request.PlayerId, null);
+    }
+
+    internal Task<IResult> ChangeNameAsync(HttpContext context, GamePlayerChangeNameRequest request)
+    {
+        return AuthorizeAsync(context, Operation.ChangeName, request.PackageId, request.Channel, request.PlayerId, request.Name);
+    }
+
+    private Task<IResult> AuthorizeAsync(HttpContext context, Operation operation, long packageId, string channel,
+        long? playerId, string? name)
+    {
+        return accounts.AuthorizePlayerAsync(context, packageId, channel,
+            (identity, scope) => ExecuteAsync(identity, scope, operation, playerId, name, context));
     }
 
     private async Task<IResult> ExecuteAsync(GameLoginIdentityEntity identity, string scope, Operation operation, long? requested,

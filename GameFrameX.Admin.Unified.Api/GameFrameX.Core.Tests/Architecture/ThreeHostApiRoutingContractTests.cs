@@ -124,10 +124,13 @@ public sealed class ThreeHostApiRoutingContractTests
     }
 
     [Fact]
-    public void Client_PlayerOrderSessionEntry_IsMinimalApiOnly_SignedRoutesStayMachineEntry()
+    public void Client_PlayerOrderSessionEntry_UsesDedicatedController_SignedRoutesStayMachineEntry()
     {
-        // 玩家三接口（{Create,QueryOrder,ListPendingOrders}WithSession）只由 GameSessionLogin 以最小 API 映射；MVC 上没有任何
-        // *WithSession 动作，签名版三条因此不是会话入口的别名。运行时端点清单与旧路径 404 由 PublicCallbackLegacyRouteRejectionTests 钉住。
+        var sessionActions = typeof(GamePlayerOrderSessionController).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(method => method.IsDefined(typeof(HttpPostAttribute), true))
+            .Select(method => method.Name)
+            .Order(StringComparer.Ordinal);
+        Assert.Equal(new[] { "CreateWithSession", "ListPendingOrdersWithSession", "QueryOrderWithSession" }, sessionActions);
         var mvcActions = typeof(GamePlayerOrderController).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
             .Where(method => method.IsDefined(typeof(HttpMethodAttribute), true))
             .Select(method => method.Name)

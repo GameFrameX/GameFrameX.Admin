@@ -1,3 +1,4 @@
+using GameFrameX.Core.Bootstrap;
 using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Client.Api.GameAccount.Dto;
 using GameFrameX.Core.SqlSugar;
@@ -204,7 +205,7 @@ public sealed class GameSessionLoginTests
             var additional = new FixtureLoginProvider();
             builder.Services.AddGameLoginProviders();
             builder.Services.AddSingleton<IGameLoginProvider>(additional);
-            builder.Services.AddControllers().AddApplicationPart(typeof(GameSessionLogin).Assembly);
+            builder.Services.AddHostControllers().AddApplicationPart(typeof(GameSessionLogin).Assembly);
             builder.Services.AddScoped<GameSessionLogin>();
             builder.Services.AddScoped<GamePlayerOrderAuthorizationService>();
             builder.Services.AddScoped(_ => new ClientApiSessionKeyIssuer(database.Repository<SessionKeyEntity>()));
@@ -218,7 +219,6 @@ public sealed class GameSessionLoginTests
                     await next();
                 });
                 host.MapControllers();
-                GamePlayerService.Map(host);
                 await host.StartAsync();
                 using (var client = host.GetTestClient())
                 {
@@ -245,7 +245,7 @@ public sealed class GameSessionLoginTests
                         }
                     }
 
-                    // 最小 API 统一写出 Foundation 信封：八个字段齐全，code 为整数，time 为数值。
+                    // 会话接口统一写出 Foundation 信封：八个字段齐全，code 为整数，time 为数值。
                     static void AssertEnvelope(JsonElement root, int code = 0)
                     {
                         Assert.Equal(new[] { "code", "data", "errorCode", "extras", "message", "time", "trackId", "type" },

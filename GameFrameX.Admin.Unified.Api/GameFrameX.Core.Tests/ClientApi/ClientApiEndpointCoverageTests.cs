@@ -39,12 +39,16 @@ public sealed class ClientApiEndpointCoverageTests
         using (var host = await StartClientHost())
         {
             var endpoints = new Dictionary<string, string>(StringComparer.Ordinal);
+            var sessionCount = 0;
             foreach (var endpoint in host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>())
             {
                 if (endpoint.Metadata.GetMetadata<GameSessionLogin.LoginEndpoint>() != null)
                 {
-                    // 会话最小 API 逐端点登记：api/GameAccount/Login → GameAccount.Login，api/GamePlayer/List → GamePlayer.List，
-                    // api/GamePlayerOrder/CreateWithSession → GamePlayerOrder.CreateWithSession；重复键由 Dictionary 抛出。
+                    // 免签标记不能取代 MVC 描述符，按公开路径对照契约矩阵。
+                    sessionCount++;
+                    var descriptor = Assert.IsType<ControllerActionDescriptor>(endpoint.Metadata.GetMetadata<ControllerActionDescriptor>());
+                    Assert.Contains(descriptor.ControllerName, new[] { "GamePlayer", "GameAccountSession", "GamePlayerOrderSession" });
+                    Assert.NotNull(endpoint.Metadata.GetMetadata<GameFrameX.Core.Logging.SuppressMonitorAttribute>());
                     var method = Assert.Single(endpoint.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods);
                     var sessionRoute = endpoint.RoutePattern.RawText!.TrimStart('/');
                     Assert.StartsWith("api/", sessionRoute);
@@ -53,7 +57,8 @@ public sealed class ClientApiEndpointCoverageTests
                     continue;
                 }
                 var action = endpoint.Metadata.GetMetadata<ControllerActionDescriptor>();
-                if (action?.ControllerTypeInfo.Assembly != typeof(GameAdWebHookController).Assembly)
+                Assert.NotNull(action);
+                if (action.ControllerTypeInfo.Assembly != typeof(GameAdWebHookController).Assembly)
                 {
                     continue;
                 }
@@ -81,6 +86,7 @@ public sealed class ClientApiEndpointCoverageTests
                 endpoints.Add($"{httpMethod} {key}", route);
             }
 
+            Assert.Equal(9, sessionCount);
             var expected = ClientApiEndpointCoverageMatrix.ByKey;
             Assert.Equal(expected.Keys.Order(StringComparer.Ordinal), endpoints.Keys.Order(StringComparer.Ordinal));
             foreach (var entry in expected)
@@ -168,6 +174,31 @@ public sealed class ClientApiEndpointCoverageTests
     }
 
     [Fact]
+    public async Task PlayerSessions_ExposeOnlyDocumentedPostRequests()
+    {
+        using (var host = await StartClientHost())
+        using (var client = host.GetTestClient())
+        using (var document = JsonDocument.Parse(await client.GetStringAsync("/swagger/v1/swagger.json")))
+        {
+            var paths = document.RootElement.GetProperty("paths");
+            var sessions = ClientApiEndpointCoverageMatrix.ByKey.Values.Where(entry =>
+                entry.Key.StartsWith("GamePlayer.", StringComparison.Ordinal) ||
+                entry.Key == "GameAccount.Login" || entry.Key.EndsWith("WithSession", StringComparison.Ordinal)).ToArray();
+            Assert.Equal(9, sessions.Length);
+            foreach (var session in sessions)
+            {
+                var path = "/" + session.Route;
+                var operation = paths.GetProperty(path).GetProperty("post");
+                Assert.True(operation.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _));
+                using (var response = await client.GetAsync(path))
+                {
+                    Assert.Equal(StatusCodes.Status405MethodNotAllowed, (int)response.StatusCode);
+                }
+            }
+        }
+    }
+
+    [Fact]
     public async Task PaymentRoutes_ExposeDocumentedVerbsAndRejectInvalidRequests()
     {
         using (var host = await StartClientHost())
@@ -241,7 +272,7 @@ public sealed class ClientApiEndpointCoverageTests
         }
     }
 
-    /// <summary>与 Client.Api 同形：MVC 控制器加 <see cref="GamePlayerService.Map"/>（账号登录、GamePlayer 会话端点、玩家订单会话入口）。</summary>
+    /// <summary>与 Client.Api 一致，通过 MVC 发现全部会话控制器。</summary>
     internal static async Task<IHost> StartClientHost(ClientApiTestDb? database = null)
     {
         var builder = WebApplication.CreateBuilder();
@@ -266,7 +297,6 @@ public sealed class ClientApiEndpointCoverageTests
         }
 
         app.MapControllers();
-        GamePlayerService.Map(app);
         await app.StartAsync();
         return app;
     }
