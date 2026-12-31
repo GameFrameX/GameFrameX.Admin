@@ -129,19 +129,8 @@ public sealed class GameSessionLogin
             var packageSettings = configuration.GetSection($"{ConfigurationSection}:{package}");
             var channels = packageSettings.GetSection("Channels");
             var distribution = channels.GetSection(channel);
-            // 配置了新渠道表后只按显式允许项处理。旧配置仅开放原来的同名登录和续登。
-            var legacy = !channels.Exists();
-            if (legacy && channel is not (DeviceLoginProvider.ProviderName or WeChatMiniGameLoginProvider.ProviderName))
-            {
-                return ClientApiEnvelope.Forbidden();
-            }
-            var application = legacy ? packageSettings.GetValue<long>(channel) : distribution.GetValue<long>("ApplicationId");
-            bool Allowed(string name)
-            {
-                return legacy
-                    ? name == channel || name == SessionLoginProvider.ProviderName
-                    : distribution.GetValue<bool>($"Providers:{name}");
-            }
+            var application = distribution.GetValue<long>("ApplicationId");
+            bool Allowed(string name) => distribution.GetValue<bool>($"Providers:{name}");
             if (application <= 0 || !providers.TryGetValue(request.Provider, out var adapter) ||
                 (action == null && !Allowed(request.Provider)))
             {
@@ -166,9 +155,8 @@ public sealed class GameSessionLogin
             var platform = proof.PlatformId;
             if (principal != null)
             {
-                // 历史会话只含摘要和随机编号，原登录方式与旧渠道同名。
                 var parts = principal.SessionKeyId!.Split('.');
-                source = parts.Length == 2 ? channel : parts.Length == 3 ? parts[2] : string.Empty;
+                source = parts.Length == 3 ? parts[2] : string.Empty;
                 if (!ValidName(source) || source == SessionLoginProvider.ProviderName || !Allowed(source) ||
                     !providers.TryGetValue(source, out var original))
                 {
@@ -240,8 +228,7 @@ public sealed class GameSessionLogin
             {
                 if (signed) { await profiles.EnsureAsync(application, binding.UserId); }
                 if (action != null) { return await action(binding, scope); }
-                var sessionKey = SessionBinding(binding.SubjectDigest) + "." + Guid.NewGuid().ToString("N");
-                if (source != channel) { sessionKey += "." + source; }
+                var sessionKey = SessionBinding(binding.SubjectDigest) + "." + Guid.NewGuid().ToString("N") + "." + source;
                 var access = await tokens.IssueAsync(user, ProviderPrefix + binding.SubjectDigest, application, sessionKey, package);
                 if (proof.SavePaymentSessionAsync != null)
                 {

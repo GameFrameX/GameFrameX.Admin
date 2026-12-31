@@ -1105,7 +1105,9 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
-        builder.Configuration["GameSessionLogin:" + Package + ":device"] = Application.ToString();
+        builder.Configuration["GameSessionLogin:" + Package + ":Channels:device:ApplicationId"] = Application.ToString();
+        builder.Configuration["GameSessionLogin:" + Package + ":Channels:device:Providers:device"] = "true";
+        builder.Configuration["GameSessionLogin:" + Package + ":Channels:device:Providers:session"] = "true";
         builder.Configuration["GameSessionLogin:" + Package + ":AreaId"] = Area.ToString();
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton(new ApplicationPlayerProfileService(database.MainDb));

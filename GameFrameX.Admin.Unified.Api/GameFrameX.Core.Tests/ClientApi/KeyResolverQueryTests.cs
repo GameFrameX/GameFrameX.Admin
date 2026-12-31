@@ -30,7 +30,6 @@ public sealed class KeyResolverQueryTests
             Assert.Equal("active-secret", (await signature.ResolveAsync("active")).Secret);
             Assert.All(statements, sql => Assert.Contains("WHERE", sql, StringComparison.OrdinalIgnoreCase));
             Assert.Equal(SignatureKeyLookupResult.Disabled, (await signature.ResolveAsync("disabled")).Result);
-            Assert.Equal("active", Assert.Single(await signature.GetActiveKeysAsync()).Kid);
             database.MainDb.Updateable<AppSignatureKeyEntity>().SetColumns(key => key.Secret == "changed-secret").Where(key => key.Id == 1).ExecuteCommand();
             Assert.Equal("changed-secret", (await signature.ResolveAsync("active")).Secret);
             database.MainDb.Deleteable<SessionKeyEntity>().Where(key => key.Id == 1).ExecuteCommand();

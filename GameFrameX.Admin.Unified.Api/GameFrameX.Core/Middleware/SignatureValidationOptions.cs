@@ -13,13 +13,6 @@ public sealed class SignatureValidationOptions
     public bool IsEnabled { get; set; }
 
     /// <summary>
-    /// v1 常量签名密钥。默认值与客户端 NetLib.ApiServerHttpRequest.SignatureSecret 同源
-    /// （密钥维持常量模式）。 起仅为 v1 过渡期回退路径，App 级 v2 密钥环
-    /// （AppSignatureKeyEntity）是正式密钥来源； 全量切换后本常量退役。
-    /// </summary>
-    public string Secret { get; set; } = "iwyWDopevzWv7zyriHi3DDtuwpKMOzfFPq0lkNITV44cPGD_";
-
-    /// <summary>
     /// 时间戳容忍窗口（秒），双侧对称。
     /// </summary>
     public int TimestampToleranceSeconds { get; set; } = 300;

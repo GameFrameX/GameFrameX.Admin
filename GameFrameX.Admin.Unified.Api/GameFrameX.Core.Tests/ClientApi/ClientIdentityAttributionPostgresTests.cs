@@ -333,7 +333,7 @@ public sealed class ClientIdentityAttributionPostgresTests
                                         Assert.Equal(before, JsonSerializer.Serialize(await database.Queryable<GameUserEntity>().InSingleAsync(user.Id)));
 
                                         var sessions = await database.Queryable<SessionKeyEntity>().CountAsync();
-                                        Assert.Equal(HttpStatusCode.Forbidden, (await Send(client, "Login", payload, null)).StatusCode);
+                                        Assert.Equal(HttpStatusCode.Unauthorized, (await Send(client, "Login", payload, null)).StatusCode);
                                         var unauthorized = await Send(client, "ReActive", new { id = user.Id }, "b");
                                         Assert.Equal(HttpStatusCode.Forbidden, unauthorized.StatusCode);
                                         var foreign = Fill(new GameUserEntity { UserName = "other", Email = "foreign@example.test", Name = "other", Status = GameUserStatus.Active });
@@ -570,7 +570,7 @@ public sealed class ClientIdentityAttributionPostgresTests
             services.AddSingleton<ICache>(new MemoryCacheService());
             services.AddSingleton<ISignatureKeyResolver, SignatureKeyResolver>();
             services.AddSingleton<IGameAppRiskEnforcementModeResolver, ClosedMode>();
-            services.Configure<SignatureValidationOptions>(options => { options.IsEnabled = true; options.Secret = "test-legacy-unattributed"; });
+            services.Configure<SignatureValidationOptions>(options => { options.IsEnabled = true; });
             services.AddControllers(options => {
                 options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
                 options.Filters.Add<ApplicationRuntimeRejectionFilter>();
@@ -641,13 +641,11 @@ public sealed class ClientIdentityAttributionPostgresTests
             var kid = "identity-" + (application ?? "b");
             var message = CanonicalRequestBuilder.BuildV2Message("POST", path, "", kid, ts, nonce, body);
             var signature = CanonicalRequestBuilder.HmacSha256(Encoding.UTF8.GetBytes("test-signature-" + (application ?? "b")), message);
-            // 旧全局签名可以通过传输校验，但无法证明应用归属，业务入口仍须拒绝。
+            // 退役签名不能建立应用归属。
             var header = $"v2;{kid};{ts};{nonce};{Convert.ToBase64String(signature)}";
             if (application == null)
             {
-                var legacy = SignatureValidationMiddleware.BuildSignatureMessage("POST", path, "", ts, ulong.Parse(nonce), body);
-                var mac = CanonicalRequestBuilder.HmacSha256(Encoding.UTF8.GetBytes("test-legacy-unattributed"), legacy);
-                header = $"v1;{ts};{nonce};{Convert.ToBase64String(mac)}";
+                header = $"v1;{ts};{nonce};{Convert.ToBase64String(signature)}";
             }
             request.Headers.Add("Signature", header);
             if (application == null) { request.Headers.Add("ApplicationId", "1"); }

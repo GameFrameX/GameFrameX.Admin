@@ -19,7 +19,7 @@ public sealed class ClientApiOrderCreateTests
     [InlineData("missing")]
     [InlineData("tampered")]
     [InlineData("session")]
-    [InlineData("legacy")]
+    [InlineData("unsigned")]
     [InlineData("deletedAccount")]
     [InlineData("foreignAccount")]
     [InlineData("foreignPackage")]
@@ -48,17 +48,13 @@ public sealed class ClientApiOrderCreateTests
             }
 
             JsonElement result;
-            if (scenario is "session" or "legacy")
+            if (scenario is "session" or "unsigned")
             {
                 context.Items.Remove(ApplicationRuntimeResolver.VerifiedSignatureKeyItem);
                 if (scenario == "session")
                 {
                     context.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem] =
                         new VerifiedSignatureKey(1, request.AppId, "u2-session-test") { IsPlayerSession = true };
-                }
-                else
-                {
-                    context.Items[ApplicationRuntimeResolver.VerifiedLegacySignatureItem] = true;
                 }
                 result = ClientApiResultReader.Read(await controller.Create(request));
             }

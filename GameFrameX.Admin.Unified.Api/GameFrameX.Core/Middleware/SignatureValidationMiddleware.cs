@@ -8,12 +8,7 @@ using GameFrameX.Entity.Enum;
 namespace GameFrameX.Core.Middleware;
 
 /// <summary>
-/// 传输签名验证中间件（hmac-foundation-migration 落地 v1； sig-keyring-server 扩展 v2 密钥环；
-///  v2 query 升级 RFC 3986 canonical 并收口 HMAC 计算到 <see cref="CanonicalRequestBuilder"/>）。
 /// 校验客户端 "Signature" 头的单层 HMAC-SHA256 签名 —— UTF-8 输入、Base64 输出（RFC 2104 + RFC 4648）。
-/// <para>v1 头 = "v1;&lt;ts&gt;;&lt;mid&gt;;&lt;base64&gt;"，message = "v1" \n METHOD \n path \n query \n ts \n mid \n hex(sha256(body))，
-/// query 为原始串（客户端行为，过渡逃生通道语义， canonical 仅作用于 v2），
-/// 密钥为全局常量（<see cref="SignatureValidationOptions.Secret"/>，过渡期回退路径， 全量切换后退役）；</para>
 /// <para>v2 头 = "v2;&lt;keyId&gt;;&lt;ts&gt;;&lt;mid&gt;;&lt;base64&gt;"，message = v2 \n METHOD \n path \n <b>canonicalQuery</b> \n keyId \n ts \n mid \n hex(sha256(body))
 /// （拼装与 HMAC 计算均委托 <see cref="CanonicalRequestBuilder"/>，规范正文 gfx-doc/dev/signature/spec.md）——
 /// keyId 进 message 防「签名挪用」降级攻击（把 A key 的签名配 B 的 keyId 重放必然验签失败），
@@ -60,7 +55,6 @@ public sealed class SignatureValidationMiddleware
         }
 
         context.Items.Remove(ApplicationRuntimeResolver.VerifiedSignatureKeyItem);
-        context.Items.Remove(ApplicationRuntimeResolver.VerifiedLegacySignatureItem);
         var rejection = await TryValidateAsync(context, options, cache, keyResolver);
         if (rejection == null)
         {
@@ -102,31 +96,16 @@ public sealed class SignatureValidationMiddleware
         }
 
         var parts = headerValue.Split(';');
-        string? keyId = null;
-        long ts;
-        ulong mid;
-        if (parts.Length == 4 && parts[0] == "v1")
-        {
-            if (!long.TryParse(parts[1], out ts) || !ulong.TryParse(parts[2], out mid))
-            {
-                return new SignatureRejection(TransportErrorCode.SignatureInvalid, "签名头格式非法");
-            }
-        }
-        else { if (parts.Length == 5 && parts[0] == "v2")
-        {
-            keyId = parts[1];
-            if (string.IsNullOrEmpty(keyId) || !long.TryParse(parts[2], out ts) || !ulong.TryParse(parts[3], out mid))
-            {
-                return new SignatureRejection(TransportErrorCode.SignatureInvalid, "签名头格式非法");
-            }
-        }
-        else
+        if (parts.Length != 5 || parts[0] != "v2" || string.IsNullOrWhiteSpace(parts[1]) ||
+            !long.TryParse(parts[2], out var ts) || !ulong.TryParse(parts[3], out var mid))
         {
             return new SignatureRejection(TransportErrorCode.SignatureInvalid, "签名头格式非法");
-        } }
+        }
+
+        var keyId = parts[1];
 
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        if (Math.Abs(now - ts) > options.TimestampToleranceSeconds)
+        if (ts < now - options.TimestampToleranceSeconds || ts > now + options.TimestampToleranceSeconds)
         {
             return new SignatureRejection(TransportErrorCode.SignatureInvalid, "签名时间戳超出容忍窗口");
         }
@@ -155,35 +134,7 @@ public sealed class SignatureValidationMiddleware
 
         var method = context.Request.Method;
         var path = context.Request.Path.Value?.TrimEnd('/') ?? string.Empty;
-        var query = context.Request.QueryString.Value?.TrimStart('?') ?? string.Empty;
-        // ：v2 消息串 query 段走 RFC 3986 canonical（key 字典序 + percent-encoding），
-        // 不再依赖客户端原始顺序 —— 前置代理改写参数顺序/编码不再破签；v1 保持原始串（逃生通道）
         var canonicalQuery = CanonicalRequestBuilder.CanonicalQuery(context.Request.Query);
-
-        if (keyId == null)
-        {
-            // 无 keyId 的旧协议必须唯一匹配；歧义不得降级为全局凭证。
-            var message = BuildSignatureMessage(method, path, query, ts, mid, bodyBytes);
-
-            var activeKeys = await keyResolver.GetActiveKeysAsync();
-            var matches = activeKeys.Where(key => VerifyHmac(Encoding.UTF8.GetBytes(key.Secret), message, provided)).ToArray();
-            if (matches.Length == 1)
-            {
-                var replay = RegisterReplayGuard(cache, "sig:mid:v1:" + mid.ToString(), options, TransportErrorCode.SignatureInvalid);
-                if (replay == null) { context.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem] = new VerifiedSignatureKey(matches[0].KeyId, matches[0].ApplicationId, matches[0].Kid); }
-                return replay;
-            }
-            if (matches.Length > 1)
-                { return new SignatureRejection(TransportErrorCode.SignatureInvalid, "签名归属不唯一"); }
-
-            if (VerifyHmac(Encoding.UTF8.GetBytes(options.Secret), message, provided))
-            {
-                var replay = RegisterReplayGuard(cache, "sig:mid:v1:" + mid.ToString(), options, TransportErrorCode.SignatureInvalid);
-                if (replay == null) { context.Items[ApplicationRuntimeResolver.VerifiedLegacySignatureItem] = true; }
-                return replay;
-            }
-            return new SignatureRejection(TransportErrorCode.SignatureInvalid, "签名不匹配或归属不唯一");
-        }
 
         var lookup = await keyResolver.ResolveAsync(keyId);
         if (lookup.Result == SignatureKeyLookupResult.NotFound)
@@ -245,18 +196,6 @@ public sealed class SignatureValidationMiddleware
         {
             return RiskEnforcementModeEnum.FailClosed;
         }
-    }
-
-    /// <summary>
-    /// v1 message（历史规格，过渡逃生通道保留）：query 保持客户端原始串
-    /// （Uri.Query.TrimStart('?')），与客户端 NetLib.ApiServerHttpRequest 逐字节对齐。
-    /// body 摘要走 <see cref="CanonicalRequestBuilder.BodyHashHex"/>（消重 SHA-256 计算）。
-    /// </summary>
-    internal static string BuildSignatureMessage(string method, string path, string query, long ts, ulong mid, byte[] body)
-    {
-        // ponytail: v1 按原始串对齐（客户端行为），若前置代理改写 URL 编码或参数顺序两端会不一致；
-        // v2 已升级 canonical（见 TryValidateAsync），此路径 全量切换后随 v1 一起退役
-        return $"v1\n{method}\n{path}\n{query}\n{ts}\n{mid}\n{CanonicalRequestBuilder.BodyHashHex(body)}";
     }
 
     /// <summary>

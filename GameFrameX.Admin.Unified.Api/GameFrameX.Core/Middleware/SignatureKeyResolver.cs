@@ -28,21 +28,6 @@ public sealed class SignatureKeyResolver : ISignatureKeyResolver
         return new SignatureKeyLookup(result, kid, result == SignatureKeyLookupResult.Active ? RuntimeKeyMaterialCache.Decrypt(entity.Secret) : null, entity.Id, entity.ApplicationId);
     }
 
-    /// <inheritdoc />
-    public async Task<IReadOnlyList<SignatureKeyMaterial>> GetActiveKeysAsync()
-    {
-        var now = TimerHelper.UnixTimeSeconds();
-        var keys = await _database.Queryable<AppSignatureKeyEntity>().ClearFilter()
-            .Where(key => key.IsDeleted == false && key.IsEnabled == true
-                && (key.NotBeforeTime == null || key.NotBeforeTime <= now)
-                && (key.ExpireTime == null || key.ExpireTime > now)).ToListAsync();
-        return keys.Where(x => Judge(x, now) == SignatureKeyLookupResult.Active)
-                   .OrderByDescending(x => x.CreatedTime)
-                   .ThenByDescending(x => x.Id)
-                   .Select(x => new SignatureKeyMaterial(x.Kid, RuntimeKeyMaterialCache.Decrypt(x.Secret), x.Id, x.ApplicationId))
-                   .ToList();
-    }
-
     /// <summary>
     /// 密钥生效判定（纯函数，供单测）：启用 且 NotBefore ≤ now &lt; Expire（null 边界 = 无限制）。
     /// <para>结果到中间件拒签码的映射见 <see cref="SignatureKeyLookupResult"/>；Expire 判定为严格大于

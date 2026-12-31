@@ -21,7 +21,8 @@ public sealed class KeyRingSingleMainTests
             {
                 ApplicationId = database.TestApplication.Id, Id = 2, Kid = "new", Secret = "new-secret", IsEnabled = true, CreatedTime = 2, UpdateTime = 0,
             }).ExecuteCommand();
-            Assert.Equal(new[] { "new", "old" }, (await resolver.GetActiveKeysAsync()).Select(key => key.Kid));
+            Assert.Equal("new-secret", (await resolver.ResolveAsync("new")).Secret);
+            Assert.Equal("old-secret", (await resolver.ResolveAsync("old")).Secret);
             database.MainDb.Updateable<AppSignatureKeyEntity>()
                 .SetColumns(key => key.IsEnabled == false).SetColumns(key => key.UpdateTime == 3)
                 .Where(key => key.Id == 1).ExecuteCommand();

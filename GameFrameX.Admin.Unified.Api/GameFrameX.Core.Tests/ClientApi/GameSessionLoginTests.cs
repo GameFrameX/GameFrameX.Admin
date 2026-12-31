@@ -184,9 +184,15 @@ public sealed class GameSessionLoginTests
             builder.Services.AddScoped<IGamePlayerOrderChannelBinding, GamePlayerOrderChannelBinding>();
             builder.Services.AddScoped<IPurchasePaymentPayloadProvider, WeChatMiniGamePaymentPayloadProvider>();
             builder.WebHost.UseTestServer();
-            builder.Configuration["GameSessionLogin:701:wechatminigame"] = application.ToString();
-            builder.Configuration["GameSessionLogin:701:device"] = application.ToString();
-            builder.Configuration["GameSessionLogin:702:device"] = "12002";
+            builder.Configuration["GameSessionLogin:701:Channels:wechatminigame:ApplicationId"] = application.ToString();
+            builder.Configuration["GameSessionLogin:701:Channels:wechatminigame:Providers:wechatminigame"] = "true";
+            builder.Configuration["GameSessionLogin:701:Channels:wechatminigame:Providers:session"] = "true";
+            builder.Configuration["GameSessionLogin:701:Channels:device:ApplicationId"] = application.ToString();
+            builder.Configuration["GameSessionLogin:701:Channels:device:Providers:device"] = "true";
+            builder.Configuration["GameSessionLogin:701:Channels:device:Providers:session"] = "true";
+            builder.Configuration["GameSessionLogin:702:Channels:device:ApplicationId"] = "12002";
+            builder.Configuration["GameSessionLogin:702:Channels:device:Providers:device"] = "true";
+            builder.Configuration["GameSessionLogin:702:Channels:device:Providers:session"] = "true";
             builder.Services.AddSingleton(new ApplicationPlayerProfileService(database.MainDb));
             builder.Services.AddSingleton(new GameUserPasswordService());
             builder.Services.AddSingleton<IGameLoginTicketKeyResolver>(new Keys(signing));
@@ -245,10 +251,10 @@ public sealed class GameSessionLoginTests
                         }
                     }
 
-                    // 会话接口统一写出 Foundation 信封：八个字段齐全，code 为整数，time 为数值。
+                    // 会话接口统一写出 Foundation 信封：七个字段齐全，code 为整数，time 为数值。
                     static void AssertEnvelope(JsonElement root, int code = 0)
                     {
-                        Assert.Equal(new[] { "code", "data", "errorCode", "extras", "message", "time", "trackId", "type" },
+                        Assert.Equal(new[] { "code", "data", "extras", "message", "time", "trackId", "type" },
                             root.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal).ToArray());
                         Assert.Equal(code, root.GetProperty("code").GetInt32());
                         Assert.Equal(JsonValueKind.Number, root.GetProperty("time").ValueKind);

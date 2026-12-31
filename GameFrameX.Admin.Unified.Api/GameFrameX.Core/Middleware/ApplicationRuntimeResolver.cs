@@ -17,7 +17,6 @@ public sealed class ApplicationRuntimeResolver
     }
     public const string VerifiedSignatureKeyItem = "ApplicationRuntime.VerifiedSignatureKey";
     public const string VerifiedMachineApplicationItem = "ApplicationRuntime.VerifiedMachineApplication";
-    public const string VerifiedLegacySignatureItem = "ApplicationRuntime.VerifiedLegacySignature";
 
     /// <summary>交叉验证凭证、分包和区服归属；缺少可信来源或不一致时拒绝。</summary>
     public async Task<long> RequireAsync(HttpContext? context, long? packageId = null, long? areaId = null)

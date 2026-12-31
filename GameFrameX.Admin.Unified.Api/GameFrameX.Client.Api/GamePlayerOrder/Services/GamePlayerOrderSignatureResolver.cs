@@ -30,8 +30,6 @@ public sealed class GamePlayerOrderSignatureResolver : ISignatureKeyResolver, IP
         _options = options;
     }
 
-    public Task<IReadOnlyList<SignatureKeyMaterial>> GetActiveKeysAsync() => _applicationKeys.GetActiveKeysAsync();
-
     public async Task<bool?> ClaimAsync(string replayKey, long expiresAt)
     {
         var action = _context.HttpContext?.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>();

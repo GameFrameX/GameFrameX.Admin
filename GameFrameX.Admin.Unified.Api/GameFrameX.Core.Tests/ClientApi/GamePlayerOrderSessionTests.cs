@@ -371,9 +371,15 @@ public sealed class GamePlayerOrderSessionTests
             var database = Database;
             var builder = WebApplication.CreateBuilder();
             builder.WebHost.UseTestServer();
-            builder.Configuration[$"GameSessionLogin:{Package}:wechatminigame"] = Application.ToString();
-            builder.Configuration[$"GameSessionLogin:{SiblingPackage}:wechatminigame"] = Application.ToString();
-            builder.Configuration[$"GameSessionLogin:{UnconfiguredPackage}:device"] = OtherApplication.ToString();
+            builder.Configuration[$"GameSessionLogin:{Package}:Channels:wechatminigame:ApplicationId"] = Application.ToString();
+            builder.Configuration[$"GameSessionLogin:{Package}:Channels:wechatminigame:Providers:wechatminigame"] = "true";
+            builder.Configuration[$"GameSessionLogin:{Package}:Channels:wechatminigame:Providers:session"] = "true";
+            builder.Configuration[$"GameSessionLogin:{SiblingPackage}:Channels:wechatminigame:ApplicationId"] = Application.ToString();
+            builder.Configuration[$"GameSessionLogin:{SiblingPackage}:Channels:wechatminigame:Providers:wechatminigame"] = "true";
+            builder.Configuration[$"GameSessionLogin:{SiblingPackage}:Channels:wechatminigame:Providers:session"] = "true";
+            builder.Configuration[$"GameSessionLogin:{UnconfiguredPackage}:Channels:device:ApplicationId"] = OtherApplication.ToString();
+            builder.Configuration[$"GameSessionLogin:{UnconfiguredPackage}:Channels:device:Providers:device"] = "true";
+            builder.Configuration[$"GameSessionLogin:{UnconfiguredPackage}:Channels:device:Providers:session"] = "true";
             builder.Configuration[$"GameSessionLogin:{Package}:AreaId"] = Area.ToString();
             builder.Services.AddSingleton<IWeChatMiniGameSessionStore>(Sessions);
             builder.Services.AddSingleton(TimeProvider.System);

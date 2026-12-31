@@ -26,8 +26,6 @@ namespace GameFrameX.Core.Tests.ClientApi;
 /// </summary>
 public sealed class SignatureValidationMiddlewareTests
 {
-    private const string TestKey = "GFX-C1-VECTOR-TEST-KEY";
-
     private const long V1Ts = 1755244800;
     private const ulong V1Mid = 1;
     private const string V1Body = "{\"hello\":\"world\"}";
@@ -52,7 +50,6 @@ public sealed class SignatureValidationMiddlewareTests
         return new SignatureValidationOptions
         {
             IsEnabled = enabled,
-            Secret = TestKey,
             TimestampToleranceSeconds = tolerance,
         };
     }
@@ -144,7 +141,7 @@ public sealed class SignatureValidationMiddlewareTests
         context.RequestServices = new ServiceCollection()
                                   .AddSingleton(riskResolver ?? new FakeRiskEnforcementModeResolver())
                                   .BuildServiceProvider();
-        return middleware.InvokeAsync(context, Options.Create(options), cache, keyResolver ?? new FakeSignatureKeyResolver(), NullLogger<SignatureValidationMiddleware>.Instance);
+        return middleware.InvokeAsync(context, Options.Create(options), cache, keyResolver ?? CreateDualKeyRing(), NullLogger<SignatureValidationMiddleware>.Instance);
     }
 
     private static async Task<int> ReadEnvelopeCodeAsync(DefaultHttpContext context)
@@ -156,18 +153,16 @@ public sealed class SignatureValidationMiddlewareTests
         }
     }
 
-    // ==================== 既有用例（v1 兼容回归，不删不改） ====================
-
     [Fact]
-    public async Task ValidSignature_V1Vector_Passes()
+    public async Task RetiredSignature_V1Vector_Rejected()
     {
         var nextCalled = false;
         var context = CreateContext("v1;" + V1Ts + ";" + V1Mid + ";" + V1Signature);
 
         await InvokeAsync(context, CreateOptions(true), new MemoryCacheService(), () => nextCalled = true);
 
-        Assert.True(nextCalled);
-        Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
+        Assert.False(nextCalled);
+        Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
     }
 
     [Fact]
@@ -181,7 +176,9 @@ public sealed class SignatureValidationMiddlewareTests
         context.Request.Path = "/redis";
         context.Request.QueryString = new QueryString("?op=RSHeartBeat&userid=1");
         context.Request.Body = new MemoryStream(Array.Empty<byte>());
-        context.Request.Headers[SignatureValidationMiddleware.ColaSignatureHeader] = "v1;1755244801;2;zmGudK2l/ajynuumf8bPph16hgAxojDNNJVME4+IRug=";
+        var message = CanonicalRequestBuilder.BuildV2Message("POST", "/redis", "op=RSHeartBeat&userid=1", KeyAId, 1755244801, "2", Array.Empty<byte>());
+        context.Request.Headers[SignatureValidationMiddleware.ColaSignatureHeader] = V2Header(KeyAId, 1755244801, 2,
+            Convert.ToBase64String(CanonicalRequestBuilder.HmacSha256(Encoding.UTF8.GetBytes(KeyA), message)));
 
         await InvokeAsync(context, CreateOptions(true), new MemoryCacheService(), () => nextCalled = true);
 
@@ -193,7 +190,7 @@ public sealed class SignatureValidationMiddlewareTests
     public async Task TamperedBody_RejectedWith20300001()
     {
         var nextCalled = false;
-        var context = CreateContext("v1;" + V1Ts + ";" + V1Mid + ";" + V1Signature, "{\"hello\":\"tampered\"}");
+        var context = CreateContext(V2Header(KeyAId, V1Ts, V1Mid, W1Signature), "{\"hello\":\"tampered\"}");
 
         await InvokeAsync(context, CreateOptions(true), new MemoryCacheService(), () => nextCalled = true);
 
@@ -206,10 +203,10 @@ public sealed class SignatureValidationMiddlewareTests
     public async Task ReplayedMessageId_RejectedWith20300001()
     {
         var cache = new MemoryCacheService();
-        var context = CreateContext("v1;" + V1Ts + ";" + V1Mid + ";" + V1Signature);
+        var context = CreateContext(V2Header(KeyAId, V1Ts, V1Mid, W1Signature));
         await InvokeAsync(context, CreateOptions(true), cache, () => true);
 
-        var replayContext = CreateContext("v1;" + V1Ts + ";" + V1Mid + ";" + V1Signature);
+        var replayContext = CreateContext(V2Header(KeyAId, V1Ts, V1Mid, W1Signature));
         var nextCalled = false;
         await InvokeAsync(replayContext, CreateOptions(true), cache, () => nextCalled = true);
 
@@ -223,7 +220,7 @@ public sealed class SignatureValidationMiddlewareTests
     {
         // 默认 300s 窗口 + 固定历史时间戳（V1Ts），必然超窗
         var nextCalled = false;
-        var context = CreateContext("v1;" + V1Ts + ";" + V1Mid + ";" + V1Signature);
+        var context = CreateContext(V2Header(KeyAId, V1Ts, V1Mid, W1Signature));
 
         await InvokeAsync(context, CreateOptions(true, 300), new MemoryCacheService(), () => nextCalled = true);
 
@@ -495,12 +492,9 @@ public sealed class SignatureValidationMiddlewareTests
         Assert.Equal((int)TransportErrorCode.SignatureInvalid, await ReadEnvelopeCodeAsync(replay));
     }
 
-    // ==================== 新增：v1 兼容遍历（App 域密钥环 + 常量回退） ====================
-
     [Fact]
-    public async Task V1_SignedWithKeyringKey_TraversesActiveSetAndPasses()
+    public async Task V1_SignedWithKeyringKey_Rejected()
     {
-        // v1 无 keyId：中间件应在 App 域生效密钥集合内遍历（非 常量签的名也要能过）
         var signature = SignV1(KeyA, "POST", "/cola", "op=BLLogin&userid=10086", 1755244800, 20, V1Body);
         var nextCalled = false;
         var context = CreateContext("v1;1755244800;20;" + signature, V1Body);
@@ -508,12 +502,12 @@ public sealed class SignatureValidationMiddlewareTests
 
         await InvokeAsync(context, CreateOptions(true), new MemoryCacheService(), () => nextCalled = true, CreateDualKeyRing());
 
-        Assert.True(nextCalled);
-        Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
+        Assert.False(nextCalled);
+        Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
     }
 
     [Fact]
-    public async Task V1_UnknownKey_FallsBackToConstantAndFails()
+    public async Task V1_UnknownKey_Rejected()
     {
         // ring 内没有能验过这把签名的 key，也不匹配 常量 → 20300001（常量回退不豁免失败签名）
         var signature = SignV1("GFX-UNKNOWN-KEY", "POST", "/cola", "op=BLLogin&userid=10086", 1755244800, 21, V1Body);
@@ -551,7 +545,7 @@ public sealed class SignatureValidationMiddlewareTests
         // App 级 RiskEnforcementMode=AuditOnly：校验失败仅记录不阻断
         var risk = new FakeRiskEnforcementModeResolver { Mode = RiskEnforcementModeEnum.AuditOnly, };
         var nextCalled = false;
-        var context = CreateContext("v1;" + V1Ts + ";" + V1Mid + ";" + V1Signature, "{\"hello\":\"tampered\"}");
+        var context = CreateContext(V2Header(KeyAId, V1Ts, V1Mid, W1Signature), "{\"hello\":\"tampered\"}");
 
         await InvokeAsync(context, CreateOptions(true), new MemoryCacheService(), () => nextCalled = true, riskResolver: risk);
 
@@ -700,7 +694,7 @@ public sealed class SignatureValidationMiddlewareTests
 
     private static string SignV1(string secret, string method, string path, string query, long ts, ulong mid, string body)
     {
-        var message = SignatureValidationMiddleware.BuildSignatureMessage(method, path, query, ts, mid, Encoding.UTF8.GetBytes(body));
+        var message = $"v1\n{method}\n{path}\n{query}\n{ts}\n{mid}\n{CanonicalRequestBuilder.BodyHashHex(Encoding.UTF8.GetBytes(body))}";
         using (var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(secret)))
         {
             return Convert.ToBase64String(hmac.ComputeHash(Encoding.UTF8.GetBytes(message)));
@@ -738,16 +732,6 @@ public sealed class SignatureValidationMiddlewareTests
 
             var result = SignatureKeyResolver.Judge(entity, TimerHelper.UnixTimeSeconds());
             return Task.FromResult(new SignatureKeyLookup(result, kid, result == SignatureKeyLookupResult.Active ? entity.Secret : null));
-        }
-
-        public Task<IReadOnlyList<SignatureKeyMaterial>> GetActiveKeysAsync()
-        {
-            var now = TimerHelper.UnixTimeSeconds();
-            IReadOnlyList<SignatureKeyMaterial> active = _keys.Where(x => SignatureKeyResolver.Judge(x, now) == SignatureKeyLookupResult.Active)
-                                                              .OrderByDescending(x => x.CreatedTime)
-                                                              .Select(x => new SignatureKeyMaterial(x.Kid, x.Secret))
-                                                              .ToList();
-            return Task.FromResult(active);
         }
     }
 

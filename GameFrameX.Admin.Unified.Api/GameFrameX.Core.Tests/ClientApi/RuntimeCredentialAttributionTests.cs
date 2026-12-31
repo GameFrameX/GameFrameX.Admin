@@ -113,7 +113,6 @@ public sealed class RuntimeCredentialAttributionTests
             Seed(db, Key(33, 101, "same-secret", "secret-a"));
             var ambiguous = await Validate(db, null, "secret-a");
             Assert.False(ambiguous.Items.ContainsKey(ApplicationRuntimeResolver.VerifiedSignatureKeyItem));
-            Assert.False(ambiguous.Items.ContainsKey(ApplicationRuntimeResolver.VerifiedLegacySignatureItem));
             await Reject(resolver, ambiguous, 403);
         }
     }
@@ -154,7 +153,7 @@ public sealed class RuntimeCredentialAttributionTests
             context.RequestServices = services;
             context.Response.Body = new MemoryStream();
             await new SignatureValidationMiddleware(_ => Task.CompletedTask).InvokeAsync(context,
-                Options.Create(new SignatureValidationOptions { IsEnabled = enabled, Secret = "legacy-global" }),
+                Options.Create(new SignatureValidationOptions { IsEnabled = enabled }),
                 cache ?? new MemoryCacheService(), new SignatureKeyResolver(db), NullLogger<SignatureValidationMiddleware>.Instance);
         }
     }

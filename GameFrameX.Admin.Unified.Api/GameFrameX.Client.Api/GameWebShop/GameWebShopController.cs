@@ -491,7 +491,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         };
     }
 
-    /// <summary>分包独立商城密钥；旧全局配置只允许在唯一启用分包可证明归属时兼容。</summary>
+    /// <summary>仅按已验证分包读取商城配置。</summary>
     private async Task<GameWebConfig?> GetWebShopConfigAsync()
     {
         var database = PRepository.AsSugarClient();
