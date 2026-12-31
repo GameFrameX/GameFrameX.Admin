@@ -76,7 +76,7 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
         if (!packageId.HasValue) { return Array.Empty<IPaymentOptionSetting>(); }
         var configs = GetPaymentConfigs(normalizedChannel, packageId);
         if (context != null && (context.Items.ContainsKey(PublicCallbackRouteContext.ItemKey) ||
-                                context.Request.RouteValues.ContainsKey("appId")))
+                                context.Request.RouteValues.ContainsKey("appId"))) // c406-keep（C424 D7 固定回调路由值键）
             { return GetCallbackVersions(context, packageId.Value, normalizedChannel, configs); }
         if (context != null && context.Items.ContainsKey(PaymentIsSandboxKey))
         {

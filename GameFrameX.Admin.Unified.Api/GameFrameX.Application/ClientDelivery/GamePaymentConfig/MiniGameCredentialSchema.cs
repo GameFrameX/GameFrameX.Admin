@@ -16,7 +16,7 @@ internal static class MiniGameCredentialSchema
         Channel = Channel, Label = Label,
         Fields = new()
         {
-            Field("AppId"), Field("AppSecret", "secret"), Field("OfferId"), Field("ZoneId"),
+            Field("AppId"), Field("AppSecret", "secret"), Field("OfferId"), Field("ZoneId"), // c406-keep（C424 D10 微信小游戏原生 AppId 凭据字段名）
             Field("AppKey", "secret"), Field("Platform", "text", "android"),
             Field("MessagePushToken", "secret"), Field("MessagePushEncodingAesKey", "secret"),
             Field("RequirePurchaseEnvelope", "bool", false), Field("EnableOrderLookup", "bool", true)

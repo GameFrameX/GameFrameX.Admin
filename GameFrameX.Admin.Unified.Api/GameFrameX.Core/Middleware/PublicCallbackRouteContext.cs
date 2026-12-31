@@ -15,7 +15,7 @@ public sealed record PublicCallbackRouteContext(
     public const string ItemKey = "PublicCallbackRouteContext";
 
     /// <summary>支付渠道约定的应用路径参数。</summary>
-    public const string ApplicationRouteKey = "appId";
+    public const string ApplicationRouteKey = "appId"; // c406-keep（C424 D7 固定回调路由值键）
 
     /// <summary>公开回调路径中的分包参数，大小写独立于上下文成员。</summary>
     public const string PackageRouteKey = "packageId";

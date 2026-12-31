@@ -149,7 +149,7 @@ public class PhysicalTableNamespaceBoundaryTests
 
     private static bool HasAllowedPrefix(string tableName)
     {
-        // ：业务表不带前缀；system_/global_ 为保留前缀；tenant_ 前缀已随 退场，禁止再现。
+        // ：业务表不带前缀；system_/global_ 为保留前缀；tenant_ 前缀已随 退场，禁止再现。c406-keep（D7 断代说明）
         return !tableName.StartsWith("tenant_", StringComparison.Ordinal) // c406-keep（负向断言：旧前缀禁止再现）
                && !tableName.StartsWith("system_sys_", StringComparison.Ordinal);
     }

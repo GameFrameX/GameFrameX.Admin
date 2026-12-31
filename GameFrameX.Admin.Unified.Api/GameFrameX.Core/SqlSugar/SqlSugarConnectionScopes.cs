@@ -19,7 +19,7 @@ public static class SqlSugarConnectionScopes
     /// <returns>主库连接作用域。</returns>
     public static SqlSugarScopeProvider GetMainDatabaseScope(this ISqlSugarClient client)
     {
-        return client.AsTenant().GetConnectionScope(SqlSugarConst.MainConfigId);
+        return client.AsTenant().GetConnectionScope(SqlSugarConst.MainConfigId); // c406-keep（D2.5 SqlSugar 原生多库 API 唯一收口）
     }
 
     /// <summary>
@@ -30,7 +30,7 @@ public static class SqlSugarConnectionScopes
     /// <returns>目标库连接作用域。</returns>
     public static SqlSugarScopeProvider GetDatabaseScope(this ISqlSugarClient client, string configId)
     {
-        return client.AsTenant().GetConnectionScope(configId);
+        return client.AsTenant().GetConnectionScope(configId); // c406-keep（D2.5 SqlSugar 原生多库 API 唯一收口）
     }
 
     /// <summary>
@@ -38,8 +38,8 @@ public static class SqlSugarConnectionScopes
     /// </summary>
     /// <param name="client">当前 SqlSugar 客户端。</param>
     /// <returns>SqlSugar 多库事务客户端。</returns>
-    public static ITenant GetMultiDatabaseClient(this ISqlSugarClient client)
+    public static ITenant GetMultiDatabaseClient(this ISqlSugarClient client) // c406-keep（D2.5 SqlSugar 原生多库接口，跨库事务客户端返回类型）
     {
-        return client.AsTenant();
+        return client.AsTenant(); // c406-keep（D2.5 SqlSugar 原生多库 API 唯一收口）
     }
 }

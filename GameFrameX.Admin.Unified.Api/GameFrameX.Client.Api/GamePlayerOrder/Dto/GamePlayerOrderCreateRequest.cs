@@ -13,7 +13,7 @@ public sealed class GamePlayerOrderCreateRequest : GamePlayerOrderIdentityReques
 {
     /// <summary>应用主键，必须与签名密钥所属应用相同。</summary>
     [JsonConverter(typeof(GamePlayerOrderApplicationIdentifierConverter))]
-    public long AppId { get; set; }
+    public long AppId { get; set; } // c406-keep（C424 D10 建单签名正文应用字段，游戏客户端契约键）
 
     /// <summary>角色所属账号的规范十进制字符串，不作为身份凭证。</summary>
     public string AccountId { get; set; } = string.Empty;

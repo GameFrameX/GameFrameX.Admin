@@ -10,7 +10,7 @@ public sealed class GameWeChatMiniGameBindingEntity : EntityBasic
 {
     [SugarColumn(IsNullable = false)] public long ApplicationId { get; set; }
     [SugarColumn(IsNullable = false)] public long UserId { get; set; }
-    [SugarColumn(ColumnName = "we_chat_app_id", Length = EntityStringLength.Length256)] public string WeChatApplicationId { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "we_chat_app_id", Length = EntityStringLength.Length256)] public string WeChatApplicationId { get; set; } = string.Empty; // c406-keep（C424 D10 微信小游戏绑定表 we_chat_app_id 物理列名，历史协议键）
     [SugarColumn(Length = EntityStringLength.Length256)] public string PayerDigest { get; set; } = string.Empty;
     [SugarColumn(Length = EntityStringLength.Length256)] public string VerificationSource { get; set; } = string.Empty;
 }

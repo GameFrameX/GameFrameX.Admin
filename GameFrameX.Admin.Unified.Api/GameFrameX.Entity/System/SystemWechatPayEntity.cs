@@ -19,7 +19,7 @@ public sealed class SystemWechatPayEntity : EntityBasic
     /// 服务商AppId
     /// </summary>
     [SugarColumn(ColumnDescription = "服务商AppId")]
-    public string AppId { get; set; } = string.Empty;
+    public string AppId { get; set; } = string.Empty; // c406-keep（D2.5 微信支付服务商原生 AppId 协议列）
 
     /// <summary>
     /// 商户订单号
@@ -145,7 +145,7 @@ public sealed class SystemWechatPayEntity : EntityBasic
     /// 子商户AppId
     /// </summary>
     [SugarColumn(ColumnDescription = "回调通知地址")]
-    public string? SubAppId { get; set; }
+    public string? SubAppId { get; set; } // c406-keep（D2.5 微信支付子商户原生 AppId 协议列）
 
     /// <summary>
     /// 子商户唯一标识

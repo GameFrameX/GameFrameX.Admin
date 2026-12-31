@@ -24,7 +24,7 @@ public sealed class GameWeChatMiniGameSessionEntity : EntityBasic
     public long PackageId { get; set; }
 
     /// <summary>提供登录凭据的微信应用。</summary>
-    [SugarColumn(ColumnName = "app_id", ColumnDescription = "微信应用", Length = EntityStringLength.Length256)]
+    [SugarColumn(ColumnName = "app_id", ColumnDescription = "微信应用", Length = EntityStringLength.Length256)] // c406-keep（C424 D10 已有会话表 app_id 物理列名，历史协议键）
     public string WechatApplicationId { get; set; } = null!;
 
     /// <summary>

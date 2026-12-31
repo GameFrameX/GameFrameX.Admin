@@ -37,7 +37,7 @@ public class WechatPayOptionSetting : IPaymentOptionSetting
     /// </remarks>
     /// <value>应用 ID / Application ID</value>
     [PaymentField(Label = "应用 ID", Required = true)]
-    public string WechatPayAppId { get; set; } = null!;
+    public string WechatPayAppId { get; set; } = null!; // c406-keep（D2.5 微信支付原生 AppId 协议配置）
 
     /// <summary>
     /// 获取或设置 APIv3 密钥：用于解密回调通知的资源（AES-GCM），以及解密下载到的平台证书密文；同时作为 SDK 客户端的 <c>MerchantV3Secret</c>。

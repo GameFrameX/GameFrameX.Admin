@@ -60,7 +60,7 @@ public sealed class ClientApiWebShopEndpointTests
     {
         using (var db = ClientApiTestDb.CreatePostgres())
         {
-            SeedBuyGraph(db, "https://client.example.test/api/GameWebShop/NotifyWebShop/123/456/7001", out var handler, out var controller); // c406-keep
+            SeedBuyGraph(db, "https://client.example.test/api/GameWebShop/NotifyWebShop/123/456/7001", out var handler, out var controller);
 
             var result = await controller.Buy(BuyRequest());
 

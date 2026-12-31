@@ -29,7 +29,7 @@ namespace GameFrameX.Core.Tests.ClientApi;
 public sealed class PublicCallbackLegacyRouteRejectionTests
 {
     [Theory]
-    [InlineData("/api/GameAdWebHook/TopOnNotify/100/200/300")] // c406-keep
+    [InlineData("/api/GameAdWebHook/TopOnNotify/100/200/300")]
     [InlineData("/api/GameAdWebHook/TopOnNotify")]
     [InlineData("/api/GameAdWebHook/PangleGlobalNotify")]
     [InlineData("/api/GameAdWebHook/AdMobNotify")]

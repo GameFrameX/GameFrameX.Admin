@@ -17,5 +17,5 @@ public sealed class WechatPayOptions : WechatTenpayClientOptions
     /// Gets or sets the application ID, which is the AppId of a WeChat Official Account, an Open Platform app or a Mini Program, or the CorpId of WeCom, depending on the scene.
     /// </remarks>
     /// <value>应用 ID / Application ID</value>
-    public string AppId { get; set; } = null!;
+    public string AppId { get; set; } = null!; // c406-keep（D2.5 微信支付 SDK 原生 AppId 选项）
 }

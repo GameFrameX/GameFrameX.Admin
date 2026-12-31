@@ -168,7 +168,7 @@ public sealed class ClientApiEndpointCoverageTests
         {
             using (var client = host.GetTestClient())
             {
-                var response = await client.GetAsync("/api/GameAdWebHook/TopOnNotify/100/200/300"); // c406-keep
+                var response = await client.GetAsync("/api/GameAdWebHook/TopOnNotify/100/200/300");
                 Assert.Equal(StatusCodes.Status404NotFound, (int)response.StatusCode);
             }
         }

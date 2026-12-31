@@ -15,8 +15,8 @@ public static class PaymentVersions
     {
         var fields = channel switch
         {
-            "wechat" => new[] { "WechatPayAppId", "WechatPayMerchantId" },
-            "wechatminigame" => new[] { "AppId", "OfferId" },
+            "wechat" => new[] { "WechatPayAppId", "WechatPayMerchantId" }, // c406-keep（C426 历史协议键：凭据指纹字段名）
+            "wechatminigame" => new[] { "AppId", "OfferId" }, // c406-keep（C424 D10 微信小游戏原生凭据指纹字段名）
             "alipay" => new[] { GameFrameX.Payment.Abstract.PaymentChannelRegistry.GetOptionType(channel)
                 .GetProperties().Single(property => Attribute.GetCustomAttribute(property,
                     typeof(GameFrameX.Payment.Abstract.PaymentFieldAttribute)) is GameFrameX.Payment.Abstract.PaymentFieldAttribute { MerchantIdentity: true }).Name },
@@ -56,7 +56,7 @@ public static class PaymentVersions
                 {
                     using (var incoming = JsonDocument.Parse(plain))
                     {
-                        foreach (var field in new[] { "AppId", "AppSecret", "MessagePushToken", "MessagePushEncodingAesKey", "RequirePurchaseEnvelope" })
+                        foreach (var field in new[] { "AppId", "AppSecret", "MessagePushToken", "MessagePushEncodingAesKey", "RequirePurchaseEnvelope" }) // c406-keep（C424 D10 微信小游戏原生凭据字段名）
                         {
                             if (!existing.RootElement.TryGetProperty(field, out var previousField) ||
                                 !incoming.RootElement.TryGetProperty(field, out var nextField) ||

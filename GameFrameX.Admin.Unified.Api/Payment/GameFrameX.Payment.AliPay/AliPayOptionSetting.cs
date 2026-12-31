@@ -25,7 +25,7 @@ public class AliPayOptionSetting : IPaymentOptionSetting
     /// </remarks>
     /// <value>支付宝应用 ID / Alipay application ID</value>
     [PaymentField(Label = "应用 ID", Required = true, MerchantIdentity = true)]
-    public string AliPayAppId { get; set; } = null!;
+    public string AliPayAppId { get; set; } = null!; // c406-keep（D2.5 支付宝原生 AppId 协议配置）
 
     /// <summary>向内部调用方提供支付宝应用标识，保持历史配置属性与表单字段名称不变。</summary>
     public string GetApplicationIdentifier() => AliPayAppId;

@@ -42,7 +42,7 @@ public partial class GamePlayerOrderController
             var outTradeNo = GetAliPayNotifyValue(data, AliPayNotificationFields.MerchantOrderNumber);
             if (!TryParsePaymentId(outTradeNo, out var orderId) ||
                 GetAliPayNotifyValue(data, AliPayNotificationFields.PassbackParameters) != outTradeNo ||
-                GetAliPayNotifyValue(data, "app_id") != aliPayOptionSetting.GetApplicationIdentifier() ||
+                GetAliPayNotifyValue(data, "app_id") != aliPayOptionSetting.GetApplicationIdentifier() || // c406-keep（D2.5 支付宝原始通知 app_id 字段，C426 历史协议键）
                 string.IsNullOrWhiteSpace(GetAliPayNotifyValue(data, AliPayNotificationFields.TransactionNumber)))
             {
                 LogHelper.Warning($"支付宝回调订单号无效 - {outTradeNo}");

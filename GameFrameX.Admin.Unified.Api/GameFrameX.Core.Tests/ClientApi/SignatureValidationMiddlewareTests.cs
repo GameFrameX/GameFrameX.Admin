@@ -285,7 +285,7 @@ public sealed class SignatureValidationMiddlewareTests
         // 负向契约：附带旧应用鉴权头时验签结果与不带时完全一致（旧头不参与解析、不改变结果）
         var nextCalled = false;
         var context = CreateV2Context(KeyAId, 1755244800, 1, W1Signature);
-        context.Request.Headers["GameFrameX-App-Id"] = LegacyAppHeaderValue.ToString(); // c406-keep（负向断言：旧应用头被忽略）
+        context.Request.Headers["GameFrameX-App-Id"] = LegacyAppHeaderValue.ToString(); // 负向断言：旧应用头被忽略
 
         await InvokeAsync(context, CreateOptions(true), new MemoryCacheService(), () => nextCalled = true, CreateDualKeyRing());
 
@@ -498,7 +498,7 @@ public sealed class SignatureValidationMiddlewareTests
         var signature = SignV1(KeyA, "POST", "/cola", "op=BLLogin&userid=10086", 1755244800, 20, V1Body);
         var nextCalled = false;
         var context = CreateContext("v1;1755244800;20;" + signature, V1Body);
-        context.Request.Headers["GameFrameX-App-Id"] = LegacyAppHeaderValue.ToString(); // c406-keep（负向断言：旧应用头存在不影响验签结果）
+        context.Request.Headers["GameFrameX-App-Id"] = LegacyAppHeaderValue.ToString(); // 负向断言：旧应用头存在不影响验签结果
 
         await InvokeAsync(context, CreateOptions(true), new MemoryCacheService(), () => nextCalled = true, CreateDualKeyRing());
 
@@ -513,7 +513,7 @@ public sealed class SignatureValidationMiddlewareTests
         var signature = SignV1("GFX-UNKNOWN-KEY", "POST", "/cola", "op=BLLogin&userid=10086", 1755244800, 21, V1Body);
         var nextCalled = false;
         var context = CreateContext("v1;1755244800;21;" + signature, V1Body);
-        context.Request.Headers["GameFrameX-App-Id"] = LegacyAppHeaderValue.ToString(); // c406-keep（负向断言：旧应用头存在不豁免失败签名）
+        context.Request.Headers["GameFrameX-App-Id"] = LegacyAppHeaderValue.ToString(); // 负向断言：旧应用头存在不豁免失败签名
 
         await InvokeAsync(context, CreateOptions(true), new MemoryCacheService(), () => nextCalled = true, CreateDualKeyRing());
 

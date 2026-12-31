@@ -60,7 +60,7 @@ public sealed class WeChatMiniGameOptions
     /// Gets or sets the mini-game application identifier; the options are unusable when it is empty.
     /// </remarks>
     /// <value>小游戏 微信应用标识 / Mini-game 微信应用标识</value>
-    public string AppId { get; set; } = string.Empty;
+    public string AppId { get; set; } = string.Empty; // c406-keep（C424 D10 微信小游戏原生 AppId 字段）
 
     /// <summary>
     /// 小游戏 AppSecret（服务端秘密）；为空时该配置不可用。

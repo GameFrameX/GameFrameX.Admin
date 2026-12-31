@@ -78,7 +78,7 @@ public enum OnlineErrorCode
     /// <summary>
     /// Online 跨租户请求被拒绝（保留位：游戏服单键化后作用域无租户位，本码不再产生；数值与文案契约锁定不动，镜像 3xxx）
     /// </summary>
-    [ErrorText("Online 跨租户请求被拒绝", "Online cross-tenant request denied")]
+    [ErrorText("Online 跨租户请求被拒绝", "Online cross-tenant request denied")] // c406-keep（R3-a 游戏服协议镜像：CrossDenied 文案，镜像到 error-codes.json 与五语 i18n）
     CrossDenied = 32200002,
 
     /// <summary>
