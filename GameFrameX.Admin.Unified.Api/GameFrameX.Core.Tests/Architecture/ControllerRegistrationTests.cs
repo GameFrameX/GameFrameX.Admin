@@ -167,6 +167,40 @@ public sealed class ControllerRegistrationTests
     [InlineData(typeof(GameWebShopOrderService))]
     public async Task ProductionEndpointConfigurations_ExposeUniqueControllerMethods(Type anchor)
     {
+        var endpoints = await CollectProductionEndpointsAsync(anchor);
+        var routes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        Assert.Contains(endpoints, endpoint => endpoint.Metadata.GetMetadata<ControllerActionDescriptor>()?.ControllerTypeInfo.AsType() == anchor);
+        var probes = new HashSet<string> { "/health", "/health/live", "/health/ready" };
+        foreach (var endpoint in endpoints)
+        {
+            if (endpoint.DisplayName == "Health checks" && probes.Remove(endpoint.RoutePattern.RawText!))
+            {
+                continue;
+            }
+
+            if (endpoint.Metadata.GetMetadata<HubMetadata>() is { } hub)
+            {
+                Assert.Equal(typeof(GameWebShopOrderService), anchor);
+                Assert.Equal(typeof(OnlineUserHub), hub.HubType);
+                Assert.NotNull(endpoint.Metadata.GetMetadata<IAuthorizeData>());
+                continue;
+            }
+
+            Assert.NotNull(endpoint.Metadata.GetMetadata<ControllerActionDescriptor>());
+            var methods = Assert.IsType<HttpMethodMetadata>(endpoint.Metadata.GetMetadata<HttpMethodMetadata>()).HttpMethods;
+            Assert.NotEmpty(methods);
+            foreach (var method in methods)
+            {
+                var key = $"{method} {endpoint.RoutePattern.RawText}";
+                Assert.True(routes.Add(key), key);
+            }
+        }
+
+        Assert.Empty(probes);
+    }
+
+    internal static async Task<RouteEndpoint[]> CollectProductionEndpointsAsync(Type anchor)
+    {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         builder.Services.AddHealthChecks();
@@ -176,6 +210,12 @@ public sealed class ControllerRegistrationTests
             : builder.Services.AddHostControllers();
         controllers.PartManager.ApplicationParts.Clear();
         controllers.PartManager.ApplicationParts.Add(new AssemblyPart(anchor.Assembly));
+        if (anchor == typeof(GameWebShopOrderService))
+        {
+            controllers.PartManager.ApplicationParts.Add(new AssemblyPart(typeof(HostBootstrapMvcExtensions).Assembly));
+            controllers.PartManager.ApplicationParts.Add(new AssemblyPart(typeof(AdminApiControllerConvention).Assembly));
+        }
+
         await using (var host = builder.Build())
         {
             if (anchor == typeof(GameWebShopOrderService))
@@ -192,36 +232,7 @@ public sealed class ControllerRegistrationTests
             }
 
             await host.StartAsync();
-            var routes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var endpoints = host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().ToArray();
-            Assert.Contains(endpoints, endpoint => endpoint.Metadata.GetMetadata<ControllerActionDescriptor>()?.ControllerTypeInfo.AsType() == anchor);
-            var probes = new HashSet<string> { "/health", "/health/live", "/health/ready" };
-            foreach (var endpoint in endpoints)
-            {
-                if (endpoint.DisplayName == "Health checks" && probes.Remove(endpoint.RoutePattern.RawText!))
-                {
-                    continue;
-                }
-
-                if (endpoint.Metadata.GetMetadata<HubMetadata>() is { } hub)
-                {
-                    Assert.Equal(typeof(GameWebShopOrderService), anchor);
-                    Assert.Equal(typeof(OnlineUserHub), hub.HubType);
-                    Assert.NotNull(endpoint.Metadata.GetMetadata<IAuthorizeData>());
-                    continue;
-                }
-
-                Assert.NotNull(endpoint.Metadata.GetMetadata<ControllerActionDescriptor>());
-                var methods = Assert.IsType<HttpMethodMetadata>(endpoint.Metadata.GetMetadata<HttpMethodMetadata>()).HttpMethods;
-                Assert.NotEmpty(methods);
-                foreach (var method in methods)
-                {
-                    var key = $"{method} {endpoint.RoutePattern.RawText}";
-                    Assert.True(routes.Add(key), key);
-                }
-            }
-
-            Assert.Empty(probes);
+            return host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().ToArray();
         }
     }
 
