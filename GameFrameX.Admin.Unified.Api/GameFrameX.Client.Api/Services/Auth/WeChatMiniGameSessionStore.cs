@@ -27,7 +27,7 @@ public sealed class WeChatMiniGameSessionStore : IWeChatMiniGameSessionStore
     {
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var row = await _database.Queryable<GameWeChatMiniGameSessionEntity>()
-            .Where(session => session.ApplicationId == applicationId && session.PackageId == packageId && session.WechatApplicationId == wechatApplicationId && session.UserId == userId)
+            .Where(session => session.ApplicationId == applicationId && session.PackageId == packageId && session.WeChatApplicationId == wechatApplicationId && session.UserId == userId)
             .OrderByDescending(session => session.ExpiresAt)
             .FirstAsync(cancellationToken);
         if (row == null || row.ExpiresAt <= now)
@@ -52,7 +52,7 @@ public sealed class WeChatMiniGameSessionStore : IWeChatMiniGameSessionStore
         var cipherText = SecretCrypto.Encrypt(sessionKey) ?? string.Empty;
         if (!SecretCrypto.IsEncrypted(cipherText) || cipherText == sessionKey) { throw new InvalidOperationException("渠道会话加密未配置"); }
         Task<GameWeChatMiniGameSessionEntity> FindAsync() => _database.Queryable<GameWeChatMiniGameSessionEntity>()
-            .Where(session => session.ApplicationId == applicationId && session.PackageId == packageId && session.WechatApplicationId == wechatApplicationId && session.OpenId == openId)
+            .Where(session => session.ApplicationId == applicationId && session.PackageId == packageId && session.WeChatApplicationId == wechatApplicationId && session.OpenId == openId)
             .FirstAsync(cancellationToken);
         var existing = await FindAsync();
         if (existing != null)
@@ -72,7 +72,7 @@ public sealed class WeChatMiniGameSessionStore : IWeChatMiniGameSessionStore
             {
                 ApplicationId = applicationId,
                 PackageId = packageId,
-                WechatApplicationId = wechatApplicationId,
+                WeChatApplicationId = wechatApplicationId,
                 UserId = userId,
                 OpenId = openId,
                 SessionKeyCipherText = cipherText,

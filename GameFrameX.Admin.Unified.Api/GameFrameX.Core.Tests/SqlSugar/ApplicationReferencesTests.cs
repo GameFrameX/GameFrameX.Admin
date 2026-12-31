@@ -92,7 +92,7 @@ public sealed class ApplicationReferencesTests
                     Unique("game_player_order_entity", "ux_game_player_order_public_id", "application_id, order_id");
                     Assert.Equal(0, db.Ado.GetInt("select count(*) from information_schema.tables where table_schema=current_schema() and table_name in ('game_purchase_order_entity','game_role_entity','game_role_advertisement_entity','game_redeem_code_channel_role_usage_entity')"));
                     Unique("game_player_order_entity", "ux_game_player_order_provider_transaction", "application_id, pay_channel, environment, merchant_scope, provider_transaction_id");
-                    Unique("game_we_chat_mini_game_session_entity", "ux_game_wechat_mini_game_session", "application_id, package_id, app_id, open_id");
+                    Unique("game_we_chat_mini_game_session_entity", "ux_game_wechat_mini_game_session", "application_id, package_id, we_chat_application_id, open_id");
                     foreach (var reference in ApplicationReferences.Inventory(db))
                     {
                         var foreignKeys = db.Ado.GetInt("select count(*) from pg_constraint where contype='f' and conrelid=to_regclass(@table) and conname like 'fk_business_%'",
@@ -123,7 +123,7 @@ public sealed class ApplicationReferencesTests
                     Reject("delete from application_entity where id=101", "23503");
                     Reject("insert into game_payment_config_entity select (jsonb_populate_record(null::game_payment_config_entity,to_jsonb(c)||'{\"id\":302}')).* from game_payment_config_entity c", "23505");
                     Assert.Equal(0, db.Ado.GetInt("select count(*) from information_schema.columns where table_name='game_we_chat_mini_game_session_entity' and column_name='environment'"));
-                    Assert.Equal(2, db.Ado.GetInt("select count(*) from information_schema.columns where table_name='game_we_chat_mini_game_session_entity' and column_name in ('package_id','app_id')"));
+                    Assert.Equal(2, db.Ado.GetInt("select count(*) from information_schema.columns where table_name='game_we_chat_mini_game_session_entity' and column_name in ('package_id','we_chat_application_id')"));
                     Assert.Equal(0, db.Ado.GetInt("select count(*) from information_schema.columns where table_schema=current_schema() and table_name='game_payment_config_entity' and column_name='package_id_normalized'"));
                     Reject("update game_payment_config_entity set package_id=null", "23502");
                 }

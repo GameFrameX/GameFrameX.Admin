@@ -43,6 +43,7 @@ public static class MainDatabaseInitializer
                     {
                         // TODO(GamePlayerMigration): 随旧表结构迁移移除此调用，保留下方 CodeFirst 建表流程。
                         GamePlayerSchemaMigration.Apply(db);
+                        RenameWeChatApplicationColumns(db);
                         foreach (var type in typeof(ApplicationEntity).Assembly.GetTypes()
                                      .Where(type => type.IsClass && !type.IsAbstract && type.IsDefined(typeof(SugarTable), false)))
                             { db.CodeFirst.InitTables(type); }
@@ -64,6 +65,34 @@ public static class MainDatabaseInitializer
                 Thread.Sleep(attempt * 200);
             }
         }
+    }
+
+    /// <summary>在 CodeFirst 补列前原地改名，保留微信凭据和唯一索引。新旧列同时存在时让事务失败，避免覆盖数据。</summary>
+    private static void RenameWeChatApplicationColumns(ISqlSugarClient database)
+    {
+        if (database.CurrentConnectionConfig.DbType != DbType.PostgreSQL)
+        {
+            return;
+        }
+
+        void Rename<TEntity>(string previousName, string propertyName)
+        {
+            var entity = database.EntityMaintenance.GetEntityInfoNoCache(typeof(TEntity));
+            var table = entity.DbTableName;
+            var currentName = entity.Columns.Single(column => column.PropertyName == propertyName).DbColumnName;
+            if (database.Ado.GetInt(@"SELECT COUNT(*) FROM information_schema.columns
+                WHERE table_schema = current_schema() AND table_name = @table AND column_name = @previousName",
+                new SugarParameter("@table", table), new SugarParameter("@previousName", previousName)) != 0)
+            {
+                database.Ado.ExecuteCommand($"ALTER TABLE {Q(database, table)} RENAME COLUMN {Q(database, previousName)} TO {Q(database, currentName)}");
+            }
+        }
+
+        const string previousApplicationColumn = "app_id"; // c406-keep（微信旧表列名，仅用于升级）
+        Rename<GameWeChatMiniGameSessionEntity>(previousApplicationColumn, nameof(GameWeChatMiniGameSessionEntity.WeChatApplicationId));
+        Rename<GameWeChatMiniGameBindingEntity>("we_chat_app_id", nameof(GameWeChatMiniGameBindingEntity.WeChatApplicationId)); // c406-keep（微信绑定旧列，仅用于升级）
+        Rename<SystemWechatPayEntity>(previousApplicationColumn, nameof(SystemWechatPayEntity.ApplicationId));
+        Rename<SystemWechatPayEntity>("sub_app_id", nameof(SystemWechatPayEntity.SubApplicationId)); // c406-keep（微信子商户旧列，仅用于升级）
     }
 
     /// <summary>另一宿主并发初始化时暴露的瞬时冲突：PostgreSQL 的序列化失败、死锁、同名对象已存在与唯一冲突，SQLite 的库被占用或对象已存在。</summary>

@@ -28,7 +28,8 @@ public static class ApplicationReferences
             var columns = info.Columns.Where(c => !c.IsIgnore).Select(c => c.DbColumnName).ToHashSet();
             var packages = new[] { "package_id", "source_package_id", "effective_package_id", "parent_package_id" }
                 .Where(columns.Contains).ToArray();
-            var app = columns.Contains("application_id");
+            // 微信服务商的字符串应用标识不引用后台应用主键。
+            var app = type != typeof(GameFrameX.Entity.System.SystemWechatPayEntity) && columns.Contains("application_id");
             if (!app && packages.Length == 0) { continue; }
             yield return new Reference(info.DbTableName, app && !Logical.Contains(type.Name) &&
                 !ApplicationOwnedEntities.AuditEntityTypes.Contains(type), packages);

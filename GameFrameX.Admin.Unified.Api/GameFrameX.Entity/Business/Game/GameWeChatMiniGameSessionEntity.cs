@@ -7,7 +7,7 @@ namespace GameFrameX.Entity.Business.Game;
 /// session_key 以服务端密钥加密落库，只用于计算虚拟支付的用户登录态签名；不返回客户端、不写日志。
 /// </summary>
 [SugarTable(null, "玩家直连订单微信小游戏会话")]
-[SugarIndex("ux_game_wechat_mini_game_session", nameof(ApplicationId), OrderByType.Asc, nameof(PackageId), OrderByType.Asc, nameof(WechatApplicationId), OrderByType.Asc, nameof(OpenId), OrderByType.Asc, true)]
+[SugarIndex("ux_game_wechat_mini_game_session", nameof(ApplicationId), OrderByType.Asc, nameof(PackageId), OrderByType.Asc, nameof(WeChatApplicationId), OrderByType.Asc, nameof(OpenId), OrderByType.Asc, true)]
 [SugarIndex("idx_game_wechat_mini_game_session_user", nameof(ApplicationId), OrderByType.Asc, nameof(UserId), OrderByType.Asc)]
 public sealed class GameWeChatMiniGameSessionEntity : EntityBasic
 {
@@ -24,8 +24,8 @@ public sealed class GameWeChatMiniGameSessionEntity : EntityBasic
     public long PackageId { get; set; }
 
     /// <summary>提供登录凭据的微信应用。</summary>
-    [SugarColumn(ColumnName = "app_id", ColumnDescription = "微信应用", Length = EntityStringLength.Length256)] // c406-keep（C424 D10 已有会话表 app_id 物理列名，历史协议键）
-    public string WechatApplicationId { get; set; } = null!;
+    [SugarColumn(ColumnDescription = "微信应用", Length = EntityStringLength.Length256)]
+    public string WeChatApplicationId { get; set; } = null!;
 
     /// <summary>
     /// 玩家账号主键。
