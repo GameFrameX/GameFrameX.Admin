@@ -67,9 +67,11 @@ public partial class GamePlayerOrderController : BaseController<GamePlayerOrderE
         _googlePlayPurchaseService = googlePlayPurchaseService;
     }
 
-    private static bool TryParsePaymentId(string? text, out long id) =>
-        long.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out id)
-        && id > 0 && text == id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    private static bool TryParsePaymentId(string? text, out long id)
+    {
+        return long.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out id)
+               && id > 0 && text == id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
 
     /// <summary>
     /// 发货：确保采购意图并立即投递一次，结果按统一信封应答渠道；未落定的意图由后台循环接续。
@@ -93,5 +95,4 @@ public partial class GamePlayerOrderController : BaseController<GamePlayerOrderE
             ? HttpJsonResultData<BaseOperationAckResponse>.Success()
             : HttpJsonResultData<BaseOperationAckResponse>.Error((int)GamePlayerOrderOperationErrorCode.OperationFailed, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.OperationFailed));
     }
-
 }

@@ -63,26 +63,19 @@ public class GameAdWebHookController : BaseController<GamePlayerAdvertisementEnt
         if (advertisementOptions == null || string.IsNullOrWhiteSpace(advertisementOptions.PangleSecurityKey))
         {
             LogHelper.Warning($"Pangle 回调未配置验签 key，TransId={input.TransId}，安全拒绝");
-            return Json(new { code = 0, isValid = false, msg = "未配置广告回调验签", });
+            return Json(new { code = 0, isValid = false, msg = "未配置广告回调验签" });
         }
 
         var handler = _advertisementCallbackFactory.GetHandler("Pangle");
         var verification = handler == null ? null : handler.Verify(advertisementOptions, HttpContext.Request.Query);
-        if (verification == null || !verification.Payload.IsValid)
-        {
-            return Json(new { code = 0, isValid = false, msg = "签名验证失败", });
-        }
+        if (verification == null || !verification.Payload.IsValid) return Json(new { code = 0, isValid = false, msg = "签名验证失败" });
         var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
-        if (package == null || package.Id != advertisementOptions.PackageId)
-            { return Json(new { code = 0, isValid = false, msg = "分包不存在", }); }
+        if (package == null || package.Id != advertisementOptions.PackageId) return Json(new { code = 0, isValid = false, msg = "分包不存在" });
 
         var entity = await PRepository.GetSingleAsync(m => m.TransId == input.TransId && m.PackageId == package.Id);
-        if (entity != null)
-        {
-            return Json(new { code = 0, isValid = false, msg = "流水ID已存在", });
-        }
+        if (entity != null) return Json(new { code = 0, isValid = false, msg = "流水ID已存在" });
 
-        return Json(new { code = 0, isValid = true, });
+        return Json(new { code = 0, isValid = true });
     }
 
     /// <summary>
@@ -131,24 +124,17 @@ public class GameAdWebHookController : BaseController<GamePlayerAdvertisementEnt
             if (customData == null
                 || !long.TryParse(customData.PlayerId, out var playerId)
                 || !long.TryParse(customData.UserId, out var userId))
-            {
                 return;
-            }
 
             var gamePlayerEntity = await _playerRepository.GetByIdAsync(playerId);
             var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
             if (gamePlayerEntity == null || package == null || gamePlayerEntity.UserId != userId
                 || !await ApplicationResourceQuery.ContainsAreaAsync(PRepository.AsSugarClient(), package.ApplicationId, gamePlayerEntity.AreaId))
-            {
                 return;
-            }
 
             // 幂等：同 TransId 已写过事实则跳过（与 service 账本幂等协同，避免双写）
             var existingRecord = await PRepository.GetSingleAsync(m => m.TransId == input.TransactionId && m.PackageId == package.Id);
-            if (existingRecord != null)
-            {
-                return;
-            }
+            if (existingRecord != null) return;
 
             // 角色广告事实的 PackageId 与验签所选配置一致：取公开回调路由上下文的 packageId；
             // 必填路由下正常必有值，缺失即异常请求，fail-closed 不写 0 哨兵
@@ -167,7 +153,7 @@ public class GameAdWebHookController : BaseController<GamePlayerAdvertisementEnt
                 PlayerId = playerId.ToString(),
                 AreaId = gamePlayerEntity.AreaId,
                 IsSendSuccess = true,
-                CreatedTime = TimerHelper.UnixTimeSeconds(),
+                CreatedTime = TimerHelper.UnixTimeSeconds()
             };
             await PRepository.InsertAsync(gamePlayerAdvertisementEntity);
         }
@@ -182,10 +168,7 @@ public class GameAdWebHookController : BaseController<GamePlayerAdvertisementEnt
     /// </summary>
     private void ApplyResultStatus(AdvertisementRewardReceiveResult result)
     {
-        if (result.Code == 601)
-        {
-            Response.StatusCode = 601;
-        }
+        if (result.Code == 601) Response.StatusCode = 601;
     }
 
     /// <summary>

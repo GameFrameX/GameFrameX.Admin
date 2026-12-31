@@ -18,5 +18,5 @@ public enum GamePayVerifyState
     /// <summary>
     /// 拒绝（渠道不支持 / 支付配置未加载 / 必要凭证缺失；明确错误码返回，绝不静默放行）
     /// </summary>
-    Rejected = 2,
+    Rejected = 2
 }

@@ -31,14 +31,14 @@ public sealed class ClientApiSessionKeyIssuer
     /// <param name="packageId">登录请求体声明并已核对的分包，写入会话绑定；之后的支付请求必须携带同一分包。</param>
     public async Task<ClientApiSessionKeyIssueResponse> IssueAsync(long expireAtUnixSeconds, long applicationId, string? sessionKeyId = null, long? packageId = null)
     {
-        if (applicationId <= 0) { throw new BadHttpRequestException("缺少可信应用上下文", 403); }
+        if (applicationId <= 0) throw new BadHttpRequestException("缺少可信应用上下文", 403);
         var now = TimerHelper.UnixTimeSeconds();
 
         // ponytail: 每次登录插一行，过期行（ExpireTime < now）靠下一次登录签发顺带硬删；
         // 若登录频次高到清理追不上堆积，需升级为定时清理任务。硬删不触碰禁用/已软删行（连接级查询过滤器自动叠加）。
         await _repository.AsDeleteable()
-                         .Where(e => e.ApplicationId == applicationId && e.ExpireTime != null && e.ExpireTime < now)
-                         .ExecuteCommandAsync();
+            .Where(e => e.ApplicationId == applicationId && e.ExpireTime != null && e.ExpireTime < now)
+            .ExecuteCommandAsync();
 
         var plainSecret = KeyRingGenerator.GenerateSecret();
         var entity = new SessionKeyEntity
@@ -46,14 +46,13 @@ public sealed class ClientApiSessionKeyIssuer
             ApplicationId = applicationId,
             Kid = sessionKeyId ?? Guid.NewGuid().ToString("N"),
             PackageId = packageId,
-            Secret = GameFrameX.Core.Service.Business.SecretCrypto.Encrypt(plainSecret) ?? string.Empty,
+            Secret = Core.Service.Business.SecretCrypto.Encrypt(plainSecret) ?? string.Empty,
             NotBeforeTime = now,
             ExpireTime = expireAtUnixSeconds,
             IsEnabled = true,
-            Remark = "C7 auto-issue on login",
+            Remark = "C7 auto-issue on login"
         };
-        if (!await _repository.InsertAsync(entity))
-            { throw new InvalidOperationException("会话密钥写入失败"); }
+        if (!await _repository.InsertAsync(entity)) throw new InvalidOperationException("会话密钥写入失败");
 
         // 登录响应一次性回显明文（库内密文，响应明文，与 Admin Add/Rotate 同构）
         return new ClientApiSessionKeyIssueResponse(entity.Kid, plainSecret, expireAtUnixSeconds);

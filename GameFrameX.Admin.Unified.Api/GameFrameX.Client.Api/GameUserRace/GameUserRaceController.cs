@@ -34,7 +34,7 @@ public class GameUserRaceController : BaseController
     {
         var applicationId = await PlayerBusinessScope.RequireAsync(this, request.UserId);
         var total = (int)request.RobotCount;
-        var exclude = new HashSet<long>(request.ExcludeUserIds) { request.UserId, };
+        var exclude = new HashSet<long>(request.ExcludeUserIds) { request.UserId };
         // ponytail: 真实档候选全量取回内存随机（同 RandomRobots）；玩家量上来后改 SQL 随机抽样或机器人池配置
         var candidates = await _archiveRepository.GetListAsync(x => x.ApplicationId == applicationId && x.NickName != string.Empty && x.Icon != string.Empty);
         Shuffle(candidates);
@@ -74,22 +74,16 @@ public class GameUserRaceController : BaseController
         foreach (var tier in request.GroupsNum)
         {
             var tierCount = (int)Math.Min(tier.GroupNum, Math.Max(0, total - robots.Count));
-            for (var i = 0; i < tierCount; i++)
-            {
-                robots.Add(TakeNext(tier.GroupType));
-            }
+            for (var i = 0; i < tierCount; i++) robots.Add(TakeNext(tier.GroupType));
         }
 
         var padGroupType = request.GroupsNum.FirstOrDefault()?.GroupType ?? "1";
-        while (robots.Count < total)
-        {
-            robots.Add(TakeNext(padGroupType));
-        }
+        while (robots.Count < total) robots.Add(TakeNext(padGroupType));
 
         return HttpJsonResultData<GameUserRaceEntryResponse>.Success(new GameUserRaceEntryResponse
         {
             Rcode = 0,
-            Robots = robots,
+            Robots = robots
         });
     }
 
@@ -105,18 +99,14 @@ public class GameUserRaceController : BaseController
             Name = name,
             Icon = icon,
             GroupType = groupType,
-            Ability = ability,
+            Ability = ability
         };
         if (IsScoringRace(raceType))
-        {
             // 计分制：难度基准 × 轮次 ±20% 抖动的十进制字符串
             robot.Score = (ability * (80 + Random.Shared.Next(0, 41)) / 100).ToString();
-        }
         else
-        {
             // 计时制：难度/轮次越高用时越短（900 基准秒 + 小抖动）
             robot.Second = Math.Max(1, 900 / ability + Random.Shared.Next(0, 5));
-        }
 
         return robot;
     }
@@ -135,16 +125,10 @@ public class GameUserRaceController : BaseController
     /// </summary>
     private static long ResolveDifficultyBase(string groupType)
     {
-        if (long.TryParse(groupType, out var parsed) && parsed > 0)
-        {
-            return Math.Min(parsed, 9);
-        }
+        if (long.TryParse(groupType, out var parsed) && parsed > 0) return Math.Min(parsed, 9);
 
         var sum = 0;
-        foreach (var c in groupType)
-        {
-            sum += c;
-        }
+        foreach (var c in groupType) sum += c;
 
         return sum % 9 + 1;
     }

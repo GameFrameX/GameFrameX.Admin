@@ -42,24 +42,15 @@ internal static class PaymentPackageScope
     /// <exception cref="BadHttpRequestException">缺少可信应用上下文、应用归属不可判定或区服归属不一致时抛出 / Thrown when the trusted application context is missing, the application ownership cannot be determined or the area ownership does not match</exception>
     internal static async Task<long?> RequireApplicationAsync(ISqlSugarClient database, HttpContext context, long packageId, long? areaId = null)
     {
-        if (packageId <= 0)
-        {
-            return null;
-        }
+        if (packageId <= 0) return null;
 
         // 应用可信：缺可信上下文或应用不可用按归属不可判定拒绝（403/404）。
         var applicationId = await new ApplicationRuntimeResolver(database).RequireAsync(context);
         // 分包归属：存在、启用、未删除且属于该应用；不成立即包身份不可信。
-        if (!await ApplicationResourceQuery.EnabledPackages(database, applicationId).AnyAsync(x => x.Id == packageId))
-        {
-            return null;
-        }
+        if (!await ApplicationResourceQuery.EnabledPackages(database, applicationId).AnyAsync(x => x.Id == packageId)) return null;
 
         // 区服归属：区服必须属于该应用。
-        if (areaId.HasValue && !await ApplicationResourceQuery.EnabledAreas(database, applicationId).AnyAsync(x => x.Id == areaId.Value))
-        {
-            throw new BadHttpRequestException("区服归属不一致", StatusCodes.Status404NotFound);
-        }
+        if (areaId.HasValue && !await ApplicationResourceQuery.EnabledAreas(database, applicationId).AnyAsync(x => x.Id == areaId.Value)) throw new BadHttpRequestException("区服归属不一致", StatusCodes.Status404NotFound);
 
         return applicationId;
     }
@@ -83,10 +74,7 @@ internal static class PaymentPackageScope
     {
         var context = controller.HttpContext;
         var applicationId = await RequireApplicationAsync(database, context, packageId, areaId);
-        if (applicationId == null)
-        {
-            return null;
-        }
+        if (applicationId == null) return null;
 
         var identity = await PlayerSession.RequireIdentityAsync(context, applicationId.Value, allowLegacyToken: true);
         return await IsSessionPackageAsync(database, identity, applicationId.Value, packageId) ? new Caller(applicationId.Value, identity) : null;
@@ -108,15 +96,12 @@ internal static class PaymentPackageScope
     internal static async Task<bool> IsSessionPackageAsync(ISqlSugarClient database, ClientApiTokenValidationResponse identity, long applicationId, long packageId)
     {
         // 没有会话记录（启用前登录）或小游戏令牌的分包声明与请求分包不同，都不能证明请求来源。
-        if (string.IsNullOrEmpty(identity.SessionKeyId) || (identity.PurchasePackageId.HasValue && identity.PurchasePackageId != packageId))
-        {
-            return false;
-        }
+        if (string.IsNullOrEmpty(identity.SessionKeyId) || (identity.PurchasePackageId.HasValue && identity.PurchasePackageId != packageId)) return false;
 
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var session = await database.Queryable<SessionKeyEntity>()
             .Where(k => k.ApplicationId == applicationId && k.Kid == identity.SessionKeyId
-                && k.IsEnabled == true && k.IsDeleted == false && k.NotBeforeTime <= now && k.ExpireTime > now)
+                                                         && k.IsEnabled == true && k.IsDeleted == false && k.NotBeforeTime <= now && k.ExpireTime > now)
             .FirstAsync();
         return session != null && session.PackageId == packageId;
     }

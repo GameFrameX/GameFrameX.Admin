@@ -37,11 +37,9 @@ public sealed class BindingLoginProvider : GameLoginProvider<BindingLoginProvide
         var identity = await tokens.ValidateAsync(credential.AccessToken);
         if (!identity.IsValid || identity.ApplicationId != applicationId || string.IsNullOrEmpty(identity.SessionKeyId) ||
             (identity.PurchasePackageId.HasValue && identity.PurchasePackageId != packageId))
-        {
             return null;
-        }
         var user = await database.Queryable<GameUserEntity>().SingleAsync(row => row.Id == identity.UserId);
-        if (user == null || user.Status != GameUserStatus.Active) { return null; }
+        if (user == null || user.Status != GameUserStatus.Active) return null;
         var bound = credential.Kind switch
         {
             "device" => user.DeviceId,
@@ -52,12 +50,12 @@ public sealed class BindingLoginProvider : GameLoginProvider<BindingLoginProvide
             "google" => user.GoogleId,
             _ => null
         };
-        if (bound != credential.Identifier) { return null; }
+        if (bound != credential.Identifier) return null;
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var session = await database.Queryable<SessionKeyEntity>().Where(row => row.ApplicationId == applicationId
-            && row.Kid == identity.SessionKeyId && row.IsEnabled == true && row.IsDeleted == false
-            && (row.NotBeforeTime == null || row.NotBeforeTime <= now) && (row.ExpireTime == null || row.ExpireTime > now)).FirstAsync();
-        if (session == null || session.PackageId > 0 && session.PackageId != packageId) { return null; }
+                                                                                && row.Kid == identity.SessionKeyId && row.IsEnabled == true && row.IsDeleted == false
+                                                                                && (row.NotBeforeTime == null || row.NotBeforeTime <= now) && (row.ExpireTime == null || row.ExpireTime > now)).FirstAsync();
+        if (session == null || (session.PackageId > 0 && session.PackageId != packageId)) return null;
         return new GameLoginProof
         {
             Subject = user.Id.ToString(CultureInfo.InvariantCulture), ExistingUserId = user.Id, SourceSession = session

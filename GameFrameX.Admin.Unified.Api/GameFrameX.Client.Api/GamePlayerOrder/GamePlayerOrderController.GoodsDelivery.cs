@@ -32,18 +32,12 @@ public partial class GamePlayerOrderController
     public async Task<IActionResult> NotifyGoodsDelivery()
     {
         var package = await ResolvePushPackageAsync();
-        if (package == null)
-        {
-            return NotFound();
-        }
+        if (package == null) return NotFound();
 
         var credentials = _miniGame.PushCredentials(package.ApplicationId, package.Id)
             .Where(c => !string.IsNullOrWhiteSpace(c.MessagePushToken))
             .DistinctBy(c => new { c.AppId, c.MessagePushToken, c.MessagePushEncodingAesKey }).ToList();
-        if (credentials.Count == 0)
-        {
-            return NotFound();
-        }
+        if (credentials.Count == 0) return NotFound();
 
         string body;
         using (var reader = new StreamReader(Request.Body, Encoding.UTF8))
@@ -57,16 +51,10 @@ public partial class GamePlayerOrderController
             Push = WeChatMiniGameDeliveryPushVerifier.VerifyPush(c, body, Request.Query[WeChatCallbackQueryFields.Timestamp].ToString(),
                 Request.Query[WeChatCallbackQueryFields.Nonce].ToString(), Request.Query[WeChatCallbackQueryFields.Signature].ToString(), Request.Query[WeChatCallbackQueryFields.MessageSignature].ToString())
         }).ToList();
-        if (attempts.Count == 1 && !attempts[0].Push.Success)
-        {
-            return DeliveryFailure(attempts[0].Push.Failure!);
-        }
+        if (attempts.Count == 1 && !attempts[0].Push.Success) return DeliveryFailure(attempts[0].Push.Failure!);
 
         var matches = attempts.Where(m => m.Push.Success).ToList();
-        if (matches.Count != 1)
-        {
-            return DeliveryFailure("消息推送凭据无法唯一确定");
-        }
+        if (matches.Count != 1) return DeliveryFailure("消息推送凭据无法唯一确定");
 
         var options = matches[0].Options;
         var push = matches[0].Push;
@@ -78,15 +66,9 @@ public partial class GamePlayerOrderController
             using (var message = JsonDocument.Parse(push.Message!))
             {
                 var root = message.RootElement;
-                if (root.GetProperty(WeChatMiniGameDeliveryFields.Event).GetString() != WeChatMiniGameDeliveryEvents.InGameDeliveryEvent)
-                {
-                    return DeliveryFailure("不支持的事件类型");
-                }
+                if (root.GetProperty(WeChatMiniGameDeliveryFields.Event).GetString() != WeChatMiniGameDeliveryEvents.InGameDeliveryEvent) return DeliveryFailure("不支持的事件类型");
 
-                if (!root.TryGetProperty(WeChatMiniGameDeliveryFields.MiniGame, out var miniGame))
-                {
-                    return DeliveryFailure("缺少 MiniGame 节点");
-                }
+                if (!root.TryGetProperty(WeChatMiniGameDeliveryFields.MiniGame, out var miniGame)) return DeliveryFailure("缺少 MiniGame 节点");
 
                 using (var payload = JsonDocument.Parse(miniGame.GetProperty(WeChatMiniGameDeliveryFields.Payload).GetString() ?? ""))
                 {
@@ -99,10 +81,7 @@ public partial class GamePlayerOrderController
             return DeliveryFailure("发货载荷解析失败");
         }
 
-        if (string.IsNullOrWhiteSpace(orderId) || options.PackageId is not > 0)
-        {
-            return DeliveryFailure("订单标识缺失");
-        }
+        if (string.IsNullOrWhiteSpace(orderId) || options.PackageId is not > 0) return DeliveryFailure("订单标识缺失");
 
         var sourcePackage = options.PackageId.Value;
         var app = options.ApplicationId;
@@ -114,23 +93,15 @@ public partial class GamePlayerOrderController
             return DeliveryFailure("订单不匹配");
         }
 
-        if (order.ChannelConfigRevision is not > 0 || order.ChannelConfigRevision != order.PaymentConfigVersionId)
-        {
-            return DeliveryFailure("原单支付配置修订不匹配");
-        }
+        if (order.ChannelConfigRevision is not > 0 || order.ChannelConfigRevision != order.PaymentConfigVersionId) return DeliveryFailure("原单支付配置修订不匹配");
 
         var payment = _miniGame.FindBound(app, sourcePackage, order.EffectivePackageId, order.Environment, order.ChannelConfigRevision);
         if (payment == null || payment.AppId != options.AppId || payment.MessagePushToken != options.MessagePushToken ||
             payment.MessagePushEncodingAesKey != options.MessagePushEncodingAesKey || payment.MerchantScope != order.MerchantScope)
-        {
             return DeliveryFailure("订单商户不匹配");
-        }
 
         var delivery = WeChatMiniGameDeliveryPushVerifier.VerifyDelivery(payment, push.Message!);
-        if (!delivery.Success || delivery.Fact == null)
-        {
-            return DeliveryFailure(delivery.Failure!);
-        }
+        if (!delivery.Success || delivery.Fact == null) return DeliveryFailure(delivery.Failure!);
 
         var applicationId = options.ApplicationId;
         var fact = new GamePlayerOrderPaymentFact
@@ -145,13 +116,10 @@ public partial class GamePlayerOrderController
             AmountMinor = delivery.Fact.AmountMinor,
             Currency = "CNY",
             // The signed goods-delivery event has no payment completion timestamp.
-            PaidAt = 0,
+            PaidAt = 0
         };
         var outcome = await _paymentService.ConfirmPaidAsync(applicationId, delivery.Fact.Environment, fact);
-        if (outcome.Result == ChannelTransactionResult.Confirmed || outcome.Result == ChannelTransactionResult.Duplicate)
-        {
-            return outcome.Order?.Status == GamePlayerOrderStatusEnum.Shipped ? DeliverySuccess() : DeliveryFailure("等待游戏服持久回执");
-        }
+        if (outcome.Result == ChannelTransactionResult.Confirmed || outcome.Result == ChannelTransactionResult.Duplicate) return outcome.Order?.Status == GamePlayerOrderStatusEnum.Shipped ? DeliverySuccess() : DeliveryFailure("等待游戏服持久回执");
 
         // 未绑定、金额不符或串单：按官方约定返回失败，微信会在其重试窗口内再次投递；对账负责最终补齐。
         return DeliveryFailure("支付事实未确认：" + outcome.Result);
@@ -169,9 +137,7 @@ public partial class GamePlayerOrderController
         var echo = Request.Query[WeChatCallbackQueryFields.EchoString].ToString();
         if (options == null || Request.Query[WeChatCallbackQueryFields.EchoString].Count != 1 ||
             !WeChatMiniGameDeliveryPushVerifier.VerifyUrlChallenge(options, timestamp, nonce, echo, Request.Query[WeChatCallbackQueryFields.Signature].ToString()))
-        {
             return StatusCode(403);
-        }
 
         Response.Headers.CacheControl = "no-store";
         return Content(echo, "text/plain", Encoding.UTF8);
@@ -181,15 +147,13 @@ public partial class GamePlayerOrderController
     {
         var database = PRepository.AsSugarClient();
         var packageId = boundPackageId ??
-            (long.TryParse(Request.RouteValues[PublicCallbackRouteContext.PackageRouteKey]?.ToString(), out var parsed) ? parsed : 0);
+                        (long.TryParse(Request.RouteValues[PublicCallbackRouteContext.PackageRouteKey]?.ToString(), out var parsed) ? parsed : 0);
         var package = packageId > 0
             ? await database.Queryable<GameAppPackageEntity>().FirstAsync(row => row.Id == packageId && row.IsEnabled == true && row.IsDeleted == false)
             : null;
         if (HttpContext.Request.RouteValues.TryGetValue(PublicCallbackRouteContext.ApplicationRouteKey, out var app) &&
             (!long.TryParse(app?.ToString(), out var id) || package?.ApplicationId != id))
-        {
             return null;
-        }
 
         return package;
     }
@@ -205,6 +169,8 @@ public partial class GamePlayerOrderController
         return new ContentResult { Content = payload, ContentType = "application/json", StatusCode = 200 };
     }
 
-    private static string OrderDigest(string orderId) =>
-        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(orderId)));
+    private static string OrderDigest(string orderId)
+    {
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(orderId)));
+    }
 }

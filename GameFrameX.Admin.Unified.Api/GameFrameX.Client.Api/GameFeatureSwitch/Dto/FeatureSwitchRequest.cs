@@ -39,7 +39,6 @@ public class FeatureSwitchRequest : IPackageRequest
     public string AppVersion { get; set; } = null!;
 
 
-
     /// <summary>
     /// 设备稳定标识，用于记录级灰度取模与白名单旁路；缺失时仅命中全量投放（与远程配置投放同语义）
     /// </summary>

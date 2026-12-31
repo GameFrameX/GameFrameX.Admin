@@ -17,22 +17,14 @@ public sealed class WeChatMiniGameLoginProvider : GameLoginProvider<WeChatMiniGa
     }
 
     public const string ProviderName = "wechatminigame";
-    public override string Name
-    {
-        get
-        {
-            return ProviderName;
-        }
-    }
+    public override string Name => ProviderName;
 
     private WeChatMiniGameOptions RequireSettings(long applicationId, long packageId)
     {
         var settings = options.FindForPackage(applicationId, packageId);
         if (settings == null || settings.ApplicationId != applicationId || settings.PackageId != packageId ||
             string.IsNullOrWhiteSpace(settings.AppId) || string.IsNullOrWhiteSpace(settings.AppSecret))
-        {
             throw new InvalidOperationException("微信登录未配置");
-        }
         return settings;
     }
 
@@ -58,24 +50,23 @@ public sealed class WeChatMiniGameLoginProvider : GameLoginProvider<WeChatMiniGa
 
     internal async Task<GameLoginProof?> VerifyCodeAsync(long applicationId, long packageId, string credential, CancellationToken cancellation)
     {
-        if (!ValidText(credential, 256)) { return null; }
+        if (!ValidText(credential, 256)) return null;
         var settings = RequireSettings(applicationId, packageId);
         using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation))
         {
             timeout.CancelAfter(TimeSpan.FromSeconds(7));
             var verified = await client.CodeToSessionAsync(settings, credential, timeout.Token);
-            if (!verified.Success || string.IsNullOrWhiteSpace(verified.OpenId) || string.IsNullOrWhiteSpace(verified.SessionKey))
-            {
-                return null;
-            }
+            if (!verified.Success || string.IsNullOrWhiteSpace(verified.OpenId) || string.IsNullOrWhiteSpace(verified.SessionKey)) return null;
             return new GameLoginProof
             {
                 Subject = verified.OpenId, PlatformId = settings.AppId,
                 // 只使用本次 code2Session 的结果，绑定账号后在可信后端加密保存，禁止再次消费 Code。
                 SavePaymentSessionAsync = sessions == null || settings.RequirePurchaseEnvelope ||
-                    !settings.Enabled ? null : (account, expires, cancellationToken) =>
-                    sessions.SaveAsync(applicationId, packageId, settings.AppId, account, verified.OpenId,
-                        verified.SessionKey, verified.UnionId ?? string.Empty, expires, cancellationToken),
+                                          !settings.Enabled
+                    ? null
+                    : (account, expires, cancellationToken) =>
+                        sessions.SaveAsync(applicationId, packageId, settings.AppId, account, verified.OpenId,
+                            verified.SessionKey, verified.UnionId ?? string.Empty, expires, cancellationToken),
                 PayerDigest = WeChatMiniGameSignature.PayerDigest(settings.AppId, verified.OpenId)
             };
         }

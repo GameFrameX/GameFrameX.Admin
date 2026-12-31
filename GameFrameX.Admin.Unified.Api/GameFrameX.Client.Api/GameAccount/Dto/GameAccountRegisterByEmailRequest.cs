@@ -7,13 +7,12 @@ namespace GameFrameX.Client.Api.GameAccount.Dto;
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class GameAccountRegisterByEmailRequest
 {
-    [Required, EmailAddress]
-    public string Email { get; set; } = null!;
+    [Required] [EmailAddress] public string Email { get; set; } = null!;
+
+    [Required] public string Password { get; set; } = null!;
 
     [Required]
-    public string Password { get; set; } = null!;
-
-    [Required, RegularExpression("^[0-9]{6}$")]
+    [RegularExpression("^[0-9]{6}$")]
     public string Code { get; set; } = null!;
 
     public long PackageId { get; set; }

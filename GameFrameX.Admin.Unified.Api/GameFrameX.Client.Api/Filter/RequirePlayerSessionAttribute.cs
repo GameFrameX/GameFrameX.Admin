@@ -16,13 +16,11 @@ internal sealed class RequirePlayerSessionAttribute : Attribute, IAsyncActionFil
         {
             var request = context.ActionArguments.Values.OfType<IPlayerIdentityRequest>().SingleOrDefault();
             var accessToken = (request as IPlayerAccessTokenRequest)?.AccessToken;
-            if (request is IPlayerAccessTokenRequest && string.IsNullOrWhiteSpace(accessToken))
-            {
-                throw new BadHttpRequestException("缺少玩家身份凭证", StatusCodes.Status403Forbidden);
-            }
+            if (request is IPlayerAccessTokenRequest && string.IsNullOrWhiteSpace(accessToken)) throw new BadHttpRequestException("缺少玩家身份凭证", StatusCodes.Status403Forbidden);
             var identity = await PlayerSession.RequireIdentityAsync(httpContext, applicationId, request?.UserId, accessToken);
             httpContext.Features.Set(new PlayerSession(applicationId, identity.UserId));
         }
+
         await next();
     }
 }

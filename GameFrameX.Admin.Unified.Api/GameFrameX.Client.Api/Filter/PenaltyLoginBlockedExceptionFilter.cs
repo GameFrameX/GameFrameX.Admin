@@ -18,7 +18,7 @@ public sealed class PenaltyLoginBlockedExceptionFilter : IExceptionFilter
         {
             context.Result = new ObjectResult(HttpJsonResultData<BaseOperationAckResponse>.Error(ex.Code, ex.Message))
             {
-                StatusCode = StatusCodes.Status200OK,
+                StatusCode = StatusCodes.Status200OK
             };
             context.ExceptionHandled = true;
         }

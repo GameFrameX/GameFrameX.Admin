@@ -16,15 +16,9 @@ public sealed class PaymentCallbackConventionAttribute : Attribute, IControllerM
         foreach (var action in controller.Actions)
         {
             var callback = action.Attributes.OfType<PublicCallbackEndpointAttribute>().SingleOrDefault();
-            if (callback?.CallbackKind != "payment")
-            {
-                continue;
-            }
+            if (callback?.CallbackKind != "payment") continue;
 
-            foreach (var selector in action.Selectors)
-            {
-                selector.AttributeRouteModel = new AttributeRouteModel { Template = CallbackTemplate };
-            }
+            foreach (var selector in action.Selectors) selector.AttributeRouteModel = new AttributeRouteModel { Template = CallbackTemplate };
         }
     }
 }

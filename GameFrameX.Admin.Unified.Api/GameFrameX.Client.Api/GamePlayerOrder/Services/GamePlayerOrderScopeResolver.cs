@@ -25,20 +25,18 @@ internal static class GamePlayerOrderScopeResolver
     {
         if (!context.Items.TryGetValue(ApplicationRuntimeResolver.VerifiedSignatureKeyItem, out var verified) ||
             verified is not VerifiedSignatureKey { IsPlayerSession: false } proof || proof.ApplicationId != intent.ApplicationId)
-        {
             throw new GamePlayerOrderException(GamePlayerOrderErrorCode.ScopeMismatch);
-        }
 
         var owner = await RequireOwnerAsync(context, database, packageId, intent.AreaId);
-        if (owner == null) { return null; }
-        if (owner.Value != intent.ApplicationId) { throw new GamePlayerOrderException(GamePlayerOrderErrorCode.ScopeMismatch); }
+        if (owner == null) return null;
+        if (owner.Value != intent.ApplicationId) throw new GamePlayerOrderException(GamePlayerOrderErrorCode.ScopeMismatch);
         return new GamePlayerOrderCaller
         {
             ApplicationId = owner.Value,
             SourcePackageId = packageId,
             UserId = intent.AccountId,
             PlayerId = intent.PlayerId,
-            AreaId = intent.AreaId,
+            AreaId = intent.AreaId
         };
     }
 
@@ -60,7 +58,7 @@ internal static class GamePlayerOrderScopeResolver
         var context = controller.HttpContext;
         var services = context.RequestServices;
         var owner = await RequireOwnerAsync(context, database, packageId, areaId);
-        if (owner == null) { return null; }
+        if (owner == null) return null;
         var applicationId = owner.Value;
 
         // 传输签名只证明应用与包；玩家本人必须另由短期 Bearer 令牌证明。
@@ -71,35 +69,23 @@ internal static class GamePlayerOrderScopeResolver
         }
 
         var authorization = context.Request.Headers.Authorization.ToString();
-        if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
-        {
-            throw Unauthenticated();
-        }
+        if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)) throw Unauthenticated();
 
         var identity = await services.GetRequiredService<ClientApiTokenIssuer>().ValidateAsync(authorization[7..].Trim());
-        if (!identity.IsValid || (identity.ApplicationId > 0 && identity.ApplicationId != applicationId))
-        {
-            throw Unauthenticated();
-        }
+        if (!identity.IsValid || (identity.ApplicationId > 0 && identity.ApplicationId != applicationId)) throw Unauthenticated();
 
         if (identity.SessionKeyId?.StartsWith("u2-session-", StringComparison.Ordinal) == true &&
             (!context.Items.TryGetValue(ApplicationRuntimeResolver.VerifiedSignatureKeyItem, out var verified) ||
              verified is not VerifiedSignatureKey { IsPlayerSession: true } session || session.Kid != identity.SessionKeyId))
-            { throw Unauthenticated(); }
+            throw Unauthenticated();
 
         // 会话绑定：令牌对应的会话必须已绑定同一分包，否则请求来源不可信。
-        if (!await PaymentPackageScope.IsSessionPackageAsync(database, identity, applicationId, packageId))
-        {
-            return null;
-        }
+        if (!await PaymentPackageScope.IsSessionPackageAsync(database, identity, applicationId, packageId)) return null;
 
         await services.GetRequiredService<ApplicationPlayerProfileService>().EnsureAsync(applicationId, identity.UserId);
 
         var player = await database.Queryable<GamePlayerEntity>().FirstAsync(row => row.Id == playerId);
-        if (player == null || player.UserId != identity.UserId || player.AreaId != areaId)
-        {
-            throw new GamePlayerOrderException(GamePlayerOrderErrorCode.ScopeMismatch);
-        }
+        if (player == null || player.UserId != identity.UserId || player.AreaId != areaId) throw new GamePlayerOrderException(GamePlayerOrderErrorCode.ScopeMismatch);
 
         return new GamePlayerOrderCaller
         {
@@ -108,7 +94,7 @@ internal static class GamePlayerOrderScopeResolver
             UserId = identity.UserId,
             PlayerId = playerId,
             AreaId = areaId,
-            PlayerRegisterTime = player.CreatedTime,
+            PlayerRegisterTime = player.CreatedTime
         };
     }
 
@@ -137,9 +123,7 @@ internal static class GamePlayerOrderScopeResolver
     {
         if (!long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var value) || value <= 0 ||
             !string.Equals(text, value.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal))
-        {
             throw new GamePlayerOrderException(GamePlayerOrderErrorCode.InvalidRequest);
-        }
 
         return value;
     }

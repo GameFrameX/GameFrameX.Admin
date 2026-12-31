@@ -53,10 +53,7 @@ internal static class Program
         // 主库连接启动参数（--DbType/--ConnectionString 与 DBTYPE/CONNECTIONSTRING 环境变量，命令行优先）以最高优先级进入配置管线
         builder.Configuration.AddMainDatabaseFromLauncherOptions(launcherOptions, args);
 
-        if (builder.Environment.IsDevelopment())
-        {
-            launcherOptions.IsConsole = true;
-        }
+        if (builder.Environment.IsDevelopment()) launcherOptions.IsConsole = true;
 
         // 共享启动装配：日志 / 雪花 / CORS / MVC / HealthChecks / Swagger 收敛至 Core Bootstrap
         builder.UseHostBootstrapLogging(launcherOptions);
@@ -72,7 +69,7 @@ internal static class Program
         {
             launcherOptions.IsConsole,
             launcherOptions.IsGrafanaLoki,
-            GrafanaLokiUrlConfigured = launcherOptions.GrafanaLokiUrl.IsNotNullOrEmpty(),
+            GrafanaLokiUrlConfigured = launcherOptions.GrafanaLokiUrl.IsNotNullOrEmpty()
         }));
         Console.WriteLine("---------------------------------------------------");
         // 配置雪花ID（Foundation Snowflake 紧凑布局 + WorkerId 防撞， /）：
@@ -84,7 +81,7 @@ internal static class Program
         builder.Services.AddSingleton<LauncherOptions>(launcherOptions);
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddHttpClient();
-        GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment.FulfillmentClient.RegisterTransport(builder.Services);
+        Application.CommerceCenter.GamePlayerOrder.Fulfillment.FulfillmentClient.RegisterTransport(builder.Services);
         builder.Services.AddGameLoginProviders();
         builder.Services.AddScoped<GameSessionLogin>();
         builder.Services.AddScoped<GamePlayerSessionService>();
@@ -124,7 +121,7 @@ internal static class Program
         builder.Services.AddScoped<GameAdvertisementRewardService>();
         builder.Services.AddScoped<RemoteConfigDeliveryService>();
         // 活动/功能开关投放解析器（共享实现，依赖 Scoped 主库仓储，随请求作用域解析）
-        builder.Services.AddScoped<GameFrameX.Application.ClientDelivery.FeatureSwitch.FeatureSwitchDeliveryResolver>();
+        builder.Services.AddScoped<Application.ClientDelivery.FeatureSwitch.FeatureSwitchDeliveryResolver>();
         // 邮件分域：业务邮件（玩家注册 / 找回密码）；平台系统邮件（SystemMessageService 等）走 ISystemEmailSender
         builder.Services.AddScoped<IEmailSender, EmailSender>();
         builder.Services.AddSingleton<Core.Service.Message.ISystemEmailSender,
@@ -153,10 +150,7 @@ internal static class Program
 
         // Swagger 注册与暴露统一用配置开关（与 Web.Api 一致）：开发环境默认开，生产/Docker 用 Swagger:Enabled（环境变量 Swagger__Enabled）开启。
         var enableSwagger = builder.Environment.IsHostSwaggerEnabled(builder.Configuration);
-        if (enableSwagger)
-        {
-            builder.Services.AddHostSwaggerGen();
-        }
+        if (enableSwagger) builder.Services.AddHostSwaggerGen();
 
         var app = builder.Build();
 
@@ -167,10 +161,7 @@ internal static class Program
 
         app.UseMiddleware<OptimisticConcurrencyMiddleware>();
 
-        if (enableSwagger)
-        {
-            app.UseHostSwaggerUi();
-        }
+        if (enableSwagger) app.UseHostSwaggerUi();
 
         // 设置跨域
         app.UseHostCors();
@@ -203,7 +194,6 @@ internal static class Program
             using (var timer = new PeriodicTimer(TimeSpan.FromSeconds(30)))
             {
                 while (await timer.WaitForNextTickAsync())
-                {
                     try
                     {
                         await packageResolver.CheckAndRefreshAsync();
@@ -212,7 +202,6 @@ internal static class Program
                     {
                         /* 静默失败，下次重试 */
                     }
-                }
             }
         });
 

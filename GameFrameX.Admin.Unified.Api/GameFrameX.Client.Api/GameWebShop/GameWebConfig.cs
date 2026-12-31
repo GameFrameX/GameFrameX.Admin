@@ -1,4 +1,4 @@
-﻿﻿namespace GameFrameX.Client.Api.GameWebShop;
+﻿namespace GameFrameX.Client.Api.GameWebShop;
 
 /// <summary>
 /// 网页商城支付配置（系统配置 code=web_shop_params）

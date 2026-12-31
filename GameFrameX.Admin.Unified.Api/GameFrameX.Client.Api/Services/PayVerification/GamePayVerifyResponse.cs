@@ -53,7 +53,7 @@ public sealed class GamePayVerifyResponse
             State = GamePayVerifyState.Succeeded,
             ProviderTransactionId = providerTransactionId,
             ProductId = productId,
-            ReceiptJson = receiptJson,
+            ReceiptJson = receiptJson
         };
     }
 
@@ -64,7 +64,7 @@ public sealed class GamePayVerifyResponse
     /// <returns>pending 态结果</returns>
     public static GamePayVerifyResponse Pending(string message)
     {
-        return new GamePayVerifyResponse { State = GamePayVerifyState.Pending, Message = message, };
+        return new GamePayVerifyResponse { State = GamePayVerifyState.Pending, Message = message };
     }
 
     /// <summary>
@@ -74,6 +74,6 @@ public sealed class GamePayVerifyResponse
     /// <returns>拒绝态结果</returns>
     public static GamePayVerifyResponse Rejected(string message, PaymentErrorCode errorCode = PaymentErrorCode.PayChannelNotSupported)
     {
-        return new GamePayVerifyResponse { State = GamePayVerifyState.Rejected, ErrorCode = errorCode, Message = message, };
+        return new GamePayVerifyResponse { State = GamePayVerifyState.Rejected, ErrorCode = errorCode, Message = message };
     }
 }

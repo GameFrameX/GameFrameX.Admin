@@ -13,7 +13,7 @@ internal static class PlayerBusinessScope
         var services = context.RequestServices;
         var applicationId = await services.GetRequiredService<ApplicationRuntimeResolver>().RequireAsync(context, areaId: areaId);
         var identity = await PlayerSession.RequireIdentityAsync(context, applicationId, userId, accessToken,
-            allowLegacyToken: true, validatedIdentity: validatedIdentity);
+            true, validatedIdentity);
         await services.GetRequiredService<ApplicationPlayerProfileService>().EnsureAsync(applicationId, identity.UserId);
         return applicationId;
     }

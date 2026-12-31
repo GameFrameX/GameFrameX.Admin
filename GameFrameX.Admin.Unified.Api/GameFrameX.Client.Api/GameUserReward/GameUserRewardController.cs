@@ -35,14 +35,12 @@ public class GameUserRewardController : BaseController
         var entities = await _rewardRepository.GetListAsync(x => x.ApplicationId == applicationId && x.UserId == request.UserId && request.RewardKeys.Contains(x.RewardKey));
         var response = new GameUserRewardListResponse();
         foreach (var entity in entities)
-        {
             response.Rewards.Add(new GameUserRewardResponse
             {
                 Key = entity.RewardKey,
                 Content = entity.Content,
-                Status = entity.Status,
+                Status = entity.Status
             });
-        }
 
         return HttpJsonResultData<GameUserRewardListResponse>.Success(response);
     }
@@ -69,18 +67,18 @@ public class GameUserRewardController : BaseController
                 Status = 1,
                 LastToken = request.Token,
                 ReceivedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-                Name = request.Key,
+                Name = request.Key
             };
             try
             {
                 await _rewardRepository.InsertAsync(entity);
-                return HttpJsonResultData<GameUserRewardReceiveResponse>.Success(new GameUserRewardReceiveResponse { Rcode = 0, });
+                return HttpJsonResultData<GameUserRewardReceiveResponse>.Success(new GameUserRewardReceiveResponse { Rcode = 0 });
             }
             catch
             {
                 // 并发首次领取只能复用同应用的唯一记录，不能覆盖已获胜的 token。
                 entity = await _rewardRepository.GetFirstAsync(x => x.ApplicationId == applicationId && x.UserId == request.UserId && x.RewardKey == request.Key);
-                if (entity == null) { throw; }
+                if (entity == null) throw;
             }
         }
 
@@ -89,7 +87,7 @@ public class GameUserRewardController : BaseController
             // token 幂等：同 token 重放返回首次结果 0（客户端响应丢失重试时补发本地奖励；
             // 返回 1 会让客户端跳过发奖造成丢奖）；换新 token 才是真正的重复领取 → 1
             var rcode = entity.LastToken == request.Token ? 0 : 1;
-            return HttpJsonResultData<GameUserRewardReceiveResponse>.Success(new GameUserRewardReceiveResponse { Rcode = rcode, });
+            return HttpJsonResultData<GameUserRewardReceiveResponse>.Success(new GameUserRewardReceiveResponse { Rcode = rcode });
         }
 
         var receivedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -97,9 +95,8 @@ public class GameUserRewardController : BaseController
             .SetColumns(x => new GameUserRewardEntity { Status = 1, LastToken = request.Token, ReceivedAt = receivedAt })
             .Where(x => x.Id == entity.Id && x.ApplicationId == applicationId && x.Status == 0)
             .ExecuteCommandAsync();
-        if (updated > 0)
-            { return HttpJsonResultData<GameUserRewardReceiveResponse>.Success(new GameUserRewardReceiveResponse { Rcode = 0, }); }
+        if (updated > 0) return HttpJsonResultData<GameUserRewardReceiveResponse>.Success(new GameUserRewardReceiveResponse { Rcode = 0 });
         var received = await _rewardRepository.GetFirstAsync(x => x.Id == entity.Id && x.ApplicationId == applicationId);
-        return HttpJsonResultData<GameUserRewardReceiveResponse>.Success(new GameUserRewardReceiveResponse { Rcode = received?.LastToken == request.Token ? 0 : 1, });
+        return HttpJsonResultData<GameUserRewardReceiveResponse>.Success(new GameUserRewardReceiveResponse { Rcode = received?.LastToken == request.Token ? 0 : 1 });
     }
 }

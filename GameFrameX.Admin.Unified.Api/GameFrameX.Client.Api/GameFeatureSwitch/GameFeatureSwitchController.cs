@@ -52,7 +52,7 @@ public class GameFeatureSwitchController : BaseController
             Language = request.Language,
             Channel = request.Channel,
             DeviceId = request.DeviceId,
-            NowUtc = DateTime.UtcNow,
+            NowUtc = DateTime.UtcNow
         });
 
         var response = new FeatureSwitchResponse
@@ -61,21 +61,19 @@ public class GameFeatureSwitchController : BaseController
             // 同版本短路：Switches 置空数组省流量，Version 仍返回供消费方续传
             Unchanged = !string.IsNullOrEmpty(request.Version) && string.Equals(request.Version, result.Version, StringComparison.Ordinal),
             Switches = new List<FeatureSwitchItemResponse>(),
-            ServerTime = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            ServerTime = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
         };
 
         if (!response.Unchanged)
-        {
             response.Switches = result.Switches
-                                        .Select(item => new FeatureSwitchItemResponse
-                                        {
-                                            SwitchKey = item.SwitchKey,
-                                            ValueJson = item.ValueJson,
-                                            StartTime = ToUnixSeconds(item.StartTime),
-                                            EndTime = ToUnixSeconds(item.EndTime),
-                                        })
-                                        .ToList();
-        }
+                .Select(item => new FeatureSwitchItemResponse
+                {
+                    SwitchKey = item.SwitchKey,
+                    ValueJson = item.ValueJson,
+                    StartTime = ToUnixSeconds(item.StartTime),
+                    EndTime = ToUnixSeconds(item.EndTime)
+                })
+                .ToList();
 
         return HttpJsonResultData<FeatureSwitchResponse>.Success(response);
     }
@@ -88,12 +86,9 @@ public class GameFeatureSwitchController : BaseController
     /// <returns>包名候选（至少含请求包名自身）。</returns>
     private string[] BuildPackageCandidates(string packageName, long applicationId)
     {
-        var values = new List<string> { packageName, };
+        var values = new List<string> { packageName };
         var masterName = _packageResolver.Resolve(packageName, applicationId);
-        if (!string.IsNullOrWhiteSpace(masterName) && !string.Equals(masterName, packageName, StringComparison.Ordinal))
-        {
-            values.Add(masterName);
-        }
+        if (!string.IsNullOrWhiteSpace(masterName) && !string.Equals(masterName, packageName, StringComparison.Ordinal)) values.Add(masterName);
 
         return values.Distinct(StringComparer.Ordinal).ToArray();
     }

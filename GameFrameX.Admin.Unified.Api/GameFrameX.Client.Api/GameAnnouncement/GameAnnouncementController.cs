@@ -36,7 +36,7 @@ public class GameAnnouncementController : Controller
     [ProducesResponseType(200, Type = typeof(List<GameAnnouncementResponse>))]
     public async Task<HttpJsonResultData<List<GameAnnouncementResponse>>> List([FromQuery] GameAnnouncementListRequest input)
     {
-        var applicationId = await new GameFrameX.Core.Middleware.ApplicationRuntimeResolver(_repository.AsSugarClient()).RequireAsync(HttpContext, areaId: input?.Id > 0 ? input.Id : null);
+        var applicationId = await new ApplicationRuntimeResolver(_repository.AsSugarClient()).RequireAsync(HttpContext, areaId: input?.Id > 0 ? input.Id : null);
         var res = await GetActiveAnnouncements(applicationId, null, NormalizeLanguage(input?.Language));
         return HttpJsonResultData<List<GameAnnouncementResponse>>.Success(res);
     }
@@ -51,7 +51,7 @@ public class GameAnnouncementController : Controller
     {
         var language = NormalizeLanguage(input?.Language);
         var areaId = input?.Id > 0 ? input.Id : null;
-        var applicationId = await new GameFrameX.Core.Middleware.ApplicationRuntimeResolver(_repository.AsSugarClient()).RequireAsync(HttpContext, areaId: areaId);
+        var applicationId = await new ApplicationRuntimeResolver(_repository.AsSugarClient()).RequireAsync(HttpContext, areaId: areaId);
         var res = await GetActiveAnnouncements(applicationId, areaId, language);
         return HttpJsonResultData<List<GameAnnouncementResponse>>.Success(res);
     }
@@ -59,16 +59,13 @@ public class GameAnnouncementController : Controller
     private async Task<List<GameAnnouncementResponse>> GetActiveAnnouncements(long applicationId, long? areaId, string language)
     {
         var result = new List<GameAnnouncementResponse>();
-        if (areaId.HasValue)
-        {
-            result.AddRange(await GetAnnouncementBucket(applicationId, areaId.Value, language));
-        }
+        if (areaId.HasValue) result.AddRange(await GetAnnouncementBucket(applicationId, areaId.Value, language));
 
         result.AddRange(await GetAnnouncementBucket(applicationId, null, language));
         return result.OrderBy(u => u.AreaId.HasValue ? 0 : 1)
-                     .ThenBy(u => u.Priority)
-                     .ThenByDescending(u => u.CreatedTime)
-                     .ToList();
+            .ThenBy(u => u.Priority)
+            .ThenByDescending(u => u.CreatedTime)
+            .ToList();
     }
 
     private async Task<List<GameAnnouncementResponse>> GetAnnouncementBucket(long applicationId, long? areaId, string language)
@@ -76,10 +73,7 @@ public class GameAnnouncementController : Controller
         if (!string.Equals(language, GameDimensionConst.LanguageDefault, StringComparison.OrdinalIgnoreCase))
         {
             var localized = await QueryActiveAnnouncements(applicationId, areaId, language, false);
-            if (localized.Count > 0)
-            {
-                return localized;
-            }
+            if (localized.Count > 0) return localized;
         }
 
         return await QueryActiveAnnouncements(applicationId, areaId, GameDimensionConst.LanguageDefault, true);
@@ -92,16 +86,16 @@ public class GameAnnouncementController : Controller
         var areaIdValue = areaId.GetValueOrDefault();
 #pragma warning restore CS8629
         return _repository.AsQueryable()
-                          // 全服公告仅表示本应用的全部区服，不能扩展为全库公告。
-                          .Where(u => u.ApplicationId == applicationId)
-                          .Where(u => u.IsActive && u.EndTime > now && u.StartTime < now)
-                          .WhereIF(areaId.HasValue, u => u.AreaId == areaIdValue)
-                          .WhereIF(!areaId.HasValue, u => u.AreaId == null)
-                          .WhereIF(!includeEmptyLanguage, u => u.Language == language)
-                          .WhereIF(includeEmptyLanguage, u => u.Language == language || u.Language == null || u.Language == string.Empty)
-                          .OrderBy(u => u.Priority)
-                          .Select<GameAnnouncementResponse>()
-                          .ToListAsync();
+            // 全服公告仅表示本应用的全部区服，不能扩展为全库公告。
+            .Where(u => u.ApplicationId == applicationId)
+            .Where(u => u.IsActive && u.EndTime > now && u.StartTime < now)
+            .WhereIF(areaId.HasValue, u => u.AreaId == areaIdValue)
+            .WhereIF(!areaId.HasValue, u => u.AreaId == null)
+            .WhereIF(!includeEmptyLanguage, u => u.Language == language)
+            .WhereIF(includeEmptyLanguage, u => u.Language == language || u.Language == null || u.Language == string.Empty)
+            .OrderBy(u => u.Priority)
+            .Select<GameAnnouncementResponse>()
+            .ToListAsync();
     }
 
     private static string NormalizeLanguage(string? language)

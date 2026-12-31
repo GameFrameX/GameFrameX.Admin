@@ -1,4 +1,5 @@
 using GameFrameX.Entity.Business.Game;
+
 namespace GameFrameX.Client.Api.Services.Auth;
 
 /// <summary>已验证的外部主体或已签发的会话。禁止将主体和凭证写入日志。</summary>

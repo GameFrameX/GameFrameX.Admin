@@ -55,24 +55,26 @@ public class GameAppPackageResolver
     /// <remarks>Resolve ownership from a unique enabled server-side package registration.</remarks>
     public long? ResolveApplicationId(string? packageName)
     {
-        if (string.IsNullOrWhiteSpace(packageName)) { return null; }
+        if (string.IsNullOrWhiteSpace(packageName)) return null;
         var owners = _database.Queryable<GameAppPackageEntity>()
             .Where(p => p.PackageName == packageName && p.IsEnabled == true && p.IsDeleted == false)
             .Select(p => p.ApplicationId).Distinct().Take(2).ToList();
-        if (owners.Count != 1 || owners[0] <= 0) { return null; }
+        if (owners.Count != 1 || owners[0] <= 0) return null;
         var applicationId = owners[0];
-        return _database.Queryable<GameFrameX.Entity.Business.ApplicationEntity>()
-            .Any(a => a.Id == applicationId && a.IsEnabled == true && a.IsDeleted == false) ? applicationId : null;
+        return _database.Queryable<ApplicationEntity>()
+            .Any(a => a.Id == applicationId && a.IsEnabled == true && a.IsDeleted == false)
+            ? applicationId
+            : null;
     }
 
     /// <summary>核验签名凭证及可选包名；已明确提供的包名不能改写凭证所属应用。</summary>
     /// <remarks>Validate signed ownership and the optional registered package name.</remarks>
     public async Task<long> RequireApplicationAsync(HttpContext context, string? packageName = null, long? areaId = null)
     {
-        var applicationId = await new GameFrameX.Core.Middleware.ApplicationRuntimeResolver(_database).RequireAsync(context, areaId: areaId);
+        var applicationId = await new ApplicationRuntimeResolver(_database).RequireAsync(context, areaId: areaId);
         if (!string.IsNullOrWhiteSpace(packageName) && !await ApplicationResourceQuery.EnabledPackages(_database, applicationId)
-            .AnyAsync(p => p.PackageName == packageName))
-            { throw new BadHttpRequestException("分包归属不一致", StatusCodes.Status404NotFound); }
+                .AnyAsync(p => p.PackageName == packageName))
+            throw new BadHttpRequestException("分包归属不一致", StatusCodes.Status404NotFound);
         return applicationId;
     }
 
@@ -90,7 +92,8 @@ public class GameAppPackageResolver
     {
         var cache = RefreshCacheIfChanged().Packages;
         return cache.TryGetValue(new PackageKey(applicationId, sourcePackageName), out var masterName)
-            ? masterName : sourcePackageName;
+            ? masterName
+            : sourcePackageName;
     }
 
     /// <summary>
@@ -100,10 +103,7 @@ public class GameAppPackageResolver
     {
         var db = _database;
         var signal = GetSignal(db);
-        if (_cache is { } existing && existing.Signal == signal)
-        {
-            return existing;
-        }
+        if (_cache is { } existing && existing.Signal == signal) return existing;
 
         var refreshed = RefreshCache(db, signal);
         _cache = refreshed;
@@ -114,27 +114,24 @@ public class GameAppPackageResolver
     {
         // 仅"继承"模式的启用子包才允许母包回退；Override/DisableAsync 与禁用子包不进入映射。
         var children = db.Queryable<GameAppPackageEntity>()
-                         .Where(p => p.IsEnabled == true && p.IsDeleted == false)
-                         .Where(p => p.ParentPackageId != null)
-                         .Where(p => p.PlatformInheritanceMode == InheritanceModeEnum.Inherit)
-                         .ToList();
+            .Where(p => p.IsEnabled == true && p.IsDeleted == false)
+            .Where(p => p.ParentPackageId != null)
+            .Where(p => p.PlatformInheritanceMode == InheritanceModeEnum.Inherit)
+            .ToList();
 
         var masterIds = children.Select(p => p.ParentPackageId!.Value).Distinct().ToList();
         var masters = masterIds.Count > 0
-                          ? db.Queryable<GameAppPackageEntity>()
-                              .Where(p => p.IsEnabled == true && p.IsDeleted == false)
-                              .In(masterIds)
-                              .ToList()
-                          : new List<GameAppPackageEntity>();
+            ? db.Queryable<GameAppPackageEntity>()
+                .Where(p => p.IsEnabled == true && p.IsDeleted == false)
+                .In(masterIds)
+                .ToList()
+            : new List<GameAppPackageEntity>();
 
         var cache = new ConcurrentDictionary<PackageKey, string>();
         foreach (var pkg in children)
         {
             var masterName = masters.FirstOrDefault(m => m.Id == pkg.ParentPackageId && m.ApplicationId == pkg.ApplicationId)?.PackageName;
-            if (masterName != null)
-            {
-                cache[new PackageKey(pkg.ApplicationId, pkg.PackageName)] = masterName;
-            }
+            if (masterName != null) cache[new PackageKey(pkg.ApplicationId, pkg.PackageName)] = masterName;
         }
 
         return new PackageCache(signal, cache);
@@ -147,8 +144,8 @@ public class GameAppPackageResolver
     private static PackageCacheSignal GetSignal(ISqlSugarClient db)
     {
         var participantQuery = db.Queryable<GameAppPackageEntity>()
-                                 .Where(p => p.IsEnabled == true && p.IsDeleted == false)
-                                 .Where(p => p.ParentPackageId != null || p.PackageKind == PackageKindEnum.Master);
+            .Where(p => p.IsEnabled == true && p.IsDeleted == false)
+            .Where(p => p.ParentPackageId != null || p.PackageKind == PackageKindEnum.Master);
 
         var count = participantQuery.Count();
         var maxUpdateTime = participantQuery.Max<long?>(p => p.UpdateTime) ?? 0L;

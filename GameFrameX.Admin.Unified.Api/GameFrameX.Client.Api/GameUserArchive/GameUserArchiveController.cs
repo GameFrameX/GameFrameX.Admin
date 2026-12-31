@@ -42,130 +42,62 @@ public class GameUserArchiveController : BaseController
         var applicationId = await PlayerBusinessScope.RequireAsync(this, request.UserId);
         var entity = await _archiveRepository.GetFirstAsync(x => x.ApplicationId == applicationId && x.UserId == request.UserId);
         if (entity != null && entity.SyncTime != request.SyncTime)
-        {
             // 冲突走 body Rcode=3 而非信封错误码：客户端 HandleResponse 对一切信封 code≠0
             // 一律折叠成传输失败（bSuccess=false），旧通道的版本冲突消费分支等的是 body
             // rcode==3，信封错误码永远到不了那个分支（2026-09-07 修复；枚举
             // ArchiveErrorCode.ArchiveSyncConflict=60400001 保留为契约定义）。
-            return HttpJsonResultData<GameUserArchiveUploadResponse>.Success(new GameUserArchiveUploadResponse { Rcode = 3, });
-        }
+            return HttpJsonResultData<GameUserArchiveUploadResponse>.Success(new GameUserArchiveUploadResponse { Rcode = 3 });
 
         var branches = DeserializeBranches(entity);
-        if (InSyncList(request.SyncList, "Energy"))
-        {
-            branches[ArchiveBranchFields.Energy] = request.Energy;
-        }
+        if (InSyncList(request.SyncList, "Energy")) branches[ArchiveBranchFields.Energy] = request.Energy;
 
-        if (InSyncList(request.SyncList, "Board"))
-        {
-            branches[ArchiveBranchFields.Board] = request.Board;
-        }
+        if (InSyncList(request.SyncList, "Board")) branches[ArchiveBranchFields.Board] = request.Board;
 
-        if (InSyncList(request.SyncList, "CacheItem"))
-        {
-            branches[ArchiveBranchFields.CacheItem] = request.CacheItem;
-        }
+        if (InSyncList(request.SyncList, "CacheItem")) branches[ArchiveBranchFields.CacheItem] = request.CacheItem;
 
-        if (InSyncList(request.SyncList, "MainTask"))
-        {
-            branches[ArchiveBranchFields.MainTask] = request.MainTask;
-        }
+        if (InSyncList(request.SyncList, "MainTask")) branches[ArchiveBranchFields.MainTask] = request.MainTask;
 
-        if (InSyncList(request.SyncList, "ItemUnlock"))
-        {
-            branches[ArchiveBranchFields.ItemUnlock] = request.ItemUnlock;
-        }
+        if (InSyncList(request.SyncList, "ItemUnlock")) branches[ArchiveBranchFields.ItemUnlock] = request.ItemUnlock;
 
-        if (InSyncList(request.SyncList, "ShopItem"))
-        {
-            branches[ArchiveBranchFields.ShopItem] = request.ShopItem;
-        }
+        if (InSyncList(request.SyncList, "ShopItem")) branches[ArchiveBranchFields.ShopItem] = request.ShopItem;
 
-        if (InSyncList(request.SyncList, "Shop"))
-        {
-            branches[ArchiveBranchFields.Shop] = request.Shop;
-        }
+        if (InSyncList(request.SyncList, "Shop")) branches[ArchiveBranchFields.Shop] = request.Shop;
 
-        if (InSyncList(request.SyncList, "Inventory"))
-        {
-            branches[ArchiveBranchFields.Inventory] = request.Inventory;
-        }
+        if (InSyncList(request.SyncList, "Inventory")) branches[ArchiveBranchFields.Inventory] = request.Inventory;
 
-        if (InSyncList(request.SyncList, "Item"))
-        {
-            branches[ArchiveBranchFields.Item] = request.Item;
-        }
+        if (InSyncList(request.SyncList, "Item")) branches[ArchiveBranchFields.Item] = request.Item;
 
-        if (InSyncList(request.SyncList, "Tutorial"))
-        {
-            branches[ArchiveBranchFields.Tutorial] = request.Tutorial;
-        }
+        if (InSyncList(request.SyncList, "Tutorial")) branches[ArchiveBranchFields.Tutorial] = request.Tutorial;
 
-        if (InSyncList(request.SyncList, "Orders"))
-        {
-            branches[ArchiveBranchFields.Orders] = request.Orders;
-        }
+        if (InSyncList(request.SyncList, "Orders")) branches[ArchiveBranchFields.Orders] = request.Orders;
 
-        if (InSyncList(request.SyncList, "OrderMeta"))
-        {
-            branches[ArchiveBranchFields.OrderMeta] = request.OrderMeta;
-        }
+        if (InSyncList(request.SyncList, "OrderMeta")) branches[ArchiveBranchFields.OrderMeta] = request.OrderMeta;
 
-        if (InSyncList(request.SyncList, "Misc"))
-        {
-            branches[ArchiveBranchFields.Misc] = request.Misc;
-        }
+        if (InSyncList(request.SyncList, "Misc")) branches[ArchiveBranchFields.Misc] = request.Misc;
 
-        if (InSyncList(request.SyncList, "Bundle"))
-        {
-            branches[ArchiveBranchFields.Bundle] = request.Bundle;
-        }
+        if (InSyncList(request.SyncList, "Bundle")) branches[ArchiveBranchFields.Bundle] = request.Bundle;
 
-        if (InSyncList(request.SyncList, "BundleMeta"))
-        {
-            branches[ArchiveBranchFields.BundleMeta] = request.BundleMeta;
-        }
+        if (InSyncList(request.SyncList, "BundleMeta")) branches[ArchiveBranchFields.BundleMeta] = request.BundleMeta;
 
-        if (InSyncList(request.SyncList, "ActivityData"))
-        {
-            branches[ArchiveBranchFields.ActivityData] = request.ActivityData;
-        }
+        if (InSyncList(request.SyncList, "ActivityData")) branches[ArchiveBranchFields.ActivityData] = request.ActivityData;
 
-        if (InSyncList(request.SyncList, "Profile"))
-        {
-            branches[ArchiveBranchFields.Profile] = request.Profile;
-        }
+        if (InSyncList(request.SyncList, "Profile")) branches[ArchiveBranchFields.Profile] = request.Profile;
 
-        if (InSyncList(request.SyncList, "ReturnUser"))
-        {
-            branches[ArchiveBranchFields.ReturnUser] = request.ReturnUser;
-        }
+        if (InSyncList(request.SyncList, "ReturnUser")) branches[ArchiveBranchFields.ReturnUser] = request.ReturnUser;
 
-        if (InSyncList(request.SyncList, "MainTaskMeta"))
-        {
-            branches[ArchiveBranchFields.MainTaskMeta] = request.MainTaskMeta;
-        }
+        if (InSyncList(request.SyncList, "MainTaskMeta")) branches[ArchiveBranchFields.MainTaskMeta] = request.MainTaskMeta;
 
-        if (InSyncList(request.SyncList, "LocalRewards"))
-        {
-            branches[ArchiveBranchFields.LocalRewards] = request.LocalRewards;
-        }
+        if (InSyncList(request.SyncList, "LocalRewards")) branches[ArchiveBranchFields.LocalRewards] = request.LocalRewards;
 
-        if (InSyncList(request.SyncList, "BiSync"))
-        {
-            branches[ArchiveBranchFields.BiSync] = request.BiSync;
-        }
+        if (InSyncList(request.SyncList, "BiSync")) branches[ArchiveBranchFields.BiSync] = request.BiSync;
 
-        if (InSyncList(request.SyncList, "Notice"))
-        {
-            branches[ArchiveBranchFields.Notice] = request.Notice;
-        }
+        if (InSyncList(request.SyncList, "Notice")) branches[ArchiveBranchFields.Notice] = request.Notice;
 
         // 版本戳毫秒级 + 兜底 +1：同毫秒内连续上传仍严格递增（乐观锁防重放语义）
         var newSyncTime = Math.Max(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), (entity?.SyncTime ?? 0) + 1);
         if (entity == null)
         {
-            entity = new GameUserArchiveEntity { ApplicationId = applicationId, UserId = request.UserId, };
+            entity = new GameUserArchiveEntity { ApplicationId = applicationId, UserId = request.UserId };
             ApplyUploadState(entity, request, branches, newSyncTime);
             await _archiveRepository.InsertAsync(entity);
         }
@@ -175,7 +107,7 @@ public class GameUserArchiveController : BaseController
             await _archiveRepository.UpdateAsync(entity);
         }
 
-        return HttpJsonResultData<GameUserArchiveUploadResponse>.Success(new GameUserArchiveUploadResponse { Rcode = 0, NewSyncTime = newSyncTime, });
+        return HttpJsonResultData<GameUserArchiveUploadResponse>.Success(new GameUserArchiveUploadResponse { Rcode = 0, NewSyncTime = newSyncTime });
     }
 
     /// <summary>
@@ -192,10 +124,7 @@ public class GameUserArchiveController : BaseController
     {
         var applicationId = await PlayerBusinessScope.RequireAsync(this, request.UserId);
         var entity = await _archiveRepository.GetFirstAsync(x => x.ApplicationId == applicationId && x.UserId == request.UserId);
-        if (entity == null)
-        {
-            return HttpJsonResultData<GameUserArchiveDownloadResponse>.Success(new GameUserArchiveDownloadResponse { Rcode = 1, });
-        }
+        if (entity == null) return HttpJsonResultData<GameUserArchiveDownloadResponse>.Success(new GameUserArchiveDownloadResponse { Rcode = 1 });
 
         var branches = DeserializeBranches(entity);
         var result = new GameUserArchiveDownloadResponse
@@ -214,8 +143,8 @@ public class GameUserArchiveController : BaseController
                     Exp = entity.Exp,
                     Progress = long.TryParse(entity.Progress, out var progressValue) ? progressValue : 0,
                     Energy = entity.Energy,
-                    Day = entity.Day,
-                },
+                    Day = entity.Day
+                }
             },
             Energy = Branch(branches, ArchiveBranchFields.Energy),
             Board = Branch(branches, ArchiveBranchFields.Board),
@@ -248,7 +177,7 @@ public class GameUserArchiveController : BaseController
             Badge = entity.Badge,
             BadgeCount = entity.BadgeCount,
             Frame = entity.Frame,
-            FrameCount = entity.FrameCount,
+            FrameCount = entity.FrameCount
         };
         return HttpJsonResultData<GameUserArchiveDownloadResponse>.Success(result);
     }
@@ -265,10 +194,7 @@ public class GameUserArchiveController : BaseController
     {
         var applicationId = await PlayerBusinessScope.RequireAsync(this, null);
         var entity = await _archiveRepository.GetFirstAsync(x => x.ApplicationId == applicationId && x.UserId == request.OtherId);
-        if (entity == null)
-        {
-            return HttpJsonResultData<GameUserArchiveOtherProgressResponse>.Success(new GameUserArchiveOtherProgressResponse { Rcode = 1, });
-        }
+        if (entity == null) return HttpJsonResultData<GameUserArchiveOtherProgressResponse>.Success(new GameUserArchiveOtherProgressResponse { Rcode = 1 });
 
         var response = new GameUserArchiveOtherProgressResponse
         {
@@ -285,7 +211,7 @@ public class GameUserArchiveController : BaseController
             Badge = entity.Badge,
             BadgeCount = entity.BadgeCount,
             Frame = entity.Frame,
-            FrameCount = entity.FrameCount,
+            FrameCount = entity.FrameCount
         };
         return HttpJsonResultData<GameUserArchiveOtherProgressResponse>.Success(response);
     }
@@ -336,29 +262,19 @@ public class GameUserArchiveController : BaseController
     /// </summary>
     private static bool InSyncList(List<string> syncList, string branchName)
     {
-        if (syncList == null)
-        {
-            return false;
-        }
+        if (syncList == null) return false;
 
         var normalized = branchName.Replace("_", string.Empty).ToLowerInvariant();
         foreach (var name in syncList)
-        {
             if (name.Replace("_", string.Empty).ToLowerInvariant() == normalized)
-            {
                 return true;
-            }
-        }
 
         return false;
     }
 
     private static Dictionary<string, List<string>> DeserializeBranches(GameUserArchiveEntity entity)
     {
-        if (entity == null || string.IsNullOrEmpty(entity.BranchesJson))
-        {
-            return new Dictionary<string, List<string>>();
-        }
+        if (entity == null || string.IsNullOrEmpty(entity.BranchesJson)) return new Dictionary<string, List<string>>();
 
         return JsonHelper.Deserialize<Dictionary<string, List<string>>>(entity.BranchesJson, JsonSerializerOptions.Default)
                ?? new Dictionary<string, List<string>>();

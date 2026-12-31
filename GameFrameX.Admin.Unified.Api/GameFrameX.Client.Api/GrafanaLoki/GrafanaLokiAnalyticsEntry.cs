@@ -51,22 +51,13 @@ public sealed class GrafanaLokiAnalyticsEntry
     {
         EventName = eventName;
         // 添加事件数据
-        if (publicProperties == null)
-        {
-            publicProperties = new Dictionary<string, object>();
-        }
+        if (publicProperties == null) publicProperties = new Dictionary<string, object>();
 
-        if (eventData == null)
-        {
-            eventData = new Dictionary<string, object>();
-        }
+        if (eventData == null) eventData = new Dictionary<string, object>();
 
         var result = publicProperties;
 
-        foreach (var kvp in eventData)
-        {
-            result[kvp.Key] = kvp.Value;
-        }
+        foreach (var kvp in eventData) result[kvp.Key] = kvp.Value;
 
         // 设置事件时间
         result["event_time"] = DateTime.UtcNow;

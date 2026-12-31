@@ -56,7 +56,7 @@ public abstract class GameAppPackageFallbackMatcher<TRequest, TEntity> : IFallba
     public async Task<TEntity?> MatchAsync(TRequest request)
     {
         var applicationId = Resolver.ResolveApplicationId(request.PackageName);
-        if (!applicationId.HasValue) { return null; }
+        if (!applicationId.HasValue) return null;
         // 第1轮：原始包名匹配
         var result = await TryMatchWithFallbackAsync(request, applicationId.Value);
 
@@ -83,34 +83,19 @@ public abstract class GameAppPackageFallbackMatcher<TRequest, TEntity> : IFallba
         // 第1级: 完全匹配所有参数
         var result = await FindAsync(BuildExactPredicates(request), applicationId);
         // 第2级: 默认语言
-        if (result == null)
-        {
-            result = await FindAsync(BuildPredicatesWithDefaultLanguage(request), applicationId);
-        }
+        if (result == null) result = await FindAsync(BuildPredicatesWithDefaultLanguage(request), applicationId);
 
         // 第3级: 默认语言 + 默认渠道（或请求渠道）
-        if (result == null)
-        {
-            result = await FindAsync(BuildPredicatesWithDefaultChannel(request), applicationId);
-        }
+        if (result == null) result = await FindAsync(BuildPredicatesWithDefaultChannel(request), applicationId);
 
         // 第4级: 默认版本
-        if (result == null)
-        {
-            result = await FindAsync(BuildPredicatesWithDefaultVersion(request), applicationId);
-        }
+        if (result == null) result = await FindAsync(BuildPredicatesWithDefaultVersion(request), applicationId);
 
         // 第5级: 默认包名
-        if (result == null)
-        {
-            result = await FindAsync(BuildPredicatesWithDefaultPackage(request), applicationId);
-        }
+        if (result == null) result = await FindAsync(BuildPredicatesWithDefaultPackage(request), applicationId);
 
         // 第6级: 默认平台
-        if (result == null)
-        {
-            result = await FindAsync(BuildPredicatesWithDefaultPlatform(request), applicationId);
-        }
+        if (result == null) result = await FindAsync(BuildPredicatesWithDefaultPlatform(request), applicationId);
 
         return result;
     }
@@ -173,5 +158,4 @@ public abstract class GameAppPackageFallbackMatcher<TRequest, TEntity> : IFallba
     /// <param name="newPackageName">新的包名</param>
     /// <returns>克隆的新请求对象</returns>
     protected abstract TRequest CloneRequestWithPackage(TRequest request, string newPackageName);
-
 }

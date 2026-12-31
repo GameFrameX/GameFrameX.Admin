@@ -49,6 +49,4 @@ public class AssetPackageVersionRequest : IPackageRequest
     /// 机器码
     /// </summary>
     public string DeviceUniqueIdentifier { get; set; } = null!;
-
-
 }

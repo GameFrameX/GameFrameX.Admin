@@ -50,10 +50,7 @@ public static class ClientApiPlatformDefaults
     /// <returns>钳制后的有效期分钟数，至少 1 分钟。</returns>
     public static int ClampTokenLifetimeMinutes(int configured)
     {
-        if (configured <= 0)
-        {
-            return ClientApiTokenLifetimeMinutesDefault;
-        }
+        if (configured <= 0) return ClientApiTokenLifetimeMinutesDefault;
 
         return Math.Min(Math.Max(configured, 1), ClientApiTokenLifetimeMinutesMax);
     }
@@ -66,16 +63,10 @@ public static class ClientApiPlatformDefaults
     /// <returns>归一化后的 Unix 秒到期时间。</returns>
     public static long NormalizeGameLoginTicketExpireTime(long configuredExpireTime, long now)
     {
-        if (configuredExpireTime == 0)
-        {
-            return 0;
-        }
+        if (configuredExpireTime == 0) return 0;
 
         var defaultExpireTime = now + GameLoginTicketLifetimeSecondsDefault;
-        if (configuredExpireTime < 0 || configuredExpireTime <= now)
-        {
-            return defaultExpireTime;
-        }
+        if (configuredExpireTime < 0 || configuredExpireTime <= now) return defaultExpireTime;
 
         var maxExpireTime = now + GameLoginTicketLifetimeSecondsMax;
         return Math.Min(configuredExpireTime, maxExpireTime);

@@ -4,7 +4,6 @@ using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 // 本项目主要遵循 MIT 许可证和 Apache 许可证（版本 2.0）进行分发和使用。许可证位于源代码树根目录中的 LICENSE 文件。
 //
 // 不得利用本项目从事危害国家安全、扰乱社会秩序、侵犯他人合法权益等法律法规禁止的活动！任何基于本项目二次开发而产生的一切法律纠纷和责任，我们不承担任何责任！
-
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Client.Api.Services.PublicCallback;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
@@ -60,7 +59,6 @@ public partial class GamePlayerOrderController
         var groups = _paymentChannelFactory.GetOptionSettings("wechat").OfType<WechatPayOptionSetting>()
             .GroupBy(s => new { s.WechatPayAppId, s.WechatPayMerchantId }).ToList();
         foreach (var setting in groups.Select(group => group.First()))
-        {
             try
             {
                 var client = await WechatTenpayClientFactory.GetClientAsync(setting);
@@ -80,7 +78,6 @@ public partial class GamePlayerOrderController
             {
                 LogHelper.Warning($"微信支付回调验签异常（候选配置） - merchant:{setting.WechatPayMerchantId}, error:{ex.Message}");
             }
-        }
 
         if (CallbackVersions.Accept(HttpContext, verified) == null || matchedSetting == null || callbackEvent == null)
         {
@@ -89,22 +86,17 @@ public partial class GamePlayerOrderController
         }
 
         // 只处理支付成功通知，其余通知类型（退款等）直接确认，避免微信对可忽略事件持续重试
-        if (!"TRANSACTION.SUCCESS".Equals(callbackEvent.EventType))
-        {
-            return WechatPaySuccess();
-        }
+        if (!"TRANSACTION.SUCCESS".Equals(callbackEvent.EventType)) return WechatPaySuccess();
 
         // 仅允许已验签的同一商户组内，在解密失败后回试前代凭据。
         TransactionResource? resource = null;
         var merchant = groups.Single(g => ReferenceEquals(g.First(), matchedSetting));
         foreach (var setting in merchant)
-        {
             try
             {
-                var decryptor = clients.TryGetValue(setting, out var existing) ? existing :
-                    await WechatTenpayClientFactory.GetClientAsync(setting);
+                var decryptor = clients.TryGetValue(setting, out var existing) ? existing : await WechatTenpayClientFactory.GetClientAsync(setting);
                 resource = decryptor.DecryptEventResource<TransactionResource>(callbackEvent);
-                if (resource == null) { continue; }
+                if (resource == null) continue;
                 matchedSetting = setting;
                 break;
             }
@@ -112,10 +104,10 @@ public partial class GamePlayerOrderController
             {
                 LogHelper.Warning("微信支付回调资源解密失败");
             }
-        }
-        if (resource == null) { return WechatPayFail("回调资源解密失败"); }
+
+        if (resource == null) return WechatPayFail("回调资源解密失败");
         var decryptable = merchant.Where(s => s.WechatPayApiV3Secret == matchedSetting.WechatPayApiV3Secret);
-        if (CallbackVersions.Accept(HttpContext, decryptable) == null) { return WechatPayFail("回调凭据不一致"); }
+        if (CallbackVersions.Accept(HttpContext, decryptable) == null) return WechatPayFail("回调凭据不一致");
         if (resource.TradeState != "SUCCESS" || resource.Amount == null)
         {
             LogHelper.Warning($"微信支付回调交易状态异常 - outTradeNo:{resource.OutTradeNumber}, tradeState:{resource.TradeState}");
@@ -163,7 +155,7 @@ public partial class GamePlayerOrderController
                 ProviderTransactionId = resource.TransactionId,
                 AmountMinor = (long)resource.Amount.Total,
                 Currency = resource.Amount.Currency ?? string.Empty,
-                RawPayloadJson = JsonHelper.Serialize(new { orderId, resource.OutTradeNumber, resource.TransactionId, resource.Amount.Total }),
+                RawPayloadJson = JsonHelper.Serialize(new { orderId, resource.OutTradeNumber, resource.TransactionId, resource.Amount.Total })
             };
             GamePlayerOrderPaymentOutcome outcome;
             try
@@ -179,7 +171,9 @@ public partial class GamePlayerOrderController
             {
                 LogHelper.Warning($"微信支付回调支付确认未通过 - orderId:{orderId}, result={outcome.Result}, reason={outcome.Reason}");
                 return WechatPayFail(outcome.Reason is GamePlayerOrderPaymentRejectionReasons.AmountMismatch or GamePlayerOrderPaymentRejectionReasons.CurrencyMismatch
-                    or GamePlayerOrderPaymentRejectionReasons.CurrencyMissing ? "金额不匹配" : "支付确认未通过");
+                    or GamePlayerOrderPaymentRejectionReasons.CurrencyMissing
+                    ? "金额不匹配"
+                    : "支付确认未通过");
             }
 
             // 发货：失败返回 FAIL 由微信重试，发货链路（账本按意图键幂等）自身幂等
@@ -197,7 +191,7 @@ public partial class GamePlayerOrderController
         {
             StatusCode = StatusCodes.Status200OK,
             ContentType = "application/json",
-            Content = "{\"code\":\"SUCCESS\"}",
+            Content = "{\"code\":\"SUCCESS\"}"
         };
     }
 
@@ -210,7 +204,7 @@ public partial class GamePlayerOrderController
         {
             StatusCode = StatusCodes.Status500InternalServerError,
             ContentType = "application/json",
-            Content = JsonHelper.Serialize(new { code = "FAIL", message, }),
+            Content = JsonHelper.Serialize(new { code = "FAIL", message })
         };
     }
 }

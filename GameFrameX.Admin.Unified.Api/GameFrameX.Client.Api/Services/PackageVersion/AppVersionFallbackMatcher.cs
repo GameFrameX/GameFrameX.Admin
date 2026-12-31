@@ -107,7 +107,7 @@ public class AppVersionFallbackMatcher : GameAppPackageFallbackMatcher<GameAppVe
             PackageName = newPackageName,
             AppVersion = request.AppVersion,
             Language = request.Language,
-            Channel = request.Channel,
+            Channel = request.Channel
         };
     }
 }

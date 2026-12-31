@@ -58,12 +58,10 @@ public sealed class GamePlayerOrderAuthorizationService
     public async Task<HttpJsonResultData<GamePlayerOrderAuthorizeResponse>> AuthorizeAsync(HttpContext context, long packageId, GamePlayerOrderAuthorizeRequest request)
     {
         long applicationId;
+
         void RecordRejection(string reason)
         {
-            if (request.BindVerifiedAccount)
-            {
-                _logger?.LogWarning("微信绑定拒写，包 {PackageId}，原因 {Reason}", packageId, reason);
-            }
+            if (request.BindVerifiedAccount) _logger?.LogWarning("微信绑定拒写，包 {PackageId}，原因 {Reason}", packageId, reason);
         }
 
         if (packageId <= 0)
@@ -81,32 +79,23 @@ public sealed class GamePlayerOrderAuthorizationService
         {
             RecordRejection(exception.StatusCode == StatusCodes.Status403Forbidden ? "应用归属不可判定" : "分包归属不可判定");
             // 缺少可信应用上下文按归属不可判定；分包不可信按包身份不成立。
-            if (exception.StatusCode == StatusCodes.Status403Forbidden)
-            {
-                return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error((int)GamePlayerOrderErrorCode.ScopeMismatch, ErrorLocalizer.Localize(GamePlayerOrderErrorCode.ScopeMismatch));
-            }
+            if (exception.StatusCode == StatusCodes.Status403Forbidden) return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error((int)GamePlayerOrderErrorCode.ScopeMismatch, ErrorLocalizer.Localize(GamePlayerOrderErrorCode.ScopeMismatch));
 
             return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error((int)PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
         }
 
         var options = _optionsProvider.FindForPackage(applicationId, packageId);
-        if (options == null || options.RequirePurchaseEnvelope || string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(GameFrameX.Core.Service.Business.SecretCrypto.KeyEnvironmentVariable)))
+        if (options == null || options.RequirePurchaseEnvelope || string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(Core.Service.Business.SecretCrypto.KeyEnvironmentVariable)))
         {
             RecordRejection("微信配置缺失或无法唯一确定");
             return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error((int)GamePlayerOrderErrorCode.NotConfigured, ErrorLocalizer.Localize(GamePlayerOrderErrorCode.NotConfigured));
         }
 
-        if (string.IsNullOrWhiteSpace(request.Code) || request.Code.Length > 256)
-        {
-            return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error((int)AuthErrorCode.AuthorizeInvalid, ErrorLocalizer.Localize(AuthErrorCode.AuthorizeInvalid));
-        }
+        if (string.IsNullOrWhiteSpace(request.Code) || request.Code.Length > 256) return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error((int)AuthErrorCode.AuthorizeInvalid, ErrorLocalizer.Localize(AuthErrorCode.AuthorizeInvalid));
 
         var provider = new WeChatMiniGameLoginProvider(_optionsProvider, _identityClient, _sessionStore);
         var identity = await provider.VerifyCodeAsync(applicationId, packageId, request.Code, context.RequestAborted);
-        if (identity?.SavePaymentSessionAsync == null || identity.PlatformId != options.AppId)
-        {
-            return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error((int)AuthErrorCode.AuthorizeInvalid, ErrorLocalizer.Localize(AuthErrorCode.AuthorizeInvalid));
-        }
+        if (identity?.SavePaymentSessionAsync == null || identity.PlatformId != options.AppId) return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error((int)AuthErrorCode.AuthorizeInvalid, ErrorLocalizer.Localize(AuthErrorCode.AuthorizeInvalid));
 
         var db = _users.AsSugarClient();
         var weChatApplicationId = options.AppId;
@@ -144,10 +133,7 @@ public sealed class GamePlayerOrderAuthorizationService
                     }
                     else
                     {
-                        if (await _users.AsQueryable().Where(row => row.Id == account.UserId && row.Status == GameUserStatus.Active).CountAsync() != 1)
-                        {
-                            rejection = "未找到唯一有效账号";
-                        }
+                        if (await _users.AsQueryable().Where(row => row.Id == account.UserId && row.Status == GameUserStatus.Active).CountAsync() != 1) rejection = "未找到唯一有效账号";
                     }
                 }
             }
@@ -159,7 +145,6 @@ public sealed class GamePlayerOrderAuthorizationService
             }
 
             if (binding == null)
-            {
                 try
                 {
                     binding = await db.Insertable(new GameWeChatMiniGameBindingEntity
@@ -174,29 +159,16 @@ public sealed class GamePlayerOrderAuthorizationService
                     binding = await db.Queryable<GameWeChatMiniGameBindingEntity>().FirstAsync(row => row.ApplicationId == applicationId &&
                                                                                                       row.WeChatApplicationId == options.AppId && row.PayerDigest == payer && row.UserId == account.UserId &&
                                                                                                       row.IsEnabled == true && row.IsDeleted == false);
-                    if (binding == null)
-                    {
-                        RecordRejection("唯一约束冲突且无法确认同一归属");
-                    }
+                    if (binding == null) RecordRejection("唯一约束冲突且无法确认同一归属");
                 }
-            }
         }
 
         var user = binding == null ? null : await _users.AsQueryable().FirstAsync(row => row.Id == binding.UserId);
-        if (user == null)
-        {
-            return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error((int)AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
-        }
+        if (user == null) return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error((int)AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
 
-        if (user.Status == GameUserStatus.Deleted)
-        {
-            return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error((int)AccountErrorCode.AccountDeleting, ErrorLocalizer.Localize(AccountErrorCode.AccountDeleting));
-        }
+        if (user.Status == GameUserStatus.Deleted) return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error((int)AccountErrorCode.AccountDeleting, ErrorLocalizer.Localize(AccountErrorCode.AccountDeleting));
 
-        if (user.Status != GameUserStatus.Active)
-        {
-            return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error((int)AccountErrorCode.AccountDisabled, ErrorLocalizer.Localize(AccountErrorCode.AccountDisabled));
-        }
+        if (user.Status != GameUserStatus.Active) return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error((int)AccountErrorCode.AccountDisabled, ErrorLocalizer.Localize(AccountErrorCode.AccountDisabled));
 
         var sessionKeyId = "u2-session-" + Guid.NewGuid().ToString("N");
         context.Response.Headers.CacheControl = "no-store";
@@ -213,7 +185,7 @@ public sealed class GamePlayerOrderAuthorizationService
             ExpireAt = token.ExpireTime,
             SessionKeyId = sessionKey.Kid,
             UserId = user.Id.ToString(CultureInfo.InvariantCulture),
-            SessionKeySecret = sessionKey.Secret,
+            SessionKeySecret = sessionKey.Secret
         });
     }
 
@@ -221,17 +193,14 @@ public sealed class GamePlayerOrderAuthorizationService
     {
         var db = _users.AsSugarClient();
         var players = await db.Queryable<GamePlayerEntity>().Where(player => player.UserId == userId && player.IsEnabled == true && player.IsDeleted == false &&
-                                                                       SqlFunc.Subqueryable<GameAreaEntity>().Where(area => area.Id == player.AreaId && area.ApplicationId == applicationId &&
-                                                                                                                            area.IsDeleted == false && area.IsEnabled == true).Any()).OrderBy(player => player.Id).ToListAsync();
+                                                                             SqlFunc.Subqueryable<GameAreaEntity>().Where(area => area.Id == player.AreaId && area.ApplicationId == applicationId &&
+                                                                                                                                  area.IsDeleted == false && area.IsEnabled == true).Any()).OrderBy(player => player.Id).ToListAsync();
         var policies = await db.Queryable<GamePlayerOrderPolicyEntity>().Where(policy => policy.ApplicationId == applicationId).ToListAsync();
         var result = new List<GamePlayerOrderPlayerOptionResponse>();
         foreach (var player in players)
         {
             var policy = GamePlayerOrderPolicyService.SelectEffectivePolicy(policies, player.AreaId);
-            if (policy == null || string.IsNullOrWhiteSpace(policy.CatalogVersion))
-            {
-                continue;
-            }
+            if (policy == null || string.IsNullOrWhiteSpace(policy.CatalogVersion)) continue;
 
             result.Add(new GamePlayerOrderPlayerOptionResponse
             {

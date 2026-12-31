@@ -18,16 +18,13 @@ public static class RemoteConfigRolloutMatcher
     /// <returns>命中返回 true，否则返回 false。</returns>
     public static bool IsMatch(GameAppRemoteConfigEntity record, string? deviceId)
     {
-        if (record.IsEnabled == false)
-        {
-            return false;
-        }
+        if (record.IsEnabled == false) return false;
 
         return StableDeviceRolloutMatcher.IsMatch(
-            recordId: record.Id,
-            deviceId: deviceId,
-            rolloutPercent: record.RolloutPercent,
-            deviceWhitelistJson: record.DeviceWhitelistJson);
+            record.Id,
+            deviceId,
+            record.RolloutPercent,
+            record.DeviceWhitelistJson);
     }
 
     /// <summary>
@@ -41,10 +38,10 @@ public static class RemoteConfigRolloutMatcher
         string? deviceId)
     {
         return candidates.Where(item => IsMatch(item.Record, deviceId))
-                         .OrderByDescending(item => item.Record.Priority)
-                         .ThenByDescending(item => item.Score)
-                         .ThenByDescending(item => item.Record.Id)
-                         .Select(item => item.Record)
-                         .FirstOrDefault();
+            .OrderByDescending(item => item.Record.Priority)
+            .ThenByDescending(item => item.Score)
+            .ThenByDescending(item => item.Record.Id)
+            .Select(item => item.Record)
+            .FirstOrDefault();
     }
 }

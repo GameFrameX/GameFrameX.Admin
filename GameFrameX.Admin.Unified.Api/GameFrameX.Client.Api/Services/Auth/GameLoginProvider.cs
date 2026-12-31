@@ -7,6 +7,7 @@ namespace GameFrameX.Client.Api.Services.Auth;
 public abstract class GameLoginProvider<TCredential> : IGameLoginProvider where TCredential : class
 {
     public abstract string Name { get; }
+
     public virtual string GetPlatformId(long applicationId, long packageId)
     {
         return string.Empty;
@@ -23,6 +24,7 @@ public abstract class GameLoginProvider<TCredential> : IGameLoginProvider where 
         {
             return Task.FromResult<GameLoginProof?>(null);
         }
+
         return value != null && Validate(value)
             ? VerifyCredentialAsync(applicationId, packageId, value, cancellation)
             : Task.FromResult<GameLoginProof?>(null);
@@ -34,6 +36,7 @@ public abstract class GameLoginProvider<TCredential> : IGameLoginProvider where 
     }
 
     protected abstract bool Validate(TCredential credential);
+
     protected abstract Task<GameLoginProof?> VerifyCredentialAsync(long applicationId, long packageId,
         TCredential credential, CancellationToken cancellation);
 }

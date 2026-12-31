@@ -65,24 +65,22 @@ public class GameUserSessionController : BaseController
     [HttpPost]
     public async Task<HttpJsonResultData<GameUserSessionLoginResponse>> Login([FromBody] GameUserSessionLoginRequest request)
     {
-        var applicationId = await new GameFrameX.Core.Middleware.ApplicationRuntimeResolver(_userRepository.Context).RequireAsync(HttpContext);
-        await GameFrameX.Client.Api.Services.Auth.PlayerSession.RequireIdentityAsync(HttpContext, applicationId,
+        var applicationId = await new ApplicationRuntimeResolver(_userRepository.Context).RequireAsync(HttpContext);
+        await Services.Auth.PlayerSession.RequireIdentityAsync(HttpContext, applicationId,
             request.UserId, allowLegacyToken: true);
         // 已注销账号保留旧协议拒绝码，不签发会话、不创建应用档案。
         var user = await _userRepository.GetFirstAsync(x => x.Id == request.UserId);
         if (user != null && user.Status == GameUserStatus.Deleted)
-        {
             return HttpJsonResultData<GameUserSessionLoginResponse>.Success(new GameUserSessionLoginResponse
             {
                 Rcode = 2,
                 LogoutTime = user.DeletedTime ?? 0,
-                RequestId = request.RequestId,
+                RequestId = request.RequestId
             });
-        }
         // 档案建联与存档会话标记一起提交；配置读取等后续失败时不留下半完成登录。同一账号并发首次建档由档案唯一索引仲裁，冲突时回滚重试。
         return await SqlSugarTransactionRunner.ExecuteMainAsync(_userRepository.Context, async () =>
         {
-            await new GameFrameX.Core.Middleware.ApplicationPlayerProfileService(_userRepository.Context).EnsureAsync(applicationId, request.UserId);
+            await new ApplicationPlayerProfileService(_userRepository.Context).EnsureAsync(applicationId, request.UserId);
 
             // 版本过低：保留客户端拒绝码，不建立存档会话。
             if (IsClientVersionTooLow(request.Version, MinClientVersion))
@@ -90,7 +88,7 @@ public class GameUserSessionController : BaseController
                 var rejected = HttpJsonResultData<GameUserSessionLoginResponse>.Success(new GameUserSessionLoginResponse
                 {
                     Rcode = 1,
-                    RequestId = request.RequestId,
+                    RequestId = request.RequestId
                 });
                 return rejected;
             }
@@ -128,11 +126,11 @@ public class GameUserSessionController : BaseController
                 UpdateDeviceModel = updateDeviceModel,
                 Session = session,
                 HeartBeatInterval = HeartBeatIntervalDefault,
-                HeartBeatIntervalIdle = HeartBeatIntervalIdleDefault,
+                HeartBeatIntervalIdle = HeartBeatIntervalIdleDefault
             });
             return result;
         }, failure => GamePlayerOrderStorage.IsUniqueViolation(failure)
-                       || failure.GetBaseException() is Npgsql.PostgresException { SqlState: "25P02" });
+                      || failure.GetBaseException() is Npgsql.PostgresException { SqlState: "25P02" });
     }
 
     /// <summary>
@@ -140,15 +138,9 @@ public class GameUserSessionController : BaseController
     /// </summary>
     internal static bool IsClientVersionTooLow(string clientVersion, string minVersion)
     {
-        if (Version.TryParse(minVersion, out var min) == false)
-        {
-            return false;
-        }
+        if (Version.TryParse(minVersion, out var min) == false) return false;
 
-        if (Version.TryParse(clientVersion, out var version) == false)
-        {
-            return false;
-        }
+        if (Version.TryParse(clientVersion, out var version) == false) return false;
 
         return version < min;
     }
@@ -165,30 +157,20 @@ public class GameUserSessionController : BaseController
     {
         var uploaded = new Dictionary<string, string>();
         if (entries != null)
-        {
             foreach (var entry in entries)
-            {
                 uploaded[entry.ConfigKey] = entry.ConfigMd5 ?? string.Empty;
-            }
-        }
 
         var effective = await GameServerConfigProvider.LoadEffectiveAsync(_serverConfigRepository, applicationId);
         var config = new Dictionary<string, object>(effective.Count);
         foreach (var pair in effective)
-        {
             if (uploaded.TryGetValue(pair.Key, out var clientMd5) && clientMd5 == pair.Value.Md5)
-            {
-                config[pair.Key] = new Dictionary<string, string> { [GameFrameX.Core.Service.Business.ServerConfigurationFields.Md5] = pair.Value.Md5, };
-            }
+                config[pair.Key] = new Dictionary<string, string> { [Core.Service.Business.ServerConfigurationFields.Md5] = pair.Value.Md5 };
             else
-            {
                 config[pair.Key] = new Dictionary<string, object>
                 {
-                    [GameFrameX.Core.Service.Business.ServerConfigurationFields.Md5] = pair.Value.Md5,
-                    [GameFrameX.Core.Service.Business.ServerConfigurationFields.Config] = System.Text.Json.JsonDocument.Parse(pair.Value.Config).RootElement.Clone(),
+                    [Core.Service.Business.ServerConfigurationFields.Md5] = pair.Value.Md5,
+                    [Core.Service.Business.ServerConfigurationFields.Config] = System.Text.Json.JsonDocument.Parse(pair.Value.Config).RootElement.Clone()
                 };
-            }
-        }
 
         return JsonHelper.Serialize(config, System.Text.Json.JsonSerializerOptions.Default);
     }

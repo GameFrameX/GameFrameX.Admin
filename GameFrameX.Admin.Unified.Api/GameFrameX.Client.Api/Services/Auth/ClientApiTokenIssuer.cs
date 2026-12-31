@@ -56,15 +56,12 @@ public sealed class ClientApiTokenIssuer
                 new Claim("applicationId", applicationId.ToString(System.Globalization.CultureInfo.InvariantCulture)),
                 new Claim("status", user.Status.ToString()),
                 new Claim("provider", provider ?? string.Empty),
-                new Claim(JwtRegisteredClaimNames.Jti, sessionKeyId ?? Guid.NewGuid().ToString("N")),
+                new Claim(JwtRegisteredClaimNames.Jti, sessionKeyId ?? Guid.NewGuid().ToString("N"))
             }),
-            SigningCredentials = CreateSigningCredentials(signingKey, "client-api-hmac-v1"),
+            SigningCredentials = CreateSigningCredentials(signingKey, "client-api-hmac-v1")
         };
 
-        if (purchasePackageId is > 0)
-        {
-            descriptor.Subject.AddClaim(new Claim("purchasePackageId", purchasePackageId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-        }
+        if (purchasePackageId is > 0) descriptor.Subject.AddClaim(new Claim("purchasePackageId", purchasePackageId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         return new ClientApiTokenResponse(_handler.CreateToken(descriptor), TimerHelper.DateTimeToSeconds(expiresAt.UtcDateTime, true));
     }
 
@@ -83,10 +80,7 @@ public sealed class ClientApiTokenIssuer
 
     private async Task<ClientApiTokenValidationResponse> ValidateCoreAsync(string token, bool distinguishExpiration)
     {
-        if (string.IsNullOrWhiteSpace(token))
-        {
-            return ClientApiTokenValidationResponse.Fail;
-        }
+        if (string.IsNullOrWhiteSpace(token)) return ClientApiTokenValidationResponse.Fail;
 
         string? signingKey;
         if (_database == null)
@@ -105,24 +99,27 @@ public sealed class ClientApiTokenIssuer
             {
                 return ClientApiTokenValidationResponse.Fail;
             }
+
             // 未验证的声明只用于选择验签材料，绝不作为已认证归属；旧令牌仅在策略唯一时兼容。
-            var query = _database.Queryable<GameFrameX.Entity.Business.ClientApiConfig.ClientApiPolicyEntity>()
+            var query = _database.Queryable<Entity.Business.ClientApiConfig.ClientApiPolicyEntity>()
                 .Where(x => x.IsEnabled == true && x.IsDeleted == false);
-            GameFrameX.Entity.Business.ClientApiConfig.ClientApiPolicyEntity? row;
+            Entity.Business.ClientApiConfig.ClientApiPolicyEntity? row;
             if (candidateApplication > 0)
-                { row = await query.Where(x => x.ApplicationId == candidateApplication).OrderByDescending(x => x.Id).FirstAsync(); }
+            {
+                row = await query.Where(x => x.ApplicationId == candidateApplication).OrderByDescending(x => x.Id).FirstAsync();
+            }
             else
             {
                 var rows = await query.Take(2).ToListAsync();
                 row = rows.Count == 1 ? rows[0] : null;
             }
-            signingKey = GameFrameX.Core.Service.Business.SecretCrypto.DecryptCached(row?.SigningKey);
+
+            signingKey = Core.Service.Business.SecretCrypto.DecryptCached(row?.SigningKey);
         }
+
         if (string.IsNullOrWhiteSpace(signingKey))
-        {
             // 当前策略行未配置签名密钥，无法校验任何令牌
             return ClientApiTokenValidationResponse.Fail;
-        }
 
         var parameters = new TokenValidationParameters
         {
@@ -133,7 +130,7 @@ public sealed class ClientApiTokenIssuer
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
             IssuerSigningKey = CreateSecurityKey(signingKey),
-            ClockSkew = TimeSpan.FromSeconds(10),
+            ClockSkew = TimeSpan.FromSeconds(10)
         };
         var result = await _handler.ValidateTokenAsync(token, parameters);
         var expired = distinguishExpiration && !result.IsValid && result.Exception is SecurityTokenExpiredException;
@@ -146,10 +143,7 @@ public sealed class ClientApiTokenIssuer
             result = await _handler.ValidateTokenAsync(token, parameters);
         }
 
-        if (!result.IsValid)
-        {
-            return ClientApiTokenValidationResponse.Fail;
-        }
+        if (!result.IsValid) return ClientApiTokenValidationResponse.Fail;
 
         var claims = result.ClaimsIdentity.Claims.ToArray();
         var tokenUse = claims.FirstOrDefault(c => c.Type == TokenUseClaim)?.Value;
@@ -157,10 +151,13 @@ public sealed class ClientApiTokenIssuer
                          claims.FirstOrDefault(c => c.Type == JwtRegisteredClaimNames.Sub)?.Value;
         long.TryParse(claims.FirstOrDefault(c => c.Type == "applicationId")?.Value, out var applicationId);
         return tokenUse == ClientApiAccessTokenUse && long.TryParse(userIdText, out var userId)
-                   ? new ClientApiTokenValidationResponse(!expired, userId, applicationId) { IsExpired = expired, SessionKeyId = claims.FirstOrDefault(c => c.Type == JwtRegisteredClaimNames.Jti)?.Value,
-                       Provider = claims.FirstOrDefault(c => c.Type == "provider")?.Value,
-                       PurchasePackageId = long.TryParse(claims.FirstOrDefault(c => c.Type == "purchasePackageId")?.Value, out var pkg) ? pkg : null }
-                   : ClientApiTokenValidationResponse.Fail;
+            ? new ClientApiTokenValidationResponse(!expired, userId, applicationId)
+            {
+                IsExpired = expired, SessionKeyId = claims.FirstOrDefault(c => c.Type == JwtRegisteredClaimNames.Jti)?.Value,
+                Provider = claims.FirstOrDefault(c => c.Type == "provider")?.Value,
+                PurchasePackageId = long.TryParse(claims.FirstOrDefault(c => c.Type == "purchasePackageId")?.Value, out var pkg) ? pkg : null
+            }
+            : ClientApiTokenValidationResponse.Fail;
     }
 
     internal SigningCredentials CreateSigningCredentials(string configuredKey, string keyId)
@@ -172,10 +169,7 @@ public sealed class ClientApiTokenIssuer
 
     private static SymmetricSecurityKey CreateSecurityKey(string configuredKey)
     {
-        if (string.IsNullOrWhiteSpace(configuredKey))
-        {
-            throw new InvalidOperationException("Client API token signing key is not configured.");
-        }
+        if (string.IsNullOrWhiteSpace(configuredKey)) throw new InvalidOperationException("Client API token signing key is not configured.");
 
         return new SymmetricSecurityKey(SHA256.HashData(Encoding.UTF8.GetBytes(configuredKey)));
     }

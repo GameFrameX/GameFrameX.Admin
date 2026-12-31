@@ -41,13 +41,10 @@ public class GameRemoteConfigController : BaseController<GameAppRemoteConfigEnti
             AppVersion = remoteConfigRequest.AppVersion,
             Language = remoteConfigRequest.Language,
             Channel = remoteConfigRequest.Channel,
-            DeviceId = remoteConfigRequest.DeviceId,
+            DeviceId = remoteConfigRequest.DeviceId
         });
 
-        if (gameRemoteConfig == null)
-        {
-            return HttpJsonResultData<RemoteConfigResponse>.Error((int)CommonErrorCode.NotFound, ErrorLocalizer.Localize(CommonErrorCode.NotFound));
-        }
+        if (gameRemoteConfig == null) return HttpJsonResultData<RemoteConfigResponse>.Error((int)CommonErrorCode.NotFound, ErrorLocalizer.Localize(CommonErrorCode.NotFound));
 
         var response = new RemoteConfigResponse();
 
@@ -70,33 +67,41 @@ public class GameRemoteConfigController : BaseController<GameAppRemoteConfigEnti
                         CountryLong = oIpResult.CountryLong,
                         Currency = oIpResult.Region,
                         Region = oIpResult.Region,
-                        TimeZone = oIpResult.TimeZone,
+                        TimeZone = oIpResult.TimeZone
                     };
 
                     if (response.Location.CountryLong == "Hong Kong" || response.Location.Region == "Hong Kong")
                     {
                         response.Location.Currency = "HKD";
                     }
-                    else { if (response.Location.CountryLong == "Taipei" || response.Location.Region == "Taipei")
-                    {
-                        response.Location.Currency = "TWD";
-                    }
-                    else { if (response.Location.CountryLong == "China")
-                    {
-                        response.Location.Currency = "CNY";
-                    }
-                    else { if (response.Location.CountryLong == "Singapore")
-                    {
-                        response.Location.Currency = "SGD";
-                    }
-                    else { if (response.Location.CountryLong == "Malaysia")
-                    {
-                        response.Location.Currency = "MYR";
-                    }
                     else
                     {
-                        response.Location.Currency = "USD";
-                    } } } } }
+                        if (response.Location.CountryLong == "Taipei" || response.Location.Region == "Taipei")
+                        {
+                            response.Location.Currency = "TWD";
+                        }
+                        else
+                        {
+                            if (response.Location.CountryLong == "China")
+                            {
+                                response.Location.Currency = "CNY";
+                            }
+                            else
+                            {
+                                if (response.Location.CountryLong == "Singapore")
+                                {
+                                    response.Location.Currency = "SGD";
+                                }
+                                else
+                                {
+                                    if (response.Location.CountryLong == "Malaysia")
+                                        response.Location.Currency = "MYR";
+                                    else
+                                        response.Location.Currency = "USD";
+                                }
+                            }
+                        }
+                    }
 
                     break;
                 case "EMPTY_IP_ADDRESS":

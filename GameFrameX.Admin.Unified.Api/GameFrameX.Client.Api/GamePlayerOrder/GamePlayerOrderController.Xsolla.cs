@@ -44,10 +44,10 @@ public partial class GamePlayerOrderController
             var signature = authorization[0]?.Replace("Signature ", string.Empty).Trim();
 
             var xsollaPayOptionSetting = CallbackVersions.Accept(HttpContext, _paymentChannelFactory.GetOptionSettings("xsolla")
-                                                               .OfType<XsollaPayOptionSetting>()
-                                                               .Where(setting =>
-                                                                                   !string.IsNullOrWhiteSpace(setting.XsollaPaymentWebHookSecretKey) &&
-                                                                                   Sha1Helper.VerifyHash($"{body}{setting.XsollaPaymentWebHookSecretKey}", signature, Encoding.ASCII)));
+                .OfType<XsollaPayOptionSetting>()
+                .Where(setting =>
+                    !string.IsNullOrWhiteSpace(setting.XsollaPaymentWebHookSecretKey) &&
+                    Sha1Helper.VerifyHash($"{body}{setting.XsollaPaymentWebHookSecretKey}", signature, Encoding.ASCII)));
             if (xsollaPayOptionSetting == null)
             {
                 Response.StatusCode = 400;
@@ -57,7 +57,6 @@ public partial class GamePlayerOrderController
 
             var xsollaWebHook = XsollaWebHookRequest.Parse<XsollaWebHookRequest>(body);
             if (xsollaWebHook != null)
-            {
                 switch (xsollaWebHook.NotificationType)
                 {
                     // 用户验证
@@ -71,7 +70,7 @@ public partial class GamePlayerOrderController
                             var gamePlayerEntity = await _gamePlayerService.GetAsync(m => m.Id == userId);
                             var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
                             if (gamePlayerEntity == null || package == null
-                                || !await ApplicationResourceQuery.ContainsAreaAsync(PRepository.AsSugarClient(), package.ApplicationId, gamePlayerEntity.AreaId))
+                                                         || !await ApplicationResourceQuery.ContainsAreaAsync(PRepository.AsSugarClient(), package.ApplicationId, gamePlayerEntity.AreaId))
                             {
                                 // 用户角色ID不存在
                                 Response.StatusCode = 400;
@@ -104,12 +103,11 @@ public partial class GamePlayerOrderController
                                 return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                             }
 
-                            if (!TryParsePaymentId(TryGetXsollaExternalId(body), out var localOrderId))
-                                { return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed)); }
+                            if (!TryParsePaymentId(TryGetXsollaExternalId(body), out var localOrderId)) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                             var gamePlayerOrder = await PRepository.GetSingleAsync(m => m.Id == localOrderId);
                             if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gamePlayerOrder)
                                 || gamePlayerOrder.PayChannel != "xsolla"
-                                || (gamePlayerOrder.IsSandbox == true) != (xsollaWebHookOrderPaidInput.Order.Mode != "default")
+                                || gamePlayerOrder.IsSandbox == true != (xsollaWebHookOrderPaidInput.Order.Mode != "default")
                                 || gamePlayerOrder.PlayerId != userId.ToString())
                             {
                                 // 订单信息找不到
@@ -144,7 +142,7 @@ public partial class GamePlayerOrderController
                                 ProviderTransactionId = xsollaWebHookOrderPaidInput.Order.Id.ToString(),
                                 AmountYuan = xsollaAmountYuan,
                                 Currency = xsollaWebHookOrderPaidInput.Order.Currency ?? string.Empty,
-                                RawPayloadJson = JsonHelper.Serialize(new { localOrderId, xsollaWebHookOrderPaidInput.Order.Id, xsollaWebHookOrderPaidInput.Order.Amount }),
+                                RawPayloadJson = JsonHelper.Serialize(new { localOrderId, xsollaWebHookOrderPaidInput.Order.Id, xsollaWebHookOrderPaidInput.Order.Amount })
                             };
                             GamePlayerOrderPaymentOutcome outcome;
                             try
@@ -170,10 +168,8 @@ public partial class GamePlayerOrderController
                                 // 沙盒模式
                                 // 检查账号是否是沙盒用户
                                 if (gamePlayerOrder.IsSandbox is true)
-                                {
                                     // 是沙盒用户
                                     return await SendOutGoods(outcome.Order ?? gamePlayerOrder);
-                                }
 
                                 // 不是沙盒用户
                                 Response.StatusCode = 400;
@@ -216,19 +212,14 @@ public partial class GamePlayerOrderController
                         var refundExternalId = TryGetXsollaExternalId(body);
                         if (!string.IsNullOrWhiteSpace(refundOrderId))
                         {
-                            if (!TryParsePaymentId(refundExternalId, out var id)) { return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed)); }
+                            if (!TryParsePaymentId(refundExternalId, out var id)) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                             var gamePlayerOrder = await PRepository.GetSingleAsync(m => m.Id == id && m.ProviderTransactionId == refundOrderId && m.PayChannel == "xsolla");
-                            if (gamePlayerOrder != null && !await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gamePlayerOrder))
-                                { return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed)); }
-                            if (gamePlayerOrder != null)
-                            {
-                                return await RefundOrderAsync(gamePlayerOrder.Id, $"Xsolla refund: externalId={refundExternalId}");
-                            }
+                            if (gamePlayerOrder != null && !await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gamePlayerOrder)) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+                            if (gamePlayerOrder != null) return await RefundOrderAsync(gamePlayerOrder.Id, $"Xsolla refund: externalId={refundExternalId}");
                         }
                     }
                         break;
                 }
-            }
         }
 
         return HttpJsonResultData<BaseOperationAckResponse>.Success();
@@ -244,10 +235,9 @@ public partial class GamePlayerOrderController
             return HttpJsonResultData<BaseOperationAckResponse>.Success();
         }
 
-        if (!TryParsePaymentId(externalId, out var id)) { return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed)); }
+        if (!TryParsePaymentId(externalId, out var id)) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
         var gamePlayerOrder = await PRepository.GetSingleAsync(m => m.Id == id && m.ProviderTransactionId == orderId && m.PayChannel == "xsolla");
-        if (gamePlayerOrder != null && !await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gamePlayerOrder))
-            { return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed)); }
+        if (gamePlayerOrder != null && !await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gamePlayerOrder)) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
         if (gamePlayerOrder == null)
         {
             LogHelper.Warning($"Xsolla取消通知未找到订单 - type:{notificationType}, orderId:{orderId}, externalId:{externalId}");
@@ -259,10 +249,7 @@ public partial class GamePlayerOrderController
 
     private static HttpJsonResultData<BaseOperationAckResponse> HandleUnsupportedXsollaSubscriptionNotification(string body, string notificationType)
     {
-        if (!PaymentWebhookPolicy.IsXsollaSubscriptionNotification(notificationType))
-        {
-            return HttpJsonResultData<BaseOperationAckResponse>.Success();
-        }
+        if (!PaymentWebhookPolicy.IsXsollaSubscriptionNotification(notificationType)) return HttpJsonResultData<BaseOperationAckResponse>.Success();
 
         var orderId = TryGetXsollaOrderId(body);
         var externalId = TryGetXsollaExternalId(body);
@@ -278,14 +265,12 @@ public partial class GamePlayerOrderController
             {
                 if (document.RootElement.TryGetProperty(XsollaNotificationFields.Order, out var orderElement) &&
                     orderElement.TryGetProperty(XsollaNotificationFields.Identifier, out var idElement))
-                {
                     return idElement.ValueKind switch
                     {
                         JsonValueKind.Number when idElement.TryGetInt64(out var longValue) => longValue.ToString(),
-                        JsonValueKind.String                                               => idElement.GetString() ?? string.Empty,
-                        _                                                                  => string.Empty,
+                        JsonValueKind.String => idElement.GetString() ?? string.Empty,
+                        _ => string.Empty
                     };
-                }
             }
         }
         catch
@@ -304,9 +289,7 @@ public partial class GamePlayerOrderController
             {
                 if (document.RootElement.TryGetProperty(XsollaNotificationFields.Transaction, out var transactionElement) &&
                     transactionElement.TryGetProperty(XsollaNotificationFields.ExternalIdentifier, out var externalIdElement))
-                {
                     return externalIdElement.GetString() ?? string.Empty;
-                }
             }
         }
         catch

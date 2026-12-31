@@ -42,9 +42,9 @@ public class GameUserMiscController : BaseController
             UserId = request.UserId,
             ClientVersion = request.Version,
             LogoutTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-            Name = nameof(GameUserLogoutRecordEntity),
+            Name = nameof(GameUserLogoutRecordEntity)
         });
-        return HttpJsonResultData<GameUserMarkLogoutResponse>.Success(new GameUserMarkLogoutResponse { Rcode = 0, });
+        return HttpJsonResultData<GameUserMarkLogoutResponse>.Success(new GameUserMarkLogoutResponse { Rcode = 0 });
     }
 
     /// <summary>
@@ -57,7 +57,7 @@ public class GameUserMiscController : BaseController
     {
         var applicationId = await PlayerBusinessScope.RequireAsync(this, request.UserId);
         var count = (int)request.RobotCount;
-        var exclude = new HashSet<long>(request.ExcludeUserIds) { request.UserId, };
+        var exclude = new HashSet<long>(request.ExcludeUserIds) { request.UserId };
         // ponytail: 真实档候选全量取回内存随机（候选=昵称与头像齐全的档，机器人展示需要头像；
         // 空头像的档由合成兜底补位）；玩家量上来后改 SQL 随机抽样（跨 DbType 随机函数有差异），
         // 或引入独立机器人池配置
@@ -67,12 +67,9 @@ public class GameUserMiscController : BaseController
         var robots = new List<GameUserRobotResponse>();
         foreach (var candidate in pool)
         {
-            if (robots.Count >= count)
-            {
-                break;
-            }
+            if (robots.Count >= count) break;
 
-            robots.Add(new GameUserRobotResponse { UserId = candidate.UserId, Name = candidate.NickName, Icon = candidate.Icon, });
+            robots.Add(new GameUserRobotResponse { UserId = candidate.UserId, Name = candidate.NickName, Icon = candidate.Icon });
         }
 
         // 合成机器人凑满（客户端严格断言数量==请求，不足比伪造更糟）。
@@ -82,11 +79,11 @@ public class GameUserMiscController : BaseController
         var stamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         while (robots.Count < count)
         {
-            robots.Add(new GameUserRobotResponse { UserId = stamp + seq, Name = "Robot_" + seq, Icon = "icon_robot_" + seq, });
+            robots.Add(new GameUserRobotResponse { UserId = stamp + seq, Name = "Robot_" + seq, Icon = "icon_robot_" + seq });
             seq++;
         }
 
-        return HttpJsonResultData<GameUserRandomRobotsResponse>.Success(new GameUserRandomRobotsResponse { Rcode = 0, Robots = robots, });
+        return HttpJsonResultData<GameUserRandomRobotsResponse>.Success(new GameUserRandomRobotsResponse { Rcode = 0, Robots = robots });
     }
 
     /// <summary>

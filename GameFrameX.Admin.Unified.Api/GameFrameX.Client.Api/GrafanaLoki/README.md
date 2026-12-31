@@ -83,14 +83,14 @@ analyticsManager.LogError("database_connection_failed", exception);
 
 ## 配置选项
 
-| 配置项            | 类型       | 默认值 | 说明            |
-|-------------------|------------|--------|-----------------|
-| ServerUrl         | string     | -      | Loki 服务器地址 |
-| Labels            | Dictionary | -      | 默认标签        |
-| BatchSize         | int        | 1000   | 批量发送大小    |
-| FlushInterval     | TimeSpan   | 5秒    | 刷新间隔        |
-| EnableCompression | bool       | true   | 是否启用压缩    |
-| RetryCount        | int        | 3      | 重试次数        |
+| 配置项               | 类型         | 默认值  | 说明         |
+|-------------------|------------|------|------------|
+| ServerUrl         | string     | -    | Loki 服务器地址 |
+| Labels            | Dictionary | -    | 默认标签       |
+| BatchSize         | int        | 1000 | 批量发送大小     |
+| FlushInterval     | TimeSpan   | 5秒   | 刷新间隔       |
+| EnableCompression | bool       | true | 是否启用压缩     |
+| RetryCount        | int        | 3    | 重试次数       |
 
 ## 监控指标
 

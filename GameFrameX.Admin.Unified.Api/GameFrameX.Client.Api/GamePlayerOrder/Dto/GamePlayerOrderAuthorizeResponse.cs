@@ -25,6 +25,7 @@ public sealed class GamePlayerOrderAuthorizeResponse
 {
     /// <summary>已验证的应用主键。</summary>
     public string ApplicationId { get; set; } = "";
+
     /// <summary>当前账号在应用中的购买角色。</summary>
     public List<GamePlayerOrderPlayerOptionResponse> Players { get; set; } = new();
 

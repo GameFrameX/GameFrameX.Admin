@@ -47,10 +47,7 @@ public partial class GamePlayerOrderController
             return HttpJsonResultData<GamePlayerOrderCreateResponse>.Error(errorCode, ErrorLocalizer.Localize(errorCode));
         }
 
-        if (caller == null)
-        {
-            return HttpJsonResultData<GamePlayerOrderCreateResponse>.Error((int)PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
-        }
+        if (caller == null) return HttpJsonResultData<GamePlayerOrderCreateResponse>.Error((int)PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
 
         return await CreateVerifiedAsync(service, caller, intent, _clock, _miniGame, _payloadProviders, _httpClientFactory);
     }
@@ -73,14 +70,11 @@ public partial class GamePlayerOrderController
 
         var snapshot = ToSnapshot<GamePlayerOrderCreateResponse>(order);
         var payable = order.Status == GamePlayerOrderStatusEnum.Unpaid && clock.GetUtcNow().ToUnixTimeSeconds() < order.ExpiresAt;
-        if (!payable)
-        {
-            return HttpJsonResultData<GamePlayerOrderCreateResponse>.Success(snapshot);
-        }
+        if (!payable) return HttpJsonResultData<GamePlayerOrderCreateResponse>.Success(snapshot);
 
         var provider = providers.SingleOrDefault(candidate =>
             string.Equals(candidate.Channel, order.PayChannel, StringComparison.OrdinalIgnoreCase));
-        JsonElement? payload = provider == null
+        var payload = provider == null
             ? null
             : await provider.CreatePayloadAsync(GamePlayerOrderPaymentMapper.ToContract(order), clients.CreateClient(nameof(GamePlayerOrderCursorCodec)), CancellationToken.None);
         if (payload == null)

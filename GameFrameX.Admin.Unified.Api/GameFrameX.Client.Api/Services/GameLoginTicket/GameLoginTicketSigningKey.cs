@@ -46,7 +46,7 @@ public sealed class GameLoginTicketSigningKey
             rsa.ImportFromPem(privateKeyPem);
             var key = new RsaSecurityKey(rsa.ExportParameters(true))
             {
-                KeyId = kid,
+                KeyId = kid
             };
             return new GameLoginTicketSigningKey(kid, AlgorithmRs256, new SigningCredentials(key, SecurityAlgorithms.RsaSha256), publicKeyPem);
         }

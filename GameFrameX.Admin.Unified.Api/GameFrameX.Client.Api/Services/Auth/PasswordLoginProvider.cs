@@ -48,17 +48,16 @@ public sealed class PasswordLoginProvider
         var account = matches.Count == 1 ? matches[0] : null;
         var username = account?.UserName == identifier;
         var email = account?.Email == identifier;
+
         bool Verify(string? hash)
         {
             var missing = string.IsNullOrWhiteSpace(hash);
             return passwords.Verify(credential.Password, missing ? GameUserPasswordService.EnumerationDecoyHash : hash!) && !missing;
         }
+
         // 同一账号可以同时使用相同用户名和邮箱，两份密码仍各自有效。
         var valid = Verify(username ? account?.Password : null) | Verify(email ? account?.EmailPassword : null);
-        if (!valid || account == null || account.Status != GameUserStatus.Active)
-        {
-            return null;
-        }
+        if (!valid || account == null || account.Status != GameUserStatus.Active) return null;
         return new GameLoginProof { Subject = account.Id.ToString(CultureInfo.InvariantCulture), ExistingUserId = account.Id };
     }
 }

@@ -29,5 +29,4 @@ public interface IPackageRequest
     /// 渠道标识
     /// </summary>
     string Channel { get; set; }
-
 }

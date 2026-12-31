@@ -24,5 +24,5 @@ public enum EmailPurpose
     /// <summary>
     /// 玩家运营触达。
     /// </summary>
-    PlayerEngagement = 3,
+    PlayerEngagement = 3
 }

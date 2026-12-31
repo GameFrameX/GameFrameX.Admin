@@ -111,7 +111,7 @@ public class RemoteConfigFallbackMatcher : GameAppPackageFallbackMatcher<RemoteC
             AppVersion = request.AppVersion,
             Language = request.Language,
             Channel = request.Channel,
-            DeviceId = request.DeviceId,
+            DeviceId = request.DeviceId
         };
     }
 }

@@ -11,6 +11,7 @@ public sealed class GameAccountLoginResponse
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? SessionKeyId { get; init; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? SessionKeySecret { get; init; }
 

@@ -49,30 +49,18 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
     public async Task<GamePayVerifyResponse> VerifyAsync(GamePlayerOrderEntity order, GamePlayerOrderVerifyRequest request)
     {
         var channelName = MapChannelName(order.PayChannel);
-        if (channelName.Length == 0)
-        {
-            return GamePayVerifyResponse.Rejected("不支持的支付渠道: " + order.PayChannel);
-        }
+        if (channelName.Length == 0) return GamePayVerifyResponse.Rejected("不支持的支付渠道: " + order.PayChannel);
 
         // ponytail: Amazon(66) 无验真通道——Payment/ 下无 Amazon handler 与配置 schema，
         // 工厂取不到 handler 即拒绝（等价于「配置开关未开即拒绝」）；接入 Pay.Amazon 后自动放行
         var handler = _paymentChannelFactory.GetHandler(channelName);
-        if (handler == null)
-        {
-            return GamePayVerifyResponse.Rejected("支付渠道处理器未注册: " + channelName);
-        }
+        if (handler == null) return GamePayVerifyResponse.Rejected("支付渠道处理器未注册: " + channelName);
 
         var optionSetting = _originalSetting(order, channelName);
-        if (optionSetting == null)
-        {
-            return GamePayVerifyResponse.Rejected("支付渠道配置未加载: " + channelName, PaymentErrorCode.PaymentConfigMissing);
-        }
+        if (optionSetting == null) return GamePayVerifyResponse.Rejected("支付渠道配置未加载: " + channelName, PaymentErrorCode.PaymentConfigMissing);
 
         // 渠道适配层的 UserId 与订单玩家比对，不能用账号替代。
-        if (string.IsNullOrWhiteSpace(order.PlayerId) || string.IsNullOrWhiteSpace(order.AccountId))
-        {
-            return GamePayVerifyResponse.Rejected("订单缺少玩家或账号标识");
-        }
+        if (string.IsNullOrWhiteSpace(order.PlayerId) || string.IsNullOrWhiteSpace(order.AccountId)) return GamePayVerifyResponse.Rejected("订单缺少玩家或账号标识");
         var productId = GetProductId(order);
         Payment.Abstract.Interface.ITransactionData transactionData; // ponytail: 完全限定——本 host 引 Sentry，其同名 ITransactionData 与 Pay.Abstract 歧义
         if (channelName == "apple")
@@ -80,21 +68,12 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
             if (!string.IsNullOrWhiteSpace(request.TransactionId))
             {
                 // 新路径前置（fail-closed）：开关未启用 / Server API 凭证缺失即拒绝，绝不静默回退旧路径
-                if (optionSetting is not ApplePaymentOptionSetting appleSetting)
-                {
-                    return GamePayVerifyResponse.Rejected("Apple支付配置类型错误，无法走 Server API v2 路径");
-                }
+                if (optionSetting is not ApplePaymentOptionSetting appleSetting) return GamePayVerifyResponse.Rejected("Apple支付配置类型错误，无法走 Server API v2 路径");
 
-                if (!appleSetting.ApplePaymentUseServerApiV2)
-                {
-                    return GamePayVerifyResponse.Rejected("Apple Server API v2 验证未启用（ApplePaymentUseServerApiV2=false）");
-                }
+                if (!appleSetting.ApplePaymentUseServerApiV2) return GamePayVerifyResponse.Rejected("Apple Server API v2 验证未启用（ApplePaymentUseServerApiV2=false）");
 
                 var missing = GetMissingServerApiCredentials(appleSetting);
-                if (missing.Length > 0)
-                {
-                    return GamePayVerifyResponse.Rejected("Apple Server API v2 配置缺失，禁止降级旧路径: " + missing, PaymentErrorCode.PaymentConfigMissing);
-                }
+                if (missing.Length > 0) return GamePayVerifyResponse.Rejected("Apple Server API v2 配置缺失，禁止降级旧路径: " + missing, PaymentErrorCode.PaymentConfigMissing);
 
                 transactionData = new AppleTransactionData
                 {
@@ -103,7 +82,7 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
                     OrderId = order.OrderId,
                     TransactionId = request.TransactionId,
                     ExpectedProductId = string.IsNullOrWhiteSpace(request.ProductId) ? null : request.ProductId,
-                    IsSandbox = order.IsSandbox == true,
+                    IsSandbox = order.IsSandbox == true
                 };
             }
             else
@@ -113,10 +92,7 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
         }
         else
         {
-            if (string.IsNullOrEmpty(request.PurchaseToken))
-            {
-                return GamePayVerifyResponse.Rejected("Google 购买令牌不能为空");
-            }
+            if (string.IsNullOrEmpty(request.PurchaseToken)) return GamePayVerifyResponse.Rejected("Google 购买令牌不能为空");
 
             transactionData = new GoogleTransactionData
             {
@@ -124,7 +100,7 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
                 ProductId = string.IsNullOrWhiteSpace(request.ProductId) ? productId : request.ProductId,
                 OrderId = order.OrderId,
                 UserId = order.PlayerId,
-                IsSandbox = order.IsSandbox == true,
+                IsSandbox = order.IsSandbox == true
             };
         }
 
@@ -137,7 +113,7 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
             OrderId = order.OrderId,
             Country = order.Country ?? string.Empty,
             Amount = order.Amount,
-            IsSandbox = order.IsSandbox == true,
+            IsSandbox = order.IsSandbox == true
         };
         using (var httpClient = _httpClientFactory.CreateClient())
         {
@@ -145,10 +121,7 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
             if (result.IsSuccess && result.Output != null)
             {
                 var providerTransactionId = result.Output.ChannelTransactionId;
-                if (string.IsNullOrWhiteSpace(providerTransactionId) || result.Output.Amount <= 0 || string.IsNullOrWhiteSpace(result.Output.Currency))
-                {
-                    return GamePayVerifyResponse.Rejected("缺少渠道交易号、实付金额或币种");
-                }
+                if (string.IsNullOrWhiteSpace(providerTransactionId) || result.Output.Amount <= 0 || string.IsNullOrWhiteSpace(result.Output.Currency)) return GamePayVerifyResponse.Rejected("缺少渠道交易号、实付金额或币种");
                 var verified = GamePayVerifyResponse.Succeeded(providerTransactionId, result.Output.ProductId, JsonHelper.Serialize(result.Output, JsonSerializerOptions.Default));
                 verified.PaidAmount = result.Output.Amount;
                 verified.Currency = result.Output.Currency;
@@ -165,25 +138,13 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
     private static string GetMissingServerApiCredentials(ApplePaymentOptionSetting setting)
     {
         var missing = new List<string>();
-        if (string.IsNullOrWhiteSpace(setting.ApplePaymentPrivateKey))
-        {
-            missing.Add("私钥内容(ApplePaymentPrivateKey)");
-        }
+        if (string.IsNullOrWhiteSpace(setting.ApplePaymentPrivateKey)) missing.Add("私钥内容(ApplePaymentPrivateKey)");
 
-        if (string.IsNullOrWhiteSpace(setting.ApplePaymentApiKeyId))
-        {
-            missing.Add("API密钥ID(ApplePaymentApiKeyId)");
-        }
+        if (string.IsNullOrWhiteSpace(setting.ApplePaymentApiKeyId)) missing.Add("API密钥ID(ApplePaymentApiKeyId)");
 
-        if (string.IsNullOrWhiteSpace(setting.ApplePaymentIssuerId))
-        {
-            missing.Add("发行商ID(ApplePaymentIssuerId)");
-        }
+        if (string.IsNullOrWhiteSpace(setting.ApplePaymentIssuerId)) missing.Add("发行商ID(ApplePaymentIssuerId)");
 
-        if (string.IsNullOrWhiteSpace(setting.ApplePaymentRootCertificate))
-        {
-            missing.Add("Root CA证书(ApplePaymentRootCertificate)");
-        }
+        if (string.IsNullOrWhiteSpace(setting.ApplePaymentRootCertificate)) missing.Add("Root CA证书(ApplePaymentRootCertificate)");
 
         return string.Join(", ", missing);
     }
@@ -194,22 +155,20 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
     internal static string MapChannelName(string payChannel)
     {
         if (!int.TryParse(payChannel, NumberStyles.Integer, CultureInfo.InvariantCulture, out var legacyPayChannel))
-        {
             return payChannel.ToLowerInvariant() switch
             {
-                "apple"  => "apple",
+                "apple" => "apple",
                 "google" => "google",
                 "amazon" => "amazon",
-                _        => string.Empty,
+                _ => string.Empty
             };
-        }
 
         return legacyPayChannel switch
         {
             100 => "apple",
-            7   => "google",
-            66  => "amazon",
-            _   => string.Empty,
+            7 => "google",
+            66 => "amazon",
+            _ => string.Empty
         };
     }
 

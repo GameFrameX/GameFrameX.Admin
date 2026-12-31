@@ -31,10 +31,10 @@ public sealed class GamePlayerOrderChannelBinding : IGamePlayerOrderChannelBindi
         var executeResult = await _database.Updateable<GamePlayerOrderEntity>()
             .SetColumns(row => row.ChannelPayerDigest == payerDigest)
             .Where(row => row.Id == order.Id && row.ApplicationId == order.ApplicationId && row.Environment == order.Environment
-                && row.Status == GamePlayerOrderStatusEnum.Unpaid && row.ExpiresAt > issuedAt
-                && row.SourcePackageId == order.SourcePackageId && row.EffectivePackageId == order.EffectivePackageId
-                && row.PaymentConfigVersionId == order.PaymentConfigVersionId && row.ChannelConfigRevision == order.PaymentConfigVersionId
-                && row.MerchantScope == merchantScope && (row.ChannelPayerDigest == null || row.ChannelPayerDigest == payerDigest))
+                          && row.Status == GamePlayerOrderStatusEnum.Unpaid && row.ExpiresAt > issuedAt
+                          && row.SourcePackageId == order.SourcePackageId && row.EffectivePackageId == order.EffectivePackageId
+                          && row.PaymentConfigVersionId == order.PaymentConfigVersionId && row.ChannelConfigRevision == order.PaymentConfigVersionId
+                          && row.MerchantScope == merchantScope && (row.ChannelPayerDigest == null || row.ChannelPayerDigest == payerDigest))
             .ExecuteCommandAsync(cancellationToken);
         return executeResult == 1;
     }

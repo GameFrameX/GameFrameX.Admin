@@ -33,16 +33,16 @@ public sealed class RemoteConfigDeliveryService
     public async Task<GameAppRemoteConfigEntity?> MatchAsync(RemoteConfigDeliveryRequest request)
     {
         var applicationId = _resolver.ResolveApplicationId(request.PackageName);
-        if (!applicationId.HasValue) { return null; }
+        if (!applicationId.HasValue) return null;
         var packageNames = BuildPackageCandidates(request.PackageName, applicationId.Value);
         var candidates = await _repository.AsQueryable()
-                                          .Where(x => x.ApplicationId == applicationId.Value)
-                                          .Where(x => (x.Platform == request.Platform || x.Platform == GameDimensionConst.PlatformDefault)
-                                                      && (packageNames.Contains(x.Package) || x.Package == GameDimensionConst.PackageNameDefault)
-                                                      && (x.AppVersion == request.AppVersion || x.AppVersion == GameDimensionConst.AppVersionDefault)
-                                                      && (x.Language == request.Language || x.Language == GameDimensionConst.LanguageDefault)
-                                                      && (x.Channel == request.Channel || x.Channel == GameDimensionConst.ChannelNameDefault))
-                                          .ToListAsync();
+            .Where(x => x.ApplicationId == applicationId.Value)
+            .Where(x => (x.Platform == request.Platform || x.Platform == GameDimensionConst.PlatformDefault)
+                        && (packageNames.Contains(x.Package) || x.Package == GameDimensionConst.PackageNameDefault)
+                        && (x.AppVersion == request.AppVersion || x.AppVersion == GameDimensionConst.AppVersionDefault)
+                        && (x.Language == request.Language || x.Language == GameDimensionConst.LanguageDefault)
+                        && (x.Channel == request.Channel || x.Channel == GameDimensionConst.ChannelNameDefault))
+            .ToListAsync();
 
         var scored = candidates.Select(item => new RemoteConfigScoredCandidate(item, CalculateScore(item, request, packageNames)));
         return RemoteConfigRolloutMatcher.SelectWinner(scored, request.DeviceId);
@@ -50,12 +50,9 @@ public sealed class RemoteConfigDeliveryService
 
     private string[] BuildPackageCandidates(string packageName, long applicationId)
     {
-        var values = new List<string> { packageName, };
+        var values = new List<string> { packageName };
         var masterName = _resolver.Resolve(packageName, applicationId);
-        if (!string.IsNullOrWhiteSpace(masterName) && !string.Equals(masterName, packageName, StringComparison.Ordinal))
-        {
-            values.Add(masterName);
-        }
+        if (!string.IsNullOrWhiteSpace(masterName) && !string.Equals(masterName, packageName, StringComparison.Ordinal)) values.Add(masterName);
 
         return values.Distinct(StringComparer.Ordinal).ToArray();
     }
@@ -63,30 +60,15 @@ public sealed class RemoteConfigDeliveryService
     private static int CalculateScore(GameAppRemoteConfigEntity item, RemoteConfigDeliveryRequest request, string[] packageNames)
     {
         var score = 0;
-        if (item.Platform == request.Platform)
-        {
-            score += 32;
-        }
+        if (item.Platform == request.Platform) score += 32;
 
-        if (packageNames.Contains(item.Package))
-        {
-            score += 16;
-        }
+        if (packageNames.Contains(item.Package)) score += 16;
 
-        if (item.AppVersion == request.AppVersion)
-        {
-            score += 8;
-        }
+        if (item.AppVersion == request.AppVersion) score += 8;
 
-        if (item.Language == request.Language)
-        {
-            score += 4;
-        }
+        if (item.Language == request.Language) score += 4;
 
-        if (item.Channel == request.Channel)
-        {
-            score += 2;
-        }
+        if (item.Channel == request.Channel) score += 2;
 
         return score;
     }

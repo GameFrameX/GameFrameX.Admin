@@ -8,10 +8,7 @@ internal sealed class GamePlayerOrderApplicationIdentifierConverter : JsonConver
 {
     public override long Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-        if (reader.TokenType != JsonTokenType.Number || !reader.TryGetInt64(out var value))
-        {
-            throw new JsonException();
-        }
+        if (reader.TokenType != JsonTokenType.Number || !reader.TryGetInt64(out var value)) throw new JsonException();
 
         return value;
     }

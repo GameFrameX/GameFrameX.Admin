@@ -1,4 +1,5 @@
 using GameFrameX.Client.Api.Services.PackageVersion;
+
 namespace GameFrameX.Client.Api.Services.RemoteConfig;
 
 /// <summary>

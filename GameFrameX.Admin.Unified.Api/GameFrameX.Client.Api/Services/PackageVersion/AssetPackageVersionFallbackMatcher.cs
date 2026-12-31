@@ -114,7 +114,7 @@ public class AssetPackageVersionFallbackMatcher : GameAppPackageFallbackMatcher<
             AppVersion = request.AppVersion,
             Language = request.Language,
             Channel = request.Channel,
-            DeviceUniqueIdentifier = request.DeviceUniqueIdentifier,
+            DeviceUniqueIdentifier = request.DeviceUniqueIdentifier
         };
     }
 }

@@ -29,9 +29,9 @@ internal static class ClientApiEnvelope
     /// <summary>
     /// 失败信封：保留入口原有的 HTTP 状态码，code 取模块错误码枚举，message 按请求语言本地化，data 为 null。
     /// </summary>
-    public static IResult Rejected(int statusCode, global::System.Enum code)
+    public static IResult Rejected(int statusCode, Enum code)
     {
-        return Results.Json(HttpJsonResultData<BaseOperationAckResponse>.Error(Convert.ToInt32(code, global::System.Globalization.CultureInfo.InvariantCulture), ErrorLocalizer.Localize(code)),
+        return Results.Json(HttpJsonResultData<BaseOperationAckResponse>.Error(Convert.ToInt32(code, System.Globalization.CultureInfo.InvariantCulture), ErrorLocalizer.Localize(code)),
             JsonSerializerOptionsProvider.Envelope, statusCode: statusCode);
     }
 

@@ -28,12 +28,12 @@ public class GameAreaController : BaseController<GameAreaEntity>
     [ProducesResponseType(200, Type = typeof(List<GameAreaClassifyResponse>))]
     public async Task<HttpJsonResultData<List<GameAreaClassifyResponse>>> GetAreaList([FromBody] GameAreaGetAreaListRequest gameAreaGetAreaListRequest)
     {
-        var applicationId = await new GameFrameX.Client.Api.Services.PackageVersion.GameAppPackageResolver(PRepository.AsSugarClient())
+        var applicationId = await new Services.PackageVersion.GameAppPackageResolver(PRepository.AsSugarClient())
             .RequireApplicationAsync(HttpContext, gameAreaGetAreaListRequest.PackageName);
         var catList = await PRepository.AsSugarClient().Queryable<GameAreaClassifyEntity>()
             .Where(c => c.ApplicationId == applicationId).ToListAsync();
         var gameAreaCatEntityList = new List<GameAreaClassifyResponse>(catList.Count);
-        var gameAreaEntities = await PRepository.GetListAsync(area => area.ApplicationId == applicationId && area.ServerStatus != GameFrameX.Entity.Enum.GameServerStatus.Merged);
+        var gameAreaEntities = await PRepository.GetListAsync(area => area.ApplicationId == applicationId && area.ServerStatus != Entity.Enum.GameServerStatus.Merged);
         var areaPolicy = await _optionsProvider.GetAreaPolicyAsync();
         foreach (var gameAreaCatEntity in catList)
         {
@@ -45,13 +45,9 @@ public class GameAreaController : BaseController<GameAreaEntity>
             {
                 var gameAreaEntityDto = gameAreaEntity.Adapt<GameAreaResponse>();
                 if (areaPolicy.EnableReturnHttpManager)
-                {
                     gameAreaEntityDto.HttpManageUrl = gameAreaEntity.HttpManageUrl;
-                }
                 else
-                {
                     gameAreaEntityDto.HttpManageUrl = string.Empty;
-                }
 
                 gameAreaCatEntityDto.GameAreaList.Add(gameAreaEntityDto);
             }

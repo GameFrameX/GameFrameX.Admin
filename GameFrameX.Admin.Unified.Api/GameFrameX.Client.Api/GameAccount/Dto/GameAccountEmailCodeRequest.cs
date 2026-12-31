@@ -13,7 +13,8 @@ public class GameAccountEmailCodeRequest : BaseAddRequest
     /// <summary>
     /// 邮件地址
     /// </summary>
-    [Required, EmailAddress]
+    [Required]
+    [EmailAddress]
     public string Email { get; set; } = null!;
 
     /// <summary>

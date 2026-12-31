@@ -13,7 +13,7 @@ public static class PaymentWebhookPolicy
         "cancel_subscription",
         "create_subscription",
         "non_renewal_subscription",
-        "update_subscription",
+        "update_subscription"
     };
 
     /// <summary>

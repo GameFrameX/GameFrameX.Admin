@@ -13,9 +13,15 @@ namespace GameFrameX.Client.Api.GrafanaLoki;
 /// </summary>
 public sealed class GrafanaLokiAnalyticsData
 {
-    internal static string Serialize<T>(T value) => JsonHelper.Serialize(value, JsonSerializerOptionsProvider.FoundationSnakeCaseLower);
+    internal static string Serialize<T>(T value)
+    {
+        return JsonHelper.Serialize(value, JsonSerializerOptionsProvider.FoundationSnakeCaseLower);
+    }
 
-    public string ToJson() => Serialize(this);
+    public string ToJson()
+    {
+        return Serialize(this);
+    }
 
     /// <summary>
     /// Grafana Loki数据流列表，用于批量发送日志数据

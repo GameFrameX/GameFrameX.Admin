@@ -38,6 +38,4 @@ public class GameAppVersionRequest : IPackageRequest
     /// </summary>
     [Required(AllowEmptyStrings = false)]
     public string Platform { get; set; } = null!;
-
-
 }

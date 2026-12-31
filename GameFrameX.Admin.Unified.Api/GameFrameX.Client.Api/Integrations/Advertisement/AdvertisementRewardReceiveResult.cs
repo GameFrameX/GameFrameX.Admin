@@ -56,7 +56,7 @@ public sealed class AdvertisementRewardReceiveResult
             isValid = IsValid,
             msg = Message,
             idempotencyKey = IdempotencyKey,
-            status = Status?.ToString(),
+            status = Status?.ToString()
         };
     }
 }

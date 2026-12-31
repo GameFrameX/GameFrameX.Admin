@@ -27,10 +27,7 @@ internal sealed class PlayerRequestValidationAttribute : ActionFilterAttribute
             return;
         }
 
-        if (context.ModelState.IsValid)
-        {
-            return;
-        }
+        if (context.ModelState.IsValid) return;
 
         var unsupported = context.ModelState.Values.SelectMany(value => value.Errors)
             .Any(error => error.Exception is UnsupportedContentTypeException);

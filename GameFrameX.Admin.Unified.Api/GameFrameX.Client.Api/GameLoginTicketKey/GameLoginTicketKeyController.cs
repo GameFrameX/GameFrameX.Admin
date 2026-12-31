@@ -2,8 +2,8 @@ using GameFrameX.Client.Api.Services.GameLoginTicket;
 using GameFrameX.Client.Api.Middleware;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Core.Service;
-
 using GameFrameX.Client.Api.GameLoginTicketKey.Dto;
+
 namespace GameFrameX.Client.Api.GameLoginTicketKey;
 
 /// <summary>
@@ -32,10 +32,9 @@ public class GameLoginTicketKeyController : BaseController
             Algorithm = key.Algorithm,
             PublicKeyPem = key.PublicKeyPem,
             NotBeforeTime = key.NotBeforeTime,
-            ExpireTime = key.ExpireTime,
+            ExpireTime = key.ExpireTime
         }).ToList();
 
         return HttpJsonResultData<List<GameLoginTicketPublicKeyResponse>>.Success(output);
     }
-
 }

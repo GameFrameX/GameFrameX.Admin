@@ -46,21 +46,15 @@ public partial class GameAccountController
     // 历史验证码按实际发送的模板区分用途。只消费最新匹配记录，过期或已使用的记录不能回退。
     private async Task<bool> ConsumeEmailCodeAsync(long applicationId, string email, string code, EmailPurpose? purpose)
     {
-        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(code)) { return false; }
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(code)) return false;
         var database = PRepository.Context;
         var verification = await database.Queryable<GameUserEmailEntity>()
             .Where(row => row.ApplicationId == applicationId && row.Email == email && row.UserName == email &&
-                row.Code == code && row.IsDeleted == false && row.IsEnabled == true)
+                          row.Code == code && row.IsDeleted == false && row.IsEnabled == true)
             .OrderByDescending(row => row.Id).FirstAsync();
-        if (verification == null || verification.ExpirationTime <= TimerHelper.UnixTimeSeconds()) { return false; }
-        if (purpose == EmailPurpose.PlayerRegisterCode && verification.TemplateId is not (ChineseRegistrationTemplate or EnglishRegistrationTemplate))
-        {
-            return false;
-        }
-        if (purpose == EmailPurpose.PlayerPasswordReset && verification.TemplateId is not (ChineseResetTemplate or EnglishResetTemplate))
-        {
-            return false;
-        }
+        if (verification == null || verification.ExpirationTime <= TimerHelper.UnixTimeSeconds()) return false;
+        if (purpose == EmailPurpose.PlayerRegisterCode && verification.TemplateId is not (ChineseRegistrationTemplate or EnglishRegistrationTemplate)) return false;
+        if (purpose == EmailPurpose.PlayerPasswordReset && verification.TemplateId is not (ChineseResetTemplate or EnglishResetTemplate)) return false;
         verification.ExpirationTime = 0;
         return await database.UpdateWithOptimisticLockAsync(verification) == 1;
     }
@@ -76,18 +70,12 @@ public partial class GameAccountController
     {
         var player = CurrentPlayer;
         var gameUserEntity = await PRepository.GetFirstAsync(m => m.Id == player.UserId && m.Email == input.UserName);
-        if (gameUserEntity == null)
-        {
-            throw new BadHttpRequestException("授权无效", StatusCodes.Status403Forbidden);
-        }
+        if (gameUserEntity == null) throw new BadHttpRequestException("授权无效", StatusCodes.Status403Forbidden);
 
         var applicationId = player.ApplicationId;
         return await GameSessionLogin.CommitAccountAsync(PRepository.Context, async () =>
         {
-            if (!await ConsumeEmailCodeAsync(applicationId, input.UserName, input.Code, EmailPurpose.PlayerPasswordReset))
-            {
-                return HttpJsonResultData<BaseOperationAckResponse>.Error((int)AccountErrorCode.EmailCodeNotFoundOrExpired, ErrorLocalizer.Localize(AccountErrorCode.EmailCodeNotFoundOrExpired));
-            }
+            if (!await ConsumeEmailCodeAsync(applicationId, input.UserName, input.Code, EmailPurpose.PlayerPasswordReset)) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)AccountErrorCode.EmailCodeNotFoundOrExpired, ErrorLocalizer.Localize(AccountErrorCode.EmailCodeNotFoundOrExpired));
             gameUserEntity.EmailPassword = _gameUserPasswordService.Hash(input.Password);
             await PRepository.Context.UpdateWithOptimisticLockAsync(gameUserEntity);
             return HttpJsonResultData<BaseOperationAckResponse>.Success(new BaseOperationAckResponse());
@@ -108,32 +96,23 @@ public partial class GameAccountController
         {
             // 检查用户是否存在
             var entity = await PRepository.GetFirstAsync(u => u.Id == userId);
-            if (entity == null)
-            {
-                return HttpJsonResultData<GameAccountDetailResponse>.Error((int)AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
-            }
+            if (entity == null) return HttpJsonResultData<GameAccountDetailResponse>.Error((int)AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
 
             // 检查邮箱账号是否已被其他用户绑定
             var conflictingAccount = await PRepository.GetFirstAsync(u => (u.UserName == input.Email || u.Email == input.Email) && u.Id != userId);
-            if (conflictingAccount != null)
-            {
-                return HttpJsonResultData<GameAccountDetailResponse>.Error((int)AccountErrorCode.AccountEmailByOtherUser, ErrorLocalizer.Localize(AccountErrorCode.AccountEmailByOtherUser));
-            }
+            if (conflictingAccount != null) return HttpJsonResultData<GameAccountDetailResponse>.Error((int)AccountErrorCode.AccountEmailByOtherUser, ErrorLocalizer.Localize(AccountErrorCode.AccountEmailByOtherUser));
 
             // 验证邮箱验证码
             var applicationId = CurrentPlayer.ApplicationId;
-            if (!await ConsumeEmailCodeAsync(applicationId, input.Email, input.Code, EmailPurpose.PlayerRegisterCode))
-            {
-                return HttpJsonResultData<GameAccountDetailResponse>.Error((int)AccountErrorCode.EmailCodeNotFoundOrExpired, ErrorLocalizer.Localize(AccountErrorCode.EmailCodeNotFoundOrExpired));
-            }
+            if (!await ConsumeEmailCodeAsync(applicationId, input.Email, input.Code, EmailPurpose.PlayerRegisterCode)) return HttpJsonResultData<GameAccountDetailResponse>.Error((int)AccountErrorCode.EmailCodeNotFoundOrExpired, ErrorLocalizer.Localize(AccountErrorCode.EmailCodeNotFoundOrExpired));
 
             // 更新用户的邮箱账号信息
             entity.Email = input.Email;
             entity.EmailPassword = _gameUserPasswordService.Hash(input.Password);
-            var executeCommandAsync = await PRepository.UpdateColumnsWithOptimisticLockAsync(entity, u => new { u.Email, u.EmailPassword, });
+            var executeCommandAsync = await PRepository.UpdateColumnsWithOptimisticLockAsync(entity, u => new { u.Email, u.EmailPassword });
 
             return BindingResult(entity, executeCommandAsync);
-        }, claimsIdentifier: true);
+        }, true);
     }
 
     /// <summary>
@@ -159,10 +138,7 @@ public partial class GameAccountController
     public async Task<HttpJsonResultData<BaseOperationAckResponse>> VerifyCode([FromBody] GameAccountVerifyEmailRequest input)
     {
         var applicationId = await new ApplicationRuntimeResolver(PRepository.Context).RequireAsync(HttpContext);
-        if (!await ConsumeEmailCodeAsync(applicationId, input.Email, input.Code, null))
-        {
-            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)AccountErrorCode.EmailCodeNotFoundOrExpired, ErrorLocalizer.Localize(AccountErrorCode.EmailCodeNotFoundOrExpired));
-        }
+        if (!await ConsumeEmailCodeAsync(applicationId, input.Email, input.Code, null)) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)AccountErrorCode.EmailCodeNotFoundOrExpired, ErrorLocalizer.Localize(AccountErrorCode.EmailCodeNotFoundOrExpired));
         return HttpJsonResultData<BaseOperationAckResponse>.Success(new BaseOperationAckResponse());
     }
 
@@ -184,38 +160,33 @@ public partial class GameAccountController
         var applicationId = await new ApplicationRuntimeResolver(PRepository.Context).RequireAsync(HttpContext, input.PackageId);
         var rateKey = $"{applicationId}:{input.Email}";
         var rateLimitError = CheckEmailRateLimit(rateKey);
-        if (rateLimitError != null)
-        {
-            return rateLimitError;
-        }
+        if (rateLimitError != null) return rateLimitError;
 
         var reset = purpose == EmailPurpose.PlayerPasswordReset;
         if (reset && !await PRepository.IsAnyAsync(user => user.Email == input.Email))
-        {
             // 不暴露账号不存在信息，返回成功避免枚举攻击
             return HttpJsonResultData<BaseOperationAckResponse>.Success(new BaseOperationAckResponse());
-        }
 
         var entity = input.Adapt<GameUserEmailEntity>();
         entity.ApplicationId = applicationId;
         entity.IsEnabled = true;
         entity.IsDeleted = false;
         entity.UserName = input.Email;
-        entity.Code = System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+        entity.Code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
         entity.ExpirationTime = TimerHelper.UnixTimeSeconds() + 5 * 60; //设置过期时间为5分钟后
 
         var chinese = input.Language.Contains("zh");
-        entity.TemplateId = reset ? (chinese ? ChineseResetTemplate : EnglishResetTemplate)
-            : (chinese ? ChineseRegistrationTemplate : EnglishRegistrationTemplate);
+        entity.TemplateId = reset ? chinese ? ChineseResetTemplate : EnglishResetTemplate
+            : chinese ? ChineseRegistrationTemplate : EnglishRegistrationTemplate;
 
         var templateData = new Dictionary<string, string>
         {
             { "expiry_minutes", "5" }, // 设置过期时间为5分钟
             { "username", input.Email },
-            { "verification_code", entity.Code },
+            { "verification_code", entity.Code }
         };
-        var subject = reset ? (chinese ? "找回密码" : "Password Recovery")
-            : (chinese ? "欢迎注册" : "Welcome to Register");
+        var subject = reset ? chinese ? "找回密码" : "Password Recovery"
+            : chinese ? "欢迎注册" : "Welcome to Register";
         var result = await sender.SendTemplateAsync(purpose, input.Email, Convert.ToUInt64(entity.TemplateId), subject, templateData);
 
         if (result)
@@ -246,10 +217,7 @@ public partial class GameAccountController
 
         // 每日次数检查
         var dailyKey = $"{email}:{DateTime.UtcNow:yyyyMMdd}";
-        if (_dailySendCounter.TryGetValue(dailyKey, out var count) && count >= MaxDailySendCount)
-        {
-            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
-        }
+        if (_dailySendCounter.TryGetValue(dailyKey, out var count) && count >= MaxDailySendCount) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
 
         return null;
     }
@@ -264,5 +232,4 @@ public partial class GameAccountController
         var dailyKey = $"{email}:{DateTime.UtcNow:yyyyMMdd}";
         _dailySendCounter.AddOrUpdate(dailyKey, 1, (_, v) => v + 1);
     }
-
 }

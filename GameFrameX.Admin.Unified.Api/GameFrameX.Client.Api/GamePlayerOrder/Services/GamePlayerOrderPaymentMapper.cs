@@ -33,7 +33,7 @@ internal static class GamePlayerOrderPaymentMapper
             Currency = order.Currency,
             ProductId = order.ProductId,
             PublicOrderId = order.OrderId,
-            AmountMinor = order.Amount,
+            AmountMinor = order.Amount
         };
     }
 }
