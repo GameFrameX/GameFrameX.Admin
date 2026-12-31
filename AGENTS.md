@@ -16,6 +16,18 @@ GameFrameX Admin is handled as one integrated front-end/back-end project. This f
 - 协议、鉴权或渠道确有差异时，入口只做必要的适配，共用业务规则、状态流转和持久化逻辑。禁止复制业务流程或增加兼容别名。
 - 替换时同步迁移调用方、契约、测试和文档，移除旧入口、重复实现与无用依赖。验证旧路径已不可用、新路径行为正确、鉴权隔离和幂等性未退化，并检索残余引用，禁止新旧写法并存。
 
+## 接口 DTO 命名（强制）
+
+- 新增及重构的业务接口 DTO 统一按 `模块名 + 操作名 + Request/Response` 使用 PascalCase 命名。模块名采用完整业务名，操作名表达对外业务动作，省略 `Async` 和 HTTP 动词。示例为 `GamePlayerOrderCreateRequest`、`GamePlayerOrderCreateResponse`、`GamePlayerOrderPageRequest`、`GamePlayerOrderDetailResponse`。
+- 模块名在前，不使用 `CreateGamePlayerOrderRequest`、`PageGamePlayerOrderEntityRequest`、`GamePlayerOrderResponse` 等倒序、混入持久化类型或缺少操作名的写法。每个 C# 顶层 DTO 独立成文件，文件名与类型名一致。
+- 通用分页容器、主键请求和操作回执直接复用。`Dto/` 中的嵌套模型以内容名替代操作名，保留方向后缀，如 `GamePlayerOrderRoleOptionResponse`。内部快照放在 `Dto/` 之外，如 `GamePlayerOrderRewardSnapshot`。相同契约由多个动作共用时采用准确的公共操作名，禁止为改名复制模型。
+- 后端契约是命名来源。接口变更同步刷新 OpenAPI、重新生成前端客户端并更新调用方和契约测试。禁止手改生成类型或另建同义别名。第三方固定协议字段遵循外部契约。
+
+## HTTP 接口注册（强制）
+
+- 健康检查是唯一例外。除此之外，全项目（含测试和模拟服务）禁止以编程方式显式绑定 API 路径与处理函数，适用于所有 HTTP 请求方法，包括自定义方法。禁止使用 `MapGet`、`MapPost`、`MapPut`、`MapPatch`、`MapDelete`、`MapMethods`、`Map` 等方式注册接口，也禁止通过路由分组、循环、动态拼接或封装扩展方法间接注册。
+- 除健康检查外，接口统一通过 MVC Controller 或项目既有的 `IDynamicApiController` 机制声明，由 `app.MapControllers()` 统一映射。特殊鉴权、验签和审计需求通过特性、过滤器或中间件处理，不得另设显式注册入口。
+
 ## Code Roots
 
 - `GameFrameX.Admin.Unified.Api/` — .NET backend
