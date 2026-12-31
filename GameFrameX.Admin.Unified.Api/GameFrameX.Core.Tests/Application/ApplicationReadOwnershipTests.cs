@@ -11,16 +11,14 @@ using SqlSugar;
 
 namespace GameFrameX.Core.Tests.Application;
 
-/// <summary>纯读父链与玩家集合的真实 SQL 回归；同时执行 SQLite 和独立 PostgreSQL。</summary>
+/// <summary>纯读父链与玩家集合的真实 SQL 回归；每例使用独立 PostgreSQL。</summary>
 [Collection("MenuSeedCatalog")]
 public sealed class ApplicationReadOwnershipTests
 {
-    [SkippableTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task MergePlan_RequiresTargetAndEverySourceInApplication_BeforeCount(bool postgres)
+    [Fact]
+    public async Task MergePlan_RequiresTargetAndEverySourceInApplication_BeforeCount()
     {
-        using (var database = Create(postgres))
+        using (var database = Create())
         {
             var db = database.Db;
             db.CodeFirst.InitTables<GameAreaEntity, GameAreaMergePlanEntity>();
@@ -37,12 +35,10 @@ public sealed class ApplicationReadOwnershipTests
         }
     }
 
-    [SkippableTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task PlayerCollection_UsesOnlyActiveApplicationProfiles_DespiteRemainingRoles(bool postgres)
+    [Fact]
+    public async Task PlayerCollection_UsesOnlyActiveApplicationProfiles_DespiteRemainingRoles()
     {
-        using (var database = Create(postgres))
+        using (var database = Create())
         {
             var db = database.Db;
             db.CodeFirst.InitTables<GameAreaEntity, GameRoleEntity, GameUserEntity, GameAppPlayerProfileEntity>();
@@ -61,12 +57,10 @@ public sealed class ApplicationReadOwnershipTests
         }
     }
 
-    [SkippableTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task RoleParent_ExcludesCrossApplicationDeletedAndDanglingAreas(bool postgres)
+    [Fact]
+    public async Task RoleParent_ExcludesCrossApplicationDeletedAndDanglingAreas()
     {
-        using (var database = Create(postgres))
+        using (var database = Create())
         {
             var db = database.Db;
             db.CodeFirst.InitTables<GameAreaEntity, GameRoleEntity>();
@@ -79,12 +73,10 @@ public sealed class ApplicationReadOwnershipTests
         }
     }
 
-    [SkippableTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task MultipleParents_RejectMixedReferences_AndKeepAuthorizedRows(bool postgres)
+    [Fact]
+    public async Task MultipleParents_RejectMixedReferences_AndKeepAuthorizedRows()
     {
-        using (var database = Create(postgres))
+        using (var database = Create())
         {
             var db = database.Db;
             db.CodeFirst.InitTables(typeof(GameAreaEntity), typeof(GameRoleEntity), typeof(GameAppPackageEntity),
@@ -116,7 +108,7 @@ public sealed class ApplicationReadOwnershipTests
             await Check(new GameAppAssetPackageVersionHistoryEntity { VersionId = versionA.Id }, new GameAppAssetPackageVersionHistoryEntity { VersionId = versionB.Id });
             await Check(new GamePenaltyAppealEntity { PenaltyId = penaltyA.Id }, new GamePenaltyAppealEntity { PenaltyId = penaltyB.Id });
             await Check(new AdvertisementCallbackConfigEntity { PackageId = packageA.Id }, new AdvertisementCallbackConfigEntity { PackageId = packageB.Id });
-            await Check(new GameAdvertisementRewardEntity { PackageId = packageA.Id, AreaId = areaA.Id, IdempotencyKey = "own" }, new GameAdvertisementRewardEntity { PackageId = packageA.Id, AreaId = areaB.Id, IdempotencyKey = "mixed" });
+            await Check(new GameAdvertisementRewardEntity { PackageId = packageA.Id, AreaId = areaA.Id, Provider = "TopOn", TransactionId = "own", IdempotencyKey = $"adreward:{packageA.Id}:topon:own" }, new GameAdvertisementRewardEntity { PackageId = packageA.Id, AreaId = areaB.Id, Provider = "TopOn", TransactionId = "mixed", IdempotencyKey = $"adreward:{packageA.Id}:topon:mixed" });
             await Check(new GameRoleAdvertisementEntity { PackageId = packageA.Id, AreaId = areaA.Id }, new GameRoleAdvertisementEntity { PackageId = packageA.Id, AreaId = areaB.Id });
             await Check(new GameAppDeviceGroupRelationEntity { DeviceId = deviceA.Id, DeviceGroupId = groupA.Id }, new GameAppDeviceGroupRelationEntity { DeviceId = deviceA.Id, DeviceGroupId = groupB.Id });
             await Check(new GameOnlineConfigRolloutEntity { ServerId = areaA.Id, SegmentId = segmentA.Id }, new GameOnlineConfigRolloutEntity { ServerId = areaA.Id, SegmentId = segmentB.Id });
@@ -133,19 +125,14 @@ public sealed class ApplicationReadOwnershipTests
         }
     }
 
-    private static AuthorizationPipelineDatabase Create(bool postgres)
+    private static AuthorizationPipelineDatabase Create()
     {
-        PostgresTestDatabase? pg = null;
-        if (postgres)
+        var database = new AuthorizationPipelineDatabase(PostgresTestDatabase.CreateRequired());
+        foreach (var id in new long[] { 101, 202 })
         {
-            var available = PostgresTestDatabase.TryCreate(out pg, out var reason, "c412_query_ownership");
-            Skip.IfNot(available, reason);
+            database.Db.Insertable(new Entity.Business.ApplicationEntity
+                { Id = id, Name = $"ownership-{id}", Code = $"ownership-{id}" }).ExecuteCommand();
         }
-        var database = new AuthorizationPipelineDatabase(pg);
-        if (postgres)
-            { foreach (var id in new long[] { 101, 202 })
-                { database.Db.Insertable(new Entity.Business.ApplicationEntity
-                    { Id = id, Name = $"ownership-{id}", Code = $"ownership-{id}" }).ExecuteCommand(); } }
         return database;
     }
 

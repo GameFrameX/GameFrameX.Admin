@@ -6,7 +6,7 @@ namespace GameFrameX.Entity.Business.Game;
 /// <summary>
 /// 游戏广告奖励发放账本。
 /// <para>广告奖励发放权威事实源，覆盖 TopOn / GoogleAdMob / UnityAds 服务端回调。</para>
-/// <para>幂等键包含分包、Provider 与交易号，数据库唯一约束避免同一分包交易重放发奖；历史键仅在业务归属一致时复用。</para>
+/// <para>幂等键包含分包、Provider 与交易号，数据库唯一约束避免同一分包交易重放发奖。</para>
 /// </summary>
 [SugarTable(null, "游戏广告奖励发放账本")]
 [SugarIndex("ux_ad_reward_idempotency", nameof(IdempotencyKey), OrderByType.Asc, true)]
@@ -76,7 +76,7 @@ public class GameAdvertisementRewardEntity : EntityBasic
     public AdvertisementRewardStatusEnum Status { get; set; }
 
     /// <summary>
-    /// 幂等键。组成规则：<c>adreward:{NormalizedProvider}:{TransactionId}</c>，数据库唯一约束兜底。
+    /// 幂等键。组成规则：<c>adreward:{PackageId}:{NormalizedProvider}:{TransactionId}</c>，数据库唯一约束兜底。
     /// </summary>
     [SugarColumn(ColumnDescription = "幂等键", Length = EntityStringLength.Length512)]
     public string IdempotencyKey { get; set; } = null!;

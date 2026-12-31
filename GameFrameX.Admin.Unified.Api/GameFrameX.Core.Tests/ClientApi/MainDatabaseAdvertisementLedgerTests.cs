@@ -21,7 +21,7 @@ public sealed class MainDatabaseAdvertisementLedgerTests
                 database.MainDb.Insertable(new GameAdvertisementRewardEntity
                 {
                     Id = 100, Provider = "TopOn", TransactionId = "transaction-100", RoleId = "role-100",
-                    IdempotencyKey = "adreward:topon:transaction-100", AreaId = 10, PackageId = 6001,
+                    IdempotencyKey = "adreward:6001:topon:transaction-100", AreaId = 10, PackageId = 6001,
                 }).ExecuteCommand();
                 var service = new GameAdvertisementRewardService(
                     new SqlSugarRepository<GameAdvertisementRewardEntity> { Context = database.MainDb });
@@ -48,7 +48,7 @@ public sealed class MainDatabaseAdvertisementLedgerTests
                 var additional = Enumerable.Range(101, 1000).Select(identifier => new GameAdvertisementRewardEntity
                 {
                     Id = identifier, Provider = "TopOn", TransactionId = $"transaction-{identifier}", RoleId = "role-100",
-                    IdempotencyKey = $"adreward:topon:transaction-{identifier}", AreaId = 10, PackageId = 6001,
+                    IdempotencyKey = $"adreward:6001:topon:transaction-{identifier}", AreaId = 10, PackageId = 6001,
                 }).ToList();
                 database.MainDb.Insertable(additional).ExecuteCommand();
                 foreach (var range in new[] { GameFrameX.Core.Export.ExportRangeEnum.All, GameFrameX.Core.Export.ExportRangeEnum.CurrentPage })

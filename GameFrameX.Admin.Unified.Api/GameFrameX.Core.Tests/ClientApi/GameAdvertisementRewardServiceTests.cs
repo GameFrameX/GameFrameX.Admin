@@ -56,6 +56,60 @@ public sealed class GameAdvertisementRewardServiceTests
     }
 
     [Fact]
+    public async Task UpgradedLedger_ReplaysWithoutDispatchingTwice()
+    {
+        using (var database = CreateDb())
+        {
+            var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
+            handler.SetJson(DispatchPath, HttpJsonResultData<string>.Success(JsonHelper.Serialize(new GameAdWebHookController.PlayerSendAdvertisementItemResponse())).ToString());
+            var option = new TopOnAdvertisementCallbackOption { signingSecret = "topon-secret" };
+            var query = BuildTopOnQuery(option, "TX:1001", RoleId, null);
+            SignTopOn(option, query);
+            var service = CreateService(database, option, handler, query);
+            Assert.True((await service.ReceiveTopOnAsync()).IsValid);
+            // 构造安装分包约束之前的账本。
+            database.MainDb.Ado.ExecuteCommand("ALTER TABLE game_advertisement_reward_entity DROP CONSTRAINT ck_own_game_advertisement_reward_entity_package_key");
+            await database.MainDb.Updateable<GameAdvertisementRewardEntity>()
+                .SetColumns(row => row.IdempotencyKey == "adreward:topon:TX:1001")
+                .Where(row => row.TransactionId == "TX:1001").ExecuteCommandAsync();
+            GameFrameX.Core.SqlSugar.MainDatabaseInitializer.EnsureAdvertisementRewardKeys(database.MainDb);
+            GameFrameX.Core.SqlSugar.MainDatabaseInitializer.EnsureAdvertisementRewardKeys(database.MainDb);
+            var replay = await service.ReceiveTopOnAsync();
+            Assert.True(replay.IsValid);
+            Assert.Equal("adreward:6001:topon:TX:1001", replay.IdempotencyKey);
+            Assert.Equal(1, handler.Count(DispatchPath));
+        }
+    }
+
+    [Fact]
+    public async Task Upgrade_RejectsMismatchedProviderAndRollsBack()
+    {
+        using (var database = CreateDb())
+        {
+            var handler = ClientApiRecordingHttpHandler.WithGameServerDefaults();
+            handler.SetJson(DispatchPath, HttpJsonResultData<string>.Success(JsonHelper.Serialize(new GameAdWebHookController.PlayerSendAdvertisementItemResponse())).ToString());
+            var option = new TopOnAdvertisementCallbackOption { signingSecret = "topon-secret" };
+            var query = BuildTopOnQuery(option, "mismatch", RoleId, null);
+            SignTopOn(option, query);
+            Assert.True((await CreateService(database, option, handler, query).ReceiveTopOnAsync()).IsValid);
+            var db = database.MainDb;
+            db.Ado.ExecuteCommand("ALTER TABLE game_advertisement_reward_entity DROP CONSTRAINT ck_own_game_advertisement_reward_entity_package_key");
+            db.Ado.ExecuteCommand("UPDATE game_advertisement_reward_entity SET idempotency_key = 'adreward:admob:mismatch' WHERE transaction_id = 'mismatch'");
+            db.Ado.BeginTran();
+            try
+            {
+                var failure = Assert.ThrowsAny<Exception>(() => GameFrameX.Core.SqlSugar.MainDatabaseInitializer.EnsureAdvertisementRewardKeys(db));
+                Assert.Contains("ck_own_game_advertisement_reward_entity_package_key", failure.ToString());
+            }
+            finally
+            {
+                db.Ado.RollbackTran();
+            }
+            Assert.Equal("adreward:admob:mismatch", db.Queryable<GameAdvertisementRewardEntity>().Single(row => row.TransactionId == "mismatch").IdempotencyKey);
+        }
+    }
+
+    [Fact]
     public async Task TopOn_InvalidSignature_FailsClosed_NoLedger_NoDispatch()
     {
         using (var db = CreateDb())

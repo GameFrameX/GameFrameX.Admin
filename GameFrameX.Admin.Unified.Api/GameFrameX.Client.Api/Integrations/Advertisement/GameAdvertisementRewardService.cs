@@ -147,11 +147,8 @@ public sealed class GameAdvertisementRewardService
         var area = await _areaRepository.AsQueryable().Filter(null, true).FirstAsync(x => x.Id == resolution.Role.AreaId && x.IsDeleted == false && x.ApplicationId == package.ApplicationId);
         if (area == null) { return Fail(CodeGeneral, "角色或区服不存在", null); }
         var normalizedProvider = ClientApiOptionsProvider.NormalizeAdvertisementProvider(providerCanonical);
-        var legacyKey = "adreward:" + normalizedProvider + ":" + payload.TransactionId;
-        var legacy = await _rewardRepository.GetFirstAsync(x => x.PackageId == package.Id && x.IdempotencyKey == legacyKey);
-        var idempotencyKey = legacy != null ? legacyKey
-            : "adreward:" + package.Id + ":" + normalizedProvider + ":" + payload.TransactionId;
-        var previous = legacy ?? await _rewardRepository.GetFirstAsync(x => x.PackageId == package.Id && x.IdempotencyKey == idempotencyKey);
+        var idempotencyKey = $"adreward:{package.Id}:{normalizedProvider}:{payload.TransactionId}";
+        var previous = await _rewardRepository.GetFirstAsync(x => x.PackageId == package.Id && x.IdempotencyKey == idempotencyKey);
         if (previous != null && (previous.PackageId != package.Id || previous.AreaId != area.Id || previous.RoleId != resolution.Role.Id.ToString() || previous.UserId != resolution.UserId))
             { return Fail(CodeGeneral, "回调归属不一致", null); }
         var ledgerTemplate = BuildLedger(providerCanonical, package.Id, idempotencyKey, payload, resolution, TimerHelper.UnixTimeSeconds());

@@ -9,7 +9,7 @@ using GameFrameX.Foundation.Utility;
 namespace GameFrameX.Core.Tests.FoundationIdempotency;
 
 /// <summary>
-/// 业务表即 Store 的 Foundation 接口契约测试（真实 SQLite 测试库）：
+/// 业务表即 Store 的 Foundation 接口契约测试（独立 PostgreSQL 测试库）：
 /// 反作弊事件表（插入即占位即执行）与广告奖励账本表（claim Pending → 落定），
 /// 验证各站点独立规则下的 <see cref="IIdempotencyStore"/> 硬性契约——并发恰一（唯一索引仲裁）、
 /// 法定覆盖（仅广告账本 Failed 可重试复用）、状态映射回放、落定缺失抛错。仲裁语义被破坏时测试红。
@@ -31,7 +31,7 @@ public sealed class BusinessTableIdempotencyStoreTests : IDisposable
         _db.InitBusinessTables(typeof(GameAntiCheatEventEntity));
 
         // 顺序重复占位：仅首次成功（并发恰一由 ux_anticheat_idempotency 唯一索引在库层仲裁，
-        // SQLite 测试库为单连接不支持多线程并发，真并发验证依赖 PG 环境）
+        // 此处仅验证顺序重入）
         var results = new List<bool>();
         for (var i = 0; i < 8; i++)
         {
@@ -78,13 +78,13 @@ public sealed class BusinessTableIdempotencyStoreTests : IDisposable
     {
         _db.InitBusinessTables(typeof(GameAdvertisementRewardEntity));
 
-        var store = new AdvertisementRewardLedgerIdempotencyStore(_db.Repository<GameAdvertisementRewardEntity>(), BuildAdvertisementRewardTemplate("adreward-key-claim"));
-        Assert.True(await store.TryBeginProcessingAsync(BuildRecord(AdvertisementRewardLedgerIdempotencyStore.IdempotencyScope, "adreward-key-claim")));
+        var store = new AdvertisementRewardLedgerIdempotencyStore(_db.Repository<GameAdvertisementRewardEntity>(), BuildAdvertisementRewardTemplate($"adreward:{_packageId}:topon:adreward-key-claim"));
+        Assert.True(await store.TryBeginProcessingAsync(BuildRecord(AdvertisementRewardLedgerIdempotencyStore.IdempotencyScope, $"adreward:{_packageId}:topon:adreward-key-claim")));
 
         // Pending 占用中：占位失败 → 协调器判 Busy / 等待
-        Assert.False(await store.TryBeginProcessingAsync(BuildRecord(AdvertisementRewardLedgerIdempotencyStore.IdempotencyScope, "adreward-key-claim")));
+        Assert.False(await store.TryBeginProcessingAsync(BuildRecord(AdvertisementRewardLedgerIdempotencyStore.IdempotencyScope, $"adreward:{_packageId}:topon:adreward-key-claim")));
 
-        var record = await store.TryGetRecordAsync(new IdempotencyRecordIdentifier(AdvertisementRewardLedgerIdempotencyStore.IdempotencyScope, "adreward-key-claim"));
+        var record = await store.TryGetRecordAsync(new IdempotencyRecordIdentifier(AdvertisementRewardLedgerIdempotencyStore.IdempotencyScope, $"adreward:{_packageId}:topon:adreward-key-claim"));
         Assert.Equal(IdempotencyStatus.Processing, record!.Status);
     }
 
@@ -93,14 +93,14 @@ public sealed class BusinessTableIdempotencyStoreTests : IDisposable
     {
         _db.InitBusinessTables(typeof(GameAdvertisementRewardEntity));
 
-        var store = new AdvertisementRewardLedgerIdempotencyStore(_db.Repository<GameAdvertisementRewardEntity>(), BuildAdvertisementRewardTemplate("adreward-key-retry"));
-        Assert.True(await store.TryBeginProcessingAsync(BuildRecord(AdvertisementRewardLedgerIdempotencyStore.IdempotencyScope, "adreward-key-retry")));
-        await store.FailAsync(new IdempotencyFailureRequest(new IdempotencyRecordIdentifier(AdvertisementRewardLedgerIdempotencyStore.IdempotencyScope, "adreward-key-retry"), 0));
+        var store = new AdvertisementRewardLedgerIdempotencyStore(_db.Repository<GameAdvertisementRewardEntity>(), BuildAdvertisementRewardTemplate($"adreward:{_packageId}:topon:adreward-key-retry"));
+        Assert.True(await store.TryBeginProcessingAsync(BuildRecord(AdvertisementRewardLedgerIdempotencyStore.IdempotencyScope, $"adreward:{_packageId}:topon:adreward-key-retry")));
+        await store.FailAsync(new IdempotencyFailureRequest(new IdempotencyRecordIdentifier(AdvertisementRewardLedgerIdempotencyStore.IdempotencyScope, $"adreward:{_packageId}:topon:adreward-key-retry"), 0));
 
         // 法定覆盖：存量 Failed 重试复用同一行（翻回 Pending）
-        Assert.True(await store.TryBeginProcessingAsync(BuildRecord(AdvertisementRewardLedgerIdempotencyStore.IdempotencyScope, "adreward-key-retry")));
+        Assert.True(await store.TryBeginProcessingAsync(BuildRecord(AdvertisementRewardLedgerIdempotencyStore.IdempotencyScope, $"adreward:{_packageId}:topon:adreward-key-retry")));
 
-        var rows = await _db.MainDb.Queryable<GameAdvertisementRewardEntity>().Where(u => u.IdempotencyKey == "adreward-key-retry").ToListAsync();
+        var rows = await _db.MainDb.Queryable<GameAdvertisementRewardEntity>().Where(u => u.IdempotencyKey == $"adreward:{_packageId}:topon:adreward-key-retry").ToListAsync();
         Assert.Single(rows);
         Assert.Equal(AdvertisementRewardStatusEnum.Pending, rows[0].Status);
     }
@@ -109,9 +109,9 @@ public sealed class BusinessTableIdempotencyStoreTests : IDisposable
     public async Task AdvertisementRewardStore_CompleteSettlesSuccess_AndReplaysAsCompleted()
     {
         _db.InitBusinessTables(typeof(GameAdvertisementRewardEntity));
-        var identifier = new IdempotencyRecordIdentifier(AdvertisementRewardLedgerIdempotencyStore.IdempotencyScope, "adreward-key-complete");
+        var identifier = new IdempotencyRecordIdentifier(AdvertisementRewardLedgerIdempotencyStore.IdempotencyScope, $"adreward:{_packageId}:topon:adreward-key-complete");
 
-        var store = new AdvertisementRewardLedgerIdempotencyStore(_db.Repository<GameAdvertisementRewardEntity>(), BuildAdvertisementRewardTemplate("adreward-key-complete"));
+        var store = new AdvertisementRewardLedgerIdempotencyStore(_db.Repository<GameAdvertisementRewardEntity>(), BuildAdvertisementRewardTemplate($"adreward:{_packageId}:topon:adreward-key-complete"));
         Assert.True(await store.TryBeginProcessingAsync(BuildRecord(identifier.IdempotencyScope, identifier.IdempotencyKey)));
         await store.CompleteAsync(new IdempotencyCompletionRequest(identifier, ReadOnlyMemory<byte>.Empty, 0));
 
@@ -127,9 +127,9 @@ public sealed class BusinessTableIdempotencyStoreTests : IDisposable
     {
         _db.InitBusinessTables(typeof(GameAdvertisementRewardEntity));
 
-        var store = new AdvertisementRewardLedgerIdempotencyStore(_db.Repository<GameAdvertisementRewardEntity>(), BuildAdvertisementRewardTemplate("adreward-key-missing"));
+        var store = new AdvertisementRewardLedgerIdempotencyStore(_db.Repository<GameAdvertisementRewardEntity>(), BuildAdvertisementRewardTemplate($"adreward:{_packageId}:topon:adreward-key-missing"));
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => store.CompleteAsync(new IdempotencyCompletionRequest(new IdempotencyRecordIdentifier(AdvertisementRewardLedgerIdempotencyStore.IdempotencyScope, "adreward-key-missing"), ReadOnlyMemory<byte>.Empty, 0)));
+            () => store.CompleteAsync(new IdempotencyCompletionRequest(new IdempotencyRecordIdentifier(AdvertisementRewardLedgerIdempotencyStore.IdempotencyScope, $"adreward:{_packageId}:topon:adreward-key-missing"), ReadOnlyMemory<byte>.Empty, 0)));
     }
 
 
@@ -167,7 +167,7 @@ public sealed class BusinessTableIdempotencyStoreTests : IDisposable
         {
             PackageId = _packageId,
             Provider = "TopOn",
-            TransactionId = "tx-" + idempotencyKey,
+            TransactionId = idempotencyKey.Split(':', 4)[3],
             AdvertisementUnit = "unit-1",
             RoleId = string.Empty,
             UserId = 0,

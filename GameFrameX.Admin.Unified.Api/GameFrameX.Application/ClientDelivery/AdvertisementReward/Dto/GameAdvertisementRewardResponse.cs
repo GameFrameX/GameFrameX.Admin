@@ -61,7 +61,7 @@ public class GameAdvertisementRewardResponse : IBasePageResponse<Entity.Business
     public AdvertisementRewardStatusEnum Status { get; set; }
 
     /// <summary>
-    /// 幂等键。adreward:{NormalizedProvider}:{TransactionId}。
+    /// 幂等键。adreward:{PackageId}:{NormalizedProvider}:{TransactionId}。
     /// </summary>
     public string IdempotencyKey { get; set; } = null!;
 

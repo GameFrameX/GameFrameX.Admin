@@ -16,7 +16,7 @@ using static GameFrameX.Core.Tests.Application.AuthorizationPipelineDatabase;
 
 namespace GameFrameX.Core.Tests.Application;
 
-/// <summary>真实授权管线及域服务的父链写入回归；每例使用独立 PostgreSQL 或显式 SQLite。</summary>
+/// <summary>真实授权管线及域服务的父链写入回归；每例使用独立 PostgreSQL。</summary>
 [Collection("MenuSeedCatalog")]
 public sealed class DeliveryParentMutationTests
 {
@@ -25,7 +25,7 @@ public sealed class DeliveryParentMutationTests
 
     private sealed class Fixture : AuthorizationPipelineTestSuite.PipelineFixture
     {
-        public Fixture(bool postgres) : base(postgres, "c411_owner_delivery") { }
+        public Fixture() : base(true, "c411_owner_delivery") { }
         protected override void ConfigureServices(IServiceCollection services)
             => services.AddScoped<IAdvertisementCallbackConfigSchemaProvider, AdvertisementCallbackConfigSchemaProvider>();
         public async Task PrepareAsync()
@@ -57,12 +57,10 @@ public sealed class DeliveryParentMutationTests
         }
     }
 
-    [SkippableTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task CallbackConfig_AuthorizedCreateRebindAndDelete_PreservesSecretsAndVersion(bool postgres)
+    [Fact]
+    public async Task CallbackConfig_AuthorizedCreateRebindAndDelete_PreservesSecretsAndVersion()
     {
-        var fixture = new Fixture(postgres);
+        var fixture = new Fixture();
         try
         {
             await fixture.PrepareAsync();
@@ -147,22 +145,20 @@ public sealed class DeliveryParentMutationTests
         finally { await fixture.DisposeAsync(); }
     }
 
-    [SkippableTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task RetiredLedgerAndHistoryDelete_KeepBothApplicationsFacts(bool postgres)
+    [Fact]
+    public async Task RetiredLedgerAndHistoryDelete_KeepBothApplicationsFacts()
     {
-        var fixture = new Fixture(postgres);
+        var fixture = new Fixture();
         try
         {
             await fixture.PrepareAsync();
             var db = fixture.Database.Db;
             var package = await Insert(db, new GameAppPackageEntity { ApplicationId = fixture.ApplicationA, Name = "ledger-package" });
-            var ledger = await Insert(db, new GameAdvertisementRewardEntity { PackageId = package.Id, AreaId = 0, IdempotencyKey = "adreward:topon:normal-a", TransactionId = "normal-a" });
+            var ledger = await Insert(db, new GameAdvertisementRewardEntity { PackageId = package.Id, AreaId = 0, Provider = "TopOn", IdempotencyKey = $"adreward:{package.Id}:topon:normal-a", TransactionId = "normal-a" });
             var version = await Insert(db, new GameAppAssetPackageVersionEntity { ApplicationId = fixture.ApplicationA });
             var history = await Insert(db, new GameAppAssetPackageVersionHistoryEntity { VersionId = version.Id });
             var otherPackage = await Insert(db, new GameAppPackageEntity { ApplicationId = fixture.ApplicationB, Name = "ledger-b" });
-            var otherLedger = await Insert(db, new GameAdvertisementRewardEntity { PackageId = otherPackage.Id, AreaId = 0, IdempotencyKey = "adreward:topon:normal-b", TransactionId = "normal-b" });
+            var otherLedger = await Insert(db, new GameAdvertisementRewardEntity { PackageId = otherPackage.Id, AreaId = 0, Provider = "TopOn", IdempotencyKey = $"adreward:{otherPackage.Id}:topon:normal-b", TransactionId = "normal-b" });
             var otherVersion = await Insert(db, new GameAppAssetPackageVersionEntity { ApplicationId = fixture.ApplicationB });
             var otherHistory = await Insert(db, new GameAppAssetPackageVersionHistoryEntity { VersionId = otherVersion.Id });
             using (var client = fixture.CreateClient())
@@ -201,12 +197,10 @@ public sealed class DeliveryParentMutationTests
         finally { await fixture.DisposeAsync(); }
     }
 
-    [SkippableTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task DeviceGroup_CreateAndRebuildRelations_KeepOtherGroupAndRollbackStaleVersion(bool postgres)
+    [Fact]
+    public async Task DeviceGroup_CreateAndRebuildRelations_KeepOtherGroupAndRollbackStaleVersion()
     {
-        var fixture = new Fixture(postgres);
+        var fixture = new Fixture();
         try
         {
             await fixture.PrepareAsync();

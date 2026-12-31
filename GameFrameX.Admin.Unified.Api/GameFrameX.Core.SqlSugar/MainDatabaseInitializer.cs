@@ -44,6 +44,7 @@ public static class MainDatabaseInitializer
                         foreach (var type in typeof(ApplicationEntity).Assembly.GetTypes()
                                      .Where(type => type.IsClass && !type.IsAbstract && type.IsDefined(typeof(SugarTable), false)))
                             { db.CodeFirst.InitTables(type); }
+                        EnsureAdvertisementRewardKeys(db);
                         InstallIntegrityConstraints(db);
                         ApplicationReferences.Ensure(db);
                         db.Ado.CommitTran();
@@ -181,6 +182,35 @@ public static class MainDatabaseInitializer
         db.Ado.ExecuteCommand($"DROP TABLE {Q(db, table)}");
         db.Ado.ExecuteCommand($"ALTER TABLE {Q(db, temporary)} RENAME TO {Q(db, table)}");
         foreach (System.Data.DataRow item in schema.Rows) { db.Ado.ExecuteCommand((string)item["sql"]); }
+    }
+
+    /// <summary>在初始化事务内升级广告账本。约束是完成标记，重复键、缺少归属或未知格式均阻止升级。</summary>
+    public static void EnsureAdvertisementRewardKeys(ISqlSugarClient database)
+    {
+        if (!IsPostgres(database))
+        {
+            return;
+        }
+
+        var table = Table(database, typeof(GameAdvertisementRewardEntity));
+        const string suffix = "_package_key";
+        var name = CheckName(table, suffix);
+        if (database.Ado.GetInt("SELECT COUNT(*) FROM pg_constraint WHERE conrelid=to_regclass(@table) AND conname=@name AND convalidated",
+            new SugarParameter("@table", table), new SugarParameter("@name", name)) > 0)
+        {
+            return;
+        }
+
+        // 保留交易号原文（可能含冒号），只为可识别的旧键插入已有分包编号。唯一索引仲裁冲突。
+        database.Ado.ExecuteCommand($"UPDATE {Q(database, table)} SET idempotency_key = 'adreward:' || package_id || ':' || substring(idempotency_key FROM 10) " +
+            "WHERE package_id > 0 AND idempotency_key ~ '^adreward:(topon|admob|unityads|pangle):' " +
+            "AND idempotency_key = 'adreward:' || split_part(idempotency_key, ':', 2) || ':' || transaction_id");
+        const string providerKey = "CASE lower(replace(trim(provider), '_', '')) " +
+            "WHEN 'googleadmob' THEN 'admob' WHEN 'admob' THEN 'admob' WHEN 'topon' THEN 'topon' " +
+            "WHEN 'pangleglobal' THEN 'pangle' WHEN 'pangle' THEN 'pangle' WHEN 'unityads' THEN 'unityads' ELSE '' END";
+        AddCheck(database, table, suffix, "package_id IS NOT NULL AND package_id > 0 AND idempotency_key IS NOT NULL " +
+            "AND transaction_id IS NOT NULL AND transaction_id <> '' AND (" + providerKey + ") <> '' " +
+            "AND idempotency_key = 'adreward:' || package_id || ':' || (" + providerKey + ") || ':' || transaction_id");
     }
 
     private static void AddCheck(ISqlSugarClient db, string table, string suffix, string expression)
