@@ -50,8 +50,8 @@ def snapshot(config):
         return {name: [dict(row) for row in db.execute(query)] for name, query in {
             'mails': 'select id,application_id,status from game_mail_entity order by id',
             'recharge': 'select coalesce(all_recharge, 0) as amount from game_role_entity where id=941500102',
-            'fulfillments': 'select application_id,order_id,status,operator_id,type,pay_channel,failure_reason,attempt_count from game_order_fulfillment_entity order by id',
-            'orders': 'select id,application_id,status from game_order_entity order by id',
+            'fulfillments': 'select application_id,order_id,status,operator_id,type,pay_channel,failure_reason,attempt_count from game_player_order_fulfillment_entity order by id',
+            'orders': 'select id,application_id,status from game_player_order_entity order by id',
             'files': 'select id,application_id,file_scope,source_module,file_path,file_name,suffix,url from file_entity order by id',
         }.items()} | {'deliveries': json.loads(Path(config['deliveries']).read_text())} | {
             'webshopNotify': json.loads(Path(config['deliveries']).with_name('webshop-notify.json').read_text()) if Path(config['deliveries']).with_name('webshop-notify.json').exists() else None}
@@ -78,13 +78,13 @@ def command():
             for index, label in enumerate(('A', 'B')):
                 identifier = 941501701 + index
                 if action == 'clear-ledgers':
-                    db.execute('delete from game_order_fulfillment_entity where id=%s and idempotency_key=%s',
+                    db.execute('delete from game_player_order_fulfillment_entity where id=%s and idempotency_key=%s',
                                [identifier, 'delivery-ledger-' + label])
                     db.execute('delete from game_advertisement_reward_entity where id=%s and idempotency_key=%s',
                                [identifier, 'reward-ledger-' + label])
                     continue
                 common = dict(id=identifier, area_id=941500001 + index, is_deleted=False, created_time=1700000000)
-                insert(db, 'game_order_fulfillment_entity', dict(**common, application_id=int(config['applications'][label]),
+                insert(db, 'game_player_order_fulfillment_entity', dict(**common, application_id=int(config['applications'][label]),
                     order_id=941500401 + index, player_id='941500102', account_id=str(941500201 + index),
                     type=1, status=1, pay_channel='ledger', items_json='[]', idempotency_key='delivery-ledger-' + label))
                 insert(db, 'game_advertisement_reward_entity', dict(**common, package_id=941500801 + index,
@@ -131,7 +131,7 @@ def command():
         with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url, timeout=30) as response:
             result = json.load(response)
         with database(config) as db:
-            count = db.execute('select count(*) from game_order_channel_transaction_entity where provider_transaction_id=%s',
+            count = db.execute('select count(*) from game_player_order_channel_transaction_entity where provider_transaction_id=%s',
                                ('transaction-' + scenario,)).fetchone()[0]
         print(json.dumps({'code': result['code'], 'transactions': count}))
         return
@@ -296,12 +296,12 @@ def run():
                 return db.execute('select id from role_entity where code=%s', [name]).fetchone()[0]
         config['roles'] = {
             'mail': role('business_mail', ['gameMailEntity:page', 'gameMailEntity:detail', 'gameMailEntity:send']),
-            'order': role('business_order', ['gameOrderEntity:page', 'gameOrderEntity:detail']),
+            'order': role('business_order', ['gamePlayerOrder:page', 'gamePlayerOrder:detail']),
             'mailPage': role('business_mail_page', ['gameMailEntity:page', 'gameMailEntity:send']),
-            'orderPage': role('business_order_page', ['gameOrderEntity:page']),
-            'reconcile': role('business_reconcile', ['gameOrderFulfillmentEntity:page', 'gameOrderFulfillmentEntity:resend']),
-            'export': role('business_export', ['gameOrderEntity:export']),
-            'send': role('business_send', ['gameOrderEntity:send']),
+            'orderPage': role('business_order_page', ['gamePlayerOrder:page']),
+            'reconcile': role('business_reconcile', ['gamePlayerOrderFulfillment:page', 'gamePlayerOrderFulfillment:resend']),
+            'export': role('business_export', ['gamePlayerOrder:export']),
+            'send': role('business_send', ['gamePlayerOrder:send']),
         }
         account = 'business_' + secrets.token_hex(5)
         api(config, 'user/add', {'account': account, 'realName': 'Business acceptance', 'accountType': 888, 'roleIdList': []})
@@ -329,7 +329,7 @@ def run():
                 if os.environ.get('E2E_BUSINESS_CLIENT_API') == '1':
                     continue
                 insert(db, 'game_app_package_entity', {'id': 941500801 + index, 'application_id': application, 'name': label, 'package_name': 'business.base.' + label, 'is_enabled': True, 'is_deleted': False})
-                insert(db, 'game_order_entity', {'source_package_id': 941500801 + index, 'effective_package_id': 941500801 + index, 'currency': 'CNY', ** {'id': 941500401 + index, 'application_id': application, 'area_id': area, 'player_id': str(player), 'account_id': str(941500201 + index), 'order_id': 'Business order ' + label, 'amount': 100 + index, 'status': 2, 'content': snapshot_content(), 'grant_digest': snapshot_digest(snapshot_content()), 'product_id': str(941500501 + index), 'pay_channel': 'acceptance', 'provider_transaction_id': 'business-' + label, 'is_sandbox': 1, 'is_deleted': 0, 'created_time': int(time.time())}})
+                insert(db, 'game_player_order_entity', {'source_package_id': 941500801 + index, 'effective_package_id': 941500801 + index, 'currency': 'CNY', ** {'id': 941500401 + index, 'application_id': application, 'area_id': area, 'player_id': str(player), 'account_id': str(941500201 + index), 'order_id': 'Business order ' + label, 'amount': 100 + index, 'status': 2, 'content': snapshot_content(), 'grant_digest': snapshot_digest(snapshot_content()), 'product_id': str(941500501 + index), 'pay_channel': 'acceptance', 'provider_transaction_id': 'business-' + label, 'is_sandbox': 1, 'is_deleted': 0, 'created_time': int(time.time())}})
             insert(db, 'game_mail_entity', {'id': 941500304, 'application_id': int(config['applications']['A']), 'area_id': 941500001, 'title': 'Business followup mail', 'body': 'Valid followup', 'status': 0, 'player_id_list_json': '["941500101"]', 'is_all_post': 0, 'expiration_time': int(time.time()) + 86400, 'is_deleted': 0, 'attachments_json': '[]'})
             # A 的持久化草稿引用 B 角色，验证发送前归属检查及零副作用。
             insert(db, 'game_mail_entity', {'id': 941500303, 'application_id': int(config['applications']['A']), 'area_id': 941500001, 'title': 'Business cross recipient', 'body': 'Must reject', 'status': 0, 'player_id_list_json': '["941500102"]', 'is_all_post': 0, 'is_deleted': 0, 'attachments_json': '[]'})

@@ -7,7 +7,7 @@ import { restoreServerPreference } from './server-selection';
 import { readField } from './admin-stack';
 
 const application = (page: Page) => page.getByRole('combobox', { name: '选择应用', exact: true });
-const orders = '.gameOrderEntity-container';
+const orders = '.gamePlayerOrder-container';
 const oldContent = /operations-edge-A|Operations A2|operations-order-[01]/;
 const scenarios = ['back', 'forward', 'tab', 'reload', 'navigate', 'allowed', 'failure'] as const;
 const myList = '**/api/application/myList*';
@@ -118,7 +118,7 @@ for (const scenario of scenarios) {
       });
       const finish = (type: string, req: Request) => {
         const path = new URL(req.url()).pathname;
-        if (path.includes('/api/gameOrder/summary')) events.push({ tab: tab === page ? 'source' : 'newtab', event: type, path, error: req.failure()?.errorText });
+        if (path.includes('/api/gamePlayerOrder/summary')) events.push({ tab: tab === page ? 'source' : 'newtab', event: type, path, error: req.failure()?.errorText });
       };
       tab.on('requestfailed', req => finish('requestfailed', req));
       tab.on('requestfinished', req => finish('requestfinished', req));
@@ -140,14 +140,14 @@ for (const scenario of scenarios) {
       const preference = await openWithServerPreference(page, 'operations-edge-A', 'Operations A2',
         () => signIn(page, 'history_' + scenario, process.env[prefix + '_PASSWORD']!));
       if (scenario === 'back') await navigateByMenu(page, '模板分类', '内容运营');
-      await navigateByMenu(page, '游戏订单', '商业化');
+      await navigateByMenu(page, '玩家订单', '商业化');
       const rows = page.locator(orders + ' tbody tr').filter({ hasText: /operations-order-[01]/ });
       await expect(rows).toHaveCount(2);
       await expect(page.locator(orders + ' .surface-100').filter({ hasText: '总金额' }).locator('.text-2xl')).toHaveText('34');
       const saved = page.url();
       if (scenario === 'back' || scenario === 'tab') {
         const queued = latch();
-        await page.route('**/api/gameOrder/summary*', async route => {
+        await page.route('**/api/gamePlayerOrder/summary*', async route => {
           const response = await route.fetch();
           events.push({ event: 'held-summary', status: response.status(), version: response.headers()['x-authorization-version'] });
           queued.release();
@@ -265,25 +265,25 @@ for (const scenario of scenarios) {
         await expect(application(target)).toBeEnabled();
         await expect(target.locator('body')).not.toContainText(oldContent);
         await expect(target.locator(orders + ', .home-kpi, .p-dialog, .p-drawer')).toHaveCount(0);
-        await expect(target.locator('.p-panelmenu a').filter({ hasText: '游戏订单' })).toHaveCount(0);
+        await expect(target.locator('.p-panelmenu a').filter({ hasText: '玩家订单' })).toHaveCount(0);
         await snapshot(target, 'revocation-settled');
         if (scenario === 'back') delayed.release();
         if (scenario === 'back') {
           await oldResponseSettled.promise;
           expect(events).toContainEqual(expect.objectContaining({ event: 'held-summary', status: 200 }));
-          expect(events).toContainEqual(expect.objectContaining({ event: 'requestfailed', path: '/api/gameOrder/summary' }));
+          expect(events).toContainEqual(expect.objectContaining({ event: 'requestfailed', path: '/api/gamePlayerOrder/summary' }));
           await expect(target.locator(orders + ', .p-dialog')).toHaveCount(0);
           await expect(target.locator('body')).not.toContainText(oldContent);
           await snapshot(target, 'old-response-released');
         }
         expect(await target.evaluate(key => localStorage.getItem(key), preference.key)).toBeNull();
         const bPreference = await openWithServerPreference(target, 'operations-edge-B', 'Operations B1');
-        await navigateByMenu(target, '游戏订单', '商业化');
+        await navigateByMenu(target, '玩家订单', '商业化');
         await expect(target.getByRole('row').filter({ hasText: 'operations-order-hidden' })).toBeVisible();
         await expect(target.locator('body')).not.toContainText(oldContent);
         expect(await target.evaluate(key => JSON.parse(localStorage.getItem(key)!), bPreference.key)).toBe(bPreference.id);
         if (scenario === 'tab') {
-          const finished = page.waitForEvent('requestfinished', { predicate: req => req.url().includes('/api/gameOrder/summary') });
+          const finished = page.waitForEvent('requestfinished', { predicate: req => req.url().includes('/api/gamePlayerOrder/summary') });
           delayed.release();
           await finished;
           await oldResponseSettled.promise;

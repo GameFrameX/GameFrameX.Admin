@@ -10,7 +10,7 @@ const baseURL = 'http://127.0.0.1:29992';
 
 vi.stubGlobal('__env__', { VITE_API_URL: baseURL });
 const { axiosInstance, sharedHttpClient } = await import('../request');
-const { gameOrderPagePost, gameOrderExportPost } = await import('../../api/gameOrder');
+const { gamePlayerOrderPagePost, gamePlayerOrderExportPost } = await import('../../api/gamePlayerOrder');
 const { globalLogOperationPagePost } = await import('../../api/globalLogOperation');
 const { systemAuthUserInfoGet } = await import('../../api/systemAuth');
 const { applicationMyListPost } = await import('../../api/application');
@@ -29,7 +29,7 @@ describe('application request isolation', () => {
         const adapter = async (config: InternalAxiosRequestConfig) => ({
             data: { code: 0 }, status: 200, statusText: 'OK', headers: {}, config, code: 0, message: '',
         });
-        const generated = await sharedHttpClient.request({ path: '/api/gameOrder/page', method: 'POST', adapter });
+        const generated = await sharedHttpClient.request({ path: '/api/gamePlayerOrder/page', method: 'POST', adapter });
         expect(generated.config.timeout).toBe(30_000);
         expect((await axiosInstance.get('/api/user/baseInfo', { adapter })).config.timeout).toBe(30_000);
         expect((await axiosInstance.get('/api/application/myList', { adapter })).config.timeout).toBe(30_000);
@@ -42,7 +42,7 @@ describe('application request isolation', () => {
         }));
         const options = { adapter, headers: { 'X-Application-Id': 'forged' } };
         for (const response of [
-            await gameOrderPagePost({}, options), await systemCacheValueGet('example', options),
+            await gamePlayerOrderPagePost({}, options), await systemCacheValueGet('example', options),
             await systemAuthUserInfoGet(options), await fileExportDownloadGet({ id: 1 }, options),
         ]) {
             expect(response.config.headers.get('X-Application-Id')).toBe('101');
@@ -54,7 +54,7 @@ describe('application request isolation', () => {
         setApplicationRequestContext('');
         expect((await systemAuthUserInfoGet(options)).config.headers.has('X-Application-Id')).toBe(false);
         adapter.mockClear();
-        await expect(gameOrderPagePost({}, options)).rejects.toMatchObject({ code: 'ERR_CANCELED' });
+        await expect(gamePlayerOrderPagePost({}, options)).rejects.toMatchObject({ code: 'ERR_CANCELED' });
         expect(adapter).not.toHaveBeenCalled();
     });
 
@@ -73,7 +73,7 @@ describe('application request isolation', () => {
         let sent!: InternalAxiosRequestConfig;
         const denied = vi.fn();
         onApplicationAccessDenied(denied);
-        const response = gameOrderExportPost({}, { adapter: config => {
+        const response = gamePlayerOrderExportPost({}, { adapter: config => {
             sent = config;
             return new Promise(resolve => { finish = resolve; });
         } });
@@ -100,7 +100,7 @@ describe('application request isolation', () => {
         const adapter = async (config: InternalAxiosRequestConfig) => ({ data: { code: 20100004 }, status: 200, statusText: 'OK', headers: {}, config, code: 0, message: '' });
         await expect(globalLogOperationPagePost({}, { adapter })).rejects.toMatchObject({ code: 20100004 });
         expect(denied).not.toHaveBeenCalled();
-        await expect(gameOrderPagePost({}, { adapter })).rejects.toMatchObject({ code: 20100004 });
+        await expect(gamePlayerOrderPagePost({}, { adapter })).rejects.toMatchObject({ code: 20100004 });
         expect(denied).toHaveBeenCalledTimes(1);
     });
 });

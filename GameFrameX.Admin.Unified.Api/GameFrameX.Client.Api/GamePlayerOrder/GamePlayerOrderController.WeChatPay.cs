@@ -1,3 +1,4 @@
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 // GameFrameX 组织下的以及组织衍生的项目的版权、商标、专利和其他相关权利均受相应法律法规的保护。使用本项目应遵守相关法律法规和许可证的要求。
 //
 // 本项目主要遵循 MIT 许可证和 Apache 许可证（版本 2.0）进行分发和使用。许可证位于源代码树根目录中的 LICENSE 文件。
@@ -7,7 +8,7 @@
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Client.Api.Services.PublicCallback;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
-using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Foundation.Json;
 using GameFrameX.Payment.Wechat;
@@ -131,15 +132,15 @@ public partial class GamePlayerOrderController
 
         using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5)))
         {
-            var gameOrderEntity = await PRepository.GetSingleAsync(m => m.Id == orderId, cts.Token);
-            if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity))
+            var gamePlayerOrder = await PRepository.GetSingleAsync(m => m.Id == orderId, cts.Token);
+            if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gamePlayerOrder))
             {
                 LogHelper.InfoConsole($"订单信息找不到 - {orderId}");
                 return WechatPayFail("订单不存在");
             }
 
             // 金额、币种与归属交给统一支付确认核心精确核对（微信回调 total 为分，币种在 amount.currency）。
-            var gameRoleEntity = await _gameRoleService.GetAsync(m => m.Id == long.Parse(gameOrderEntity.PlayerId));
+            var gameRoleEntity = await _gameRoleService.GetAsync(m => m.Id == long.Parse(gamePlayerOrder.PlayerId));
             if (gameRoleEntity == null)
             {
                 LogHelper.InfoConsole($"用户角色ID不存在 - {orderId}");
@@ -153,21 +154,21 @@ public partial class GamePlayerOrderController
                 return WechatPayFail("订单不存在");
             }
 
-            var fact = new PurchaseOrderPaymentFact
+            var fact = new GamePlayerOrderPaymentFact
             {
                 Channel = "wechat",
-                MerchantScope = gameOrderEntity.MerchantScope ?? string.Empty,
+                MerchantScope = gamePlayerOrder.MerchantScope ?? string.Empty,
                 SourcePackageId = package.Id,
-                OutTradeNo = gameOrderEntity.OrderId,
+                OutTradeNo = gamePlayerOrder.OrderId,
                 ProviderTransactionId = resource.TransactionId,
                 AmountMinor = (long)resource.Amount.Total,
                 Currency = resource.Amount.Currency ?? string.Empty,
                 RawPayloadJson = JsonHelper.Serialize(new { orderId, resource.OutTradeNumber, resource.TransactionId, resource.Amount.Total }),
             };
-            PurchaseOrderPaymentOutcome outcome;
+            GamePlayerOrderPaymentOutcome outcome;
             try
             {
-                outcome = await _paymentService.ConfirmPaidAsync(package.ApplicationId, gameOrderEntity.Environment ?? string.Empty, fact);
+                outcome = await _paymentService.ConfirmPaidAsync(package.ApplicationId, gamePlayerOrder.Environment ?? string.Empty, fact);
             }
             catch (ArgumentException)
             {
@@ -177,12 +178,12 @@ public partial class GamePlayerOrderController
             if (outcome.Result is not (ChannelTransactionResult.Confirmed or ChannelTransactionResult.Duplicate))
             {
                 LogHelper.Warning($"微信支付回调支付确认未通过 - orderId:{orderId}, result={outcome.Result}, reason={outcome.Reason}");
-                return WechatPayFail(outcome.Reason is PaymentRejectionReasons.AmountMismatch or PaymentRejectionReasons.CurrencyMismatch
-                    or PaymentRejectionReasons.CurrencyMissing ? "金额不匹配" : "支付确认未通过");
+                return WechatPayFail(outcome.Reason is GamePlayerOrderPaymentRejectionReasons.AmountMismatch or GamePlayerOrderPaymentRejectionReasons.CurrencyMismatch
+                    or GamePlayerOrderPaymentRejectionReasons.CurrencyMissing ? "金额不匹配" : "支付确认未通过");
             }
 
             // 发货：失败返回 FAIL 由微信重试，发货链路（账本按意图键幂等）自身幂等
-            var shipResult = await SendOutGoods(outcome.Order ?? gameOrderEntity);
+            var shipResult = await SendOutGoods(outcome.Order ?? gamePlayerOrder);
             return shipResult.IsSuccess ? WechatPaySuccess() : WechatPayFail("发货失败");
         }
     }

@@ -1,3 +1,4 @@
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using System.Globalization;
 using System.Reflection;
 using System.Text;
@@ -62,9 +63,9 @@ public sealed class JsonSerializerOptionsConsolidationTests
         new("02", "Application/Platform/EmbeddedJsonOptions.cs:29-31", "JsonSerializerOptionsProvider.Embedded",
             LegacyEmbedded,
             static () => JsonSerializerOptionsProvider.Embedded),
-        // #3 Application/CommerceCenter/GameOrderFulfillment/GameOrderChannelRefundService.cs:21-24
+        // #3 Application/CommerceCenter/GamePlayerOrderFulfillment/GamePlayerOrderChannelRefundService.cs:21-24
         // private static readonly JsonSerializerOptions ConfigSerializerOptions = new() { PropertyNameCaseInsensitive = true, };
-        new("03", "GameOrderChannelRefundService.cs:21-24", "JsonSerializerOptionsProvider.PlainCaseInsensitive",
+        new("03", "GamePlayerOrderChannelRefundService.cs:21-24", "JsonSerializerOptionsProvider.PlainCaseInsensitive",
             static () => new JsonSerializerOptions { PropertyNameCaseInsensitive = true, },
             static () => JsonSerializerOptionsProvider.PlainCaseInsensitive),
         // #7 Client.Api/GrafanaLoki/GrafanaLokiAnalyticsData.cs:16-19
@@ -545,7 +546,7 @@ public sealed class JsonSerializerOptionsConsolidationTests
         public NestedContract? Deeper { get; set; }
     }
 
-    /// <summary>游标负载的本地镜像（PurchaseOrderCursorCodec 的私有 CursorPayload 属性名）。</summary>
+    /// <summary>游标负载的本地镜像（GamePlayerOrderCursorCodec 的私有 CursorPayload 属性名）。</summary>
     private sealed class CursorPayloadContract
     {
         public int Version { get; set; }

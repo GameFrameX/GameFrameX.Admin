@@ -28,15 +28,15 @@ public sealed class ClientApiOrderCreateTests
     {
         using (var database = ClientApiTestDb.CreatePostgres())
         {
-            await PurchaseOrderTestContext.SeedAsync(database);
-            var controller = PurchaseOrderTestContext.CreateController(database);
+            await GamePlayerOrderTestContext.SeedAsync(database);
+            var controller = GamePlayerOrderTestContext.CreateController(database);
             var context = controller.HttpContext;
             context.Request.Headers.Remove("Authorization");
-            var request = PurchaseOrderTestContext.Create(database.TestApplication.Id);
+            var request = GamePlayerOrderTestContext.Create(database.TestApplication.Id);
             if (scenario == "deletedAccount")
             {
                 await database.MainDb.Updateable<GameUserEntity>().SetColumns(user => user.IsDeleted == true)
-                    .Where(user => user.Id == PurchaseOrderTestContext.UserId).ExecuteCommandAsync();
+                    .Where(user => user.Id == GamePlayerOrderTestContext.UserId).ExecuteCommandAsync();
             }
             if (scenario == "foreignAccount")
             {
@@ -67,7 +67,7 @@ public sealed class ClientApiOrderCreateTests
                 result = await SubmitSignedAsync(controller, database, request, scenario);
             }
 
-            var orders = await database.MainDb.Queryable<GameOrderEntity>().ToListAsync();
+            var orders = await database.MainDb.Queryable<GamePlayerOrderEntity>().ToListAsync();
             if (scenario == "valid")
             {
                 Assert.Equal(0, ClientApiResultReader.Code(result));

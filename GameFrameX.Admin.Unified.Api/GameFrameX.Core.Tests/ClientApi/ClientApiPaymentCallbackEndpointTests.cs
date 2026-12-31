@@ -12,8 +12,8 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
-using GameFrameX.Application.CommerceCenter.GameOrder;
-using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 using GameFrameX.Client.Api.Integrations.Payment.Dto.Google;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Core.Enum;
@@ -46,7 +46,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
             SeedOrderGraph(db, 7001, channel);
             SeedInheritingChild(db, 6004);
             db.SeedPackage(6002, "payments.other");
-            var order = db.MainDb.Queryable<GameOrderEntity>().Single();
+            var order = db.MainDb.Queryable<GamePlayerOrderEntity>().Single();
             order.SourcePackageId = 6004;
             order.EffectivePackageId = 6001;
             order.PaymentConfigVersionId = endpoint ? await RegisterEndpointAsync(db, channel) : 301;
@@ -77,7 +77,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                 });
                 Assert.True(transaction.IsSuccess, transaction.ErrorMessage);
                 if (merchant == "first")
-                    { await db.MainDb.Updateable<GameOrderEntity>().SetColumns(o => new GameOrderEntity
+                    { await db.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(o => new GamePlayerOrderEntity
                         { PaymentConfigVersionId = config.CurrentVersionId, ExpiresAt = 4102444800, IsSandbox = false })
                         .Where(o => o.Id == 7001).ExecuteCommandAsync(); }
             }
@@ -86,14 +86,14 @@ public sealed class ClientApiPaymentCallbackEndpointTests
             var provider = new PaymentOptionSettingProvider(db.MainDb, new HttpContextAccessor { HttpContext = context });
             var options = provider.GetOptionSettings<AliPayOptionSetting>("alipay").ToList();
             Assert.Equal(new[] { "current", "first" }, options.Select(x => x.GetApplicationIdentifier()));
-            var order = db.MainDb.Queryable<GameOrderEntity>().Single();
+            var order = db.MainDb.Queryable<GamePlayerOrderEntity>().Single();
             Assert.Null(CallbackVersions.Accept(context, options));
             Assert.False(await CommerceOwnership.OrderMatchesAsync(db.MainDb, context, order));
             Assert.NotNull(CallbackVersions.Accept(context, options.Where(x => x.GetApplicationIdentifier() == "first")));
             Assert.True(await CommerceOwnership.OrderMatchesAsync(db.MainDb, context, order));
-            await db.MainDb.Updateable<GameOrderEntity>().SetColumns(o => o.ExpiresAt == 1).Where(o => o.Id == 7001).ExecuteCommandAsync();
+            await db.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(o => o.ExpiresAt == 1).Where(o => o.Id == 7001).ExecuteCommandAsync();
             Assert.Single(provider.GetOptionSettings("alipay"));
-            await db.MainDb.Updateable<GameOrderEntity>().SetColumns(o => o.Status == OrderStatusEnum.Shipped).Where(o => o.Id == 7001).ExecuteCommandAsync();
+            await db.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(o => o.Status == GamePlayerOrderStatusEnum.Shipped).Where(o => o.Id == 7001).ExecuteCommandAsync();
             Assert.Equal(2, provider.GetOptionSettings("alipay").Count());
         }
     }
@@ -114,10 +114,10 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                 var result = await controller.NotifyAliPay();
 
                 var root = ClientApiResultReader.Read(result);
-                var order = await db.MainDb.Queryable<GameOrderEntity>().FirstAsync(u => u.Id == 7001);
+                var order = await db.MainDb.Queryable<GamePlayerOrderEntity>().FirstAsync(u => u.Id == 7001);
                 var role = await db.MainDb.Queryable<GameRoleEntity>().FirstAsync(u => u.Id == 3001);
                 Assert.Equal(0, ClientApiResultReader.Code(root));
-                Assert.Equal(OrderStatusEnum.Shipped, order.Status);
+                Assert.Equal(GamePlayerOrderStatusEnum.Shipped, order.Status);
                 Assert.Equal(650, role.AllRecharge);
                 Assert.Equal(1, handler.Count("/game/api/req_player_send_item"));
             }
@@ -189,12 +189,12 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                         }
                         Assert.NotEqual(0, await Notify(6002));
                         Assert.Empty(handler.RequestPaths);
-                        Assert.Equal(OrderStatusEnum.Unpaid, db.MainDb.Queryable<GameOrderEntity>().Single().Status);
+                        Assert.Equal(GamePlayerOrderStatusEnum.Unpaid, db.MainDb.Queryable<GamePlayerOrderEntity>().Single().Status);
                         Assert.Equal(0, await Notify(6001));
                         Assert.Equal(0, await Notify(6001));
                         Assert.NotEqual(0, await Notify(6002));
                         Assert.Equal(1, handler.Count("/game/api/req_player_send_item"));
-                        Assert.Equal(OrderStatusEnum.Shipped, db.MainDb.Queryable<GameOrderEntity>().Single().Status);
+                        Assert.Equal(GamePlayerOrderStatusEnum.Shipped, db.MainDb.Queryable<GamePlayerOrderEntity>().Single().Status);
                         Assert.Equal(650, db.MainDb.Queryable<GameRoleEntity>().Single().AllRecharge);
                     }
                 }
@@ -220,10 +220,10 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                     var result = await controller.NotifyAliPay();
 
                     var root = ClientApiResultReader.Read(result);
-                    var order = await db.MainDb.Queryable<GameOrderEntity>().FirstAsync(u => u.Id == 7001);
+                    var order = await db.MainDb.Queryable<GamePlayerOrderEntity>().FirstAsync(u => u.Id == 7001);
                     Assert.Equal((int)AuthErrorCode.SignatureVerifyFailed, ClientApiResultReader.Code(root));
                     Assert.Equal("签名验证失败", ClientApiResultReader.Message(root));
-                    Assert.Equal(OrderStatusEnum.Unpaid, order.Status);
+                    Assert.Equal(GamePlayerOrderStatusEnum.Unpaid, order.Status);
                 }
             }
         }
@@ -254,16 +254,16 @@ public sealed class ClientApiPaymentCallbackEndpointTests
             var result = await controller.NotifyXsolla();
 
             var root = ClientApiResultReader.Read(result);
-            var order = await db.MainDb.Queryable<GameOrderEntity>().FirstAsync(u => u.Id == 7001);
+            var order = await db.MainDb.Queryable<GamePlayerOrderEntity>().FirstAsync(u => u.Id == 7001);
             if (foreignPackage)
             {
                 Assert.NotEqual(0, ClientApiResultReader.Code(root));
-                Assert.Equal(OrderStatusEnum.Unpaid, order.Status);
+                Assert.Equal(GamePlayerOrderStatusEnum.Unpaid, order.Status);
                 Assert.Empty(handler.RequestPaths);
                 return;
             }
             Assert.Equal(0, ClientApiResultReader.Code(root));
-            Assert.Equal(OrderStatusEnum.Shipped, order.Status);
+            Assert.Equal(GamePlayerOrderStatusEnum.Shipped, order.Status);
             Assert.Equal("9007001", order.ProviderTransactionId);
         }
     }
@@ -322,16 +322,16 @@ public sealed class ClientApiPaymentCallbackEndpointTests
             var result = await controller.NotifyGoogle();
 
             var root = ClientApiResultReader.Read(result);
-            var order = await db.MainDb.Queryable<GameOrderEntity>().FirstAsync(u => u.Id == 7001);
+            var order = await db.MainDb.Queryable<GamePlayerOrderEntity>().FirstAsync(u => u.Id == 7001);
             if (foreignPackage)
             {
                 Assert.NotEqual(0, ClientApiResultReader.Code(root));
-                Assert.Equal(OrderStatusEnum.Unpaid, order.Status);
+                Assert.Equal(GamePlayerOrderStatusEnum.Unpaid, order.Status);
                 Assert.Empty(handler.RequestPaths);
                 return;
             }
             Assert.Equal(0, ClientApiResultReader.Code(root));
-            Assert.Equal(OrderStatusEnum.Shipped, order.Status);
+            Assert.Equal(GamePlayerOrderStatusEnum.Shipped, order.Status);
             Assert.Equal("google-provider-order-1", order.ProviderTransactionId);
         }
     }
@@ -399,16 +399,16 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                 var result = await controller.NotifyApple();
 
                 var root = ClientApiResultReader.Read(result);
-                var order = await db.MainDb.Queryable<GameOrderEntity>().FirstAsync(u => u.Id == 7001);
+                var order = await db.MainDb.Queryable<GamePlayerOrderEntity>().FirstAsync(u => u.Id == 7001);
                 if (foreignPackage)
                 {
                     Assert.NotEqual(0, ClientApiResultReader.Code(root));
-                    Assert.Equal(OrderStatusEnum.Unpaid, order.Status);
+                    Assert.Equal(GamePlayerOrderStatusEnum.Unpaid, order.Status);
                     Assert.Empty(handler.RequestPaths);
                     return;
                 }
                 Assert.Equal(0, ClientApiResultReader.Code(root));
-                Assert.Equal(OrderStatusEnum.Shipped, order.Status);
+                Assert.Equal(GamePlayerOrderStatusEnum.Shipped, order.Status);
                 Assert.Equal("apple-transaction-1", order.AppleTransactionId);
             }
         }
@@ -431,17 +431,17 @@ public sealed class ClientApiPaymentCallbackEndpointTests
     }
 
     [Theory]
-    [InlineData(OrderStatusEnum.Unpaid)]
-    [InlineData(OrderStatusEnum.Shipped)]
-    [InlineData(OrderStatusEnum.Refunded)]
-    public async Task AliPay_ValidSignatureForForeignPackage_CannotClaimOrReplayOrder(OrderStatusEnum status)
+    [InlineData(GamePlayerOrderStatusEnum.Unpaid)]
+    [InlineData(GamePlayerOrderStatusEnum.Shipped)]
+    [InlineData(GamePlayerOrderStatusEnum.Refunded)]
+    public async Task AliPay_ValidSignatureForForeignPackage_CannotClaimOrReplayOrder(GamePlayerOrderStatusEnum status)
     {
         using (var db = ClientApiTestDb.CreatePostgres())
         {
             SeedOrderGraph(db, 7001, "alipay");
             db.SeedApplication(8_000_000_002, "payment-other");
             db.SeedPackage(6002, "payments.other", 8_000_000_002);
-            db.MainDb.Updateable<GameOrderEntity>().SetColumns(x => x.Status == status).Where(x => x.Id == 7001).ExecuteCommand();
+            db.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(x => x.Status == status).Where(x => x.Id == 7001).ExecuteCommand();
             using (var rsa = RSA.Create(2048))
             {
                 var handler = CallbackGameServerHandler.Create();
@@ -450,7 +450,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                 controller.HttpContext.Items[PaymentOptionSettingProvider.PackageIdKey] = 6002L;
                 var result = await controller.NotifyAliPay();
                 Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
-                Assert.Equal(status, db.MainDb.Queryable<GameOrderEntity>().Single().Status);
+                Assert.Equal(status, db.MainDb.Queryable<GamePlayerOrderEntity>().Single().Status);
                 Assert.Empty(handler.RequestPaths);
                 Assert.Equal(0, db.MainDb.Queryable<GameRoleEntity>().Single().AllRecharge);
             }
@@ -464,23 +464,23 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         IGooglePubSubPushAuthenticator? authenticator = null,
         IGooglePlayPurchaseService? googlePurchaseService = null)
     {
-        db.InitBusinessTables(typeof(GameAreaEntity), typeof(GameRoleEntity), typeof(GameOrderEntity), typeof(GameOrderFulfillmentEntity), typeof(GameOrderChannelTransactionEntity));
+        db.InitBusinessTables(typeof(GameAreaEntity), typeof(GameRoleEntity), typeof(GamePlayerOrderEntity), typeof(GamePlayerOrderFulfillmentEntity), typeof(GamePlayerOrderChannelTransactionEntity));
 #pragma warning disable CS8625 // 测试桩：默认未配置 Google 购买验证服务，模拟 null 结果
         // 回调内联发货与后台循环共用同一套账本与投递器；游戏服应答由同一个 HTTP 处理器提供。
-        var intents = new FulfillmentIntentService(db.MainDb, TimeProvider.System);
-        var dispatcher = new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler), FulfillmentTestOptions.Signed), new FulfillmentOptions(), TimeProvider.System, intents);
+        var intents = new GamePlayerOrderFulfillmentIntentService(db.MainDb, TimeProvider.System);
+        var dispatcher = new GamePlayerOrderFulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler), FulfillmentTestOptions.Signed), new FulfillmentOptions(), TimeProvider.System, intents);
         return new GamePlayerOrderController(
-            db.Repository<GameOrderEntity>(),
+            db.Repository<GamePlayerOrderEntity>(),
             db.Repository<GameRoleEntity>(),
             new HttpClient(handler, false),
             dispatcher,
-            new FulfillmentRefundService(db.MainDb, intents, dispatcher, TimeProvider.System),
+            new GamePlayerOrderRefundService(db.MainDb, intents, dispatcher, TimeProvider.System),
             factory,
             authenticator ?? new TestGooglePubSubPushAuthenticator(false),
             googlePurchaseService ?? new TestGooglePlayPurchaseService(null),
-            Array.Empty<GameFrameX.Payment.Abstract.IPurchasePaymentPayloadProvider>(), Microsoft.Extensions.Options.Options.Create(new GameFrameX.Client.Api.GamePlayerOrder.Services.PurchaseOrderContractOptions()),
+            Array.Empty<GameFrameX.Payment.Abstract.IPurchasePaymentPayloadProvider>(), Microsoft.Extensions.Options.Options.Create(new GameFrameX.Application.CommerceCenter.GamePlayerOrder.GamePlayerOrderOptions()),
             TimeProvider.System, new ClientApiTestHttpClientFactory(handler), new GameFrameX.Client.Api.GamePlayerOrder.WeChatMiniGame.DatabaseMiniGameOptions(db.MainDb),
-            new GameFrameX.Client.Api.GamePlayerOrder.Services.PurchaseOrderPaymentService(db.MainDb, TimeProvider.System));
+            new GameFrameX.Application.CommerceCenter.GamePlayerOrder.GamePlayerOrderPaymentService(db.MainDb, TimeProvider.System));
 #pragma warning restore CS8625
     }
 
@@ -490,8 +490,8 @@ public sealed class ClientApiPaymentCallbackEndpointTests
         db.SeedArea(2001, 10);
         db.SeedRole(3001, 1001, 2001);
         db.SeedPackage(6001, "payments.fixture");
-        db.SeedOrder(orderId, 3001, 2001, payChannel, OrderStatusEnum.Unpaid, 650, "9001", providerTransactionId: providerOrderId, orderProviderId: orderId.ToString());
-        db.MainDb.Updateable<GameOrderEntity>().SetColumns(x => new GameOrderEntity { AccountId = "1001", SourcePackageId = 6001, EffectivePackageId = 6001 }).Where(x => x.Id == orderId).ExecuteCommand();
+        db.SeedOrder(orderId, 3001, 2001, payChannel, GamePlayerOrderStatusEnum.Unpaid, 650, "9001", providerTransactionId: providerOrderId, orderProviderId: orderId.ToString());
+        db.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(x => new GamePlayerOrderEntity { AccountId = "1001", SourcePackageId = 6001, EffectivePackageId = 6001 }).Where(x => x.Id == orderId).ExecuteCommand();
     }
 
     private static void AttachQuery(GamePlayerOrderController controller, ClientApiTestDb db, Dictionary<string, string> query)
@@ -778,9 +778,9 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                 });
                 Assert.True(transaction.IsSuccess, transaction.ErrorMessage);
                 if (bundle == "old.bundle")
-                    { await db.MainDb.Updateable<GameOrderEntity>().SetColumns(o => new GameOrderEntity
+                    { await db.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(o => new GamePlayerOrderEntity
                         { SourcePackageId = 6004, EffectivePackageId = 6001, PaymentConfigVersionId = config.CurrentVersionId,
-                          Status = OrderStatusEnum.Shipped, ExpiresAt = 1, IsSandbox = false })
+                          Status = GamePlayerOrderStatusEnum.Shipped, ExpiresAt = 1, IsSandbox = false })
                         .Where(o => o.Id == 7001).ExecuteCommandAsync(); }
             }
             var context = db.CreateHttpContext(6001);
@@ -789,7 +789,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
             var candidates = provider.GetOptionSettings<ApplePaymentOptionSetting>("apple").ToList();
             Assert.Equal(new[] { "new.bundle", "old.bundle" }, candidates.Select(c => c.ApplePaymentBundleId));
             Assert.NotNull(CallbackVersions.Accept(context, candidates.Where(c => c.ApplePaymentBundleId == "old.bundle")));
-            var order = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync();
+            var order = await db.MainDb.Queryable<GamePlayerOrderEntity>().SingleAsync();
             Assert.True(await CommerceOwnership.OrderMatchesAsync(db.MainDb, context, order));
             Assert.Equal(6004, order.SourcePackageId);
             var wrong = db.CreateHttpContext(6002);
@@ -826,7 +826,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                         await PaymentVersions.PublishAsync(db.MainDb, config, json);
                     });
                     Assert.True(publication.IsSuccess, publication.ErrorMessage);
-                    db.MainDb.Updateable<GameOrderEntity>().SetColumns(o => o.PaymentConfigVersionId == config.CurrentVersionId)
+                    db.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(o => o.PaymentConfigVersionId == config.CurrentVersionId)
                         .Where(o => o.Id == 7001).ExecuteCommand();
                     var handler = CallbackGameServerHandler.Create();
                     using (var rsa = RSA.Create(2048))
@@ -916,7 +916,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                                 await blocker.OpenAsync();
                                 await using (var transaction = await blocker.BeginTransactionAsync())
                                 {
-                                    await using (var holding = new Npgsql.NpgsqlCommand("UPDATE game_order_entity SET row_version = row_version WHERE id=7001", blocker, transaction))
+                                    await using (var holding = new Npgsql.NpgsqlCommand("UPDATE game_player_order_entity SET row_version = row_version WHERE id=7001", blocker, transaction))
                                     {
                                         Assert.Equal(1, await holding.ExecuteNonQueryAsync());
                                     }
@@ -929,7 +929,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                                         connection.MainDb.Aop.OnLogExecuting = (sql, _) =>
                                         {
                                             if (sql.TrimStart().StartsWith("INSERT", StringComparison.OrdinalIgnoreCase) &&
-                                                sql.Contains("game_order_fulfillment_entity", StringComparison.OrdinalIgnoreCase))
+                                                sql.Contains("game_player_order_fulfillment_entity", StringComparison.OrdinalIgnoreCase))
                                             {
                                                 inserted = true;
                                             }
@@ -987,7 +987,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                                     response = Assert.IsAssignableFrom<object>(replies[losingIndex]);
                                     var losingController = losingIndex == 0 ? first : second;
                                     Assert.Equal(expectedStatus, losingController.Response.StatusCode);
-                                    Assert.Single(db.MainDb.Queryable<GameOrderChannelTransactionEntity>().ToList());
+                                    Assert.Single(db.MainDb.Queryable<GamePlayerOrderChannelTransactionEntity>().ToList());
 
                                     async Task WaitForUpdates(int count)
                                     {
@@ -995,7 +995,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                                         {
                                             await using (var waiting = new Npgsql.NpgsqlCommand(@"
                 SELECT count(*) FROM pg_stat_activity WHERE datname=current_database()
-                AND wait_event_type='Lock' AND query ILIKE '%UPDATE%game_order_entity%'
+                AND wait_event_type='Lock' AND query ILIKE '%UPDATE%game_player_order_entity%'
                 ", blocker))
                                             {
                                                 while (true)
@@ -1023,20 +1023,20 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                                         else
                                         {
                                             // 409 的落败回调不投递：订单停在已付款未发货，同一事务已占位，由后续的投递入口接管。
-                                            Assert.Equal(OrderStatusEnum.NotShipped, db.MainDb.Queryable<GameOrderEntity>().Single().Status);
+                                            Assert.Equal(GamePlayerOrderStatusEnum.NotShipped, db.MainDb.Queryable<GamePlayerOrderEntity>().Single().Status);
                                             Assert.Empty(handler.RequestPaths);
-                                            Assert.Equal(FulfillmentStatusEnum.Pending, Assert.Single(db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToList()).Status);
+                                            Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Pending, Assert.Single(db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().ToList()).Status);
                                             var delivered = await CallbackGameServerHandler.CreateDispatcher(db, handler).DeliverAsync(7001);
                                             Assert.Equal(FulfillmentOutcome.Settled, delivered.Outcome);
                                         }
 
-                                        var status = db.MainDb.Queryable<GameOrderEntity>().Single().Status;
-                                        Assert.True(status == OrderStatusEnum.Shipped,
+                                        var status = db.MainDb.Queryable<GamePlayerOrderEntity>().Single().Status;
+                                        Assert.True(status == GamePlayerOrderStatusEnum.Shipped,
                                             $"{channel} HTTP {expectedStatus}, shippedInline={shippedInline}, after delivery {status}, grants={handler.Count("/game/api/req_player_send_item")}");
-                                        var ledger = Assert.Single(db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToList());
-                                        Assert.Equal(FulfillmentTypeEnum.Purchase, ledger.Type);
+                                        var ledger = Assert.Single(db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().ToList());
+                                        Assert.Equal(GamePlayerOrderFulfillmentTypeEnum.Purchase, ledger.Type);
                                         Assert.Equal($"purchase:{db.TestApplication.Id}:7001", ledger.IdempotencyKey);
-                                        Assert.Equal(FulfillmentStatusEnum.Success, ledger.Status);
+                                        Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Success, ledger.Status);
                                         Assert.Equal(1, handler.Count("/game/api/req_player_send_item"));
                                         Assert.Equal(1, handler.GameServer.ReceiptCount);
                                         Assert.Equal(650, db.MainDb.Queryable<GameRoleEntity>().Single().AllRecharge);
@@ -1074,7 +1074,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
             await db.MainDb.Updateable(child).ExecuteCommandAsync();
             var rotated = await RegisterEndpointAsync(db, channel);
             Assert.NotEqual(original, rotated);
-            var order = db.MainDb.Queryable<GameOrderEntity>().Single();
+            var order = db.MainDb.Queryable<GamePlayerOrderEntity>().Single();
             order.IsSandbox = false;
             order.SourcePackageId = 6004;
             order.PaymentConfigVersionId = original;
@@ -1108,7 +1108,7 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                 var original = await RegisterEndpointAsync(db, channel, 101);
                 SeedInheritingChild(db, 105, 101);
                 var rotated = await RegisterEndpointAsync(db, channel, 101);
-                var order = db.MainDb.Queryable<GameOrderEntity>().Single();
+                var order = db.MainDb.Queryable<GamePlayerOrderEntity>().Single();
                 order.IsSandbox = false;
                 order.EffectivePackageId = 101;
                 order.SourcePackageId = 104;
@@ -1190,11 +1190,11 @@ internal sealed class CallbackGameServerHandler : DelegatingHandler
     }
 
     /// <summary>与回调内联投递同构的投递器：回调中断后由它补投，验证同一账本行只会结算一次。</summary>
-    internal static FulfillmentDispatcher CreateDispatcher(ClientApiTestDb db, HttpMessageHandler handler, TimeProvider? clock = null)
+    internal static GamePlayerOrderFulfillmentDispatcher CreateDispatcher(ClientApiTestDb db, HttpMessageHandler handler, TimeProvider? clock = null)
     {
         var effectiveClock = clock ?? TimeProvider.System;
-        return new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler), FulfillmentTestOptions.Signed), new FulfillmentOptions(), effectiveClock,
-            new FulfillmentIntentService(db.MainDb, effectiveClock));
+        return new GamePlayerOrderFulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler), FulfillmentTestOptions.Signed), new FulfillmentOptions(), effectiveClock,
+            new GamePlayerOrderFulfillmentIntentService(db.MainDb, effectiveClock));
     }
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

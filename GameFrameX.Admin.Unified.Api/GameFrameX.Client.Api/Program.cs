@@ -1,7 +1,6 @@
-using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame.Services;
+using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Core.Middleware;
 using GameFrameX.Client.Api.GamePlayerOrder.WeChatMiniGame;
-using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Client.Api.Services.GameLoginTicket;
 using GameFrameX.Client.Api.Services.PackageVersion;
 using GameFrameX.Client.Api.Services.RemoteConfig;
@@ -84,7 +83,7 @@ internal static class Program
         builder.Services.AddSingleton<LauncherOptions>(launcherOptions);
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddHttpClient();
-        GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentClient.RegisterTransport(builder.Services);
+        GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment.FulfillmentClient.RegisterTransport(builder.Services);
         builder.Services.AddGameLoginProviders();
         builder.Services.AddScoped<GameSessionLogin>();
         builder.Services.AddScoped<GamePlayerService>();
@@ -148,6 +147,7 @@ internal static class Program
         builder.Services.AddHostHealthChecks();
 
         builder.Services.AddScoped<IWeChatMiniGameSessionStore, WeChatMiniGameSessionStore>();
+        builder.Services.AddScoped<GamePlayerOrderAuthorizationService>();
         builder.Services.AddGamePlayerOrder(builder.Configuration);
 
         // Swagger 注册与暴露统一用配置开关（与 Web.Api 一致）：开发环境默认开，生产/Docker 用 Swagger:Enabled（环境变量 Swagger__Enabled）开启。
@@ -218,7 +218,7 @@ internal static class Program
 
         app.MapHostHealthChecks();
         app.MapControllers();
-        GameSessionLogin.Map(app);
+        GamePlayerService.Map(app);
 
         //  / 信号①：逃逸 Run 的未处理异常若在运行时传播路径僵死（linux/arm64 容器实测），
         // watchdog 超时强退保证进程必死，容器 restart 策略才可触发；原样重抛保留默认崩溃语义

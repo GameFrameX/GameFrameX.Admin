@@ -1,14 +1,14 @@
-using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 
 namespace GameFrameX.Client.Api.GamePlayerOrder.Services;
 
 /// <summary>
 /// 发货投递后台循环：周期性领取到期账本行，每分钟对账一次。循环本身不承载业务，所有状态推进都在
-/// <see cref="FulfillmentDispatcher"/> 中可独立测试。
+/// <see cref="GamePlayerOrderFulfillmentDispatcher"/> 中可独立测试。
 /// </summary>
 /// <remarks>
 /// Background loop of fulfillment dispatch: periodically leases due ledger rows and reconciles once a minute.
-/// The loop carries no business itself; every state transition lives in <see cref="FulfillmentDispatcher"/> and is independently testable.
+/// The loop carries no business itself; every state transition lives in <see cref="GamePlayerOrderFulfillmentDispatcher"/> and is independently testable.
 /// </remarks>
 public sealed class FulfillmentWorker : BackgroundService
 {
@@ -52,14 +52,14 @@ public sealed class FulfillmentWorker : BackgroundService
                 {
                     await using (var scope = _scopeFactory.CreateAsyncScope())
                     {
-                        var dispatcher = scope.ServiceProvider.GetRequiredService<FulfillmentDispatcher>();
+                        var dispatcher = scope.ServiceProvider.GetRequiredService<GamePlayerOrderFulfillmentDispatcher>();
                         await dispatcher.DispatchDueAsync(_workerId, cancellationToken: stoppingToken).ConfigureAwait(false);
                         var now = TimeProvider.System.GetUtcNow();
                         await scope.ServiceProvider.GetRequiredService<LegacyPaymentExpiry>().RunAsync(now.ToUnixTimeSeconds(), stoppingToken);
                         if (now >= nextReconciliation)
                         {
                             nextReconciliation = now.AddMinutes(1);
-                            var reconciliation = scope.ServiceProvider.GetRequiredService<FulfillmentReconciliationService>();
+                            var reconciliation = scope.ServiceProvider.GetRequiredService<GamePlayerOrderFulfillmentReconciliationService>();
                             int repaired = await reconciliation.RepairMissingIntentsAsync();
                             if (repaired > 0)
                             {

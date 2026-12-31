@@ -24,7 +24,7 @@ internal static class CommerceOwnership
     }
 
     /// <summary>订单的应用必须与验签分包及实际发货区服、角色一致，已完成订单也不能跨应用回放。</summary>
-    internal static async Task<bool> OrderMatchesAsync(ISqlSugarClient db, HttpContext context, GameOrderEntity? order)
+    internal static async Task<bool> OrderMatchesAsync(ISqlSugarClient db, HttpContext context, GamePlayerOrderEntity? order)
     {
         if (order == null || order.ApplicationId <= 0) { return false; }
         var package = await CallbackPackageAsync(db, context);
@@ -41,12 +41,12 @@ internal static class CommerceOwnership
         }
         else { if (package.Id != order.SourcePackageId) { return false; } }
         if (context.Items[typeof(CallbackVersions)] is CallbackVersions proof && !proof.Matches(order)) { return false; }
-        if (order.Status == GameFrameX.Entity.Enum.OrderStatusEnum.Unpaid && order.ExpiresAt > 0 &&
+        if (order.Status == GameFrameX.Entity.Enum.GamePlayerOrderStatusEnum.Unpaid && order.ExpiresAt > 0 &&
             order.ExpiresAt <= DateTimeOffset.UtcNow.ToUnixTimeSeconds()) { return false; }
         return await OrderFactsMatchAsync(db, order);
     }
 
-    private static async Task<bool> IsRegisteredChildAsync(ISqlSugarClient db, GameOrderEntity order)
+    private static async Task<bool> IsRegisteredChildAsync(ISqlSugarClient db, GamePlayerOrderEntity order)
     {
         if (order.PaymentConfigVersionId is not > 0) { return false; }
         var sandbox = order.IsSandbox == true;
@@ -70,7 +70,7 @@ internal static class CommerceOwnership
     }
 
     /// <summary>核验已持久化订单的应用、区服、角色和全局账号关联，拒绝孤立或冲突的历史记录。</summary>
-    internal static async Task<bool> OrderFactsMatchAsync(ISqlSugarClient db, GameOrderEntity? order)
+    internal static async Task<bool> OrderFactsMatchAsync(ISqlSugarClient db, GamePlayerOrderEntity? order)
     {
         if (order == null || order.ApplicationId <= 0 || !long.TryParse(order.PlayerId, out var playerId)) { return false; }
         var area = await db.Queryable<GameAreaEntity>().FirstAsync(x => x.Id == order.AreaId && x.IsDeleted == false);

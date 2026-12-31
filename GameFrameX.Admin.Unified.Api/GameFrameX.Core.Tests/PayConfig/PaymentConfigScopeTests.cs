@@ -1,3 +1,4 @@
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Entity.Business.Game.App;
 using GameFrameX.Application.ClientDelivery.GamePaymentConfig;
 using GameFrameX.Entity.Business.Game;
@@ -48,10 +49,10 @@ public class PaymentConfigScopeTests
     public void PackageMatchesScope_RequiresExistingEnabledPackage()
     {
         var package = new GameAppPackageEntity { ApplicationId = 123, IsEnabled = true, IsDeleted = false };
-        Assert.True(PaymentOptionSettingProvider.PackageMatchesScope(package));
-        Assert.False(PaymentOptionSettingProvider.PackageMatchesScope(null));
-        Assert.False(PaymentOptionSettingProvider.PackageMatchesScope(new GameAppPackageEntity { IsEnabled = true }));
+        Assert.True(GamePlayerOrderPaymentPackage.PackageMatchesScope(package));
+        Assert.False(GamePlayerOrderPaymentPackage.PackageMatchesScope(null));
+        Assert.False(GamePlayerOrderPaymentPackage.PackageMatchesScope(new GameAppPackageEntity { IsEnabled = true }));
         package.IsEnabled = false;
-        Assert.False(PaymentOptionSettingProvider.PackageMatchesScope(package));
+        Assert.False(GamePlayerOrderPaymentPackage.PackageMatchesScope(package));
     }
 }

@@ -1,5 +1,6 @@
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Core.Tests.Application;
-using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 using GameFrameX.Core.Cache;
 using GameFrameX.Client.Api.Middleware;
 using GameFrameX.Core.Middleware;
@@ -10,7 +11,7 @@ using Microsoft.Extensions.Options;
 using System.Text;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Core.Enum;
-using GameFrameX.Application.CommerceCenter.GameOrder.Dto;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Dto;
 using GameFrameX.Foundation.Hash;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Base;
@@ -439,11 +440,11 @@ internal sealed class ClientApiTestDb : IDisposable
         return entity;
     }
 
-    public GameOrderEntity SeedOrder(long orderId, long roleId, long areaId, string payChannel = "google", OrderStatusEnum status = OrderStatusEnum.Unpaid, decimal amount = 100m, string productId = "1", string? providerTransactionId = null, string? orderProviderId = null, bool isSandbox = false, long packageId = 6001)
+    public GamePlayerOrderEntity SeedOrder(long orderId, long roleId, long areaId, string payChannel = "google", GamePlayerOrderStatusEnum status = GamePlayerOrderStatusEnum.Unpaid, decimal amount = 100m, string productId = "1", string? providerTransactionId = null, string? orderProviderId = null, bool isSandbox = false, long packageId = 6001)
     {
-        InitBusinessTables(typeof(GameOrderEntity));
+        InitBusinessTables(typeof(GamePlayerOrderEntity));
         // 奖励快照与建单方摘要同源计算，投递器只放行摘要一致的快照。
-        var content = JsonHelper.Serialize(new PlayerCreateOrderResponse
+        var content = JsonHelper.Serialize(new GamePlayerOrderRewardSnapshot
         {
             RoleId = roleId,
             ProductId = productId,
@@ -454,7 +455,7 @@ internal sealed class ClientApiTestDb : IDisposable
                 new() { Id = 1, ItemId = 1, Count = 1, },
             },
         });
-        var entity = WithBasic(new GameOrderEntity
+        var entity = WithBasic(new GamePlayerOrderEntity
         {
             Id = orderId,
             ApplicationId = AreaApplication(areaId),

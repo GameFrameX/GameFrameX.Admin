@@ -823,7 +823,7 @@ public abstract class AuthorizationPipelineTestSuite
             await database.SeedSuperAdministratorAsync(AuthorizationPipelineDatabase.SuperAdministrator, "root");
             await database.SeedSuperAdministratorAsync(AuthorizationPipelineDatabase.DeletedSuperAdministrator, "removed-root");
             await database.SeedButtonAsync(AuthorizationPipelineDatabase.MailButton, "gameMail:page");
-            await database.SeedButtonAsync(AuthorizationPipelineDatabase.ReaderButton, "gameOrder:page");
+            await database.SeedButtonAsync(AuthorizationPipelineDatabase.ReaderButton, "authorizationProbe:reader");
             await database.SeedButtonAsync(AuthorizationPipelineDatabase.PlatformButton, "authorizationProbe:platform");
             // 创建应用用生产种子及正式端点绑定，避免伪造第二个同名按钮。
 

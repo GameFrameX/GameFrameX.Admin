@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
-using GameFrameX.Application.CommerceCenter.GameOrder.Dto;
-using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Dto;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 
 namespace FulfillmentWireInterop;
 
@@ -159,7 +159,7 @@ internal static class Scenario
         return 0;
     }
 
-    private static PlayerSendItemReceiptResponse? RequireTransport(FulfillmentResponse response)
+    private static GamePlayerOrderDeliveryReceiptResponse? RequireTransport(FulfillmentResponse response)
     {
         Check.That(response.TransportSucceeded, Describe("transport success", response));
         return response.Receipt;

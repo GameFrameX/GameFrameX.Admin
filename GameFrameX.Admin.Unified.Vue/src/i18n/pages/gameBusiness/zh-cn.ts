@@ -662,7 +662,7 @@ export default {
             targetNotReady: 'C11-C 处罚/申诉管理页尚未上线',
         },
         orderFulfillment: {
-            listTitle: '权益发货账本',
+            listTitle: '玩家订单履约',
             exportConfirm: '确定导出当前过滤条件下的账本吗？（上限 1000 行）',
             detailTitle: '账本详情',
             entityId: '账本ID',

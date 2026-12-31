@@ -3,12 +3,12 @@ import { test, expect, type Page } from '@playwright/test';
 import { expectOverview, navigateByMenu, shot } from './helpers';
 
 // 商品编号统一为 ProductId（C473）：用真实浏览器证明订单页与发货账本页的列头、高级筛选与请求 payload 已是 ProductId，不再有 Sku。
-// 运行在 e2e 独占栈（joint-fixtures normal 阶段）；发货账本不是侧边栏叶子，经订单页的「权益发货账本」链接进入。
+// 运行在 e2e 独占栈（joint-fixtures normal 阶段）；发货账本不是侧边栏叶子，经订单页的「玩家订单履约」链接进入。
 // 1920 宽桌面视口：订单页列多，默认 1280 视口下 ProductId 列被右侧冻结的操作列遮住一半，截图无法完整证明列头。
 test.use({ viewport: { width: 1920, height: 1000 } });
 const TARGETS = [
-  { key: 'order', leaf: '游戏订单', header: /商品 ProductId/, pagePath: 'gameOrder/page' },
-  { key: 'ledger', leaf: '权益发货账本', header: /^ProductId$/, pagePath: 'gameOrderFulfillment/page' },
+  { key: 'order', leaf: '玩家订单', header: /商品 ProductId/, pagePath: 'gamePlayerOrder/page' },
+  { key: 'ledger', leaf: '玩家订单履约', header: /^ProductId$/, pagePath: 'gamePlayerOrderFulfillment/page' },
 ] as const;
 
 const KEYWORD = '941500501';
@@ -23,12 +23,12 @@ function readByKey(body: unknown, name: string): unknown {
 async function openTarget(page: Page, target: (typeof TARGETS)[number]): Promise<void> {
   await page.goto('/');
   await expectOverview(page);
-  await navigateByMenu(page, '游戏订单', '商业化');
+  await navigateByMenu(page, '玩家订单', '商业化');
   if (target.key === 'ledger') {
     const pending = waitForApiResponse(page, target.pagePath, 'POST', undefined, 15_000);
-    await page.getByRole('link', { name: '权益发货账本', exact: true }).click();
+    await page.getByRole('link', { name: '玩家订单履约', exact: true }).click();
     expect((await (await pending).json()).code).toBe(0);
-    await expect(page.locator('.gameOrderFulfillmentEntity-container')).toBeVisible();
+    await expect(page.locator('.gamePlayerOrderFulfillment-container')).toBeVisible();
   }
 }
 

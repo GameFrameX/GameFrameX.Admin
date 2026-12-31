@@ -131,7 +131,7 @@ export class GameWebShopOrder<SecurityDataType = unknown> {
    *
    * @tags gameWebShopOrder
    * @name GameWebShopOrderRedoPost
-   * @summary 失败单补发的薄适配：事务内读取失败单、校验父链与版本，按侧表 `OrderId`（订单公开单号，应用内唯一）找到关联订单及其 采购发放账本行，再调用与账本页「重发」同一服务方法；成功后条件更新「已补发」。无关联订单或无采购账本行时返回稳定业务错误， 指向权益发货账本页处理。本方法不直接请求游戏服。
+   * @summary 失败单补发的薄适配：事务内读取失败单、校验父链与版本，按侧表 `OrderId`（订单公开单号，应用内唯一）找到关联订单及其 采购发放账本行，再调用与账本页「重发」同一服务方法；成功后条件更新「已补发」。无关联订单或无采购账本行时返回稳定业务错误， 指向玩家订单履约页处理。本方法不直接请求游戏服。
    * @request POST:/api/gameWebShopOrder/redo
    */
   gameWebShopOrderRedoPost = (

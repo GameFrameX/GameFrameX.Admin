@@ -1,9 +1,10 @@
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Client.Api.Services.PublicCallback;
 using Aop.Api.Util;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
-using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Foundation.Json;
 using GameFrameX.Payment.AliPay;
@@ -51,8 +52,8 @@ public partial class GamePlayerOrderController
             using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5)))
             {
                 var httpJsonResult = HttpJsonResultData<BaseOperationAckResponse>.Success();
-                var gameOrderEntity = await PRepository.GetSingleAsync(m => m.Id == orderId, cts.Token);
-                if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity))
+                var gamePlayerOrder = await PRepository.GetSingleAsync(m => m.Id == orderId, cts.Token);
+                if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gamePlayerOrder))
                 {
                     LogHelper.InfoConsole($"订单信息找不到 - {orderId}");
                     return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
@@ -67,7 +68,7 @@ public partial class GamePlayerOrderController
                     return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                 }
 
-                var gameRoleEntity = await _gameRoleService.GetAsync(m => m.Id == long.Parse(gameOrderEntity.PlayerId));
+                var gameRoleEntity = await _gameRoleService.GetAsync(m => m.Id == long.Parse(gamePlayerOrder.PlayerId));
                 if (gameRoleEntity == null)
                 {
                     LogHelper.InfoConsole($"用户角色ID不存在 - {orderId}");
@@ -83,21 +84,21 @@ public partial class GamePlayerOrderController
                 }
 
                 // 认领、金额、归属、状态推进与意图创建都走统一支付确认核心；适配层只保留验签、回执解析与应答契约。
-                var fact = new PurchaseOrderPaymentFact
+                var fact = new GamePlayerOrderPaymentFact
                 {
                     Channel = "alipay",
-                    MerchantScope = gameOrderEntity.MerchantScope ?? string.Empty,
+                    MerchantScope = gamePlayerOrder.MerchantScope ?? string.Empty,
                     SourcePackageId = package.Id,
-                    OutTradeNo = gameOrderEntity.OrderId,
+                    OutTradeNo = gamePlayerOrder.OrderId,
                     ProviderTransactionId = GetAliPayNotifyValue(data, AliPayNotificationFields.TransactionNumber),
                     AmountYuan = totalAmountYuan,
                     Currency = AliPayCurrency,
                     RawPayloadJson = JsonHelper.Serialize(new { outTradeNo, totalAmountStr }),
                 };
-                PurchaseOrderPaymentOutcome outcome;
+                GamePlayerOrderPaymentOutcome outcome;
                 try
                 {
-                    outcome = await _paymentService.ConfirmPaidAsync(package.ApplicationId, gameOrderEntity.Environment ?? string.Empty, fact);
+                    outcome = await _paymentService.ConfirmPaidAsync(package.ApplicationId, gamePlayerOrder.Environment ?? string.Empty, fact);
                 }
                 catch (ArgumentException)
                 {
@@ -113,7 +114,7 @@ public partial class GamePlayerOrderController
                 }
 
                 // 发货：并发回调由核心的认领竞争仲裁，账本按意图键幂等，不会重复发放。
-                httpJsonResult = await SendOutGoods(outcome.Order ?? gameOrderEntity);
+                httpJsonResult = await SendOutGoods(outcome.Order ?? gamePlayerOrder);
                 return httpJsonResult;
             }
         }

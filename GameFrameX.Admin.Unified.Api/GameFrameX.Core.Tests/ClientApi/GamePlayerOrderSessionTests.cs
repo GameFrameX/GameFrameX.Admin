@@ -1,3 +1,4 @@
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Client.Api.GameAccount.Dto;
 using GameFrameX.Application.PlayerCenter.GameUser;
 using GameFrameX.Client.Api.GamePlayerOrder;
@@ -35,7 +36,7 @@ namespace GameFrameX.Core.Tests.ClientApi;
 /// `/api/GameAccount/Login` 签发的玩家 Bearer——无令牌 401，应用签名或玩家会话 v2 签名都不能替代会话；
 /// 角色 / 应用 / 区服 / 分包 / 账号 / 环境不符 403；跨玩家查单 404；令牌过期或吊销 401。
 /// 宿主管线与 `GameFrameX.Client.Api/Program.cs` 同形：路由后只对「非 LoginEndpoint」或「带 Signature 头」的请求运行
-/// `SignatureValidationMiddleware`，端点来自 `GameSessionLogin.MapLogin` 与 `GamePlayerOrderController.MapPlayerOrders`。
+/// `SignatureValidationMiddleware`，端点来自 `GameAccountSessionController` 与 `GamePlayerOrderSessionController`。
 /// </summary>
 public sealed class GamePlayerOrderSessionTests
 {
@@ -306,7 +307,7 @@ public sealed class GamePlayerOrderSessionTests
         {
             var database = Database;
             database.InitBusinessTables(typeof(GameUserEntity), typeof(GameLoginIdentityEntity), typeof(SessionKeyEntity), typeof(GameAppPlayerProfileEntity),
-                typeof(GamePenaltyEntity), typeof(GamePurchaseWeChatBindingEntity), typeof(GameRoleEntity));
+                typeof(GamePenaltyEntity), typeof(GameWeChatMiniGameBindingEntity), typeof(GameRoleEntity));
             database.SeedApplication(Application, "session-matrix");
             database.SeedAreaClassify(801, Application);
             database.SeedArea(Area, 801);
@@ -314,14 +315,14 @@ public sealed class GamePlayerOrderSessionTests
             database.SeedPackage(Package, "session-matrix", Application);
             database.SeedPackage(SiblingPackage, "session-matrix-sibling", Application);
             database.SeedPackage(UnconfiguredPackage, "other-session", database.SeedApplication(OtherApplication, "other").Id);
-            database.InitBusinessTables(typeof(GameOrderEntity), typeof(GameOrderFulfillmentEntity),
-                typeof(GamePurchaseOrderPolicyEntity), typeof(GameOrderCatalogEntity));
-            PurchaseOrderTestContext.SeedPaymentVersions(database, Application, Package);
-            await PurchaseOrderTestContext.PublishCatalogAsync(database, PurchaseOrderTestContext.CatalogVersion, applicationId: Application);
-            database.MainDb.Insertable(new GamePurchaseOrderPolicyEntity
+            database.InitBusinessTables(typeof(GamePlayerOrderEntity), typeof(GamePlayerOrderFulfillmentEntity),
+                typeof(GamePlayerOrderPolicyEntity), typeof(GamePlayerOrderCatalogEntity));
+            GamePlayerOrderTestContext.SeedPaymentVersions(database, Application, Package);
+            await GamePlayerOrderTestContext.PublishCatalogAsync(database, GamePlayerOrderTestContext.CatalogVersion, applicationId: Application);
+            database.MainDb.Insertable(new GamePlayerOrderPolicyEntity
             {
                 ApplicationId = Application, AreaId = 0, IsContractEnabled = true,
-                Environment = PurchaseOrderEnvironment.Release, CatalogVersion = PurchaseOrderTestContext.CatalogVersion,
+                Environment = GamePlayerOrderEnvironment.Release, CatalogVersion = GamePlayerOrderTestContext.CatalogVersion,
                 AllowedChannels = "wechatminigame", OrderPayableSeconds = 1800
             }).ExecuteCommand();
             database.MainDb.Insertable(new AppSignatureKeyEntity
@@ -330,7 +331,7 @@ public sealed class GamePlayerOrderSessionTests
             }).ExecuteCommand();
             var ownerId = database.SeedUser(891, "owner").Id;
             database.SeedRole(long.Parse(OwnerRole), ownerId, Area);
-            database.MainDb.Insertable(new GamePurchaseWeChatBindingEntity
+            database.MainDb.Insertable(new GameWeChatMiniGameBindingEntity
             {
                 UserId = ownerId, ApplicationId = Application, PayerDigest = WeChatMiniGameSignature.PayerDigest(MiniProgram, "owner-openid"),
                 WeChatApplicationId = MiniProgram, VerificationSource = "fixture", IsEnabled = true, IsDeleted = false
@@ -348,8 +349,8 @@ public sealed class GamePlayerOrderSessionTests
             builder.Configuration[$"GameSessionLogin:{Package}:AreaId"] = Area.ToString();
             builder.Services.AddSingleton<IWeChatMiniGameSessionStore>(Sessions);
             builder.Services.AddSingleton(TimeProvider.System);
-            builder.Services.Configure<PurchaseOrderContractOptions>(options => options.CursorSigningKeys.Add(PurchaseOrderTestContext.CursorKey));
-            builder.Services.AddScoped<IPurchaseOrderChannelBinding, PurchaseOrderChannelBinding>();
+            builder.Services.Configure<GamePlayerOrderOptions>(options => options.CursorSigningKeys.Add(GamePlayerOrderTestContext.CursorKey));
+            builder.Services.AddScoped<IGamePlayerOrderChannelBinding, GamePlayerOrderChannelBinding>();
             builder.Services.AddScoped<IPurchasePaymentPayloadProvider, WeChatMiniGamePaymentPayloadProvider>();
             builder.Services.AddHttpClient();
             builder.Services.AddSingleton(new ApplicationPlayerProfileService(database.MainDb));
@@ -366,10 +367,11 @@ public sealed class GamePlayerOrderSessionTests
             builder.Services.AddSingleton<ICache>(new MemoryCacheService());
             builder.Services.AddHttpContextAccessor();
             builder.Services.AddSingleton<SignatureKeyResolver>();
-            builder.Services.AddScoped<ISignatureKeyResolver, PurchaseSessionSignatureResolver>();
+            builder.Services.AddScoped<ISignatureKeyResolver, GamePlayerOrderSignatureResolver>();
             builder.Services.AddSingleton<IGameAppRiskEnforcementModeResolver, FailClosedEnforcement>();
             builder.Services.AddSingleton(Options.Create(Signature));
             builder.Services.AddGameLoginProviders();
+            builder.Services.AddControllers().AddApplicationPart(typeof(GameSessionLogin).Assembly);
             builder.Services.AddScoped<GameSessionLogin>();
             builder.Services.AddScoped(_ => new ClientApiSessionKeyIssuer(database.Repository<SessionKeyEntity>()));
             var host = builder.Build();
@@ -378,8 +380,7 @@ public sealed class GamePlayerOrderSessionTests
             host.UseWhen(context => context.GetEndpoint()?.Metadata.GetMetadata<GameSessionLogin.LoginEndpoint>() == null ||
                 context.Request.Headers.ContainsKey(SignatureValidationMiddleware.ColaSignatureHeader),
                 branch => branch.UseMiddleware<SignatureValidationMiddleware>());
-            GameSessionLogin.MapLogin(host);
-            GamePlayerOrderController.MapPlayerOrders(host);
+            host.MapControllers();
             return host;
         }
 
@@ -441,11 +442,11 @@ public sealed class GamePlayerOrderSessionTests
         /// <summary>把订单推到终态，释放「同一商品一笔在途单」占位。</summary>
         public async Task SettleAsync(string orderId)
         {
-            await Database.MainDb.Updateable<GameOrderEntity>().SetColumns(row => row.Status == OrderStatusEnum.Completed)
+            await Database.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(row => row.Status == GamePlayerOrderStatusEnum.Completed)
                 .Where(row => row.OrderId == orderId).ExecuteCommandAsync();
         }
 
-        public async Task<int> CountOrdersAsync() => await Database.MainDb.Queryable<GameOrderEntity>().CountAsync();
+        public async Task<int> CountOrdersAsync() => await Database.MainDb.Queryable<GamePlayerOrderEntity>().CountAsync();
 
         public async Task<Reply> SendAsync(string operation, object body, string? bearer = null, Signature? signature = null)
         {
@@ -483,7 +484,7 @@ public sealed class GamePlayerOrderSessionTests
             var kid = "u2-session-" + Guid.NewGuid().ToString("N");
             var issued = await new ClientApiSessionKeyIssuer(Database.Repository<SessionKeyEntity>())
                 .IssueAsync(DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds(), Application, kid, Package);
-            return new Signature(kid, Convert.ToBase64String(HMACSHA256.HashData(Encoding.UTF8.GetBytes(issued.Secret), Encoding.ASCII.GetBytes("GameFrameX/PurchaseOrder/signature/v1"))));
+            return new Signature(kid, Convert.ToBase64String(HMACSHA256.HashData(Encoding.UTF8.GetBytes(issued.Secret), Encoding.ASCII.GetBytes("GameFrameX/GamePlayerOrder/signature/v1"))));
         }
 
         /// <summary>同声明、同会话密钥 ID，只把有效期移到过去的令牌。</summary>

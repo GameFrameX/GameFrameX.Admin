@@ -1,7 +1,7 @@
 using GameFrameX.Application.ClientDelivery.AdvertisementReward.Dto;
 using GameFrameX.Application.ClientDelivery.ChannelDefinition.Dto;
-using GameFrameX.Application.CommerceCenter.GameOrder.Dto;
-using GameFrameX.Application.CommerceCenter.GameOrderFulfillment.Dto;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Dto;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrderFulfillment.Dto;
 using GameFrameX.Core.Export;
 using Microsoft.AspNetCore.Mvc;
 using MiniExcelLibs;
@@ -79,9 +79,9 @@ public class DataExportHelperTests
     [Fact]
     public async Task BusinessResponses_KeepTheirExportContracts()
     {
-        await AssertContract(new GameOrderResponse(),
+        await AssertContract(new GamePlayerOrderDetailResponse(),
             "Id Status Amount AreaId PlayerId AccountId Content PayChannel ProductId Channel IsSandbox AdventureSuffix OrderId SubChannel RoleRegisterTime CreatedTime");
-        await AssertContract(new GameOrderFulfillmentResponse(),
+        await AssertContract(new GamePlayerOrderFulfillmentDetailResponse(),
             "OrderId Type Status PayChannel ProviderTransactionId ProductId Amount PlayerId AreaId AccountId IdempotencyKey OperatorId CreatedTime");
         await AssertContract(new GameAdvertisementRewardResponse(),
             "Provider TransactionId AdvertisementUnit Status RewardItem RewardAmount RoleId UserId AreaId IdempotencyKey FailureReason CreatedTime");

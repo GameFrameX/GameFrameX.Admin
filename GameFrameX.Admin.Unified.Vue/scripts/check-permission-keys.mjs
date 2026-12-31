@@ -94,7 +94,7 @@ function main() {
   );
 
   // 退役动作只允许作为拒绝测试输入，不能靠给负例补键消除告警。
-  if (knownKeys.has('gameOrderFulfillment:deliver')) {
+  if (knownKeys.has('gamePlayerOrderFulfillment:deliver')) {
     throw new Error('退役发货动作不得出现在按钮清单');
   }
 

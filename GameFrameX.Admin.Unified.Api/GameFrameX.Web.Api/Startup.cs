@@ -66,7 +66,7 @@ public class Startup
         //  / R3：审计留存配置（Configuration/AuditRetention.json，默认值在 AuditRetentionOptions）
         services.Configure<GameFrameX.Application.Audit.Retention.AuditRetentionOptions>(configuration.GetSection(GameFrameX.Application.Audit.Retention.AuditRetentionOptions.ConfigurationSectionName));
         // 发货投递器与签名密钥：配置节 Fulfillment，密钥为空时回退环境变量 GAMEFRAMEX_GAME_HTTP_SIGN_SECRET（缺省不发送）
-        services.AddSingleton(GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentOptions.FromConfiguration(configuration));
+        services.AddSingleton(GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment.FulfillmentOptions.FromConfiguration(configuration));
         services.AddSingleton(TimeProvider.System);
         services.AddProjectDependencyInjection();
         // 密码哈希统一 Argon2id，无需启动期密钥注入；密码强度策略由 PlatformPasswordPolicyConfigProvider 快照驱动。

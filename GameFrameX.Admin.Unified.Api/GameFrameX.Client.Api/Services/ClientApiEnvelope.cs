@@ -4,7 +4,7 @@ using GameFrameX.Core.Localization.Errors;
 namespace GameFrameX.Client.Api.Services;
 
 /// <summary>
-/// Client.Api 最小 API 的统一信封出口。登录、角色和玩家订单入口独立于 MVC（避免请求/响应正文审计记录凭证），
+/// Client.Api 登录、角色和玩家订单会话入口共用的信封出口。
 /// 在此显式写出 Foundation <see cref="HttpJsonResultData{T}"/>，与 MVC action 的线缆形态一致：
 /// { code, message, data, trackId, errorCode, type, time, extras }。
 /// </summary>

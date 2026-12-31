@@ -34,11 +34,11 @@ public sealed class EntityColumnDefaultValueGuardTests
     }
 
     [Theory]
-    [InlineData(nameof(GamePurchaseWeChatBindingEntity.ApplicationId))]
-    [InlineData(nameof(GamePurchaseWeChatBindingEntity.UserId))]
+    [InlineData(nameof(GameWeChatMiniGameBindingEntity.ApplicationId))]
+    [InlineData(nameof(GameWeChatMiniGameBindingEntity.UserId))]
     public void VerifiedBinding_RequiresExplicitOwnership(string name)
     {
-        var property = typeof(GamePurchaseWeChatBindingEntity).GetProperty(name)!;
+        var property = typeof(GameWeChatMiniGameBindingEntity).GetProperty(name)!;
         Assert.Equal(typeof(long), property.PropertyType);
         var column = property.GetCustomAttribute<global::SqlSugar.SugarColumn>()!;
         Assert.False(column.IsNullable);
@@ -140,8 +140,8 @@ public sealed class EntityColumnDefaultValueGuardTests
             return false;
         }
         // 微信绑定的两个归属值只能来自已验证身份，新装库另设正值约束。
-        if (entityType == typeof(GamePurchaseWeChatBindingEntity) && propertyType == typeof(long)
-            && property.Name is nameof(GamePurchaseWeChatBindingEntity.ApplicationId) or nameof(GamePurchaseWeChatBindingEntity.UserId))
+        if (entityType == typeof(GameWeChatMiniGameBindingEntity) && propertyType == typeof(long)
+            && property.Name is nameof(GameWeChatMiniGameBindingEntity.ApplicationId) or nameof(GameWeChatMiniGameBindingEntity.UserId))
             { return false; }
 
         // 仅允许应用归属清单内的必填标识；其他字段仍执行默认值政策。

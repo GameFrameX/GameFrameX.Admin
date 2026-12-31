@@ -271,11 +271,11 @@ public static class ExplicitActionMenus
             },
             new()
             {
-                Id = StableSeedId.Menu("gameOrderEntity:update"),
-                Key = "gameOrderEntity:update",
-                Pid = StableSeedId.Menu("route:gameOrderEntity"),
+                Id = StableSeedId.Menu("gamePlayerOrder:update"),
+                Key = "gamePlayerOrder:update",
+                Pid = StableSeedId.Menu("route:gamePlayerOrder"),
                 Type = MenuTypeEnum.Button,
-                Permission = "gameOrder:update",
+                Permission = "gamePlayerOrder:update",
                 Title = "修改",
                 TitleCode = "message.menu.catalogAction.update",
                 IsHide = true,

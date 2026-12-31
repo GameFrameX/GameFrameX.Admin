@@ -17,9 +17,9 @@ internal static class PaymentConfigRetirement
         {
             if (rowVersion.HasValue && config.RowVersion != rowVersion)
                 { throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict); }
-            var active = await db.Queryable<GameOrderEntity>().ClearFilter().AnyAsync(o =>
+            var active = await db.Queryable<GamePlayerOrderEntity>().ClearFilter().AnyAsync(o =>
                 o.ApplicationId == applicationId && o.EffectivePackageId == packageId &&
-                o.Status != OrderStatusEnum.Completed && o.Status != OrderStatusEnum.Voided && o.Status != OrderStatusEnum.Refunded &&
+                o.Status != GamePlayerOrderStatusEnum.Completed && o.Status != GamePlayerOrderStatusEnum.Voided && o.Status != GamePlayerOrderStatusEnum.Refunded &&
                 SqlFunc.Subqueryable<GamePaymentConfigVersionEntity>().Where(v => v.Id == o.PaymentConfigVersionId && v.ConfigId == config.Id).Any());
             if (active) { throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict); }
             var changed = await db.Updateable<GamePaymentConfigEntity>().SetColumns(c => c.IsDeleted == true)

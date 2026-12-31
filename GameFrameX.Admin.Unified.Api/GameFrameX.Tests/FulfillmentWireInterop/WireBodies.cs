@@ -1,5 +1,5 @@
-using GameFrameX.Application.CommerceCenter.GameOrder.Dto;
-using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Dto;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 using GameFrameX.Entity.Business.Game;
 
 namespace FulfillmentWireInterop;
@@ -28,7 +28,7 @@ internal sealed class WireBodies
 
     public static string RefundKey(string orderId) => $"refund:12001:{orderId}";
 
-    public PlayerSendItemRequest Grant(string orderId, long productId, long amountMinor, string grantSpec, string transactionReference, string? digest = null) => new()
+    public GamePlayerOrderSendItemRequest Grant(string orderId, long productId, long amountMinor, string grantSpec, string transactionReference, string? digest = null) => new()
     {
         IdempotencyKey = PurchaseKey(orderId),
         ApplicationId = _target.ApplicationId,
@@ -50,7 +50,7 @@ internal sealed class WireBodies
         TransactionReference = transactionReference,
     };
 
-    public PlayerSendItemQueryRequest Query(string orderId, string? digest = null) => new()
+    public GamePlayerOrderQueryDeliveryRequest Query(string orderId, string? digest = null) => new()
     {
         IdempotencyKey = PurchaseKey(orderId),
         OrderId = orderId,
@@ -58,7 +58,7 @@ internal sealed class WireBodies
         GrantDigest = digest ?? EmptyItemsDigest,
     };
 
-    public PlayerRefundOrderRequest Refund(string orderId, long productId, long amountMinor, string grantSpec) => new()
+    public GamePlayerOrderRefundRequest Refund(string orderId, long productId, long amountMinor, string grantSpec) => new()
     {
         IdempotencyKey = RefundKey(orderId),
         ApplicationId = _target.ApplicationId,
@@ -81,7 +81,7 @@ internal sealed class WireBodies
     public static FulfillmentVerdict Classify(FulfillmentResponse response, string idempotencyKey, string orderId, FulfillmentOperation operation, string expectedDigest)
     {
         return FulfillmentVerdictRules.Classify(response,
-            new GameOrderFulfillmentEntity { IdempotencyKey = idempotencyKey },
-            new GameOrderEntity { OrderId = orderId }, operation, expectedDigest);
+            new GamePlayerOrderFulfillmentEntity { IdempotencyKey = idempotencyKey },
+            new GamePlayerOrderEntity { OrderId = orderId }, operation, expectedDigest);
     }
 }

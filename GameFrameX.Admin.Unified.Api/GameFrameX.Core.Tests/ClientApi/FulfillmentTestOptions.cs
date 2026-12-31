@@ -1,4 +1,4 @@
-using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 
 namespace GameFrameX.Core.Tests.ClientApi;
 

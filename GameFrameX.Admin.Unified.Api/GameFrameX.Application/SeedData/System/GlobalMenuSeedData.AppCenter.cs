@@ -3011,7 +3011,7 @@ public partial class GlobalMenuSeedData
             new()
             {
                 // MENU-P2-03 欠账清理：广告奖励账本页前端先行，本行补齐菜单挂载。
-                // 账本类事实数据页，与 权益发货账本 同款 IsHide 隐藏页先例（侧边栏不露出，URL 直达/深链使用）。
+                // 账本类事实数据页，与 玩家订单履约 同款 IsHide 隐藏页先例（侧边栏不露出，URL 直达/深链使用）。
                 Id = StableSeedId.Menu("route:gameAdvertisementRewardEntity"),
                 Key = "route:gameAdvertisementRewardEntity",
                 Pid = StableSeedId.Menu("route:appIntegrationConfig"),

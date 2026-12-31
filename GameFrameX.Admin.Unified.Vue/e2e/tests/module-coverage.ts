@@ -393,7 +393,7 @@ const SEARCH_RULES_SKIP_LEAVES = new Set([
   '在线总览', '消息审计', '玩家分群', '配置灰度发布', '举报处置', '资产流水', '交易详情',
   '资产审计', '匹配队列总览', '匹配失败原因', '异常Ticket查询', '玩家时间线', '统一审计检索', '受控操作',
 ]);
-const NUMERIC_KEYWORD_LEAVES = new Set(['游戏角色', '游戏用户', '传输签名密钥', '会话密钥']);
+const NUMERIC_KEYWORD_LEAVES = new Set(['游戏角色', '游戏用户', '玩家订单', '传输签名密钥', '会话密钥']);
 
 // —— 搜索规则探针：关键词真实输入 → 搜索点击 → 断言请求 payload 携带关键词；
 // 搜索下拉（如有）真实选值后再查一次；重置后断言输入框清空。 ——
@@ -700,6 +700,8 @@ async function probeSearchAreaButtons(page: Page, report: LeafReport, issues: st
   // 列显示（CrudDataTable 工具栏）：开面板 → 勾/去勾首列 → 表头数变化 → 还原
   const columnButton = page.locator('role=button[name="列显示"]').first();
   if (await columnButton.isVisible().catch(() => false)) {
+    // 摘要卡片会把工具栏推到视口边缘。先滚动到中间，避免点击时滚动关闭 Popover。
+    await columnButton.evaluate(button => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
     await columnButton.click();
     const panel = page.locator('.column-config-popover');
     if (await pollState(panel, true, 2000)) {

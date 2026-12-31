@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
-using GameFrameX.Application.CommerceCenter.GameOrder.Dto;
-using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Dto;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 
 namespace FulfillmentWireInterop;
 
@@ -9,13 +9,13 @@ internal sealed class SimulatedWireHost : IWireHost
 {
     private const long Clock = 1800000900;
 
-    private sealed record Entry(PlayerSendItemRequest Request, bool Granted, long CommittedAt, string ReceiptId);
+    private sealed record Entry(GamePlayerOrderSendItemRequest Request, bool Granted, long CommittedAt, string ReceiptId);
 
     private readonly Dictionary<string, Entry> _ledger = new(StringComparer.Ordinal);
     private readonly HashSet<string> _refunded = new(StringComparer.Ordinal);
     private int _receiptSequence;
 
-    public Task<FulfillmentResponse> GrantAsync(PlayerSendItemRequest request, bool wrongSecret = false)
+    public Task<FulfillmentResponse> GrantAsync(GamePlayerOrderSendItemRequest request, bool wrongSecret = false)
     {
         if (wrongSecret)
         {
@@ -37,7 +37,7 @@ internal sealed class SimulatedWireHost : IWireHost
         return Task.FromResult(Receipt(entry, granted, request));
     }
 
-    public Task<FulfillmentResponse> QueryAsync(PlayerSendItemQueryRequest request)
+    public Task<FulfillmentResponse> QueryAsync(GamePlayerOrderQueryDeliveryRequest request)
     {
         if (!_ledger.TryGetValue(request.IdempotencyKey, out var entry))
         {
@@ -49,7 +49,7 @@ internal sealed class SimulatedWireHost : IWireHost
             : Receipt(entry, entry.Granted, entry.Request));
     }
 
-    public Task<FulfillmentResponse> RevokeAsync(PlayerRefundOrderRequest request)
+    public Task<FulfillmentResponse> RevokeAsync(GamePlayerOrderRefundRequest request)
     {
         if (!_ledger.TryGetValue(WireBodies.PurchaseKey(request.OrderId), out var purchase))
         {
@@ -67,7 +67,7 @@ internal sealed class SimulatedWireHost : IWireHost
             TransportSucceeded = true,
             BusinessCode = 0,
             Message = "refund-recorded-not-deducted",
-            Receipt = new PlayerSendItemReceiptResponse
+            Receipt = new GamePlayerOrderDeliveryReceiptResponse
             {
                 Granted = false, Final = true, ReceiptId = $"refund-{++_receiptSequence}", CommittedAt = Clock,
                 OrderId = request.OrderId, IdempotencyKey = request.IdempotencyKey, GrantDigest = request.GrantDigest,
@@ -97,19 +97,19 @@ internal sealed class SimulatedWireHost : IWireHost
         return Task.FromResult(state);
     }
 
-    private static bool SamePayload(PlayerSendItemRequest left, PlayerSendItemRequest right) =>
+    private static bool SamePayload(GamePlayerOrderSendItemRequest left, GamePlayerOrderSendItemRequest right) =>
         left.GrantDigest == right.GrantDigest && left.OrderId == right.OrderId && left.ProductId == right.ProductId
         && left.Amount == right.Amount && left.AccountId == right.AccountId && left.PlayerId == right.PlayerId
         && left.ApplicationId == right.ApplicationId && left.AreaId == right.AreaId && left.GrantSpec == right.GrantSpec;
 
     private static FulfillmentResponse Business(int code, string message) => new() { TransportSucceeded = true, BusinessCode = code, Message = message };
 
-    private FulfillmentResponse Receipt(Entry entry, bool granted, PlayerSendItemRequest request) => new()
+    private FulfillmentResponse Receipt(Entry entry, bool granted, GamePlayerOrderSendItemRequest request) => new()
     {
         TransportSucceeded = true,
         BusinessCode = 0,
         Message = granted ? string.Empty : "season-missing",
-        Receipt = new PlayerSendItemReceiptResponse
+        Receipt = new GamePlayerOrderDeliveryReceiptResponse
         {
             Granted = granted, Final = true, ReceiptId = entry.ReceiptId, CommittedAt = entry.CommittedAt,
             OrderId = request.OrderId, IdempotencyKey = request.IdempotencyKey, GrantDigest = request.GrantDigest,

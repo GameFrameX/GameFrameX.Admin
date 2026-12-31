@@ -53,7 +53,12 @@ public sealed class WeChatMiniGameLoginProvider : GameLoginProvider<WeChatMiniGa
 
     protected override async Task<GameLoginProof?> VerifyCredentialAsync(long applicationId, long packageId, Parameters parameters, CancellationToken cancellation)
     {
-        var credential = parameters.Code;
+        return await VerifyCodeAsync(applicationId, packageId, parameters.Code, cancellation);
+    }
+
+    internal async Task<GameLoginProof?> VerifyCodeAsync(long applicationId, long packageId, string credential, CancellationToken cancellation)
+    {
+        if (!ValidText(credential, 256)) { return null; }
         var settings = RequireSettings(applicationId, packageId);
         using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation))
         {

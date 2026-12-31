@@ -57,7 +57,7 @@ public sealed class ClientIdentityAttributionPostgresTests
                 SqlSugarSetup.InitDatabase(database, config, new[] { typeof(ApplicationEntity), typeof(GameUserEntity), typeof(GameLoginIdentityEntity),
                     typeof(AppSignatureKeyEntity), typeof(SessionKeyEntity), typeof(GameUserEmailEntity),
                     typeof(GameAppPlayerProfileEntity), typeof(GamePenaltyEntity), typeof(GameAppPackageEntity), typeof(GameAreaEntity), typeof(ClientApiPolicyEntity),
-                    typeof(GameUserArchiveEntity), typeof(GameOrderEntity), typeof(GameAppServerConfigEntity), typeof(GameLoginTicketKeyEntity) });
+                    typeof(GameUserArchiveEntity), typeof(GamePlayerOrderEntity), typeof(GameAppServerConfigEntity), typeof(GameLoginTicketKeyEntity) });
                 var a = new ApplicationEntity { Name = "identity-a", Code = "identity-a", IsEnabled = true };
                 var b = new ApplicationEntity { Name = "identity-b", Code = "identity-b", IsEnabled = true };
                 await database.Insertable(new[] { a, b }).ExecuteCommandAsync();
@@ -239,7 +239,7 @@ public sealed class ClientIdentityAttributionPostgresTests
                 SqlSugarSetup.InitDatabase(database, config, new[] { typeof(ApplicationEntity), typeof(GameUserEntity), typeof(GameLoginIdentityEntity),
                     typeof(AppSignatureKeyEntity), typeof(SessionKeyEntity), typeof(GameUserEmailEntity),
                     typeof(GameAppPlayerProfileEntity), typeof(GamePenaltyEntity), typeof(GameAppPackageEntity), typeof(GameAreaEntity), typeof(ClientApiPolicyEntity),
-                    typeof(GameUserArchiveEntity), typeof(GameOrderEntity), typeof(GameAppServerConfigEntity), typeof(GameLoginTicketKeyEntity) });
+                    typeof(GameUserArchiveEntity), typeof(GamePlayerOrderEntity), typeof(GameAppServerConfigEntity), typeof(GameLoginTicketKeyEntity) });
                 var a = new ApplicationEntity { Name = "identity-a", Code = "identity-a", IsEnabled = true };
                 var b = new ApplicationEntity { Name = "identity-b", Code = "identity-b", IsEnabled = true };
                 await database.Insertable(new[] { a, b }).ExecuteCommandAsync();
@@ -294,8 +294,8 @@ public sealed class ClientIdentityAttributionPostgresTests
                             Fill(new GameUserArchiveEntity { ApplicationId = b.Id, UserId = user.Id, SyncTime = 222 })
                         }).ExecuteCommandAsync();
                         await database.Insertable(new[] {
-                            Fill(new GameOrderEntity { ApplicationId = a.Id, SourcePackageId = _packageA, EffectivePackageId = _packageA, AccountId = user.Id.ToString(), Status = OrderStatusEnum.Shipped, Amount = 500 }),
-                            Fill(new GameOrderEntity { ApplicationId = b.Id, SourcePackageId = _packageB, EffectivePackageId = _packageB, AccountId = user.Id.ToString(), Status = OrderStatusEnum.Shipped, Amount = 700 })
+                            Fill(new GamePlayerOrderEntity { ApplicationId = a.Id, SourcePackageId = _packageA, EffectivePackageId = _packageA, AccountId = user.Id.ToString(), Status = GamePlayerOrderStatusEnum.Shipped, Amount = 500 }),
+                            Fill(new GamePlayerOrderEntity { ApplicationId = b.Id, SourcePackageId = _packageB, EffectivePackageId = _packageB, AccountId = user.Id.ToString(), Status = GamePlayerOrderStatusEnum.Shipped, Amount = 700 })
                         }).ExecuteCommandAsync();
                         await database.Insertable(new[] {
                             Fill(new GameAppServerConfigEntity { ApplicationId = a.Id, Key = "same-key", Config = "[1]", Md5 = "a", Enabled = true }),
@@ -401,7 +401,7 @@ public sealed class ClientIdentityAttributionPostgresTests
                 SqlSugarSetup.InitDatabase(database, config, new[] { typeof(ApplicationEntity), typeof(GameUserEntity), typeof(GameLoginIdentityEntity),
                     typeof(AppSignatureKeyEntity), typeof(SessionKeyEntity), typeof(GameUserEmailEntity),
                     typeof(GameAppPlayerProfileEntity), typeof(GamePenaltyEntity), typeof(ClientApiPolicyEntity),
-                    typeof(GameUserArchiveEntity), typeof(GameOrderEntity), typeof(GameAppServerConfigEntity), typeof(GameAppPackageEntity) });
+                    typeof(GameUserArchiveEntity), typeof(GamePlayerOrderEntity), typeof(GameAppServerConfigEntity), typeof(GameAppPackageEntity) });
                 var application = new ApplicationEntity { Name = "atomic-identity", Code = "atomic-identity", IsEnabled = true };
                 await database.Insertable(application).ExecuteCommandAsync();
                 _packageA = await SeedPackageAsync(database, application.Id, "atomic-identity-package");
@@ -587,7 +587,6 @@ public sealed class ClientIdentityAttributionPostgresTests
             app.UseEndpoints(endpoints =>
             {
                 endpoints.MapControllers();
-                GameSessionLogin.MapLogin(endpoints);
             });
         })).Build();
         await host.StartAsync();

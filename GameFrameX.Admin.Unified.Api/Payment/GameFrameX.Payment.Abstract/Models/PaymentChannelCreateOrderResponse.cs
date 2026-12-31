@@ -41,7 +41,7 @@ public sealed class PaymentChannelCreateOrderResponse
     /// Gets or sets the order entity.
     /// </remarks>
     /// <value>订单实体 / Order entity</value>
-    public IGameOrderBase OrderEntity { get; set; } = new GameOrderBase();
+    public IGamePlayerOrderBase OrderEntity { get; set; } = new GamePlayerOrderBase();
 
     /// <summary>
     /// 输出结果
@@ -61,7 +61,7 @@ public sealed class PaymentChannelCreateOrderResponse
     /// <param name="entity">下单后的订单实体 / The order entity after creation</param>
     /// <param name="output">下单输出结果 / The create-order output</param>
     /// <returns>成功结果实例 / The successful result instance</returns>
-    public static PaymentChannelCreateOrderResponse Success(IGameOrderBase entity, IPaymentCreateOrderResponse output)
+    public static PaymentChannelCreateOrderResponse Success(IGamePlayerOrderBase entity, IPaymentCreateOrderResponse output)
     {
         return new PaymentChannelCreateOrderResponse
         {

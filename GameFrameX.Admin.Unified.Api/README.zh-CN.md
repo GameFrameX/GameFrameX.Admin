@@ -364,7 +364,7 @@ public class MyService : ITransient, IDynamicApiController
 |------|--------|-------------|
 | `GameAppService` | `GameApp` | `/api/gameApp` |
 | `SystemUserService` | `SystemUser` | `/api/systemUser` |
-| `GameOrderService` | `GameOrder` | `/api/gameOrder` |
+| `GamePlayerOrderService` | `GamePlayerOrder` | `/api/gamePlayerOrder` |
 
 方法名同理拼到后面：`Page()` → `/api/gameApp/page`，`ResetSecret()` → `/api/gameApp/resetSecret`。
 
@@ -559,8 +559,8 @@ Admin API 的独立 JSON 配置都在 `GameFrameX.Application/Configuration/`，
 | 游戏角色 | `GameRoleEntityService` | 角色管理、沙盒模式切换、从游戏服同步数据 |
 | 游戏区服 | `GameAreaEntityService` | 区服管理、Docker 容器生命周期（创建 / 启动 / 停止 / 重启） |
 | 区服分类 | `GameAreaClassifyEntityService` | 区服集群分类 |
-| 订单管理 | `GameOrderEntityService` | 支付订单、多维度筛选（状态 / 角色 / 区服 / 渠道 / 平台 / 日期） |
-| 订单发货 | `GameOrderShipService` | 共享发货逻辑，HTTP 调游戏服 API 发道具 |
+| 订单管理 | `GamePlayerOrderEntityService` | 支付订单、多维度筛选（状态 / 角色 / 区服 / 渠道 / 平台 / 日期） |
+| 订单发货 | `GamePlayerOrderShipService` | 共享发货逻辑，HTTP 调游戏服 API 发道具 |
 | 游戏邮件 | `GameMailEntityService` | 邮件发送、道具附件解析、收件人校验 |
 | 兑换码 | `GameRedeemCodeEntityService` | 兑换码管理、道具附件解析 |
 | 兑换码渠道 | `GameRedeemCodeChannelEntityService` | 兑换码投放渠道 |

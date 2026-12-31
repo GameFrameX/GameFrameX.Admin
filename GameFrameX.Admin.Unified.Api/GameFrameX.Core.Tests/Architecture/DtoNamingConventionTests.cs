@@ -48,6 +48,28 @@ public sealed class DtoNamingConventionTests
         "GameFrameX.Client.Api/Services",
     };
 
+    [Theory]
+    [InlineData("GameFrameX.Application/CommerceCenter/GamePlayerOrder/Dto", "GamePlayerOrder")]
+    [InlineData("GameFrameX.Application/CommerceCenter/GamePlayerOrderFulfillment/Dto", "GamePlayerOrderFulfillment")]
+    [InlineData("GameFrameX.Client.Api/GamePlayerOrder/Dto", "GamePlayerOrder")]
+    public void PlayerOrderContracts_IncludeModuleOperationAndDirection(string directory, string module)
+    {
+        var files = Directory.GetFiles(Path.Combine(RepositoryRoot, directory), "*.cs", SearchOption.AllDirectories);
+        Assert.NotEmpty(files);
+        foreach (var file in files)
+        {
+            // 物品条目是商城、订单和发货共用的响应契约。
+            if (ToRelative(file) == "GameFrameX.Application/CommerceCenter/GamePlayerOrder/Dto/PropertyItemResponse.cs")
+            {
+                continue;
+            }
+
+            var name = Path.GetFileNameWithoutExtension(file);
+            Assert.Matches($"^{module}[A-Z][A-Za-z0-9]*(Request|Response)$", name);
+            Assert.DoesNotMatch(@"Entity(Request|Response)$", name);
+        }
+    }
+
     [Fact]
     public void ClientDtoFiles_MatchNamespaceAndExcludePersistenceSuffixes()
     {

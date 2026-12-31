@@ -40,33 +40,33 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
         var one = await Insert(new GameAreaEntity { ApplicationId = a, Name = "read-area-one", IsEnabled = true });
         var two = await Insert(new GameAreaEntity { ApplicationId = a, Name = "read-area-two", IsEnabled = true });
         var foreign = await Insert(new GameAreaEntity { ApplicationId = b, Name = "read-area-foreign", IsEnabled = true });
-        var ownOrder = await Insert(new GameOrderEntity { ApplicationId = a, AreaId = one.Id, Amount = 11, Status = OrderStatusEnum.NotShipped });
-        await Insert(new GameOrderEntity { ApplicationId = a, AreaId = two.Id, Amount = 23, Status = OrderStatusEnum.NotShipped });
-        await Insert(new GameOrderEntity { ApplicationId = a, AreaId = one.Id, Amount = 5, Status = OrderStatusEnum.Unpaid });
-        await Insert(new GameOrderEntity { ApplicationId = b, AreaId = foreign.Id, Amount = 900, Status = OrderStatusEnum.NotShipped });
-        var brokenOrder = await Insert(new GameOrderEntity { ApplicationId = a, AreaId = foreign.Id, Amount = 800, Status = OrderStatusEnum.NotShipped });
+        var ownOrder = await Insert(new GamePlayerOrderEntity { ApplicationId = a, AreaId = one.Id, Amount = 11, Status = GamePlayerOrderStatusEnum.NotShipped });
+        await Insert(new GamePlayerOrderEntity { ApplicationId = a, AreaId = two.Id, Amount = 23, Status = GamePlayerOrderStatusEnum.NotShipped });
+        await Insert(new GamePlayerOrderEntity { ApplicationId = a, AreaId = one.Id, Amount = 5, Status = GamePlayerOrderStatusEnum.Unpaid });
+        await Insert(new GamePlayerOrderEntity { ApplicationId = b, AreaId = foreign.Id, Amount = 900, Status = GamePlayerOrderStatusEnum.NotShipped });
+        var brokenOrder = await Insert(new GamePlayerOrderEntity { ApplicationId = a, AreaId = foreign.Id, Amount = 800, Status = GamePlayerOrderStatusEnum.NotShipped });
         using (var client = _host.CreateClient())
         {
-            using (var ownDetail = await _host.SendAsync(client, HttpMethod.Get, $"api/gameOrder/detail?id={ownOrder.Id}", OperatorA, applicationId: a))
+            using (var ownDetail = await _host.SendAsync(client, HttpMethod.Get, $"api/gamePlayerOrder/detail?id={ownOrder.Id}", OperatorA, applicationId: a))
             {
                 Assert.Equal(HttpStatusCode.OK, ownDetail.StatusCode);
-                using (var brokenDetail = await _host.SendAsync(client, HttpMethod.Get, $"api/gameOrder/detail?id={brokenOrder.Id}", OperatorA, applicationId: a))
+                using (var brokenDetail = await _host.SendAsync(client, HttpMethod.Get, $"api/gamePlayerOrder/detail?id={brokenOrder.Id}", OperatorA, applicationId: a))
                 {
                     Assert.Equal(HttpStatusCode.NotFound, brokenDetail.StatusCode);
-                    var summary = await Read(client, "gameOrder/summary", new { });
+                    var summary = await Read(client, "gamePlayerOrder/summary", new { });
                     Assert.Equal(39, summary.GetProperty("totalAmount").GetInt64());
                     Assert.Equal(3, summary.GetProperty("totalCount").GetInt32());
                     Assert.Equal(34, summary.GetProperty("paidAmount").GetInt64());
                     Assert.Equal(39, summary.GetProperty("payChannelBreakdown").EnumerateArray().Sum(row => row.GetProperty("amount").GetInt64()));
                     Assert.Equal(39, summary.GetProperty("packageBreakdown").EnumerateArray().Sum(row => row.GetProperty("amount").GetInt64()));
                     Assert.All(summary.GetProperty("packageBreakdown").EnumerateArray(), row => Assert.True(long.Parse(row.GetProperty("sourcePackageId").ToString()) > 0));
-                    var orderPage = await Read(client, "gameOrder/page", new { page = 1, pageSize = 10 });
+                    var orderPage = await Read(client, "gamePlayerOrder/page", new { page = 1, pageSize = 10 });
                     Assert.Equal(3, orderPage.GetProperty("total").GetInt32());
                     Assert.Equal(39, orderPage.GetProperty("items").EnumerateArray().Sum(row => row.GetProperty("amount").GetInt64()));
                     Assert.Equal(39, summary.GetProperty("statusBreakdown").EnumerateArray().Sum(row => row.GetProperty("amount").GetInt64()));
-                    var filtered = await Read(client, "gameOrder/summary", new { areaId = two.Id });
+                    var filtered = await Read(client, "gamePlayerOrder/summary", new { areaId = two.Id });
                     Assert.Equal(23, filtered.GetProperty("totalAmount").GetInt64());
-                    var hidden = await Read(client, "gameOrder/summary", new { areaId = foreign.Id });
+                    var hidden = await Read(client, "gamePlayerOrder/summary", new { areaId = foreign.Id });
                     Assert.Equal(0, hidden.GetProperty("totalCount").GetInt32());
                     var home = await Read(client, "gameHome/overview", new { });
                     Assert.Equal(2, home.GetProperty("pendingShipmentCount").GetInt32());
@@ -91,7 +91,7 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
             Assert.Equal(0, home.GetProperty("todayOrderCount").GetInt32());
             Assert.Equal(0, home.GetProperty("pendingShipmentCount").GetInt32());
             Assert.Equal(0, home.GetProperty("refundingCount").GetInt32());
-            using (var denied = await _host.SendAsync(client, "api/gameOrder/summary", Member, new { }, applicationId: _host.ApplicationA))
+            using (var denied = await _host.SendAsync(client, "api/gamePlayerOrder/summary", Member, new { }, applicationId: _host.ApplicationA))
             {
                 Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
                 using (var otherAction = await _host.SendAsync(client, "api/gameHome/onlineTrend", Member, new { }, applicationId: _host.ApplicationA))
@@ -189,19 +189,19 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
     public async Task Export_RequiresIndependentReadAndExport_AndRechecksRevocation()
     {
         _host.EnsureAvailable();
-        var own = await Insert(new GameOrderFulfillmentEntity { ApplicationId = _host.ApplicationA, IdempotencyKey = Guid.NewGuid().ToString("N") });
-        var foreign = await Insert(new GameOrderFulfillmentEntity { ApplicationId = _host.ApplicationB, IdempotencyKey = Guid.NewGuid().ToString("N") });
+        var own = await Insert(new GamePlayerOrderFulfillmentEntity { ApplicationId = _host.ApplicationA, IdempotencyKey = Guid.NewGuid().ToString("N") });
+        var foreign = await Insert(new GamePlayerOrderFulfillmentEntity { ApplicationId = _host.ApplicationB, IdempotencyKey = Guid.NewGuid().ToString("N") });
         var role = await _host.Database.SeedRoleAsync("read-export", RoleUsageEnum.ApplicationTemplate, false);
         await _host.Database.SeedMembershipAsync(_host.ApplicationA, Member, role);
-        await Grant(role, "api/gameOrderFulfillment/page");
+        await Grant(role, "api/gamePlayerOrderFulfillment/page");
         using (var client = _host.CreateClient())
         {
-            using (var denied = await _host.SendAsync(client, "api/gameOrderFulfillment/export", Member, new { }, applicationId: _host.ApplicationA))
+            using (var denied = await _host.SendAsync(client, "api/gamePlayerOrderFulfillment/export", Member, new { }, applicationId: _host.ApplicationA))
             {
                 Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
-                await Grant(role, "api/gameOrderFulfillment/export");
+                await Grant(role, "api/gamePlayerOrderFulfillment/export");
                 var request = new { Columns = new[] { new { Field = "idempotencyKey", Header = "Key" } } };
-                using (var exported = await _host.SendAsync(client, "api/gameOrderFulfillment/export", Member, request, applicationId: _host.ApplicationA))
+                using (var exported = await _host.SendAsync(client, "api/gamePlayerOrderFulfillment/export", Member, request, applicationId: _host.ApplicationA))
                 {
                     Assert.Equal(HttpStatusCode.OK, exported.StatusCode);
                     using (var stream = new MemoryStream(await exported.Content.ReadAsByteArrayAsync()))
@@ -212,7 +212,7 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
                     }
                 }
                 await _host.Database.Db.Deleteable<ApplicationMemberEntity>().Where(m => m.ApplicationId == _host.ApplicationA && m.UserId == Member && m.RoleId == role).ExecuteCommandAsync();
-                using (var revoked = await _host.SendAsync(client, "api/gameOrderFulfillment/export", Member, new { }, applicationId: _host.ApplicationA))
+                using (var revoked = await _host.SendAsync(client, "api/gamePlayerOrderFulfillment/export", Member, new { }, applicationId: _host.ApplicationA))
                 {
                     Assert.NotEqual(HttpStatusCode.OK, revoked.StatusCode);
                 }
@@ -230,7 +230,7 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
         await Grant(role, "api/gameMail/page");
         var marker = Guid.NewGuid().ToString("N");
         await Insert(new GameFrameX.Entity.Log.LogOperationEntity { ApplicationId = _host.ApplicationA, EventScope = "Application", SourceModule = "gameMail", Account = marker, LogDateTime = 100, Message = "visible-mail" });
-        await Insert(new GameFrameX.Entity.Log.LogOperationEntity { ApplicationId = _host.ApplicationA, EventScope = "Application", SourceModule = "gameOrder", Account = marker, LogDateTime = 200, Message = "secret-order" });
+        await Insert(new GameFrameX.Entity.Log.LogOperationEntity { ApplicationId = _host.ApplicationA, EventScope = "Application", SourceModule = "gamePlayerOrder", Account = marker, LogDateTime = 200, Message = "secret-order" });
         await Insert(new GameFrameX.Entity.Log.LogOperationEntity { ApplicationId = _host.ApplicationB, EventScope = "Application", SourceModule = "gameMail", Account = marker, LogDateTime = 300, Message = "foreign-mail" });
         await Insert(new GameFrameX.Entity.Log.LogOperationEntity { ApplicationId = null, EventScope = "Unknown", SourceModule = "gameMail", Account = marker, LogDateTime = 400, Message = "unknown-mail" });
         await Insert(new GameFrameX.Entity.Log.SystemLogOperationEntity { EventScope = "Global", SourceModule = "gameMail", Account = marker, LogDateTime = 500, Message = "platform-mail" });
@@ -313,8 +313,8 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
         var groups = new Dictionary<string, string>
         {
             ["gameCommodity"] = "detail,page", ["gameGoods"] = "detail,page,select,selectString",
-            ["gameGoodsCatalogue"] = "detail,page,select,selectString", ["gameOrder"] = "detail,page,summary",
-            ["gameOrderFulfillment"] = "detail,page,export", ["gameRedeemCode"] = "detail,page",
+            ["gameGoodsCatalogue"] = "detail,page,select,selectString", ["gamePlayerOrder"] = "detail,page,summary",
+            ["gamePlayerOrderFulfillment"] = "detail,page,export", ["gameRedeemCode"] = "detail,page",
             ["gameRedeemCodeChannel"] = "detail,page,select,selectString", ["gameWebShop"] = "detail,page,select,selectString",
             ["gameRedeemCodeUseRecord"] = "detail,page,gameAreaEntityAreaIdDropdown", ["gameWebShopOrder"] = "detail,page,select,selectString",
             ["gameAnnouncement"] = "detail,page", ["gameBannerAnnouncement"] = "detail,page", ["gameMail"] = "detail,page",
@@ -380,7 +380,7 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
 
     private async Task<T> Insert<T>(T row) where T : class, new()
     {
-        if (row is GameOrderEntity order)
+        if (row is GamePlayerOrderEntity order)
         {
             await OrderPackageFixture.BindAsync(_host.Database.Db, order);
             order.AppleTransactionId = Guid.NewGuid().ToString("N");

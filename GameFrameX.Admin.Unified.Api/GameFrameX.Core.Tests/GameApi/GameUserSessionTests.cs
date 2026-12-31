@@ -96,13 +96,13 @@ public sealed class GameUserSessionTests
     {
         using (var db = new ClientApiTestDb())
         {
-            var repository = CreateRepository<GameOrderEntity>(db);
+            var repository = CreateRepository<GamePlayerOrderEntity>(db);
             db.SeedPackage(6001, "session-package", FixtureApplicationId);
             db.SeedAreaClassify(6010, FixtureApplicationId);
             db.SeedArea(6011, 6010);
-            await repository.InsertAsync(MakeOrder(8004, "pay_t1", (int)OrderStatusEnum.Shipped, 660));
-            await repository.InsertAsync(MakeOrder(8004, "pay_t2", (int)OrderStatusEnum.Unpaid, 990));
-            await repository.InsertAsync(MakeOrder(8005, "pay_t3", (int)OrderStatusEnum.Shipped, 500));
+            await repository.InsertAsync(MakeOrder(8004, "pay_t1", (int)GamePlayerOrderStatusEnum.Shipped, 660));
+            await repository.InsertAsync(MakeOrder(8004, "pay_t2", (int)GamePlayerOrderStatusEnum.Unpaid, 990));
+            await repository.InsertAsync(MakeOrder(8005, "pay_t3", (int)GamePlayerOrderStatusEnum.Shipped, 500));
             var controller = CreateController(db, 8004);
 
             var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Login(MakeLogin(8004))));
@@ -263,7 +263,7 @@ public sealed class GameUserSessionTests
     {
         var controller = new GameUserSessionController(
             CreateRepository<GameUserArchiveEntity>(db), CreateRepository<GameUserEntity>(db),
-            CreateRepository<GameOrderEntity>(db), CreateRepository<GameAppServerConfigEntity>(db));
+            CreateRepository<GamePlayerOrderEntity>(db), CreateRepository<GameAppServerConfigEntity>(db));
         db.InitBusinessTables(typeof(GameAppPlayerProfileEntity), typeof(GamePenaltyEntity));
         var user = db.MainDb.Queryable<GameUserEntity>().InSingle(userId);
         if (user == null && seedIdentity) { user = db.SeedUser(userId, "session-player-" + userId); }
@@ -359,9 +359,9 @@ public sealed class GameUserSessionTests
         };
     }
 
-    private static GameOrderEntity MakeOrder(long userId, string orderId, int status, long amount)
+    private static GamePlayerOrderEntity MakeOrder(long userId, string orderId, int status, long amount)
     {
-        return new GameOrderEntity
+        return new GamePlayerOrderEntity
         {
             ApplicationId = FixtureApplicationId,
             AccountId = userId.ToString(),
@@ -371,7 +371,7 @@ public sealed class GameUserSessionTests
             EffectivePackageId = 6001,
             OrderId = orderId,
             ProductId = "gold.premium",
-            Status = (OrderStatusEnum)status,
+            Status = (GamePlayerOrderStatusEnum)status,
             Amount = (uint)amount,
             PayChannel = "100",
             Platform = "1",

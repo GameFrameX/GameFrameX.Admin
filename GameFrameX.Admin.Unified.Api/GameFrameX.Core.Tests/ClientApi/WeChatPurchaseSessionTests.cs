@@ -1,15 +1,14 @@
-using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame.Services;
-using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame.Dto;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
+using GameFrameX.Client.Api.Services.Auth;
+using GameFrameX.Client.Api.GamePlayerOrder.Dto;
 using System.Reflection;
 using GameFrameX.Client.Api.Integrations.Payment;
-using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
+using GameFrameX.Client.Api.GamePlayerOrder.WeChatMiniGame;
 using GameFrameX.Client.Api.GamePlayerOrder;
 using System.Security.Cryptography;
 using System.Text;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
-using GameFrameX.Client.Api.GamePlayerOrder.WeChatMiniGame;
 using GameFrameX.Payment.WechatMiniGame;
-using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Core.Cache;
 using GameFrameX.Core.Middleware;
 using GameFrameX.Core.Service.Business;
@@ -34,7 +33,7 @@ public sealed class WeChatPurchaseSessionTests
         var sandbox = WeChatMiniGameDeliveryTests.Options();
         var release = WeChatMiniGameDeliveryTests.Options("release");
         release.AppKey = "different-payment-key";
-        var provider = new WeChatMiniGameOptionsProvider(new PurchaseOrderContractOptions { WeChatMiniGames = { sandbox, release } });
+        var provider = new WeChatMiniGameOptionsProvider(new GamePlayerOrderOptions { WeChatMiniGames = { sandbox, release } });
         var shared = provider.FindForPackage(sandbox.ApplicationId, sandbox.PackageId);
         Assert.NotNull(shared);
         Assert.Equal(sandbox.AppId, shared.AppId);
@@ -55,8 +54,8 @@ public sealed class WeChatPurchaseSessionTests
         {
             using (var db = new ClientApiTestDb())
             {
-                await PurchaseOrderTestContext.SeedAsync(db);
-                db.InitBusinessTables(typeof(GamePurchaseSignatureNonceEntity), typeof(GamePurchaseWeChatBindingEntity), typeof(SessionKeyEntity), typeof(GamePurchaseOrderWeChatSessionEntity));
+                await GamePlayerOrderTestContext.SeedAsync(db);
+                db.InitBusinessTables(typeof(GamePlayerOrderSignatureNonceEntity), typeof(GameWeChatMiniGameBindingEntity), typeof(SessionKeyEntity), typeof(GameWeChatMiniGameSessionEntity));
                 var issuer = new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy("unit-test-signing-key", 60));
                 var fakeHttp = new ClientApiRecordingHttpHandler();
                 fakeHttp.SetJson("/sns/jscode2session", "{\"errcode\":0,\"openid\":\"verified-player\",\"session_key\":\"provider-session-test\"}");
@@ -64,34 +63,34 @@ public sealed class WeChatPurchaseSessionTests
                 var sessions = new WeChatMiniGameSessionStore(db.MainDb);
                 var packagePolicy = WeChatMiniGameDeliveryTests.Options(applicationId: db.TestApplication.Id);
                 var logger = new BindingLogger();
-                var login = new GamePurchaseOrderWeChatMiniGameController(db.Repository<GameUserEntity>(), identity,
+                var login = new GamePlayerOrderAuthorizationService(db.Repository<GameUserEntity>(), identity,
                     new WeChatMiniGameDeliveryTests.StubOptionsProvider(packagePolicy),
                     sessions, issuer, new ClientApiSessionKeyIssuer(db.Repository<SessionKeyEntity>()), logger);
-                PlayerBusinessTestContext.Attach(login, db, 1001);
+                var loginContext = PlayerBusinessTestContext.Attach(new SessionContextController(), db, 1001).HttpContext;
                 db.SeedPackage(7001, "purchase-session");
                 // 会话密钥行的分包列带外键：下方把绑定分包改成 7002 做对照，7002 必须是真实分包。
                 db.SeedPackage(7002, "purchase-session-other");
-                var request = new WeChatMiniGameLoginRequest { Code = "fixture-code", PackageId = 7001 };
+                var request = new GamePlayerOrderAuthorizeRequest { Code = "fixture-code" };
                 packagePolicy.RequirePurchaseEnvelope = true;
-                Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await login.Login(request))));
+                Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await login.AuthorizeAsync(loginContext, 7001, request))));
                 Assert.Empty(fakeHttp.RequestPaths);
                 Assert.Equal(0, await db.MainDb.Queryable<SessionKeyEntity>().CountAsync());
                 packagePolicy.RequirePurchaseEnvelope = false;
-                Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await login.Login(request))));
+                Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await login.AuthorizeAsync(loginContext, 7001, request))));
                 await db.MainDb.Updateable<GameUserEntity>().SetColumns(u => u.WeChatId == "verified-player").Where(u => u.Id == 1001).ExecuteCommandAsync();
-                Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await login.Login(request))));
+                Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await login.AuthorizeAsync(loginContext, 7001, request))));
                 var independent = await issuer.IssueAsync(await db.MainDb.Queryable<GameUserEntity>().SingleAsync(row => row.Id == 1001), "Email", db.TestApplication.Id);
                 request.BindVerifiedAccount = true;
-                Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await login.Login(request))));
+                Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await login.AuthorizeAsync(loginContext, 7001, request))));
                 Assert.Contains(logger.Warnings, message => message.Contains("缺少有效独立账号证明"));
                 async Task RejectInvalidOwner(long userId, long applicationId, string reason)
                 {
                     var invalidToken = await issuer.IssueAsync(new GameUserEntity { Id = userId }, "Email", applicationId);
-                    login.HttpContext.Request.Headers.Authorization = "Bearer " + invalidToken.Token;
+                    loginContext.Request.Headers.Authorization = "Bearer " + invalidToken.Token;
                     var before = logger.Warnings.Count;
-                    Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await login.Login(request))));
+                    Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await login.AuthorizeAsync(loginContext, 7001, request))));
                     Assert.Contains(logger.Warnings.Skip(before), message => message.Contains(reason));
-                    Assert.Empty(await db.MainDb.Queryable<GamePurchaseWeChatBindingEntity>().ToListAsync());
+                    Assert.Empty(await db.MainDb.Queryable<GameWeChatMiniGameBindingEntity>().ToListAsync());
                 }
 
                 foreach (var invalid in new long[] { 0, -1 })
@@ -102,39 +101,39 @@ public sealed class WeChatPurchaseSessionTests
                 logger.Warnings.Clear();
                 var wrongApplication = await issuer.IssueAsync(await db.MainDb.Queryable<GameUserEntity>()
                     .SingleAsync(row => row.Id == 1001), "Email", db.TestApplication.Id + 1);
-                login.HttpContext.Request.Headers.Authorization = "Bearer " + wrongApplication.Token;
-                Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await login.Login(request))));
+                loginContext.Request.Headers.Authorization = "Bearer " + wrongApplication.Token;
+                Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await login.AuthorizeAsync(loginContext, 7001, request))));
                 Assert.Contains(logger.Warnings, message => message.Contains("应用归属不一致"));
-                Assert.Empty(await db.MainDb.Queryable<GamePurchaseWeChatBindingEntity>().ToListAsync());
-                login.HttpContext.Request.Headers.Authorization = "Bearer " + independent.Token;
-                var bound = ClientApiResultReader.Read(await login.Login(request));
+                Assert.Empty(await db.MainDb.Queryable<GameWeChatMiniGameBindingEntity>().ToListAsync());
+                loginContext.Request.Headers.Authorization = "Bearer " + independent.Token;
+                var bound = ClientApiResultReader.Read(await login.AuthorizeAsync(loginContext, 7001, request));
                 Assert.Equal(0, ClientApiResultReader.Code(bound));
                 var other = await issuer.IssueAsync(await db.MainDb.Queryable<GameUserEntity>()
-                    .SingleAsync(row => row.Id == PurchaseOrderTestContext.ForeignUserId), "Email", db.TestApplication.Id);
-                login.HttpContext.Request.Headers.Authorization = "Bearer " + other.Token;
-                Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await login.Login(request))));
+                    .SingleAsync(row => row.Id == GamePlayerOrderTestContext.ForeignUserId), "Email", db.TestApplication.Id);
+                loginContext.Request.Headers.Authorization = "Bearer " + other.Token;
+                Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await login.AuthorizeAsync(loginContext, 7001, request))));
                 Assert.Contains(logger.Warnings, message => message.Contains("付款人已绑定其他账号"));
-                var confirmed = await db.MainDb.Queryable<GamePurchaseWeChatBindingEntity>().SingleAsync();
+                var confirmed = await db.MainDb.Queryable<GameWeChatMiniGameBindingEntity>().SingleAsync();
                 Assert.Equal(db.TestApplication.Id, confirmed.ApplicationId);
                 Assert.Equal(1001, confirmed.UserId);
                 request.BindVerifiedAccount = false;
-                login.HttpContext.Request.Headers.Authorization = "";
-                var result = ClientApiResultReader.Read(await login.Login(request));
+                loginContext.Request.Headers.Authorization = "";
+                var result = ClientApiResultReader.Read(await login.AuthorizeAsync(loginContext, 7001, request));
                 Assert.Equal(0, ClientApiResultReader.Code(result));
                 var data = ClientApiResultReader.Data(result);
                 Assert.Equal(db.TestApplication.Id.ToString(),data.GetProperty("ApplicationId").GetString());
                 Assert.False(data.TryGetProperty("Environment", out _));
-                var session = await db.MainDb.Queryable<GamePurchaseOrderWeChatSessionEntity>().SingleAsync();
+                var session = await db.MainDb.Queryable<GameWeChatMiniGameSessionEntity>().SingleAsync();
                 Assert.Equal(7001, session.PackageId);
                 Assert.Equal(packagePolicy.AppId, session.WechatApplicationId);
                 var roles = data.GetProperty("Roles").EnumerateArray().ToArray();
                 Assert.Contains(roles, role => role.GetProperty("PlayerId").GetString() == "3001" && role.GetProperty("AreaId").GetString() == "2001");
-                Assert.DoesNotContain(roles, role => role.GetProperty("PlayerId").GetString() == PurchaseOrderTestContext.ForeignPlayerId.ToString());
+                Assert.DoesNotContain(roles, role => role.GetProperty("PlayerId").GetString() == GamePlayerOrderTestContext.ForeignPlayerId.ToString());
                 var token = data.GetProperty("AccessToken").GetString()!;
                 var kid = data.GetProperty("SessionKeyId").GetString()!;
                 var secret = data.GetProperty("SessionKeySecret").GetString()!;
                 Assert.Equal(kid, (await issuer.ValidateAsync(token)).SessionKeyId);
-                Assert.True(SecretCrypto.IsEncrypted((await db.MainDb.Queryable<GamePurchaseOrderWeChatSessionEntity>().SingleAsync()).SessionKeyCipherText));
+                Assert.True(SecretCrypto.IsEncrypted((await db.MainDb.Queryable<GameWeChatMiniGameSessionEntity>().SingleAsync()).SessionKeyCipherText));
                 Assert.DoesNotContain("provider-session-test", data.ToString());
                 var context = new DefaultHttpContext();
                 context.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(new ControllerActionDescriptor { ControllerTypeInfo = typeof(GamePlayerOrderController).GetTypeInfo(), ActionName = nameof(GamePlayerOrderController.QueryOrder) }), "query"));
@@ -142,7 +141,7 @@ public sealed class WeChatPurchaseSessionTests
                 context.Request.Path = "/api/GamePlayerOrder/QueryOrder";
                 context.Request.Headers.Authorization = "Bearer " + token;
                 var accessor = new HttpContextAccessor { HttpContext = context };
-                var resolver = new PurchaseSessionSignatureResolver(new SignatureKeyResolver(db.MainDb), accessor, db.MainDb, issuer, new WeChatMiniGameDeliveryTests.StubOptionsProvider(packagePolicy));
+                var resolver = new GamePlayerOrderSignatureResolver(new SignatureKeyResolver(db.MainDb), accessor, db.MainDb, issuer, new WeChatMiniGameDeliveryTests.StubOptionsProvider(packagePolicy));
                 // 令牌声明的分包必须等于会话登录时绑定的分包：不一致时拒绝解析该会话密钥。
                 await db.MainDb.Updateable<SessionKeyEntity>().SetColumns(row => row.PackageId == 7002).Where(row => row.Kid == kid).ExecuteCommandAsync();
                 Assert.Equal(SignatureKeyLookupResult.NotFound, (await resolver.ResolveAsync(kid)).Result);
@@ -152,7 +151,7 @@ public sealed class WeChatPurchaseSessionTests
                 context.Request.ContentLength = body.Length;
                 var ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 var wire = CanonicalRequestBuilder.BuildV2Message("POST", context.Request.Path!, "", kid, ts, "123", body);
-                var signingKey = Convert.ToBase64String(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.ASCII.GetBytes("GameFrameX/PurchaseOrder/signature/v1")));
+                var signingKey = Convert.ToBase64String(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.ASCII.GetBytes("GameFrameX/GamePlayerOrder/signature/v1")));
                 var sig = Convert.ToBase64String(CanonicalRequestBuilder.HmacSha256(Encoding.UTF8.GetBytes(signingKey), wire));
                 context.Request.Headers[SignatureValidationMiddleware.ColaSignatureHeader] = $"v2;{kid};{ts};123;{sig}";
                 var middleware = new SignatureValidationMiddleware(_ => Task.CompletedTask);
@@ -168,7 +167,9 @@ public sealed class WeChatPurchaseSessionTests
         }
     }
 
-    internal sealed class BindingLogger : ILogger<GamePurchaseOrderWeChatMiniGameController>, ILogger<GamePlayerOrderController>
+    private sealed class SessionContextController : Microsoft.AspNetCore.Mvc.Controller { }
+
+    internal sealed class BindingLogger : ILogger<GamePlayerOrderAuthorizationService>, ILogger<GamePlayerOrderController>
     {
         public List<string> Warnings { get; } = new();
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;

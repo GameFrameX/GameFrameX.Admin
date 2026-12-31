@@ -1,4 +1,5 @@
-using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
+using GameFrameX.Client.Api.GamePlayerOrder.WeChatMiniGame;
 using GameFrameX.Core.Serialization;
 using System.Globalization;
 using System.Reflection;
@@ -18,7 +19,6 @@ using GameFrameX.Application.ServerCenter.GameAreaProvision;
 using GameFrameX.Application.ServerCenter.Online;
 using GameFrameX.Client.Api.GamePlayerOrder.Dto;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
-using GameFrameX.Client.Api.GamePlayerOrder.WeChatMiniGame;
 using GameFrameX.Core.Logging;
 using GameFrameX.Core.Middleware;
 using GameFrameX.Core.Service.File;
@@ -78,7 +78,7 @@ internal static class JsonHelperMigrationWirePins
     {
         // 游标负载携带签发时刻，用固定时钟保证字节可固定；镜像游标由客户端回传，解码仅在有效期内成功
         var clock = new MutableTimeProvider(1_800_000_000);
-        var codec = new PurchaseOrderCursorCodec(new PurchaseOrderContractOptions { CursorSigningKeys = { PurchaseOrderTestContext.CursorKey } }, clock);
+        var codec = new GamePlayerOrderCursorCodec(new GamePlayerOrderOptions { CursorSigningKeys = { GamePlayerOrderTestContext.CursorKey } }, clock);
         var cursor = codec.Encode(9007199254740993, 7);
         values["cursor.encode"] = cursor;
         values["cursor.encode.zeroOffset"] = codec.Encode(1, 0);
@@ -97,7 +97,7 @@ internal static class JsonHelperMigrationWirePins
     private static string SignCursorPayload(string payloadText)
     {
         var payload = Encoding.UTF8.GetBytes(payloadText);
-        var signature = HMACSHA256.HashData(Encoding.UTF8.GetBytes(PurchaseOrderTestContext.CursorKey), payload);
+        var signature = HMACSHA256.HashData(Encoding.UTF8.GetBytes(GamePlayerOrderTestContext.CursorKey), payload);
         return Convert.ToBase64String(payload).TrimEnd('=').Replace('+', '-').Replace('/', '_')
                + "." + Convert.ToBase64String(signature).TrimEnd('=').Replace('+', '-').Replace('/', '_');
     }
@@ -313,13 +313,13 @@ internal static class JsonHelperMigrationWirePins
         };
         values["featureSwitch.version"] = (string)buildVersion.Invoke(null, new object[] { rows })!;
 
-        var create = PurchaseOrderTestContext.Create(1);
+        var create = GamePlayerOrderTestContext.Create(1);
         create.Selection = new Dictionary<string, string> { ["size"] = "L<大>", ["color"] = "红色&\"", };
-        var intent = PurchaseOrderIntentParser.Parse(create);
+        var intent = GamePlayerOrderIntentParser.Parse(create);
         values["purchaseIntent.selectionJson"] = intent.SelectionJson!;
 
         const string catalog = "{\"catalogVersion\":\"catalog-中文\",\"applicationCode\":\"fixture\",\"currency\":\"CNY\",\"items\":[{\"productId\":\"100<1>\",\"offerKey\":\"offer_A\",\"productType\":\"currency\",\"amountMinor\":600,\"currency\":\"CNY\",\"channels\":[\"wechatminigame\"],\"repeatable\":true,\"oncePerSeason\":false,\"seasonRequired\":false,\"selectionKeys\":[\"color\",\"size\"],\"status\":\"onSale\",\"grantSpec\":{\"name\":\"奖励<b>&\\\"\",\"n\":1.5,\"big\":9007199254740993,\"nested\":{\"x\":[1,\"a\",null,true]},\"empty\":{}}}]}";
-        var document = PurchaseOrderCatalogDocument.Parse(catalog);
+        var document = GamePlayerOrderCatalogDocument.Parse(catalog);
         values["catalog.digest"] = document.Digest;
         values["catalog.grantSpecJson"] = document.Items[0].GrantSpecJson;
         values["catalog.grantDigest"] = document.Items[0].GrantDigest;

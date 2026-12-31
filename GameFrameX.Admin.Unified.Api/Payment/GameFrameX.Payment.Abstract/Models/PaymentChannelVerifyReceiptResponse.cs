@@ -41,7 +41,7 @@ public sealed class PaymentChannelVerifyReceiptResponse
     /// Gets or sets the order entity.
     /// </remarks>
     /// <value>订单实体 / Order entity</value>
-    public object OrderEntity { get; set; } = new GameOrderBase();
+    public object OrderEntity { get; set; } = new GamePlayerOrderBase();
 
     /// <summary>
     /// 输出结果

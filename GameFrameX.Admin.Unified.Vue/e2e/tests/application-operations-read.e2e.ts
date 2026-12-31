@@ -36,9 +36,9 @@ test('应用运营读取：真实邮件菜单只呈现当前应用，分页响�
   await expect(page.locator('.p-datatable-tbody tr').filter({ hasText: visible })).toBeVisible();
   await expect(page.locator('.p-datatable-tbody tr').filter({ hasText: hidden })).toHaveCount(0);
   await shot(page, 'operations-application-read-isolation');
-  const summaryRequest = waitForApiResponse(page, 'gameOrder/summary');
-  const orderPage = waitForApiResponse(page, 'gameOrder/page');
-  await navigateByMenu(page, '游戏订单', '商业化');
+  const summaryRequest = waitForApiResponse(page, 'gamePlayerOrder/summary');
+  const orderPage = waitForApiResponse(page, 'gamePlayerOrder/page');
+  await navigateByMenu(page, '玩家订单', '商业化');
   const summaryResponse = await summaryRequest;
   expect(summaryResponse.status()).toBe(200);
   const summary = await summaryResponse.json();
@@ -47,7 +47,7 @@ test('应用运营读取：真实邮件菜单只呈现当前应用，分页响�
   const orders = await (await orderPage).json();
   expect(dataOf(orders).total).toBe(2);
   expect(JSON.stringify(orders.data)).not.toContain('operations-order-hidden');
-  const container = page.locator('.gameOrderEntity-container');
+  const container = page.locator('.gamePlayerOrder-container');
   await expect(container.locator('.surface-100').filter({ hasText: '总金额' }).locator('.text-2xl')).toHaveText('34');
   await expect(container.locator('.p-datatable-tbody tr').filter({ hasText: 'operations-order-hidden' })).toHaveCount(0);
   await shot(page, 'operations-order-application-summary');

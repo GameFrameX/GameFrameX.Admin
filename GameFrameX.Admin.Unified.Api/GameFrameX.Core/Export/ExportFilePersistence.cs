@@ -25,7 +25,7 @@ public static class ExportFilePersistence
     /// 在已授权应用导出请求中持久化导出文件，并写入防缓存与受控重取响应头。
     /// </summary>
     /// <param name="database">主库 SqlSugar 客户端。</param>
-    /// <param name="sourceModule">来源业务路由段（如 gameOrder、channelDefinition、logOperation）。</param>
+    /// <param name="sourceModule">来源业务路由段（如 gamePlayerOrder、channelDefinition、logOperation）。</param>
     /// <param name="payload">已生成的 Excel 二进制内容与文件名。</param>
     /// <returns>成功持久化时返回文件记录 Id；非应用上下文或精简测试环境未注册文件基础设施时返回 null。</returns>
     public static async Task<long?> TryPersistAsync(ISqlSugarClient database, string sourceModule, ExportedExcelPayload payload, string?[]? auditSources = null)

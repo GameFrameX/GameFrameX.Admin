@@ -34,7 +34,7 @@ public static class ApplicationOwnedEntities
         typeof(GameAreaEntity), typeof(GameBannerAnnouncementEntity), typeof(GameClientLocalizationEntity), typeof(GameCommodityEntity),
         typeof(GameDockerTagEntity), typeof(GameGoodsCatalogueEntity), typeof(GameGoodsEntity), typeof(GameHomeOnlineSampleEntity),
         typeof(GameLoginTicketKeyEntity), typeof(GameMailCampaignEntity), typeof(GameMailEntity), typeof(GameMailTemplateCategoryEntity),
-        typeof(GameMailTemplateEntity), typeof(GameOnlinePlayerSegmentEntity), typeof(GameOrderEntity), typeof(GameOrderFulfillmentEntity),
+        typeof(GameMailTemplateEntity), typeof(GameOnlinePlayerSegmentEntity), typeof(GamePlayerOrderEntity), typeof(GamePlayerOrderFulfillmentEntity),
         typeof(GamePaymentConfigEntity), typeof(GamePaymentConfigVersionEntity), typeof(GamePenaltyEntity), typeof(GameRankEntryEntity), typeof(GameRedeemCodeChannelEntity),
         typeof(GameRedeemCodeEntity), typeof(GameReportEntity), typeof(GameRewardTemplateEntity), typeof(GameRewardTemplateGroupEntity),
         typeof(GameTimeJobEntity), typeof(GameUserArchiveEntity), typeof(GameUserEmailEntity), typeof(GameUserLogoutRecordEntity),

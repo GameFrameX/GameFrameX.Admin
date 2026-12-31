@@ -1,3 +1,4 @@
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Client.Api.GameAccount.Dto;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
@@ -148,7 +149,7 @@ public sealed class GameSessionLoginTests
         using (var signing = RSA.Create(2048))
         {
             database.InitBusinessTables(typeof(GameUserEntity), typeof(GameLoginIdentityEntity), typeof(SessionKeyEntity), typeof(GameAppPlayerProfileEntity),
-                typeof(GamePenaltyEntity), typeof(GamePurchaseWeChatBindingEntity), typeof(GameRoleEntity));
+                typeof(GamePenaltyEntity), typeof(GameWeChatMiniGameBindingEntity), typeof(GameRoleEntity));
             var fixture = Environment.GetEnvironmentVariable("GAME_SESSION_TEST_OUTPUT");
             var application = database.SeedApplication(12001, "game").Id;
             database.SeedAreaClassify(801, application);
@@ -164,22 +165,22 @@ public sealed class GameSessionLoginTests
             database.SeedPackage(701, "game-session", application);
             database.SeedPackage(702, "other-session", database.SeedApplication(12002, "other").Id);
 
-            database.InitBusinessTables(typeof(GameOrderEntity), typeof(GameOrderFulfillmentEntity),
-                typeof(GamePurchaseOrderPolicyEntity), typeof(GameOrderCatalogEntity));
-            PurchaseOrderTestContext.SeedPaymentVersions(database, application, 701);
-            await PurchaseOrderTestContext.PublishCatalogAsync(database, PurchaseOrderTestContext.CatalogVersion, applicationId: application);
-            database.MainDb.Insertable(new GamePurchaseOrderPolicyEntity
+            database.InitBusinessTables(typeof(GamePlayerOrderEntity), typeof(GamePlayerOrderFulfillmentEntity),
+                typeof(GamePlayerOrderPolicyEntity), typeof(GamePlayerOrderCatalogEntity));
+            GamePlayerOrderTestContext.SeedPaymentVersions(database, application, 701);
+            await GamePlayerOrderTestContext.PublishCatalogAsync(database, GamePlayerOrderTestContext.CatalogVersion, applicationId: application);
+            database.MainDb.Insertable(new GamePlayerOrderPolicyEntity
             {
                 ApplicationId = application, AreaId = 0, IsContractEnabled = true,
-                Environment = PurchaseOrderEnvironment.Release, CatalogVersion = PurchaseOrderTestContext.CatalogVersion,
+                Environment = GamePlayerOrderEnvironment.Release, CatalogVersion = GamePlayerOrderTestContext.CatalogVersion,
                 AllowedChannels = "wechatminigame", OrderPayableSeconds = 1800
             }).ExecuteCommand();
             var builder = WebApplication.CreateBuilder();
             var paymentSessions = new PaymentSessions();
             builder.Services.AddSingleton<IWeChatMiniGameSessionStore>(paymentSessions);
             builder.Services.AddSingleton(TimeProvider.System);
-            builder.Services.Configure<PurchaseOrderContractOptions>(options => options.CursorSigningKeys.Add(PurchaseOrderTestContext.CursorKey));
-            builder.Services.AddScoped<IPurchaseOrderChannelBinding, PurchaseOrderChannelBinding>();
+            builder.Services.Configure<GamePlayerOrderOptions>(options => options.CursorSigningKeys.Add(GamePlayerOrderTestContext.CursorKey));
+            builder.Services.AddScoped<IGamePlayerOrderChannelBinding, GamePlayerOrderChannelBinding>();
             builder.Services.AddScoped<IPurchasePaymentPayloadProvider, WeChatMiniGamePaymentPayloadProvider>();
             builder.WebHost.UseTestServer();
             builder.Configuration["GameSessionLogin:701:wechatminigame"] = application.ToString();
@@ -203,7 +204,9 @@ public sealed class GameSessionLoginTests
             var additional = new FixtureLoginProvider();
             builder.Services.AddGameLoginProviders();
             builder.Services.AddSingleton<IGameLoginProvider>(additional);
+            builder.Services.AddControllers().AddApplicationPart(typeof(GameSessionLogin).Assembly);
             builder.Services.AddScoped<GameSessionLogin>();
+            builder.Services.AddScoped<GamePlayerOrderAuthorizationService>();
             builder.Services.AddScoped(_ => new ClientApiSessionKeyIssuer(database.Repository<SessionKeyEntity>()));
             await using (var host = builder.Build())
             {
@@ -214,7 +217,8 @@ public sealed class GameSessionLoginTests
                     if (verified != null) { context.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem] = verified; }
                     await next();
                 });
-                GameSessionLogin.Map(host);
+                host.MapControllers();
+                GamePlayerService.Map(host);
                 await host.StartAsync();
                 using (var client = host.GetTestClient())
                 {
@@ -307,11 +311,42 @@ public sealed class GameSessionLoginTests
                     Assert.Equal(0, database.MainDb.Queryable<GameUserEntity>().Count());
                     var existing = database.SeedUser(891, "verified");
                     var payer = WeChatMiniGameSignature.PayerDigest("fixture-app", "existing-player");
-                    await database.MainDb.Insertable(new GamePurchaseWeChatBindingEntity
+                    await database.MainDb.Insertable(new GameWeChatMiniGameBindingEntity
                     {
                         UserId = existing.Id, ApplicationId = application, PayerDigest = payer,
                         WeChatApplicationId = "fixture-app", VerificationSource = "fixture", IsEnabled = true, IsDeleted = false
                     }).ExecuteCommandAsync();
+                    // 同一登录入口仅允许已验签的机器请求换取支付专用票据。
+                    var authorization = new
+                    {
+                        PackageId = 701, Channel = "wechatminigame", Provider = "wechatminigame",
+                        Purpose = "player-order", Credential = new { Code = "payment-authorization" }
+                    };
+                    using (var denied = await client.PostAsJsonAsync("/api/GameAccount/Login", authorization, JsonSerializerOptions.Default))
+                    {
+                        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+                    }
+                    var machine = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+                    ClientIdentityTestContext.ApplyCredential(database, machine, application);
+                    verified = (VerifiedSignatureKey)machine.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem]!;
+                    var originalKey = Environment.GetEnvironmentVariable(GameFrameX.Core.Service.Business.SecretCrypto.KeyEnvironmentVariable);
+                    try
+                    {
+                        Environment.SetEnvironmentVariable(GameFrameX.Core.Service.Business.SecretCrypto.KeyEnvironmentVariable, Guid.NewGuid().ToString("N"));
+                        using (var authorized = await client.PostAsJsonAsync("/api/GameAccount/Login", authorization, JsonSerializerOptions.Default))
+                        {
+                            Assert.Equal(HttpStatusCode.OK, authorized.StatusCode);
+                            var result = await authorized.Content.ReadFromJsonAsync<JsonElement>();
+                            Assert.Equal(0, result.GetProperty("code").GetInt32());
+                            Assert.Equal(existing.Id.ToString(), result.GetProperty("data").GetProperty("UserId").GetString());
+                            Assert.StartsWith("u2-session-", result.GetProperty("data").GetProperty("SessionKeyId").GetString());
+                        }
+                    }
+                    finally
+                    {
+                        verified = null;
+                        Environment.SetEnvironmentVariable(GameFrameX.Core.Service.Business.SecretCrypto.KeyEnvironmentVariable, originalKey);
+                    }
                     var old = (await Login("first"))!;
                     Assert.Equal(existing.Id.ToString(), old.AccountId);
                     await Login("first", rejected: true);
@@ -465,7 +500,7 @@ public sealed class GameSessionLoginTests
                     await Order("Create", old, expected: HttpStatusCode.Forbidden);
                     paymentSessions.WrongPayer = false;
                     Assert.NotEqual(0, (await Order("Create", old, price: 1)).GetProperty("code").GetInt32());
-                    Assert.Equal(0, database.MainDb.Queryable<GameOrderEntity>().Count());
+                    Assert.Equal(0, database.MainDb.Queryable<GamePlayerOrderEntity>().Count());
                     var created = await Order("Create", old);
                     Assert.Equal(0, created.GetProperty("code").GetInt32());
                     var snapshot = created.GetProperty("data");
@@ -473,7 +508,7 @@ public sealed class GameSessionLoginTests
                     Assert.Equal(number, snapshot.GetProperty("PayPayload").GetProperty("outTradeNo").GetString());
                     Assert.Equal(600, snapshot.GetProperty("AmountMinor").GetInt64());
                     Assert.NotEqual(0, (await Order("Create", old)).GetProperty("code").GetInt32());
-                    Assert.Equal(1, database.MainDb.Queryable<GameOrderEntity>().Count());
+                    Assert.Equal(1, database.MainDb.Queryable<GamePlayerOrderEntity>().Count());
                     var queried = (await Order("QueryOrder", resume, number)).GetProperty("data");
                     Assert.Equal(number, queried.GetProperty("OrderId").GetString());
                     Assert.Equal(JsonValueKind.Null, queried.GetProperty("PayPayload").ValueKind);
@@ -491,7 +526,7 @@ public sealed class GameSessionLoginTests
                     await Player(old, "Register", expected: HttpStatusCode.Conflict);
                     Assert.Equal(calls, transport.Observed.Count);
                     var owner = long.Parse(fresh.AccountId);
-                    await database.MainDb.Updateable<GamePurchaseWeChatBindingEntity>()
+                    await database.MainDb.Updateable<GameWeChatMiniGameBindingEntity>()
                         .SetColumns(row => row.UserId == owner).Where(row => row.PayerDigest == payer).ExecuteCommandAsync();
                     await Login(access: old.AccessToken, rejected: true);
                     await Login("conflict", rejected: true);

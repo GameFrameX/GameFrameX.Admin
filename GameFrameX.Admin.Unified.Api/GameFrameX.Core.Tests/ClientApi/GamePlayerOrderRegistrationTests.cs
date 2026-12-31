@@ -1,5 +1,6 @@
-using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame.Services;
-using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
+using GameFrameX.Client.Api.Services.Auth;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 using GameFrameX.Client.Api.GamePlayerOrder;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using GameFrameX.Client.Api.GamePlayerOrder.WeChatMiniGame;
@@ -26,19 +27,19 @@ public sealed class GamePlayerOrderRegistrationTests
             services.AddLogging();
             services.AddHttpContextAccessor();
             services.AddSingleton<global::SqlSugar.ISqlSugarClient>(database.MainDb);
-            services.AddSingleton<SqlSugarRepository<GameOrderEntity>>(database.Repository<GameOrderEntity>());
+            services.AddSingleton<SqlSugarRepository<GamePlayerOrderEntity>>(database.Repository<GamePlayerOrderEntity>());
             services.AddSingleton(database.Repository<GameRoleEntity>());
             services.AddScoped<IWeChatMiniGameSessionStore, WeChatMiniGameSessionStore>();
             services.AddGamePlayerOrder(new ConfigurationBuilder().Build());
             services.AddTransient<GamePlayerOrderController>();
             Assert.Single(services, entry => entry.ServiceType == typeof(ISignatureKeyResolver));
-            Assert.Single(services, entry => entry.ServiceType == typeof(PurchaseOrderPaymentService));
-            Assert.Single(services, entry => entry.ServiceType == typeof(IPurchaseOrderChannelBinding));
+            Assert.Single(services, entry => entry.ServiceType == typeof(GamePlayerOrderPaymentService));
+            Assert.Single(services, entry => entry.ServiceType == typeof(IGamePlayerOrderChannelBinding));
             Assert.Single(services, entry => entry.ServiceType == typeof(FulfillmentClient));
-            Assert.Single(services, entry => entry.ServiceType == typeof(FulfillmentIntentService));
-            Assert.Single(services, entry => entry.ServiceType == typeof(FulfillmentDispatcher));
-            Assert.Single(services, entry => entry.ServiceType == typeof(FulfillmentRefundService));
-            Assert.Single(services, entry => entry.ServiceType == typeof(FulfillmentReconciliationService));
+            Assert.Single(services, entry => entry.ServiceType == typeof(GamePlayerOrderFulfillmentIntentService));
+            Assert.Single(services, entry => entry.ServiceType == typeof(GamePlayerOrderFulfillmentDispatcher));
+            Assert.Single(services, entry => entry.ServiceType == typeof(GamePlayerOrderRefundService));
+            Assert.Single(services, entry => entry.ServiceType == typeof(GamePlayerOrderFulfillmentReconciliationService));
             using (var provider = services.BuildServiceProvider(validateScopes: true))
             using (var scope = provider.CreateScope())
             {

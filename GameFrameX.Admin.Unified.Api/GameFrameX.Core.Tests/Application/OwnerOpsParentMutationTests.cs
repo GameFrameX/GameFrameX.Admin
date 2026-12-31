@@ -2,7 +2,7 @@ using System.Reflection;
 using System.Net;
 using System.Globalization;
 using System.Text.Json;
-using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 using GameFrameX.Core.Enum.Errors;
 using GameFrameX.Application.GmCenter.LiveOps.Dispatch;
 using GameFrameX.Entity.Business.Game.App;
@@ -30,7 +30,7 @@ public sealed class OwnerOpsParentMutationTests
 {
     private sealed record AreaAndRole(GameAreaEntity Area, GameRoleEntity Role);
 
-    private sealed record PaidShopOrder(GameOrderEntity Order, GameOrderFulfillmentEntity Ledger);
+    private sealed record PaidShopOrder(GamePlayerOrderEntity Order, GamePlayerOrderFulfillmentEntity Ledger);
 
     private sealed class Fixture : AuthorizationPipelineTestSuite.PipelineFixture
     {
@@ -43,13 +43,13 @@ public sealed class OwnerOpsParentMutationTests
             Database.Db.CodeFirst.InitTables(typeof(GameAreaEntity), typeof(GameRoleEntity), typeof(GameAppPlayerProfileEntity),
                 typeof(GamePenaltyEntity), typeof(GamePenaltyAppealEntity), typeof(GameWebShopEntity), typeof(GameWebShopOrderEntity), typeof(GameAppPackageEntity),
                 typeof(GameGoodsEntity), typeof(GameRedeemCodeEntity), typeof(GameRedeemCodeUseRecordEntity),
-                typeof(GameOrderEntity), typeof(GameOrderFulfillmentEntity), typeof(GameOrderChannelTransactionEntity),
+                typeof(GamePlayerOrderEntity), typeof(GamePlayerOrderFulfillmentEntity), typeof(GamePlayerOrderChannelTransactionEntity),
                 typeof(OperationsParentMutationEntity), typeof(GameOnlinePlayerSegmentEntity), typeof(GameOnlineConfigRolloutEntity),
                 typeof(GameAppRemoteConfigEntity));
             var buttons = new List<long>();
             long next = 780000;
             foreach (var group in new[] { "gameRole:add,update,delete,updateToSandBox,updateToUnSandBox,sync",
-                         "gamePenaltyAppeal:add,update,delete,review", "gameWebShopOrder:update,delete,redo", "gameOrderFulfillment:resend",
+                         "gamePenaltyAppeal:add,update,delete,review", "gameWebShopOrder:update,delete,redo", "gamePlayerOrderFulfillment:resend",
                          "gameRedeemCodeUseRecord:update,delete", "gameOnlineConfigRollout:publish,rollback" })
             {
                 var parts = group.Split(':');
@@ -213,11 +213,11 @@ public sealed class OwnerOpsParentMutationTests
                 var ledger = paid.Ledger;
                 var orderRow = await Insert(db, new GameWebShopOrderEntity { AreaId = a.Area.Id, RoleId = a.Role.Id, GameShopId = shop.Id, OrderId = order.OrderId });
                 var unlinked = await Insert(db, new GameWebShopOrderEntity { AreaId = a.Area.Id, RoleId = a.Role.Id, GameShopId = shop.Id, OrderId = "missing-" + Guid.NewGuid().ToString("N") });
-                await InsertOrder(db, new GameOrderEntity
+                await InsertOrder(db, new GamePlayerOrderEntity
                 {
                     ApplicationId = fixture.ApplicationA, SourcePackageId = (await Package(db, fixture.ApplicationA)).Id, EffectivePackageId = (await Package(db, fixture.ApplicationA)).Id,
                     AreaId = a.Area.Id, PlayerId = a.Role.Id.ToString(), AccountId = "77", OrderId = "shop-unledgred",
-                    Amount = 100, Status = OrderStatusEnum.NotShipped, Content = Snapshot(), GrantDigest = FulfillmentItems.CanonicalDigest(Snapshot()), PayChannel = "网页支付",
+                    Amount = 100, Status = GamePlayerOrderStatusEnum.NotShipped, Content = Snapshot(), GrantDigest = FulfillmentItems.CanonicalDigest(Snapshot()), PayChannel = "网页支付",
                 });
                 var unledgred = await Insert(db, new GameWebShopOrderEntity { AreaId = a.Area.Id, RoleId = a.Role.Id, GameShopId = shop.Id, OrderId = "shop-unledgred" });
                 using (var client = fixture.CreateClient())
@@ -232,14 +232,14 @@ public sealed class OwnerOpsParentMutationTests
                         await Success(success);
                         // 与账本页「重发」同一服务方法：发送前失败耗尽的采购行复位重投恰一次，订单已发货、累充入账、失败单标记已补发。
                         Assert.Equal(1, remote.Calls);
-                        Assert.Equal(FulfillmentStatusEnum.Success, (await db.Queryable<GameOrderFulfillmentEntity>().InSingleAsync(ledger.Id)).Status);
-                        Assert.Equal(OrderStatusEnum.Shipped, (await db.Queryable<GameOrderEntity>().InSingleAsync(order.Id)).Status);
+                        Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Success, (await db.Queryable<GamePlayerOrderFulfillmentEntity>().InSingleAsync(ledger.Id)).Status);
+                        Assert.Equal(GamePlayerOrderStatusEnum.Shipped, (await db.Queryable<GamePlayerOrderEntity>().InSingleAsync(order.Id)).Status);
                         Assert.Equal(100, (await db.Queryable<GameRoleEntity>().InSingleAsync(a.Role.Id)).AllRecharge);
                         Assert.True((await db.Queryable<GameWebShopOrderEntity>().InSingleAsync(orderRow.Id)).OrderStatus);
                     }
                     using (var repeated = await Redo(orderRow))
                     { Assert.NotEqual(HttpStatusCode.OK, repeated.StatusCode); Assert.Equal(1, remote.Calls); }
-                    // 无关联订单 / 关联订单没有采购账本行：稳定业务错误，指向权益发货账本页，不请求游戏服。
+                    // 无关联订单 / 关联订单没有采购账本行：稳定业务错误，指向玩家订单履约页，不请求游戏服。
                     // 稳定业务错误码（参数校验失败）并在消息里携带指引；BusinessError.Oh(code, errors) 把附加信息以 \u 转义 JSON 拼在本地化文案后。
                     using (var missingOrder = await Redo(unlinked))
                     { await AssertPointsToLedgerPage(missingOrder); }
@@ -252,9 +252,9 @@ public sealed class OwnerOpsParentMutationTests
                     using (var unknown = await Redo(unknownRow))
                     {
                         await AssertOutcomeUnknown(unknown); Assert.Equal(1, remote.Calls);
-                        var row = await db.Queryable<GameOrderFulfillmentEntity>().InSingleAsync(paidUnknown.Ledger.Id);
-                        Assert.Equal(FulfillmentStatusEnum.Review, row.Status); Assert.Equal("overdue", row.FailureReason); Assert.Equal(4, row.AttemptCount);
-                        Assert.Equal(OrderStatusEnum.NotShipped, (await db.Queryable<GameOrderEntity>().InSingleAsync(paidUnknown.Order.Id)).Status);
+                        var row = await db.Queryable<GamePlayerOrderFulfillmentEntity>().InSingleAsync(paidUnknown.Ledger.Id);
+                        Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Review, row.Status); Assert.Equal("overdue", row.FailureReason); Assert.Equal(4, row.AttemptCount);
+                        Assert.Equal(GamePlayerOrderStatusEnum.NotShipped, (await db.Queryable<GamePlayerOrderEntity>().InSingleAsync(paidUnknown.Order.Id)).Status);
                         Assert.False((await db.Queryable<GameWebShopOrderEntity>().InSingleAsync(unknownRow.Id)).OrderStatus);
                     }
                     Assert.Equal(100, (await db.Queryable<GameRoleEntity>().InSingleAsync(a.Role.Id)).AllRecharge);
@@ -268,13 +268,13 @@ public sealed class OwnerOpsParentMutationTests
                     using (var foreign = await Redo(orderRowB))
                     {
                         Assert.NotEqual(HttpStatusCode.OK, foreign.StatusCode); Assert.Equal(1, remote.Calls);
-                        Assert.Equal(FulfillmentStatusEnum.Review, (await db.Queryable<GameOrderFulfillmentEntity>().InSingleAsync(ledgerB.Id)).Status);
+                        Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Review, (await db.Queryable<GamePlayerOrderFulfillmentEntity>().InSingleAsync(ledgerB.Id)).Status);
                         Assert.Equal(0, (await db.Queryable<GameRoleEntity>().InSingleAsync(b.Role.Id)).AllRecharge ?? 0);
                     }
                     using (var otherApplication = await Redo(orderRowB, AuthorizationPipelineDatabase.OperatorA, fixture.ApplicationB))
                     {
                         await Success(otherApplication); Assert.Equal(2, remote.Calls);
-                        Assert.Equal(FulfillmentStatusEnum.Success, (await db.Queryable<GameOrderFulfillmentEntity>().InSingleAsync(ledgerB.Id)).Status);
+                        Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Success, (await db.Queryable<GamePlayerOrderFulfillmentEntity>().InSingleAsync(ledgerB.Id)).Status);
                         Assert.True((await db.Queryable<GameWebShopOrderEntity>().InSingleAsync(orderRowB.Id)).OrderStatus);
                         Assert.Equal(100, (await db.Queryable<GameRoleEntity>().InSingleAsync(b.Role.Id)).AllRecharge);
                         Assert.Equal(100, (await db.Queryable<GameRoleEntity>().InSingleAsync(a.Role.Id)).AllRecharge);
@@ -286,14 +286,14 @@ public sealed class OwnerOpsParentMutationTests
                     using (var interrupted = await Redo(interruptedRow))
                     {
                         await Success(interrupted); Assert.Equal(3, remote.Calls);
-                        Assert.Equal(FulfillmentStatusEnum.AwaitingReceipt, (await db.Queryable<GameOrderFulfillmentEntity>().InSingleAsync(paidInterrupted.Ledger.Id)).Status);
-                        Assert.Equal(OrderStatusEnum.NotShipped, (await db.Queryable<GameOrderEntity>().InSingleAsync(paidInterrupted.Order.Id)).Status);
+                        Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.AwaitingReceipt, (await db.Queryable<GamePlayerOrderFulfillmentEntity>().InSingleAsync(paidInterrupted.Ledger.Id)).Status);
+                        Assert.Equal(GamePlayerOrderStatusEnum.NotShipped, (await db.Queryable<GamePlayerOrderEntity>().InSingleAsync(paidInterrupted.Order.Id)).Status);
                         Assert.Equal(100, (await db.Queryable<GameRoleEntity>().InSingleAsync(a.Role.Id)).AllRecharge);
                         Assert.True((await db.Queryable<GameWebShopOrderEntity>().InSingleAsync(interruptedRow.Id)).OrderStatus);
                     }
                     using (var afterUnknown = await Redo(interruptedRow))
                     { Assert.NotEqual(HttpStatusCode.OK, afterUnknown.StatusCode); Assert.Equal(3, remote.Calls); }
-                    using (var ledgerResend = await fixture.SendAsync(client, "api/gameOrderFulfillment/resend", AuthorizationPipelineDatabase.Member, new { id = paidInterrupted.Ledger.Id, reason = "结果不明禁止重投" }, applicationId: fixture.ApplicationA))
+                    using (var ledgerResend = await fixture.SendAsync(client, "api/gamePlayerOrderFulfillment/resend", AuthorizationPipelineDatabase.Member, new { id = paidInterrupted.Ledger.Id, reason = "结果不明禁止重投" }, applicationId: fixture.ApplicationA))
                     { await AssertOutcomeUnknown(ledgerResend); Assert.Equal(3, remote.Calls); }
                 }
             }
@@ -307,7 +307,7 @@ public sealed class OwnerOpsParentMutationTests
         var body = await response.Content.ReadAsStringAsync();
         Assert.NotEqual(HttpStatusCode.OK, response.StatusCode);
         var root = JsonSerializer.Deserialize<JsonElement>(body);
-        Assert.Equal((int)OrderErrorCode.FulfillmentOutcomeUnknown, root.GetProperty("code").GetInt32());
+        Assert.Equal((int)GamePlayerOrderOperationErrorCode.FulfillmentOutcomeUnknown, root.GetProperty("code").GetInt32());
         var message = global::System.Text.RegularExpressions.Regex.Replace(root.GetProperty("message").GetString()!, @"\\u([0-9A-Fa-f]{4})", match => ((char)Convert.ToInt32(match.Groups[1].Value, 16)).ToString());
         Assert.Contains("只能核对", message, StringComparison.Ordinal);
     }
@@ -324,18 +324,18 @@ public sealed class OwnerOpsParentMutationTests
         var publicId = "shop-" + Guid.NewGuid().ToString("N");
         // PostgreSQL 上订单的分包列有正数 CHECK 与 (application_id, 分包) 组合外键：按应用登记一张真实分包。
         var package = await Package(db, application);
-        var order = await InsertOrder(db, new GameOrderEntity
+        var order = await InsertOrder(db, new GamePlayerOrderEntity
         {
             ApplicationId = application, SourcePackageId = package.Id, EffectivePackageId = package.Id,
             AreaId = parents.Area.Id, PlayerId = parents.Role.Id.ToString(), AccountId = "77", OrderId = publicId,
-            Amount = 100, Status = OrderStatusEnum.NotShipped, Content = Snapshot(), GrantDigest = FulfillmentItems.CanonicalDigest(Snapshot()),
+            Amount = 100, Status = GamePlayerOrderStatusEnum.NotShipped, Content = Snapshot(), GrantDigest = FulfillmentItems.CanonicalDigest(Snapshot()),
             PayChannel = "网页支付", ProviderTransactionId = "txn-" + publicId, ProductId = shop.Id.ToString(global::System.Globalization.CultureInfo.InvariantCulture),
         });
-        var ledger = await Insert(db, new GameOrderFulfillmentEntity
+        var ledger = await Insert(db, new GamePlayerOrderFulfillmentEntity
         {
             ApplicationId = application, OrderId = order.Id, PayChannel = "网页支付", ProviderTransactionId = "txn-" + publicId, ProductId = shop.Id.ToString(global::System.Globalization.CultureInfo.InvariantCulture),
-            PlayerId = parents.Role.Id.ToString(), AreaId = parents.Area.Id, AccountId = "77", Amount = 100, ItemsJson = "[]", Type = FulfillmentTypeEnum.Purchase,
-            Status = FulfillmentStatusEnum.Review, FailureReason = reason, IdempotencyKey = "purchase:" + application + ":" + publicId, AttemptCount = 4,
+            PlayerId = parents.Role.Id.ToString(), AreaId = parents.Area.Id, AccountId = "77", Amount = 100, ItemsJson = "[]", Type = GamePlayerOrderFulfillmentTypeEnum.Purchase,
+            Status = GamePlayerOrderFulfillmentStatusEnum.Review, FailureReason = reason, IdempotencyKey = "purchase:" + application + ":" + publicId, AttemptCount = 4,
         });
         return new PaidShopOrder(order, ledger);
     }
@@ -580,15 +580,15 @@ public sealed class OwnerOpsParentMutationTests
     {
         // 保留账本 NULL 历史，与首次创建的未投递行一致。
         foreach (var property in typeof(T).GetProperties().Where(property => property.CanWrite && property.PropertyType == typeof(string)
-                     && (typeof(T) != typeof(GameOrderFulfillmentEntity) || property.Name != nameof(GameOrderFulfillmentEntity.ConsumedNegativeReceipts))))
+                     && (typeof(T) != typeof(GamePlayerOrderFulfillmentEntity) || property.Name != nameof(GamePlayerOrderFulfillmentEntity.ConsumedNegativeReceipts))))
             { if (property.GetValue(entity) == null) { property.SetValue(entity, string.Empty); } }
         await db.Insertable(entity).ExecuteCommandAsync(); return entity;
     }
 
     /// <summary>订单行：可空字符串列保持 NULL。通用 Insert 把 null 字符串填成空串，会撞上 apple_transaction_id 等唯一索引。</summary>
-    private static async Task<GameOrderEntity> InsertOrder(ISqlSugarClient db, GameOrderEntity order)
+    private static async Task<GamePlayerOrderEntity> InsertOrder(ISqlSugarClient db, GamePlayerOrderEntity order)
     {
-        foreach (var property in typeof(GameOrderEntity).GetProperties().Where(property => property.CanWrite && property.PropertyType == typeof(string)
+        foreach (var property in typeof(GamePlayerOrderEntity).GetProperties().Where(property => property.CanWrite && property.PropertyType == typeof(string)
                      && property.GetCustomAttribute<SugarColumn>()?.IsNullable != true))
             { if (property.GetValue(order) == null) { property.SetValue(order, string.Empty); } }
         await db.Insertable(order).ExecuteCommandAsync(); return order;
@@ -601,7 +601,7 @@ public sealed class OwnerOpsParentMutationTests
         Assert.Equal(0, JsonSerializer.Deserialize<JsonElement>(body).GetProperty("code").GetInt32());
     }
 
-    /// <summary>重做被稳定业务错误拒绝：参数校验失败码，且消息（还原 \u 转义后）指向权益发货账本页。</summary>
+    /// <summary>重做被稳定业务错误拒绝：参数校验失败码，且消息（还原 \u 转义后）指向玩家订单履约页。</summary>
     private static async Task AssertPointsToLedgerPage(HttpResponseMessage response)
     {
         var body = await response.Content.ReadAsStringAsync();

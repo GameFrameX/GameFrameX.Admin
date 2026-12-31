@@ -1,3 +1,4 @@
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Client.Api.GamePlayerOrder.Dto;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
@@ -14,21 +15,8 @@ namespace GameFrameX.Client.Api.GamePlayerOrder;
 
 public partial class GamePlayerOrderController
 {
-    // 独立玩家路由只接受游戏登录会话。保留机器建单、查询和回调的原鉴权。
-    internal static void MapPlayerOrders(WebApplication application)
-    {
-        foreach (var operation in new[] { nameof(Create), nameof(QueryOrder), nameof(ListPendingOrders) })
-        {
-            application.MapPost("/api/GamePlayerOrder/" + operation + "WithSession",
-                (HttpContext context, GameSessionLogin accounts, GamePlayerOrderRequest request) =>
-                    accounts.AuthorizePlayerAsync(context, request.PackageId, request.Channel,
-                        (identity, scope) => ExecutePlayerOrderAsync(context, identity, scope, request, operation)))
-                .WithMetadata(new GameSessionLogin.LoginEndpoint());
-        }
-    }
-
-    private static async Task<IResult> ExecutePlayerOrderAsync(HttpContext context, GameLoginIdentityEntity identity,
-        string loginScope, GamePlayerOrderRequest request, string operation)
+    internal static async Task<IResult> ExecutePlayerOrderAsync(HttpContext context, GameLoginIdentityEntity identity,
+        string loginScope, GamePlayerOrderSessionRequest request, string operation)
     {
         var services = context.RequestServices;
         var database = services.GetRequiredService<ISqlSugarClient>();
@@ -44,8 +32,8 @@ public partial class GamePlayerOrderController
 
         try
         {
-            var area = PurchaseOrderPlayerScope.ReadCanonicalId(request.AreaId);
-            var player = PurchaseOrderPlayerScope.ReadCanonicalId(request.PlayerId);
+            var area = GamePlayerOrderScopeResolver.ReadCanonicalId(request.AreaId);
+            var player = GamePlayerOrderScopeResolver.ReadCanonicalId(request.PlayerId);
             if (area != services.GetRequiredService<IConfiguration>().GetValue<long>($"GameSessionLogin:{package}:AreaId") ||
                 await new ApplicationRuntimeResolver(database).RequireAsync(context, package, area) != application)
             {
@@ -54,20 +42,20 @@ public partial class GamePlayerOrderController
             var role = await database.Queryable<GameRoleEntity>().FirstAsync(row => row.Id == player &&
                 row.UserId == identity.UserId && row.AreaId == area && row.IsEnabled == true && row.IsDeleted == false);
             if (role == null) { return ClientApiEnvelope.Forbidden(); }
-            var caller = new PurchaseOrderCaller
+            var caller = new GamePlayerOrderCaller
             {
                 ApplicationId = application, SourcePackageId = package, UserId = identity.UserId,
                 PlayerId = player, AreaId = area, RoleRegisterTime = role.CreatedTime, WeChatPayerDigest = identity.PayerDigest,
                 ExpectedEnvironment = request.ExpectedEnvironment
             };
-            var scope = caller.WithEnvironment(role.IsSandbox == true ? PurchaseOrderEnvironment.Sandbox : PurchaseOrderEnvironment.Release);
-            var contract = services.GetRequiredService<IOptions<PurchaseOrderContractOptions>>().Value;
+            var scope = caller.WithEnvironment(role.IsSandbox == true ? GamePlayerOrderEnvironment.Sandbox : GamePlayerOrderEnvironment.Release);
+            var contract = services.GetRequiredService<IOptions<GamePlayerOrderOptions>>().Value;
             var clock = services.GetRequiredService<TimeProvider>();
-            var service = new PurchaseOrderService(database, contract, clock);
+            var query = new GamePlayerOrderQueryService(database, services.GetRequiredService<IOptions<GamePlayerOrderOptions>>(), clock);
             if (operation == nameof(Create))
             {
                 if (request.Order == null || request.Cursor != null || request.OrderId != null) { return ClientApiEnvelope.BadRequest(); }
-                var intent = PurchaseOrderIntentParser.Parse(request.Order);
+                var intent = GamePlayerOrderIntentParser.Parse(request.Order);
                 if (request.ExpectedEnvironment != scope.Environment || intent.ApplicationId != application || request.Order.PackageId != package || intent.AccountId != identity.UserId ||
                     intent.PlayerId != player || intent.AreaId != area || intent.Channel != WeChatMiniGameLoginProvider.ProviderName)
                 {
@@ -94,7 +82,7 @@ public partial class GamePlayerOrderController
                 {
                     return ClientApiEnvelope.Forbidden();
                 }
-                var result = await CreateVerifiedAsync(database, service, caller, intent, clock, options,
+                var result = await CreateVerifiedAsync(new GamePlayerOrderCreationService(database, clock), caller, intent, clock, options,
                     services.GetServices<IPurchasePaymentPayloadProvider>(), services.GetRequiredService<IHttpClientFactory>(), request.Order.Price);
                 return ClientApiEnvelope.Json(result);
             }
@@ -102,14 +90,14 @@ public partial class GamePlayerOrderController
             if (operation == nameof(QueryOrder))
             {
                 if (request.Cursor != null || string.IsNullOrWhiteSpace(request.OrderId)) { return ClientApiEnvelope.BadRequest(); }
-                var order = await service.FindVisibleAsync(scope, request.OrderId);
+                var order = await query.FindVisibleAsync(scope, request.OrderId);
                 if (order == null) { return ClientApiEnvelope.NotFound(); }
-                return ClientApiEnvelope.Success(ToSnapshot<PurchaseOrderSnapshotResponse>(order));
+                return ClientApiEnvelope.Success(ToSnapshot<GamePlayerOrderQueryResponse>(order));
             }
             if (request.OrderId != null || request.Cursor?.Length > 4096) { return ClientApiEnvelope.BadRequest(); }
-            var page = await service.ListPendingAsync(scope, request.Cursor, Math.Clamp(contract.DefaultPageLimit, 1, contract.MaxPageLimit));
+            var page = await query.ListPendingAsync(scope, request.Cursor, Math.Clamp(contract.DefaultPageLimit, 1, contract.MaxPageLimit));
             return ClientApiEnvelope.Success(ToPageResponse(page));
         }
-        catch (PurchaseOrderException) { return ClientApiEnvelope.BadRequest(); }
+        catch (GamePlayerOrderException) { return ClientApiEnvelope.BadRequest(); }
     }
 }

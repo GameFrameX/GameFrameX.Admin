@@ -128,6 +128,8 @@ public sealed class ClientApiEndpointCoverageTests
     [InlineData("GameUserEmail/VerifyCode")]
     [InlineData("GameAccount/EmailLogin")]
     [InlineData("GameAccount/DeviceLogin")]
+    [InlineData("GamePurchaseOrderWeChatMiniGame/Login")]
+    [InlineData("GamePlayerOrderWeChatMiniGame/Login")]
     [InlineData("GameOrder/Create")]
     [InlineData("GameOrder/QueryOrder")]
     [InlineData("GameOrder/ListPendingOrders")]
@@ -216,7 +218,7 @@ public sealed class ClientApiEndpointCoverageTests
     {
         using (var database = new ClientApiTestDb())
         {
-            await PurchaseOrderTestContext.SeedAsync(database);
+            await GamePlayerOrderTestContext.SeedAsync(database);
             var order = await WeChatMiniGameDeliveryTests.CreateOrderAsync(database);
             var push = WeChatMiniGameDeliveryTests.BuildDeliveryPush(order, false, false, actualPrice: order.Amount);
             var address = $"/{order.ApplicationId}/7001/NotifyGoodsDelivery?timestamp={push.Timestamp}&nonce={push.Nonce}&signature={push.Signature}";
@@ -231,15 +233,15 @@ public sealed class ClientApiEndpointCoverageTests
                     // 支付事实已入账，游戏服尚未回执时必须要求渠道重试。
                     Assert.Equal(200, (int)response.StatusCode);
                     Assert.Equal(99999, result.RootElement.GetProperty("ErrCode").GetInt32());
-                    var recorded = await database.MainDb.Queryable<GameOrderEntity>().SingleAsync(row => row.Id == order.Id);
-                    Assert.Equal(GameFrameX.Entity.Enum.OrderStatusEnum.NotShipped, recorded.Status);
-                    Assert.Equal(1, await database.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
+                    var recorded = await database.MainDb.Queryable<GamePlayerOrderEntity>().SingleAsync(row => row.Id == order.Id);
+                    Assert.Equal(GameFrameX.Entity.Enum.GamePlayerOrderStatusEnum.NotShipped, recorded.Status);
+                    Assert.Equal(1, await database.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().CountAsync());
                 }
             }
         }
     }
 
-    /// <summary>与 Client.Api 同形：MVC 控制器加 <see cref="GameSessionLogin.Map"/>（账号登录、GamePlayer 会话端点、玩家订单会话入口）。</summary>
+    /// <summary>与 Client.Api 同形：MVC 控制器加 <see cref="GamePlayerService.Map"/>（账号登录、GamePlayer 会话端点、玩家订单会话入口）。</summary>
     internal static async Task<IHost> StartClientHost(ClientApiTestDb? database = null)
     {
         var builder = WebApplication.CreateBuilder();
@@ -264,7 +266,7 @@ public sealed class ClientApiEndpointCoverageTests
         }
 
         app.MapControllers();
-        GameSessionLogin.Map(app);
+        GamePlayerService.Map(app);
         await app.StartAsync();
         return app;
     }

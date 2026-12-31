@@ -46,7 +46,7 @@ public class ApplePaymentHandler : IPaymentChannelHandler
     /// <param name="httpClient">HTTP 客户端，本渠道未使用 / HTTP client, unused by this channel</param>
     /// <param name="optionSetting">支付配置，本渠道未使用 / Option setting, unused by this channel</param>
     /// <returns>创建成功时为携带 <see cref="AppleCreateOrderResponse"/> 的成功结果；读取订单信息出错时为失败结果 / A successful result carrying an <see cref="AppleCreateOrderResponse"/> when created; a failed result when the order information cannot be read</returns>
-    public Task<PaymentChannelCreateOrderResponse> CreateOrderAsync(IGameOrderBase entity, object input, object user, HttpClient httpClient, IPaymentOptionSetting optionSetting)
+    public Task<PaymentChannelCreateOrderResponse> CreateOrderAsync(IGamePlayerOrderBase entity, object input, object user, HttpClient httpClient, IPaymentOptionSetting optionSetting)
     {
         try
         {
@@ -80,7 +80,7 @@ public class ApplePaymentHandler : IPaymentChannelHandler
     /// <param name="httpClient">用于调用 Apple 接口的 HTTP 客户端 / HTTP client used to call Apple endpoints</param>
     /// <param name="optionSetting">支付配置，必须是 <see cref="Option.ApplePaymentOptionSetting"/> / Option setting; must be an <see cref="Option.ApplePaymentOptionSetting"/></param>
     /// <returns>验证成功时为携带 <see cref="AppleVerifyReceiptResponse"/> 的成功结果；否则为带失败原因的失败结果 / A successful result carrying a <see cref="AppleVerifyReceiptResponse"/> when verified; otherwise a failed result with the failure reason</returns>
-    public async Task<PaymentChannelVerifyReceiptResponse> VerifyReceiptAsync(IGameOrderBase entity, ITransactionData transactionData, HttpClient httpClient, IPaymentOptionSetting optionSetting)
+    public async Task<PaymentChannelVerifyReceiptResponse> VerifyReceiptAsync(IGamePlayerOrderBase entity, ITransactionData transactionData, HttpClient httpClient, IPaymentOptionSetting optionSetting)
     {
         try
         {
@@ -297,7 +297,7 @@ public class ApplePaymentHandler : IPaymentChannelHandler
     /// <param name="httpClient">HTTP 客户端 / HTTP client</param>
     /// <param name="applePayOptionSetting">Apple 支付配置 / Apple option setting</param>
     /// <returns>验证成功时为携带 <see cref="AppleVerifyReceiptResponse"/> 的成功结果；否则为失败结果 / A successful result carrying an <see cref="AppleVerifyReceiptResponse"/> when verified; otherwise a failed result</returns>
-    private static async Task<PaymentChannelVerifyReceiptResponse> VerifyViaServerApiAsync(IGameOrderBase entity, AppleTransactionData appleTransactionData, HttpClient httpClient, ApplePaymentOptionSetting applePayOptionSetting)
+    private static async Task<PaymentChannelVerifyReceiptResponse> VerifyViaServerApiAsync(IGamePlayerOrderBase entity, AppleTransactionData appleTransactionData, HttpClient httpClient, ApplePaymentOptionSetting applePayOptionSetting)
     {
         // fail-closed：Server API 所需配置任一缺失即失败，不回退 verifyReceipt 旧路径
         var missingConfig = GetMissingServerApiConfig(applePayOptionSetting);

@@ -135,7 +135,7 @@ src/
 │ systemAuth / systemUser / systemRole / systemMenu / systemConfig /
 │ globalMenu / globalDictType / globalLanguage / globalPlatform /
 │ gameAppReleaseVersion / gameAppAssetPackage / gameHomeEntity /
-│ gameOrderEntity / gameMailEntity / gameRedeemCodeEntity /
+│ gamePlayerOrder / gameMailEntity / gameRedeemCodeEntity /
 │ platformCaptchaConfig / platformJwtConfig / platformPasswordPolicyConfig …
 │
 ├── api-services/ # 历史遗留目录，已清空，忽略

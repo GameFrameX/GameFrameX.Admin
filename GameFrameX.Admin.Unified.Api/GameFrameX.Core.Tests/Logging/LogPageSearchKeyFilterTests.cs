@@ -134,7 +134,7 @@ public sealed class LogPageSearchKeyFilterTests : IDisposable
     [Fact]
     public async Task ExceptionLog_SearchKey_MatchesSameColumns()
     {
-        await SeedExceptionAsync("GET", "/api/gameOrder/submit", "biz error: order amount invalid");
+        await SeedExceptionAsync("GET", "/api/gamePlayerOrder/submit", "biz error: order amount invalid");
         await SeedExceptionAsync("POST", "/api/gamePayment/recharge", "stack overflow at GamePaymentService");
 
         var service = BuildExceptionService();

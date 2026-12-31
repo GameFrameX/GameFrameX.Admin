@@ -1,4 +1,5 @@
-using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 using GameFrameX.Foundation.Json;
 using System.Globalization;
 using System.Text;
@@ -105,7 +106,7 @@ public partial class GamePlayerOrderController
 
         var sourcePackage = options.PackageId.Value;
         var app = options.ApplicationId;
-        var order = await PRepository.AsSugarClient().Queryable<GameOrderEntity>().FirstAsync(x =>
+        var order = await PRepository.AsSugarClient().Queryable<GamePlayerOrderEntity>().FirstAsync(x =>
             x.ApplicationId == app && x.SourcePackageId == sourcePackage && x.OrderId == orderId && x.PayChannel == "wechatminigame");
         if (order == null)
         {
@@ -132,7 +133,7 @@ public partial class GamePlayerOrderController
         }
 
         var applicationId = options.ApplicationId;
-        var fact = new PurchaseOrderPaymentFact
+        var fact = new GamePlayerOrderPaymentFact
         {
             Channel = "wechatminigame",
             SourcePackageId = sourcePackage,
@@ -149,7 +150,7 @@ public partial class GamePlayerOrderController
         var outcome = await _paymentService.ConfirmPaidAsync(applicationId, delivery.Fact.Environment, fact);
         if (outcome.Result == ChannelTransactionResult.Confirmed || outcome.Result == ChannelTransactionResult.Duplicate)
         {
-            return outcome.Order?.Status == OrderStatusEnum.Shipped ? DeliverySuccess() : DeliveryFailure("等待游戏服持久回执");
+            return outcome.Order?.Status == GamePlayerOrderStatusEnum.Shipped ? DeliverySuccess() : DeliveryFailure("等待游戏服持久回执");
         }
 
         // 未绑定、金额不符或串单：按官方约定返回失败，微信会在其重试窗口内再次投递；对账负责最终补齐。

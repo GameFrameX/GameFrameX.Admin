@@ -41,7 +41,7 @@ public sealed class XsollaPaymentHandler : IPaymentChannelHandler
     /// <param name="httpClient">HTTP客户端 / HTTP client</param>
     /// <param name="optionSetting">支付配置，须为 <see cref="XsollaPayOptionSetting"/> / Payment option setting; must be a <see cref="XsollaPayOptionSetting"/></param>
     /// <returns>订单创建结果；失败时携带错误信息 / The order creation result; carries the error message on failure</returns>
-    public async Task<PaymentChannelCreateOrderResponse> CreateOrderAsync(IGameOrderBase entity, object input, object user, HttpClient httpClient, IPaymentOptionSetting optionSetting)
+    public async Task<PaymentChannelCreateOrderResponse> CreateOrderAsync(IGamePlayerOrderBase entity, object input, object user, HttpClient httpClient, IPaymentOptionSetting optionSetting)
     {
         try
         {
@@ -54,7 +54,7 @@ public sealed class XsollaPaymentHandler : IPaymentChannelHandler
             }
 
             // 环境从已绑定的订单快照读取。
-            var gameOrderEntity = entity;
+            var gamePlayerOrder = entity;
 
 
             // 外部订单号取订单实体主键，购买数量固定为 1，展示币种取订单实体上的国家/币种字段。
@@ -67,12 +67,12 @@ public sealed class XsollaPaymentHandler : IPaymentChannelHandler
             orderParams.User.Id.Value = entity.PlayerId;
             orderParams.Settings.Currency = entity.Country;
             orderParams.User.Email.Value = xsollaPayOptionSetting.XsollaPaymentEmail;
-            orderParams.Settings.ExternalId = gameOrderEntity.Id.ToString();
+            orderParams.Settings.ExternalId = gamePlayerOrder.Id.ToString();
             // 边界映射：内部商品编号 ProductId → Xsolla 令牌请求体外部字段 sku。
             orderParams.Purchase.Items.Add(new OrderManager.OrderParamsCreateItem(1, entity.ProductId));
 
             var orderParamsCreateOutput = await orderManager.CreateAsync(httpClient, orderParams, entity.ClientIp, optionSetting);
-            gameOrderEntity.OrderId = orderParamsCreateOutput.OrderId.ToString();
+            gamePlayerOrder.OrderId = orderParamsCreateOutput.OrderId.ToString();
 
             // 订单实体回写的是 Xsolla 侧订单 ID；令牌供客户端打开 Xsolla 支付页。
             var output = new XsollaCreateOrderResponse
@@ -84,7 +84,7 @@ public sealed class XsollaPaymentHandler : IPaymentChannelHandler
                 ProductId = entity.ProductId,
             };
 
-            return PaymentChannelCreateOrderResponse.Success(gameOrderEntity, output);
+            return PaymentChannelCreateOrderResponse.Success(gamePlayerOrder, output);
         }
         catch (Exception e)
         {
@@ -105,7 +105,7 @@ public sealed class XsollaPaymentHandler : IPaymentChannelHandler
     /// <param name="httpClient">HTTP客户端 / HTTP client</param>
     /// <param name="optionSetting">支付配置，须为 <see cref="XsollaPayOptionSetting"/> / Payment option setting; must be a <see cref="XsollaPayOptionSetting"/></param>
     /// <returns>验证结果；未找到交易、校验不通过或发生异常时返回携带错误信息的失败结果 / The verification result; returns a failed result carrying the error message when the transaction is not found, a check fails or an error occurs</returns>
-    public async Task<PaymentChannelVerifyReceiptResponse> VerifyReceiptAsync(IGameOrderBase entity, ITransactionData transactionData, HttpClient httpClient, IPaymentOptionSetting optionSetting)
+    public async Task<PaymentChannelVerifyReceiptResponse> VerifyReceiptAsync(IGamePlayerOrderBase entity, ITransactionData transactionData, HttpClient httpClient, IPaymentOptionSetting optionSetting)
     {
         try
         {

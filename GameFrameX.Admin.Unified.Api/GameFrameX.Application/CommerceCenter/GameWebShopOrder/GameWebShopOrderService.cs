@@ -1,5 +1,5 @@
-using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
-using GameFrameX.Application.CommerceCenter.GameOrderFulfillment;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrderFulfillment;
 using GameFrameX.Application.CommerceCenter.GameWebShopOrder.Dto;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Core.Service.Application;
@@ -11,26 +11,26 @@ using GameFrameX.Core.Exceptions;
 namespace GameFrameX.Application.CommerceCenter.GameWebShopOrder;
 
 /// <summary>
-/// 页面商城订单（网页商城失败单）。失败单的补发不再直接请求游戏服：按关联订单调用与权益发货账本页「重发」同一服务方法，
+/// 页面商城订单（网页商城失败单）。失败单的补发不再直接请求游戏服：按关联订单调用与玩家订单履约页「重发」同一服务方法，
 /// 发货、重试、核对与累充全部由统一发货账本承担。
 /// </summary>
 [ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameWebShopOrderService : GenericCrudSelectService<Entity.Business.Game.GameWebShopOrderEntity, AddGameWebShopOrderEntityRequest, UpdateGameWebShopOrderEntityRequest, GameWebShopOrderResponse, PageGameWebShopOrderEntityRequest>
 {
-    private readonly FulfillmentIntentService _intents;
-    private readonly GameOrderFulfillmentService _fulfillment;
+    private readonly GamePlayerOrderFulfillmentIntentService _intents;
+    private readonly GamePlayerOrderFulfillmentService _fulfillment;
 
     /// <summary>
     /// 页面商城订单订单失败
     /// </summary>
     /// <param name="repository"></param>
     /// <param name="intents">发货账本占位服务：按关联订单查找采购发放账本行。</param>
-    /// <param name="fulfillment">权益发货账本服务：补发与账本页「重发」走同一方法。</param>
+    /// <param name="fulfillment">玩家订单履约服务：补发与账本页「重发」走同一方法。</param>
     /// <returns></returns>
     public GameWebShopOrderService(
         SqlSugarRepository<Entity.Business.Game.GameWebShopOrderEntity> repository,
-        FulfillmentIntentService intents,
-        GameOrderFulfillmentService fulfillment) : base(repository)
+        GamePlayerOrderFulfillmentIntentService intents,
+        GamePlayerOrderFulfillmentService fulfillment) : base(repository)
     {
         _intents = intents;
         _fulfillment = fulfillment;
@@ -61,7 +61,7 @@ public class GameWebShopOrderService : GenericCrudSelectService<Entity.Business.
     /// <summary>
     /// 失败单补发的薄适配：事务内读取失败单、校验父链与版本，按侧表 <c>OrderId</c>（订单公开单号，应用内唯一）找到关联订单及其
     /// 采购发放账本行，再调用与账本页「重发」同一服务方法；成功后条件更新「已补发」。无关联订单或无采购账本行时返回稳定业务错误，
-    /// 指向权益发货账本页处理。本方法不直接请求游戏服。
+    /// 指向玩家订单履约页处理。本方法不直接请求游戏服。
     /// </summary>
     /// <param name="input">失败单主键与版本。</param>
     [HttpPost]
@@ -85,7 +85,7 @@ public class GameWebShopOrderService : GenericCrudSelectService<Entity.Business.
             }
 
             // 侧表 OrderId 即订单公开单号，应用内唯一索引保证至多一张订单；跨应用的订单不会被当前应用命中。
-            var order = await Repository.Context.Queryable<Entity.Business.Game.GameOrderEntity>()
+            var order = await Repository.Context.Queryable<Entity.Business.Game.GamePlayerOrderEntity>()
                                .FirstAsync(u => u.ApplicationId == applicationId && u.OrderId == entity.OrderId && u.IsDeleted == false)
                            ?? throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
             var ledger = await _intents.FindPurchaseAsync(applicationId, order.Id)

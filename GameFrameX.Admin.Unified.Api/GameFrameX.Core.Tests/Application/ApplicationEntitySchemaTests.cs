@@ -34,6 +34,12 @@ public sealed class ApplicationEntitySchemaTests : IDisposable
     public void MemberUniqueKey_SameAccountSameRoleInSameApplication_IsRejected()
     {
         _database.InitBusinessTables(typeof(ApplicationEntity), typeof(ApplicationMemberEntity));
+        // 成员表的外键要求应用存在，避免用外键错误误判唯一键。
+        _database.MainDb.Insertable(new[]
+        {
+            new ApplicationEntity { Id = 10, Name = "应用甲", Code = "MEMBER_FIRST" },
+            new ApplicationEntity { Id = 11, Name = "应用乙", Code = "MEMBER_SECOND" },
+        }).ExecuteCommand();
         _database.MainDb.Insertable(new ApplicationMemberEntity { Id = 1, ApplicationId = 10, UserId = 100, RoleId = 1000, }).ExecuteCommand();
         _database.MainDb.Insertable(new ApplicationMemberEntity { Id = 2, ApplicationId = 11, UserId = 100, RoleId = 1000, }).ExecuteCommand();
         _database.MainDb.Insertable(new ApplicationMemberEntity { Id = 3, ApplicationId = 10, UserId = 100, RoleId = 1001, }).ExecuteCommand();

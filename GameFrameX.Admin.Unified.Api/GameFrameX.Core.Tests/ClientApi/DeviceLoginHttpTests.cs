@@ -365,7 +365,6 @@ public sealed class DeviceLoginHttpTests
             app.UseEndpoints(endpoints =>
             {
                 endpoints.MapControllers();
-                GameSessionLogin.MapLogin(endpoints);
             });
         }));
         return server;

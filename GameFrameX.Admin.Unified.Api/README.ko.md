@@ -309,7 +309,7 @@ public class MyService : ITransient, IDynamicApiController
 |------|--------|-------------|
 | `GameAppService` | `GameApp` | `/api/gameApp` |
 | `SystemUserService` | `SystemUser` | `/api/systemUser` |
-| `GameOrderService` | `GameOrder` | `/api/gameOrder` |
+| `GamePlayerOrderService` | `GamePlayerOrder` | `/api/gamePlayerOrder` |
 
 메서드명도 마찬가지로 뒤에 붙습니다: `Page()` → `/api/gameApp/page`, `ResetSecret()` → `/api/gameApp/resetSecret`.
 
@@ -504,8 +504,8 @@ Admin API의 독립 JSON 구성은 모두 `GameFrameX.Application/Configuration/
 | 게임 캐릭터 | `GameRoleEntityService` | 캐릭터 관리, 샌드박스 모드 전환, 게임 서버에서 데이터 동기화 |
 | 게임 구역 서버 | `GameAreaEntityService` | 구역 서버 관리, Docker 컨테이너 라이프사이클(생성 / 시작 / 중지 / 재시작) |
 | 구역 서버 분류 | `GameAreaClassifyEntityService` | 구역 서버 클러스터 분류 |
-| 주문 관리 | `GameOrderEntityService` | 결제 주문, 다차원 필터(상태 / 캐릭터 / 구역 서버 / 채널 / 플랫폼 / 날짜) |
-| 주문 발송 | `GameOrderShipService` | 공유 발송 로직, HTTP로 게임 서버 API 호출해 아이템 지급 |
+| 주문 관리 | `GamePlayerOrderEntityService` | 결제 주문, 다차원 필터(상태 / 캐릭터 / 구역 서버 / 채널 / 플랫폼 / 날짜) |
+| 주문 발송 | `GamePlayerOrderShipService` | 공유 발송 로직, HTTP로 게임 서버 API 호출해 아이템 지급 |
 | 게임 메일 | `GameMailEntityService` | 메일 발송, 아이템 첨부 파싱, 수신자 검증 |
 | 교환 코드 | `GameRedeemCodeEntityService` | 교환 코드 관리, 아이템 첨부 파싱 |
 | 교환 코드 채널 | `GameRedeemCodeChannelEntityService` | 교환 코드 배포 채널 |

@@ -82,7 +82,7 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
             var idB = NextId();
             var idUnknown = NextId();
             var idRestricted = NextId();
-            await db.Ado.ExecuteCommandAsync($"INSERT INTO {table} (id, application_id, source_module, event_scope, created_time, is_deleted) VALUES (@a, @appA, 'gameMail', 'Application', 1797100000, false), (@b, @appB, 'gameMail', 'Application', 1797100000, false), (@r, @appA, 'gameOrder', 'Application', 1797100000, false)",
+            await db.Ado.ExecuteCommandAsync($"INSERT INTO {table} (id, application_id, source_module, event_scope, created_time, is_deleted) VALUES (@a, @appA, 'gameMail', 'Application', 1797100000, false), (@b, @appB, 'gameMail', 'Application', 1797100000, false), (@r, @appA, 'gamePlayerOrder', 'Application', 1797100000, false)",
                 new { a = idA, b = idB, r = idRestricted, appA = _fixture.ApplicationA, appB = _fixture.ApplicationB });
             await db.Ado.ExecuteCommandAsync($"INSERT INTO system_{table} (id, event_scope, created_time, is_deleted) VALUES (@id, 'Unknown', 1797100000, false)", new { id = idUnknown });
             var body = new { Page = 1, PageSize = 100 };
@@ -266,7 +266,7 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
             var files = new[]
             {
                 new FileEntity { FileScope = "Application", ApplicationId = _fixture.ApplicationA, SourceModule = "gameMail", FileName = "mail-visible", Url = "private-a" },
-                new FileEntity { FileScope = "Application", ApplicationId = _fixture.ApplicationA, SourceModule = "gameOrder", FileName = "order-hidden", Url = "private-order" },
+                new FileEntity { FileScope = "Application", ApplicationId = _fixture.ApplicationA, SourceModule = "gamePlayerOrder", FileName = "order-hidden", Url = "private-order" },
                 new FileEntity { FileScope = "Application", ApplicationId = _fixture.ApplicationB, SourceModule = "gameMail", FileName = "other-hidden", Url = "private-b" },
                 new FileEntity { FileScope = "Unknown", SourceModule = "file", FileName = "unknown-hidden", Url = "private-unknown" },
                 new FileEntity { FileScope = "Platform", SourceModule = "file", FileName = "platform-visible", Url = "private-platform" },
@@ -389,7 +389,7 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
             var cache = _fixture.App.Services.GetRequiredService<GameFrameX.Core.Service.Cache.SystemCacheService>();
             var a = $"cache:app:{_fixture.ApplicationA}:gameMail:visible";
             var b = $"cache:app:{_fixture.ApplicationB}:gameMail:hidden";
-            var restricted = $"cache:app:{_fixture.ApplicationA}:gameOrder:hidden";
+            var restricted = $"cache:app:{_fixture.ApplicationA}:gamePlayerOrder:hidden";
             var platform = "cache:platform:diagnostic:test";
             cache.Set(a, "a"); cache.Set(b, "b"); cache.Set(restricted, "restricted"); cache.Set(platform, "platform"); cache.Set("legacy-private", "secret");
             var data = await DataAsync(await _fixture.SendAsync(client, HttpMethod.Get, "/api/systemCache/keyList", OperatorA, applicationId: _fixture.ApplicationA));

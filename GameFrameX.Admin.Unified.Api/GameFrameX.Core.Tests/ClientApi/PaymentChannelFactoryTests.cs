@@ -74,12 +74,12 @@ public class PaymentChannelFactoryTests
 
         public string ChannelName { get; }
 
-        public Task<PaymentChannelCreateOrderResponse> CreateOrderAsync(IGameOrderBase entity, object input, object user, HttpClient httpClient, IPaymentOptionSetting optionSetting)
+        public Task<PaymentChannelCreateOrderResponse> CreateOrderAsync(IGamePlayerOrderBase entity, object input, object user, HttpClient httpClient, IPaymentOptionSetting optionSetting)
         {
             throw new NotSupportedException();
         }
 
-        public Task<PaymentChannelVerifyReceiptResponse> VerifyReceiptAsync(IGameOrderBase entity, GameFrameX.Payment.Abstract.Interface.ITransactionData transactionData, HttpClient httpClient, IPaymentOptionSetting optionSetting)
+        public Task<PaymentChannelVerifyReceiptResponse> VerifyReceiptAsync(IGamePlayerOrderBase entity, GameFrameX.Payment.Abstract.Interface.ITransactionData transactionData, HttpClient httpClient, IPaymentOptionSetting optionSetting)
         {
             throw new NotSupportedException();
         }

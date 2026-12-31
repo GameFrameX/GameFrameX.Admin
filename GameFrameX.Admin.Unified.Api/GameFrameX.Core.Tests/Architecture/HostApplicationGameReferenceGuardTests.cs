@@ -17,17 +17,29 @@ public sealed class HostApplicationGameReferenceGuardTests
         "GameFrameX.Application.PlayerCenter.GamePenalty.IGamePenaltyEnforcementService",
         // GameAccountController 用户密码校验（Argon2id 路径）
         "GameFrameX.Application.PlayerCenter.GameUser.GameUserPasswordService",
-        // 网页商城向 PurchaseOrderService 传入商品奖励，建单快照与发货账本共用同一物品契约。
-        "GameFrameX.Application.CommerceCenter.GameOrder.Dto.PropertyItemResponse",
+        // 玩家接口和商城只复用以下建单、查单、支付确认服务及其跨层契约。后台管理服务不对 Client 开放。
+        "GameFrameX.Application.CommerceCenter.GamePlayerOrder.GamePlayerOrderCaller",
+        "GameFrameX.Application.CommerceCenter.GamePlayerOrder.GamePlayerOrderCreationService",
+        "GameFrameX.Application.CommerceCenter.GamePlayerOrder.GamePlayerOrderException",
+        "GameFrameX.Application.CommerceCenter.GamePlayerOrder.GamePlayerOrderIntent",
+        "GameFrameX.Application.CommerceCenter.GamePlayerOrder.GamePlayerOrderOptions",
+        "GameFrameX.Application.CommerceCenter.GamePlayerOrder.GamePlayerOrderPage",
+        "GameFrameX.Application.CommerceCenter.GamePlayerOrder.GamePlayerOrderPaymentFact",
+        "GameFrameX.Application.CommerceCenter.GamePlayerOrder.GamePlayerOrderPaymentOutcome",
+        "GameFrameX.Application.CommerceCenter.GamePlayerOrder.GamePlayerOrderPaymentService",
+        "GameFrameX.Application.CommerceCenter.GamePlayerOrder.GamePlayerOrderQueryService",
+        "GameFrameX.Application.CommerceCenter.GamePlayerOrder.GamePlayerOrderScope",
+        // 网页商城向 GamePlayerOrderCreationService 传入商品奖励，建单快照与发货账本共用同一物品契约。
+        "GameFrameX.Application.CommerceCenter.GamePlayerOrder.Dto.PropertyItemResponse",
         // GamePlayerOrderController 统一发货账本：支付回调内联投递（DeliverAsync）与渠道退款登记（RecordChannelRefundAsync）
-        "GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentDispatcher",
-        "GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentRefundService",
+        "GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment.GamePlayerOrderFulfillmentDispatcher",
+        "GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment.GamePlayerOrderRefundService",
         // 同一条发货链路的契约面：账本占位（支付确认事务内建行）、投递配置、对账补建与投递结果类型，
         // Client.Api 后台循环与回调共用，不允许再出现第二套账本或第二个投递入口。
-        "GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentIntentService",
-        "GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentOptions",
-        "GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentReconciliationService",
-        "GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentResult",
+        "GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment.GamePlayerOrderFulfillmentIntentService",
+        "GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment.FulfillmentOptions",
+        "GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment.GamePlayerOrderFulfillmentReconciliationService",
+        "GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment.FulfillmentResult",
         //  灰度判定原语唯一化：RemoteConfigRolloutMatcher 委托 Application 层共享实现，
         // 与活动/功能开关投放共用同一套取模 + 白名单旁路语义（原 Client.Api 私有副本已收敛）。
         "GameFrameX.Application.ClientDelivery.Rollout.StableDeviceRolloutMatcher",

@@ -51,7 +51,7 @@ const quickEntries = computed<QuickNavEntry[]>(() => userStore.isSuperAdmin ? [
   {path: '/system/dict', icon: faFile, label: t('message.home.quickDicts')},
 ] : [
   {path: '/playerCenter/gameUserEntity', icon: faUsers, label: t('message.appHome.quickPlayers')},
-  {path: '/commerceCenter/gameOrderEntity', icon: faCartShopping, label: t('message.appHome.quickOrders')},
+  {path: '/commerceCenter/gamePlayerOrder', icon: faCartShopping, label: t('message.appHome.quickOrders')},
   {path: '/serverCenter/gameAreaEntity', icon: faServer, label: t('message.appHome.quickAreas')},
   {path: '/commerceCenter/gameRedeemCodeEntity', icon: faTicket, label: t('message.appHome.quickRedeemCodes')},
   {path: '/noticeCenter/announcement/gameAnnouncementEntity', icon: faBullhorn, label: t('message.appHome.quickAnnouncements')},

@@ -12,7 +12,7 @@ export default {
         trendTitle: '近 24 小时在线',
         quickNav: '业务快捷入口',
         quickPlayers: '玩家中心',
-        quickOrders: '游戏订单',
+        quickOrders: '玩家订单',
         quickAreas: '区服管理',
         quickRedeemCodes: '兑换码',
         quickAnnouncements: '公告管理',

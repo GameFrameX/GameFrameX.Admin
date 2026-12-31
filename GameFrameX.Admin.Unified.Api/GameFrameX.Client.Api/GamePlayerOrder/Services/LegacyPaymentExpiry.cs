@@ -1,6 +1,7 @@
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using System.Globalization;
 using System.Text.Json;
-using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 using GameFrameX.Core.Service.Business;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Payment.Xsolla.Option;
@@ -14,9 +15,9 @@ internal sealed class LegacyPaymentExpiry
 {
     private readonly ISqlSugarClient db;
     private readonly IHttpClientFactory clients;
-    private readonly FulfillmentDispatcher dispatcher;
+    private readonly GamePlayerOrderFulfillmentDispatcher dispatcher;
 
-    public LegacyPaymentExpiry(ISqlSugarClient db, IHttpClientFactory clients, FulfillmentDispatcher dispatcher)
+    public LegacyPaymentExpiry(ISqlSugarClient db, IHttpClientFactory clients, GamePlayerOrderFulfillmentDispatcher dispatcher)
     {
         this.db = db;
         this.clients = clients;
@@ -25,8 +26,8 @@ internal sealed class LegacyPaymentExpiry
 
     internal async Task RunAsync(long now, CancellationToken token)
     {
-        var expired = await db.Queryable<GameOrderEntity>()
-            .Where(o => o.Status == OrderStatusEnum.Unpaid && o.IsDeleted == false && o.ExpiresAt > 0 && o.ExpiresAt <= now &&
+        var expired = await db.Queryable<GamePlayerOrderEntity>()
+            .Where(o => o.Status == GamePlayerOrderStatusEnum.Unpaid && o.IsDeleted == false && o.ExpiresAt > 0 && o.ExpiresAt <= now &&
                 !o.IsDirectPurchase)
             .OrderBy(o => o.ExpiresAt).Take(50).ToListAsync(token);
         foreach (var order in expired)
@@ -40,7 +41,7 @@ internal sealed class LegacyPaymentExpiry
         }
     }
 
-    private async Task ReconcileAsync(GameOrderEntity order, long now)
+    private async Task ReconcileAsync(GamePlayerOrderEntity order, long now)
     {
         var version = await db.Queryable<GamePaymentConfigVersionEntity>().FirstAsync(v =>
             v.Id == order.PaymentConfigVersionId && v.ApplicationId == order.ApplicationId && v.PackageId == order.EffectivePackageId &&
@@ -71,8 +72,8 @@ internal sealed class LegacyPaymentExpiry
                         if (trade.TransactionId <= 0 || string.IsNullOrWhiteSpace(order.ProviderTransactionId))
                             { throw new InvalidOperationException("缺少渠道交易凭据"); }
                         // Xsolla 通知使用原渠道订单号为交易键，查询的 transaction_id 另行留档。
-                        var outcome = await new PurchaseOrderPaymentService(db, TimeProvider.System).ConfirmPaidAsync(
-                            order.ApplicationId, order.Environment, new PurchaseOrderPaymentFact
+                        var outcome = await new GamePlayerOrderPaymentService(db, TimeProvider.System).ConfirmPaidAsync(
+                            order.ApplicationId, order.Environment, new GamePlayerOrderPaymentFact
                             {
                                 Channel = "xsolla", MerchantScope = order.MerchantScope ?? string.Empty,
                                 SourcePackageId = order.SourcePackageId, EffectivePackageId = version.PackageId,
@@ -90,7 +91,7 @@ internal sealed class LegacyPaymentExpiry
                 }
             }
         } }
-        await db.Updateable<GameOrderEntity>().SetColumns(o => o.Status == OrderStatusEnum.Voided)
-            .Where(o => o.Id == order.Id && o.Status == OrderStatusEnum.Unpaid && o.ExpiresAt <= now).ExecuteCommandAsync();
+        await db.Updateable<GamePlayerOrderEntity>().SetColumns(o => o.Status == GamePlayerOrderStatusEnum.Voided)
+            .Where(o => o.Id == order.Id && o.Status == GamePlayerOrderStatusEnum.Unpaid && o.ExpiresAt <= now).ExecuteCommandAsync();
     }
 }

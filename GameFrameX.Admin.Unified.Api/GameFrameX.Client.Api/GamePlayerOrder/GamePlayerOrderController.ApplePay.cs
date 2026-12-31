@@ -1,9 +1,10 @@
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Client.Api.Services.PublicCallback;
 using System.Text;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
-using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Foundation.Json;
 using GameFrameX.Payment.Apple.AppStoreServer;
@@ -147,8 +148,8 @@ public partial class GamePlayerOrderController
 
                         var orderId = GuidToLong(uuid);
 
-                        var gameOrderEntity = await PRepository.GetSingleAsync(m => m.Id == orderId, cts.Token);
-                        if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity))
+                        var gamePlayerOrder = await PRepository.GetSingleAsync(m => m.Id == orderId, cts.Token);
+                        if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gamePlayerOrder))
                         {
                             // 订单信息找不到
                             // Response.StatusCode = 400;
@@ -156,37 +157,37 @@ public partial class GamePlayerOrderController
                             return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         }
 
-                        if (!string.Equals(gameOrderEntity.PayChannel, "apple", StringComparison.OrdinalIgnoreCase))
+                        if (!string.Equals(gamePlayerOrder.PayChannel, "apple", StringComparison.OrdinalIgnoreCase))
                         {
                             Response.StatusCode = 400;
-                            LogHelper.Warning($"Apple交易订单支付渠道不匹配 - orderId:{orderId}, payChannel:{gameOrderEntity.PayChannel}");
+                            LogHelper.Warning($"Apple交易订单支付渠道不匹配 - orderId:{orderId}, payChannel:{gamePlayerOrder.PayChannel}");
                             return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         }
 
-                        if (gameOrderEntity.ProductId != transactionInfo.ProductId)
+                        if (gamePlayerOrder.ProductId != transactionInfo.ProductId)
                         {
                             Response.StatusCode = 400;
-                            LogHelper.Warning($"Apple交易商品不匹配 - orderId:{orderId}, productId:{gameOrderEntity.ProductId}, transactionProductId:{transactionInfo.ProductId}");
+                            LogHelper.Warning($"Apple交易商品不匹配 - orderId:{orderId}, productId:{gamePlayerOrder.ProductId}, transactionProductId:{transactionInfo.ProductId}");
                             return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         }
 
                         var isSandboxReceipt = transactionInfo.Environment == ApplePayEnvironment.Sandbox;
-                        if ((gameOrderEntity.IsSandbox ?? false) != isSandboxReceipt)
+                        if ((gamePlayerOrder.IsSandbox ?? false) != isSandboxReceipt)
                         {
                             Response.StatusCode = 400;
-                            LogHelper.Warning($"Apple交易环境不匹配 - orderId:{orderId}, orderSandbox:{gameOrderEntity.IsSandbox}, receiptSandbox:{isSandboxReceipt}");
+                            LogHelper.Warning($"Apple交易环境不匹配 - orderId:{orderId}, orderSandbox:{gamePlayerOrder.IsSandbox}, receiptSandbox:{isSandboxReceipt}");
                             return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         }
 
                         var existingOrder = await PRepository.GetSingleAsync(m => m.AppleTransactionId == transactionInfo.TransactionId, cts.Token);
-                        if (existingOrder != null && existingOrder.Id != gameOrderEntity.Id)
+                        if (existingOrder != null && existingOrder.Id != gamePlayerOrder.Id)
                         {
                             Response.StatusCode = 409;
-                            LogHelper.Warning($"Apple交易已绑定其他订单 - transactionId:{transactionInfo.TransactionId}, existsOrderId:{existingOrder.Id}, currentOrderId:{gameOrderEntity.Id}");
+                            LogHelper.Warning($"Apple交易已绑定其他订单 - transactionId:{transactionInfo.TransactionId}, existsOrderId:{existingOrder.Id}, currentOrderId:{gamePlayerOrder.Id}");
                             return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         }
 
-                        var gameRoleEntity = await _gameRoleService.GetAsync(m => m.Id == long.Parse(gameOrderEntity.PlayerId));
+                        var gameRoleEntity = await _gameRoleService.GetAsync(m => m.Id == long.Parse(gamePlayerOrder.PlayerId));
                         if (gameRoleEntity == null)
                         {
                             // 用户角色ID不存在
@@ -195,7 +196,7 @@ public partial class GamePlayerOrderController
                             return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         }
 
-                        if (gameOrderEntity.IsSandbox != true && isSandboxReceipt)
+                        if (gamePlayerOrder.IsSandbox != true && isSandboxReceipt)
                         {
                             Response.StatusCode = 400;
                             LogHelper.InfoConsole($"不是沙盒用户 -{orderId}");
@@ -211,14 +212,14 @@ public partial class GamePlayerOrderController
                             return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         }
 
-                        var fact = new PurchaseOrderPaymentFact
+                        var fact = new GamePlayerOrderPaymentFact
                         {
                             Channel = "apple",
-                            MerchantScope = gameOrderEntity.MerchantScope ?? string.Empty,
+                            MerchantScope = gamePlayerOrder.MerchantScope ?? string.Empty,
                             // Apple 是应用级通知：订单来源分包可能是已登记的子包，归属由回调归属校验与订单归属规则判定。
-                            SourcePackageId = gameOrderEntity.SourcePackageId,
+                            SourcePackageId = gamePlayerOrder.SourcePackageId,
                             EffectivePackageId = package.Id,
-                            OutTradeNo = gameOrderEntity.OrderId,
+                            OutTradeNo = gamePlayerOrder.OrderId,
                             ProviderTransactionId = transactionInfo.TransactionId,
                             AmountYuan = transactionInfo.Price.HasValue ? transactionInfo.Price.Value / 1000m : null,
                             Currency = transactionInfo.Currency ?? string.Empty,
@@ -227,10 +228,10 @@ public partial class GamePlayerOrderController
                             AppleReceiptEnvironment = transactionInfo.Environment?.ToString() ?? string.Empty,
                             RawPayloadJson = JsonHelper.Serialize(new { orderId, transactionInfo.TransactionId, transactionInfo.Price, transactionInfo.Currency }),
                         };
-                        PurchaseOrderPaymentOutcome outcome;
+                        GamePlayerOrderPaymentOutcome outcome;
                         try
                         {
-                            outcome = await _paymentService.ConfirmPaidAsync(package.ApplicationId, gameOrderEntity.Environment ?? string.Empty, fact);
+                            outcome = await _paymentService.ConfirmPaidAsync(package.ApplicationId, gamePlayerOrder.Environment ?? string.Empty, fact);
                         }
                         catch (ArgumentException)
                         {
@@ -238,7 +239,7 @@ public partial class GamePlayerOrderController
                             return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         }
 
-                        if (outcome.Contended || (gameOrderEntity.Status == OrderStatusEnum.Unpaid && outcome.Result == ChannelTransactionResult.Duplicate))
+                        if (outcome.Contended || (gamePlayerOrder.Status == GamePlayerOrderStatusEnum.Unpaid && outcome.Result == ChannelTransactionResult.Duplicate))
                         {
                             // 同一交易的并发通知：另一路已认领（可能在投递前中断），本次不投递，交由后续投递入口补齐。
                             Response.StatusCode = 409;
@@ -253,7 +254,7 @@ public partial class GamePlayerOrderController
                             return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         }
 
-                        var confirmedOrder = outcome.Order ?? gameOrderEntity;
+                        var confirmedOrder = outcome.Order ?? gamePlayerOrder;
 
                         // 检查是否是沙盒模式
 
@@ -274,16 +275,16 @@ public partial class GamePlayerOrderController
 
                 if (applePayNotificationPayload.NotificationType == NotificationTypeV2.REFUND)
                 {
-                    var gameOrderEntity = await FindAppleOrderAsync(transactionInfo);
-                    if (gameOrderEntity != null && !await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gameOrderEntity))
+                    var gamePlayerOrder = await FindAppleOrderAsync(transactionInfo);
+                    if (gamePlayerOrder != null && !await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gamePlayerOrder))
                         { return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed)); }
-                    if (gameOrderEntity == null)
+                    if (gamePlayerOrder == null)
                     {
                         LogHelper.Warning($"Apple退款通知未找到订单 - transactionId:{transactionInfo.TransactionId}, originalTransactionId:{transactionInfo.OriginalTransactionId}");
                         return HttpJsonResultData<BaseOperationAckResponse>.Success();
                     }
 
-                    return await RefundOrderAsync(gameOrderEntity.Id, $"Apple refund: revocationReason={transactionInfo.RevocationReason}, revocationType={transactionInfo.RevocationType}");
+                    return await RefundOrderAsync(gamePlayerOrder.Id, $"Apple refund: revocationReason={transactionInfo.RevocationReason}, revocationType={transactionInfo.RevocationType}");
                 }
 
                 if (applePayNotificationPayload.NotificationType is NotificationTypeV2.REFUND_DECLINED or NotificationTypeV2.REFUND_REVERSED)
@@ -329,28 +330,28 @@ public partial class GamePlayerOrderController
         return new AppStoreServerApiClient(privateKey, keyId, issuerId, bundleId, ApplePayEnvironment.Sandbox, _httpClient);
     }
 
-    private async Task<GameOrderEntity?> FindAppleOrderAsync(JWSTransactionDecodedPayload transactionInfo)
+    private async Task<GamePlayerOrderEntity?> FindAppleOrderAsync(JWSTransactionDecodedPayload transactionInfo)
     {
-        GameOrderEntity? gameOrderEntity = null;
+        GamePlayerOrderEntity? gamePlayerOrder = null;
         if (!string.IsNullOrWhiteSpace(transactionInfo.TransactionId))
         {
-            gameOrderEntity = await PRepository.GetSingleAsync(m => m.AppleTransactionId == transactionInfo.TransactionId);
+            gamePlayerOrder = await PRepository.GetSingleAsync(m => m.AppleTransactionId == transactionInfo.TransactionId);
         }
 
-        if (gameOrderEntity == null && !string.IsNullOrWhiteSpace(transactionInfo.OriginalTransactionId))
+        if (gamePlayerOrder == null && !string.IsNullOrWhiteSpace(transactionInfo.OriginalTransactionId))
         {
-            gameOrderEntity = await PRepository.GetSingleAsync(m => m.AppleOriginalTransactionId == transactionInfo.OriginalTransactionId);
+            gamePlayerOrder = await PRepository.GetSingleAsync(m => m.AppleOriginalTransactionId == transactionInfo.OriginalTransactionId);
         }
 
-        if (gameOrderEntity == null &&
+        if (gamePlayerOrder == null &&
             !string.IsNullOrWhiteSpace(transactionInfo.AppAccountToken) &&
             Guid.TryParse(transactionInfo.AppAccountToken, out var uuid))
         {
             var orderId = GuidToLong(uuid);
-            gameOrderEntity = await PRepository.GetSingleAsync(m => m.Id == orderId);
+            gamePlayerOrder = await PRepository.GetSingleAsync(m => m.Id == orderId);
         }
 
-        return gameOrderEntity;
+        return gamePlayerOrder;
     }
 
     /// <summary>

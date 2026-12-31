@@ -1,3 +1,4 @@
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Foundation.Json;
 using System.Globalization;
 using GameFrameX.Client.Api.GameUserSession.Dto;
@@ -31,7 +32,7 @@ public class GameUserSessionController : BaseController
 
     private readonly SqlSugarRepository<GameUserArchiveEntity> _archiveRepository;
     private readonly SqlSugarRepository<GameUserEntity> _userRepository;
-    private readonly SqlSugarRepository<GameOrderEntity> _orderRepository;
+    private readonly SqlSugarRepository<GamePlayerOrderEntity> _orderRepository;
     private readonly SqlSugarRepository<GameAppServerConfigEntity> _serverConfigRepository;
 
     /// <summary>
@@ -43,7 +44,7 @@ public class GameUserSessionController : BaseController
     /// <param name="serverConfigRepository">游戏运营配置主库仓储</param>
     public GameUserSessionController(SqlSugarRepository<GameUserArchiveEntity> archiveRepository,
         SqlSugarRepository<GameUserEntity> userRepository,
-        SqlSugarRepository<GameOrderEntity> orderRepository,
+        SqlSugarRepository<GamePlayerOrderEntity> orderRepository,
         SqlSugarRepository<GameAppServerConfigEntity> serverConfigRepository)
     {
         _archiveRepository = archiveRepository;
@@ -115,7 +116,7 @@ public class GameUserSessionController : BaseController
 
             // 累计充值仅统计当前应用已到账的订单。
             var accountId = request.UserId.ToString(CultureInfo.InvariantCulture);
-            var orders = await _orderRepository.GetListAsync(x => x.ApplicationId == applicationId && x.AccountId == accountId && x.Status >= OrderStatusEnum.Shipped);
+            var orders = await _orderRepository.GetListAsync(x => x.ApplicationId == applicationId && x.AccountId == accountId && x.Status >= GamePlayerOrderStatusEnum.Shipped);
             var totalPay = orders.Sum(x => (long)x.Amount);
 
             var result = HttpJsonResultData<GameUserSessionLoginResponse>.Success(new GameUserSessionLoginResponse
@@ -133,7 +134,7 @@ public class GameUserSessionController : BaseController
                 HeartBeatIntervalIdle = HeartBeatIntervalIdleDefault,
             });
             return result;
-        }, failure => GamePlayerOrder.Services.PurchaseOrderService.IsUniqueViolation(failure)
+        }, failure => GamePlayerOrderStorage.IsUniqueViolation(failure)
                        || failure.GetBaseException() is Npgsql.PostgresException { SqlState: "25P02" });
     }
 

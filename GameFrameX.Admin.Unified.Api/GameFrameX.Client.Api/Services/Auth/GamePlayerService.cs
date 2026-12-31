@@ -1,3 +1,4 @@
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Client.Api.GamePlayer.Dto;
 using System.Security.Claims;
 using System.Globalization;
@@ -435,7 +436,7 @@ public sealed class GamePlayerService
             {
                 await database.Insertable(role).ExecuteCommandAsync();
             }
-            catch (Exception failure) when (PurchaseOrderService.IsUniqueViolation(failure))
+            catch (Exception failure) when (GamePlayerOrderStorage.IsUniqueViolation(failure))
             {
                 // 并发或提交后丢包时，必须从主库重新核对同一个角色的归属。
             }

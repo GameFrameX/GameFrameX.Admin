@@ -44,11 +44,11 @@ public class GameHomeServiceTests : IDisposable
         _db = new SqlSugarScope(new List<ConnectionConfig> { config, });
         var mainScope = _db.GetConnectionScope(ConfigId);
         mainScope.CodeFirst.InitTables<GameAreaEntity>();
-        mainScope.CodeFirst.InitTables<GameOrderEntity>();
+        mainScope.CodeFirst.InitTables<GamePlayerOrderEntity>();
         mainScope.CodeFirst.InitTables<GameUserEntity>();
         mainScope.CodeFirst.InitTables<GameHomeOnlineSampleEntity>();
         mainScope.CodeFirst.InitTables<GameAppPlayerProfileEntity>();
-        _authorization = new ReadServiceTestAuthorization(mainScope, "api/gameHome/getOnline", "api/gameHome/overview", "api/gameHome/onlineTrend", "api/gameOrder/page", "api/gameUser/page", "api/gameArea/page");
+        _authorization = new ReadServiceTestAuthorization(mainScope, "api/gameHome/getOnline", "api/gameHome/overview", "api/gameHome/onlineTrend", "api/gamePlayerOrder/page", "api/gameUser/page", "api/gameArea/page");
         _dbProvider = new FakeDbConnectionProvider(_db, ConfigId);
     }
 
@@ -140,12 +140,12 @@ public class GameHomeServiceTests : IDisposable
     {
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         // 今日订单 2 条 + 昨日订单 1 条（NotShipped，计入待发货待办但不计今日）
-        await SeedOrderAsync(20001L, now - 60, OrderStatusEnum.Completed);
-        await SeedOrderAsync(20002L, now - 120, OrderStatusEnum.NotShipped);
-        await SeedOrderAsync(20003L, now - 86400, OrderStatusEnum.NotShipped);
-        await SeedOrderAsync(20004L, now - 90, OrderStatusEnum.InitiateRefund);
-        await SeedOrderAsync(20005L, now - 86400, OrderStatusEnum.RefundAgreement);
-        await SeedOrderAsync(20006L, now - 30, OrderStatusEnum.Unpaid);
+        await SeedOrderAsync(20001L, now - 60, GamePlayerOrderStatusEnum.Completed);
+        await SeedOrderAsync(20002L, now - 120, GamePlayerOrderStatusEnum.NotShipped);
+        await SeedOrderAsync(20003L, now - 86400, GamePlayerOrderStatusEnum.NotShipped);
+        await SeedOrderAsync(20004L, now - 90, GamePlayerOrderStatusEnum.InitiateRefund);
+        await SeedOrderAsync(20005L, now - 86400, GamePlayerOrderStatusEnum.RefundAgreement);
+        await SeedOrderAsync(20006L, now - 30, GamePlayerOrderStatusEnum.Unpaid);
         // 玩家：今日新增 2 + 昨日 1
         await SeedPlayerAsync(30001L, now - 60);
         await SeedPlayerAsync(30002L, now - 120);
@@ -261,9 +261,9 @@ public class GameHomeServiceTests : IDisposable
         }).ExecuteCommandAsync();
     }
 
-    private async Task SeedOrderAsync(long id, long createdTime, OrderStatusEnum status)
+    private async Task SeedOrderAsync(long id, long createdTime, GamePlayerOrderStatusEnum status)
     {
-        await _db.GetConnectionScope(ConfigId).Insertable(new GameOrderEntity
+        await _db.GetConnectionScope(ConfigId).Insertable(new GamePlayerOrderEntity
         {
             Id = id,
             ApplicationId = ReadServiceTestAuthorization.ApplicationId,

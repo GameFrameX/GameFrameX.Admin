@@ -1,3 +1,5 @@
+using GameFrameX.Client.Api.GamePlayerOrder.Dto;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Core.Service.Base;
 using System.Security.Cryptography;
 using System.Text;
@@ -35,29 +37,46 @@ public sealed class GameSessionLogin
         database = users.Context;
         profiles = new ApplicationPlayerProfileService(database);
     }
-    public sealed class LoginEndpoint { }
+    public sealed class LoginEndpoint : Attribute { }
     internal const string ProviderPrefix = "GameSession/";
     internal const string ConfigurationSection = "GameSessionLogin";
     private readonly ISqlSugarClient database;
 
-    // 独立入口避免 MVC 请求和响应正文审计记录凭证。
-    public static void Map(WebApplication application)
-    {
-        MapLogin(application);
-        GamePlayerService.Map(application);
-        GamePlayerOrder.GamePlayerOrderController.MapPlayerOrders(application);
-    }
-
-    internal static void MapLogin(IEndpointRouteBuilder application)
-    {
-        application.MapPost("/api/GameAccount/Login", (HttpContext context, GameSessionLogin service, GameAccountLoginRequest request) =>
-            service.LoginAsync(context, request)).WithMetadata(new LoginEndpoint());
-    }
-
     private static string Digest(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 
-    private Task<IResult> LoginAsync(HttpContext context, GameAccountLoginRequest request)
-        => AuthenticateAsync(context, request, null);
+    internal async Task<IResult> LoginAsync(HttpContext context, GameAccountLoginRequest request)
+    {
+        if (request.Purpose == null)
+        {
+            return await AuthenticateAsync(context, request, null);
+        }
+
+        // 订单签名票据只能经机器签名入口申请。普通游戏登录不能获得签名密钥。
+        if (request.Purpose != "player-order" || request.Provider != WeChatMiniGameLoginProvider.ProviderName ||
+            request.Channel != WeChatMiniGameLoginProvider.ProviderName ||
+            context.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem] is not VerifiedSignatureKey { IsPlayerSession: false })
+        {
+            return ClientApiEnvelope.Forbidden();
+        }
+
+        if (request.Credential.ValueKind != JsonValueKind.Object || request.Credential.GetRawText().Length > 16384)
+        {
+            return ClientApiEnvelope.BadRequest();
+        }
+        GamePlayerOrderAuthorizeRequest? credential;
+        try
+        {
+            credential = JsonHelper.Deserialize<GamePlayerOrderAuthorizeRequest>(request.Credential.GetRawText(),
+                GameFrameX.Core.Serialization.JsonSerializerOptionsProvider.LoginCredential);
+        }
+        catch (JsonException)
+        {
+            return ClientApiEnvelope.BadRequest();
+        }
+        if (credential == null) { return ClientApiEnvelope.BadRequest(); }
+        var authorization = context.RequestServices.GetRequiredService<GamePlayerOrderAuthorizationService>();
+        return ClientApiEnvelope.Json(await authorization.AuthorizeAsync(context, request.PackageId, credential));
+    }
 
     internal Task<IResult> AuthorizePlayerAsync(HttpContext context, long packageId, string channel,
         Func<GameLoginIdentityEntity, string, Task<IResult>> action)
@@ -278,7 +297,7 @@ public sealed class GameSessionLogin
                     throw;
                 }
             }
-        }, failure => OptimisticRetry.IsVersionConflict(failure) || PurchaseOrderService.IsUniqueViolation(failure)
+        }, failure => OptimisticRetry.IsVersionConflict(failure) || GamePlayerOrderStorage.IsUniqueViolation(failure)
             || failure.GetBaseException() is Npgsql.PostgresException { SqlState: "25P02" });
     }
 
@@ -288,7 +307,7 @@ public sealed class GameSessionLogin
     private async Task<long?> PaymentOwnerAsync(long application, string payer, string? applicationName)
     {
         if (string.IsNullOrEmpty(payer)) { return null; }
-        var payment = await database.Queryable<GamePurchaseWeChatBindingEntity>().ClearFilter()
+        var payment = await database.Queryable<GameWeChatMiniGameBindingEntity>().ClearFilter()
             .SingleAsync(row => row.ApplicationId == application && row.PayerDigest == payer);
         if (payment == null) { return null; }
         if (payment.IsEnabled != true || payment.IsDeleted != false || payment.WeChatApplicationId != applicationName)
@@ -324,7 +343,7 @@ public sealed class GameSessionLogin
         catch (Exception failure)
         {
             await database.Ado.RollbackTranAsync();
-            if (!PurchaseOrderService.IsUniqueViolation(failure)) { throw; }
+            if (!GamePlayerOrderStorage.IsUniqueViolation(failure)) { throw; }
             return await FindAsync(digest);
         }
     }

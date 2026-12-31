@@ -136,14 +136,14 @@ public class GameRedeemCodeController : BaseController<GameRedeemCodeEntity>
             propertyItem.Id = propertyItem.ItemId;
         }
 
-        var reqPlayerSendItemRequest = new PlayerSendItemRequest
+        var reqGamePlayerOrderSendItemRequest = new GamePlayerOrderSendItemRequest
         {
             PlayerId = input.RoleId,
             Items = propItems,
         };
 
         // 和游戏服务器交互发送奖励
-        var content = await _httpClientFactory.PostJsonToStringAsync(GameServerEndpointUrlBuilder.Build(gameAreaEntity, GameServerEndpointKindEnum.Fulfillment, "req_player_send_item"), reqPlayerSendItemRequest);
+        var content = await _httpClientFactory.PostJsonToStringAsync(GameServerEndpointUrlBuilder.Build(gameAreaEntity, GameServerEndpointKindEnum.Fulfillment, "req_player_send_item"), reqGamePlayerOrderSendItemRequest);
         LogHelper.Info($"兑换码消费返回:{content}");
         var respPlayerSendItem = content.ToHttpJsonResult<PlayerSendItemResponse>();
         if (respPlayerSendItem.IsSuccess)

@@ -1,3 +1,4 @@
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using System.Globalization;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using GameFrameX.Entity.Business.Game;
@@ -11,14 +12,14 @@ namespace GameFrameX.Client.Api.GamePlayerOrder.WeChatMiniGame;
 public sealed class WeChatMiniGameOrderLookup
 {
     private readonly ISqlSugarClient _database;
-    private readonly IOptions<PurchaseOrderContractOptions> _contract;
+    private readonly IOptions<GamePlayerOrderOptions> _contract;
     private readonly IWeChatMiniGameOptionsProvider _optionsProvider;
     private readonly IWeChatMiniGameSessionStore _sessions;
     private readonly IWeChatMiniGameOrderQueryClient _client;
     private readonly TimeProvider _clock;
 
     /// <summary>初始化微信订单核对依赖。</summary>
-    public WeChatMiniGameOrderLookup(ISqlSugarClient database, IOptions<PurchaseOrderContractOptions> contract,
+    public WeChatMiniGameOrderLookup(ISqlSugarClient database, IOptions<GamePlayerOrderOptions> contract,
     IWeChatMiniGameOptionsProvider optionsProvider, IWeChatMiniGameSessionStore sessions, IWeChatMiniGameOrderQueryClient client, TimeProvider clock)
     {
         _database = database;
@@ -35,9 +36,9 @@ public sealed class WeChatMiniGameOrderLookup
         var now = _clock.GetUtcNow().ToUnixTimeSeconds();
         var retryBefore = now - 900;
         {
-            var orders = await _database.Queryable<GameOrderEntity>().Where(order =>
+            var orders = await _database.Queryable<GamePlayerOrderEntity>().Where(order =>
                     order.PayChannel == "wechatminigame" &&
-                    order.Status == GameFrameX.Entity.Enum.OrderStatusEnum.Unpaid && order.ExpiresAt <= now &&
+                    order.Status == GameFrameX.Entity.Enum.GamePlayerOrderStatusEnum.Unpaid && order.ExpiresAt <= now &&
                     (order.LastChannelQueryAt == null || order.LastChannelQueryAt < retryBefore))
                 .OrderBy(order => order.LastChannelQueryAt ?? 0).OrderBy(order => order.Id).Take(8).ToListAsync(cancellationToken);
             foreach (var order in orders)
@@ -46,8 +47,8 @@ public sealed class WeChatMiniGameOrderLookup
                     ? _optionsProvider.FindBound(order.ApplicationId, order.SourcePackageId, order.EffectivePackageId,
                         order.Environment, order.ChannelConfigRevision) : null;
 
-                var claimed = await _database.Updateable<GameOrderEntity>().SetColumns(row => row.LastChannelQueryAt == now)
-                    .Where(row => row.Id == order.Id && row.Status == GameFrameX.Entity.Enum.OrderStatusEnum.Unpaid &&
+                var claimed = await _database.Updateable<GamePlayerOrderEntity>().SetColumns(row => row.LastChannelQueryAt == now)
+                    .Where(row => row.Id == order.Id && row.Status == GameFrameX.Entity.Enum.GamePlayerOrderStatusEnum.Unpaid &&
                         (row.LastChannelQueryAt == null || row.LastChannelQueryAt < retryBefore)).ExecuteCommandAsync(cancellationToken);
                 if (claimed != 1) { continue; }
                 if (options == null || !options.EnableOrderLookup)
@@ -59,10 +60,10 @@ public sealed class WeChatMiniGameOrderLookup
                 if (order.ChannelPayerDigest == null)
                 {
                     // No payload was issued. A concurrent issuer must still see a payable, unexpired order.
-                    await _database.Updateable<GameOrderEntity>().SetColumns(row => new GameOrderEntity {
-                        Status = GameFrameX.Entity.Enum.OrderStatusEnum.Voided, ChannelQueryObservation = "expiredBeforePayload", UpdateTime = now })
+                    await _database.Updateable<GamePlayerOrderEntity>().SetColumns(row => new GamePlayerOrderEntity {
+                        Status = GameFrameX.Entity.Enum.GamePlayerOrderStatusEnum.Voided, ChannelQueryObservation = "expiredBeforePayload", UpdateTime = now })
                         .Where(row => row.Id == order.Id && row.ChannelPayerDigest == null && row.LastChannelQueryAt == now &&
-                            row.Status == GameFrameX.Entity.Enum.OrderStatusEnum.Unpaid).ExecuteCommandAsync(cancellationToken);
+                            row.Status == GameFrameX.Entity.Enum.GamePlayerOrderStatusEnum.Unpaid).ExecuteCommandAsync(cancellationToken);
                     continue;
                 }
                 var reviewQueue = _contract.Value.PaymentReviewQueue;
@@ -75,26 +76,26 @@ public sealed class WeChatMiniGameOrderLookup
                 }
                 if (reviewQueue is { Length: > 64 })
                     { throw new InvalidOperationException("PaymentReviewQueue 不能超过 64 个字符"); }
-                await _database.Updateable<GameOrderEntity>().SetColumns(row => new GameOrderEntity {
+                await _database.Updateable<GamePlayerOrderEntity>().SetColumns(row => new GamePlayerOrderEntity {
                     ChannelQueryObservation = observation.Status,
                     ObservedChannelTransactionId = row.ObservedChannelTransactionId ?? observation.TransactionId,
                     ObservedChannelPaidAt = row.ObservedChannelPaidAt ?? observation.PaidAt, PaymentReviewOwner = reviewQueue,
                     PaymentReviewDueAt = row.PaymentReviewDueAt ?? reviewDueAt })
-                    .Where(row => row.Id == order.Id && row.Status == GameFrameX.Entity.Enum.OrderStatusEnum.Unpaid &&
+                    .Where(row => row.Id == order.Id && row.Status == GameFrameX.Entity.Enum.GamePlayerOrderStatusEnum.Unpaid &&
                         row.LastChannelQueryAt == now).ExecuteCommandAsync(cancellationToken);
             }
         }
     }
 
-    private Task<int> CloseUnpaidAsync(GameOrderEntity order, long now, string reason) =>
-        _database.Updateable<GameOrderEntity>().SetColumns(row => new GameOrderEntity {
-            Status = GameFrameX.Entity.Enum.OrderStatusEnum.Voided, ChannelQueryObservation = reason, UpdateTime = now })
-            .Where(row => row.Id == order.Id && row.Status == GameFrameX.Entity.Enum.OrderStatusEnum.Unpaid &&
+    private Task<int> CloseUnpaidAsync(GamePlayerOrderEntity order, long now, string reason) =>
+        _database.Updateable<GamePlayerOrderEntity>().SetColumns(row => new GamePlayerOrderEntity {
+            Status = GameFrameX.Entity.Enum.GamePlayerOrderStatusEnum.Voided, ChannelQueryObservation = reason, UpdateTime = now })
+            .Where(row => row.Id == order.Id && row.Status == GameFrameX.Entity.Enum.GamePlayerOrderStatusEnum.Unpaid &&
                 row.LastChannelQueryAt == now && row.ExpiresAt <= now && row.ObservedChannelTransactionId == null).ExecuteCommandAsync();
 
     private sealed record Observation(string Status, string? TransactionId = null, long? PaidAt = null);
 
-    private async Task<Observation> ObserveAsync(WeChatMiniGameOptions options, GameOrderEntity order, CancellationToken cancellationToken)
+    private async Task<Observation> ObserveAsync(WeChatMiniGameOptions options, GamePlayerOrderEntity order, CancellationToken cancellationToken)
     {
         if (!long.TryParse(order.AccountId, NumberStyles.None, CultureInfo.InvariantCulture, out var userId)) { return new Observation("accountUnavailable"); }
         if (order.MerchantScope != options.MerchantScope) { return new Observation("merchantUnavailable"); }

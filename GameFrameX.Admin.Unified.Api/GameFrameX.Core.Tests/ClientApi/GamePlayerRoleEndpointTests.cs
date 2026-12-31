@@ -1051,7 +1051,7 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
     private static async Task SeedAsync(ClientApiTestDb database)
     {
         database.InitBusinessTables(typeof(GameUserEntity), typeof(GameLoginIdentityEntity), typeof(SessionKeyEntity), typeof(GameAppPlayerProfileEntity),
-            typeof(GamePenaltyEntity), typeof(GamePurchaseWeChatBindingEntity), typeof(GameRoleEntity));
+            typeof(GamePenaltyEntity), typeof(GameWeChatMiniGameBindingEntity), typeof(GameRoleEntity));
         database.SeedApplication(Application, "game-player");
         database.SeedAreaClassify(803, Application);
         database.SeedArea(Area, 803);
@@ -1092,7 +1092,7 @@ public sealed class GamePlayerRoleEndpointTests : IDisposable
         builder.Services.AddScoped(_ => new ClientApiSessionKeyIssuer(database.Repository<SessionKeyEntity>()));
         var host = builder.Build();
         host.MapControllers();
-        GameSessionLogin.Map(host);
+        GamePlayerService.Map(host);
         await host.StartAsync();
         return host;
     }

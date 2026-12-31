@@ -107,7 +107,7 @@ public static class MainDatabaseInitializer
             var table = Table(db, type);
             if (Exists(db, table)) { AddCheck(db, table, "ownership_scope", MixedCheckExpression(type)); }
         }
-        var bindingTable = Table(db, typeof(GamePurchaseWeChatBindingEntity));
+        var bindingTable = Table(db, typeof(GameWeChatMiniGameBindingEntity));
         if (Exists(db, bindingTable)) { AddCheck(db, bindingTable, "binding_scope", "application_id > 0 AND user_id > 0"); }
         EnsureActiveUniqueIndex<ApplicationEntity>(db, "ux_application_active_name", row => row.Name, row => row.IsDeleted == false, "is_deleted = false");
         EnsureActiveUniqueIndex<GameAppPackageEntity>(db, "ux_game_app_package_active_default", row => row.ApplicationId,

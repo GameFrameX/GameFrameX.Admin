@@ -43,7 +43,7 @@ test('所有已知渠道必须携带可信应用和来源分包，保留大整�
   for (const [payChannel, action] of Object.entries(expected)) {
     const url = buildNotifyUrl({applicationId: '9007199254740993', packageId: 42, payChannel})
     expect(url).toBe(`/9007199254740993/42/${action}`)
-    expect(url).not.toMatch(/[?#]|\/Notify|\/gameOrder\//)
+    expect(url).not.toMatch(/[?#]|\/Notify|\/gamePlayerOrder\//)
     expect(buildNotifyUrl({applicationId: 1, packageId: 42, payChannel: payChannel.toUpperCase()})).toBe(`/1/42/${action}`)
   }
 })

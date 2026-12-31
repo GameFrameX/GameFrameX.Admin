@@ -56,7 +56,7 @@ GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/AppManagement/GameAppPackageT
 GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/AppManagement/GameAppOpenAccessEntityTests.cs	appId	D12 负向断言：请求 DTO 无旧作用域属性（c406-keep）
 GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/GameAppDevice/GameAppDeviceContractTests.cs	appId	D12 负向断言：请求 DTO 无旧作用域属性（c406-keep）
 GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/MailCampaign/MailCampaignEntityServiceContractTests.cs	appId	D12 负向断言：DTO 属性集不含旧作用域字段（c406-keep）
-GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/GameOrder/GameOrderFulfillmentServiceContractTests.cs	appId	D12 负向断言：DTO 属性集不含旧作用域字段（c406-keep）
+GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/GamePlayerOrder/GamePlayerOrderFulfillmentServiceContractTests.cs	appId	D12 负向断言：DTO 属性集不含旧作用域字段（c406-keep）
 GameFrameX.Admin.Unified.Vue/src/views/gmCenter/controlledOperation/commandForm.test.ts	appId	D12 负向断言：运营命令出站请求不含旧字段（c406-keep）
 GameFrameX.Admin.Unified.Vue/src/views/clientDelivery/gamePaymentConfigEntity/notifyUrl.test.ts	tenant	D12 负向断言：公开回调 URL 不含旧查询字段（c406-keep）
 GameFrameX.Admin.Unified.Vue/src/views/clientDelivery/gamePaymentConfigEntity/notifyUrl.test.ts	appId	D12 负向断言：公开回调 URL 不含旧查询字段（c406-keep）

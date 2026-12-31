@@ -3,7 +3,7 @@ using GameFrameX.Application.Platform.Job;
 using GameFrameX.Core.Api;
 using GameFrameX.Core.DependencyInjection;
 using GameFrameX.Core.Service.Business;
-using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -30,8 +30,8 @@ public static class ProjectDependencyInjectionSetup
         "GameFrameX.Core.Middleware.GameAppRiskEnforcementModeResolver",
         "GameFrameX.Application.PlayerCenter.GamePenalty.GamePenaltyEnforcementService",
         "GameFrameX.Application.PlayerCenter.GameUser.GameUserPasswordService",
-        "GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentClient",
-        "GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment.FulfillmentDispatcher",
+        "GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment.FulfillmentClient",
+        "GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment.GamePlayerOrderFulfillmentDispatcher",
     };
 
     /// <summary>

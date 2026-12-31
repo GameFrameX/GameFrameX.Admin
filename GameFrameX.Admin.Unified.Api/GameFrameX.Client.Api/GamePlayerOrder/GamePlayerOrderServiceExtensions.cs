@@ -1,4 +1,5 @@
-using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using GameFrameX.Client.Api.GamePlayerOrder.WeChatMiniGame;
 using GameFrameX.Client.Api.Integrations.Payment;
@@ -14,7 +15,7 @@ internal static class GamePlayerOrderServiceExtensions
 {
     internal static void AddGamePlayerOrder(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddScoped<ISignatureKeyResolver, PurchaseSessionSignatureResolver>();
+        services.AddScoped<ISignatureKeyResolver, GamePlayerOrderSignatureResolver>();
         // 注册支付渠道服务
         services.AddPaymentChannels();
 
@@ -22,11 +23,11 @@ internal static class GamePlayerOrderServiceExtensions
         // （依赖 AddPaymentChannels 的 IPaymentChannelFactory + IHttpClientFactory，均已具备）
         services.AddScoped<IPayReceiptVerifier, GamePayReceiptVerifier>();
         // 玩家直连订单契约：分页游标签名密钥与页长边界；支付载荷提供者按渠道另行注册，未注册渠道在建单阶段判定为不可用
-        services.Configure<PurchaseOrderContractOptions>(configuration.GetSection(PurchaseOrderContractOptions.SectionName));
+        services.Configure<GamePlayerOrderOptions>(configuration.GetSection(GamePlayerOrderOptions.SectionName));
         services.AddSingleton(TimeProvider.System);
-        services.AddSingleton(provider => provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<PurchaseOrderContractOptions>>().Value);
+        services.AddSingleton(provider => provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<GamePlayerOrderOptions>>().Value);
 
-        services.AddScoped<IPurchaseOrderChannelBinding, PurchaseOrderChannelBinding>();
+        services.AddScoped<IGamePlayerOrderChannelBinding, GamePlayerOrderChannelBinding>();
         // 微信小游戏渠道程序集：配置读取 / 身份与订单查询客户端 / 支付载荷提供者 / 两个具名 HttpClient 由渠道自行注册；
         // 配置来源、会话持久化与订单绑定落库是宿主职责，已在上方登记
         services.AddWechatMiniGamePayment();
@@ -36,11 +37,11 @@ internal static class GamePlayerOrderServiceExtensions
         // 配置节 Fulfillment；签名密钥为空时回退环境变量 GAMEFRAMEX_GAME_HTTP_SIGN_SECRET（缺省不发送）
         services.AddSingleton(FulfillmentOptions.FromConfiguration(configuration));
         services.AddScoped<FulfillmentClient>();
-        services.AddScoped<FulfillmentIntentService>();
-        services.AddScoped<FulfillmentDispatcher>();
-        services.AddScoped<FulfillmentRefundService>();
-        services.AddScoped<FulfillmentReconciliationService>();
-        services.AddScoped<PurchaseOrderPaymentService>();
+        services.AddScoped<GamePlayerOrderFulfillmentIntentService>();
+        services.AddScoped<GamePlayerOrderFulfillmentDispatcher>();
+        services.AddScoped<GamePlayerOrderRefundService>();
+        services.AddScoped<GamePlayerOrderFulfillmentReconciliationService>();
+        services.AddScoped<GamePlayerOrderPaymentService>();
         services.AddTransient<LegacyPaymentExpiry>();
         services.AddHostedService<FulfillmentWorker>();
         services.AddScoped<WeChatMiniGameOrderLookup>();

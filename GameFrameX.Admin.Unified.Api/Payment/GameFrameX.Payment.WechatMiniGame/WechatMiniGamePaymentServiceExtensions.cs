@@ -5,11 +5,11 @@ namespace GameFrameX.Payment.WechatMiniGame;
 
 /// <summary>
 /// 微信小游戏虚拟支付的依赖注入入口。宿主须先注册 <see cref="IWeChatMiniGameOptionsSource"/>、<see cref="IWeChatMiniGameSessionStore"/>
-/// 与 <see cref="IPurchaseOrderChannelBinding"/> 的宿主实现（配置来源、会话持久化、订单绑定落库），再调用本扩展。
+/// 与 <see cref="IGamePlayerOrderChannelBinding"/> 的宿主实现（配置来源、会话持久化、订单绑定落库），再调用本扩展。
 /// </summary>
 /// <remarks>
 /// Dependency-injection entry of the WeChat mini-game virtual payment channel. The host must first register its own implementations of
-/// <see cref="IWeChatMiniGameOptionsSource"/>, <see cref="IWeChatMiniGameSessionStore"/> and <see cref="IPurchaseOrderChannelBinding"/>
+/// <see cref="IWeChatMiniGameOptionsSource"/>, <see cref="IWeChatMiniGameSessionStore"/> and <see cref="IGamePlayerOrderChannelBinding"/>
 /// (options source, session persistence and order binding persistence) before calling this extension.
 /// </remarks>
 public static class WechatMiniGamePaymentServiceExtensions

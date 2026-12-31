@@ -42,7 +42,7 @@ public sealed class GooglePaymentHandler : IPaymentChannelHandler
     /// <param name="httpClient">HTTP 客户端，当前实现未使用 / HTTP client, currently unused</param>
     /// <param name="optionSetting">支付配置，当前实现未使用 / Payment option setting, currently unused</param>
     /// <returns>订单创建结果；异常时为携带错误消息的失败结果 / The order creation result, or a failed result carrying the error message when an exception occurs</returns>
-    public async Task<PaymentChannelCreateOrderResponse> CreateOrderAsync(IGameOrderBase entity, object input, object user, HttpClient httpClient, IPaymentOptionSetting optionSetting)
+    public async Task<PaymentChannelCreateOrderResponse> CreateOrderAsync(IGamePlayerOrderBase entity, object input, object user, HttpClient httpClient, IPaymentOptionSetting optionSetting)
     {
         try
         {
@@ -76,7 +76,7 @@ public sealed class GooglePaymentHandler : IPaymentChannelHandler
     /// <param name="httpClient">HTTP 客户端，当前实现未使用（Google 请求由 <see cref="GooglePlayApiManager"/> 自行发起） / HTTP client, currently unused because Google requests are sent by <see cref="GooglePlayApiManager"/></param>
     /// <param name="optionSetting">支付配置，必须是 <see cref="GooglePaymentOptionSetting"/>；不能为 null / Payment option setting, which must be a <see cref="GooglePaymentOptionSetting"/>; must not be null</param>
     /// <returns>验证结果；失败时携带错误消息 / The verification result, which carries the error message on failure</returns>
-    public async Task<PaymentChannelVerifyReceiptResponse> VerifyReceiptAsync(IGameOrderBase entity, ITransactionData transactionData, HttpClient httpClient, IPaymentOptionSetting optionSetting)
+    public async Task<PaymentChannelVerifyReceiptResponse> VerifyReceiptAsync(IGamePlayerOrderBase entity, ITransactionData transactionData, HttpClient httpClient, IPaymentOptionSetting optionSetting)
     {
         try
         {

@@ -181,8 +181,8 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
     {
         using (var database = ClientApiTestDb.CreatePostgres())
         {
-            await PurchaseOrderTestContext.SeedAsync(database);
-            var purchase = PurchaseOrderTestContext.CreateController(database);
+            await GamePlayerOrderTestContext.SeedAsync(database);
+            var purchase = GamePlayerOrderTestContext.CreateController(database);
             var applicationId = database.TestApplication.Id;
             var kid = "player-test-" + applicationId;
             var key = database.MainDb.Queryable<AppSignatureKeyEntity>().Single(row => row.Kid == kid);
@@ -200,7 +200,7 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
                     Assert.Contains("api/GamePlayerOrder/" + action + "WithSession", routes);
                 }
 
-                var create = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(PurchaseOrderTestContext.Create(applicationId)));
+                var create = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(GamePlayerOrderTestContext.Create(applicationId)));
                 foreach (var action in new[] { "Create", "QueryOrder", "ListPendingOrders" })
                 {
                     var path = "/api/GameOrder/" + action;
@@ -227,7 +227,7 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
                 var sessionShaped = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
                 {
                     PackageId = CommerceTestContext.PackageId, Channel = "wechatminigame", PlayerId = "3001", AreaId = "2001", ExpectedEnvironment = "release",
-                    Order = new { AppId = applicationId, PackageId = CommerceTestContext.PackageId, AccountId = PurchaseOrderTestContext.UserId, PlayerId = "3001", AreaId = "2001",
+                    Order = new { AppId = applicationId, PackageId = CommerceTestContext.PackageId, AccountId = GamePlayerOrderTestContext.UserId, PlayerId = "3001", AreaId = "2001",
                         ProductId = "100121", Channel = "wechatminigame" }
                 }));
                 foreach (var entry in new[] { new SignedRoute("QueryOrder", query), new SignedRoute("ListPendingOrders", pending) })
@@ -245,13 +245,13 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
                 // 建单：未签名（即使带玩家 Bearer）一律被拒且不落单；FailClosed 401，其余模式 ScopeMismatch。
                 var unsignedCreate = await PostAsync(client, "/api/GamePlayerOrder/Create", create, bearer: bearer);
                 Assert.Equal(failClosed ? 401 : 200, unsignedCreate.Status);
-                Assert.Equal(failClosed ? (int)TransportErrorCode.SignatureInvalid : (int)PurchaseOrderErrorCode.ScopeMismatch, EnvelopeCode(unsignedCreate.Text));
+                Assert.Equal(failClosed ? (int)TransportErrorCode.SignatureInvalid : (int)GamePlayerOrderErrorCode.ScopeMismatch, EnvelopeCode(unsignedCreate.Text));
                 // 会话入口形态的请求体发给签名版 Create：签名与 Bearer 俱全也因未声明字段 400（校验失败体由 MVC 校验器给出）。
                 var sessionCreate = await PostAsync(client, "/api/GamePlayerOrder/Create", sessionShaped,
                     Signed(key, sessionShaped, "/api/GamePlayerOrder/Create"), bearer);
                 Assert.Equal(400, sessionCreate.Status);
                 Assert.Contains("ExpectedEnvironment", sessionCreate.Text);
-                Assert.Empty(await database.MainDb.Queryable<GameOrderEntity>().ToListAsync());
+                Assert.Empty(await database.MainDb.Queryable<GamePlayerOrderEntity>().ToListAsync());
             }
         }
     }
@@ -298,8 +298,6 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
             context.Request.Headers.ContainsKey(SignatureValidationMiddleware.ColaSignatureHeader),
             branch => branch.UseMiddleware<SignatureValidationMiddleware>());
         host.MapControllers();
-        GameSessionLogin.MapLogin(host);
-        GamePlayerOrderController.MapPlayerOrders(host);
         await host.StartAsync();
         return host;
     }

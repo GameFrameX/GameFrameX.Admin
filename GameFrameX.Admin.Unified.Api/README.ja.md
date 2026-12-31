@@ -309,7 +309,7 @@ public class MyService : ITransient, IDynamicApiController
 |------|--------|-------------|
 | `GameAppService` | `GameApp` | `/api/gameApp` |
 | `SystemUserService` | `SystemUser` | `/api/systemUser` |
-| `GameOrderService` | `GameOrder` | `/api/gameOrder` |
+| `GamePlayerOrderService` | `GamePlayerOrder` | `/api/gamePlayerOrder` |
 
 メソッド名も同様に後ろに繋がります：`Page()` → `/api/gameApp/page`、`ResetSecret()` → `/api/gameApp/resetSecret`。
 
@@ -504,8 +504,8 @@ Admin API の独立した JSON 設定はすべて `GameFrameX.Application/Config
 | ゲームキャラクター | `GameRoleEntityService` | キャラクター管理、サンドボックスモード切替、ゲームサーバーからのデータ同期 |
 | ゲームサーバー（区服） | `GameAreaEntityService` | サーバー管理、Docker コンテナのライフサイクル（作成 / 起動 / 停止 / 再起動） |
 | サーバー分類 | `GameAreaClassifyEntityService` | サーバークラスタの分類 |
-| 注文管理 | `GameOrderEntityService` | 決済注文、多軸フィルタ（状態 / キャラクター / サーバー / チャネル / プラットフォーム / 日付） |
-| 注文配送 | `GameOrderShipService` | 共有の配送ロジック。ゲームサーバー API を HTTP で呼んでアイテムを送付 |
+| 注文管理 | `GamePlayerOrderEntityService` | 決済注文、多軸フィルタ（状態 / キャラクター / サーバー / チャネル / プラットフォーム / 日付） |
+| 注文配送 | `GamePlayerOrderShipService` | 共有の配送ロジック。ゲームサーバー API を HTTP で呼んでアイテムを送付 |
 | ゲーム内メール | `GameMailEntityService` | メール送信、アイテム添付の解析、受信者検証 |
 | 引換コード | `GameRedeemCodeEntityService` | 引換コード管理、アイテム添付の解析 |
 | 引換コードチャネル | `GameRedeemCodeChannelEntityService` | 引換コードの配布チャネル |

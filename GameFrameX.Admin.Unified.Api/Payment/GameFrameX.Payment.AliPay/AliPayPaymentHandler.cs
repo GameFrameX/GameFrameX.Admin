@@ -49,7 +49,7 @@ public class AliPayPaymentHandler : IPaymentChannelHandler
     /// <param name="httpClient">HTTP客户端；本实现不使用 / HTTP client; not used by this implementation</param>
     /// <param name="optionSetting">支付配置，必须是 <see cref="AliPayOptionSetting"/> / Payment option setting; must be an <see cref="AliPayOptionSetting"/></param>
     /// <returns>订单创建结果，成功时 Token 为已签名的调起参数串；失败时携带错误信息 / The order creation result, whose Token is the signed parameter string on success and which carries the error message on failure</returns>
-    public Task<PaymentChannelCreateOrderResponse> CreateOrderAsync(IGameOrderBase entity, object input, object user, HttpClient httpClient, IPaymentOptionSetting optionSetting)
+    public Task<PaymentChannelCreateOrderResponse> CreateOrderAsync(IGamePlayerOrderBase entity, object input, object user, HttpClient httpClient, IPaymentOptionSetting optionSetting)
     {
         var settings = optionSetting as AliPayOptionSetting;
         if (settings == null)
@@ -124,7 +124,7 @@ public class AliPayPaymentHandler : IPaymentChannelHandler
     /// <param name="httpClient">HTTP客户端；本实现不使用 / HTTP client; not used by this implementation</param>
     /// <param name="optionSetting">支付配置，必须是 <see cref="AliPayOptionSetting"/> / Payment option setting; must be an <see cref="AliPayOptionSetting"/></param>
     /// <returns>验证结果；失败时携带错误信息 / The verification result, which carries the error message on failure</returns>
-    public Task<PaymentChannelVerifyReceiptResponse> VerifyReceiptAsync(IGameOrderBase entity, ITransactionData transactionData, HttpClient httpClient, IPaymentOptionSetting optionSetting)
+    public Task<PaymentChannelVerifyReceiptResponse> VerifyReceiptAsync(IGamePlayerOrderBase entity, ITransactionData transactionData, HttpClient httpClient, IPaymentOptionSetting optionSetting)
     {
         var settings = optionSetting as AliPayOptionSetting;
         if (settings == null)

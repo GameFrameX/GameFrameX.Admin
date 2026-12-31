@@ -1,0 +1,98 @@
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
+using GameFrameX.Payment.WechatMiniGame;
+using GameFrameX.Foundation.Json;
+using System.Text.Json;
+using GameFrameX.Client.Api.GamePlayerOrder.Dto;
+using GameFrameX.Client.Api.GamePlayerOrder.Services;
+using GameFrameX.Payment.Abstract;
+using GameFrameX.Core.Localization.Errors;
+using GameFrameX.Core.Service;
+using GameFrameX.Entity.Business.Game;
+using GameFrameX.Entity.Enum;
+using GameFrameX.Foundation.Http.Normalization;
+using Microsoft.AspNetCore.Mvc;
+using GameFrameX.Client.Api.Integrations.Payment;
+
+namespace GameFrameX.Client.Api.GamePlayerOrder;
+
+public partial class GamePlayerOrderController
+{
+    /// <summary>
+    /// 按实际路径和完整原文验应用签名，无需玩家 Bearer。
+    /// 每次建单独立处理。价格与奖励取自权威目录，应用须与签名匹配，账号须与角色和区服匹配。
+    /// 渠道不可用时订单仍已持久化，错误信封携带订单快照。
+    /// </summary>
+    /// <remarks>
+    /// Sign the actual path and full request body with the application key. No player token is required.
+    /// Each call is a separate purchase. A channel failure can return a persisted order in the error envelope.
+    /// </remarks>
+    /// <param name="request">建单请求 / Create-order request</param>
+    /// <returns>订单快照，或携带快照的业务拒绝信封 / Order snapshot, or a business rejection envelope carrying the snapshot</returns>
+    [HttpPost]
+    [ProducesResponseType(typeof(HttpJsonResultData<GamePlayerOrderCreateResponse>), 200)]
+    public async Task<HttpJsonResultData<GamePlayerOrderCreateResponse>> Create([FromBody] GamePlayerOrderCreateRequest request)
+    {
+        var database = PRepository.AsSugarClient();
+        var service = new GamePlayerOrderCreationService(database, _clock);
+        GamePlayerOrderIntent intent;
+        GamePlayerOrderCaller? caller;
+        try
+        {
+            intent = GamePlayerOrderIntentParser.Parse(request);
+            caller = await GamePlayerOrderScopeResolver.RequireCreationAsync(HttpContext, database, intent, request.PackageId);
+        }
+        catch (GamePlayerOrderException exception)
+        {
+            var errorCode = exception.PaymentCode is { } paymentCode ? (int)paymentCode : (int)exception.Code;
+            return HttpJsonResultData<GamePlayerOrderCreateResponse>.Error(errorCode, ErrorLocalizer.Localize(errorCode));
+        }
+
+        if (caller == null)
+        {
+            return HttpJsonResultData<GamePlayerOrderCreateResponse>.Error((int)PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
+        }
+
+        return await CreateVerifiedAsync(service, caller, intent, _clock, _miniGame, _payloadProviders, _httpClientFactory);
+    }
+
+    private static async Task<HttpJsonResultData<GamePlayerOrderCreateResponse>> CreateVerifiedAsync(
+        GamePlayerOrderCreationService service, GamePlayerOrderCaller caller, GamePlayerOrderIntent intent, TimeProvider clock,
+        IWeChatMiniGameOptionsProvider miniGame, IEnumerable<IPurchasePaymentPayloadProvider> providers, IHttpClientFactory clients,
+        long? expectedPrice = null)
+    {
+        GamePlayerOrderEntity order;
+        try
+        {
+            order = await service.CreateAsync(intent, caller, miniGame, expectedPrice);
+        }
+        catch (GamePlayerOrderException exception)
+        {
+            var errorCode = exception.PaymentCode is { } paymentCode ? (int)paymentCode : (int)exception.Code;
+            return HttpJsonResultData<GamePlayerOrderCreateResponse>.Error(errorCode, ErrorLocalizer.Localize(errorCode));
+        }
+
+        var snapshot = ToSnapshot<GamePlayerOrderCreateResponse>(order);
+        var payable = order.Status == GamePlayerOrderStatusEnum.Unpaid && clock.GetUtcNow().ToUnixTimeSeconds() < order.ExpiresAt;
+        if (!payable)
+        {
+            return HttpJsonResultData<GamePlayerOrderCreateResponse>.Success(snapshot);
+        }
+
+        var provider = providers.SingleOrDefault(candidate =>
+            string.Equals(candidate.Channel, order.PayChannel, StringComparison.OrdinalIgnoreCase));
+        JsonElement? payload = provider == null
+            ? null
+            : await provider.CreatePayloadAsync(GamePlayerOrderPaymentMapper.ToContract(order), clients.CreateClient(nameof(GamePlayerOrderCursorCodec)), CancellationToken.None);
+        if (payload == null)
+        {
+            // 已经持久化，返回单号供调用方核对，不能假定再次提交仍是同一单。
+            var unavailable = HttpJsonResultData<GamePlayerOrderCreateResponse>.Error((int)GamePlayerOrderErrorCode.ChannelUnavailable, ErrorLocalizer.Localize(GamePlayerOrderErrorCode.ChannelUnavailable));
+            unavailable.Data = snapshot;
+            return unavailable;
+        }
+
+        snapshot.PayPayload = payload;
+        snapshot.PayPayloadExpiresAt = order.ExpiresAt;
+        return HttpJsonResultData<GamePlayerOrderCreateResponse>.Success(snapshot);
+    }
+}

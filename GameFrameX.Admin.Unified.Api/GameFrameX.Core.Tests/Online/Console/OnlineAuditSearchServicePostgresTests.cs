@@ -43,7 +43,7 @@ public sealed class OnlineAuditSearchServicePostgresTests
                             Account = i == 74 ? "deep-match" : "batch", IsDeleted = false, LogDateTime = T4, CreatedTime = T4 });
                     }
                     ReadServiceTestAuthorization.Insert(db, new LogOperationEntity { Id = 76, ApplicationId = app, EventScope = "Application",
-                        SourceModule = "gameOrder", LogDateTime = T4, CreatedTime = T4, Account = "deep-match" });
+                        SourceModule = "gamePlayerOrder", LogDateTime = T4, CreatedTime = T4, Account = "deep-match" });
                     ReadServiceTestAuthorization.Insert(db, new LogOperationEntity { Id = 77, ApplicationId = app + 1, EventScope = "Application",
                         SourceModule = "gameMail", LogDateTime = T4, CreatedTime = T4, Account = "deep-match" });
                     for (var i = 1; i <= 3; i++)

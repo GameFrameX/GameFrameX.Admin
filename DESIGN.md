@@ -421,7 +421,7 @@ motion:
 | 载体 | 适用场景 | 宽度、默认值与交互契约 | 仓库典型示例（完整相对路径） |
 |---|---|---|---|
 | `BaseEditDialog`（模态 `Dialog`） | 标准 CRUD 新增/编辑（≤15 字段或分组可控） | 默认宽 `min(720px, calc(100vw - 32px))`；**默认 `scrollable: false`**（长表单须显式传 `scrollable`，按 `scrollMaxHeight: '65vh'` 限高滚动）、`draggable: true`；内置 `useEditDialog` + `:loading="submitting"` 防重 + `useRequiredFields`；**`views` 禁止直接调 `useEditDialog`** | `GameFrameX.Admin.Unified.Vue/src/views/playerCenter/gameUserEntity/component/EditDialog.vue`、`GameFrameX.Admin.Unified.Vue/src/views/serverCenter/gameAreaEntity/component/EditDialog.vue` |
-| `BaseActionDialog` | 发布、撤回、重试、审核、吊销等单次业务动作 | 默认宽 480px，传入数值 `width` 后统一限制在视口宽度减 32px 以内。默认禁止遮罩关闭，提交期间锁定确认、取消、关闭按钮和 Esc | `GameFrameX.Admin.Unified.Vue/src/views/commerceCenter/gameOrderFulfillmentEntity/component/ActionDialog.vue` |
+| `BaseActionDialog` | 发布、撤回、重试、审核、吊销等单次业务动作 | 默认宽 480px，传入数值 `width` 后统一限制在视口宽度减 32px 以内。默认禁止遮罩关闭，提交期间锁定确认、取消、关闭按钮和 Esc | `GameFrameX.Admin.Unified.Vue/src/views/commerceCenter/gamePlayerOrderFulfillment/component/ActionDialog.vue` |
 | 独立 `Dialog` | 只读详情、一次性密钥展示、需要专用步骤的复杂流程 | 宽度使用 `min(Npx, calc(100vw - 32px))`，危险操作仍须遵守分级确认规则 | `GameFrameX.Admin.Unified.Vue/src/views/clientDelivery/gameAppOpenAccess/component/SecretDialog.vue` |
 | 右侧 `Drawer` | 只读长详情/Diff 对比、需对照主列表的边查边处置面板、文件预览、集群状态 | 右侧滑出，桌面宽 `40vw–60vw`（窄屏自适应全宽），不打断原列表筛选上下文 | `GameFrameX.Admin.Unified.Vue/src/views/audit/logDiff/component/DetailDrawer.vue`、`GameFrameX.Admin.Unified.Vue/src/views/gmCenter/reportCase/component/HandleDrawer.vue`、`GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/gameMailEntity/component/InfoDrawer.vue` |
 | 独立页面 / 向导页 | 多步骤极高危流程（创建→Dry-Run→双人复核→执行）、大型系统配置单页 | 独立路由菜单或明确步骤状态机，提供刷新恢复与执行报告留痕 | `GameFrameX.Admin.Unified.Vue/src/views/serverCenter/gameAreaMerge/index.vue`、`GameFrameX.Admin.Unified.Vue/src/views/serverCenter/gameAreaProvision/index.vue`、`GameFrameX.Admin.Unified.Vue/src/views/system/platformLoggingConfig/index.vue` |
@@ -462,7 +462,7 @@ motion:
 ### 模板 2：指标汇总 + 明细列表页
 - **结构**：顶部 `SearchForm` 卡 + 指标汇总卡（显式 `display: grid` + 响应式 `.grid-cols-4`/`.grid-cols-2` + `.tabular-nums` + 独立加载与失败占位 `—`） + 明细 `CrudDataTable` 卡。
 - **关键契约**：汇总请求与列表查询共享过滤条件，刷新时同步更新；汇总失败不得静默显示 `0` 误导为无流水，须显示 `—` 与可重试错误提示。
-- **参考源码**：`GameFrameX.Admin.Unified.Vue/src/views/dashboard/home/index.vue`（概览卡基准）、`GameFrameX.Admin.Unified.Vue/src/views/commerceCenter/gameOrderEntity/index.vue`（汇总+明细结构，存量待按本规范补齐显式 grid、加载/错误态与 `numeric: true`）。
+- **参考源码**：`GameFrameX.Admin.Unified.Vue/src/views/dashboard/home/index.vue`（概览卡基准）、`GameFrameX.Admin.Unified.Vue/src/views/commerceCenter/gamePlayerOrder/index.vue`（汇总+明细结构，存量待按本规范补齐显式 grid、加载/错误态与 `numeric: true`）。
 
 ### 模板 3：高风险运营账本与处置页
 - **结构**：`SearchForm` + `CrudDataTable`（状态机门禁 `visible` 函数严格限定每行可执行动作） + 只读 `DetailDialog`/`Drawer` + 危险动作 `BaseActionDialog`（含影响对象回显、`<Message severity="warn|error">` 不可逆提示、操作原因必填与 `:loading` 防连点）。
@@ -602,6 +602,13 @@ AI Agent 在新建或修改前端 UI 前，必须按顺序完成以下核对：
 2. 确认目标页面归属 9 根运营中心目录之一，且不触碰 SuperAdmin 专属 `全局配置` 边界。
 3. 从 §10 五类标准模板选型，确认是否复用 `SearchForm` + `CrudDataTable`（显式 `showGridlines stripedRows`）+ `BaseEditDialog`（长表单显式 `scrollable`）+ `FieldHelp` + `ServerSelector`。
 4. 涉及新增菜单、路由、权限码或错误码时，先核对后端 `GlobalMenuSeedData` 与 `ErrorCode` 契约再写前端。
+
+#### 接口 DTO 命名与前端契约（强制）
+
+- 新增及重构的业务接口 DTO 统一按 `模块名 + 操作名 + Request/Response` 使用 PascalCase 命名。模块名采用完整业务名，操作名表达对外业务动作，省略 `Async` 和 HTTP 动词。示例为 `GamePlayerOrderCreateRequest`、`GamePlayerOrderCreateResponse`、`GamePlayerOrderPageRequest`、`GamePlayerOrderDetailResponse`。
+- 模块名在前，不使用 `CreateGamePlayerOrderRequest`、`PageGamePlayerOrderEntityRequest`、`GamePlayerOrderResponse` 等倒序、混入持久化类型或缺少操作名的写法。每个 C# 顶层 DTO 独立成文件，文件名与类型名一致。
+- 通用分页容器、主键请求和操作回执直接复用。`Dto/` 中的嵌套模型以内容名替代操作名，保留方向后缀，如 `GamePlayerOrderRoleOptionResponse`。内部快照放在 `Dto/` 之外，如 `GamePlayerOrderRewardSnapshot`。相同契约由多个动作共用时采用准确的公共操作名，禁止为改名复制模型。
+- 后端契约是命名来源。接口变更同步刷新 OpenAPI、重新生成前端客户端并更新调用方和契约测试。禁止手改生成类型或另建同义别名。第三方固定协议字段遵循外部契约。
 
 ### 16.2 AI 编码逐项自检表
 提交前逐项核查（新建/改造页面强制全部满足，存量页面按触碰范围渐进收敛）：
@@ -793,7 +800,7 @@ pnpm run test:e2e tests/<目标用例>.e2e.ts
 | **纯数字业务 ID（`roleId`/`accountId`/`areaId`/`gameShopId`/`templateId`/`serverCampaignId` 等）** | `numeric: true`（必填） | 均为 **右对齐**（内置 `showIdColumn` 主键首列维持 **居中**） | `.tabular-nums`（自动）；需要与字母混排或长雪花 ID 高辨识时可叠加 `.font-mono` | 严禁千分位逗号、严禁 `Number()` 截断雪花长 ID，如 `1894520192837` |
 | **混合字符串编号（第三方订单号、PlanId、AccessKey）与绝对时间** | 混合编号可选 `align: 'left'`；时间列 `bodyKey` + `formatUnix` | 均为 **左对齐**（表头与单元格一致） | 混合编号用 `.font-mono`；时间列用 `.tabular-nums` | 混合编号原值透传如 `ORD-20261213-A9F2`；绝对时间固定 24 小时补零 `2026-12-13 09:05:08`，空值显 `—` |
 
-- **手写子表与摘要卡同步适用**：非 `CrudDataTable` 场景（如 `GameFrameX.Admin.Unified.Vue/src/views/commerceCenter/gameOrderEntity/index.vue` 内的渠道/状态统计子表 `DataTable`、首页 KPI 卡）必须显式为 `<Column>` 加 `:headerStyle/:bodyStyle="{ textAlign: 'right' }"` 及 `bodyClass="tabular-nums"`（不可写无效的 `:align`）。
+- **手写子表与摘要卡同步适用**：非 `CrudDataTable` 场景（如 `GameFrameX.Admin.Unified.Vue/src/views/commerceCenter/gamePlayerOrder/index.vue` 内的渠道/状态统计子表 `DataTable`、首页 KPI 卡）必须显式为 `<Column>` 加 `:headerStyle/:bodyStyle="{ textAlign: 'right' }"` 及 `bodyClass="tabular-nums"`（不可写无效的 `:align`）。
 
 #### 对应验收方法
 1. **静态核查**：检查所有金额、数量、人数、百分比、权重、排序号与声明式纯数字业务 ID 列是否声明 `numeric: true`；检查混合编号是否套用 `.font-mono`、时间列是否套用 `.tabular-nums`；检查手写 `<Column>` 是否使用 `:headerStyle/:bodyStyle` 而非无效的 `:align`。

@@ -1,3 +1,4 @@
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 namespace GameFrameX.Core.Tests.GameBusiness;
 
 /// <summary>
@@ -25,8 +26,8 @@ public sealed class BusinessPageSearchKeyRemovalGuardTests
         "GameDockerTagService",
         "GameGoodsCatalogueService",
         "GameMailTemplateCategoryService",
-        "GameOrderService",
-        "GameOrderFulfillmentService",
+        "GamePlayerOrderService",
+        "GamePlayerOrderFulfillmentService",
         "GameRedeemCodeChannelService",
         "GameRoleService",
         "GameTimeJobService",

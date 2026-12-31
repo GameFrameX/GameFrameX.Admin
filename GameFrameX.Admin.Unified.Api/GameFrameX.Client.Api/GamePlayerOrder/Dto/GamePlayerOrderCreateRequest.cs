@@ -9,10 +9,10 @@ namespace GameFrameX.Client.Api.GamePlayerOrder.Dto;
 /// Player-direct create-order request. The application signs the body. Account ownership is verified against the role and area. Pricing and grants come from the catalog.
 /// </remarks>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class GamePlayerOrderCreateRequest : PurchasePlayerRequest
+public sealed class GamePlayerOrderCreateRequest : GamePlayerOrderIdentityRequest
 {
     /// <summary>应用主键，必须与签名密钥所属应用相同。</summary>
-    [JsonConverter(typeof(PurchaseApplicationIdentifierConverter))]
+    [JsonConverter(typeof(GamePlayerOrderApplicationIdentifierConverter))]
     public long AppId { get; set; }
 
     /// <summary>角色所属账号的规范十进制字符串，不作为身份凭证。</summary>

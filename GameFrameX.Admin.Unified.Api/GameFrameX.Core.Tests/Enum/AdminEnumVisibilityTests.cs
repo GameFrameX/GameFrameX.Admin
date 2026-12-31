@@ -61,10 +61,10 @@ public class AdminEnumVisibilityTests
         "GameFrameX.Core.Enum.Errors.ArchiveErrorCode",
         "GameFrameX.Core.Enum.Errors.GameHomeErrorCode",
         "GameFrameX.Core.Enum.Errors.AreaProvisionErrorCode",
-        "GameFrameX.Core.Enum.Errors.OrderErrorCode",
+        "GameFrameX.Core.Enum.Errors.GamePlayerOrderOperationErrorCode",
         "GameFrameX.Core.Enum.Errors.RedeemCodeErrorCode",
         "GameFrameX.Core.Enum.Errors.PaymentErrorCode",
-        "GameFrameX.Core.Enum.Errors.PurchaseOrderErrorCode",
+        "GameFrameX.Core.Enum.Errors.GamePlayerOrderErrorCode",
         "GameFrameX.Core.Enum.Errors.AreaMergeErrorCode",
         // ：Admin 业务域错误码枚举同规则豁免（服务端出站 + 码表由本地化 JSON 导出，不进前端枚举下拉）。
         "GameFrameX.Core.Enum.Errors.SystemUserErrorCode",
@@ -122,7 +122,7 @@ public class AdminEnumVisibilityTests
             return t.IsEnum && t.GetCustomAttribute<AdminEnumAttribute>() != null;
         }
 
-        Assert.True(IsAdminEnumVisible(typeof(OrderStatusEnum)));
+        Assert.True(IsAdminEnumVisible(typeof(GamePlayerOrderStatusEnum)));
         Assert.True(IsAdminEnumVisible(typeof(GameLanguage)));
         Assert.False(IsAdminEnumVisible(typeof(UnmarkedTestEnum)));
         Assert.True(IsAdminEnumVisible(typeof(RoleUsageEnum)));
@@ -133,7 +133,7 @@ public class AdminEnumVisibilityTests
     /// 前端依赖的 6 个枚举必须带 [AdminEnum] 标记，保证 enumDataList 按名读取仍可工作。
     /// </summary>
     [Theory]
-    [InlineData(typeof(OrderStatusEnum))]
+    [InlineData(typeof(GamePlayerOrderStatusEnum))]
     [InlineData(typeof(GameMailType))]
     [InlineData(typeof(GameMailStatus))]
     [InlineData(typeof(GameUserStatus))]

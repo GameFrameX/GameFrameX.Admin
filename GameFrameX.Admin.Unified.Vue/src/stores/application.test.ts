@@ -25,7 +25,7 @@ beforeEach(() => {
         removeItem: (key: string) => stored.delete(key),
     });
     vi.clearAllMocks();
-    buttons.mockResolvedValue({data: {data: ['gameOrder:page']}});
+    buttons.mockResolvedValue({data: {data: ['gamePlayerOrder:page']}});
     myList.mockResolvedValue({data: {data: {items: [{id: 101, name: 'A'}, {id: 202, name: 'B'}], total: 2}}});
 });
 
@@ -50,7 +50,7 @@ describe('application context', () => {
         const store = useApplicationStore();
         buttons.mockImplementationOnce(async () => {
             expect(store.selectedApplicationId).toBe('');
-            return {data: {data: ['gameOrder:page']}};
+            return {data: {data: ['gamePlayerOrder:page']}};
         });
         await store.initialize('alice');
         expect(store.selectedApplicationId).toBe('101');

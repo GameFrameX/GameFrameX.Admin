@@ -130,8 +130,8 @@ public static class PaymentVersions
             v.Id == versionId && v.ApplicationId == applicationId && v.ConfigId == configId && v.RevokedTime == null);
         if (version == null) { throw new InvalidOperationException("版本已失效"); }
         // 保守地保留全部尚未关单及已付原单的查询、退款与发货能力。
-        if (await db.Queryable<GameOrderEntity>().ClearFilter().AnyAsync(o => o.PaymentConfigVersionId == versionId &&
-            o.Status != OrderStatusEnum.Voided && o.Status != OrderStatusEnum.Refunded))
+        if (await db.Queryable<GamePlayerOrderEntity>().ClearFilter().AnyAsync(o => o.PaymentConfigVersionId == versionId &&
+            o.Status != GamePlayerOrderStatusEnum.Voided && o.Status != GamePlayerOrderStatusEnum.Refunded))
             { throw new InvalidOperationException("仍有订单使用该支付版本"); }
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         if (config.CurrentVersionId == versionId)

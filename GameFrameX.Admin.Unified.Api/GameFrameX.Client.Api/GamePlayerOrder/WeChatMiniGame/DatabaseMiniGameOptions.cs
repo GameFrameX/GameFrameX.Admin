@@ -1,3 +1,4 @@
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using System.Text.Json;
 using GameFrameX.Client.Api.Integrations.Payment;
@@ -28,7 +29,7 @@ public sealed class DatabaseMiniGameOptions : IWeChatMiniGameOptionsProvider
                 throw new InvalidOperationException("小游戏分包或支付环境槽位无效");
             }
 
-            var available = new PurchaseOrderContractOptions();
+            var available = new GamePlayerOrderOptions();
             foreach (var slot in package)
             {
                 var latest = _db.Queryable<GamePaymentConfigVersionEntity>().ClearFilter()
@@ -97,7 +98,7 @@ public sealed class DatabaseMiniGameOptions : IWeChatMiniGameOptionsProvider
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var versions = _db.Queryable<GamePaymentConfigVersionEntity>()
             .Where(v => v.ApplicationId == applicationId && v.PayChannel == "wechatminigame" && v.RevokedTime == null && v.IsDeleted == false)
-            .Where(v => SqlFunc.Subqueryable<GameOrderEntity>().Where(o =>
+            .Where(v => SqlFunc.Subqueryable<GamePlayerOrderEntity>().Where(o =>
                 o.ApplicationId == applicationId && o.SourcePackageId == packageId && o.EffectivePackageId == v.PackageId &&
                 o.PaymentConfigVersionId == v.Id && o.ChannelConfigRevision == v.Id && o.PayChannel == "wechatminigame" && o.IsDeleted == false &&
                 (o.PaidAt != null || o.ExpiresAt > now)).Any()).ToList();
@@ -117,16 +118,16 @@ public sealed class DatabaseMiniGameOptions : IWeChatMiniGameOptionsProvider
         }
     }
 
-    private PurchaseOrderContractOptions Current(long applicationId, long packageId)
+    private GamePlayerOrderOptions Current(long applicationId, long packageId)
     {
-        var available = new PurchaseOrderContractOptions();
+        var available = new GamePlayerOrderOptions();
         var source = _db.Queryable<GameAppPackageEntity>().First(x => x.Id == packageId && x.ApplicationId == applicationId);
         if (source == null)
         {
             return available;
         }
 
-        var effective = PaymentOptionSettingProvider.ResolveEffectivePackage(_db, source);
+        var effective = GamePlayerOrderPaymentPackage.ResolveEffectivePackage(_db, source);
         if (effective == null)
         {
             return available;
@@ -139,7 +140,7 @@ public sealed class DatabaseMiniGameOptions : IWeChatMiniGameOptionsProvider
             var item = FindBound(applicationId, packageId, effective.Id, slot.IsSandbox ? "sandbox" : "release", slot.CurrentVersionId);
             if (item == null || item.ConfigId != slot.Id)
             {
-                return new PurchaseOrderContractOptions();
+                return new GamePlayerOrderOptions();
             }
 
             available.WeChatMiniGames.Add(item);

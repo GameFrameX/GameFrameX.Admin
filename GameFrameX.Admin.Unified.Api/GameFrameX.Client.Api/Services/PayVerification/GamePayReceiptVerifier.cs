@@ -20,7 +20,7 @@ namespace GameFrameX.Client.Api.Services.PayVerification;
 public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
 {
     private readonly IPaymentChannelFactory _paymentChannelFactory;
-    private readonly Func<GameOrderEntity, string, IPaymentOptionSetting?> _originalSetting;
+    private readonly Func<GamePlayerOrderEntity, string, IPaymentOptionSetting?> _originalSetting;
     private readonly IHttpClientFactory _httpClientFactory;
 
     /// <summary>
@@ -47,7 +47,7 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
     /// <param name="order">待验真订单</param>
     /// <param name="request">验真请求</param>
     /// <returns>验真结果三态</returns>
-    public async Task<GamePayVerifyResponse> VerifyAsync(GameOrderEntity order, OrderReceiptVerificationRequest request)
+    public async Task<GamePayVerifyResponse> VerifyAsync(GamePlayerOrderEntity order, GamePlayerOrderVerifyRequest request)
     {
         var channelName = MapChannelName(order.PayChannel);
         if (channelName.Length == 0)
@@ -138,7 +138,7 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
             };
         }
 
-        var entityBase = new GameOrderBase
+        var entityBase = new GamePlayerOrderBase
         {
             Id = order.Id,
             PlayerId = order.PlayerId,
@@ -225,7 +225,7 @@ public sealed class GamePayReceiptVerifier : IPayReceiptVerifier
 
 
     /// <summary>订单的商品编号：只读订单 ProductId（业务唯一编号），没有回退到其他字段。</summary>
-    internal static string GetProductId(GameOrderEntity order)
+    internal static string GetProductId(GamePlayerOrderEntity order)
     {
         return order.ProductId ?? string.Empty;
     }

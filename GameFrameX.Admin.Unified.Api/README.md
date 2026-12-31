@@ -309,7 +309,7 @@ Route generation rules (memorize these — the frontend will call you 100% by th
 |------|--------|-------------|
 | `GameAppService` | `GameApp` | `/api/gameApp` |
 | `SystemUserService` | `SystemUser` | `/api/systemUser` |
-| `GameOrderService` | `GameOrder` | `/api/gameOrder` |
+| `GamePlayerOrderService` | `GamePlayerOrder` | `/api/gamePlayerOrder` |
 
 Method names are appended the same way: `Page()` → `/api/gameApp/page`, `ResetSecret()` → `/api/gameApp/resetSecret`.
 
@@ -504,8 +504,8 @@ Business modules for game operations; every service inherits the `GenericCrudSer
 | Game roles | `GameRoleEntityService` | Role management, sandbox mode toggling, data sync from game servers |
 | Game zones | `GameAreaEntityService` | Zone management, Docker container lifecycle (create / start / stop / restart) |
 | Zone categories | `GameAreaClassifyEntityService` | Zone cluster classification |
-| Order management | `GameOrderEntityService` | Payment orders, multi-dimension filtering (status / role / zone / channel / platform / date) |
-| Order fulfillment | `GameOrderShipService` | Shared delivery logic; calls the game server API over HTTP to deliver goods |
+| Order management | `GamePlayerOrderEntityService` | Payment orders, multi-dimension filtering (status / role / zone / channel / platform / date) |
+| Order fulfillment | `GamePlayerOrderShipService` | Shared delivery logic; calls the game server API over HTTP to deliver goods |
 | Game mail | `GameMailEntityService` | Mail sending, goods attachment parsing, recipient validation |
 | Redeem codes | `GameRedeemCodeEntityService` | Redeem code management, goods attachment parsing |
 | Redeem code channels | `GameRedeemCodeChannelEntityService` | Redeem code distribution channels |

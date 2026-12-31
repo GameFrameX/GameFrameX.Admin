@@ -1,3 +1,4 @@
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Client.Api.Integrations.Payment;
 using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.Enum;
@@ -58,11 +59,11 @@ public sealed class PaymentPackageScopeTests
                     IsDeleted = false, ConfigJson = "{}", Remark = ""
                 }).ExecuteCommand(); }
 
-            var effective = PaymentOptionSettingProvider.ResolveEffectivePackage(db, source, out var reason);
+            var effective = GamePlayerOrderPaymentPackage.ResolveEffectivePackage(db, source, out var reason);
             if (scenario is "missing" or "own-missing" or "own-off")
             {
                 Assert.Equal(scenario == "missing" ? parent.Id : source.Id, effective?.Id);
-                Assert.Equal(expected, PaymentOptionSettingProvider.MissingReason(db, source, "google", false));
+                Assert.Equal(expected, GamePlayerOrderPaymentPackage.MissingReason(db, source, "google", false));
             }
             else
             {

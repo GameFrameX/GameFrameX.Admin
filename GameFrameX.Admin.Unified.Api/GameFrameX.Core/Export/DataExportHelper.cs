@@ -26,7 +26,7 @@ public static class DataExportHelper
     /// <typeparam name="T">行数据类型（通常为实体 Response DTO）。</typeparam>
     /// <param name="rows">已查询并通过权限过滤的数据行。</param>
     /// <param name="columns">前端可见列白名单。</param>
-    /// <param name="fileSuffix">文件名后缀（业务名，如「游戏订单」）。</param>
+    /// <param name="fileSuffix">文件名后缀（业务名，如「玩家订单」）。</param>
     /// <returns>生成的二进制内容与文件名。</returns>
     public static async Task<ExportedExcelPayload> BuildExcelPayloadAsync<T>(
         IEnumerable<T> rows,

@@ -10,7 +10,7 @@ namespace GameFrameX.Client.Api.GamePlayerOrder.Dto;
 /// and later pages pass back the previous <c>nextCursor</c>.
 /// </remarks>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class GamePlayerOrderListPendingRequest : PurchasePlayerRequest
+public sealed class GamePlayerOrderListPendingRequest : GamePlayerOrderIdentityRequest
 {
     /// <summary>
     /// 当前区服的十进制字符串。

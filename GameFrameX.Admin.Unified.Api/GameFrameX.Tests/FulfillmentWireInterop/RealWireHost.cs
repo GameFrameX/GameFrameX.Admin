@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
-using GameFrameX.Application.CommerceCenter.GameOrder.Dto;
-using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Dto;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 using GameFrameX.Entity.Business.Game;
 
 namespace FulfillmentWireInterop;
@@ -21,12 +21,12 @@ internal sealed class RealWireHost : IWireHost
 
     private GameAreaEntity Area { get; }
 
-    public Task<FulfillmentResponse> GrantAsync(PlayerSendItemRequest request, bool wrongSecret = false) =>
+    public Task<FulfillmentResponse> GrantAsync(GamePlayerOrderSendItemRequest request, bool wrongSecret = false) =>
         (wrongSecret ? _bad : _good).GrantAsync(Area, request, CancellationToken.None);
 
-    public Task<FulfillmentResponse> QueryAsync(PlayerSendItemQueryRequest request) => _good.QueryAsync(Area, request, CancellationToken.None);
+    public Task<FulfillmentResponse> QueryAsync(GamePlayerOrderQueryDeliveryRequest request) => _good.QueryAsync(Area, request, CancellationToken.None);
 
-    public Task<FulfillmentResponse> RevokeAsync(PlayerRefundOrderRequest request) => _good.RevokeAsync(Area, request, CancellationToken.None);
+    public Task<FulfillmentResponse> RevokeAsync(GamePlayerOrderRefundRequest request) => _good.RevokeAsync(Area, request, CancellationToken.None);
 
     public async Task<JsonObject> FixtureStateAsync(string orderId)
     {

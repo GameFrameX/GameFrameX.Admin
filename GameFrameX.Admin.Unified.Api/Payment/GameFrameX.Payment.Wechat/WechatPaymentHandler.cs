@@ -84,7 +84,7 @@ public class WechatPaymentHandler : IPaymentChannelHandler
     /// <param name="httpClient">HTTP客户端；本实现不使用 / HTTP client; not used by this implementation</param>
     /// <param name="optionSetting">支付配置，必须是 <see cref="WechatPayOptionSetting"/> / Payment option setting; must be a <see cref="WechatPayOptionSetting"/></param>
     /// <returns>订单创建结果，成功时 Token 为调起参数 JSON；失败时携带错误信息 / The order creation result, whose Token is the invocation parameters as JSON on success and which carries the error message on failure</returns>
-    public async Task<PaymentChannelCreateOrderResponse> CreateOrderAsync(IGameOrderBase entity, object input, object user, HttpClient httpClient, IPaymentOptionSetting optionSetting)
+    public async Task<PaymentChannelCreateOrderResponse> CreateOrderAsync(IGamePlayerOrderBase entity, object input, object user, HttpClient httpClient, IPaymentOptionSetting optionSetting)
     {
         var settings = optionSetting as WechatPayOptionSetting;
         if (settings == null)
@@ -190,7 +190,7 @@ public class WechatPaymentHandler : IPaymentChannelHandler
     /// <param name="httpClient">HTTP客户端；本实现不使用 / HTTP client; not used by this implementation</param>
     /// <param name="optionSetting">支付配置，必须是 <see cref="WechatPayOptionSetting"/> / Payment option setting; must be a <see cref="WechatPayOptionSetting"/></param>
     /// <returns>验证结果；失败时携带错误信息 / The verification result, which carries the error message on failure</returns>
-    public async Task<PaymentChannelVerifyReceiptResponse> VerifyReceiptAsync(IGameOrderBase entity, ITransactionData transactionData, HttpClient httpClient, IPaymentOptionSetting optionSetting)
+    public async Task<PaymentChannelVerifyReceiptResponse> VerifyReceiptAsync(IGamePlayerOrderBase entity, ITransactionData transactionData, HttpClient httpClient, IPaymentOptionSetting optionSetting)
     {
         var settings = optionSetting as WechatPayOptionSetting;
         if (settings == null)
@@ -243,7 +243,7 @@ public class WechatPaymentHandler : IPaymentChannelHandler
         }
     }
 
-    private static PaymentChannelCreateOrderResponse BuildSuccess(IGameOrderBase entity, string token)
+    private static PaymentChannelCreateOrderResponse BuildSuccess(IGamePlayerOrderBase entity, string token)
     {
         var output = new WechatCreateOrderResponse
         {

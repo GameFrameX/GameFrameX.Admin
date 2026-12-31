@@ -63,8 +63,8 @@ public sealed class AdminEndpointReturnContractTests
         "GameFrameX.Application.Platform.OpenAccess.Dto.SecretCreateResponse.Secret",
         // Client host（批次 2 之前暂豁免）：游戏用户令牌 / Google OAuth 交换令牌为端点业务载荷本身
         // 经 code2Session 验证成功的登录响应仅回显本次 Admin 会话，不返回微信 session_key。
-        "GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame.Dto.WeChatMiniGameLoginResponse.AccessToken",
-        "GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame.Dto.WeChatMiniGameLoginResponse.SessionKeySecret",
+        "GameFrameX.Client.Api.GamePlayerOrder.Dto.GamePlayerOrderAuthorizeResponse.AccessToken",
+        "GameFrameX.Client.Api.GamePlayerOrder.Dto.GamePlayerOrderAuthorizeResponse.SessionKeySecret",
         "GameFrameX.Client.Api.GameAccount.Dto.GameAccountDetailResponse.AccessToken",
         "GameFrameX.Client.Api.GameAccount.Dto.GameAccountLoginResponse.AccessToken",
         "GameFrameX.Client.Api.GameAccount.Dto.GameAccountLoginResponse.SessionKeySecret",

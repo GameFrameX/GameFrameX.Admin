@@ -1,4 +1,4 @@
-using GameFrameX.Application.CommerceCenter.GameOrder;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Core.Const.MenuSeed;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Entity.Global;
@@ -105,11 +105,11 @@ public partial class GlobalMenuSeedData
             },
             new()
             {
-                Id = StableSeedId.Menu("gameOrderEntity:export"),
-                Key = "gameOrderEntity:export",
-                Pid = StableSeedId.Menu("route:gameOrderEntity"),
+                Id = StableSeedId.Menu("gamePlayerOrder:export"),
+                Key = "gamePlayerOrder:export",
+                Pid = StableSeedId.Menu("route:gamePlayerOrder"),
                 Type = MenuTypeEnum.Button,
-                Permission = MenuSeedRouteName.Of<GameOrderService>(nameof(GameOrderService.ExportAsync)),
+                Permission = MenuSeedRouteName.Of<GamePlayerOrderService>(nameof(GamePlayerOrderService.ExportAsync)),
                 Title = "导出订单",
                 IsHide = false,
                 IsKeepAlive = true,

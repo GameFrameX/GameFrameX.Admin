@@ -16,7 +16,7 @@ namespace GameFrameX.Payment.WechatMiniGame;
 public sealed class WeChatMiniGamePaymentPayloadProvider : IPurchasePaymentPayloadProvider
 {
     private const string ChannelName = "wechatminigame";
-    private readonly IPurchaseOrderChannelBinding _binding;
+    private readonly IGamePlayerOrderChannelBinding _binding;
     private readonly IWeChatMiniGameOptionsProvider _optionsProvider;
     private readonly IWeChatMiniGameSessionStore _sessionStore;
 
@@ -29,7 +29,7 @@ public sealed class WeChatMiniGamePaymentPayloadProvider : IPurchasePaymentPaylo
     /// <param name="optionsProvider">虚拟支付配置读取 / Virtual payment options provider</param>
     /// <param name="sessionStore">会话存储 / Session store</param>
     /// <param name="binding">订单付款人与商户作用域绑定 / Order payer and merchant scope binding</param>
-    public WeChatMiniGamePaymentPayloadProvider(IWeChatMiniGameOptionsProvider optionsProvider, IWeChatMiniGameSessionStore sessionStore, IPurchaseOrderChannelBinding binding)
+    public WeChatMiniGamePaymentPayloadProvider(IWeChatMiniGameOptionsProvider optionsProvider, IWeChatMiniGameSessionStore sessionStore, IGamePlayerOrderChannelBinding binding)
     {
         _binding = binding;
         _optionsProvider = optionsProvider;

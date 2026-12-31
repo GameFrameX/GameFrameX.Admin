@@ -69,7 +69,7 @@ export interface GameHomeOnlineTrendResponseHttpJsonResultData {
 /**
  * 首页运营驾驶舱聚合读数
  *
- * 纯聚合计数输出，非 CRUD Response，无 Id/RowVersion（同 `GameHomeOnlineResponse` / `GameOrderSummaryResponse` 先例）。
+ * 纯聚合计数输出，非 CRUD Response，无 Id/RowVersion（同 `GameHomeOnlineResponse` / `GamePlayerOrderSummaryResponse` 先例）。
  */
 export interface GameHomeOverviewResponse {
   /**
@@ -126,7 +126,7 @@ export interface GameHomeOverviewResponseHttpJsonResultData {
   /**
    * 首页运营驾驶舱聚合读数
    *
-   * 纯聚合计数输出，非 CRUD Response，无 Id/RowVersion（同 `GameHomeOnlineResponse` / `GameOrderSummaryResponse` 先例）。
+   * 纯聚合计数输出，非 CRUD Response，无 Id/RowVersion（同 `GameHomeOnlineResponse` / `GamePlayerOrderSummaryResponse` 先例）。
    */
   data?: GameHomeOverviewResponse;
   trackId?: string | null;

@@ -182,9 +182,9 @@ class Fixture:
         apps = {label: self.app('Business ' + label, 'BUSINESS_' + label) for label in ['A', 'B']}
         roles = {kind: self.role('business_' + kind, 1, keys) for kind, keys in {
             'mail': ['gameMailEntity:page', 'gameMailEntity:detail', 'gameMailEntity:send'],
-            'order': ['gameOrderEntity:page', 'gameOrderEntity:detail'],
-            'mailPage': ['gameMailEntity:page', 'gameMailEntity:send'], 'orderPage': ['gameOrderEntity:page'],
-            'reconcile': ['gameOrderFulfillmentEntity:page','gameOrderFulfillmentEntity:resend'], 'export': ['gameOrderEntity:export'], 'send': ['gameOrderEntity:send']}.items()}
+            'order': ['gamePlayerOrder:page', 'gamePlayerOrder:detail'],
+            'mailPage': ['gameMailEntity:page', 'gameMailEntity:send'], 'orderPage': ['gamePlayerOrder:page'],
+            'reconcile': ['gamePlayerOrderFulfillment:page','gamePlayerOrderFulfillment:resend'], 'export': ['gamePlayerOrder:export'], 'send': ['gamePlayerOrder:send']}.items()}
         user, password = self.account('business_acceptance')
         owner, owner_password = self.account('business_owner')
         template = self.rows("SELECT id FROM role_entity WHERE code='application_administrator'")[0]['id']
@@ -198,7 +198,7 @@ class Fixture:
             self.insert('game_mail_entity', dict(id=941500301+n, application_id=apps[label], area_id=area, title='Business mail '+label, body='Isolated acceptance', status=0, player_id_list_json=json.dumps([str(player)]), is_all_post=False, expiration_time=int(time.time())+86400, is_deleted=False, attachments_json='[]'))
             # 订单分包列有正数 CHECK（ck_positive_effective_package_id）与 (application_id, 分包) 组合外键：先登记真实分包再写订单（与 application-business-acceptance.fixture.py 同口径）。
             self.insert('game_app_package_entity', dict(id=941500801+n, application_id=apps[label], name=label, package_name='business.base.'+label, is_enabled=True, is_deleted=False))
-            self.insert('game_order_entity', dict(id=941500401+n, application_id=apps[label], area_id=area, player_id=str(player), account_id=str(941500201+n), order_id='Business order '+label, amount=100+n, status=2, content=json.dumps({'RewardsItem': [{'Id': 1, 'Count': 1}]}), product_id=str(941500501+n), source_package_id=941500801+n, effective_package_id=941500801+n, currency='CNY', pay_channel='acceptance', provider_transaction_id='business-'+label, is_sandbox=True, is_deleted=False, created_time=int(time.time())))
+            self.insert('game_player_order_entity', dict(id=941500401+n, application_id=apps[label], area_id=area, player_id=str(player), account_id=str(941500201+n), order_id='Business order '+label, amount=100+n, status=2, content=json.dumps({'RewardsItem': [{'Id': 1, 'Count': 1}]}), product_id=str(941500501+n), source_package_id=941500801+n, effective_package_id=941500801+n, currency='CNY', pay_channel='acceptance', provider_transaction_id='business-'+label, is_sandbox=True, is_deleted=False, created_time=int(time.time())))
         self.insert('game_mail_entity', dict(id=941500303, application_id=apps['A'], area_id=941500001, title='Business cross recipient', body='Must reject', status=0, player_id_list_json='["941500102"]', is_all_post=False, is_deleted=False, attachments_json='[]'))
         self.insert('game_mail_entity', dict(id=941500304, application_id=apps['A'], area_id=941500001, title='Business followup mail', body='Valid followup', status=0, player_id_list_json='["941500101"]', is_all_post=False, expiration_time=int(time.time())+86400, is_deleted=False, attachments_json='[]'))
         self.insert('file_entity', legacy_order_export(self.work/'api/GameFrameX.Web.Api/wwwroot', apps['B']))
@@ -208,7 +208,7 @@ class Fixture:
 
     def operations(self):
         apps = {label: self.app('operations-edge-' + label, 'OPERATIONS_' + label) for label in ['A', 'B']}
-        role = self.role('operations_read', 1, ['gameHome:overview', 'gameHome:onlineTrend', 'gameAreaEntity:page', 'gameMailTemplateCategoryEntity:page', 'gameOrderEntity:page', 'gameOrderEntity:detail', 'gameOrderEntity:summary'])
+        role = self.role('operations_read', 1, ['gameHome:overview', 'gameHome:onlineTrend', 'gameAreaEntity:page', 'gameMailTemplateCategoryEntity:page', 'gamePlayerOrder:page', 'gamePlayerOrder:detail', 'gamePlayerOrder:summary'])
         user, password = self.account('operations_read')
         self.grant(apps['A'], user, [role])
         for label in ['A', 'B']:
@@ -218,7 +218,7 @@ class Fixture:
             package_id = 941600801 if label == 'A' else 941600802
             self.insert('game_app_package_entity', dict(id=package_id, application_id=apps[label], name=label, package_name='operations.base.'+label, is_enabled=True, is_deleted=False))
             for n in range(2 if label == 'A' else 1):
-                self.insert('game_order_entity', dict(id=941600401+n+(10 if label == 'B' else 0), application_id=apps[label], area_id=areas[n]['id'], source_package_id=package_id, effective_package_id=package_id, currency='CNY', player_id='0', account_id='0', order_id='operations-order-'+(str(n) if label == 'A' else 'hidden'), amount=17 if label == 'A' else 99, status=2, content='{}', is_sandbox=True, is_deleted=False, created_time=int(time.time())))
+                self.insert('game_player_order_entity', dict(id=941600401+n+(10 if label == 'B' else 0), application_id=apps[label], area_id=areas[n]['id'], source_package_id=package_id, effective_package_id=package_id, currency='CNY', player_id='0', account_id='0', order_id='operations-order-'+(str(n) if label == 'A' else 'hidden'), amount=17 if label == 'A' else 99, status=2, content='{}', is_sandbox=True, is_deleted=False, created_time=int(time.time())))
         # 独立历史回归账号，沿用真实只读角色，避免影响原 operations_read 的单应用断言。
         env = dict(E2E_ACCOUNT='operations_read', E2E_PASSWORD=password, E2E_OPERATIONS_APPLICATION_ID=str(apps['A']), E2E_OPERATIONS_VISIBLE_MARKER='operations-A-marker', E2E_OPERATIONS_HIDDEN_MARKER='operations-B-marker')
         for scenario in ['back', 'forward', 'tab', 'reload', 'navigate', 'allowed', 'failure']:
@@ -276,9 +276,9 @@ class Fixture:
         elif args == ['snapshot']:
             result = {key: self.rows(query) for key, query in {
                 'mails': 'SELECT id,application_id,status FROM game_mail_entity ORDER BY id',
-                'orders': 'SELECT id,application_id,status FROM game_order_entity ORDER BY id',
+                'orders': 'SELECT id,application_id,status FROM game_player_order_entity ORDER BY id',
                 'files': 'SELECT id,application_id,file_scope,source_module,file_path,file_name,suffix,url FROM file_entity ORDER BY id',
-                'fulfillments': 'SELECT application_id,order_id,status,operator_id,type FROM game_order_fulfillment_entity ORDER BY id'}.items()}
+                'fulfillments': 'SELECT application_id,order_id,status,operator_id,type FROM game_player_order_fulfillment_entity ORDER BY id'}.items()}
             result['deliveries'] = json.loads((self.work/'deliveries.json').read_text())
             print(json.dumps(result))
         else:

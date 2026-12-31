@@ -135,7 +135,7 @@ src/
 │ systemAuth / systemUser / systemRole / systemMenu / systemConfig /
 │ globalMenu / globalDictType / globalLanguage / globalPlatform /
 │ gameAppReleaseVersion / gameAppAssetPackage / gameHomeEntity /
-│ gameOrderEntity / gameMailEntity / gameRedeemCodeEntity /
+│ gamePlayerOrder / gameMailEntity / gameRedeemCodeEntity /
 │ platformCaptchaConfig / platformJwtConfig / platformPasswordPolicyConfig …
 │
 ├── api-services/ # 過去の遺物ディレクトリ、空になったので無視

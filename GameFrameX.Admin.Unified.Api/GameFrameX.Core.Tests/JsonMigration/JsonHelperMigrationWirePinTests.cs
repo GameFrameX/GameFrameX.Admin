@@ -89,7 +89,7 @@ public sealed class JsonHelperMigrationWirePinTests
 
 
     [Fact]
-    public async Task PurchaseOrderCursor_BytesArePinned()
+    public async Task GamePlayerOrderCursor_BytesArePinned()
     {
         await AssertPinnedAsync("cursor.");
     }

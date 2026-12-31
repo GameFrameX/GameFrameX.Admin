@@ -131,10 +131,10 @@ public class RefundManagerContractTests
     [Fact]
     public async Task AppleWithoutBinding_RejectsUnsupportedBeforeReadingConfiguration()
     {
-        var service = new GameFrameX.Application.CommerceCenter.GameOrderFulfillment.GameOrderChannelRefundService(
+        var service = new GameFrameX.Application.CommerceCenter.GamePlayerOrderFulfillment.GamePlayerOrderChannelRefundService(
             new IRefundManager[] { new AppleRefundManager() }, null!, null!);
         var error = await Assert.ThrowsAsync<GameFrameX.Core.Exceptions.BusinessException>(() =>
-            service.RefundByOrderAsync(new GameFrameX.Entity.Business.Game.GameOrderEntity { PayChannel = "apple" }, "test"));
+            service.RefundByOrderAsync(new GameFrameX.Entity.Business.Game.GamePlayerOrderEntity { PayChannel = "apple" }, "test"));
         Assert.Equal((int)GameFrameX.Core.Enum.Errors.PaymentErrorCode.RefundNotSupported, error.Code);
     }
 
@@ -148,10 +148,10 @@ public class RefundManagerContractTests
     public async Task MissingBinding_ChecksCapabilityBeforeConfiguration(string channel, bool query,
         GameFrameX.Core.Enum.Errors.PaymentErrorCode expected)
     {
-        var service = new GameFrameX.Application.CommerceCenter.GameOrderFulfillment.GameOrderChannelRefundService(
+        var service = new GameFrameX.Application.CommerceCenter.GamePlayerOrderFulfillment.GamePlayerOrderChannelRefundService(
             new IRefundManager[] { new AppleRefundManager(), new GoogleRefundManager(), new XsollaRefundManager(), new AliPayRefundManager() },
             null!, null!);
-        var order = new GameFrameX.Entity.Business.Game.GameOrderEntity { PayChannel = channel };
+        var order = new GameFrameX.Entity.Business.Game.GamePlayerOrderEntity { PayChannel = channel };
         var error = await Assert.ThrowsAsync<GameFrameX.Core.Exceptions.BusinessException>(async () =>
         {
             if (query) { await service.QueryByOrderAsync(order); }
@@ -168,9 +168,9 @@ public class RefundManagerContractTests
     public async Task RefundPackage_IncompleteSnapshotNeverFallsBackToCurrentConfig(bool query, long? version, bool? sandbox)
     {
         // 即使来源包和生效包均存在于订单，缺版本或环境也必须在查库、联网前拒绝。
-        var service = new GameFrameX.Application.CommerceCenter.GameOrderFulfillment.GameOrderChannelRefundService(
+        var service = new GameFrameX.Application.CommerceCenter.GamePlayerOrderFulfillment.GamePlayerOrderChannelRefundService(
             new IRefundManager[] { new AliPayRefundManager() }, null!, null!);
-        var order = new GameFrameX.Entity.Business.Game.GameOrderEntity
+        var order = new GameFrameX.Entity.Business.Game.GamePlayerOrderEntity
         {
             ApplicationId = 101, SourcePackageId = 202, EffectivePackageId = 201, PayChannel = "alipay",
             PaymentConfigVersionId = version, IsSandbox = sandbox

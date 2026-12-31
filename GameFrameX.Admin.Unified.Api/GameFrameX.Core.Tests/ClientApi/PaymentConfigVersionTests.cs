@@ -97,7 +97,7 @@ public sealed class PaymentConfigVersionTests
                 Assert.Equal(original.AppKey, source.FindBound(app, 7001, 7001, "sandbox", original.VersionId)?.AppKey);
                 Assert.Null(source.FindBound(app, 7001, 7001, "release", original.VersionId));
                 Assert.Null(source.FindBound(app, 7001, 7002, "sandbox", original.VersionId));
-                db.InitBusinessTables(typeof(GameOrderEntity));
+                db.InitBusinessTables(typeof(GamePlayerOrderEntity));
                 var order = WeChatMiniGameDeliveryTests.NewOrder();
                 order.ApplicationId = app;
                 order.CatalogVersion = order.ProductType = order.GrantDigest = "fixture";
@@ -110,7 +110,7 @@ public sealed class PaymentConfigVersionTests
                 Assert.Contains(push, x => x.MessagePushToken == original.MessagePushToken);
                 Assert.Contains(push, x => x.MessagePushToken == current.MessagePushToken);
                 Assert.All(push, x => Assert.True(string.IsNullOrEmpty(x.AppKey)));
-                await db.MainDb.Updateable<GameOrderEntity>().SetColumns(o => o.ExpiresAt == 1).Where(o => o.Id == order.Id).ExecuteCommandAsync();
+                await db.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(o => o.ExpiresAt == 1).Where(o => o.Id == order.Id).ExecuteCommandAsync();
                 Assert.DoesNotContain(source.PushCredentials(app, 7001), x => x.MessagePushToken == original.MessagePushToken);
                 package.PackageKind = PackageKindEnum.Master;
                 await db.MainDb.Updateable(package).ExecuteCommandAsync();
@@ -124,7 +124,7 @@ public sealed class PaymentConfigVersionTests
                 child.PlatformInheritanceMode = InheritanceModeEnum.Disable;
                 await db.MainDb.Updateable(child).ExecuteCommandAsync();
                 Assert.Null(source.FindPayment(app, 7002, "sandbox"));
-                db.InitBusinessTables(typeof(GameOrderEntity));
+                db.InitBusinessTables(typeof(GamePlayerOrderEntity));
                 await Assert.ThrowsAsync<InvalidOperationException>(() => PaymentVersions.RevokeAsync(db.MainDb, app, config.Id, current.VersionId));
                 var revoke = await db.MainDb.Ado.UseTranAsync(() => PaymentVersions.RevokeAsync(db.MainDb, app, config.Id, current.VersionId));
                 Assert.True(revoke.IsSuccess, revoke.ErrorMessage);

@@ -51,7 +51,7 @@ public sealed class ManagedFileStaticAccessTests
                     }
                     Assert.False(await ManagedFileStaticAccess.CanServeAsync(db, "/Upload/999999.png", "https://admin.test/Upload/999999.png"));
                     Assert.False(await ManagedFileStaticAccess.CanServeAsync(db, "/Upload/legacy_orders.xlsx", "https://admin.test/Upload/legacy_orders.xlsx"));
-                    Assert.False(await ManagedFileStaticAccess.CanServeAsync(db, "/Export/gameOrder/orders_export.xlsx", "https://admin.test/Export/gameOrder/orders_export.xlsx"));
+                    Assert.False(await ManagedFileStaticAccess.CanServeAsync(db, "/Export/gamePlayerOrder/orders_export.xlsx", "https://admin.test/Export/gamePlayerOrder/orders_export.xlsx"));
                     Assert.True(await ManagedFileStaticAccess.CanServeAsync(db, "/images/logo.png", "https://admin.test/images/logo.png"));
                 }
             }

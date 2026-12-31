@@ -234,7 +234,7 @@ public sealed class ApplicationMembershipTests : IDisposable
         var mailRole = await TemplateAsync("MAIL", MailButton);
         await _host.SeedButtonAsync(PageMenu, "order:page");
         await _host.SeedButtonAsync(MailButton, "gameMail:page", PageMenu);
-        await _host.SeedButtonAsync(OrderButton, "gameOrder:page", PageMenu);
+        await _host.SeedButtonAsync(OrderButton, "gamePlayerOrder:page", PageMenu);
         await GrantFromSuperAdministratorAsync(application, ApplicationTestHost.SuperAdministrator, mailRole);
         await GrantFromSuperAdministratorAsync(application, ApplicationTestHost.OperatorA, await _host.AdministratorTemplateIdAsync());
         _host.SignIn(ApplicationTestHost.SuperAdministrator, superAdministrator: true);
@@ -248,7 +248,7 @@ public sealed class ApplicationMembershipTests : IDisposable
 
         // 平台身份不传导到应用：持只读模板的超级管理员只能执行该模板授予的动作。
         var read = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gameMail/page", BoundMenuIds = new HashSet<long> { MailButton }, };
-        var write = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gameOrder/page", BoundMenuIds = new HashSet<long> { OrderButton }, };
+        var write = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gamePlayerOrder/page", BoundMenuIds = new HashSet<long> { OrderButton }, };
         Assert.Equal(ApplicationEndpointDecision.Allowed, await _host.Authorization.AuthorizeEndpointAsync(ApplicationTestHost.SuperAdministrator, true, read, application));
         Assert.Equal(ApplicationEndpointDecision.ActionForbidden, await _host.Authorization.AuthorizeEndpointAsync(ApplicationTestHost.SuperAdministrator, true, write, application));
 
@@ -528,9 +528,9 @@ public sealed class ApplicationMembershipTests : IDisposable
         await _host.SeedButtonAsync(MailButton, "gameMail:page", PageMenu);
         var mailRole = await TemplateAsync("MAIL", MailButton);
         await _host.SeedButtonAsync(PageMenu, "order:page");
-        await _host.SeedButtonAsync(OrderButton, "gameOrder:page", PageMenu);
+        await _host.SeedButtonAsync(OrderButton, "gamePlayerOrder:page", PageMenu);
         var mailEndpoint = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gameMail/page", BoundMenuIds = new HashSet<long> { MailButton }, };
-        var orderEndpoint = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gameOrder/page", BoundMenuIds = new HashSet<long> { OrderButton }, };
+        var orderEndpoint = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gamePlayerOrder/page", BoundMenuIds = new HashSet<long> { OrderButton }, };
         await GrantFromSuperAdministratorAsync(applicationA, ApplicationTestHost.Member, mailRole);
 
         Assert.Equal(ApplicationEndpointDecision.Allowed, await _host.Authorization.AuthorizeEndpointAsync(ApplicationTestHost.Member, false, mailEndpoint, applicationA));
@@ -546,10 +546,10 @@ public sealed class ApplicationMembershipTests : IDisposable
     {
         var application = await _host.SeedApplicationAsync("ROMA");
         await _host.SeedButtonAsync(PageMenu, "order:page");
-        await _host.SeedButtonAsync(AutoWriteButton, "permission:auto:gameOrder:export", PageMenu, hidden: true);
+        await _host.SeedButtonAsync(AutoWriteButton, "permission:auto:gamePlayerOrder:export", PageMenu, hidden: true);
         await GrantFromSuperAdministratorAsync(application, ApplicationTestHost.Member, await TemplateAsync("PAGE_READER", PageMenu));
-        var write = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gameOrder/export", BoundMenuIds = new HashSet<long> { AutoWriteButton }, };
-        var read = new EndpointPermissionEntry { HttpMethod = "GET", RoutePath = "api/gameOrder/detail", BoundMenuIds = new HashSet<long> { AutoWriteButton }, };
+        var write = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gamePlayerOrder/export", BoundMenuIds = new HashSet<long> { AutoWriteButton }, };
+        var read = new EndpointPermissionEntry { HttpMethod = "GET", RoutePath = "api/gamePlayerOrder/detail", BoundMenuIds = new HashSet<long> { AutoWriteButton }, };
 
         Assert.Equal(ApplicationEndpointDecision.ActionForbidden, await _host.Authorization.AuthorizeEndpointAsync(ApplicationTestHost.Member, false, write, application));
         Assert.Equal(ApplicationEndpointDecision.ActionForbidden, await _host.Authorization.AuthorizeEndpointAsync(ApplicationTestHost.Member, false, read, application));
@@ -562,7 +562,7 @@ public sealed class ApplicationMembershipTests : IDisposable
     public async Task EndpointCheck_WithoutAnyApplication_RejectsMissingTarget()
     {
         _host.SignOut();
-        var endpoint = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gameOrder/page", };
+        var endpoint = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gamePlayerOrder/page", };
 
         Assert.Equal(ApplicationEndpointDecision.ApplicationNotFound, await _host.Authorization.AuthorizeEndpointAsync(ApplicationTestHost.Member, false, endpoint, 1));
     }
@@ -572,7 +572,7 @@ public sealed class ApplicationMembershipTests : IDisposable
     {
         var applicationA = await CreateApplicationAsync(ApplicationTestHost.OperatorA, "ROMA");
         var applicationB = await CreateApplicationAsync(ApplicationTestHost.OperatorB, "OTHER");
-        var endpoint = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gameOrder/page", };
+        var endpoint = new EndpointPermissionEntry { HttpMethod = "POST", RoutePath = "api/gamePlayerOrder/page", };
         _host.SignIn(ApplicationTestHost.SuperAdministrator, superAdministrator: true);
 
         Assert.Equal(ApplicationEndpointDecision.ApplicationNotFound, await _host.Authorization.AuthorizeEndpointAsync(ApplicationTestHost.SuperAdministrator, true, endpoint, applicationB));

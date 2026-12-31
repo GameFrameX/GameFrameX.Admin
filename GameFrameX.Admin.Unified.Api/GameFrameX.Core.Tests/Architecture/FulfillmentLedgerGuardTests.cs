@@ -3,24 +3,24 @@ using System.Text.RegularExpressions;
 
 namespace GameFrameX.Core.Tests.Architecture;
 
-// 发货账本收敛守护：订单履约只剩 game_order_fulfillment_entity 一本账，由 FulfillmentDispatcher 唯一推进。
-// 1) 旧实现（v1 签名协议、独立采购账本、运营操作记录表、分页快照表、GameOrderShipService、网页商城自发貨分支）的字面量不得回潮；
-// 2) 账本行写入只允许出现在 Application/CommerceCenter/GameOrder/Fulfillment/；
-// 3) 角色累充（AllRecharge）与订单 Shipped 状态写入只允许 FulfillmentDispatcher；
+// 发货账本收敛守护：订单履约只剩 game_player_order_fulfillment_entity 一本账，由 GamePlayerOrderFulfillmentDispatcher 唯一推进。
+// 1) 旧实现（v1 签名协议、独立采购账本、运营操作记录表、分页快照表、GamePlayerOrderShipService、网页商城自发貨分支）的字面量不得回潮；
+// 2) 账本行写入只允许出现在 Application/CommerceCenter/GamePlayerOrder/Fulfillment/；
+// 3) 角色累充（AllRecharge）与订单 Shipped 状态写入只允许 GamePlayerOrderFulfillmentDispatcher；
 // 4) 订单域直调游戏服发货路由（post_mail / req_player_send_item 家族）只允许 FulfillmentClient，禁止第二个投递入口。
 // 扫描对象为生产源码（剔除注释），测试程序集、构建产物与第三方支付镜像目录不参与。
 public sealed class FulfillmentLedgerGuardTests
 {
     private static readonly string RepositoryRoot = GetRepositoryRoot();
     private static readonly string FulfillmentDirectory =
-        Path.Combine(RepositoryRoot, "GameFrameX.Application", "CommerceCenter", "GameOrder", "Fulfillment") + Path.DirectorySeparatorChar;
-    private static readonly string DispatcherPath = Path.Combine(FulfillmentDirectory, "FulfillmentDispatcher.cs");
+        Path.Combine(RepositoryRoot, "GameFrameX.Application", "CommerceCenter", "GamePlayerOrder", "Fulfillment") + Path.DirectorySeparatorChar;
+    private static readonly string DispatcherPath = Path.Combine(FulfillmentDirectory, "GamePlayerOrderFulfillmentDispatcher.cs");
     private static readonly string FulfillmentClientPath = Path.Combine(FulfillmentDirectory, "FulfillmentClient.cs");
 
     // 订单域目录：应用层订单、账本、商城与商城失败单；客户端订单、商城与支付回调。邮件域与兑换码域不在此列，它们不是订单履约。
     private static readonly string[] OrderDomainPrefixes =
     {
-        "GameFrameX.Application/CommerceCenter/GameOrder/", "GameFrameX.Application/CommerceCenter/GameOrderFulfillment/",
+        "GameFrameX.Application/CommerceCenter/GamePlayerOrder/", "GameFrameX.Application/CommerceCenter/GamePlayerOrderFulfillment/",
         "GameFrameX.Application/CommerceCenter/GameWebShop/", "GameFrameX.Application/CommerceCenter/GameWebShopOrder/",
         "GameFrameX.Client.Api/GamePlayerOrder/", "GameFrameX.Client.Api/GameWebShop/", "GameFrameX.Client.Api/Integrations/Payment/",
     };
@@ -37,13 +37,13 @@ public sealed class FulfillmentLedgerGuardTests
     {
         "DispatchProtocol", "PurchaseOrderDeliveryState", "purchase_order_fulfill", "purchase-order-v1",
         "GamePurchaseOrderFulfillmentEntity", "GamePurchaseOperatorRequestEntity", "GamePurchaseOrderPageSnapshotEntity",
-        "GameOrderShipService", "FulfillmentLedgerIdempotencyStore", "PurchaseOrderTransactionResult",
+        "GamePlayerOrderShipService", "FulfillmentLedgerIdempotencyStore", "GamePlayerOrderTransactionResult",
         "WebShopPayChannel", "NotifyOrderLocks", "InsertFailedWebShopOrderAsync", "PreparedWebShopOrderRedo",
     };
 
-    private static readonly Regex LedgerWriteRegex = new(@"\.(Insertable|Updateable)(?:<[^>]*GameOrderFulfillmentEntity[^>]*>)?\s*\(", RegexOptions.Compiled);
+    private static readonly Regex LedgerWriteRegex = new(@"\.(Insertable|Updateable)(?:<[^>]*GamePlayerOrderFulfillmentEntity[^>]*>)?\s*\(", RegexOptions.Compiled);
     private static readonly Regex RechargeWriteRegex = new(@"\b\w+\.AllRecharge\s*==", RegexOptions.Compiled);
-    private static readonly Regex ShippedCompareRegex = new(@"\bStatus\s*==\s*OrderStatusEnum\.Shipped\b", RegexOptions.Compiled);
+    private static readonly Regex ShippedCompareRegex = new(@"\bStatus\s*==\s*GamePlayerOrderStatusEnum\.Shipped\b", RegexOptions.Compiled);
     private static readonly Regex SetColumnsRegex = new(@"\.SetColumns\s*\(", RegexOptions.Compiled);
 
     [Fact]
@@ -71,7 +71,7 @@ public sealed class FulfillmentLedgerGuardTests
         foreach (var source in EnumerateProductionSources())
         {
             var writes = LedgerWriteRegex.Matches(source.Code);
-            if (writes.Count == 0 || !source.Code.Contains("GameOrderFulfillmentEntity", StringComparison.Ordinal))
+            if (writes.Count == 0 || !source.Code.Contains("GamePlayerOrderFulfillmentEntity", StringComparison.Ordinal))
             {
                 continue;
             }
@@ -81,12 +81,12 @@ public sealed class FulfillmentLedgerGuardTests
                 continue;
             }
 
-            // GameOrderFulfillmentService 只读账本；其余任何文件对账本行 Insertable/Updateable 均判失败
+            // GamePlayerOrderFulfillmentService 只读账本；其余任何文件对账本行 Insertable/Updateable 均判失败
             offenders.Add(Relative(source.Path) + " -> " + writes.Count + " 处 Insertable/Updateable");
         }
 
         Assert.True(offenders.Count == 0,
-            "game_order_fulfillment_entity 的写入只允许出现在 GameFrameX.Application/CommerceCenter/GameOrder/Fulfillment/：" + Environment.NewLine + string.Join(Environment.NewLine, offenders));
+            "game_player_order_fulfillment_entity 的写入只允许出现在 GameFrameX.Application/CommerceCenter/GamePlayerOrder/Fulfillment/：" + Environment.NewLine + string.Join(Environment.NewLine, offenders));
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public sealed class FulfillmentLedgerGuardTests
             .ToList();
 
         Assert.True(offenders.Count == 0,
-            "GameRoleEntity.AllRecharge 写入只允许 FulfillmentDispatcher（账本结算）：" + Environment.NewLine + string.Join(Environment.NewLine, offenders));
+            "GameRoleEntity.AllRecharge 写入只允许 GamePlayerOrderFulfillmentDispatcher（账本结算）：" + Environment.NewLine + string.Join(Environment.NewLine, offenders));
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public sealed class FulfillmentLedgerGuardTests
             .ToList();
 
         Assert.True(offenders.Count == 0,
-            "OrderStatusEnum.Shipped 的赋值写入只允许 FulfillmentDispatcher：" + Environment.NewLine + string.Join(Environment.NewLine, offenders));
+            "GamePlayerOrderStatusEnum.Shipped 的赋值写入只允许 GamePlayerOrderFulfillmentDispatcher：" + Environment.NewLine + string.Join(Environment.NewLine, offenders));
     }
 
     /// <summary>
@@ -144,7 +144,7 @@ public sealed class FulfillmentLedgerGuardTests
             "订单域直调游戏服发货路由只允许 FulfillmentClient（禁止第二个投递入口）：" + Environment.NewLine + string.Join(Environment.NewLine, offenders));
     }
 
-    /// <summary>SetColumns 调用体内出现 Status == OrderStatusEnum.Shipped 即视为赋值写入（按括号配对截取整个调用）。</summary>
+    /// <summary>SetColumns 调用体内出现 Status == GamePlayerOrderStatusEnum.Shipped 即视为赋值写入（按括号配对截取整个调用）。</summary>
     private static bool SetColumnsAssignsShipped(string code)
     {
         foreach (Match match in SetColumnsRegex.Matches(code))

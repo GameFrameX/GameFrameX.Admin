@@ -37,6 +37,7 @@
         <ProjectReference Include="..\Payment\GameFrameX.Payment.Xsolla\GameFrameX.Payment.Xsolla.csproj"/>
         <ProjectReference Include="..\Payment\GameFrameX.Payment.AliPay\GameFrameX.Payment.AliPay.csproj"/>
         <ProjectReference Include="..\Payment\GameFrameX.Payment.Wechat\GameFrameX.Payment.Wechat.csproj"/>
+        <ProjectReference Include="..\Payment\GameFrameX.Payment.WechatMiniGame\GameFrameX.Payment.WechatMiniGame.csproj"/>
         <ProjectReference Include="..\Advertisement\GameFrameX.Advertisement.Abstract\GameFrameX.Advertisement.Abstract.csproj"/>
         <ProjectReference Include="..\Advertisement\GameFrameX.Advertisement.AdMob\GameFrameX.Advertisement.AdMob.csproj"/>
         <ProjectReference Include="..\Advertisement\GameFrameX.Advertisement.Pangle\GameFrameX.Advertisement.Pangle.csproj"/>

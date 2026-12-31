@@ -55,7 +55,7 @@ public class GameHomeService : IAdminApiController
         var mainDb = ResolveDb("首页运营驾驶舱聚合读数");
         var applicationId = await ApplicationReadGuard.RequireAsync(mainDb, "api/gameHome/overview");
         // 首页权不授予商业化或玩家读取权，各卡片按真实来源动作独立判断。
-        var canReadOrders = await OperationsReadAuthorization.CanReadAsync(mainDb, applicationId, "api/gameOrder/page");
+        var canReadOrders = await OperationsReadAuthorization.CanReadAsync(mainDb, applicationId, "api/gamePlayerOrder/page");
         var canReadPlayers = await OperationsReadAuthorization.CanReadAsync(mainDb, applicationId, "api/gameUser/page");
         var canReadAreas = await OperationsReadAuthorization.CanReadAsync(mainDb, applicationId, "api/gameArea/page");
 
@@ -63,13 +63,13 @@ public class GameHomeService : IAdminApiController
         var todayStart = new DateTimeOffset(DateTime.Now.Date).ToUnixTimeSeconds();
 
         // 订单读数：今日订单数 + 待办细分（待发货/退款中为全量待办视角，不限下单日期）
-        var orders = mainDb.Queryable<Entity.Business.Game.GameOrderEntity>()
+        var orders = mainDb.Queryable<Entity.Business.Game.GamePlayerOrderEntity>()
             .Where(u => u.ApplicationId == applicationId && u.IsDeleted == false)
             .Where(u => SqlFunc.Subqueryable<Entity.Business.Game.GameAreaEntity>()
                 .Where(area => area.Id == u.AreaId && area.ApplicationId == applicationId && area.IsDeleted == false).Any());
         var todayOrderCount = canReadOrders ? await orders.Clone().Where(u => u.CreatedTime >= todayStart).CountAsync() : 0;
-        var pendingShipmentCount = canReadOrders ? await orders.Clone().Where(u => u.Status == OrderStatusEnum.NotShipped).CountAsync() : 0;
-        var refundingCount = canReadOrders ? await orders.Clone().Where(u => u.Status == OrderStatusEnum.InitiateRefund || u.Status == OrderStatusEnum.RefundAgreement).CountAsync() : 0;
+        var pendingShipmentCount = canReadOrders ? await orders.Clone().Where(u => u.Status == GamePlayerOrderStatusEnum.NotShipped).CountAsync() : 0;
+        var refundingCount = canReadOrders ? await orders.Clone().Where(u => u.Status == GamePlayerOrderStatusEnum.InitiateRefund || u.Status == GamePlayerOrderStatusEnum.RefundAgreement).CountAsync() : 0;
 
         // 有效档案决定集合，保留的角色不能恢复停用玩家；新增时间取本应用建档时间。
         var profiles = mainDb.Queryable<Entity.Business.Game.GameAppPlayerProfileEntity>()

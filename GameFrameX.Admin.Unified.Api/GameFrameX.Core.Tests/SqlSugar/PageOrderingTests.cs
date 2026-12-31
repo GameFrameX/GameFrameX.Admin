@@ -1,6 +1,6 @@
 using GameFrameX.Core.Service.Config.Dto;
 using GameFrameX.Foundation.Orm.Entity;
-using GameFrameX.Application.CommerceCenter.GameOrder.Dto;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Dto;
 using GameFrameX.Application.NoticeCenter.GameAnnouncement.Dto;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Log;
@@ -122,7 +122,7 @@ public sealed class PageOrderingTests
         Assert.Equal(nameof(EntityBase.CreatedTime), db.EntityMaintenance.GetEntityInfoNoCache(typeof(LogOperationFields)).Single(nameof(EntityBase.CreatedTime)).DbColumnName);
         // 继承实体的 Response 只要不自己声明 [SugarTable]，同样是投影 DTO：MergeTable 后按属性名命中别名
         Assert.Equal(nameof(EntityBase.CreatedTime), db.EntityMaintenance.GetEntityInfoNoCache(typeof(GameAnnouncementResponse)).Single(nameof(EntityBase.CreatedTime)).DbColumnName);
-        Assert.Equal(nameof(EntityBase.CreatedTime), db.EntityMaintenance.GetEntityInfoNoCache(typeof(GameOrderResponse)).Single(nameof(EntityBase.CreatedTime)).DbColumnName);
+        Assert.Equal(nameof(EntityBase.CreatedTime), db.EntityMaintenance.GetEntityInfoNoCache(typeof(GamePlayerOrderDetailResponse)).Single(nameof(EntityBase.CreatedTime)).DbColumnName);
     }
 
     private static SqlSugarClient OpenConfiguredClient()

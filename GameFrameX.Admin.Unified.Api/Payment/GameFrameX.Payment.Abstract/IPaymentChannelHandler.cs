@@ -32,7 +32,7 @@ public interface IPaymentChannelHandler
     /// <param name="httpClient">HTTP客户端 / HTTP client</param>
     /// <param name="optionSetting">支付配置 / Payment option setting</param>
     /// <returns>订单创建结果；失败时携带错误信息 / The order creation result, which carries the error message on failure</returns>
-    Task<PaymentChannelCreateOrderResponse> CreateOrderAsync(IGameOrderBase entity, object input, object user, HttpClient httpClient, IPaymentOptionSetting optionSetting);
+    Task<PaymentChannelCreateOrderResponse> CreateOrderAsync(IGamePlayerOrderBase entity, object input, object user, HttpClient httpClient, IPaymentOptionSetting optionSetting);
 
     /// <summary>
     /// 验证支付回执（如支付通知或收据）
@@ -45,5 +45,5 @@ public interface IPaymentChannelHandler
     /// <param name="httpClient">HTTP客户端 / HTTP client</param>
     /// <param name="optionSetting">支付配置 / Payment option setting</param>
     /// <returns>验证结果；失败时携带错误信息 / The verification result, which carries the error message on failure</returns>
-    Task<PaymentChannelVerifyReceiptResponse> VerifyReceiptAsync(IGameOrderBase entity, ITransactionData transactionData, HttpClient httpClient, IPaymentOptionSetting optionSetting);
+    Task<PaymentChannelVerifyReceiptResponse> VerifyReceiptAsync(IGamePlayerOrderBase entity, ITransactionData transactionData, HttpClient httpClient, IPaymentOptionSetting optionSetting);
 }

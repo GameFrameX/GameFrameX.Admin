@@ -1,7 +1,8 @@
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Foundation.Json;
 using System.Net;
 using System.Text;
-using GameFrameX.Application.CommerceCenter.GameOrder.Dto;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Dto;
 using GameFrameX.Client.Api.GameRedeemCode.Dto;
 using GameFrameX.Client.Api.GameWebShop.Dto;
 using GameFrameX.Foundation.Http.Normalization;
@@ -34,19 +35,19 @@ internal sealed class ClientApiRecordingHttpHandler : HttpMessageHandler
     public static ClientApiRecordingHttpHandler WithGameServerDefaults(long createdPlayerId = 501001)
     {
         var handler = new ClientApiRecordingHttpHandler();
-        handler.SetJson("/game/api/req_player_create_order", HttpJsonResultData<string>.Success(JsonHelper.Serialize(new PlayerCreateOrderResponse
+        handler.SetJson("/game/api/req_player_create_order", HttpJsonResultData<string>.Success(JsonHelper.Serialize(new GamePlayerOrderRewardSnapshot
         {
             RoleId = createdPlayerId,
             ProductId = "9001",
             PriceId = 3001,
             Amount = 650u,
             IsNeedPay = true,
-            RewardsItem = new List<GameFrameX.Application.CommerceCenter.GameOrder.Dto.PropertyItemResponse> { new() { Id = 1, ItemId = 1, Count = 10, }, },
+            RewardsItem = new List<GameFrameX.Application.CommerceCenter.GamePlayerOrder.Dto.PropertyItemResponse> { new() { Id = 1, ItemId = 1, Count = 10, }, },
             MaxBuyCount = 1,
             AdventureSuffix = "main",
         })).ToString());
         handler.SetJson("/game/api/req_player_send_item", HttpJsonResultData<string>.Success(JsonHelper.Serialize(new GameFrameX.Client.Api.GameRedeemCode.Dto.PlayerSendItemResponse())).ToString());
-        handler.SetJson("/game/api/req_player_refund_order", HttpJsonResultData<string>.Success(JsonHelper.Serialize(new GameFrameX.Application.CommerceCenter.GameOrder.Dto.PlayerSendItemReceiptResponse())).ToString());
+        handler.SetJson("/game/api/req_player_refund_order", HttpJsonResultData<string>.Success(JsonHelper.Serialize(new GameFrameX.Application.CommerceCenter.GamePlayerOrder.Dto.GamePlayerOrderDeliveryReceiptResponse())).ToString());
         handler.SetJson("https://zlpay.zilancreative.com/submit.php", "window.location.replace('/pay/ok')");
         return handler;
     }

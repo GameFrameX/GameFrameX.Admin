@@ -1,3 +1,4 @@
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Client.Api.Services.PublicCallback;
 using GameFrameX.Entity.Business.Game.App;
@@ -147,7 +148,7 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
         var package = db.Queryable<GameAppPackageEntity>().First(x => x.Id == packageIdValue && x.IsEnabled == true && x.IsDeleted == false);
         if (package == null || package.ApplicationId <= 0) { return new List<GamePaymentConfigEntity>(); }
         var applicationId = package.ApplicationId;
-        var effective = ResolveEffectivePackage(db, package);
+        var effective = GamePlayerOrderPaymentPackage.ResolveEffectivePackage(db, package);
         if (effective == null) { return new List<GamePaymentConfigEntity>(); }
         var effectiveId = effective.Id;
         var query = db.Queryable<GamePaymentConfigEntity>()
@@ -176,12 +177,12 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
         var ids = current.Where(c => c.CurrentVersionId.HasValue).Select(c => c.CurrentVersionId!.Value).ToList();
         var versions = _database.Queryable<GamePaymentConfigVersionEntity>()
             .Where(v => v.ApplicationId == app && v.PayChannel == channel && v.RevokedTime == null && v.IsDeleted == false)
-            .Where(v => ids.Contains(v.Id) || SqlFunc.Subqueryable<GameOrderEntity>().Where(o =>
+            .Where(v => ids.Contains(v.Id) || SqlFunc.Subqueryable<GamePlayerOrderEntity>().Where(o =>
                 o.ApplicationId == app && ((registeredEndpoint && o.EffectivePackageId == sourceId) ||
                 (!registeredEndpoint && o.SourcePackageId == sourceId)) && o.EffectivePackageId == v.PackageId &&
                 o.PaymentConfigVersionId == v.Id && o.PayChannel == channel && o.IsSandbox == v.IsSandbox &&
-                o.IsDeleted == false && o.Status != OrderStatusEnum.Voided &&
-                (o.Status != OrderStatusEnum.Unpaid || o.ExpiresAt > now)).Any())
+                o.IsDeleted == false && o.Status != GamePlayerOrderStatusEnum.Voided &&
+                (o.Status != GamePlayerOrderStatusEnum.Unpaid || o.ExpiresAt > now)).Any())
             .OrderByDescending(v => v.VersionNumber).ToList();
         var proof = new CallbackVersions();
         context.Items[typeof(CallbackVersions)] = proof;
@@ -204,7 +205,7 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
         return proof.Options.Keys.ToList();
     }
 
-    internal static IPaymentOptionSetting? ForOriginalOrder(ISqlSugarClient database, GameOrderEntity order, string channel)
+    internal static IPaymentOptionSetting? ForOriginalOrder(ISqlSugarClient database, GamePlayerOrderEntity order, string channel)
     {
         if (order.PaymentConfigVersionId is not > 0) { return null; }
         var version = database.Queryable<GamePaymentConfigVersionEntity>().ClearFilter()
@@ -302,12 +303,7 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
         var packageId = GetCurrentPackageId(context);
         if (!packageId.HasValue) { return null; }
         var package = db.Queryable<GameAppPackageEntity>().First(u => u.Id == packageId.Value && u.IsEnabled == true);
-        return PackageMatchesScope(package) && (!applicationId.HasValue || package.ApplicationId == applicationId.Value) ? packageId : null;
-    }
-
-    public static bool PackageMatchesScope(GameAppPackageEntity? package)
-    {
-        return package != null && package.IsEnabled == true && package.IsDeleted == false && package.ApplicationId > 0;
+        return GamePlayerOrderPaymentPackage.PackageMatchesScope(package) && (!applicationId.HasValue || package.ApplicationId == applicationId.Value) ? packageId : null;
     }
 
     /// <summary>
@@ -350,35 +346,5 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
     private static string? NormalizeChannel(string channelName)
     {
         return channelName?.Trim().ToLowerInvariant();
-    }
-
-    /// <summary>关闭优先，继承时禁止任何自有槽位，母包必须同应用且直接提供配置。</summary>
-    internal static GameAppPackageEntity? ResolveEffectivePackage(ISqlSugarClient db, GameAppPackageEntity source)
-        => ResolveEffectivePackage(db, source, out _);
-
-    internal static GameAppPackageEntity? ResolveEffectivePackage(ISqlSugarClient db, GameAppPackageEntity source, out string reason)
-    {
-        reason = PaymentPackageScope.RejectedMessage;
-        if (!PackageMatchesScope(source)) { return null; }
-        if (source.PlatformInheritanceMode == InheritanceModeEnum.Override) { return source; }
-        reason = "分包已关闭支付";
-        if (source.PlatformInheritanceMode != InheritanceModeEnum.Inherit) { return null; }
-        reason = "继承与自有配置冲突";
-        if (db.Queryable<GamePaymentConfigEntity>().ClearFilter().Any(x => x.PackageId == source.Id && x.IsDeleted == false)) { return null; }
-        reason = "继承不成立";
-        if (source.PackageKind != PackageKindEnum.Derived || source.ParentPackageId is not > 0 || source.ParentPackageId == source.Id) { return null; }
-        var parentId = source.ParentPackageId.Value;
-        var parent = db.Queryable<GameAppPackageEntity>().ClearFilter().First(x => x.Id == parentId && x.ApplicationId == source.ApplicationId);
-        if (parent == null || parent.ParentPackageId != null || parent.PackageKind == PackageKindEnum.Derived ||
-            parent.PlatformInheritanceMode == InheritanceModeEnum.Inherit) { return null; }
-        reason = "母包支付已关闭";
-        return PackageMatchesScope(parent) && parent.PlatformInheritanceMode == InheritanceModeEnum.Override ? parent : null;
-    }
-
-    internal static string MissingReason(ISqlSugarClient db, GameAppPackageEntity source, string channel, bool sandbox)
-    {
-        if (source.PlatformInheritanceMode == InheritanceModeEnum.Inherit) { return "母包缺配置"; }
-        return db.Queryable<GamePaymentConfigEntity>().ClearFilter().Any(c => c.PackageId == source.Id && c.ApplicationId == source.ApplicationId &&
-            c.PayChannel == channel && c.IsSandbox == sandbox && c.IsDeleted == false && c.IsEnabled == false) ? "支付配置已停用" : "缺配置";
     }
 }

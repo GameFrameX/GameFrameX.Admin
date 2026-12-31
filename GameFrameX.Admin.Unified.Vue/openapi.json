@@ -37860,1851 +37860,6 @@
         }
       }
     },
-    "/api/gameOrder/delete": {
-      "post": {
-        "tags": [
-          "gameOrder"
-        ],
-        "summary": "删除",
-        "operationId": "GameOrderDeletePost",
-        "parameters": [
-          {
-            "name": "X-Application-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "pattern": "^[1-9][0-9]*$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BaseDeleteRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BaseDeleteRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/BaseDeleteRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/gameOrder/detail": {
-      "get": {
-        "tags": [
-          "gameOrder"
-        ],
-        "summary": "详情与列表采用相同的有效区服归属，损坏父链、跨应用与不存在的订单统一隐藏。",
-        "operationId": "GameOrderDetailGet",
-        "parameters": [
-          {
-            "name": "Id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "maximum": 9.223372036854776E+18,
-              "minimum": 1,
-              "type": "integer",
-              "format": "int64"
-            }
-          },
-          {
-            "name": "X-Application-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "pattern": "^[1-9][0-9]*$",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "errorCode",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/GameOrderResponse"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "errorCode": {
-                      "type": "string",
-                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "errorCode",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/GameOrderResponse"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "errorCode": {
-                      "type": "string",
-                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "errorCode",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/GameOrderResponse"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "errorCode": {
-                      "type": "string",
-                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/gameOrder/export": {
-      "post": {
-        "tags": [
-          "gameOrder"
-        ],
-        "summary": "按当前应用的订单查看权与独立导出权生成受控 Excel 导出文件并持久化文件记录（不提供静态直链）。",
-        "operationId": "GameOrderExportPost",
-        "parameters": [
-          {
-            "name": "X-Application-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "pattern": "^[1-9][0-9]*$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PageGameOrderEntityRequestDataExportRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PageGameOrderEntityRequestDataExportRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/PageGameOrderEntityRequestDataExportRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/gameOrder/page": {
-      "post": {
-        "tags": [
-          "gameOrder"
-        ],
-        "summary": "分页查询",
-        "operationId": "GameOrderPagePost",
-        "parameters": [
-          {
-            "name": "X-Application-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "pattern": "^[1-9][0-9]*$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PageGameOrderEntityRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PageGameOrderEntityRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/PageGameOrderEntityRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "errorCode",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/GameOrderResponseSqlSugarPagedList"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "errorCode": {
-                      "type": "string",
-                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "errorCode",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/GameOrderResponseSqlSugarPagedList"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "errorCode": {
-                      "type": "string",
-                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "errorCode",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/GameOrderResponseSqlSugarPagedList"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "errorCode": {
-                      "type": "string",
-                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/gameOrder/send": {
-      "post": {
-        "tags": [
-          "gameOrder"
-        ],
-        "summary": "游戏支付订单人工补发（高风险）。在订单上新建一条独立的补偿意图并立即投递，必须带操作人（当前登录 Admin）：\n独立幂等键 + OperatorId 落账，不改动订单状态、不重复累加角色累充。采购意图在途或重试耗尽时拒绝。",
-        "operationId": "GameOrderSendPost",
-        "parameters": [
-          {
-            "name": "X-Application-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "pattern": "^[1-9][0-9]*$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddGameOrderEntityRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddGameOrderEntityRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddGameOrderEntityRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/gameOrder/summary": {
-      "post": {
-        "tags": [
-          "gameOrder"
-        ],
-        "summary": "独立校验统计动作后，仅汇总当前应用有效区服的订单；区服筛选不扩大应用范围。",
-        "operationId": "GameOrderSummaryPost",
-        "parameters": [
-          {
-            "name": "X-Application-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "pattern": "^[1-9][0-9]*$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PageGameOrderEntityRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PageGameOrderEntityRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/PageGameOrderEntityRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "errorCode",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/GameOrderSummaryResponse"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "errorCode": {
-                      "type": "string",
-                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "errorCode",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/GameOrderSummaryResponse"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "errorCode": {
-                      "type": "string",
-                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "errorCode",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/GameOrderSummaryResponse"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "errorCode": {
-                      "type": "string",
-                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/gameOrder/update": {
-      "post": {
-        "tags": [
-          "gameOrder"
-        ],
-        "summary": "更新",
-        "operationId": "GameOrderUpdatePost",
-        "parameters": [
-          {
-            "name": "X-Application-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "pattern": "^[1-9][0-9]*$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateGameOrderEntityRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateGameOrderEntityRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateGameOrderEntityRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/gameOrderFulfillment/compensate": {
-      "post": {
-        "tags": [
-          "gameOrderFulfillment"
-        ],
-        "summary": "人工补偿（高风险）。在订单上新建一条独立的补偿意图并立即投递；不改订单状态、不重复累充。\n采购意图在途或重试耗尽时拒绝，后者应使用补发复位原意图。",
-        "operationId": "GameOrderFulfillmentCompensatePost",
-        "parameters": [
-          {
-            "name": "X-Application-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "pattern": "^[1-9][0-9]*$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FulfillmentActionRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FulfillmentActionRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/FulfillmentActionRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "errorCode",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/FulfillmentActionResponse"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "errorCode": {
-                      "type": "string",
-                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "errorCode",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/FulfillmentActionResponse"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "errorCode": {
-                      "type": "string",
-                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "errorCode",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/FulfillmentActionResponse"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "errorCode": {
-                      "type": "string",
-                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/gameOrderFulfillment/detail": {
-      "get": {
-        "tags": [
-          "gameOrderFulfillment"
-        ],
-        "summary": "账本详情：强制校验当前应用成员身份、详情动作权限及有效区服归属，跨应用与损坏关联均按不存在返回 404。",
-        "operationId": "GameOrderFulfillmentDetailGet",
-        "parameters": [
-          {
-            "name": "Id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "maximum": 9.223372036854776E+18,
-              "minimum": 1,
-              "type": "integer",
-              "format": "int64"
-            }
-          },
-          {
-            "name": "X-Application-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "pattern": "^[1-9][0-9]*$",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "errorCode",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/GameOrderFulfillmentResponse"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "errorCode": {
-                      "type": "string",
-                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "errorCode",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/GameOrderFulfillmentResponse"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "errorCode": {
-                      "type": "string",
-                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "errorCode",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/GameOrderFulfillmentResponse"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "errorCode": {
-                      "type": "string",
-                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/gameOrderFulfillment/export": {
-      "post": {
-        "tags": [
-          "gameOrderFulfillment"
-        ],
-        "summary": "按当前应用的实时查看及导出权限读取账本（上限 1000 行；生成 Excel 文件）。",
-        "operationId": "GameOrderFulfillmentExportPost",
-        "parameters": [
-          {
-            "name": "X-Application-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "pattern": "^[1-9][0-9]*$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PageGameOrderFulfillmentEntityRequestDataExportRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PageGameOrderFulfillmentEntityRequestDataExportRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/PageGameOrderFulfillmentEntityRequestDataExportRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/gameOrderFulfillment/page": {
-      "post": {
-        "tags": [
-          "gameOrderFulfillment"
-        ],
-        "summary": "分页查询",
-        "operationId": "GameOrderFulfillmentPagePost",
-        "parameters": [
-          {
-            "name": "X-Application-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "pattern": "^[1-9][0-9]*$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PageGameOrderFulfillmentEntityRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PageGameOrderFulfillmentEntityRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/PageGameOrderFulfillmentEntityRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "errorCode",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/GameOrderFulfillmentResponseSqlSugarPagedList"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "errorCode": {
-                      "type": "string",
-                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "errorCode",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/GameOrderFulfillmentResponseSqlSugarPagedList"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "errorCode": {
-                      "type": "string",
-                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "errorCode",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/GameOrderFulfillmentResponseSqlSugarPagedList"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "errorCode": {
-                      "type": "string",
-                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/gameOrderFulfillment/refund": {
-      "post": {
-        "tags": [
-          "gameOrderFulfillment"
-        ],
-        "summary": "退款扣除（高风险）。旧渠道已支付订单先走渠道退款，渠道成功后再登记退款并本地入账（未发放作废、已发放扣回）；\n未付款订单跳过渠道直接作废。直连订单只登记退款发起并冻结未落定的采购意图，等待渠道确认。",
-        "operationId": "GameOrderFulfillmentRefundPost",
-        "parameters": [
-          {
-            "name": "X-Application-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "pattern": "^[1-9][0-9]*$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FulfillmentActionRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FulfillmentActionRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/FulfillmentActionRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "errorCode",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/FulfillmentActionResponse"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "errorCode": {
-                      "type": "string",
-                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "errorCode",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/FulfillmentActionResponse"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "errorCode": {
-                      "type": "string",
-                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "errorCode",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/FulfillmentActionResponse"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "errorCode": {
-                      "type": "string",
-                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/gameOrderFulfillment/resend": {
-      "post": {
-        "tags": [
-          "gameOrderFulfillment"
-        ],
-        "summary": "重发 / 核对（高风险）。缺省为重发：只对可重投的待人工行（投递前置门失败、发送前失败耗尽）复位原意图并投递一次；\n结果不明的行（待核对、投递中、超时未查到回执、回执不符）返回 OrderErrorCode.FulfillmentOutcomeUnknown 且不改任何状态。\ninput.ReconcileOnly 为 true 时只按键查询回执、绝不投递，无论账本行处于什么状态。\n动作结果由账本行状态决定，不按订单来源分流。",
-        "operationId": "GameOrderFulfillmentResendPost",
-        "parameters": [
-          {
-            "name": "X-Application-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "pattern": "^[1-9][0-9]*$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "description": "账本主键、操作原因与是否只核对。",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FulfillmentActionRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FulfillmentActionRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/FulfillmentActionRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "errorCode",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/FulfillmentActionResponse"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "errorCode": {
-                      "type": "string",
-                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "errorCode",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/FulfillmentActionResponse"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "errorCode": {
-                      "type": "string",
-                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trackId",
-                    "errorCode",
-                    "type",
-                    "time",
-                    "extras"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
-                      "format": "int32"
-                    },
-                    "message": {
-                      "type": "string",
-                      "description": "错误或提示信息"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/FulfillmentActionResponse"
-                    },
-                    "trackId": {
-                      "type": "string",
-                      "description": "链路追踪标识，未启用追踪时为 null",
-                      "nullable": true
-                    },
-                    "errorCode": {
-                      "type": "string",
-                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
-                      "nullable": true
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "响应类型（success/warning/error）",
-                      "nullable": true
-                    },
-                    "time": {
-                      "type": "integer",
-                      "description": "Unix 时间戳（秒）",
-                      "format": "int64"
-                    },
-                    "extras": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/gamePaymentConfig/add": {
       "post": {
         "tags": [
@@ -42470,6 +40625,1851 @@
         "responses": {
           "200": {
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/gamePlayerOrder/delete": {
+      "post": {
+        "tags": [
+          "gamePlayerOrder"
+        ],
+        "summary": "删除",
+        "operationId": "GamePlayerOrderDeletePost",
+        "parameters": [
+          {
+            "name": "X-Application-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BaseDeleteRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BaseDeleteRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/BaseDeleteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/gamePlayerOrder/detail": {
+      "get": {
+        "tags": [
+          "gamePlayerOrder"
+        ],
+        "summary": "详情与列表采用相同的有效区服归属，损坏父链、跨应用与不存在的订单统一隐藏。",
+        "operationId": "GamePlayerOrderDetailGet",
+        "parameters": [
+          {
+            "name": "Id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "maximum": 9.223372036854776E+18,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "X-Application-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "errorCode",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerOrderDetailResponse"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "errorCode": {
+                      "type": "string",
+                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "errorCode",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerOrderDetailResponse"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "errorCode": {
+                      "type": "string",
+                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "errorCode",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerOrderDetailResponse"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "errorCode": {
+                      "type": "string",
+                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gamePlayerOrder/export": {
+      "post": {
+        "tags": [
+          "gamePlayerOrder"
+        ],
+        "summary": "按当前应用的订单查看权与独立导出权生成受控 Excel 导出文件并持久化文件记录（不提供静态直链）。",
+        "operationId": "GamePlayerOrderExportPost",
+        "parameters": [
+          {
+            "name": "X-Application-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderPageRequestDataExportRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderPageRequestDataExportRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderPageRequestDataExportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/gamePlayerOrder/page": {
+      "post": {
+        "tags": [
+          "gamePlayerOrder"
+        ],
+        "summary": "分页查询",
+        "operationId": "GamePlayerOrderPagePost",
+        "parameters": [
+          {
+            "name": "X-Application-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderPageRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderPageRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderPageRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "errorCode",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerOrderDetailResponseSqlSugarPagedList"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "errorCode": {
+                      "type": "string",
+                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "errorCode",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerOrderDetailResponseSqlSugarPagedList"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "errorCode": {
+                      "type": "string",
+                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "errorCode",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerOrderDetailResponseSqlSugarPagedList"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "errorCode": {
+                      "type": "string",
+                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gamePlayerOrder/send": {
+      "post": {
+        "tags": [
+          "gamePlayerOrder"
+        ],
+        "summary": "游戏支付订单人工补发（高风险）。在订单上新建一条独立的补偿意图并立即投递，必须带操作人（当前登录 Admin）：\n独立幂等键 + OperatorId 落账，不改动订单状态、不重复累加角色累充。采购意图在途或重试耗尽时拒绝。",
+        "operationId": "GamePlayerOrderSendPost",
+        "parameters": [
+          {
+            "name": "X-Application-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderSendRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderSendRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderSendRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/gamePlayerOrder/summary": {
+      "post": {
+        "tags": [
+          "gamePlayerOrder"
+        ],
+        "summary": "独立校验统计动作后，仅汇总当前应用有效区服的订单；区服筛选不扩大应用范围。",
+        "operationId": "GamePlayerOrderSummaryPost",
+        "parameters": [
+          {
+            "name": "X-Application-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderPageRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderPageRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderPageRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "errorCode",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerOrderSummaryResponse"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "errorCode": {
+                      "type": "string",
+                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "errorCode",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerOrderSummaryResponse"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "errorCode": {
+                      "type": "string",
+                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "errorCode",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerOrderSummaryResponse"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "errorCode": {
+                      "type": "string",
+                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gamePlayerOrder/update": {
+      "post": {
+        "tags": [
+          "gamePlayerOrder"
+        ],
+        "summary": "更新",
+        "operationId": "GamePlayerOrderUpdatePost",
+        "parameters": [
+          {
+            "name": "X-Application-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderUpdateRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderUpdateRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/gamePlayerOrderFulfillment/compensate": {
+      "post": {
+        "tags": [
+          "gamePlayerOrderFulfillment"
+        ],
+        "summary": "人工补偿（高风险）。在订单上新建一条独立的补偿意图并立即投递；不改订单状态、不重复累充。\n采购意图在途或重试耗尽时拒绝，后者应使用补发复位原意图。",
+        "operationId": "GamePlayerOrderFulfillmentCompensatePost",
+        "parameters": [
+          {
+            "name": "X-Application-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderFulfillmentActionRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderFulfillmentActionRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderFulfillmentActionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "errorCode",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerOrderFulfillmentActionResponse"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "errorCode": {
+                      "type": "string",
+                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "errorCode",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerOrderFulfillmentActionResponse"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "errorCode": {
+                      "type": "string",
+                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "errorCode",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerOrderFulfillmentActionResponse"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "errorCode": {
+                      "type": "string",
+                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gamePlayerOrderFulfillment/detail": {
+      "get": {
+        "tags": [
+          "gamePlayerOrderFulfillment"
+        ],
+        "summary": "账本详情：强制校验当前应用成员身份、详情动作权限及有效区服归属，跨应用与损坏关联均按不存在返回 404。",
+        "operationId": "GamePlayerOrderFulfillmentDetailGet",
+        "parameters": [
+          {
+            "name": "Id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "maximum": 9.223372036854776E+18,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "X-Application-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "errorCode",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerOrderFulfillmentDetailResponse"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "errorCode": {
+                      "type": "string",
+                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "errorCode",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerOrderFulfillmentDetailResponse"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "errorCode": {
+                      "type": "string",
+                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "errorCode",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerOrderFulfillmentDetailResponse"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "errorCode": {
+                      "type": "string",
+                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gamePlayerOrderFulfillment/export": {
+      "post": {
+        "tags": [
+          "gamePlayerOrderFulfillment"
+        ],
+        "summary": "按当前应用的实时查看及导出权限读取账本（上限 1000 行；生成 Excel 文件）。",
+        "operationId": "GamePlayerOrderFulfillmentExportPost",
+        "parameters": [
+          {
+            "name": "X-Application-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderFulfillmentPageRequestDataExportRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderFulfillmentPageRequestDataExportRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderFulfillmentPageRequestDataExportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/gamePlayerOrderFulfillment/page": {
+      "post": {
+        "tags": [
+          "gamePlayerOrderFulfillment"
+        ],
+        "summary": "分页查询",
+        "operationId": "GamePlayerOrderFulfillmentPagePost",
+        "parameters": [
+          {
+            "name": "X-Application-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderFulfillmentPageRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderFulfillmentPageRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderFulfillmentPageRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "errorCode",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerOrderFulfillmentDetailResponseSqlSugarPagedList"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "errorCode": {
+                      "type": "string",
+                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "errorCode",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerOrderFulfillmentDetailResponseSqlSugarPagedList"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "errorCode": {
+                      "type": "string",
+                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "errorCode",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerOrderFulfillmentDetailResponseSqlSugarPagedList"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "errorCode": {
+                      "type": "string",
+                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gamePlayerOrderFulfillment/refund": {
+      "post": {
+        "tags": [
+          "gamePlayerOrderFulfillment"
+        ],
+        "summary": "退款扣除（高风险）。旧渠道已支付订单先走渠道退款，渠道成功后再登记退款并本地入账（未发放作废、已发放扣回）；\n未付款订单跳过渠道直接作废。直连订单只登记退款发起并冻结未落定的采购意图，等待渠道确认。",
+        "operationId": "GamePlayerOrderFulfillmentRefundPost",
+        "parameters": [
+          {
+            "name": "X-Application-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderFulfillmentActionRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderFulfillmentActionRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderFulfillmentActionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "errorCode",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerOrderFulfillmentActionResponse"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "errorCode": {
+                      "type": "string",
+                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "errorCode",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerOrderFulfillmentActionResponse"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "errorCode": {
+                      "type": "string",
+                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "errorCode",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerOrderFulfillmentActionResponse"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "errorCode": {
+                      "type": "string",
+                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gamePlayerOrderFulfillment/resend": {
+      "post": {
+        "tags": [
+          "gamePlayerOrderFulfillment"
+        ],
+        "summary": "重发 / 核对（高风险）。缺省为重发：只对可重投的待人工行（投递前置门失败、发送前失败耗尽）复位原意图并投递一次；\n结果不明的行（待核对、投递中、超时未查到回执、回执不符）返回 GamePlayerOrderOperationErrorCode.FulfillmentOutcomeUnknown 且不改任何状态。\ninput.ReconcileOnly 为 true 时只按键查询回执、绝不投递，无论账本行处于什么状态。\n动作结果由账本行状态决定，不按订单来源分流。",
+        "operationId": "GamePlayerOrderFulfillmentResendPost",
+        "parameters": [
+          {
+            "name": "X-Application-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "账本主键、操作原因与是否只核对。",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderFulfillmentActionRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderFulfillmentActionRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlayerOrderFulfillmentActionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "errorCode",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerOrderFulfillmentActionResponse"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "errorCode": {
+                      "type": "string",
+                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "errorCode",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerOrderFulfillmentActionResponse"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "errorCode": {
+                      "type": "string",
+                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "errorCode",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GamePlayerOrderFulfillmentActionResponse"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "errorCode": {
+                      "type": "string",
+                      "description": "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -53950,7 +53950,7 @@
         "tags": [
           "gameWebShopOrder"
         ],
-        "summary": "失败单补发的薄适配：事务内读取失败单、校验父链与版本，按侧表 `OrderId`（订单公开单号，应用内唯一）找到关联订单及其\n采购发放账本行，再调用与账本页「重发」同一服务方法；成功后条件更新「已补发」。无关联订单或无采购账本行时返回稳定业务错误，\n指向权益发货账本页处理。本方法不直接请求游戏服。",
+        "summary": "失败单补发的薄适配：事务内读取失败单、校验父链与版本，按侧表 `OrderId`（订单公开单号，应用内唯一）找到关联订单及其\n采购发放账本行，再调用与账本页「重发」同一服务方法；成功后条件更新「已补发」。无关联订单或无采购账本行时返回稳定业务错误，\n指向玩家订单履约页处理。本方法不直接请求游戏服。",
         "operationId": "GameWebShopOrderRedoPost",
         "parameters": [
           {
@@ -82666,20 +82666,6 @@
         "additionalProperties": false,
         "description": "新增玩家分群输入。"
       },
-      "AddGameOrderEntityRequest": {
-        "required": [
-          "Id"
-        ],
-        "type": "object",
-        "properties": {
-          "Id": {
-            "type": "string",
-            "description": "主键Id"
-          }
-        },
-        "additionalProperties": false,
-        "description": "游戏支付订单增加输入参数"
-      },
       "AddGamePaymentConfigRequest": {
         "required": [
           "ConfigJson",
@@ -86323,92 +86309,6 @@
         },
         "additionalProperties": false
       },
-      "FulfillmentActionRequest": {
-        "required": [
-          "Id"
-        ],
-        "type": "object",
-        "properties": {
-          "Id": {
-            "maximum": 9.223372036854776E+18,
-            "minimum": 1,
-            "type": "string",
-            "description": "账本主键 Id（动作作用于账本行对应的订单）。"
-          },
-          "Reason": {
-            "type": "string",
-            "description": "操作原因。RefundAsync 并入账本 FailureReason；CompensateAsync/ResendAsync 失败时落账，成功不落。",
-            "nullable": true
-          },
-          "ReconcileOnly": {
-            "type": "boolean",
-            "description": "ResendAsync 专用：true 表示只核对回执（无论账本行处于什么状态都只按键查询、绝不投递）；缺省 false 为重发语义，\n遇结果不明的账本行返回 OrderErrorCode.FulfillmentOutcomeUnknown 且不改变任何状态。"
-          }
-        },
-        "additionalProperties": false,
-        "description": "发货账本高风险动作输入参数：RefundAsync / CompensateAsync / ResendAsync 共用。"
-      },
-      "FulfillmentActionResponse": {
-        "type": "object",
-        "properties": {
-          "OrderId": {
-            "type": "string",
-            "description": "动作作用的订单 Id（取自账本行对应订单）。"
-          },
-          "Type": {
-            "$ref": "#/components/schemas/FulfillmentTypeEnum"
-          }
-        },
-        "additionalProperties": false,
-        "description": "权益发货账本高风险动作输出（信封统一后为三 host 通用）：RefundAsync / CompensateAsync / ResendAsync 成功响应的 data 对象契约。\nAdmin 端点返回本对象交 AdminResultFilter 自动包装 HttpJsonResultData，失败走 BusinessException 统一错误路径。"
-      },
-      "FulfillmentStatusEnum": {
-        "enum": [
-          1,
-          2,
-          4,
-          5,
-          7,
-          8
-        ],
-        "type": "integer",
-        "format": "int32",
-        "x-enum-varnames": [
-          "Pending",
-          "Success",
-          "Voided",
-          "AwaitingReceipt",
-          "InFlight",
-          "Review"
-        ],
-        "x-enum-descriptions": [
-          "发放意图",
-          "发放成功",
-          "已作废",
-          "待核对",
-          "投递中",
-          "待人工"
-        ]
-      },
-      "FulfillmentTypeEnum": {
-        "enum": [
-          1,
-          2,
-          3
-        ],
-        "type": "integer",
-        "format": "int32",
-        "x-enum-varnames": [
-          "Purchase",
-          "Refund",
-          "Compensate"
-        ],
-        "x-enum-descriptions": [
-          "购买发货",
-          "退款扣除",
-          "人工补偿"
-        ]
-      },
       "GameAdvertisementRewardResponse": {
         "type": "object",
         "properties": {
@@ -89759,7 +89659,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "首页运营驾驶舱聚合读数\n\n纯聚合计数输出，非 CRUD Response，无 Id/RowVersion（同 `GameHomeOnlineResponse` / `GameOrderSummaryResponse` 先例）。"
+        "description": "首页运营驾驶舱聚合读数\n\n纯聚合计数输出，非 CRUD Response，无 Id/RowVersion（同 `GameHomeOnlineResponse` / `GamePlayerOrderSummaryResponse` 先例）。"
       },
       "GameHomeOverviewResponseHttpJsonResultData": {
         "type": "object",
@@ -90864,665 +90764,6 @@
         },
         "additionalProperties": false
       },
-      "GameOrderChannelBreakdownResponse": {
-        "type": "object",
-        "properties": {
-          "PayChannel": {
-            "type": "string",
-            "nullable": true
-          },
-          "Amount": {
-            "type": "integer",
-            "format": "int64",
-            "nullable": true
-          },
-          "Count": {
-            "type": "integer",
-            "format": "int32",
-            "nullable": true
-          }
-        },
-        "additionalProperties": false,
-        "description": "支付渠道汇总"
-      },
-      "GameOrderEffectivePackageBreakdownResponse": {
-        "type": "object",
-        "properties": {
-          "EffectivePackageId": {
-            "type": "string"
-          },
-          "Amount": {
-            "type": "integer",
-            "format": "int64",
-            "nullable": true
-          },
-          "Count": {
-            "type": "integer",
-            "format": "int32",
-            "nullable": true
-          }
-        },
-        "additionalProperties": false,
-        "description": "按订单生效包统计金额与笔数。"
-      },
-      "GameOrderFulfillmentResponse": {
-        "type": "object",
-        "properties": {
-          "Id": {
-            "type": "string",
-            "description": "Id"
-          },
-          "OrderId": {
-            "type": "string",
-            "description": "来源订单 Id（GameOrderEntity.Id）。"
-          },
-          "PayChannel": {
-            "type": "string",
-            "description": "支付渠道/Provider（alipay/apple/google/xsolla），来自订单。",
-            "nullable": true
-          },
-          "ProviderTransactionId": {
-            "type": "string",
-            "description": "第三方支付交易号，来自订单。",
-            "nullable": true
-          },
-          "ProductId": {
-            "type": "string",
-            "description": "商品编号，来自订单 ProductId（业务唯一编号，十进制字符串）。",
-            "nullable": true
-          },
-          "PlayerId": {
-            "type": "string",
-            "description": "角色 Id，来自订单。",
-            "nullable": true
-          },
-          "AreaId": {
-            "type": "string",
-            "description": "区服 Id，来自订单。"
-          },
-          "AccountId": {
-            "type": "string",
-            "description": "账号，来自订单。",
-            "nullable": true
-          },
-          "Amount": {
-            "type": "integer",
-            "description": "金额（分），来自订单。",
-            "format": "int32"
-          },
-          "ItemsJson": {
-            "type": "string",
-            "description": "道具明细 JSON（PropertyItemResponse[] 序列化），来自订单 Content 反序列化的 RewardsItem。",
-            "nullable": true
-          },
-          "Type": {
-            "$ref": "#/components/schemas/FulfillmentTypeEnum"
-          },
-          "Status": {
-            "$ref": "#/components/schemas/FulfillmentStatusEnum"
-          },
-          "IdempotencyKey": {
-            "type": "string",
-            "description": "幂等键。",
-            "nullable": true
-          },
-          "FailureReason": {
-            "type": "string",
-            "description": "最近一次失败或转人工的原因；成功结算后为空。",
-            "nullable": true
-          },
-          "Disposition": {
-            "type": "string",
-            "description": "账本处置，由服务端统一判定。",
-            "nullable": true,
-            "readOnly": true
-          },
-          "AttemptCount": {
-            "type": "integer",
-            "description": "已投递次数。初次加三次重投仍未发出即转人工。",
-            "format": "int32"
-          },
-          "FirstAttemptAt": {
-            "type": "integer",
-            "description": "首次投递时刻（Unix 秒），未投递为 0。",
-            "format": "int64"
-          },
-          "NextRetryAt": {
-            "type": "integer",
-            "description": "下一次允许投递或核对的 Unix 秒；仅发放意图与待核对状态非空。",
-            "format": "int64",
-            "nullable": true
-          },
-          "ReceiptId": {
-            "type": "string",
-            "description": "游戏服持久回执编号；只有字段全等的终局回执才填写。",
-            "nullable": true
-          },
-          "CommittedAt": {
-            "type": "integer",
-            "description": "游戏服确认发放或扣除已持久化的时刻（Unix 秒）。",
-            "format": "int64",
-            "nullable": true
-          },
-          "OperatorId": {
-            "type": "string",
-            "description": "操作人。0=系统自动（支付回调或后台循环）；>0=人工操作（Admin 用户 Id）。"
-          },
-          "IsEnabled": {
-            "type": "boolean",
-            "description": "是否启用",
-            "nullable": true
-          },
-          "CreatedTime": {
-            "type": "integer",
-            "description": "创建时间",
-            "format": "int64"
-          },
-          "CreatedName": {
-            "type": "string",
-            "description": "创建人",
-            "nullable": true
-          },
-          "UpdateTime": {
-            "type": "integer",
-            "description": "更新时间",
-            "format": "int64",
-            "nullable": true
-          },
-          "UpdatedName": {
-            "type": "string",
-            "description": "更新人",
-            "nullable": true
-          },
-          "RowVersion": {
-            "type": "string",
-            "description": "行版本号（乐观锁）",
-            "nullable": true
-          }
-        },
-        "additionalProperties": false,
-        "description": "权益发货账本输出参数。投影字段与实体同名：\n发放类型与状态、幂等键、失败原因、投递次数与下次尝试时刻、回执、订单快照（OrderId/PayChannel/ProviderTransactionId/ProductId/PlayerId/AreaId/AccountId/Amount）与审计列。"
-      },
-      "GameOrderFulfillmentResponseSqlSugarPagedList": {
-        "type": "object",
-        "properties": {
-          "Page": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "PageSize": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "Total": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "TotalPages": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "Items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/GameOrderFulfillmentResponse"
-            },
-            "nullable": true
-          },
-          "HasPrevPage": {
-            "type": "boolean"
-          },
-          "HasNextPage": {
-            "type": "boolean"
-          }
-        },
-        "additionalProperties": false
-      },
-      "GameOrderPackageBreakdownResponse": {
-        "type": "object",
-        "properties": {
-          "SourcePackageId": {
-            "type": "string"
-          },
-          "Amount": {
-            "type": "integer",
-            "format": "int64",
-            "nullable": true
-          },
-          "Count": {
-            "type": "integer",
-            "format": "int32",
-            "nullable": true
-          }
-        },
-        "additionalProperties": false,
-        "description": "按订单来源包统计金额与笔数。"
-      },
-      "GameOrderResponse": {
-        "required": [
-          "Id"
-        ],
-        "type": "object",
-        "properties": {
-          "Id": {
-            "type": "string",
-            "description": "主键Id"
-          },
-          "CreatedId": {
-            "type": "string",
-            "description": "创建人Id",
-            "nullable": true
-          },
-          "CreatedTime": {
-            "type": "integer",
-            "description": "创建时间",
-            "format": "int64"
-          },
-          "CreatedName": {
-            "maxLength": 512,
-            "type": "string",
-            "description": "创建人姓名",
-            "nullable": true
-          },
-          "UpdateCount": {
-            "type": "integer",
-            "description": "更新次数",
-            "format": "int32",
-            "nullable": true
-          },
-          "UpdateTime": {
-            "type": "integer",
-            "description": "更新时间",
-            "format": "int64",
-            "nullable": true
-          },
-          "UpdatedId": {
-            "type": "string",
-            "description": "更新人Id",
-            "nullable": true
-          },
-          "UpdatedName": {
-            "maxLength": 512,
-            "type": "string",
-            "description": "更新人姓名",
-            "nullable": true
-          },
-          "IsDeleted": {
-            "type": "boolean",
-            "description": "软删除标记,true:删除,false:未删除,null:未设置(未删除)",
-            "nullable": true
-          },
-          "DeleteTime": {
-            "type": "integer",
-            "description": "删除时间",
-            "format": "int64",
-            "nullable": true
-          },
-          "DeletedId": {
-            "type": "string",
-            "description": "删除人Id",
-            "nullable": true
-          },
-          "DeletedName": {
-            "maxLength": 512,
-            "type": "string",
-            "description": "删除人姓名",
-            "nullable": true
-          },
-          "RowVersion": {
-            "type": "string",
-            "description": "行版本号（用于乐观锁）",
-            "nullable": true
-          },
-          "IsEnabled": {
-            "type": "boolean",
-            "description": "是否启用,true:启用，false:禁用，null:未设置(启用)",
-            "nullable": true
-          },
-          "ApplicationId": {
-            "type": "string"
-          },
-          "PaymentConfigVersionId": {
-            "type": "string",
-            "nullable": true
-          },
-          "ExpiresAt": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "SourcePackageId": {
-            "type": "string"
-          },
-          "EffectivePackageId": {
-            "type": "string"
-          },
-          "Status": {
-            "$ref": "#/components/schemas/OrderStatusEnum"
-          },
-          "PlayerId": {
-            "type": "string",
-            "nullable": true
-          },
-          "Amount": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "Content": {
-            "type": "string",
-            "nullable": true
-          },
-          "AreaId": {
-            "type": "string"
-          },
-          "OrderId": {
-            "type": "string",
-            "nullable": true
-          },
-          "ReportKey": {
-            "type": "string",
-            "nullable": true
-          },
-          "ProductId": {
-            "type": "string",
-            "nullable": true
-          },
-          "PayChannel": {
-            "type": "string",
-            "nullable": true
-          },
-          "Channel": {
-            "type": "string",
-            "nullable": true
-          },
-          "SubChannel": {
-            "type": "string",
-            "nullable": true
-          },
-          "Platform": {
-            "type": "string",
-            "nullable": true
-          },
-          "Country": {
-            "type": "string",
-            "nullable": true
-          },
-          "IsSandbox": {
-            "type": "boolean",
-            "nullable": true
-          },
-          "AdventureSuffix": {
-            "type": "string",
-            "nullable": true
-          },
-          "AccountId": {
-            "type": "string",
-            "nullable": true
-          },
-          "RoleRegisterTime": {
-            "type": "integer",
-            "format": "int64",
-            "nullable": true
-          },
-          "AppleTransactionId": {
-            "type": "string",
-            "nullable": true
-          },
-          "AppleOriginalTransactionId": {
-            "type": "string",
-            "nullable": true
-          },
-          "AppleReceiptEnvironment": {
-            "type": "string",
-            "nullable": true
-          },
-          "AppleVerifiedTime": {
-            "type": "integer",
-            "format": "int64",
-            "nullable": true
-          },
-          "ProviderTransactionId": {
-            "type": "string",
-            "nullable": true
-          },
-          "ReceiptJson": {
-            "type": "string",
-            "nullable": true
-          },
-          "RealMoney": {
-            "type": "integer",
-            "format": "int64",
-            "nullable": true
-          },
-          "Currency": {
-            "type": "string",
-            "nullable": true
-          },
-          "Level": {
-            "type": "integer",
-            "format": "int32",
-            "nullable": true
-          },
-          "StrScene": {
-            "type": "string",
-            "nullable": true
-          },
-          "QualificationKey": {
-            "type": "string",
-            "nullable": true
-          },
-          "ChannelConfigRevision": {
-            "type": "integer",
-            "format": "int64",
-            "nullable": true
-          },
-          "Environment": {
-            "type": "string",
-            "nullable": true
-          },
-          "IsDirectPurchase": {
-            "type": "boolean"
-          },
-          "CatalogVersion": {
-            "type": "string",
-            "nullable": true
-          },
-          "OfferKey": {
-            "type": "string",
-            "nullable": true
-          },
-          "ProductType": {
-            "type": "string",
-            "nullable": true
-          },
-          "SeasonId": {
-            "type": "string",
-            "nullable": true
-          },
-          "SeasonStartAt": {
-            "type": "integer",
-            "format": "int64",
-            "nullable": true
-          },
-          "SeasonEndAt": {
-            "type": "integer",
-            "format": "int64",
-            "nullable": true
-          },
-          "PaymentObservedAt": {
-            "type": "integer",
-            "format": "int64",
-            "nullable": true
-          },
-          "SelectionJson": {
-            "type": "string",
-            "nullable": true
-          },
-          "ExclusivityGroup": {
-            "type": "string",
-            "nullable": true
-          },
-          "GrantDigest": {
-            "type": "string",
-            "nullable": true
-          },
-          "MerchantScope": {
-            "type": "string",
-            "nullable": true
-          },
-          "ChannelPayerDigest": {
-            "type": "string",
-            "nullable": true
-          },
-          "LastChannelQueryAt": {
-            "type": "integer",
-            "format": "int64",
-            "nullable": true
-          },
-          "ChannelQueryObservation": {
-            "type": "string",
-            "nullable": true
-          },
-          "ObservedChannelTransactionId": {
-            "type": "string",
-            "nullable": true
-          },
-          "ObservedChannelPaidAt": {
-            "type": "integer",
-            "format": "int64",
-            "nullable": true
-          },
-          "PaymentReviewOwner": {
-            "type": "string",
-            "nullable": true
-          },
-          "PaymentReviewDueAt": {
-            "type": "integer",
-            "format": "int64",
-            "nullable": true
-          },
-          "PaidAt": {
-            "type": "integer",
-            "format": "int64",
-            "nullable": true
-          }
-        },
-        "additionalProperties": false,
-        "description": "游戏支付订单输出参数"
-      },
-      "GameOrderResponseSqlSugarPagedList": {
-        "type": "object",
-        "properties": {
-          "Page": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "PageSize": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "Total": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "TotalPages": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "Items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/GameOrderResponse"
-            },
-            "nullable": true
-          },
-          "HasPrevPage": {
-            "type": "boolean"
-          },
-          "HasNextPage": {
-            "type": "boolean"
-          }
-        },
-        "additionalProperties": false
-      },
-      "GameOrderStatusBreakdownResponse": {
-        "type": "object",
-        "properties": {
-          "Status": {
-            "$ref": "#/components/schemas/OrderStatusEnum"
-          },
-          "Amount": {
-            "type": "integer",
-            "format": "int64",
-            "nullable": true
-          },
-          "Count": {
-            "type": "integer",
-            "format": "int32",
-            "nullable": true
-          }
-        },
-        "additionalProperties": false,
-        "description": "订单状态汇总"
-      },
-      "GameOrderSummaryResponse": {
-        "type": "object",
-        "properties": {
-          "TotalAmount": {
-            "type": "integer",
-            "description": "匹配订单总金额(分)",
-            "format": "int64"
-          },
-          "TotalCount": {
-            "type": "integer",
-            "description": "匹配订单总数",
-            "format": "int32"
-          },
-          "PaidAmount": {
-            "type": "integer",
-            "description": "已付款订单总金额(分)",
-            "format": "int64"
-          },
-          "PaidCount": {
-            "type": "integer",
-            "description": "已付款订单总数",
-            "format": "int32"
-          },
-          "PayChannelBreakdown": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/GameOrderChannelBreakdownResponse"
-            },
-            "description": "按支付渠道金额汇总",
-            "nullable": true
-          },
-          "PackageBreakdown": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/GameOrderPackageBreakdownResponse"
-            },
-            "description": "按订单建单时来源分包统计，不随母包变更重分类。",
-            "nullable": true
-          },
-          "EffectivePackageBreakdown": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/GameOrderEffectivePackageBreakdownResponse"
-            },
-            "description": "按建单时实际提供配置的生效包汇总。",
-            "nullable": true
-          },
-          "StatusBreakdown": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/GameOrderStatusBreakdownResponse"
-            },
-            "description": "按订单状态金额汇总",
-            "nullable": true
-          }
-        },
-        "additionalProperties": false,
-        "description": "订单统计输出"
-      },
       "GamePaymentConfigResponse": {
         "type": "object",
         "properties": {
@@ -91885,6 +91126,1059 @@
           }
         },
         "additionalProperties": false
+      },
+      "GamePlayerOrderChannelBreakdownResponse": {
+        "type": "object",
+        "properties": {
+          "PayChannel": {
+            "type": "string",
+            "nullable": true
+          },
+          "Amount": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "Count": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "支付渠道汇总"
+      },
+      "GamePlayerOrderDetailResponse": {
+        "required": [
+          "Id"
+        ],
+        "type": "object",
+        "properties": {
+          "Id": {
+            "type": "string",
+            "description": "主键Id"
+          },
+          "CreatedId": {
+            "type": "string",
+            "description": "创建人Id",
+            "nullable": true
+          },
+          "CreatedTime": {
+            "type": "integer",
+            "description": "创建时间",
+            "format": "int64"
+          },
+          "CreatedName": {
+            "maxLength": 512,
+            "type": "string",
+            "description": "创建人姓名",
+            "nullable": true
+          },
+          "UpdateCount": {
+            "type": "integer",
+            "description": "更新次数",
+            "format": "int32",
+            "nullable": true
+          },
+          "UpdateTime": {
+            "type": "integer",
+            "description": "更新时间",
+            "format": "int64",
+            "nullable": true
+          },
+          "UpdatedId": {
+            "type": "string",
+            "description": "更新人Id",
+            "nullable": true
+          },
+          "UpdatedName": {
+            "maxLength": 512,
+            "type": "string",
+            "description": "更新人姓名",
+            "nullable": true
+          },
+          "IsDeleted": {
+            "type": "boolean",
+            "description": "软删除标记,true:删除,false:未删除,null:未设置(未删除)",
+            "nullable": true
+          },
+          "DeleteTime": {
+            "type": "integer",
+            "description": "删除时间",
+            "format": "int64",
+            "nullable": true
+          },
+          "DeletedId": {
+            "type": "string",
+            "description": "删除人Id",
+            "nullable": true
+          },
+          "DeletedName": {
+            "maxLength": 512,
+            "type": "string",
+            "description": "删除人姓名",
+            "nullable": true
+          },
+          "RowVersion": {
+            "type": "string",
+            "description": "行版本号（用于乐观锁）",
+            "nullable": true
+          },
+          "IsEnabled": {
+            "type": "boolean",
+            "description": "是否启用,true:启用，false:禁用，null:未设置(启用)",
+            "nullable": true
+          },
+          "ApplicationId": {
+            "type": "string"
+          },
+          "PaymentConfigVersionId": {
+            "type": "string",
+            "nullable": true
+          },
+          "ExpiresAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "SourcePackageId": {
+            "type": "string"
+          },
+          "EffectivePackageId": {
+            "type": "string"
+          },
+          "Status": {
+            "$ref": "#/components/schemas/GamePlayerOrderStatusEnum"
+          },
+          "PlayerId": {
+            "type": "string",
+            "nullable": true
+          },
+          "Amount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "Content": {
+            "type": "string",
+            "nullable": true
+          },
+          "AreaId": {
+            "type": "string"
+          },
+          "OrderId": {
+            "type": "string",
+            "nullable": true
+          },
+          "ReportKey": {
+            "type": "string",
+            "nullable": true
+          },
+          "ProductId": {
+            "type": "string",
+            "nullable": true
+          },
+          "PayChannel": {
+            "type": "string",
+            "nullable": true
+          },
+          "Channel": {
+            "type": "string",
+            "nullable": true
+          },
+          "SubChannel": {
+            "type": "string",
+            "nullable": true
+          },
+          "Platform": {
+            "type": "string",
+            "nullable": true
+          },
+          "Country": {
+            "type": "string",
+            "nullable": true
+          },
+          "IsSandbox": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "AdventureSuffix": {
+            "type": "string",
+            "nullable": true
+          },
+          "AccountId": {
+            "type": "string",
+            "nullable": true
+          },
+          "RoleRegisterTime": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "AppleTransactionId": {
+            "type": "string",
+            "nullable": true
+          },
+          "AppleOriginalTransactionId": {
+            "type": "string",
+            "nullable": true
+          },
+          "AppleReceiptEnvironment": {
+            "type": "string",
+            "nullable": true
+          },
+          "AppleVerifiedTime": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "ProviderTransactionId": {
+            "type": "string",
+            "nullable": true
+          },
+          "ReceiptJson": {
+            "type": "string",
+            "nullable": true
+          },
+          "RealMoney": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "Currency": {
+            "type": "string",
+            "nullable": true
+          },
+          "Level": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "StrScene": {
+            "type": "string",
+            "nullable": true
+          },
+          "QualificationKey": {
+            "type": "string",
+            "nullable": true
+          },
+          "ChannelConfigRevision": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "Environment": {
+            "type": "string",
+            "nullable": true
+          },
+          "IsDirectPurchase": {
+            "type": "boolean"
+          },
+          "CatalogVersion": {
+            "type": "string",
+            "nullable": true
+          },
+          "OfferKey": {
+            "type": "string",
+            "nullable": true
+          },
+          "ProductType": {
+            "type": "string",
+            "nullable": true
+          },
+          "SeasonId": {
+            "type": "string",
+            "nullable": true
+          },
+          "SeasonStartAt": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "SeasonEndAt": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "PaymentObservedAt": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "SelectionJson": {
+            "type": "string",
+            "nullable": true
+          },
+          "ExclusivityGroup": {
+            "type": "string",
+            "nullable": true
+          },
+          "GrantDigest": {
+            "type": "string",
+            "nullable": true
+          },
+          "MerchantScope": {
+            "type": "string",
+            "nullable": true
+          },
+          "ChannelPayerDigest": {
+            "type": "string",
+            "nullable": true
+          },
+          "LastChannelQueryAt": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "ChannelQueryObservation": {
+            "type": "string",
+            "nullable": true
+          },
+          "ObservedChannelTransactionId": {
+            "type": "string",
+            "nullable": true
+          },
+          "ObservedChannelPaidAt": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "PaymentReviewOwner": {
+            "type": "string",
+            "nullable": true
+          },
+          "PaymentReviewDueAt": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "PaidAt": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "游戏支付订单输出参数"
+      },
+      "GamePlayerOrderDetailResponseSqlSugarPagedList": {
+        "type": "object",
+        "properties": {
+          "Page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "PageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "Total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "TotalPages": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "Items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GamePlayerOrderDetailResponse"
+            },
+            "nullable": true
+          },
+          "HasPrevPage": {
+            "type": "boolean"
+          },
+          "HasNextPage": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "GamePlayerOrderEffectivePackageBreakdownResponse": {
+        "type": "object",
+        "properties": {
+          "EffectivePackageId": {
+            "type": "string"
+          },
+          "Amount": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "Count": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "按订单生效包统计金额与笔数。"
+      },
+      "GamePlayerOrderFulfillmentActionRequest": {
+        "required": [
+          "Id"
+        ],
+        "type": "object",
+        "properties": {
+          "Id": {
+            "maximum": 9.223372036854776E+18,
+            "minimum": 1,
+            "type": "string",
+            "description": "账本主键 Id（动作作用于账本行对应的订单）。"
+          },
+          "Reason": {
+            "type": "string",
+            "description": "操作原因。RefundAsync 并入账本 FailureReason；CompensateAsync/ResendAsync 失败时落账，成功不落。",
+            "nullable": true
+          },
+          "ReconcileOnly": {
+            "type": "boolean",
+            "description": "ResendAsync 专用：true 表示只核对回执（无论账本行处于什么状态都只按键查询、绝不投递）；缺省 false 为重发语义，\n遇结果不明的账本行返回 GamePlayerOrderOperationErrorCode.FulfillmentOutcomeUnknown 且不改变任何状态。"
+          }
+        },
+        "additionalProperties": false,
+        "description": "发货账本高风险动作输入参数：RefundAsync / CompensateAsync / ResendAsync 共用。"
+      },
+      "GamePlayerOrderFulfillmentActionResponse": {
+        "type": "object",
+        "properties": {
+          "OrderId": {
+            "type": "string",
+            "description": "动作作用的订单 Id（取自账本行对应订单）。"
+          },
+          "Type": {
+            "$ref": "#/components/schemas/GamePlayerOrderFulfillmentTypeEnum"
+          }
+        },
+        "additionalProperties": false,
+        "description": "玩家订单履约高风险动作输出（信封统一后为三 host 通用）：RefundAsync / CompensateAsync / ResendAsync 成功响应的 data 对象契约。\nAdmin 端点返回本对象交 AdminResultFilter 自动包装 HttpJsonResultData，失败走 BusinessException 统一错误路径。"
+      },
+      "GamePlayerOrderFulfillmentDetailResponse": {
+        "type": "object",
+        "properties": {
+          "Id": {
+            "type": "string",
+            "description": "Id"
+          },
+          "OrderId": {
+            "type": "string",
+            "description": "来源订单 Id（GamePlayerOrderEntity.Id）。"
+          },
+          "PayChannel": {
+            "type": "string",
+            "description": "支付渠道/Provider（alipay/apple/google/xsolla），来自订单。",
+            "nullable": true
+          },
+          "ProviderTransactionId": {
+            "type": "string",
+            "description": "第三方支付交易号，来自订单。",
+            "nullable": true
+          },
+          "ProductId": {
+            "type": "string",
+            "description": "商品编号，来自订单 ProductId（业务唯一编号，十进制字符串）。",
+            "nullable": true
+          },
+          "PlayerId": {
+            "type": "string",
+            "description": "角色 Id，来自订单。",
+            "nullable": true
+          },
+          "AreaId": {
+            "type": "string",
+            "description": "区服 Id，来自订单。"
+          },
+          "AccountId": {
+            "type": "string",
+            "description": "账号，来自订单。",
+            "nullable": true
+          },
+          "Amount": {
+            "type": "integer",
+            "description": "金额（分），来自订单。",
+            "format": "int32"
+          },
+          "ItemsJson": {
+            "type": "string",
+            "description": "道具明细 JSON（PropertyItemResponse[] 序列化），来自订单 Content 反序列化的 RewardsItem。",
+            "nullable": true
+          },
+          "Type": {
+            "$ref": "#/components/schemas/GamePlayerOrderFulfillmentTypeEnum"
+          },
+          "Status": {
+            "$ref": "#/components/schemas/GamePlayerOrderFulfillmentStatusEnum"
+          },
+          "IdempotencyKey": {
+            "type": "string",
+            "description": "幂等键。",
+            "nullable": true
+          },
+          "FailureReason": {
+            "type": "string",
+            "description": "最近一次失败或转人工的原因；成功结算后为空。",
+            "nullable": true
+          },
+          "Disposition": {
+            "type": "string",
+            "description": "账本处置，由服务端统一判定。",
+            "nullable": true,
+            "readOnly": true
+          },
+          "AttemptCount": {
+            "type": "integer",
+            "description": "已投递次数。初次加三次重投仍未发出即转人工。",
+            "format": "int32"
+          },
+          "FirstAttemptAt": {
+            "type": "integer",
+            "description": "首次投递时刻（Unix 秒），未投递为 0。",
+            "format": "int64"
+          },
+          "NextRetryAt": {
+            "type": "integer",
+            "description": "下一次允许投递或核对的 Unix 秒；仅发放意图与待核对状态非空。",
+            "format": "int64",
+            "nullable": true
+          },
+          "ReceiptId": {
+            "type": "string",
+            "description": "游戏服持久回执编号；只有字段全等的终局回执才填写。",
+            "nullable": true
+          },
+          "CommittedAt": {
+            "type": "integer",
+            "description": "游戏服确认发放或扣除已持久化的时刻（Unix 秒）。",
+            "format": "int64",
+            "nullable": true
+          },
+          "OperatorId": {
+            "type": "string",
+            "description": "操作人。0=系统自动（支付回调或后台循环）；>0=人工操作（Admin 用户 Id）。"
+          },
+          "IsEnabled": {
+            "type": "boolean",
+            "description": "是否启用",
+            "nullable": true
+          },
+          "CreatedTime": {
+            "type": "integer",
+            "description": "创建时间",
+            "format": "int64"
+          },
+          "CreatedName": {
+            "type": "string",
+            "description": "创建人",
+            "nullable": true
+          },
+          "UpdateTime": {
+            "type": "integer",
+            "description": "更新时间",
+            "format": "int64",
+            "nullable": true
+          },
+          "UpdatedName": {
+            "type": "string",
+            "description": "更新人",
+            "nullable": true
+          },
+          "RowVersion": {
+            "type": "string",
+            "description": "行版本号（乐观锁）",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "玩家订单履约输出参数。投影字段与实体同名：\n发放类型与状态、幂等键、失败原因、投递次数与下次尝试时刻、回执、订单快照（OrderId/PayChannel/ProviderTransactionId/ProductId/PlayerId/AreaId/AccountId/Amount）与审计列。"
+      },
+      "GamePlayerOrderFulfillmentDetailResponseSqlSugarPagedList": {
+        "type": "object",
+        "properties": {
+          "Page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "PageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "Total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "TotalPages": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "Items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GamePlayerOrderFulfillmentDetailResponse"
+            },
+            "nullable": true
+          },
+          "HasPrevPage": {
+            "type": "boolean"
+          },
+          "HasNextPage": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "GamePlayerOrderFulfillmentPageRequest": {
+        "type": "object",
+        "properties": {
+          "SearchKey": {
+            "type": "string",
+            "nullable": true
+          },
+          "Page": {
+            "maximum": 2147483647,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "PageSize": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "OrderBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "IsDescending": {
+            "type": "boolean"
+          },
+          "AreaId": {
+            "type": "string",
+            "nullable": true
+          },
+          "OrderId": {
+            "type": "string",
+            "description": "来源订单 Id（账本 OrderId 为 long，非订单表的字符串 OrderId）。",
+            "nullable": true
+          },
+          "PlayerId": {
+            "type": "string",
+            "description": "角色 Id。",
+            "nullable": true
+          },
+          "PayChannel": {
+            "type": "string",
+            "description": "支付渠道/Provider（模糊匹配）。",
+            "nullable": true
+          },
+          "ProviderTransactionId": {
+            "type": "string",
+            "description": "第三方支付交易号（等值匹配）。",
+            "nullable": true
+          },
+          "Type": {
+            "$ref": "#/components/schemas/GamePlayerOrderFulfillmentTypeEnum"
+          },
+          "Status": {
+            "$ref": "#/components/schemas/GamePlayerOrderFulfillmentStatusEnum"
+          },
+          "ProductId": {
+            "type": "string",
+            "description": "商品编号（等值匹配）。",
+            "nullable": true
+          },
+          "AccountId": {
+            "type": "string",
+            "description": "账号。",
+            "nullable": true
+          },
+          "OperatorId": {
+            "type": "string",
+            "description": "操作人（>0 人工 / =0 系统自动）。",
+            "nullable": true
+          },
+          "CreateTimeRange": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64",
+              "nullable": true
+            },
+            "description": "创建时间范围（[0]=起始, [1]=结束）。",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "玩家订单履约分页查询输入参数。过滤字段严格锁定见 change BuildPageQuery 表。"
+      },
+      "GamePlayerOrderFulfillmentPageRequestDataExportRequest": {
+        "type": "object",
+        "properties": {
+          "Query": {
+            "$ref": "#/components/schemas/GamePlayerOrderFulfillmentPageRequest"
+          },
+          "Columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportColumnRequest"
+            },
+            "description": "可见列白名单。仅这些字段会被导出；非白名单或敏感字段一律不输出。",
+            "nullable": true
+          },
+          "Range": {
+            "$ref": "#/components/schemas/ExportRangeEnum"
+          }
+        },
+        "additionalProperties": false,
+        "description": "通用数据导出请求。实体标识由各业务 Service 的 Admin API 路由隐含\n（URL = 实体），本 DTO 不携带 tableName 或任意表直查参数，\n以规避「任意表 + 自由 SQL」的越权攻击面。"
+      },
+      "GamePlayerOrderFulfillmentStatusEnum": {
+        "enum": [
+          1,
+          2,
+          4,
+          5,
+          7,
+          8
+        ],
+        "type": "integer",
+        "format": "int32",
+        "x-enum-varnames": [
+          "Pending",
+          "Success",
+          "Voided",
+          "AwaitingReceipt",
+          "InFlight",
+          "Review"
+        ],
+        "x-enum-descriptions": [
+          "发放意图",
+          "发放成功",
+          "已作废",
+          "待核对",
+          "投递中",
+          "待人工"
+        ]
+      },
+      "GamePlayerOrderFulfillmentTypeEnum": {
+        "enum": [
+          1,
+          2,
+          3
+        ],
+        "type": "integer",
+        "format": "int32",
+        "x-enum-varnames": [
+          "Purchase",
+          "Refund",
+          "Compensate"
+        ],
+        "x-enum-descriptions": [
+          "购买发货",
+          "退款扣除",
+          "人工补偿"
+        ]
+      },
+      "GamePlayerOrderPackageBreakdownResponse": {
+        "type": "object",
+        "properties": {
+          "SourcePackageId": {
+            "type": "string"
+          },
+          "Amount": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "Count": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "按订单来源包统计金额与笔数。"
+      },
+      "GamePlayerOrderPageRequest": {
+        "type": "object",
+        "properties": {
+          "SearchKey": {
+            "type": "string",
+            "nullable": true
+          },
+          "Page": {
+            "maximum": 2147483647,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "PageSize": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "OrderBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "IsDescending": {
+            "type": "boolean"
+          },
+          "AreaId": {
+            "type": "string",
+            "nullable": true
+          },
+          "Status": {
+            "$ref": "#/components/schemas/GamePlayerOrderStatusEnum"
+          },
+          "SourcePackageId": {
+            "type": "string",
+            "description": "按请求签名时的来源包过滤。",
+            "nullable": true
+          },
+          "PlayerId": {
+            "type": "string",
+            "description": "用户",
+            "nullable": true
+          },
+          "Amount": {
+            "type": "integer",
+            "description": "金钱数量",
+            "format": "int32",
+            "nullable": true
+          },
+          "Content": {
+            "type": "string",
+            "description": "内容",
+            "nullable": true
+          },
+          "OrderId": {
+            "type": "string",
+            "description": "第三方订单id",
+            "nullable": true
+          },
+          "ProductId": {
+            "type": "string",
+            "description": "商品编号（业务唯一编号，等值匹配）",
+            "nullable": true
+          },
+          "PayChannel": {
+            "type": "string",
+            "description": "支付渠道",
+            "nullable": true
+          },
+          "Channel": {
+            "type": "string",
+            "description": "客户端所属渠道",
+            "nullable": true
+          },
+          "Platform": {
+            "type": "string",
+            "description": "全局平台",
+            "nullable": true
+          },
+          "CreateTime": {
+            "type": "integer",
+            "description": "创建时间",
+            "format": "int64",
+            "nullable": true
+          },
+          "CreateTimeRange": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64",
+              "nullable": true
+            },
+            "description": "创建时间范围",
+            "nullable": true
+          },
+          "IsSandbox": {
+            "type": "boolean",
+            "description": "是否为沙盒",
+            "nullable": true
+          },
+          "AccountId": {
+            "type": "string",
+            "description": "所属账号",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "游戏支付订单分页查询输入参数"
+      },
+      "GamePlayerOrderPageRequestDataExportRequest": {
+        "type": "object",
+        "properties": {
+          "Query": {
+            "$ref": "#/components/schemas/GamePlayerOrderPageRequest"
+          },
+          "Columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportColumnRequest"
+            },
+            "description": "可见列白名单。仅这些字段会被导出；非白名单或敏感字段一律不输出。",
+            "nullable": true
+          },
+          "Range": {
+            "$ref": "#/components/schemas/ExportRangeEnum"
+          }
+        },
+        "additionalProperties": false,
+        "description": "通用数据导出请求。实体标识由各业务 Service 的 Admin API 路由隐含\n（URL = 实体），本 DTO 不携带 tableName 或任意表直查参数，\n以规避「任意表 + 自由 SQL」的越权攻击面。"
+      },
+      "GamePlayerOrderSendRequest": {
+        "required": [
+          "Id"
+        ],
+        "type": "object",
+        "properties": {
+          "Id": {
+            "type": "string",
+            "description": "主键Id"
+          }
+        },
+        "additionalProperties": false,
+        "description": "玩家订单人工补发请求"
+      },
+      "GamePlayerOrderStatusBreakdownResponse": {
+        "type": "object",
+        "properties": {
+          "Status": {
+            "$ref": "#/components/schemas/GamePlayerOrderStatusEnum"
+          },
+          "Amount": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "Count": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "订单状态汇总"
+      },
+      "GamePlayerOrderStatusEnum": {
+        "enum": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "type": "integer",
+        "format": "int32",
+        "x-enum-varnames": [
+          "Unpaid",
+          "NotShipped",
+          "Shipped",
+          "InitiateRefund",
+          "RefundRefused",
+          "RefundAgreement",
+          "Refunded",
+          "Completed",
+          "Voided"
+        ],
+        "x-enum-descriptions": [
+          "未付款",
+          "未发货",
+          "已发货",
+          "发起退款",
+          "退款拒绝",
+          "同意退款",
+          "已退款",
+          "已完成",
+          "已作废"
+        ]
+      },
+      "GamePlayerOrderSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "TotalAmount": {
+            "type": "integer",
+            "description": "匹配订单总金额(分)",
+            "format": "int64"
+          },
+          "TotalCount": {
+            "type": "integer",
+            "description": "匹配订单总数",
+            "format": "int32"
+          },
+          "PaidAmount": {
+            "type": "integer",
+            "description": "已付款订单总金额(分)",
+            "format": "int64"
+          },
+          "PaidCount": {
+            "type": "integer",
+            "description": "已付款订单总数",
+            "format": "int32"
+          },
+          "PayChannelBreakdown": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GamePlayerOrderChannelBreakdownResponse"
+            },
+            "description": "按支付渠道金额汇总",
+            "nullable": true
+          },
+          "PackageBreakdown": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GamePlayerOrderPackageBreakdownResponse"
+            },
+            "description": "按订单建单时来源分包统计，不随母包变更重分类。",
+            "nullable": true
+          },
+          "EffectivePackageBreakdown": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GamePlayerOrderEffectivePackageBreakdownResponse"
+            },
+            "description": "按建单时实际提供配置的生效包汇总。",
+            "nullable": true
+          },
+          "StatusBreakdown": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GamePlayerOrderStatusBreakdownResponse"
+            },
+            "description": "按订单状态金额汇总",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "订单统计输出"
+      },
+      "GamePlayerOrderUpdateRequest": {
+        "required": [
+          "Id",
+          "RowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "Id": {
+            "maximum": 9.223372036854776E+18,
+            "minimum": 1,
+            "type": "string"
+          },
+          "RowVersion": {
+            "maximum": 9.223372036854776E+18,
+            "minimum": 0,
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "description": "游戏支付订单更新输入参数"
       },
       "GameRedeemCodeChannelResponse": {
         "type": "object",
@@ -96983,43 +97277,6 @@
         },
         "additionalProperties": false
       },
-      "OrderStatusEnum": {
-        "enum": [
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9
-        ],
-        "type": "integer",
-        "format": "int32",
-        "x-enum-varnames": [
-          "Unpaid",
-          "NotShipped",
-          "Shipped",
-          "InitiateRefund",
-          "RefundRefused",
-          "RefundAgreement",
-          "Refunded",
-          "Completed",
-          "Voided"
-        ],
-        "x-enum-descriptions": [
-          "未付款",
-          "未发货",
-          "已发货",
-          "发起退款",
-          "退款拒绝",
-          "同意退款",
-          "已退款",
-          "已完成",
-          "已作废"
-        ]
-      },
       "PackageKindEnum": {
         "enum": [
           1,
@@ -98947,242 +99204,6 @@
         },
         "additionalProperties": false,
         "description": "玩家分群分页查询输入。"
-      },
-      "PageGameOrderEntityRequest": {
-        "type": "object",
-        "properties": {
-          "SearchKey": {
-            "type": "string",
-            "nullable": true
-          },
-          "Page": {
-            "maximum": 2147483647,
-            "minimum": 1,
-            "type": "integer",
-            "format": "int32"
-          },
-          "PageSize": {
-            "maximum": 100,
-            "minimum": 1,
-            "type": "integer",
-            "format": "int32"
-          },
-          "OrderBy": {
-            "type": "string",
-            "nullable": true
-          },
-          "IsDescending": {
-            "type": "boolean"
-          },
-          "AreaId": {
-            "type": "string",
-            "nullable": true
-          },
-          "Status": {
-            "$ref": "#/components/schemas/OrderStatusEnum"
-          },
-          "SourcePackageId": {
-            "type": "string",
-            "description": "按请求签名时的来源包过滤。",
-            "nullable": true
-          },
-          "PlayerId": {
-            "type": "string",
-            "description": "用户",
-            "nullable": true
-          },
-          "Amount": {
-            "type": "integer",
-            "description": "金钱数量",
-            "format": "int32",
-            "nullable": true
-          },
-          "Content": {
-            "type": "string",
-            "description": "内容",
-            "nullable": true
-          },
-          "OrderId": {
-            "type": "string",
-            "description": "第三方订单id",
-            "nullable": true
-          },
-          "ProductId": {
-            "type": "string",
-            "description": "商品编号（业务唯一编号，等值匹配）",
-            "nullable": true
-          },
-          "PayChannel": {
-            "type": "string",
-            "description": "支付渠道",
-            "nullable": true
-          },
-          "Channel": {
-            "type": "string",
-            "description": "客户端所属渠道",
-            "nullable": true
-          },
-          "Platform": {
-            "type": "string",
-            "description": "全局平台",
-            "nullable": true
-          },
-          "CreateTime": {
-            "type": "integer",
-            "description": "创建时间",
-            "format": "int64",
-            "nullable": true
-          },
-          "CreateTimeRange": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int64",
-              "nullable": true
-            },
-            "description": "创建时间范围",
-            "nullable": true
-          },
-          "IsSandbox": {
-            "type": "boolean",
-            "description": "是否为沙盒",
-            "nullable": true
-          },
-          "AccountId": {
-            "type": "string",
-            "description": "所属账号",
-            "nullable": true
-          }
-        },
-        "additionalProperties": false,
-        "description": "游戏支付订单分页查询输入参数"
-      },
-      "PageGameOrderEntityRequestDataExportRequest": {
-        "type": "object",
-        "properties": {
-          "Query": {
-            "$ref": "#/components/schemas/PageGameOrderEntityRequest"
-          },
-          "Columns": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ExportColumnRequest"
-            },
-            "description": "可见列白名单。仅这些字段会被导出；非白名单或敏感字段一律不输出。",
-            "nullable": true
-          },
-          "Range": {
-            "$ref": "#/components/schemas/ExportRangeEnum"
-          }
-        },
-        "additionalProperties": false,
-        "description": "通用数据导出请求。实体标识由各业务 Service 的 Admin API 路由隐含\n（URL = 实体），本 DTO 不携带 tableName 或任意表直查参数，\n以规避「任意表 + 自由 SQL」的越权攻击面。"
-      },
-      "PageGameOrderFulfillmentEntityRequest": {
-        "type": "object",
-        "properties": {
-          "SearchKey": {
-            "type": "string",
-            "nullable": true
-          },
-          "Page": {
-            "maximum": 2147483647,
-            "minimum": 1,
-            "type": "integer",
-            "format": "int32"
-          },
-          "PageSize": {
-            "maximum": 100,
-            "minimum": 1,
-            "type": "integer",
-            "format": "int32"
-          },
-          "OrderBy": {
-            "type": "string",
-            "nullable": true
-          },
-          "IsDescending": {
-            "type": "boolean"
-          },
-          "AreaId": {
-            "type": "string",
-            "nullable": true
-          },
-          "OrderId": {
-            "type": "string",
-            "description": "来源订单 Id（账本 OrderId 为 long，非订单表的字符串 OrderId）。",
-            "nullable": true
-          },
-          "PlayerId": {
-            "type": "string",
-            "description": "角色 Id。",
-            "nullable": true
-          },
-          "PayChannel": {
-            "type": "string",
-            "description": "支付渠道/Provider（模糊匹配）。",
-            "nullable": true
-          },
-          "ProviderTransactionId": {
-            "type": "string",
-            "description": "第三方支付交易号（等值匹配）。",
-            "nullable": true
-          },
-          "Type": {
-            "$ref": "#/components/schemas/FulfillmentTypeEnum"
-          },
-          "Status": {
-            "$ref": "#/components/schemas/FulfillmentStatusEnum"
-          },
-          "ProductId": {
-            "type": "string",
-            "description": "商品编号（等值匹配）。",
-            "nullable": true
-          },
-          "AccountId": {
-            "type": "string",
-            "description": "账号。",
-            "nullable": true
-          },
-          "OperatorId": {
-            "type": "string",
-            "description": "操作人（>0 人工 / =0 系统自动）。",
-            "nullable": true
-          },
-          "CreateTimeRange": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int64",
-              "nullable": true
-            },
-            "description": "创建时间范围（[0]=起始, [1]=结束）。",
-            "nullable": true
-          }
-        },
-        "additionalProperties": false,
-        "description": "权益发货账本分页查询输入参数。过滤字段严格锁定见 change BuildPageQuery 表。"
-      },
-      "PageGameOrderFulfillmentEntityRequestDataExportRequest": {
-        "type": "object",
-        "properties": {
-          "Query": {
-            "$ref": "#/components/schemas/PageGameOrderFulfillmentEntityRequest"
-          },
-          "Columns": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ExportColumnRequest"
-            },
-            "description": "可见列白名单。仅这些字段会被导出；非白名单或敏感字段一律不输出。",
-            "nullable": true
-          },
-          "Range": {
-            "$ref": "#/components/schemas/ExportRangeEnum"
-          }
-        },
-        "additionalProperties": false,
-        "description": "通用数据导出请求。实体标识由各业务 Service 的 Admin API 路由隐含\n（URL = 实体），本 DTO 不携带 tableName 或任意表直查参数，\n以规避「任意表 + 自由 SQL」的越权攻击面。"
       },
       "PageGamePaymentConfigRequest": {
         "type": "object",
@@ -105801,27 +105822,6 @@
         "additionalProperties": false,
         "description": "更新玩家分群输入（编辑定义后须重新 syncOnline 生效）。"
       },
-      "UpdateGameOrderEntityRequest": {
-        "required": [
-          "Id",
-          "RowVersion"
-        ],
-        "type": "object",
-        "properties": {
-          "Id": {
-            "maximum": 9.223372036854776E+18,
-            "minimum": 1,
-            "type": "string"
-          },
-          "RowVersion": {
-            "maximum": 9.223372036854776E+18,
-            "minimum": 0,
-            "type": "string"
-          }
-        },
-        "additionalProperties": false,
-        "description": "游戏支付订单更新输入参数"
-      },
       "UpdateGamePaymentConfigRequest": {
         "required": [
           "ConfigJson",
@@ -108008,14 +108008,6 @@
       "description": "玩家分群管理服务（来源 change C343 / vault:C8 S7.5）。路由前缀 /api/gameOnlinePlayerSegment（去后缀 + lowerCamelCase）。\n\nAdmin 只编排分群定义（名称 + 条件白名单校验），不解释、不复算命中（语义解释在 Online 侧，对照见 `OnlineRolloutSemanticMap`）；\n定义生效须经 `syncOnline` 经统一下发入口同步 Online（Online 分配分群标识回写 LastOnlineSegmentId）；\n编辑定义不会自动重同步，须再次 syncOnline（显式生效，避免隐式半生效状态）。"
     },
     {
-      "name": "gameOrder",
-      "description": "游戏支付订单服务"
-    },
-    {
-      "name": "gameOrderFulfillment",
-      "description": "发货账本 Admin 查询/管理服务（-A /，承接账本事实源）。\n\n只读：PageAsync（继承基类）/ GetAsync 详情（继承基类）/ ExportAsync 导出当前过滤列表（上限 1000 行）。\n高风险动作：RefundAsync / CompensateAsync / ResendAsync，全部只通过账本行推进，不再按订单来源分流。"
-    },
-    {
       "name": "gamePaymentConfig",
       "description": "游戏支付配置管理服务"
     },
@@ -108026,6 +108018,14 @@
     {
       "name": "gamePenaltyAppeal",
       "description": "申诉事实源管理服务。路由前缀 /api/gamePenaltyAppealEntity。\n\nAddAsync：校验关联处罚生效中 + 同一处罚不存在待审申诉；服务端强制 Status=Pending。\nReviewAsync：通过→同步撤销关联处罚（写 RevokeAsync* + SourceAppealId 审计链）；驳回→写 Rejected。同一申诉不可重复 ReviewAsync。"
+    },
+    {
+      "name": "gamePlayerOrder",
+      "description": "游戏支付订单服务"
+    },
+    {
+      "name": "gamePlayerOrderFulfillment",
+      "description": "发货账本 Admin 查询/管理服务（-A /，承接账本事实源）。\n\n只读：PageAsync（继承基类）/ GetAsync 详情（继承基类）/ ExportAsync 导出当前过滤列表（上限 1000 行）。\n高风险动作：RefundAsync / CompensateAsync / ResendAsync，全部只通过账本行推进，不再按订单来源分流。"
     },
     {
       "name": "gameRedeemCode",
@@ -108069,7 +108069,7 @@
     },
     {
       "name": "gameWebShopOrder",
-      "description": "页面商城订单（网页商城失败单）。失败单的补发不再直接请求游戏服：按关联订单调用与权益发货账本页「重发」同一服务方法，\n发货、重试、核对与累充全部由统一发货账本承担。"
+      "description": "页面商城订单（网页商城失败单）。失败单的补发不再直接请求游戏服：按关联订单调用与玩家订单履约页「重发」同一服务方法，\n发货、重试、核对与累充全部由统一发货账本承担。"
     },
     {
       "name": "globalCache",

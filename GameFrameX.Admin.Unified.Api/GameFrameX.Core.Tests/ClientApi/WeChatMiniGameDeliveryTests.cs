@@ -1,14 +1,14 @@
-using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 using GameFrameX.Client.Api.GamePlayerOrder;
 using GameFrameX.Client.Api.Integrations.Payment;
-using GameFrameX.Client.Api.GamePurchaseOrder.WeChatMiniGame;
+using GameFrameX.Client.Api.GamePlayerOrder.WeChatMiniGame;
 using Serilog;
 using Microsoft.Extensions.Logging;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
-using GameFrameX.Client.Api.GamePlayerOrder.WeChatMiniGame;
 using GameFrameX.Payment.WechatMiniGame;
 using GameFrameX.Entity.Business.Game;
 using Microsoft.AspNetCore.Http;
@@ -52,11 +52,11 @@ public sealed class WeChatMiniGameDeliveryTests
     {
         using (var db = new ClientApiTestDb())
         {
-            await PurchaseOrderTestContext.SeedAsync(db);
+            await GamePlayerOrderTestContext.SeedAsync(db);
             var options = Options(applicationId: db.TestApplication.Id);
-            var provider = new WeChatMiniGamePaymentPayloadProvider(new StubOptionsProvider(options), new StubSessionStore("session-key", "openid-1"), new PurchaseOrderChannelBinding(db.MainDb));
+            var provider = new WeChatMiniGamePaymentPayloadProvider(new StubOptionsProvider(options), new StubSessionStore("session-key", "openid-1"), new GamePlayerOrderChannelBinding(db.MainDb));
             var order = await CreateOrderAsync(db);
-            var payload = await provider.CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(order), new HttpClient(), CancellationToken.None);
+            var payload = await provider.CreatePayloadAsync(GamePlayerOrderPaymentMapper.ToContract(order), new HttpClient(), CancellationToken.None);
 
             Assert.NotNull(payload);
             var value = payload!.Value;
@@ -79,11 +79,11 @@ public sealed class WeChatMiniGameDeliveryTests
         using (var db = new ClientApiTestDb())
         {
             var order = NewOrder();
-            var withoutSession = new WeChatMiniGamePaymentPayloadProvider(new StubOptionsProvider(Options()), new StubSessionStore(null, null), new PurchaseOrderChannelBinding(db.MainDb));
-            var withoutOptions = new WeChatMiniGamePaymentPayloadProvider(new StubOptionsProvider(null), new StubSessionStore("session-key", "openid-1"), new PurchaseOrderChannelBinding(db.MainDb));
+            var withoutSession = new WeChatMiniGamePaymentPayloadProvider(new StubOptionsProvider(Options()), new StubSessionStore(null, null), new GamePlayerOrderChannelBinding(db.MainDb));
+            var withoutOptions = new WeChatMiniGamePaymentPayloadProvider(new StubOptionsProvider(null), new StubSessionStore("session-key", "openid-1"), new GamePlayerOrderChannelBinding(db.MainDb));
 
-            Assert.Null(await withoutSession.CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(order), new HttpClient(), CancellationToken.None));
-            Assert.Null(await withoutOptions.CreatePayloadAsync(PurchasePaymentOrderMapper.ToContract(order), new HttpClient(), CancellationToken.None));
+            Assert.Null(await withoutSession.CreatePayloadAsync(GamePlayerOrderPaymentMapper.ToContract(order), new HttpClient(), CancellationToken.None));
+            Assert.Null(await withoutOptions.CreatePayloadAsync(GamePlayerOrderPaymentMapper.ToContract(order), new HttpClient(), CancellationToken.None));
         }
     }
 
@@ -92,7 +92,7 @@ public sealed class WeChatMiniGameDeliveryTests
     {
         using (var db = new ClientApiTestDb())
         {
-            await PurchaseOrderTestContext.SeedAsync(db);
+            await GamePlayerOrderTestContext.SeedAsync(db);
             var order = await CreateOrderAsync(db);
             var (body, timestamp, nonce, signature) = BuildDeliveryPush(order, tamperEventSig: false, tamperPushSignature: false);
 
@@ -100,12 +100,12 @@ public sealed class WeChatMiniGameDeliveryTests
 
             Assert.Equal(200, status);
             Assert.Equal(99999, payload.GetProperty("ErrCode").GetInt32());
-            var refreshed = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(row => row.OrderId == order.OrderId);
-            Assert.Equal(GameFrameX.Entity.Enum.OrderStatusEnum.NotShipped, refreshed.Status);
-            Assert.Equal(1, await db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
+            var refreshed = await db.MainDb.Queryable<GamePlayerOrderEntity>().SingleAsync(row => row.OrderId == order.OrderId);
+            Assert.Equal(GameFrameX.Entity.Enum.GamePlayerOrderStatusEnum.NotShipped, refreshed.Status);
+            Assert.Equal(1, await db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().CountAsync());
             Assert.Equal(ChannelTransactionResult.Confirmed,
-                (await db.MainDb.Queryable<GameOrderChannelTransactionEntity>().SingleAsync()).Result);
-            var recorded = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(row => row.Id == order.Id);
+                (await db.MainDb.Queryable<GamePlayerOrderChannelTransactionEntity>().SingleAsync()).Result);
+            var recorded = await db.MainDb.Queryable<GamePlayerOrderEntity>().SingleAsync(row => row.Id == order.Id);
             Assert.Null(recorded.PaidAt);
         }
     }
@@ -115,7 +115,7 @@ public sealed class WeChatMiniGameDeliveryTests
     {
         using (var db = new ClientApiTestDb())
         {
-            await PurchaseOrderTestContext.SeedAsync(db);
+            await GamePlayerOrderTestContext.SeedAsync(db);
             var order = await CreateOrderAsync(db);
             var (body, timestamp, nonce, signature) = BuildDeliveryPush(order, tamperEventSig: false, tamperPushSignature: true);
 
@@ -123,9 +123,9 @@ public sealed class WeChatMiniGameDeliveryTests
 
             Assert.Equal(200, status);
             Assert.Equal(99999, payload.GetProperty("ErrCode").GetInt32());
-            var refreshed = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(row => row.OrderId == order.OrderId);
-            Assert.Equal(GameFrameX.Entity.Enum.OrderStatusEnum.Unpaid, refreshed.Status);
-            Assert.Equal(0, await db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
+            var refreshed = await db.MainDb.Queryable<GamePlayerOrderEntity>().SingleAsync(row => row.OrderId == order.OrderId);
+            Assert.Equal(GameFrameX.Entity.Enum.GamePlayerOrderStatusEnum.Unpaid, refreshed.Status);
+            Assert.Equal(0, await db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().CountAsync());
         }
     }
 
@@ -134,7 +134,7 @@ public sealed class WeChatMiniGameDeliveryTests
     {
         using (var db = new ClientApiTestDb())
         {
-            await PurchaseOrderTestContext.SeedAsync(db);
+            await GamePlayerOrderTestContext.SeedAsync(db);
             var order = await CreateOrderAsync(db);
             var file = Path.Combine(AppContext.BaseDirectory, $"delivery-{Guid.NewGuid():N}.log");
             string[] ids = { "PO261217UNKNOWN00000000000001", "PO261217UNKNOWN00000000000002" };
@@ -161,8 +161,8 @@ public sealed class WeChatMiniGameDeliveryTests
                     Assert.Equal(id == ids[0] ? 2 : 1, lines.Count(line => line.Contains(digest, StringComparison.Ordinal)));
                     Assert.DoesNotContain(lines, line => line.Contains(id, StringComparison.Ordinal));
                 }
-                Assert.Empty(db.MainDb.Queryable<GameOrderChannelTransactionEntity>().ToList());
-                Assert.Empty(db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToList());
+                Assert.Empty(db.MainDb.Queryable<GamePlayerOrderChannelTransactionEntity>().ToList());
+                Assert.Empty(db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().ToList());
             }
             finally
             {
@@ -176,7 +176,7 @@ public sealed class WeChatMiniGameDeliveryTests
     {
         using (var db = new ClientApiTestDb())
         {
-            await PurchaseOrderTestContext.SeedAsync(db);
+            await GamePlayerOrderTestContext.SeedAsync(db);
             var order = await CreateOrderAsync(db);
             var (body, timestamp, nonce, signature) = BuildDeliveryPush(order, tamperEventSig: false, tamperPushSignature: false, outTradeNo: "PO261217UNKNOWN00000000000001");
 
@@ -189,8 +189,8 @@ public sealed class WeChatMiniGameDeliveryTests
 
             Assert.Equal(99999, payload.GetProperty("ErrCode").GetInt32());
             // 无法定位原单时没有可信环境，禁止写入带环境的支付交易记录。
-            Assert.Equal(0, await db.MainDb.Queryable<GameOrderChannelTransactionEntity>().CountAsync());
-            Assert.Equal(0, await db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
+            Assert.Equal(0, await db.MainDb.Queryable<GamePlayerOrderChannelTransactionEntity>().CountAsync());
+            Assert.Equal(0, await db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().CountAsync());
         }
     }
 
@@ -204,32 +204,32 @@ public sealed class WeChatMiniGameDeliveryTests
     {
         using (var db = new ClientApiTestDb())
         {
-            await PurchaseOrderTestContext.SeedAsync(db);
+            await GamePlayerOrderTestContext.SeedAsync(db);
             var order = await CreateOrderAsync(db);
             var push = BuildDeliveryPush(order, wrongEventSignature, false, payer: payer, productId: product, transactionId: transaction, environment: env);
             var result = await NotifyAsync(db, push.Body, push.Timestamp, push.Nonce, push.Signature);
             Assert.Equal(99999, result.Payload.GetProperty("ErrCode").GetInt32());
-            Assert.Equal(0, await db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
-            Assert.Equal(GameFrameX.Entity.Enum.OrderStatusEnum.Unpaid, (await db.MainDb.Queryable<GameOrderEntity>().SingleAsync()).Status);
+            Assert.Equal(0, await db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().CountAsync());
+            Assert.Equal(GameFrameX.Entity.Enum.GamePlayerOrderStatusEnum.Unpaid, (await db.MainDb.Queryable<GamePlayerOrderEntity>().SingleAsync()).Status);
         }
     }
 
-    internal static async Task<GameOrderEntity> CreateOrderAsync(ClientApiTestDb db)
+    internal static async Task<GamePlayerOrderEntity> CreateOrderAsync(ClientApiTestDb db)
     {
         db.SeedPackage(7001, "minigame-fixture");
-        db.InitBusinessTables(typeof(GameOrderFulfillmentEntity), typeof(GameOrderChannelTransactionEntity));
+        db.InitBusinessTables(typeof(GamePlayerOrderFulfillmentEntity), typeof(GamePlayerOrderChannelTransactionEntity));
         var provider = new WeChatMiniGamePaymentPayloadProvider(new StubOptionsProvider(Options(applicationId: db.TestApplication.Id)),
-            new StubSessionStore("session-key", "openid-1"), new PurchaseOrderChannelBinding(db.MainDb));
-        var controller = PurchaseOrderTestContext.CreateController(db, new[] { provider });
+            new StubSessionStore("session-key", "openid-1"), new GamePlayerOrderChannelBinding(db.MainDb));
+        var controller = GamePlayerOrderTestContext.CreateController(db, new[] { provider });
         var data = ClientApiResultReader.Data(ClientApiResultReader.Read(await controller.Create(
-            PurchaseOrderTestContext.Create(db.TestApplication.Id))));
-        return await db.MainDb.Queryable<GameOrderEntity>()
+            GamePlayerOrderTestContext.Create(db.TestApplication.Id))));
+        return await db.MainDb.Queryable<GamePlayerOrderEntity>()
             .SingleAsync(row => row.OrderId == data.GetProperty("OrderId").GetString());
     }
 
-    internal static GameOrderEntity NewOrder()
+    internal static GamePlayerOrderEntity NewOrder()
     {
-        return new GameOrderEntity
+        return new GamePlayerOrderEntity
         {
             Id = 1,
             ApplicationId = ApplicationId,
@@ -243,7 +243,7 @@ public sealed class WeChatMiniGameDeliveryTests
             PlayerId = "3001",
             AreaId = 2001,
             OrderId = "PO261217TEST00000000000000001",
-            Status = GameFrameX.Entity.Enum.OrderStatusEnum.Unpaid,
+            Status = GameFrameX.Entity.Enum.GamePlayerOrderStatusEnum.Unpaid,
             ProductId = "100121",
             OfferKey = "offer_AdvancedBattlePass",
             PayChannel = "wechatminigame", Channel = "", Platform = "", AdventureSuffix = "",
@@ -255,7 +255,7 @@ public sealed class WeChatMiniGameDeliveryTests
     internal sealed record Push(string Body, string Timestamp, string Nonce, string Signature);
     internal sealed record Reply(int Status, JsonElement Payload);
 
-    internal static Push BuildDeliveryPush(GameOrderEntity order,
+    internal static Push BuildDeliveryPush(GamePlayerOrderEntity order,
         bool tamperEventSig, bool tamperPushSignature, string? outTradeNo = null, long actualPrice = 12800, string payer = "openid-1", string? productId = null, string transactionId = "wx-txn-1", int environment = 1)
     {
         var payload = JsonSerializer.Serialize(new
@@ -312,7 +312,7 @@ public sealed class WeChatMiniGameDeliveryTests
         var controller = CallbackController(db, logger);
         var httpContext = new DefaultHttpContext();
         httpContext.Request.Method = "POST";
-        httpContext.Request.Path = "/api/GamePurchaseOrderWeChatMiniGame/NotifyGoodsDelivery/7001";
+        httpContext.Request.Path = "/api/GamePlayerOrderWeChatMiniGame/NotifyGoodsDelivery/7001";
         httpContext.Request.RouteValues["packageId"] = "7001";
         httpContext.Request.QueryString = new QueryString("?timestamp=" + timestamp + "&nonce=" + nonce + "&signature=" + signature);
         httpContext.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(body));
@@ -332,13 +332,13 @@ public sealed class WeChatMiniGameDeliveryTests
     {
         // 回调内联投递与后台循环共用同一账本与投递器；游戏服应答由同一个 HTTP 处理器提供。
         var handler = gameServer ?? new ClientApiRecordingHttpHandler();
-        var intents = new FulfillmentIntentService(db.MainDb, TimeProvider.System);
-        var dispatcher = new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler), FulfillmentTestOptions.Signed), new FulfillmentOptions(), TimeProvider.System, intents);
-        return new GamePlayerOrderController(db.Repository<GameOrderEntity>(), db.Repository<GameRoleEntity>(), new HttpClient(handler, false), dispatcher,
-            new FulfillmentRefundService(db.MainDb, intents, dispatcher, TimeProvider.System), null!, null!, null!, Array.Empty<GameFrameX.Payment.Abstract.IPurchasePaymentPayloadProvider>(),
-            Microsoft.Extensions.Options.Options.Create(new PurchaseOrderContractOptions()), TimeProvider.System, new ClientApiTestHttpClientFactory(handler),
+        var intents = new GamePlayerOrderFulfillmentIntentService(db.MainDb, TimeProvider.System);
+        var dispatcher = new GamePlayerOrderFulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler), FulfillmentTestOptions.Signed), new FulfillmentOptions(), TimeProvider.System, intents);
+        return new GamePlayerOrderController(db.Repository<GamePlayerOrderEntity>(), db.Repository<GameRoleEntity>(), new HttpClient(handler, false), dispatcher,
+            new GamePlayerOrderRefundService(db.MainDb, intents, dispatcher, TimeProvider.System), null!, null!, null!, Array.Empty<GameFrameX.Payment.Abstract.IPurchasePaymentPayloadProvider>(),
+            Microsoft.Extensions.Options.Options.Create(new GamePlayerOrderOptions()), TimeProvider.System, new ClientApiTestHttpClientFactory(handler),
             new StubOptionsProvider(options ?? Options(applicationId: db.TestApplication.Id)),
-            new PurchaseOrderPaymentService(db.MainDb, TimeProvider.System), logger);
+            new GamePlayerOrderPaymentService(db.MainDb, TimeProvider.System), logger);
     }
 
     [Theory]
@@ -348,7 +348,7 @@ public sealed class WeChatMiniGameDeliveryTests
     {
         using (var db = new ClientApiTestDb())
         {
-            await PurchaseOrderTestContext.SeedAsync(db);
+            await GamePlayerOrderTestContext.SeedAsync(db);
             db.SeedPackage(7001, "minigame-fixture");
             var controller = CallbackController(db);
             var http = new DefaultHttpContext();
@@ -359,7 +359,7 @@ public sealed class WeChatMiniGameDeliveryTests
             var result = await controller.NotifyGoodsDelivery(7001);
             if (valid) { Assert.Equal("fixture-echo", Assert.IsType<ContentResult>(result).Content); }
             else { Assert.Equal(403, Assert.IsType<StatusCodeResult>(result).StatusCode); }
-            Assert.Empty(await db.MainDb.Queryable<GameOrderEntity>().ToListAsync());
+            Assert.Empty(await db.MainDb.Queryable<GamePlayerOrderEntity>().ToListAsync());
         }
     }
 

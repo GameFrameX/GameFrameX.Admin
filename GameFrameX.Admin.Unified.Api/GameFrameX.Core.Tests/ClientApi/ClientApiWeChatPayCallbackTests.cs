@@ -11,8 +11,8 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
-using GameFrameX.Application.CommerceCenter.GameOrder;
-using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 using GameFrameX.Client.Api.GamePlayerOrder;
 using GameFrameX.Client.Api.Integrations.Payment;
 using GameFrameX.Client.Api.Services;
@@ -64,8 +64,8 @@ public sealed class ClientApiWeChatPayCallbackTests
                 AttachWechatCallback(controller, db, material.BuildSuccessNotification(7101, 650));
                 var result = Assert.IsType<ContentResult>(await controller.NotifyWeChatPay());
                 Assert.Equal(includeOriginal ? 200 : 500, result.StatusCode);
-                Assert.Equal(includeOriginal ? OrderStatusEnum.Shipped : OrderStatusEnum.Unpaid,
-                    db.MainDb.Queryable<GameOrderEntity>().Single().Status);
+                Assert.Equal(includeOriginal ? GamePlayerOrderStatusEnum.Shipped : GamePlayerOrderStatusEnum.Unpaid,
+                    db.MainDb.Queryable<GamePlayerOrderEntity>().Single().Status);
                 Assert.Equal(includeOriginal ? 1 : 0, handler.Count("/game/api/req_player_send_item"));
             }
         }
@@ -89,8 +89,8 @@ public sealed class ClientApiWeChatPayCallbackTests
                 var controller = CreateController(db, handler, material.CreateOptionSetting());
                 AttachWechatCallback(controller, db, material.BuildSuccessNotification(7101, 650, attachment));
                 Assert.Equal(500, Assert.IsType<ContentResult>(await controller.NotifyWeChatPay()).StatusCode);
-                Assert.Equal(OrderStatusEnum.Unpaid, db.MainDb.Queryable<GameOrderEntity>().Single().Status);
-                Assert.Empty(db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToList());
+                Assert.Equal(GamePlayerOrderStatusEnum.Unpaid, db.MainDb.Queryable<GamePlayerOrderEntity>().Single().Status);
+                Assert.Empty(db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().ToList());
                 Assert.Empty(handler.RequestPaths);
             }
         }
@@ -111,7 +111,7 @@ public sealed class ClientApiWeChatPayCallbackTests
                     AttachWechatCallback(controller, db, previous.BuildSuccessNotification(7101, 650));
                     var response = Assert.IsType<ContentResult>(await controller.NotifyWeChatPay());
                     Assert.Equal(500, response.StatusCode);
-                    Assert.Equal(OrderStatusEnum.Unpaid, db.MainDb.Queryable<GameOrderEntity>().Single().Status);
+                    Assert.Equal(GamePlayerOrderStatusEnum.Unpaid, db.MainDb.Queryable<GamePlayerOrderEntity>().Single().Status);
                     Assert.Empty(handler.RequestPaths);
                 }
             }
@@ -141,15 +141,15 @@ public sealed class ClientApiWeChatPayCallbackTests
                 {
                     Assert.Equal(500, contentResult.StatusCode);
                     Assert.Contains("\"code\":\"FAIL\"", contentResult.Content);
-                    Assert.Equal(OrderStatusEnum.Unpaid, db.MainDb.Queryable<GameOrderEntity>().Single().Status);
+                    Assert.Equal(GamePlayerOrderStatusEnum.Unpaid, db.MainDb.Queryable<GamePlayerOrderEntity>().Single().Status);
                     Assert.Empty(handler.RequestPaths);
                     return;
                 }
                 Assert.Equal(200, contentResult.StatusCode);
                 Assert.Contains("\"code\":\"SUCCESS\"", contentResult.Content);
-                var order = await db.MainDb.Queryable<GameOrderEntity>().FirstAsync(u => u.Id == 7101);
+                var order = await db.MainDb.Queryable<GamePlayerOrderEntity>().FirstAsync(u => u.Id == 7101);
                 var role = await db.MainDb.Queryable<GameRoleEntity>().FirstAsync(u => u.Id == 3001);
-                Assert.Equal(OrderStatusEnum.Shipped, order.Status);
+                Assert.Equal(GamePlayerOrderStatusEnum.Shipped, order.Status);
                 Assert.Equal(TestTransactionId, order.ProviderTransactionId);
                 Assert.Equal(650, role.AllRecharge);
                 Assert.Equal(1, handler.Count("/game/api/req_player_send_item"));
@@ -178,8 +178,8 @@ public sealed class ClientApiWeChatPayCallbackTests
                     var contentResult = Assert.IsType<ContentResult>(result);
                     Assert.Equal(500, contentResult.StatusCode);
                     Assert.Contains("\"code\":\"FAIL\"", contentResult.Content);
-                    var order = await db.MainDb.Queryable<GameOrderEntity>().FirstAsync(u => u.Id == 7101);
-                    Assert.Equal(OrderStatusEnum.Unpaid, order.Status);
+                    var order = await db.MainDb.Queryable<GamePlayerOrderEntity>().FirstAsync(u => u.Id == 7101);
+                    Assert.Equal(GamePlayerOrderStatusEnum.Unpaid, order.Status);
                 }
             }
         }
@@ -203,8 +203,8 @@ public sealed class ClientApiWeChatPayCallbackTests
                 var contentResult = Assert.IsType<ContentResult>(result);
                 Assert.Equal(500, contentResult.StatusCode);
                 Assert.Contains("\"code\":\"FAIL\"", contentResult.Content);
-                var order = await db.MainDb.Queryable<GameOrderEntity>().FirstAsync(u => u.Id == 7101);
-                Assert.Equal(OrderStatusEnum.Unpaid, order.Status);
+                var order = await db.MainDb.Queryable<GamePlayerOrderEntity>().FirstAsync(u => u.Id == 7101);
+                Assert.Equal(GamePlayerOrderStatusEnum.Unpaid, order.Status);
             }
         }
     }
@@ -288,8 +288,8 @@ public sealed class ClientApiWeChatPayCallbackTests
                         {
                             var controller = CreateController(db, handler, material.CreateOptionSetting());
                             var callback = material.BuildSuccessNotification(orderId, 650);
-                            Assert.Empty(await db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToListAsync());
-                            Assert.Equal(OrderStatusEnum.Unpaid, (await db.MainDb.Queryable<GameOrderEntity>().InSingleAsync(orderId)).Status);
+                            Assert.Empty(await db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().ToListAsync());
+                            Assert.Equal(GamePlayerOrderStatusEnum.Unpaid, (await db.MainDb.Queryable<GamePlayerOrderEntity>().InSingleAsync(orderId)).Status);
                             Assert.Equal(0, (await db.MainDb.Queryable<GameRoleEntity>().InSingleAsync(3001)).AllRecharge);
                             for (var attempt = 0; attempt < 2; attempt++)
                             {
@@ -297,11 +297,11 @@ public sealed class ClientApiWeChatPayCallbackTests
                                 var result = Assert.IsType<ContentResult>(await controller.NotifyWeChatPay());
                                 Assert.Equal(200, result.StatusCode);
                                 Assert.Contains("\"code\":\"SUCCESS\"", result.Content);
-                                var ledger = Assert.Single(await db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToListAsync());
-                                Assert.Equal(FulfillmentStatusEnum.Success, ledger.Status);
+                                var ledger = Assert.Single(await db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().ToListAsync());
+                                Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Success, ledger.Status);
                                 Assert.Equal(ledger.IdempotencyKey, Assert.Single(requests));
                                 Assert.Equal(ledger.IdempotencyKey, Assert.Single(grants));
-                                Assert.Equal(OrderStatusEnum.Shipped, (await db.MainDb.Queryable<GameOrderEntity>().InSingleAsync(orderId)).Status);
+                                Assert.Equal(GamePlayerOrderStatusEnum.Shipped, (await db.MainDb.Queryable<GamePlayerOrderEntity>().InSingleAsync(orderId)).Status);
                                 Assert.Equal(650, (await db.MainDb.Queryable<GameRoleEntity>().InSingleAsync(3001)).AllRecharge);
                             }
                         }
@@ -316,23 +316,23 @@ public sealed class ClientApiWeChatPayCallbackTests
         HttpMessageHandler handler,
         WechatPayOptionSetting setting, params WechatPayOptionSetting[] previous)
     {
-        db.InitBusinessTables(typeof(GameAreaEntity), typeof(GameRoleEntity), typeof(GameOrderEntity), typeof(GameOrderFulfillmentEntity), typeof(GameOrderChannelTransactionEntity));
+        db.InitBusinessTables(typeof(GameAreaEntity), typeof(GameRoleEntity), typeof(GamePlayerOrderEntity), typeof(GamePlayerOrderFulfillmentEntity), typeof(GamePlayerOrderChannelTransactionEntity));
 #pragma warning disable CS8625 // 测试桩：微信回调链路不使用 Google 验证服务，传 null 与其它渠道回调用例一致
         // 回调内联发货与后台循环共用同一套账本与投递器；游戏服应答由同一个 HTTP 处理器提供。
-        var intents = new FulfillmentIntentService(db.MainDb, TimeProvider.System);
-        var dispatcher = new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler), FulfillmentTestOptions.Signed), new FulfillmentOptions(), TimeProvider.System, intents);
+        var intents = new GamePlayerOrderFulfillmentIntentService(db.MainDb, TimeProvider.System);
+        var dispatcher = new GamePlayerOrderFulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler), FulfillmentTestOptions.Signed), new FulfillmentOptions(), TimeProvider.System, intents);
         return new GamePlayerOrderController(
-            db.Repository<GameOrderEntity>(),
+            db.Repository<GamePlayerOrderEntity>(),
             db.Repository<GameRoleEntity>(),
             new HttpClient(handler, false),
             dispatcher,
-            new FulfillmentRefundService(db.MainDb, intents, dispatcher, TimeProvider.System),
+            new GamePlayerOrderRefundService(db.MainDb, intents, dispatcher, TimeProvider.System),
             new WechatCallbackPaymentFactory(setting, previous),
             new TestGooglePubSubPushAuthenticator(false),
             new TestGooglePlayPurchaseService(null),
-            Array.Empty<GameFrameX.Payment.Abstract.IPurchasePaymentPayloadProvider>(), Microsoft.Extensions.Options.Options.Create(new GameFrameX.Client.Api.GamePlayerOrder.Services.PurchaseOrderContractOptions()),
+            Array.Empty<GameFrameX.Payment.Abstract.IPurchasePaymentPayloadProvider>(), Microsoft.Extensions.Options.Options.Create(new GameFrameX.Application.CommerceCenter.GamePlayerOrder.GamePlayerOrderOptions()),
             TimeProvider.System, new ClientApiTestHttpClientFactory(handler), new GameFrameX.Client.Api.GamePlayerOrder.WeChatMiniGame.DatabaseMiniGameOptions(db.MainDb),
-            new GameFrameX.Client.Api.GamePlayerOrder.Services.PurchaseOrderPaymentService(db.MainDb, TimeProvider.System));
+            new GameFrameX.Application.CommerceCenter.GamePlayerOrder.GamePlayerOrderPaymentService(db.MainDb, TimeProvider.System));
 #pragma warning restore CS8625
     }
 
@@ -342,8 +342,8 @@ public sealed class ClientApiWeChatPayCallbackTests
         db.SeedArea(2001, 10);
         db.SeedRole(3001, 1001, 2001);
         db.SeedPackage(6001, "wechat.fixture");
-        db.SeedOrder(orderId, 3001, 2001, "wechat", OrderStatusEnum.Unpaid, 650, "9001");
-        db.MainDb.Updateable<GameOrderEntity>().SetColumns(x => x.AccountId == "1001").Where(x => x.Id == orderId).ExecuteCommand();
+        db.SeedOrder(orderId, 3001, 2001, "wechat", GamePlayerOrderStatusEnum.Unpaid, 650, "9001");
+        db.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(x => x.AccountId == "1001").Where(x => x.Id == orderId).ExecuteCommand();
     }
 
     private static void AttachWechatCallback(GamePlayerOrderController controller, ClientApiTestDb db, WechatPayCallbackNotification notification)
@@ -615,9 +615,9 @@ public sealed class ClientApiWeChatPayCallbackTests
                     db.MainDb.Aop.OnLogExecuting = null;
                     Assert.NotNull(error);
                     Assert.True(interrupted);
-                    Assert.Equal(OrderStatusEnum.NotShipped, (await db.MainDb.Queryable<GameOrderEntity>().SingleAsync()).Status);
+                    Assert.Equal(GamePlayerOrderStatusEnum.NotShipped, (await db.MainDb.Queryable<GamePlayerOrderEntity>().SingleAsync()).Status);
                     Assert.Empty(handler.RequestPaths);
-                    Assert.Single(await db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToListAsync());
+                    Assert.Single(await db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().ToListAsync());
                     // SqlSugarScopeProvider 按 main 在异步上下文里取连接。每个请求在独立上下文内创建仓储，
                     // 等两端都已获取连接再同时放行，避免同一父上下文内后一仓储覆盖前一仓储。
                     var ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -628,7 +628,7 @@ public sealed class ClientApiWeChatPayCallbackTests
                         {
                             var controller = CreateController(requestDatabase, handler, setting);
                             AttachWechatCallback(controller, requestDatabase, notification);
-                            connections.Enqueue(requestDatabase.Repository<GameOrderEntity>().Context.Ado.Connection);
+                            connections.Enqueue(requestDatabase.Repository<GamePlayerOrderEntity>().Context.Ado.Connection);
                             await ready.Task;
                             return await controller.NotifyWeChatPay();
                         }
@@ -642,7 +642,7 @@ public sealed class ClientApiWeChatPayCallbackTests
                     Assert.NotSame(connections.First(), connections.Last());
                     Assert.All(responses, item => Assert.Equal(200, Assert.IsType<ContentResult>(item).StatusCode));
                     Assert.Equal(1, handler.Count("/game/api/req_player_send_item"));
-                    Assert.Single(await db.MainDb.Queryable<GameOrderFulfillmentEntity>().ToListAsync());
+                    Assert.Single(await db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().ToListAsync());
                     Assert.Equal(650, (await db.MainDb.Queryable<GameRoleEntity>().SingleAsync()).AllRecharge);
                 }
             }

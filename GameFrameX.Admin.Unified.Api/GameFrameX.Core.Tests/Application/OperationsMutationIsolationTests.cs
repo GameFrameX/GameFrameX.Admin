@@ -2,7 +2,7 @@ using GameFrameX.Core.Service.PlatformJwt;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using GameFrameX.Application.CommerceCenter.GameOrder;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Application.GmCenter.GameReport;
 using GameFrameX.Application.NoticeCenter.GameMail;
 using GameFrameX.Application.Platform.Job;
@@ -50,7 +50,7 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
         var groups = new[]
         {
             "gameCommodity:add,delete,update", "gameGoods:add,delete,update", "gameGoodsCatalogue:add,delete,update",
-            "gameOrder:delete,send,update", "gameOrderFulfillment:compensate,refund,resend",
+            "gamePlayerOrder:delete,send,update", "gamePlayerOrderFulfillment:compensate,refund,resend",
             "gameRedeemCode:add,delete,update", "gameRedeemCodeChannel:add,delete,update", "gameWebShop:add,delete,update",
             "gameAntiCheatEvent:review,submit", "gameReport:add,delete,linkPenalty,update",
             "gameOnlinePlayerSegment:add,delete,syncOnline,update", "gameAnnouncement:add,delete,dispatchOnline,update",
@@ -74,11 +74,11 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
     [SkippableTheory]
     [InlineData("api/sessionKey/delete")]
     [InlineData("api/appSignatureKey/delete")]
-    [InlineData("api/gameOrder/add")]
+    [InlineData("api/gamePlayerOrder/add")]
     [InlineData("api/gameAntiCheatEvent/delete")]
-    [InlineData("api/gameOrderFulfillment/add")]
-    [InlineData("api/gameOrderFulfillment/update")]
-    [InlineData("api/gameOrderFulfillment/delete")]
+    [InlineData("api/gamePlayerOrderFulfillment/add")]
+    [InlineData("api/gamePlayerOrderFulfillment/update")]
+    [InlineData("api/gamePlayerOrderFulfillment/delete")]
     [InlineData("api/gameAdvertisementReward/add")]
     [InlineData("api/gameAdvertisementReward/update")]
     [InlineData("api/gameAdvertisementReward/delete")]
@@ -275,7 +275,7 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
     public async Task SameAccount_HasRealReadPermissionInB_AndWritePermissionOnlyInA()
     {
         _host.EnsureAvailable();
-        using (var page = await _host.Post("api/gameOrder/page", ApplicationTestHost.Member, _host.B, new { page = 1, pageSize = 1 }))
+        using (var page = await _host.Post("api/gamePlayerOrder/page", ApplicationTestHost.Member, _host.B, new { page = 1, pageSize = 1 }))
         {
             Assert.Equal(HttpStatusCode.OK, page.StatusCode);
             using (var write = await _host.Post("api/gameMailTemplateCategory/add", ApplicationTestHost.Member, _host.A,
@@ -293,24 +293,24 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
     }
 
     [SkippableTheory]
-    [InlineData("api/gameOrder/send")]
-    [InlineData("api/gameOrderFulfillment/refund")]
-    [InlineData("api/gameOrderFulfillment/compensate")]
-    [InlineData("api/gameOrderFulfillment/resend")]
+    [InlineData("api/gamePlayerOrder/send")]
+    [InlineData("api/gamePlayerOrderFulfillment/refund")]
+    [InlineData("api/gamePlayerOrderFulfillment/compensate")]
+    [InlineData("api/gamePlayerOrderFulfillment/resend")]
     public async Task Fulfillment_CrossApplicationOrderAssociationDoesNotWriteLedger(string route)
     {
         _host.EnsureAvailable();
-        var order = new GameOrderEntity { ApplicationId = _host.A, AreaId = _host.AreaB,
-            PlayerId = _host.RoleB.ToString(), Status = OrderStatusEnum.NotShipped, Content = "{}",
+        var order = new GamePlayerOrderEntity { ApplicationId = _host.A, AreaId = _host.AreaB,
+            PlayerId = _host.RoleB.ToString(), Status = GamePlayerOrderStatusEnum.NotShipped, Content = "{}",
             AppleTransactionId = Guid.NewGuid().ToString("N"), ProviderTransactionId = Guid.NewGuid().ToString("N") };
         await OrderPackageFixture.BindAsync(_host.Db, order);
         await _host.Insert(order);
-        var before = await _host.Db.Queryable<GameOrderFulfillmentEntity>().CountAsync();
+        var before = await _host.Db.Queryable<GamePlayerOrderFulfillmentEntity>().CountAsync();
         using (var result = await _host.Post(route, ApplicationTestHost.Member, _host.A, new { id = order.Id, reason = "cross order" }))
         {
             Assert.Equal(HttpStatusCode.NotFound, result.StatusCode);
-            Assert.Equal(before, await _host.Db.Queryable<GameOrderFulfillmentEntity>().CountAsync());
-            Assert.Equal(OrderStatusEnum.NotShipped, (await _host.Db.Queryable<GameOrderEntity>().InSingleAsync(order.Id)).Status);
+            Assert.Equal(before, await _host.Db.Queryable<GamePlayerOrderFulfillmentEntity>().CountAsync());
+            Assert.Equal(GamePlayerOrderStatusEnum.NotShipped, (await _host.Db.Queryable<GamePlayerOrderEntity>().InSingleAsync(order.Id)).Status);
         }
     }
 
@@ -481,7 +481,7 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
             await _identity.GrantFromSuperAdministratorAsync(B, ApplicationTestHost.OperatorA, administrator);
             var reader = new RoleEntity { Name = "OPS_READER", Code = "OPS_READER", Usage = RoleUsageEnum.ApplicationTemplate, IsEnabled = true };
             await Insert(reader);
-            var pageButton = await Db.Queryable<GlobalMenuEntity>().FirstAsync(u => u.Key == "gameOrderEntity:page");
+            var pageButton = await Db.Queryable<GlobalMenuEntity>().FirstAsync(u => u.Key == "gamePlayerOrder:page");
             Assert.NotNull(pageButton);
             await Insert(new RoleMenuEntity { RoleId = reader.Id, MenuId = pageButton.Id });
             await _identity.GrantFromSuperAdministratorAsync(B, ApplicationTestHost.Member, reader.Id);

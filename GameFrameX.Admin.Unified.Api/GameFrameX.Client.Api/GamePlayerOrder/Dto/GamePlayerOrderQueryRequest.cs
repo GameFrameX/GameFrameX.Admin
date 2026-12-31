@@ -10,7 +10,7 @@ namespace GameFrameX.Client.Api.GamePlayerOrder.Dto;
 /// environment, role and area; never falls back to the latest order of a product.
 /// </remarks>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class GamePlayerOrderQueryRequest : PurchasePlayerRequest
+public sealed class GamePlayerOrderQueryRequest : GamePlayerOrderIdentityRequest
 {
     /// <summary>
     /// 当前区服的十进制字符串。

@@ -71,10 +71,10 @@ public sealed class PaymentPackageIdentityTests
     {
         using (var db = ClientApiTestDb.CreatePostgres())
         {
-            await PurchaseOrderTestContext.SeedAsync(db);
-            var controller = PurchaseOrderTestContext.CreateController(db);
+            await GamePlayerOrderTestContext.SeedAsync(db);
+            var controller = GamePlayerOrderTestContext.CreateController(db);
 
-            var result = await controller.Create(PurchaseOrderTestContext.Create(db.TestApplication.Id));
+            var result = await controller.Create(GamePlayerOrderTestContext.Create(db.TestApplication.Id));
 
             Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(result)));
         }
@@ -85,15 +85,15 @@ public sealed class PaymentPackageIdentityTests
     {
         using (var db = ClientApiTestDb.CreatePostgres())
         {
-            await PurchaseOrderTestContext.SeedAsync(db);
-            var controller = PurchaseOrderTestContext.CreateController(db);
-            var request = PurchaseOrderTestContext.Create(db.TestApplication.Id);
+            await GamePlayerOrderTestContext.SeedAsync(db);
+            var controller = GamePlayerOrderTestContext.CreateController(db);
+            var request = GamePlayerOrderTestContext.Create(db.TestApplication.Id);
             request.PackageId = 0;
 
             var root = ClientApiResultReader.Read(await controller.Create(request));
 
             Assert.Equal((int)PaymentErrorCode.PackageIdentityRequired, ClientApiResultReader.Code(root));
-            Assert.Equal(0, await db.MainDb.Queryable<GameOrderEntity>().CountAsync());
+            Assert.Equal(0, await db.MainDb.Queryable<GamePlayerOrderEntity>().CountAsync());
         }
     }
 
@@ -102,12 +102,12 @@ public sealed class PaymentPackageIdentityTests
     {
         using (var db = ClientApiTestDb.CreatePostgres())
         {
-            await PurchaseOrderTestContext.SeedAsync(db);
+            await GamePlayerOrderTestContext.SeedAsync(db);
             var disabled = db.SeedPackage(CommerceTestContext.PackageId + 1, "purchase.fixture.second");
             disabled.IsEnabled = false;
             await db.MainDb.Updateable(disabled).ExecuteCommandAsync();
-            var controller = PurchaseOrderTestContext.CreateController(db);
-            var request = PurchaseOrderTestContext.Create(db.TestApplication.Id);
+            var controller = GamePlayerOrderTestContext.CreateController(db);
+            var request = GamePlayerOrderTestContext.Create(db.TestApplication.Id);
             request.PackageId = CommerceTestContext.PackageId + 1;
 
             var root = ClientApiResultReader.Read(await controller.Create(request));
@@ -121,10 +121,10 @@ public sealed class PaymentPackageIdentityTests
     {
         using (var db = ClientApiTestDb.CreatePostgres())
         {
-            await PurchaseOrderTestContext.SeedAsync(db);
+            await GamePlayerOrderTestContext.SeedAsync(db);
             db.SeedPackage(7002, "purchase.other", 8_000_000_002);
-            var controller = PurchaseOrderTestContext.CreateController(db);
-            var request = PurchaseOrderTestContext.Create(db.TestApplication.Id);
+            var controller = GamePlayerOrderTestContext.CreateController(db);
+            var request = GamePlayerOrderTestContext.Create(db.TestApplication.Id);
             request.PackageId = 7002;
 
             var root = ClientApiResultReader.Read(await controller.Create(request));

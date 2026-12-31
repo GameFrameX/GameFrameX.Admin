@@ -1,5 +1,6 @@
-using GameFrameX.Application.CommerceCenter.GameOrder.Dto;
-using GameFrameX.Application.CommerceCenter.GameOrder.Fulfillment;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Dto;
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using GameFrameX.Client.Api.GameWebShop;
 using GameFrameX.Client.Api.GameWebShop.Dto;
@@ -36,50 +37,49 @@ internal static class WebShopTestContext
             typeof(GameWebShopEntity),
             typeof(GameRoleEntity),
             typeof(GameAreaEntity),
-            typeof(GameOrderEntity),
+            typeof(GamePlayerOrderEntity),
             typeof(GameGoodsEntity),
             typeof(SystemConfigEntity),
-            typeof(GameOrderFulfillmentEntity),
-            typeof(GameOrderChannelTransactionEntity));
+            typeof(GamePlayerOrderFulfillmentEntity),
+            typeof(GamePlayerOrderChannelTransactionEntity));
     }
 
     /// <summary>与 Client.Api 注册同构的投递器：回调内联投递与后台领取共用同一时钟与假游戏服。</summary>
-    public static FulfillmentDispatcher CreateDispatcher(ClientApiTestDb db, HttpMessageHandler handler, TimeProvider clock, FulfillmentIntentService intents, FulfillmentOptions? options = null)
+    public static GamePlayerOrderFulfillmentDispatcher CreateDispatcher(ClientApiTestDb db, HttpMessageHandler handler, TimeProvider clock, GamePlayerOrderFulfillmentIntentService intents, FulfillmentOptions? options = null)
     {
-        return new FulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler), FulfillmentTestOptions.Signed), options ?? new FulfillmentOptions(), clock, intents);
+        return new GamePlayerOrderFulfillmentDispatcher(db.MainDb, new FulfillmentClient(new ClientApiTestHttpClientFactory(handler), FulfillmentTestOptions.Signed), options ?? new FulfillmentOptions(), clock, intents);
     }
 
     /// <summary>统一支付确认事务核心（Client.Api 注册同构）。</summary>
-    public static PurchaseOrderPaymentService CreatePaymentService(ClientApiTestDb db, TimeProvider clock)
+    public static GamePlayerOrderPaymentService CreatePaymentService(ClientApiTestDb db, TimeProvider clock)
     {
-        return new PurchaseOrderPaymentService(db.MainDb, clock);
+        return new GamePlayerOrderPaymentService(db.MainDb, clock);
     }
 
     /// <summary>生产同构的控制器，并挂上默认分包上下文。</summary>
-    public static GameWebShopController CreateController(ClientApiTestDb db, HttpMessageHandler handler, TimeProvider clock, FulfillmentIntentService intents, FulfillmentDispatcher dispatcher)
+    public static GameWebShopController CreateController(ClientApiTestDb db, HttpMessageHandler handler, TimeProvider clock, GamePlayerOrderFulfillmentIntentService intents, GamePlayerOrderFulfillmentDispatcher dispatcher)
     {
         var controller = new GameWebShopController(
             new HttpClient(handler, false),
             db.Repository<GameWebShopEntity>(),
             db.Repository<GameRoleEntity>(),
             db.Repository<GameAreaEntity>(),
-            db.Repository<GameOrderEntity>(),
+            db.Repository<GamePlayerOrderEntity>(),
             db.Repository<SystemConfigEntity>(),
             intents,
             dispatcher,
             CreatePaymentService(db, clock),
-            Options.Create(new PurchaseOrderContractOptions()),
             clock);
         CommerceTestContext.Attach(controller, db);
         return controller;
     }
 
     /// <summary>Buy 同口径的预创建订单：Content 是奖励快照，道具 Id 为游戏侧 ConfigId，币种 CNY，摘要与 Buy 同口径计算。</summary>
-    public static async Task<GameOrderEntity> SeedUnpaidOrderAsync(ClientApiTestDb db, OrderStatusEnum status = OrderStatusEnum.Unpaid, string orderId = "800000000000001",
+    public static async Task<GamePlayerOrderEntity> SeedUnpaidOrderAsync(ClientApiTestDb db, GamePlayerOrderStatusEnum status = GamePlayerOrderStatusEnum.Unpaid, string orderId = "800000000000001",
         string playerId = "3001", long areaId = 2001, string accountId = "1001", bool isSandbox = false, bool verified = true, string currency = Currency)
     {
         var content = SnapshotJson();
-        var order = new GameOrderEntity
+        var order = new GamePlayerOrderEntity
         {
             ApplicationId = db.TestApplication.Id,
             SourcePackageId = CommerceTestContext.PackageId,
@@ -107,13 +107,13 @@ internal static class WebShopTestContext
     /// <summary>预创建订单的奖励快照原文（与 Buy 写入形状一致）。</summary>
     public static string SnapshotJson(long roleId = 3001, long configId = 90011, long count = 2)
     {
-        return JsonHelper.Serialize(new PlayerCreateOrderResponse
+        return JsonHelper.Serialize(new GamePlayerOrderRewardSnapshot
         {
             RoleId = roleId,
             ProductId = "5001",
             Amount = 650,
             IsNeedPay = true,
-            RewardsItem = new List<GameFrameX.Application.CommerceCenter.GameOrder.Dto.PropertyItemResponse> { new() { Id = configId, ItemId = 11, Count = count, }, },
+            RewardsItem = new List<GameFrameX.Application.CommerceCenter.GamePlayerOrder.Dto.PropertyItemResponse> { new() { Id = configId, ItemId = 11, Count = count, }, },
         });
     }
 

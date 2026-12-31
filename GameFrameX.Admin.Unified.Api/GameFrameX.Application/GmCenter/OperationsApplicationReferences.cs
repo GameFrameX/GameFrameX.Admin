@@ -62,11 +62,11 @@ internal static class OperationsApplicationReferences
                 await AreaAsync(database, value.AreaId, applicationId);
                 await ProfileAsync(database, value.UserId, applicationId);
                 break;
-            case GameOrderEntity value:
+            case GamePlayerOrderEntity value:
                 await OrderAsync(database, value, applicationId);
                 break;
-            case GameOrderFulfillmentEntity value:
-                var order = await database.Queryable<GameOrderEntity>().FirstAsync(u => u.Id == value.OrderId
+            case GamePlayerOrderFulfillmentEntity value:
+                var order = await database.Queryable<GamePlayerOrderEntity>().FirstAsync(u => u.Id == value.OrderId
                     && u.ApplicationId == applicationId && u.IsDeleted == false);
                 if (order == null) { NotFound(); }
                 await OrderAsync(database, order!, applicationId);
@@ -148,7 +148,7 @@ internal static class OperationsApplicationReferences
     }
 
     /// <summary>发货前验证订单、区服、角色与商品的实际应用，避免先写待发账本再发现跨应用关联。</summary>
-    internal static async Task OrderAsync(ISqlSugarClient database, GameOrderEntity order, long applicationId)
+    internal static async Task OrderAsync(ISqlSugarClient database, GamePlayerOrderEntity order, long applicationId)
     {
         ApplicationMutationGuard.RequireSameApplication(applicationId, order.ApplicationId);
         if (order.AreaId > 0)

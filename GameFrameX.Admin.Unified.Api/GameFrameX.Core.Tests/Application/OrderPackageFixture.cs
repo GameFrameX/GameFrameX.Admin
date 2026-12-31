@@ -8,7 +8,7 @@ namespace GameFrameX.Core.Tests.Application;
 
 internal static class OrderPackageFixture
 {
-    internal static async Task BindAsync(ISqlSugarClient db, GameOrderEntity order)
+    internal static async Task BindAsync(ISqlSugarClient db, GamePlayerOrderEntity order)
     {
         if (order.ApplicationId <= 0) { return; }
         var package = new GameAppPackageEntity

@@ -44,13 +44,13 @@ public sealed class AppleServerApiVerifyTests
         {
             var controller = CommerceApplicationIsolationTests.Pay(database, database.TestApplication.Id, package);
             var orderId = CommerceApplicationIsolationTests.SeedReceiptOrder(database, package, 100);
-            await database.MainDb.Updateable<GameOrderEntity>()
-                .SetColumns(row => new GameOrderEntity { Currency = "USD", Amount = 990 })
+            await database.MainDb.Updateable<GamePlayerOrderEntity>()
+                .SetColumns(row => new GamePlayerOrderEntity { Currency = "USD", Amount = 990 })
                 .Where(row => row.OrderId == orderId).ExecuteCommandAsync();
             handler.SetTransactionInfoResponse("t-271", material.Sign(MakePayload(productId: "9001")));
             var verifier = new GamePayReceiptVerifier(new StubPaymentChannelFactory(new ApplePaymentHandler(), MakeSetting(material)),
                 new ClientApiTestHttpClientFactory(handler));
-            var request = new OrderReceiptVerificationRequest
+            var request = new GamePlayerOrderVerifyRequest
             {
                 UserId = 1001, PackageId = package, OrderId = orderId, PayChannel = 100,
                 TransactionId = "t-271", ProductId = "9001", ReceiptData = "legacy",
@@ -58,19 +58,19 @@ public sealed class AppleServerApiVerifyTests
             var rejected = await controller.Verify(request, verifier);
             Assert.Equal(70400001, ClientApiResultReader.Code(ClientApiResultReader.Read(rejected)));
             Assert.Empty(handler.RequestUrls);
-            Assert.Equal(OrderStatusEnum.Unpaid, database.MainDb.Queryable<GameOrderEntity>().Single().Status);
-            Assert.Empty(database.MainDb.Queryable<GameOrderChannelTransactionEntity>().ToList());
-            Assert.Empty(database.MainDb.Queryable<GameOrderFulfillmentEntity>().ToList());
+            Assert.Equal(GamePlayerOrderStatusEnum.Unpaid, database.MainDb.Queryable<GamePlayerOrderEntity>().Single().Status);
+            Assert.Empty(database.MainDb.Queryable<GamePlayerOrderChannelTransactionEntity>().ToList());
+            Assert.Empty(database.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().ToList());
 
             request.ReceiptData = string.Empty;
             Assert.Equal(0, (await controller.Verify(request, verifier)).Data!.Rcode);
             Assert.Single(handler.RequestUrls);
-            Assert.Equal(OrderStatusEnum.Shipped, database.MainDb.Queryable<GameOrderEntity>().Single().Status);
-            var transaction = database.MainDb.Queryable<GameOrderChannelTransactionEntity>().Single();
+            Assert.Equal(GamePlayerOrderStatusEnum.Shipped, database.MainDb.Queryable<GamePlayerOrderEntity>().Single().Status);
+            var transaction = database.MainDb.Queryable<GamePlayerOrderChannelTransactionEntity>().Single();
             Assert.Equal(990, transaction.AmountMinor);
             Assert.Equal("USD", transaction.Currency);
             Assert.Equal("t-271", transaction.ProviderTransactionId);
-            Assert.Equal(FulfillmentStatusEnum.Success, database.MainDb.Queryable<GameOrderFulfillmentEntity>().Single().Status);
+            Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Success, database.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().Single().Status);
         }
     }
 
@@ -306,7 +306,7 @@ public sealed class AppleServerApiVerifyTests
                 new StubPaymentChannelFactory(new ApplePaymentHandler(), MakeSetting(material)),
                 new ClientApiTestHttpClientFactory(handler));
 
-            var result = await verifier.VerifyAsync(MakeOrder(), new OrderReceiptVerificationRequest
+            var result = await verifier.VerifyAsync(MakeOrder(), new GamePlayerOrderVerifyRequest
             {
                 UserId = 7001,
                 OrderId = "pay-271",
@@ -359,7 +359,7 @@ public sealed class AppleServerApiVerifyTests
 
             var verifier = new GamePayReceiptVerifier(new StubPaymentChannelFactory(new ApplePaymentHandler(), setting), new ClientApiTestHttpClientFactory(handler));
 
-            var result = await verifier.VerifyAsync(MakeOrder(), new OrderReceiptVerificationRequest
+            var result = await verifier.VerifyAsync(MakeOrder(), new GamePlayerOrderVerifyRequest
             {
                 UserId = 7001,
                 OrderId = "pay-271",
@@ -383,7 +383,7 @@ public sealed class AppleServerApiVerifyTests
             var setting = MakeSetting(material, useServerApiV2: false);
             var verifier = new GamePayReceiptVerifier(new StubPaymentChannelFactory(new ApplePaymentHandler(), setting), new ClientApiTestHttpClientFactory(handler));
 
-            var result = await verifier.VerifyAsync(MakeOrder(), new OrderReceiptVerificationRequest
+            var result = await verifier.VerifyAsync(MakeOrder(), new GamePlayerOrderVerifyRequest
             {
                 UserId = 7001,
                 OrderId = "pay-271",
@@ -405,7 +405,7 @@ public sealed class AppleServerApiVerifyTests
             var handler = new RecordingServerApiHandler();
             var verifier = new GamePayReceiptVerifier(new StubPaymentChannelFactory(new ApplePaymentHandler(), MakeSetting(material)), new ClientApiTestHttpClientFactory(handler));
 
-            var result = await verifier.VerifyAsync(MakeOrder(), new OrderReceiptVerificationRequest
+            var result = await verifier.VerifyAsync(MakeOrder(), new GamePlayerOrderVerifyRequest
             {
                 UserId = 7001,
                 OrderId = "pay-271",
@@ -426,7 +426,7 @@ public sealed class AppleServerApiVerifyTests
             var handler = new RecordingServerApiHandler();
             var verifier = new GamePayReceiptVerifier(new StubPaymentChannelFactory(new ApplePaymentHandler(), MakeSetting(material)), new ClientApiTestHttpClientFactory(handler));
 
-            var result = await verifier.VerifyAsync(MakeOrder(), new OrderReceiptVerificationRequest
+            var result = await verifier.VerifyAsync(MakeOrder(), new GamePlayerOrderVerifyRequest
             {
                 UserId = 7001,
                 OrderId = "pay-271",
@@ -512,9 +512,9 @@ public sealed class AppleServerApiVerifyTests
         };
     }
 
-    private static GameOrderBase MakeOrderEntity(bool isSandbox = false)
+    private static GamePlayerOrderBase MakeOrderEntity(bool isSandbox = false)
     {
-        return new GameOrderBase
+        return new GamePlayerOrderBase
         {
             Id = 9001,
             PlayerId = "7001",
@@ -529,9 +529,9 @@ public sealed class AppleServerApiVerifyTests
         };
     }
 
-    private static GameOrderEntity MakeOrder()
+    private static GamePlayerOrderEntity MakeOrder()
     {
-        return new GameOrderEntity
+        return new GamePlayerOrderEntity
         {
             Id = 9001,
             AccountId = "7001",
@@ -539,7 +539,7 @@ public sealed class AppleServerApiVerifyTests
             AreaId = 0,
             OrderId = "pay-271",
             ProductId = "gold.premium",
-            Status = OrderStatusEnum.Unpaid,
+            Status = GamePlayerOrderStatusEnum.Unpaid,
             Amount = 990,
             PayChannel = "100",
             Platform = "1",

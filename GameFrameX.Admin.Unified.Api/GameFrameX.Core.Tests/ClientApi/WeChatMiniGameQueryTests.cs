@@ -1,3 +1,4 @@
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using GameFrameX.Entity.Business.Game;
 using System.Security.Cryptography;
@@ -19,11 +20,11 @@ public sealed class WeChatMiniGameQueryTests
     {
         using (var db = new ClientApiTestDb())
         {
-            await PurchaseOrderTestContext.SeedAsync(db);
+            await GamePlayerOrderTestContext.SeedAsync(db);
             var order = await WeChatMiniGameDeliveryTests.CreateOrderAsync(db);
-            await db.MainDb.Updateable<GameOrderEntity>().SetColumns(row => row.ExpiresAt == 1).Where(row => row.Id == order.Id).ExecuteCommandAsync();
+            await db.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(row => row.ExpiresAt == 1).Where(row => row.Id == order.Id).ExecuteCommandAsync();
             var channel = WeChatMiniGameDeliveryTests.Options(applicationId: db.TestApplication.Id);
-            var contract = Microsoft.Extensions.Options.Options.Create(new PurchaseOrderContractOptions { PaymentReviewQueue = "fixture-review", PaymentReviewAfterSeconds = 90, WeChatMiniGames = { channel } });
+            var contract = Microsoft.Extensions.Options.Options.Create(new GamePlayerOrderOptions { PaymentReviewQueue = "fixture-review", PaymentReviewAfterSeconds = 90, WeChatMiniGames = { channel } });
             var http = new ClientApiRecordingHttpHandler();
             http.SetJson("/cgi-bin/token", "{\"access_token\":\"offline\"}");
             http.SetJson("/wxa/game/queryorderinfo", JsonSerializer.Serialize(new { errcode = 0, out_trade_no = order.OrderId, product_id = order.ProductId, pay_state = 2, transaction_id = "fixture-observed-transaction", pay_finish_time = order.CreatedTime }));
@@ -33,22 +34,22 @@ public sealed class WeChatMiniGameQueryTests
             channel.EnableOrderLookup = observation != "lookupDisabled";
             await lookup.RunAsync(default);
             await lookup.RunAsync(default);
-            var stored = await db.MainDb.Queryable<GameOrderEntity>().SingleAsync(row => row.Id == order.Id);
+            var stored = await db.MainDb.Queryable<GamePlayerOrderEntity>().SingleAsync(row => row.Id == order.Id);
             Assert.Equal(requests, http.RequestUris.Count);
             Assert.Equal(observation, stored.ChannelQueryObservation);
             if (!channel.EnableOrderLookup)
             {
-                Assert.Equal(GameFrameX.Entity.Enum.OrderStatusEnum.Voided, stored.Status);
+                Assert.Equal(GameFrameX.Entity.Enum.GamePlayerOrderStatusEnum.Voided, stored.Status);
                 Assert.Empty(http.RequestUris);
-                Assert.Equal(0, await db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
+                Assert.Equal(0, await db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().CountAsync());
                 return;
             }
             Assert.Equal("fixture-review", stored.PaymentReviewOwner);
             Assert.Equal(91, stored.PaymentReviewDueAt);
             Assert.Equal(requests > 0 ? "fixture-observed-transaction" : null, stored.ObservedChannelTransactionId);
             Assert.Equal(requests > 0 ? order.CreatedTime : (long?)null, stored.ObservedChannelPaidAt);
-            Assert.Equal(GameFrameX.Entity.Enum.OrderStatusEnum.Unpaid, stored.Status);
-            Assert.Equal(0, await db.MainDb.Queryable<GameOrderFulfillmentEntity>().CountAsync());
+            Assert.Equal(GameFrameX.Entity.Enum.GamePlayerOrderStatusEnum.Unpaid, stored.Status);
+            Assert.Equal(0, await db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().CountAsync());
         }
     }
 
