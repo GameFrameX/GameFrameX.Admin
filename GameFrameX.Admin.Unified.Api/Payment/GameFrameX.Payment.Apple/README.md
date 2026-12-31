@@ -6,15 +6,15 @@
 
 在支付渠道管理中按分包和环境填写配置。不要把私钥写入仓库。
 
-| 字段 | 用途 |
-|---|---|
-| `ApplePaymentBundleId` | 应用标识 |
-| `ApplePaymentEnvironment` | 沙盒 `sandbox` 或生产 `production` |
-| `ApplePaymentPrivateKey` | App Store Connect 的 .p8 私钥 |
-| `ApplePaymentApiKeyId` | 私钥对应的密钥编号 |
-| `ApplePaymentIssuerId` | 签发方标识 |
-| `ApplePaymentRootCertificate` | 验证交易签名的根证书 |
-| `ApplePaymentUseServerApiV2` | 默认开启，关闭后客户端验真入口拒绝请求 |
+| 字段                            | 用途                            |
+|-------------------------------|-------------------------------|
+| `ApplePaymentBundleId`        | 应用标识                          |
+| `ApplePaymentEnvironment`     | 沙盒 `sandbox` 或生产 `production` |
+| `ApplePaymentPrivateKey`      | App Store Connect 的 .p8 私钥    |
+| `ApplePaymentApiKeyId`        | 私钥对应的密钥编号                     |
+| `ApplePaymentIssuerId`        | 签发方标识                         |
+| `ApplePaymentRootCertificate` | 验证交易签名的根证书                    |
+| `ApplePaymentUseServerApiV2`  | 默认开启，关闭后客户端验真入口拒绝请求           |
 
 ## 验真与发货
 

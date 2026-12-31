@@ -23,7 +23,7 @@ public class ApplePaymentOptionSetting : IPaymentOptionSetting
     /// Gets or sets the environment, either <c>sandbox</c> or <c>production</c>; defaults to <c>sandbox</c>. Only <c>sandbox</c> (case-insensitive) is treated as the sandbox; any other value is treated as production.
     /// </remarks>
     /// <value>运行环境 / Environment</value>
-    [PaymentField(Label = "环境", Options = new[] { "sandbox", "production", })]
+    [PaymentField(Label = "环境", Options = new[] { "sandbox", "production" })]
     public string ApplePaymentEnvironment { get; set; } = "sandbox";
 
     /// <summary>
@@ -79,10 +79,7 @@ public class ApplePaymentOptionSetting : IPaymentOptionSetting
     /// Gets whether the current environment is the sandbox: <c>true</c> when the environment is <c>sandbox</c> (case-insensitive).
     /// </remarks>
     /// <value>沙盒环境为 <c>true</c>；否则为 <c>false</c> / <c>true</c> in the sandbox environment; otherwise <c>false</c></value>
-    public bool IsSandbox
-    {
-        get { return ApplePaymentEnvironment.ToLower() == "sandbox"; }
-    }
+    public bool IsSandbox => ApplePaymentEnvironment.ToLower() == "sandbox";
 
     /// <summary>
     /// 获取与当前运行环境对应的 App Store Server API 基础地址。
@@ -91,13 +88,8 @@ public class ApplePaymentOptionSetting : IPaymentOptionSetting
     /// Gets the App Store Server API base URL for the current environment.
     /// </remarks>
     /// <value>Server API 基础地址 / Server API base URL</value>
-    public string ServerApiBaseUrl
-    {
-        get
-        {
-            return IsSandbox
-                       ? "https://api.storekit-sandbox.itunes.apple.com"
-                       : "https://api.storekit.itunes.apple.com";
-        }
-    }
+    public string ServerApiBaseUrl =>
+        IsSandbox
+            ? "https://api.storekit-sandbox.itunes.apple.com"
+            : "https://api.storekit.itunes.apple.com";
 }
