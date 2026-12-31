@@ -17,7 +17,6 @@ export interface GameHomeOnlineResponseHttpJsonResultData {
   /** 全服在线人数结果 */
   data?: GameHomeOnlineResponse;
   trackId?: string | null;
-  errorCode?: string | null;
   type?: string | null;
   /** @format int64 */
   time?: number;
@@ -59,7 +58,6 @@ export interface GameHomeOnlineTrendResponseHttpJsonResultData {
    */
   data?: GameHomeOnlineTrendResponse;
   trackId?: string | null;
-  errorCode?: string | null;
   type?: string | null;
   /** @format int64 */
   time?: number;
@@ -130,7 +128,6 @@ export interface GameHomeOverviewResponseHttpJsonResultData {
    */
   data?: GameHomeOverviewResponse;
   trackId?: string | null;
-  errorCode?: string | null;
   type?: string | null;
   /** @format int64 */
   time?: number;

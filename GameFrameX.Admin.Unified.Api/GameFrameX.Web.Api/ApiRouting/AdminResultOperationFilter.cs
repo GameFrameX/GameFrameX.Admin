@@ -25,7 +25,6 @@ public sealed class AdminResultOperationFilter : IOperationFilter
     private const string MessageField = "message";
     private const string DataField = "data";
     private const string TrackIdField = "trackId";
-    private const string ErrorCodeField = "errorCode";
     private const string TypeField = "type";
     private const string TimeField = "time";
     private const string ExtrasField = "extras";
@@ -126,7 +125,7 @@ public sealed class AdminResultOperationFilter : IOperationFilter
     {
         // HttpJsonResultData<T> 字段集与 AdminResultProvider 包装产物、三 host wire 一致：
         // code/message/data/time 必有；trackId 因 [JsonIgnore(Condition = Never)] 恒输出（null 保留）；
-        // errorCode/type/extras 为 null 时 wire 仍输出 null（Admin host 序列化未启用 WhenWritingNull）。
+        // type/extras 为 null 时 wire 仍输出 null（Admin host 序列化未启用 WhenWritingNull）。
         // data 字段保留原始 schema（可能是 $ref 或内联），其余字段为固定结构。
         // Microsoft.OpenApi 2.0：Type 用 JsonSchemaType 枚举，可空类型用 Type | JsonSchemaType.Null 组合。
         return new OpenApiSchema
@@ -138,7 +137,6 @@ public sealed class AdminResultOperationFilter : IOperationFilter
                 [MessageField] = new OpenApiSchema { Type = JsonSchemaType.String, Description = "错误或提示信息", },
                 [DataField] = dataSchema ?? new OpenApiSchema(),
                 [TrackIdField] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null, Description = "链路追踪标识，未启用追踪时为 null", },
-                [ErrorCodeField] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null, Description = "已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段", },
                 [TypeField] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null, Description = "响应类型（success/warning/error）", },
                 [TimeField] = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int64", Description = "Unix 时间戳（秒）", },
                 [ExtrasField] = new OpenApiSchema { Type = JsonSchemaType.Object | JsonSchemaType.Null, },
@@ -149,7 +147,6 @@ public sealed class AdminResultOperationFilter : IOperationFilter
                 MessageField,
                 DataField,
                 TrackIdField,
-                ErrorCodeField,
                 TypeField,
                 TimeField,
                 ExtrasField,

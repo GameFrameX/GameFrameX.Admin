@@ -352,7 +352,7 @@ public abstract class AuthorizationPipelineTestSuite
                         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
                         var envelope = await response.Content.ReadFromJsonAsync<JsonElement>();
                         Assert.Equal((int)AuthErrorCode.Unauthorized, envelope.GetProperty("code").GetInt32());
-                        Assert.Equal(JsonValueKind.Null, envelope.GetProperty("errorCode").ValueKind);
+                        Assert.False(envelope.TryGetProperty("errorCode", out _));
                     }
                 }
             }
@@ -838,7 +838,8 @@ public abstract class AuthorizationPipelineTestSuite
             builder.Services.AddScoped(typeof(SqlSugarRepository<>));
             // 与宿主一致：项目服务按类型目录自动注册（含授权判定、角色菜单、缓存与事务运行器）。
             builder.Services.AddProjectDependencyInjection();
-            var mvc = builder.Services.AddControllersWithViews().AddAdminServiceControllers();
+            var mvc = builder.Services.AddControllersWithViews().AddAdminServiceControllers()
+                .AddJsonOptions(options => options.JsonSerializerOptions.TypeInfoResolver = GameFrameX.Core.Serialization.JsonSerializerOptionsProvider.Envelope.TypeInfoResolver);
             mvc.PartManager.ApplicationParts.Add(new AssemblyPart(typeof(RoleService).Assembly));
             mvc.PartManager.ApplicationParts.Add(new AssemblyPart(typeof(SystemJobService).Assembly));
             mvc.PartManager.ApplicationParts.Add(new AssemblyPart(typeof(UserService).Assembly));
@@ -1011,7 +1012,9 @@ public abstract class AuthorizationPipelineTestSuite
             var payload = HttpJsonResultData<object>.Error((int)AuthErrorCode.TokenExpired, ErrorLocalizer.Localize(AuthErrorCode.TokenExpired));
             var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { Encoder = global::System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
             var expected = JsonSerializer.SerializeToNode(payload, options)!;
+            expected.AsObject().Remove("errorCode");
             var actual = await response.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.False(actual.TryGetProperty("errorCode", out _));
             Assert.True(actual.GetProperty("time").GetInt64() > 0);
             expected["time"] = actual.GetProperty("time").GetInt64();
             return expected.ToJsonString(options);

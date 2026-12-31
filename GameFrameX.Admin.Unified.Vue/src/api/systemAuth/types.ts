@@ -18,7 +18,6 @@ export interface CaptchaResponseHttpJsonResultData {
   /** 图形验证码结果 */
   data?: CaptchaResponse;
   trackId?: string | null;
-  errorCode?: string | null;
   type?: string | null;
   /** @format int64 */
   time?: number;
@@ -44,7 +43,6 @@ export interface LoginConfigResponseHttpJsonResultData {
   /** 登录配置结果 */
   data?: LoginConfigResponse;
   trackId?: string | null;
-  errorCode?: string | null;
   type?: string | null;
   /** @format int64 */
   time?: number;
@@ -113,7 +111,6 @@ export interface RefreshTokenResponseHttpJsonResultData {
   /** 获取刷新Token结果 */
   data?: RefreshTokenResponse;
   trackId?: string | null;
-  errorCode?: string | null;
   type?: string | null;
   /** @format int64 */
   time?: number;
@@ -149,7 +146,6 @@ export interface WatermarkConfigResponseHttpJsonResultData {
   /** 水印配置结果 */
   data?: WatermarkConfigResponse;
   trackId?: string | null;
-  errorCode?: string | null;
   type?: string | null;
   /** @format int64 */
   time?: number;
@@ -170,8 +166,6 @@ export interface SystemAuthLoginPostData {
   data: LoginResponse;
   /** 链路追踪标识，未启用追踪时为 null */
   trackId: string | null;
-  /** 已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段 */
-  errorCode: string | null;
   /** 响应类型（success/warning/error） */
   type: string | null;
   /**
@@ -202,8 +196,6 @@ export interface SystemAuthSetupSuperAdminPasswordPostData {
   data: LoginResponse;
   /** 链路追踪标识，未启用追踪时为 null */
   trackId: string | null;
-  /** 已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段 */
-  errorCode: string | null;
   /** 响应类型（success/warning/error） */
   type: string | null;
   /**
@@ -226,8 +218,6 @@ export interface SystemAuthUserInfoGetData {
   data: LoginUserResponse;
   /** 链路追踪标识，未启用追踪时为 null */
   trackId: string | null;
-  /** 已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段 */
-  errorCode: string | null;
   /** 响应类型（success/warning/error） */
   type: string | null;
   /**

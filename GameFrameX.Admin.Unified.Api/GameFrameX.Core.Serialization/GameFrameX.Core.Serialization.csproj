@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <ItemGroup>
         <PackageReference Include="GameFrameX.Foundation.Json" Version="$(FoundationVersion)"/>
+        <PackageReference Include="GameFrameX.Foundation.Http.Normalization" Version="$(FoundationVersion)"/>
     </ItemGroup>
 </Project>

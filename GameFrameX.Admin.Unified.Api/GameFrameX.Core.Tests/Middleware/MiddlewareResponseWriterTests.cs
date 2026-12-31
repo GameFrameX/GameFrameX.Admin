@@ -25,7 +25,7 @@ public sealed class MiddlewareResponseWriterTests
         using (var document = await ParseBodyAsync(context))
         {
             // 与 MVC 主信封同一 Foundation 形态：8 字段齐全、camelCase，data 为 null。
-            Assert.Equal(new[] { "code", "data", "errorCode", "extras", "message", "time", "trackId", "type" },
+            Assert.Equal(new[] { "code", "data", "extras", "message", "time", "trackId", "type" },
                 document.RootElement.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal).ToArray());
             Assert.Equal(20300006, document.RootElement.GetProperty("code").GetInt32());
             Assert.Equal("信封解密失败", document.RootElement.GetProperty("message").GetString());

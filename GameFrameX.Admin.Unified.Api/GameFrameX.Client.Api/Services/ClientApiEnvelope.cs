@@ -1,4 +1,4 @@
-using System.Text.Json;
+using GameFrameX.Core.Serialization;
 using GameFrameX.Core.Localization.Errors;
 
 namespace GameFrameX.Client.Api.Services;
@@ -6,7 +6,7 @@ namespace GameFrameX.Client.Api.Services;
 /// <summary>
 /// Client.Api 登录、角色和玩家订单会话入口共用的信封出口。
 /// 在此显式写出 Foundation <see cref="HttpJsonResultData{T}"/>，与 MVC action 的线缆形态一致：
-/// { code, message, data, trackId, errorCode, type, time, extras }。
+/// { code, message, data, trackId, type, time, extras }。
 /// </summary>
 internal static class ClientApiEnvelope
 {
@@ -15,7 +15,7 @@ internal static class ClientApiEnvelope
     /// </summary>
     public static IResult Json<T>(HttpJsonResultData<T> result)
     {
-        return Results.Json(result, JsonSerializerOptions.Default);
+        return Results.Json(result, JsonSerializerOptionsProvider.Envelope);
     }
 
     /// <summary>
@@ -32,7 +32,7 @@ internal static class ClientApiEnvelope
     public static IResult Rejected(int statusCode, global::System.Enum code)
     {
         return Results.Json(HttpJsonResultData<BaseOperationAckResponse>.Error(Convert.ToInt32(code, global::System.Globalization.CultureInfo.InvariantCulture), ErrorLocalizer.Localize(code)),
-            JsonSerializerOptions.Default, statusCode: statusCode);
+            JsonSerializerOptionsProvider.Envelope, statusCode: statusCode);
     }
 
     /// <summary>

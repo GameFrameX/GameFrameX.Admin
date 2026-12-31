@@ -20,7 +20,7 @@ namespace GameFrameX.Core.Tests.ClientApi;
 /// </summary>
 public sealed class ClientApiEnvelopeResponseTests
 {
-    private static readonly string[] EnvelopeFields = { "code", "data", "errorCode", "extras", "message", "time", "trackId", "type" };
+    private static readonly string[] EnvelopeFields = { "code", "data", "extras", "message", "time", "trackId", "type" };
 
     [Fact]
     public async Task InvalidModelState_ReturnsBadRequestEnvelopeAsync()

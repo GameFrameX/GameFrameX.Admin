@@ -21,6 +21,8 @@ public static class PlatformJwtAuthenticationSetup
     /// </summary>
     public static AuthenticationBuilder AddPlatformJwt(this IServiceCollection services)
     {
+        services.ConfigureHttpJsonOptions(options =>
+            options.SerializerOptions.TypeInfoResolver = GameFrameX.Core.Serialization.JsonSerializerOptionsProvider.Envelope.TypeInfoResolver);
         services.AddSingleton<IAuthorizationHandler, JwtHandler>();
         services.AddAuthorization(options =>
         {

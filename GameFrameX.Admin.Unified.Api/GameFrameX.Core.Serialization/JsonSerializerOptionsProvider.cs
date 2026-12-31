@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using GameFrameX.Foundation.Json;
+using GameFrameX.Foundation.Http.Normalization;
 
 namespace GameFrameX.Core.Serialization;
 
@@ -12,7 +13,10 @@ namespace GameFrameX.Core.Serialization;
 /// </summary>
 public static class JsonSerializerOptionsProvider
 {
-    /// <summary>腾讯云 SES、Apple 收据使用严格下划线命名，保留 null 和数字枚举。</summary>
+    /// <summary>中间件与 MVC 共用相同信封字段，保留中间件原有的默认转义规则。</summary>
+    public static readonly JsonSerializerOptions Envelope = MakeReadOnly(new JsonSerializerOptions { TypeInfoResolver = CreateTypeInfoResolver(false) });
+
+    /// <summary>腾讯云 SES 使用严格下划线命名，保留 null 和数字枚举。</summary>
     public static readonly JsonSerializerOptions PlainSnakeCaseLower = MakeReadOnly(new JsonSerializerOptions
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
@@ -165,11 +169,26 @@ public static class JsonSerializerOptionsProvider
         return options;
     }
 
-    private static IJsonTypeInfoResolver CreateTypeInfoResolver()
+    private static IJsonTypeInfoResolver CreateTypeInfoResolver(bool formatIdentifiers = true)
     {
         var resolver = new DefaultJsonTypeInfoResolver();
-        resolver.Modifiers.Add(static typeInfo =>
+        resolver.Modifiers.Add(typeInfo =>
         {
+            if (typeof(IHttpJsonResult).IsAssignableFrom(typeInfo.Type))
+            {
+                var retired = typeInfo.Properties.FirstOrDefault(property =>
+                    string.Equals(property.Name, nameof(IHttpJsonResult.ErrorCode), StringComparison.OrdinalIgnoreCase));
+                if (retired != null)
+                {
+                    typeInfo.Properties.Remove(retired);
+                }
+            }
+
+            if (!formatIdentifiers)
+            {
+                return;
+            }
+
             foreach (var property in typeInfo.Properties)
             {
                 if (IsIdentifierProperty(property))

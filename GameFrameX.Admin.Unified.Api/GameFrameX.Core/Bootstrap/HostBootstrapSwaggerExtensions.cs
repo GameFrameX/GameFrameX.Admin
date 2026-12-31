@@ -33,6 +33,7 @@ public static class HostBootstrapSwaggerExtensions
         services.AddSwaggerGen(swaggerGenOptions =>
         {
             var title = Assembly.GetEntryAssembly()?.GetName().Name ?? "GameFrameX";
+            swaggerGenOptions.SchemaFilter<ResponseEnvelopeSchemaFilter>();
             swaggerGenOptions.SwaggerDoc("v1", new OpenApiInfo { Title = title, Version = "v1", });
 
             var directoryInfo = new DirectoryInfo(AppContext.BaseDirectory);

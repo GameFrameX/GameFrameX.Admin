@@ -221,8 +221,6 @@ export interface GameAppRemoteConfigAddPostData {
   data: GameAppRemoteConfigResponse;
   /** 链路追踪标识，未启用追踪时为 null */
   trackId: string | null;
-  /** 已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段 */
-  errorCode: string | null;
   /** 响应类型（success/warning/error） */
   type: string | null;
   /**
@@ -247,8 +245,6 @@ export interface GameAppRemoteConfigDetailGetData {
   data: GameAppRemoteConfigResponse;
   /** 链路追踪标识，未启用追踪时为 null */
   trackId: string | null;
-  /** 已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段 */
-  errorCode: string | null;
   /** 响应类型（success/warning/error） */
   type: string | null;
   /**
@@ -275,8 +271,6 @@ export interface GameAppRemoteConfigDispatchOnlinePostData {
   data: OnlineLiveOpsDispatchResponse;
   /** 链路追踪标识，未启用追踪时为 null */
   trackId: string | null;
-  /** 已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段 */
-  errorCode: string | null;
   /** 响应类型（success/warning/error） */
   type: string | null;
   /**
@@ -298,8 +292,6 @@ export interface GameAppRemoteConfigPagePostData {
   data: GameAppRemoteConfigResponseSqlSugarPagedList;
   /** 链路追踪标识，未启用追踪时为 null */
   trackId: string | null;
-  /** 已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段 */
-  errorCode: string | null;
   /** 响应类型（success/warning/error） */
   type: string | null;
   /**

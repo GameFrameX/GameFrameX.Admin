@@ -45,8 +45,6 @@ export interface ChannelDefinitionAddPostData {
   data: ChannelDefinitionResponse;
   /** 链路追踪标识，未启用追踪时为 null */
   trackId: string | null;
-  /** 已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段 */
-  errorCode: string | null;
   /** 响应类型（success/warning/error） */
   type: string | null;
   /**
@@ -68,8 +66,6 @@ export interface ChannelDefinitionAvailableGetData {
   data: AvailableChannelDefinitionResponse[];
   /** 链路追踪标识，未启用追踪时为 null */
   trackId: string | null;
-  /** 已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段 */
-  errorCode: string | null;
   /** 响应类型（success/warning/error） */
   type: string | null;
   /**
@@ -94,8 +90,6 @@ export interface ChannelDefinitionDetailGetData {
   data: ChannelDefinitionResponse;
   /** 链路追踪标识，未启用追踪时为 null */
   trackId: string | null;
-  /** 已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段 */
-  errorCode: string | null;
   /** 响应类型（success/warning/error） */
   type: string | null;
   /**
@@ -119,8 +113,6 @@ export interface ChannelDefinitionPagePostData {
   data: ChannelDefinitionResponseSqlSugarPagedList;
   /** 链路追踪标识，未启用追踪时为 null */
   trackId: string | null;
-  /** 已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段 */
-  errorCode: string | null;
   /** 响应类型（success/warning/error） */
   type: string | null;
   /**
@@ -142,8 +134,6 @@ export interface ChannelDefinitionSelectPostData {
   data: BaseSelectPageResponse[];
   /** 链路追踪标识，未启用追踪时为 null */
   trackId: string | null;
-  /** 已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段 */
-  errorCode: string | null;
   /** 响应类型（success/warning/error） */
   type: string | null;
   /**
@@ -165,8 +155,6 @@ export interface ChannelDefinitionSelectStringPostData {
   data: BaseSelectPageStringResponse[];
   /** 链路追踪标识，未启用追踪时为 null */
   trackId: string | null;
-  /** 已退役字段：统一错误码体系（C265）下恒为 null，数字业务错误码承载在 code 字段 */
-  errorCode: string | null;
   /** 响应类型（success/warning/error） */
   type: string | null;
   /**

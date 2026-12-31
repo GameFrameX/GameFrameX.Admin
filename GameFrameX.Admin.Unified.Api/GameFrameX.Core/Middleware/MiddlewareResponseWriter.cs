@@ -7,7 +7,7 @@ namespace GameFrameX.Core.Middleware;
 public static class MiddlewareResponseWriter
 {
     /// <summary>
-    /// 写出 Foundation 统一信封（8 字段，camelCase，与 MVC action 线缆一致），HTTP 状态码由调用方给定。
+    /// 写出 Foundation 统一信封（7 字段，camelCase，与 MVC action 线缆一致），HTTP 状态码由调用方给定。
     /// </summary>
     /// <typeparam name="T">信封 data 载荷类型。</typeparam>
     /// <param name="context">HTTP 上下文。</param>
@@ -17,6 +17,6 @@ public static class MiddlewareResponseWriter
     {
         context.Response.StatusCode = statusCode;
         context.Response.ContentType = "application/json";
-        await context.Response.WriteAsync(JsonHelper.Serialize(result, JsonSerializerOptions.Default));
+        await context.Response.WriteAsync(JsonHelper.Serialize(result, GameFrameX.Core.Serialization.JsonSerializerOptionsProvider.Envelope));
     }
 }
