@@ -26,7 +26,7 @@
           V{{ item.versionNumber }} · {{ item.revokedTime ? '已撤销 ' + versionTime(item.revokedTime) : item.supersededTime ? '已替换 ' + versionTime(item.supersededTime) : '当前' }}
         </div>
       </div>
-      <Message v-if="ruleForm.id" severity="info">保存将发布新版本，请重新填写完整配置。原订单继续使用原版本。</Message>
+      <Message v-if="ruleForm.id" severity="info" class="payment-config-version-notice">保存将发布新版本，请重新填写完整配置。原订单继续使用原版本。</Message>
 
       <FormLabel name="payChannel" required>支付渠道</FormLabel>
       <FormField name="payChannel" v-slot="{ props: fProps, invalid, error }">
@@ -333,6 +333,11 @@ defineExpose({
 .payment-field-mono {
   line-height: 1.5;
   resize: vertical;
+}
+
+/* 插槽直接子级默认只占一格；编辑提示须跨满 base-edit-dialog-grid 两列，否则其后标签与控件整体错位一格 */
+.payment-config-version-notice {
+  grid-column: 1 / -1;
 }
 
 .payment-config-tip {
