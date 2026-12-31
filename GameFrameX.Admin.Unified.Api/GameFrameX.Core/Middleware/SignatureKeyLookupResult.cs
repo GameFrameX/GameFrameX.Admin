@@ -30,5 +30,5 @@ public enum SignatureKeyLookupResult
     /// <summary>
     /// 租约已到期（now ≥ Expire），拒签 20300003；到期退场是 Rotate 轮换的主要路径。
     /// </summary>
-    Expired = 4,
+    Expired = 4
 }

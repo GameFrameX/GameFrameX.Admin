@@ -6,5 +6,5 @@ namespace GameFrameX.Core.Logging;
 public enum LoggerFormatter
 {
     Json = 0,
-    JsonIndented = 1,
+    JsonIndented = 1
 }

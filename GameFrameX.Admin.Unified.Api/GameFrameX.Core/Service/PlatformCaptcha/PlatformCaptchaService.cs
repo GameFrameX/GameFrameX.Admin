@@ -58,13 +58,14 @@ public sealed class PlatformCaptchaService : ICaptcha
         var image = settings.ImageOption;
         var backgroundColor = SKColor.Parse(NormalizeColor(image.BackgroundColor));
         var foregroundColors = PlatformCaptchaConfigProvider.SplitColors(image.ForegroundColors)
-                                                           .Select(color => SKColor.Parse(NormalizeColor(color)))
-                                                           .ToList();
+            .Select(color => SKColor.Parse(NormalizeColor(color)))
+            .ToList();
         if (foregroundColors.Count == 0)
         {
             var brightness = (299 * backgroundColor.Red + 587 * backgroundColor.Green + 114 * backgroundColor.Blue) / 1000;
             foregroundColors.Add(brightness >= 128 ? SKColors.Black : SKColors.White);
         }
+
         return new CaptchaOptions
         {
             CaptchaType = (CaptchaType)settings.CaptchaType,
@@ -88,8 +89,8 @@ public sealed class PlatformCaptchaService : ICaptcha
                 InterferenceLineCount = image.InterferenceLineCount,
                 FrameDelay = image.FrameDelay,
                 Quality = image.Quality,
-                TextBold = image.TextBold,
-            },
+                TextBold = image.TextBold
+            }
         };
     }
 

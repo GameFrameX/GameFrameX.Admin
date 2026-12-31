@@ -27,7 +27,10 @@ public abstract class GenericUpdateDeleteService<TEntity, TUpdateRequest, TRespo
             after: context => OnUpdatedAsync(input, context));
     }
 
-    protected virtual Task PrepareUpdateEntityAsync(TUpdateRequest input, MutationContext context) => Task.CompletedTask;
+    protected virtual Task PrepareUpdateEntityAsync(TUpdateRequest input, MutationContext context)
+    {
+        return Task.CompletedTask;
+    }
 
     protected virtual Task OnUpdatingAsync(TUpdateRequest input, MutationContext context)
     {
@@ -42,5 +45,8 @@ public abstract class GenericUpdateDeleteService<TEntity, TUpdateRequest, TRespo
     /// <summary>删除</summary>
     [HttpPost(CrudActionRoutes.Delete)]
     [ApiDescriptionSettings(Name = "Delete")]
-    public virtual Task DeleteAsync(BaseDeleteRequest input) => InnerDeleteAsync(input);
+    public virtual Task DeleteAsync(BaseDeleteRequest input)
+    {
+        return InnerDeleteAsync(input);
+    }
 }

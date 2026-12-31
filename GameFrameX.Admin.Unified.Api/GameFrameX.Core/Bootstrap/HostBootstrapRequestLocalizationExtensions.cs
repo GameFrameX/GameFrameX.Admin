@@ -19,9 +19,9 @@ public static class HostBootstrapRequestLocalizationExtensions
         var options = new RequestLocalizationOptions
         {
             DefaultRequestCulture = new RequestCulture(ErrorLocalizer.DefaultCulture),
-            SupportedCultures = new List<CultureInfo> { new(ErrorLocalizer.DefaultCulture), new(ErrorLocalizer.EnglishCulture), },
-            SupportedUICultures = new List<CultureInfo> { new(ErrorLocalizer.DefaultCulture), new(ErrorLocalizer.EnglishCulture), },
-            ApplyCurrentCultureToResponseHeaders = false,
+            SupportedCultures = new List<CultureInfo> { new(ErrorLocalizer.DefaultCulture), new(ErrorLocalizer.EnglishCulture) },
+            SupportedUICultures = new List<CultureInfo> { new(ErrorLocalizer.DefaultCulture), new(ErrorLocalizer.EnglishCulture) },
+            ApplyCurrentCultureToResponseHeaders = false
         };
         return app.UseRequestLocalization(options);
     }

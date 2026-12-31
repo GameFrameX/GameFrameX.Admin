@@ -58,5 +58,5 @@ public enum RoleMenuErrorCode
     /// 管理员模板仍承载应用成员，须先替换管理员并撤销旧模板成员后再降级或停用。
     /// </summary>
     [ErrorText("管理员模板仍被应用成员使用，请先为各应用授予替代管理员并撤销旧模板成员，再取消管理员标识或停用", "The administrator template is held by application members; grant replacement administrators in each application and revoke the old template memberships before downgrading or disabling it")]
-    ApplicationAdministratorTemplateHeld = 30100009,
+    ApplicationAdministratorTemplateHeld = 30100009
 }

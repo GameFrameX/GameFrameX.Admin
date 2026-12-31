@@ -7,10 +7,7 @@ public static class ProjectTypeCatalog
 {
     private static readonly Lazy<IReadOnlyCollection<Type>> Types = new(LoadEffectiveTypes);
 
-    public static IReadOnlyCollection<Type> EffectiveTypes
-    {
-        get { return Types.Value; }
-    }
+    public static IReadOnlyCollection<Type> EffectiveTypes => Types.Value;
 
     public static IReadOnlyCollection<Assembly> EffectiveAssemblies
     {
@@ -22,10 +19,10 @@ public static class ProjectTypeCatalog
         LoadProjectAssembliesFromBaseDirectory();
 
         return AppDomain.CurrentDomain.GetAssemblies()
-                        .Where(IsProjectAssembly)
-                        .SelectMany(GetLoadableTypes)
-                        .Where(type => !type.IsGenericTypeDefinition)
-                        .ToArray();
+            .Where(IsProjectAssembly)
+            .SelectMany(GetLoadableTypes)
+            .Where(type => !type.IsGenericTypeDefinition)
+            .ToArray();
     }
 
     private static void LoadProjectAssembliesFromBaseDirectory()
@@ -35,9 +32,7 @@ public static class ProjectTypeCatalog
             var assemblyName = AssemblyName.GetAssemblyName(path);
             if (!IsProjectAssemblyName(assemblyName.Name)
                 || AppDomain.CurrentDomain.GetAssemblies().Any(assembly => assembly.GetName().Name == assemblyName.Name))
-            {
                 continue;
-            }
 
             Assembly.Load(assemblyName);
         }

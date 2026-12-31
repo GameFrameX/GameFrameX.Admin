@@ -27,7 +27,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -43,7 +43,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -59,7 +59,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -75,7 +75,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -91,7 +91,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -107,7 +107,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -123,7 +123,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -139,7 +139,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -155,7 +155,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -171,7 +171,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -187,7 +187,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -203,7 +203,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -219,7 +219,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -235,7 +235,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -251,7 +251,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -267,7 +267,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -283,7 +283,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -299,7 +299,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -315,7 +315,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -331,7 +331,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -347,7 +347,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -363,7 +363,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -379,7 +379,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -395,7 +395,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -411,7 +411,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -427,7 +427,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -443,7 +443,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -459,7 +459,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -475,7 +475,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -491,7 +491,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -507,7 +507,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -523,7 +523,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -539,7 +539,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -555,7 +555,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -571,7 +571,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -587,7 +587,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -603,7 +603,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -619,7 +619,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -635,7 +635,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -651,7 +651,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -667,7 +667,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -683,7 +683,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -699,7 +699,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -715,7 +715,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -731,7 +731,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -747,7 +747,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -763,7 +763,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -779,7 +779,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -795,7 +795,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -811,7 +811,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = true,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -827,7 +827,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = true,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -843,7 +843,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = true,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -859,7 +859,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -875,7 +875,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -891,7 +891,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -907,7 +907,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -923,7 +923,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -939,7 +939,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -955,7 +955,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -971,7 +971,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -987,7 +987,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -1003,7 +1003,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -1019,7 +1019,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -1035,7 +1035,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -1051,7 +1051,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -1067,7 +1067,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -1083,7 +1083,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -1099,7 +1099,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -1115,7 +1115,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -1131,7 +1131,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -1147,7 +1147,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -1163,7 +1163,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -1179,7 +1179,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -1195,7 +1195,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -1211,7 +1211,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -1227,7 +1227,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -1243,7 +1243,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -1259,7 +1259,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -1275,7 +1275,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -1291,7 +1291,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -1307,7 +1307,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -1323,7 +1323,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -1339,7 +1339,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -1355,7 +1355,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -1371,7 +1371,7 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
+                IsDeleted = false
             },
             new()
             {
@@ -1387,8 +1387,8 @@ public static class ExplicitActionMenus
                 CreatedTime = 1706499485,
                 SuperAdminOnly = false,
                 IsEnabled = true,
-                IsDeleted = false,
-            },
+                IsDeleted = false
+            }
         };
     }
 }

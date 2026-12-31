@@ -5,6 +5,7 @@ public static class ServerConfigurationFields
 {
     /// <summary>固定键 <c>config</c>。</summary>
     public const string Config = "config";
+
     /// <summary>固定键 <c>md5</c>。</summary>
     public const string Md5 = "md5";
 }

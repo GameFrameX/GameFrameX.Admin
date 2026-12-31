@@ -35,10 +35,7 @@ public static class StableSeedId
     // 菜单及授权种子主键一经发布不可变。仅派生 ID 时使用原始字节，数据库业务键和路由由权威种子更新。
     private static string PersistentMenuKey(string key)
     {
-        if (key == "route:gamePlayerEntity" || key.StartsWith("gamePlayerEntity:", StringComparison.Ordinal))
-        {
-            return key.Replace("gamePlayerEntity", "gameRoleEntity", StringComparison.Ordinal);
-        }
+        if (key == "route:gamePlayerEntity" || key.StartsWith("gamePlayerEntity:", StringComparison.Ordinal)) return key.Replace("gamePlayerEntity", "gameRoleEntity", StringComparison.Ordinal);
 
         return key;
     }

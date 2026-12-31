@@ -5,5 +5,5 @@ public enum ApplicationHeaderRequirement
 {
     None,
     Optional,
-    Required,
+    Required
 }

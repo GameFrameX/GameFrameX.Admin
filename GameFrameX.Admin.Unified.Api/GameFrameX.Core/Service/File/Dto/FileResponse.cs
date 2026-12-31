@@ -25,10 +25,7 @@ public class FileResponse
     /// <summary>
     /// 名称
     /// </summary>
-    public string Name
-    {
-        get { return Id + Suffix; }
-    }
+    public string Name => Id + Suffix;
 
     /// <summary>
     /// URL

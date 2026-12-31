@@ -19,13 +19,10 @@ public class GameAppRiskEnforcementModeResolver : IGameAppRiskEnforcementModeRes
     public RiskEnforcementModeEnum Resolve()
     {
         var policy = _database.Queryable<ClientApiPolicyEntity>()
-                              .Where(entity => entity.IsEnabled == true)
-                              .OrderByDescending(entity => entity.Id)
-                              .First();
-        if (policy == null)
-        {
-            return RiskEnforcementModeEnum.FailClosed;
-        }
+            .Where(entity => entity.IsEnabled == true)
+            .OrderByDescending(entity => entity.Id)
+            .First();
+        if (policy == null) return RiskEnforcementModeEnum.FailClosed;
 
         return RiskEnforcementModeParser.Parse(policy.RiskPolicy, policy.SignatureRequired, policy.DeviceProofRequired);
     }

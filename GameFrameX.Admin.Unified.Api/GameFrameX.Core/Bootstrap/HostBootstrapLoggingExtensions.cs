@@ -21,19 +21,13 @@ public static class HostBootstrapLoggingExtensions
     public static void UseHostBootstrapLogging(this WebApplicationBuilder builder, LauncherOptions launcherOptions)
     {
         var tagName = Environment.GetEnvironmentVariable("TagName");
-        if (string.IsNullOrWhiteSpace(tagName))
-        {
-            tagName = AppDomain.CurrentDomain.FriendlyName;
-        }
+        if (string.IsNullOrWhiteSpace(tagName)) tagName = AppDomain.CurrentDomain.FriendlyName;
 
         LogOptions.Default.GrafanaLokiLabels.Add("ServerType", AppDomain.CurrentDomain.FriendlyName);
         LogOptions.Default.GrafanaLokiLabels.Add("TagName", tagName);
         LogOptions.Default.LogType = tagName;
 
-        if (!string.IsNullOrEmpty(launcherOptions.GrafanaLokiUrl))
-        {
-            LogOptions.Default.GrafanaLokiUrl = launcherOptions.GrafanaLokiUrl;
-        }
+        if (!string.IsNullOrEmpty(launcherOptions.GrafanaLokiUrl)) LogOptions.Default.GrafanaLokiUrl = launcherOptions.GrafanaLokiUrl;
 
         LogOptions.Default.IsGrafanaLoki = launcherOptions.IsGrafanaLoki;
         LogOptions.Default.IsConsole = launcherOptions.IsConsole;

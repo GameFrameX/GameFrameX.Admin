@@ -26,7 +26,7 @@ public static class SqlSugarSetup
     /// <summary>三个宿主共用主库客户端和请求作用域的实体仓储。连接配置及审计回调由宿主提供。</summary>
     public static void AddMainDatabase(this IServiceCollection services, ISqlSugarClient database)
     {
-        GameFrameX.Core.Service.Business.SecretCrypto.RequireEncryptionKey();
+        SecretCrypto.RequireEncryptionKey();
         services.AddSingleton(database);
         services.AddScoped(typeof(SqlSugarRepository<>));
     }
@@ -104,30 +104,18 @@ public static class SqlSugarSetup
             db.Aop.OnLogExecuting = (sql, pars) =>
             {
                 var originColor = Console.ForegroundColor;
-                if (sql.StartsWith("SELECT", StringComparison.OrdinalIgnoreCase))
-                {
-                    Console.ForegroundColor = ConsoleColor.Green;
-                }
+                if (sql.StartsWith("SELECT", StringComparison.OrdinalIgnoreCase)) Console.ForegroundColor = ConsoleColor.Green;
 
-                if (sql.StartsWith("UPDATE", StringComparison.OrdinalIgnoreCase) || sql.StartsWith("INSERT", StringComparison.OrdinalIgnoreCase))
-                {
-                    Console.ForegroundColor = ConsoleColor.Yellow;
-                }
+                if (sql.StartsWith("UPDATE", StringComparison.OrdinalIgnoreCase) || sql.StartsWith("INSERT", StringComparison.OrdinalIgnoreCase)) Console.ForegroundColor = ConsoleColor.Yellow;
 
-                if (sql.StartsWith("DELETE", StringComparison.OrdinalIgnoreCase))
-                {
-                    Console.ForegroundColor = ConsoleColor.Red;
-                }
+                if (sql.StartsWith("DELETE", StringComparison.OrdinalIgnoreCase)) Console.ForegroundColor = ConsoleColor.Red;
 
                 Console.WriteLine("【" + DateTime.Now + "——执行SQL】\r\n" + UtilMethods.GetSqlString(config.DbType, sql, pars) + "\r\n");
                 Console.ForegroundColor = originColor;
             };
             db.Aop.OnError = ex =>
             {
-                if (ex.Parametres == null)
-                {
-                    return;
-                }
+                if (ex.Parametres == null) return;
 
                 var originColor = Console.ForegroundColor;
                 Console.ForegroundColor = ConsoleColor.DarkRed;
@@ -165,20 +153,16 @@ public static class SqlSugarSetup
                     if (entityInfo.PropertyName == nameof(EntityBasic.CreatedId))
                     {
                         var createUserId = ((dynamic)entityInfo.EntityValue).CreatedId;
-                        if (createUserId == 0 || createUserId == null)
+                        if (createUserId == 0 || createUserId == null) entityInfo.SetValue(user.FindFirst(ClaimConst.UserId)?.Value);
+                    }
+                    else
+                    {
+                        if (entityInfo.PropertyName == nameof(EntityBasic.CreatedName))
                         {
-                            entityInfo.SetValue(user.FindFirst(ClaimConst.UserId)?.Value);
+                            var createUserName = ((dynamic)entityInfo.EntityValue).CreatedName;
+                            if (string.IsNullOrEmpty(createUserName)) entityInfo.SetValue(GetCurrentUserDisplayName(httpContextAccessor));
                         }
                     }
-                    else { if (entityInfo.PropertyName == nameof(EntityBasic.CreatedName))
-                    {
-                        var createUserName = ((dynamic)entityInfo.EntityValue).CreatedName;
-                        if (string.IsNullOrEmpty(createUserName))
-                        {
-                            entityInfo.SetValue(GetCurrentUserDisplayName(httpContextAccessor));
-                        }
-                    } }
-
                 }
             }
 
@@ -188,18 +172,15 @@ public static class SqlSugarSetup
                 {
                     entityInfo.SetValue(httpContextAccessor.HttpContext?.User.FindFirst(ClaimConst.UserId)?.Value);
                 }
-                else { if (entityInfo.PropertyName == nameof(EntityBasic.UpdatedName))
+                else
                 {
-                    entityInfo.SetValue(GetCurrentUserDisplayName(httpContextAccessor));
-                } }
+                    if (entityInfo.PropertyName == nameof(EntityBasic.UpdatedName)) entityInfo.SetValue(GetCurrentUserDisplayName(httpContextAccessor));
+                }
             }
         };
 
         // 超管排除其他过滤器
-        if (httpContextAccessor.HttpContext?.User.FindFirst(ClaimConst.AccountType)?.Value == ((int)AccountTypeEnum.SuperAdmin).ToString())
-        {
-            return;
-        }
+        if (httpContextAccessor.HttpContext?.User.FindFirst(ClaimConst.AccountType)?.Value == ((int)AccountTypeEnum.SuperAdmin).ToString()) return;
 
         // 配置假删除过滤器
         SqlSugarUnifiedConfig.ConfigureBaseFilters(db);
@@ -209,7 +190,6 @@ public static class SqlSugarSetup
 
         // 主库同时承载角色和用户数据范围。
         SqlSugarFilter.SetDataScopeFilter(db);
-
     }
 
     /// <summary>
@@ -219,10 +199,7 @@ public static class SqlSugarSetup
     /// <param name="config">当前操作库配置（提供 DbType 用于 SQL 还原）</param>
     private static void SetDbDiffLog(SqlSugarScopeProvider db, DbConnectionConfig config)
     {
-        if (!config.DbSettings.EnableDiffLog)
-        {
-            return;
-        }
+        if (!config.DbSettings.EnableDiffLog) return;
 
         // SqlSugar 事件为同步 Action；必须写完审计后再返回，避免 async void 与下一条业务命令争用连接。
         db.Aop.OnDiffLogEvent = u =>
@@ -240,11 +217,12 @@ public static class SqlSugarSetup
                 beforeList = FilterDiffTables(beforeList, changedMap);
                 afterList = FilterDiffTables(afterList, changedMap);
             }
-            else { if (u.DiffType == DiffType.insert && afterList != null)
+            else
             {
-                // Insert：保留全字段，并写入快照
-                snapshot = JsonHelper.Serialize(afterList, JsonSerializerOptionsProvider.Admin);
-            } }
+                if (u.DiffType == DiffType.insert && afterList != null)
+                    // Insert：保留全字段，并写入快照
+                    snapshot = JsonHelper.Serialize(afterList, JsonSerializerOptionsProvider.Admin);
+            }
             // DeleteAsync：保留 BeforeData 全字段，不加快照（无 AfterData）
 
             var http = new HttpContextAccessor().HttpContext;
@@ -258,12 +236,12 @@ public static class SqlSugarSetup
 
             LogDiffFields logDiff = applicationId is > 0 && !string.IsNullOrWhiteSpace(sourceModule)
                 ? new LogDiffEntity { EventScope = "Application", ApplicationId = applicationId, SourceModule = sourceModule }
-                : new SystemLogDiffEntity { EventScope = http?.Items[GameFrameX.Core.Service.Application.ApplicationMutationGuard.PlatformActionKey] is true ? "Global" : "Unknown" };
+                : new SystemLogDiffEntity { EventScope = http?.Items[ApplicationMutationGuard.PlatformActionKey] is true ? "Global" : "Unknown" };
             FillDiffLogFields(logDiff, u, config, beforeList, afterList, snapshot);
             if (logDiff is LogDiffEntity applicationLog)
-                { db.Insertable(applicationLog).ExecuteCommand(); }
+                db.Insertable(applicationLog).ExecuteCommand();
             else
-                { db.Insertable((SystemLogDiffEntity)logDiff).ExecuteCommand(); }
+                db.Insertable((SystemLogDiffEntity)logDiff).ExecuteCommand();
             var serialized = JsonHelper.Serialize(logDiff, JsonSerializerOptionsProvider.Admin);
 
             Console.ForegroundColor = ConsoleColor.Red;
@@ -299,10 +277,7 @@ public static class SqlSugarSetup
     /// <returns>规范化后的字符串表示</returns>
     private static string NormalizeDiffValue(object? value)
     {
-        if (value == null)
-        {
-            return "\0NULL";
-        }
+        if (value == null) return "\0NULL";
 
         return value.ToString() ?? string.Empty;
     }
@@ -331,10 +306,7 @@ public static class SqlSugarSetup
                     continue;
                 }
 
-                if (beforeNorm != NormalizeDiffValue(col.Value))
-                {
-                    keys.Add(col.ColumnName);
-                }
+                if (beforeNorm != NormalizeDiffValue(col.Value)) keys.Add(col.ColumnName);
             }
 
             result[a.TableName] = keys;
@@ -351,26 +323,20 @@ public static class SqlSugarSetup
     /// <returns>仅含变化列的新列表；源为空则返回 null</returns>
     private static List<DiffLogTableInfo>? FilterDiffTables(List<DiffLogTableInfo> source, Dictionary<string, HashSet<string>> changedMap)
     {
-        if (source == null)
-        {
-            return null;
-        }
+        if (source == null) return null;
 
         var result = new List<DiffLogTableInfo>();
         foreach (var table in source)
         {
-            if (!changedMap.TryGetValue(table.TableName, out var keys))
-            {
-                continue;
-            }
+            if (!changedMap.TryGetValue(table.TableName, out var keys)) continue;
 
             result.Add(new DiffLogTableInfo
             {
                 TableName = table.TableName,
                 TableDescription = table.TableDescription,
                 Columns = (table.Columns ?? new List<DiffLogColumnInfo>())
-                          .Where(c => keys.Contains(c.ColumnName))
-                          .ToList(),
+                    .Where(c => keys.Contains(c.ColumnName))
+                    .ToList()
             });
         }
 
@@ -392,22 +358,15 @@ public static class SqlSugarSetup
 
         // Journal Mode 连接串关键字为 Microsoft.Data.Sqlite 6.0+ 专属，低版本包环境启动即报不支持；
         // 统一改用 PRAGMA 开启 WAL（WAL 持久存于库文件头，此处执行一次即对四个 host 长期生效）
-        if (config.DbType == DbType.Sqlite)
-        {
-            dbProvider.Ado.ExecuteCommand("PRAGMA journal_mode=WAL;");
-        }
+        if (config.DbType == DbType.Sqlite) dbProvider.Ado.ExecuteCommand("PRAGMA journal_mode=WAL;");
 
         // 初始化/创建数据库
         if (config.DbSettings.EnableInitDb)
-        {
             // SqlSugar 5.1.4.x 的 SQLite CreateDatabase 用正则 \/.+\/ 从连接串抠目录，
             // DataSource=./db/xx.db 会被抠成绝对路径 /db/ 并尝试在文件系统根目录建目录（macOS 只读根卷启动即崩）；
             // SQLite 库文件随上方首次打开连接自动创建，跳过 SqlSugar 的建库调用
             if (config.DbType != DbType.Sqlite && config.DbType != DbType.Oracle)
-            {
                 dbProvider.DbMaintenance.CreateDatabase();
-            }
-        }
 
 
         // 初始化种子数据（默认 insert-only 只补缺；带 [IncreSeed] 特性的权威收敛种子保留覆盖更新，
@@ -416,7 +375,7 @@ public static class SqlSugarSetup
         if (config.SeedSettings.EnableInitSeed)
         {
             var seedDataTypes = effectiveTypes.Where(u => !u.IsInterface && !u.IsAbstract && u.IsClass && u.GetInterfaces().Any(i => i.HasImplementedRawGeneric(typeof(ISqlSugarEntitySeedData<>))))
-                                              .WhereIF(config.SeedSettings.EnableIncreSeed, u => u.IsDefined(typeof(IncrementSeedAttribute), false)).ToList();
+                .WhereIF(config.SeedSettings.EnableIncreSeed, u => u.IsDefined(typeof(IncrementSeedAttribute), false)).ToList();
 
             // ：当前 global_menu 种子 Key→Id 映射，供主库启动自愈清理种子演化残留行
             // （旧 Key 残留行与同 Key 异 Id 重复行两类，见 MenuSeedStaleRowCleaner）
@@ -425,31 +384,22 @@ public static class SqlSugarSetup
             {
                 var entityType = seedType.GetInterfaces().First().GetGenericArguments().First();
                 // 应用业务样例没有可信目标应用；普通启动只补平台种子，不制造零归属业务数据。
-                if (entityType.GetProperty(ApplicationOwnedEntities.ApplicationIdentifierMember) != null)
-                    { continue; }
+                if (entityType.GetProperty(ApplicationOwnedEntities.ApplicationIdentifierMember) != null) continue;
 
 
                 var instance = Activator.CreateInstance(seedType);
                 var hasDataMethod = seedType.GetMethod(nameof(ISqlSugarEntitySeedData<object>.HasData));
                 var seedData = ((IEnumerable?)hasDataMethod?.Invoke(instance, null))?.Cast<object>();
-                if (seedData == null)
-                {
-                    continue;
-                }
+                if (seedData == null) continue;
 
                 var seedItems = seedData.ToList();
-                if (seedItems.Count == 0)
-                {
-                    continue;
-                }
+                if (seedItems.Count == 0) continue;
 
                 if (entityType == typeof(GlobalMenuEntity))
-                {
                     globalMenuSeedIdsByKey = seedItems.Cast<GlobalMenuEntity>()
-                                                      .Where(u => !string.IsNullOrWhiteSpace(u.Key))
-                                                      .GroupBy(u => u.Key!, StringComparer.Ordinal)
-                                                      .ToDictionary(u => u.Key, u => u.First().Id, StringComparer.Ordinal);
-                }
+                        .Where(u => !string.IsNullOrWhiteSpace(u.Key))
+                        .GroupBy(u => u.Key!, StringComparer.Ordinal)
+                        .ToDictionary(u => u.Key, u => u.First().Id, StringComparer.Ordinal);
 
                 var entityInfo = dbProvider.EntityMaintenance.GetEntityInfo(entityType);
                 var primaryKeyColumns = entityInfo.Columns.Where(u => u.IsPrimarykey).ToList();
@@ -465,17 +415,11 @@ public static class SqlSugarSetup
                         storageable.WhereColumns(primaryKeyColumns.Select(u => u.PropertyName).ToArray());
                         var storage = storageable.ToStorage();
                         var insertedRowCount = storage.AsInsertable.ExecuteCommand();
-                        if (isAuthoritativeSeed)
-                        {
-                            storage.AsUpdateable.ExecuteCommand();
-                        }
+                        if (isAuthoritativeSeed) storage.AsUpdateable.ExecuteCommand();
 
                         // 仅本次真正插入数据库（行此前不存在）才回调（首装语义）：实现 ISeedDataInsertCallback 的种子类
                         // （如 SystemUserSeedData 打印随机初始密码）不会在重启等重复初始化时再次输出未生效内容
-                        if (insertedRowCount > 0 && instance is ISeedDataInsertCallback seedInsertCallback)
-                        {
-                            seedInsertCallback.OnSeedRowsInserted(insertedRowCount);
-                        }
+                        if (insertedRowCount > 0 && instance is ISeedDataInsertCallback seedInsertCallback) seedInsertCallback.OnSeedRowsInserted(insertedRowCount);
                     }
                     finally
                     {
@@ -486,10 +430,7 @@ public static class SqlSugarSetup
                 else
                 {
                     // 无主键则只进行插入
-                    if (!dbProvider.Queryable(entityInfo.DbTableName, entityInfo.DbTableName).Any())
-                    {
-                        dbProvider.InsertableByObject(seedItems).ExecuteCommand();
-                    }
+                    if (!dbProvider.Queryable(entityInfo.DbTableName, entityInfo.DbTableName).Any()) dbProvider.InsertableByObject(seedItems).ExecuteCommand();
                 }
             }
 
@@ -498,9 +439,7 @@ public static class SqlSugarSetup
                 // 新装主库空配置时提供本地存储；已有配置（包括停用或软删）不覆盖。
                 if (effectiveTypes.Contains(typeof(ObjectStorageConfigEntity))
                     && dbProvider.DbMaintenance.IsAnyTable(dbProvider.EntityMaintenance.GetEntityInfo<ObjectStorageConfigEntity>().DbTableName, false))
-                {
                     DefaultDatabaseSeeder.SeedDefaultObjectStorageConfigIfEmpty(dbProvider);
-                }
 
                 //  ()：8 棵游戏业务菜单路径已收敛到新前缀（appCenter/playerCenter/goodsCenter/
                 // redeemCenter/webShopCenter/contentCenter/opsCenter/automationCenter），旧 /game/<子域> 兼容迁移兜底已移除。
@@ -514,10 +453,8 @@ public static class SqlSugarSetup
                 {
                     var removedMenuKeys = MenuSeedStaleRowCleaner.RemoveStaleRows(dbProvider, globalMenuSeedIdsByKey);
                     if (removedMenuKeys.Count > 0)
-                    {
                         // static Log 未接线（NullLogger 会吞警告），启动期运维可见输出走 Console（同 HostMainDbConnectionResolver 先例）
                         Console.WriteLine($"[Warning] global_menu 种子演化残留自愈清理：软删除 {removedMenuKeys.Count} 行（Key 不在当前种子或 Key 命中种子但 Id 漂移的重复行）：{string.Join(", ", removedMenuKeys)}。");
-                    }
                 }
 
                 // seed upsert 完成后，从 DB 加载运行期菜单缓存。
@@ -531,10 +468,7 @@ public static class SqlSugarSetup
     {
         var user = httpContextAccessor.HttpContext?.User;
         var realName = user?.FindFirst(ClaimConst.RealName)?.Value;
-        if (!string.IsNullOrWhiteSpace(realName))
-        {
-            return realName;
-        }
+        if (!string.IsNullOrWhiteSpace(realName)) return realName;
 
         return user?.FindFirst(ClaimConst.Account)?.Value;
     }

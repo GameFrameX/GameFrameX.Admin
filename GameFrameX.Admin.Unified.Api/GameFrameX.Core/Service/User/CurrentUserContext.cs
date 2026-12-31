@@ -18,25 +18,13 @@ public class CurrentUserContext
         }
     }
 
-    public string? Account
-    {
-        get { return _httpContextAccessor.HttpContext?.User.FindFirst(ClaimConst.Account)?.Value; }
-    }
+    public string? Account => _httpContextAccessor.HttpContext?.User.FindFirst(ClaimConst.Account)?.Value;
 
-    public string? RealName
-    {
-        get { return _httpContextAccessor.HttpContext?.User.FindFirst(ClaimConst.RealName)?.Value; }
-    }
+    public string? RealName => _httpContextAccessor.HttpContext?.User.FindFirst(ClaimConst.RealName)?.Value;
 
-    public bool SuperAdmin
-    {
-        get => _httpContextAccessor?.HttpContext?.User.FindFirst(ClaimConst.AccountType)?.Value == ((int)AccountTypeEnum.SuperAdmin).ToString();
-    }
+    public bool SuperAdmin => _httpContextAccessor?.HttpContext?.User.FindFirst(ClaimConst.AccountType)?.Value == ((int)AccountTypeEnum.SuperAdmin).ToString();
 
-    public string? OpenId
-    {
-        get { return _httpContextAccessor.HttpContext?.User.FindFirst(ClaimConst.OpenId)?.Value; }
-    }
+    public string? OpenId => _httpContextAccessor.HttpContext?.User.FindFirst(ClaimConst.OpenId)?.Value;
 
     public CurrentUserContext(IHttpContextAccessor httpContextAccessor)
     {

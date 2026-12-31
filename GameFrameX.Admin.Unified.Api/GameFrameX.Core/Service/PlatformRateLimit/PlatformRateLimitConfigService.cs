@@ -31,8 +31,8 @@ public sealed class PlatformRateLimitConfigService : IAdminApiController
     {
         var config = await _systemConfigRepository.GetFirstAsync(u => u.Code == PlatformRateLimitConfigConstants.ConfigCode);
         var settings = config == null || string.IsNullOrWhiteSpace(config.Value)
-                           ? PlatformRateLimitConfigProvider.CreateDefaultSettings()
-                           : PlatformRateLimitConfigProvider.Deserialize(config.Value);
+            ? PlatformRateLimitConfigProvider.CreateDefaultSettings()
+            : PlatformRateLimitConfigProvider.Deserialize(config.Value);
 
         PlatformRateLimitConfigProvider.Validate(settings);
         return ToOutput(settings, config?.UpdateTime);
@@ -52,8 +52,8 @@ public sealed class PlatformRateLimitConfigService : IAdminApiController
         {
             var config = await _systemConfigRepository.GetFirstAsync(u => u.Code == PlatformRateLimitConfigConstants.ConfigCode);
             var current = config == null || string.IsNullOrWhiteSpace(config.Value)
-                              ? PlatformRateLimitConfigProvider.CreateDefaultSettings()
-                              : PlatformRateLimitConfigProvider.Deserialize(config.Value);
+                ? PlatformRateLimitConfigProvider.CreateDefaultSettings()
+                : PlatformRateLimitConfigProvider.Deserialize(config.Value);
             var next = ToSettings(input, Math.Max(current.Version, 0) + 1);
             var value = PlatformRateLimitConfigProvider.Serialize(next);
 
@@ -69,7 +69,7 @@ public sealed class PlatformRateLimitConfigService : IAdminApiController
                         SysFlag = YesNoEnum.Y,
                         GroupCode = "Security",
                         OrderNo = 30,
-                        Remark = "平台私有请求限流配置",
+                        Remark = "平台私有请求限流配置"
                     });
                 }
                 catch (Exception) when (attempt < maxAttempts - 1)
@@ -82,24 +82,21 @@ public sealed class PlatformRateLimitConfigService : IAdminApiController
                 var originalValue = config.Value;
                 var now = TimerHelper.UnixTimeSeconds();
                 var affected = await _systemConfigRepository.AsUpdateable()
-                                                     .SetColumns(u => new SystemConfigEntity
-                                                     {
-                                                         Name = "平台限流配置",
-                                                         Value = value,
-                                                         SysFlag = YesNoEnum.Y,
-                                                         GroupCode = "Security",
-                                                         Remark = "平台私有请求限流配置",
-                                                         UpdateTime = now,
-                                                     })
-                                                     .Where(u => u.Id == config.Id && u.Value == originalValue)
-                                                     .ExecuteCommandAsync();
+                    .SetColumns(u => new SystemConfigEntity
+                    {
+                        Name = "平台限流配置",
+                        Value = value,
+                        SysFlag = YesNoEnum.Y,
+                        GroupCode = "Security",
+                        Remark = "平台私有请求限流配置",
+                        UpdateTime = now
+                    })
+                    .Where(u => u.Id == config.Id && u.Value == originalValue)
+                    .ExecuteCommandAsync();
 
                 if (affected == 0)
                 {
-                    if (attempt < maxAttempts - 1)
-                    {
-                        continue;
-                    }
+                    if (attempt < maxAttempts - 1) continue;
 
                     throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
                 }
@@ -121,7 +118,7 @@ public sealed class PlatformRateLimitConfigService : IAdminApiController
             PermitLimit = settings.PermitLimit,
             WindowSeconds = settings.WindowSeconds,
             QueueLimit = settings.QueueLimit,
-            UpdateTime = updateTime,
+            UpdateTime = updateTime
         };
     }
 
@@ -133,7 +130,7 @@ public sealed class PlatformRateLimitConfigService : IAdminApiController
             Version = version,
             PermitLimit = input.PermitLimit,
             WindowSeconds = input.WindowSeconds,
-            QueueLimit = input.QueueLimit,
+            QueueLimit = input.QueueLimit
         };
         PlatformRateLimitConfigProvider.Validate(settings);
         return settings;

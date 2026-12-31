@@ -72,8 +72,5 @@ public sealed class CommonConst
     /// <summary>
     /// 仅超级管理员可见的菜单根节点
     /// </summary>
-    public static IReadOnlyList<long> SuperAdminOnlyMenuRootIds
-    {
-        get { return MenuSeedCatalog.SuperAdminOnlyRootMenuIds; }
-    }
+    public static IReadOnlyList<long> SuperAdminOnlyMenuRootIds => MenuSeedCatalog.SuperAdminOnlyRootMenuIds;
 }

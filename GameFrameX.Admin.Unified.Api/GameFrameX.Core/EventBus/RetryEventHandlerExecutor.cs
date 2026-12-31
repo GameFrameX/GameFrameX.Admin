@@ -9,7 +9,6 @@ public class RetryEventHandlerExecutor : IEventHandlerExecutor
     {
         // 如果执行失败，每隔 1s 重试，最多三次
         for (var attempt = 1; attempt <= 3; attempt++)
-        {
             try
             {
                 await handler(context);
@@ -19,6 +18,5 @@ public class RetryEventHandlerExecutor : IEventHandlerExecutor
             {
                 await Task.Delay(1000, cancellationToken);
             }
-        }
     }
 }

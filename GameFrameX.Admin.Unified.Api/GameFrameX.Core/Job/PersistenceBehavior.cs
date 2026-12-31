@@ -7,5 +7,5 @@ public enum PersistenceBehavior
 {
     Appended = 0,
     Updated = 1,
-    Removed = 2,
+    Removed = 2
 }

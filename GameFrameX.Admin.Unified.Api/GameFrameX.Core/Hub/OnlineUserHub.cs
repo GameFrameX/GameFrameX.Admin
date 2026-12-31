@@ -48,17 +48,11 @@ public class OnlineUserHub : Hub<IOnlineUserHub>
     public override async Task OnConnectedAsync()
     {
         var httpContext = Context.GetHttpContext();
-        if (httpContext == null)
-        {
-            return;
-        }
+        if (httpContext == null) return;
 
         var token = httpContext.Request.Query["access_token"];
         var claims = ProjectJwtReader.ReadJwtToken(token)?.Claims;
-        if (claims == null)
-        {
-            return;
-        }
+        if (claims == null) return;
 
         var client = Parser.GetDefault().Parse(httpContext.Request.Headers["User-Agent"]);
 
@@ -72,7 +66,7 @@ public class OnlineUserHub : Hub<IOnlineUserHub>
             Time = TimerHelper.UnixTimeSeconds(),
             Ip = httpContext.GetRemoteIpAddressToIPv4(),
             Browser = client.UA.Family + client.UA.Major,
-            Os = client.OS.Family + client.OS.Major,
+            Os = client.OS.Family + client.OS.Major
         };
 
         var systemOnlineUserRepository = httpContext.RequestServices.GetRequiredService<SqlSugarRepository<OnlineUserEntity>>();
@@ -87,34 +81,22 @@ public class OnlineUserHub : Hub<IOnlineUserHub>
     /// <returns></returns>
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
-        if (string.IsNullOrEmpty(Context.ConnectionId))
-        {
-            return;
-        }
+        if (string.IsNullOrEmpty(Context.ConnectionId)) return;
 
         var httpContext = Context.GetHttpContext();
-        if (httpContext == null)
-        {
-            return;
-        }
+        if (httpContext == null) return;
 
         var systemOnlineUserRepository = httpContext.RequestServices.GetRequiredService<SqlSugarRepository<OnlineUserEntity>>();
         var user = await systemOnlineUserRepository.AsQueryable().Filter("", true).FirstAsync(u => u.ConnectionId == Context.ConnectionId);
-        if (user == null)
-        {
-            return;
-        }
+        if (user == null) return;
 
         await Task.Delay(DisconnectGracePeriod);
 
         await systemOnlineUserRepository.DeleteAsync(u => u.Id == user.Id);
 
         var hasOtherConnection = await systemOnlineUserRepository.AsQueryable().Filter("", true)
-                                                          .AnyAsync(u => u.UserId == user.UserId);
-        if (hasOtherConnection)
-        {
-            return;
-        }
+            .AnyAsync(u => u.UserId == user.UserId);
+        if (hasOtherConnection) return;
 
         _systemCacheService.Remove(CacheConst.KeyUserOnline + user.UserId);
     }
@@ -174,9 +156,7 @@ public class OnlineUserHub : Hub<IOnlineUserHub>
             || !long.TryParse(user.FindFirst(ClaimConst.UserId)?.Value, out var userId)
             || userId <= 0
             || !await AuthenticatedSubjectValidator.IsActiveAsync(_sqlSugarClient, user))
-        {
             throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
-        }
 
         var path = ApiEndpointIdentity.NormalizeRoutePath(route);
         var endpoint = await _sqlSugarClient.Queryable<GlobalApiEndpointEntity>().ClearFilter()
@@ -189,18 +169,12 @@ public class OnlineUserHub : Hub<IOnlineUserHub>
                            && item.IsPublic == false
                            && item.IsAuthenticatedOnly == false)
             .FirstAsync();
-        if (endpoint == null)
-        {
-            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
-        }
+        if (endpoint == null) throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
 
         // 超级管理员身份已由上方 AuthenticatedSubjectValidator.IsActiveAsync 核验存在于 SystemUserEntity 且有效；
         // 与 JwtHandler / MixedScopeReadGuard 保持一致，仅对已登记的平台作用域端点放行。
         var isSuperAdmin = user.FindFirst(ClaimConst.AccountType)?.Value == ((int)AccountTypeEnum.SuperAdmin).ToString();
-        if (isSuperAdmin)
-        {
-            return;
-        }
+        if (isSuperAdmin) return;
 
         // 每次调用实时联查端点、菜单和角色绑定，已撤销的授权不能沿用连接时的权限。
         var granted = await _sqlSugarClient.Queryable<UserRoleEntity>()
@@ -209,25 +183,21 @@ public class OnlineUserHub : Hub<IOnlineUserHub>
             .InnerJoin<GlobalMenuEntity>((userRole, role, roleMenu, menu) => menu.Id == roleMenu.MenuId)
             .InnerJoin<GlobalMenuEndpointEntity>((userRole, role, roleMenu, menu, binding) => binding.MenuId == menu.Id)
             .Where((userRole, role, roleMenu, menu, binding) => userRole.UserId == userId
-                && role.Usage == RoleUsageEnum.Platform && (role.IsEnabled == true || role.IsEnabled == null) && menu.IsEnabled == true
-                && binding.EndpointId == endpoint.Id && (binding.IsEnabled == null || binding.IsEnabled == true)
-                && (userRole.IsDeleted == null || userRole.IsDeleted == false)
-                && (role.IsDeleted == null || role.IsDeleted == false)
-                && (roleMenu.IsDeleted == null || roleMenu.IsDeleted == false)
-                && (menu.IsDeleted == null || menu.IsDeleted == false)
-                && (binding.IsDeleted == null || binding.IsDeleted == false)
-                // 与平台菜单授权一致，混合绑定到应用动作的按钮不能授予平台权限。
-                && !SqlFunc.Subqueryable<GlobalMenuEndpointEntity>()
-                    .InnerJoin<GlobalApiEndpointEntity>((other, api) => other.EndpointId == api.Id)
-                    .Where((other, api) => other.MenuId == menu.Id && (other.IsDeleted == false || other.IsDeleted == null)
-                        && (other.IsEnabled == true || other.IsEnabled == null) && api.IsEnabled == true && api.IsDeleted == false
-                        && api.IsPlatformScoped == false && api.IsPublic == false && api.IsAuthenticatedOnly == false)
-                    .Any())
+                                                                && role.Usage == RoleUsageEnum.Platform && (role.IsEnabled == true || role.IsEnabled == null) && menu.IsEnabled == true
+                                                                && binding.EndpointId == endpoint.Id && (binding.IsEnabled == null || binding.IsEnabled == true)
+                                                                && (userRole.IsDeleted == null || userRole.IsDeleted == false)
+                                                                && (role.IsDeleted == null || role.IsDeleted == false)
+                                                                && (roleMenu.IsDeleted == null || roleMenu.IsDeleted == false)
+                                                                && (menu.IsDeleted == null || menu.IsDeleted == false)
+                                                                && (binding.IsDeleted == null || binding.IsDeleted == false)
+                                                                // 与平台菜单授权一致，混合绑定到应用动作的按钮不能授予平台权限。
+                                                                && !SqlFunc.Subqueryable<GlobalMenuEndpointEntity>()
+                                                                    .InnerJoin<GlobalApiEndpointEntity>((other, api) => other.EndpointId == api.Id)
+                                                                    .Where((other, api) => other.MenuId == menu.Id && (other.IsDeleted == false || other.IsDeleted == null)
+                                                                                                                   && (other.IsEnabled == true || other.IsEnabled == null) && api.IsEnabled == true && api.IsDeleted == false
+                                                                                                                   && api.IsPlatformScoped == false && api.IsPublic == false && api.IsAuthenticatedOnly == false)
+                                                                    .Any())
             .AnyAsync();
-        if (!granted)
-        {
-            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
-        }
+        if (!granted) throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
     }
-
 }

@@ -6,5 +6,5 @@ namespace GameFrameX.Core.Logging;
 public enum JsonBehavior
 {
     None = 0,
-    OnlyJson = 1,
+    OnlyJson = 1
 }

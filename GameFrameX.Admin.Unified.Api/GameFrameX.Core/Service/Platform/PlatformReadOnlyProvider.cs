@@ -27,10 +27,7 @@ public sealed class PlatformReadOnlyProvider : IPlatformReadOnlyProvider
     public Task<List<GlobalMenuEntity>> GetMenusAsync(IEnumerable<long> menuIds)
     {
         var ids = menuIds.Distinct().ToList();
-        if (ids.Count == 0)
-        {
-            return Task.FromResult(new List<GlobalMenuEntity>());
-        }
+        if (ids.Count == 0) return Task.FromResult(new List<GlobalMenuEntity>());
 
         return _menuRepository.GetListAsync(u => ids.Contains(u.Id));
     }

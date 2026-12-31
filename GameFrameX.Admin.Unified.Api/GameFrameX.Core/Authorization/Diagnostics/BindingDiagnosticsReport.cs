@@ -15,8 +15,5 @@ public sealed class BindingDiagnosticsReport
     public IList<BindingDriftCategoryCount> Summary { get; set; } = new List<BindingDriftCategoryCount>();
 
     /// <summary>是否全一致（零漂移）。</summary>
-    public bool IsClean
-    {
-        get { return Findings.Count == 0; }
-    }
+    public bool IsClean => Findings.Count == 0;
 }

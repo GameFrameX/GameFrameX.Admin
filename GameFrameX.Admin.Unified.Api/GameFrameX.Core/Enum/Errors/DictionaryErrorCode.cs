@@ -28,5 +28,5 @@ public enum DictionaryErrorCode
     /// 字典值不存在
     /// </summary>
     [ErrorText("字典值不存在", "Dictionary value does not exist")]
-    DictionaryDataNotFound = 30200004,
+    DictionaryDataNotFound = 30200004
 }

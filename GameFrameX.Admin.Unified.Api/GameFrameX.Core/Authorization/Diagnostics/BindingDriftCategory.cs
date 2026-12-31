@@ -49,5 +49,5 @@ public enum BindingDriftCategory
     /// <c>[AuthenticatedOnly]</c> 特性长在方法上，方法删除则登记自动消失，该漂移结构性不可再发生，/。
     /// 显式数值不复用，已删除成员的值永久空缺。）</para>
     /// </summary>
-    DuplicateEndpointKey = 8,
+    DuplicateEndpointKey = 8
 }

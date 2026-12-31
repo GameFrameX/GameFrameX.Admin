@@ -52,7 +52,7 @@ public sealed class PlatformPasswordPolicyConfigProvider
                     SysFlag = YesNoEnum.Y,
                     GroupCode = PlatformPasswordPolicyConfigConstants.GroupCode,
                     OrderNo = PlatformPasswordPolicyConfigConstants.OrderNo,
-                    Remark = PlatformPasswordPolicyConfigConstants.ConfigRemark,
+                    Remark = PlatformPasswordPolicyConfigConstants.ConfigRemark
                 });
 
                 ApplyToCryptogramUtility(defaults);
@@ -83,7 +83,7 @@ public sealed class PlatformPasswordPolicyConfigProvider
         try
         {
             ArgumentNullException.ThrowIfNull(value);
-            return JsonHelper.DeserializeFromUtf8Bytes<PlatformPasswordPolicySettings>(System.Text.Encoding.UTF8.GetBytes(value), JsonSerializerOptions.Web) ?? throw new JsonException();
+            return JsonHelper.DeserializeFromUtf8Bytes<PlatformPasswordPolicySettings>(Encoding.UTF8.GetBytes(value), JsonSerializerOptions.Web) ?? throw new JsonException();
         }
         catch (JsonException)
         {
@@ -98,10 +98,7 @@ public sealed class PlatformPasswordPolicyConfigProvider
     {
         Validate(settings);
         var value = JsonHelper.Serialize(settings, JsonSerializerOptions.Web);
-        if (value.Length > PlatformPasswordPolicyConfigConstants.MaxSerializedLength)
-        {
-            throw BusinessError.Oh(PlatformConfigErrorCode.PasswordPolicyTooLong);
-        }
+        if (value.Length > PlatformPasswordPolicyConfigConstants.MaxSerializedLength) throw BusinessError.Oh(PlatformConfigErrorCode.PasswordPolicyTooLong);
 
         return value;
     }
@@ -111,20 +108,11 @@ public sealed class PlatformPasswordPolicyConfigProvider
     /// </summary>
     public static void Validate(PlatformPasswordPolicySettings settings)
     {
-        if (settings == null)
-        {
-            throw BusinessError.Oh(PlatformConfigErrorCode.PasswordPolicyRequired).StatusCode(500);
-        }
+        if (settings == null) throw BusinessError.Oh(PlatformConfigErrorCode.PasswordPolicyRequired).StatusCode(500);
 
-        if (string.IsNullOrWhiteSpace(settings.PasswordStrengthValidation))
-        {
-            throw BusinessError.Oh(PlatformConfigErrorCode.PasswordPatternRequired).StatusCode(500);
-        }
+        if (string.IsNullOrWhiteSpace(settings.PasswordStrengthValidation)) throw BusinessError.Oh(PlatformConfigErrorCode.PasswordPatternRequired).StatusCode(500);
 
-        if (string.IsNullOrWhiteSpace(settings.PasswordStrengthValidationMsg))
-        {
-            throw BusinessError.Oh(PlatformConfigErrorCode.PasswordHintRequired).StatusCode(500);
-        }
+        if (string.IsNullOrWhiteSpace(settings.PasswordStrengthValidationMsg)) throw BusinessError.Oh(PlatformConfigErrorCode.PasswordHintRequired).StatusCode(500);
 
         EnsureValidRegex(settings.PasswordStrengthValidation);
     }
@@ -155,7 +143,7 @@ public sealed class PlatformPasswordPolicyConfigProvider
         {
             StrongPassword = source.StrongPassword,
             PasswordStrengthValidation = source.PasswordStrengthValidation,
-            PasswordStrengthValidationMsg = source.PasswordStrengthValidationMsg,
+            PasswordStrengthValidationMsg = source.PasswordStrengthValidationMsg
         };
     }
 }

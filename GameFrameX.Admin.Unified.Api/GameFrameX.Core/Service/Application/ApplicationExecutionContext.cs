@@ -8,10 +8,12 @@ public sealed record ApplicationExecutionContext(long ApplicationId, long UserId
 {
     /// <summary>调度器取出的任务主键与版本，投递前重新核对。</summary>
     public long? JobId { get; init; }
+
     /// <summary>本次排队的持久化指令版本。</summary>
     public long? InstructionVersion { get; init; }
 
     private static readonly AsyncLocal<ApplicationExecutionContext?> Slot = new();
+
     /// <summary>当前异步任务声明的持久化参数；未进入作用域时为空。</summary>
     public static ApplicationExecutionContext? Current => Slot.Value;
 
@@ -33,6 +35,9 @@ public sealed record ApplicationExecutionContext(long ApplicationId, long UserId
             this.previous = previous;
         }
 
-        public void Dispose() => Slot.Value = previous;
+        public void Dispose()
+        {
+            Slot.Value = previous;
+        }
     }
 }

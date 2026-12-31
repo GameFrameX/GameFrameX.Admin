@@ -53,10 +53,7 @@ public class ApplicationService : BaseSystemService
     {
         // 关键逻辑：操作者只取登录态，不接受任何入参指定的创建者。
         var operatorId = CurrentUserContext.UserId;
-        if (operatorId <= 0)
-        {
-            throw BusinessError.Oh(AuthErrorCode.Unauthorized);
-        }
+        if (operatorId <= 0) throw BusinessError.Oh(AuthErrorCode.Unauthorized);
 
         var code = input.Code.Trim();
         var name = input.Name.Trim();
@@ -67,51 +64,43 @@ public class ApplicationService : BaseSystemService
                 SystemUserBase? creator = CurrentUserContext.SuperAdmin
                     ? await RowVersionGuard.ReadAsync<SystemUserEntity>(_applications.Context, operatorId)
                     : await RowVersionGuard.ReadAsync<UserEntity>(_applications.Context, operatorId);
-                if (creator == null || creator.IsDeleted != false || creator.IsEnabled == false)
-                {
-                    throw BusinessError.Oh(AuthErrorCode.Unauthorized);
-                }
+                if (creator == null || creator.IsDeleted != false || creator.IsEnabled == false) throw BusinessError.Oh(AuthErrorCode.Unauthorized);
 
                 // 关键逻辑：应用与管理员成员关系同事务写入，任一步失败整体回滚，不留孤立应用。
-                if (await _applications.AsQueryable().AnyAsync(item => item.Code == code || (item.Name == name && item.IsDeleted == false)))
-                {
-                    throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
-                }
+                if (await _applications.AsQueryable().AnyAsync(item => item.Code == code || (item.Name == name && item.IsDeleted == false))) throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
 
                 var administratorRoleId = await _roles.AsQueryable()
-                                                    .Where(role => role.Code == CommonConst.ApplicationAdministratorRole)
-                                                    .Select(role => (long?)role.Id)
-                                                    .FirstAsync();
+                    .Where(role => role.Code == CommonConst.ApplicationAdministratorRole)
+                    .Select(role => (long?)role.Id)
+                    .FirstAsync();
                 var template = administratorRoleId is > 0
                     ? await RowVersionGuard.ReadAsync<RoleEntity>(_roles.Context, administratorRoleId.Value)
                     : null;
                 if (template == null || template.Code != CommonConst.ApplicationAdministratorRole
-                    || template.IsEnabled != true || template.IsDeleted != false
-                    || template.Usage != GameFrameX.Entity.Enum.RoleUsageEnum.ApplicationTemplate || !template.IsApplicationAdministrator)
-                {
+                                     || template.IsEnabled != true || template.IsDeleted != false
+                                     || template.Usage != Entity.Enum.RoleUsageEnum.ApplicationTemplate || !template.IsApplicationAdministrator)
                     throw new InvalidOperationException("内置应用管理员角色模板缺失，无法创建应用。");
-                }
 
                 var application = await _applications.AsInsertable(new ApplicationEntity
                 {
                     Name = name,
                     Code = code,
                     Remark = input.Remark,
-                    IsEnabled = true,
+                    IsEnabled = true
                 }).ExecuteReturnEntityAsync();
 
                 await _members.AsInsertable(new ApplicationMemberEntity
                 {
                     ApplicationId = application.Id,
                     UserId = operatorId,
-                    RoleId = template.Id,
+                    RoleId = template.Id
                 }).ExecuteCommandAsync();
 
                 input.Id = application.Id;
 
                 // 提交前确认创建者账号与管理员模板快照未被并发修改：账号删除、模板停用或删除先提交时冲突重试，重试后复查拒绝。
                 await RowVersionGuard.ConfirmUnchangedAsync(_applications.Context, creator);
-                if (template != null) { await RowVersionGuard.ConfirmUnchangedAsync(_roles.Context, template); }
+                if (template != null) await RowVersionGuard.ConfirmUnchangedAsync(_roles.Context, template);
             });
         }
         catch (Exception exception) when (IsUniqueConstraintViolation(exception))
@@ -141,16 +130,16 @@ public class ApplicationService : BaseSystemService
         var applications = applicationIds.Count == 0
             ? new List<ApplicationEntity>()
             : await _applications.AsQueryable()
-                                 .Where(item => applicationIds.Contains(item.Id))
-                                 .OrderBy(item => new { item.CreatedTime, item.Id, })
-                                 .ToListAsync();
+                .Where(item => applicationIds.Contains(item.Id))
+                .OrderBy(item => new { item.CreatedTime, item.Id })
+                .ToListAsync();
         // 多应用结果只形成最小平台事件，响应载荷由 Monitor 在入队前移除。
         var context = new HttpContextAccessor().HttpContext;
         if (context != null)
         {
-            context.Items[GameFrameX.Core.Service.Application.ApplicationMutationGuard.PlatformActionKey] = true;
-            context.Items.Remove(GameFrameX.Core.Service.Application.ApplicationMutationGuard.AuthorizedApplicationKey);
-            context.Items.Remove(GameFrameX.Core.Service.Application.ApplicationMutationGuard.SourceModuleKey);
+            context.Items[ApplicationMutationGuard.PlatformActionKey] = true;
+            context.Items.Remove(ApplicationMutationGuard.AuthorizedApplicationKey);
+            context.Items.Remove(ApplicationMutationGuard.SourceModuleKey);
         }
 
         return new MyApplicationListResponse
@@ -161,8 +150,8 @@ public class ApplicationService : BaseSystemService
                 Id = application.Id,
                 Name = application.Name,
                 Code = application.Code,
-                IsDefault = index == 0,
-            }).ToList(),
+                IsDefault = index == 0
+            }).ToList()
         };
     }
 
@@ -172,10 +161,7 @@ public class ApplicationService : BaseSystemService
         for (var current = exception; current != null; current = current.InnerException!)
         {
             var message = current.Message;
-            if (message.Contains("23505", StringComparison.Ordinal) || message.Contains("UNIQUE constraint", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
+            if (message.Contains("23505", StringComparison.Ordinal) || message.Contains("UNIQUE constraint", StringComparison.OrdinalIgnoreCase)) return true;
         }
 
         return false;

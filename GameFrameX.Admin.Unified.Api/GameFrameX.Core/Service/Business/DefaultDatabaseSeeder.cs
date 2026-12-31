@@ -22,7 +22,7 @@ public static class DefaultDatabaseSeeder
             IsEnabled = true,
             Remark = "默认本地存储",
             CreatedTime = createdTime,
-            UpdateCount = 0,
+            UpdateCount = 0
         };
     }
 
@@ -32,12 +32,9 @@ public static class DefaultDatabaseSeeder
     public static void SeedDefaultObjectStorageConfigIfEmpty(SqlSugarScopeProvider database)
     {
         var hasAny = database.Queryable<ObjectStorageConfigEntity>()
-                             .Filter(null, true)
-                             .Any();
-        if (hasAny)
-        {
-            return;
-        }
+            .Filter(null, true)
+            .Any();
+        if (hasAny) return;
 
         database.Insertable(BuildDefaultObjectStorageConfig()).ExecuteCommand();
     }
@@ -46,10 +43,7 @@ public static class DefaultDatabaseSeeder
     internal static void Upsert<T>(SqlSugarScopeProvider database, IEnumerable<T> data) where T : class, new()
     {
         var items = data.ToList();
-        if (items.Count == 0)
-        {
-            return;
-        }
+        if (items.Count == 0) return;
 
         var entityInfo = database.EntityMaintenance.GetEntityInfo<T>();
         var primaryKeyColumns = entityInfo.Columns.Where(u => u.IsPrimarykey).Select(u => u.PropertyName).ToArray();
@@ -72,5 +66,4 @@ public static class DefaultDatabaseSeeder
             database.QueryFilter.Restore();
         }
     }
-
 }

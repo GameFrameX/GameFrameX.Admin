@@ -11,5 +11,5 @@ public enum ArchiveErrorCode
     /// 语义对齐旧协议「下载-合并-重传」，客户端应先 Download 再重放上传）
     /// </summary>
     [ErrorText("存档同步冲突，请先下载最新存档后重试", "Archive sync conflict: download the latest archive and retry")]
-    ArchiveSyncConflict = 60400001,
+    ArchiveSyncConflict = 60400001
 }

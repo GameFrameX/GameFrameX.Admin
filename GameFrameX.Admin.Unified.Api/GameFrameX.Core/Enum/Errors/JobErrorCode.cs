@@ -34,5 +34,5 @@ public enum JobErrorCode
     /// 执行作业失败
     /// </summary>
     [ErrorText("执行作业失败", "Failed to execute the job")]
-    JobExecutionFailed = 31100005,
+    JobExecutionFailed = 31100005
 }

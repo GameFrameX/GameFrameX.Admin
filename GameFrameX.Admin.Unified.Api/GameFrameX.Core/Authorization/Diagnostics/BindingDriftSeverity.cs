@@ -12,5 +12,5 @@ public enum BindingDriftSeverity
     Warning = 1,
 
     /// <summary>会导致授权判定错误（fail-closed / 漂移授权），必须修复。</summary>
-    Error = 2,
+    Error = 2
 }

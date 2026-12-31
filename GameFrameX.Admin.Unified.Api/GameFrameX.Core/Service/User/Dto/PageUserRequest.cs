@@ -16,5 +16,4 @@ public class PageUserRequest : BasePageRequest
     /// 手机号
     /// </summary>
     public string Phone { get; set; } = null!;
-
 }

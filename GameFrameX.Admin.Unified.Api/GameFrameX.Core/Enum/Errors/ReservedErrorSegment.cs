@@ -13,5 +13,5 @@ public enum ReservedErrorSegment
     RetiredRegion = 308,
     RetiredPosition = 309,
     RetiredPrint = 315,
-    RetiredPlugin = 316,
+    RetiredPlugin = 316
 }

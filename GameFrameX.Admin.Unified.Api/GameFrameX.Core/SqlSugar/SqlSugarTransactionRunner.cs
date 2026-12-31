@@ -36,10 +36,7 @@ public sealed class SqlSugarTransactionRunner
     public static Task<TResult> ExecuteMainAsync<TResult>(ISqlSugarClient database, Func<Task<TResult>> action,
         Func<Exception, bool> retryable)
     {
-        if (database.Ado.Transaction != null)
-        {
-            return action();
-        }
+        if (database.Ado.Transaction != null) return action();
 
         return OptimisticRetry.ExecuteAsync(async () =>
         {
@@ -101,13 +98,9 @@ public sealed class SqlSugarTransactionRunner
                     // 提交前以版本条件确认本次写入依赖的父行快照未被并发修改。
                     await ParentSnapshots.ConfirmPendingAsync(_sqlSugarClient);
                     if (shouldCommit)
-                    {
                         multiDatabaseClient.CommitTran();
-                    }
                     else
-                    {
                         multiDatabaseClient.RollbackTran();
-                    }
                 }
                 catch
                 {

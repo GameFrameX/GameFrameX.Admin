@@ -19,16 +19,10 @@ public class HttpJob : IJob
     public async Task ExecuteAsync(JobExecutingContext context, CancellationToken stoppingToken)
     {
         var properties = context.JobDetail?.Properties;
-        if (string.IsNullOrWhiteSpace(properties))
-        {
-            return;
-        }
+        if (string.IsNullOrWhiteSpace(properties)) return;
 
         var dict = JsonHelper.Deserialize<Dictionary<string, string>>(properties, JsonSerializerOptionsProvider.Admin);
-        if (dict == null || !dict.TryGetValue(HttpJobFields.HttpUrl, out var httpUrl) || string.IsNullOrWhiteSpace(httpUrl))
-        {
-            return;
-        }
+        if (dict == null || !dict.TryGetValue(HttpJobFields.HttpUrl, out var httpUrl) || string.IsNullOrWhiteSpace(httpUrl)) return;
 
         dict.TryGetValue(HttpJobFields.HttpMethod, out var httpMethod);
         httpMethod ??= "GET";

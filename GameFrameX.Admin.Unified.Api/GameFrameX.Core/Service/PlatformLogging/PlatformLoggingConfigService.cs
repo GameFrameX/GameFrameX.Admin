@@ -31,8 +31,8 @@ public sealed class PlatformLoggingConfigService : IAdminApiController
     {
         var config = await _systemConfigRepository.GetFirstAsync(u => u.Code == PlatformLoggingConfigConstants.ConfigCode);
         var settings = config == null || string.IsNullOrWhiteSpace(config.Value)
-                           ? PlatformLoggingConfigProvider.CreateDefaultSettings()
-                           : PlatformLoggingConfigProvider.Deserialize(config.Value);
+            ? PlatformLoggingConfigProvider.CreateDefaultSettings()
+            : PlatformLoggingConfigProvider.Deserialize(config.Value);
 
         PlatformLoggingConfigProvider.Validate(settings);
         return ToOutput(settings, config?.UpdateTime);
@@ -52,8 +52,8 @@ public sealed class PlatformLoggingConfigService : IAdminApiController
         {
             var config = await _systemConfigRepository.GetFirstAsync(u => u.Code == PlatformLoggingConfigConstants.ConfigCode);
             var current = config == null || string.IsNullOrWhiteSpace(config.Value)
-                              ? PlatformLoggingConfigProvider.CreateDefaultSettings()
-                              : PlatformLoggingConfigProvider.Deserialize(config.Value);
+                ? PlatformLoggingConfigProvider.CreateDefaultSettings()
+                : PlatformLoggingConfigProvider.Deserialize(config.Value);
             var next = ToSettings(input, current);
             var value = PlatformLoggingConfigProvider.Serialize(next);
 
@@ -69,7 +69,7 @@ public sealed class PlatformLoggingConfigService : IAdminApiController
                         SysFlag = YesNoEnum.Y,
                         GroupCode = "Security",
                         OrderNo = 40,
-                        Remark = "平台私有日志运行时配置",
+                        Remark = "平台私有日志运行时配置"
                     });
                 }
                 catch (Exception) when (attempt < maxAttempts - 1)
@@ -82,24 +82,21 @@ public sealed class PlatformLoggingConfigService : IAdminApiController
                 var originalValue = config.Value;
                 var now = TimerHelper.UnixTimeSeconds();
                 var affected = await _systemConfigRepository.AsUpdateable()
-                                                     .SetColumns(u => new SystemConfigEntity
-                                                     {
-                                                         Name = "平台日志配置",
-                                                         Value = value,
-                                                         SysFlag = YesNoEnum.Y,
-                                                         GroupCode = "Security",
-                                                         Remark = "平台私有日志运行时配置",
-                                                         UpdateTime = now,
-                                                     })
-                                                     .Where(u => u.Id == config.Id && u.Value == originalValue)
-                                                     .ExecuteCommandAsync();
+                    .SetColumns(u => new SystemConfigEntity
+                    {
+                        Name = "平台日志配置",
+                        Value = value,
+                        SysFlag = YesNoEnum.Y,
+                        GroupCode = "Security",
+                        Remark = "平台私有日志运行时配置",
+                        UpdateTime = now
+                    })
+                    .Where(u => u.Id == config.Id && u.Value == originalValue)
+                    .ExecuteCommandAsync();
 
                 if (affected == 0)
                 {
-                    if (attempt < maxAttempts - 1)
-                    {
-                        continue;
-                    }
+                    if (attempt < maxAttempts - 1) continue;
 
                     throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
                 }
@@ -116,10 +113,7 @@ public sealed class PlatformLoggingConfigService : IAdminApiController
     {
         var esUriCount = settings.ElasticSearch.ServerUris?.Count ?? 0;
         var maskedUris = new List<string>(esUriCount);
-        for (var i = 0; i < esUriCount; i++)
-        {
-            maskedUris.Add(PlatformLoggingConfigConstants.ServerUriMaskPlaceholder);
-        }
+        for (var i = 0; i < esUriCount; i++) maskedUris.Add(PlatformLoggingConfigConstants.ServerUriMaskPlaceholder);
 
         return new PlatformLoggingConfigResponse
         {
@@ -129,18 +123,18 @@ public sealed class PlatformLoggingConfigService : IAdminApiController
                 FileName = settings.File.FileName,
                 Append = settings.File.Append,
                 FileSizeLimitBytes = settings.File.FileSizeLimitBytes,
-                MaxRollingFiles = settings.File.MaxRollingFiles,
+                MaxRollingFiles = settings.File.MaxRollingFiles
             },
             Database = new PlatformLoggingDatabaseResponse
             {
                 IsEnabled = settings.Database.IsEnabled,
-                MinimumLevel = settings.Database.MinimumLevel,
+                MinimumLevel = settings.Database.MinimumLevel
             },
             ElasticSearch = new PlatformLoggingElasticSearchResponse
             {
                 IsEnabled = settings.ElasticSearch.IsEnabled,
                 ServerUris = maskedUris,
-                DefaultIndex = settings.ElasticSearch.DefaultIndex,
+                DefaultIndex = settings.ElasticSearch.DefaultIndex
             },
             Monitor = new PlatformLoggingMonitorResponse
             {
@@ -150,9 +144,9 @@ public sealed class PlatformLoggingConfigService : IAdminApiController
                 ReturnValueThreshold = settings.Monitor.ReturnValueThreshold,
                 JsonBehavior = settings.Monitor.JsonBehavior,
                 JsonIndented = settings.Monitor.JsonIndented,
-                UseUtcTimestamp = settings.Monitor.UseUtcTimestamp,
+                UseUtcTimestamp = settings.Monitor.UseUtcTimestamp
             },
-            UpdateTime = updateTime,
+            UpdateTime = updateTime
         };
     }
 
@@ -171,18 +165,18 @@ public sealed class PlatformLoggingConfigService : IAdminApiController
                 FileName = input.File.FileName,
                 Append = input.File.Append,
                 FileSizeLimitBytes = input.File.FileSizeLimitBytes,
-                MaxRollingFiles = input.File.MaxRollingFiles,
+                MaxRollingFiles = input.File.MaxRollingFiles
             },
             Database = new PlatformLoggingDatabaseSettings
             {
                 IsEnabled = input.Database.IsEnabled,
-                MinimumLevel = input.Database.MinimumLevel,
+                MinimumLevel = input.Database.MinimumLevel
             },
             ElasticSearch = new PlatformLoggingElasticSearchSettings
             {
                 IsEnabled = input.ElasticSearch.IsEnabled,
                 ServerUris = serverUris,
-                DefaultIndex = input.ElasticSearch.DefaultIndex,
+                DefaultIndex = input.ElasticSearch.DefaultIndex
             },
             Monitor = new PlatformLoggingMonitorSettings
             {
@@ -192,8 +186,8 @@ public sealed class PlatformLoggingConfigService : IAdminApiController
                 ReturnValueThreshold = input.Monitor.ReturnValueThreshold,
                 JsonBehavior = input.Monitor.JsonBehavior,
                 JsonIndented = input.Monitor.JsonIndented,
-                UseUtcTimestamp = input.Monitor.UseUtcTimestamp,
-            },
+                UseUtcTimestamp = input.Monitor.UseUtcTimestamp
+            }
         };
         PlatformLoggingConfigProvider.Validate(settings);
         return settings;
@@ -201,15 +195,9 @@ public sealed class PlatformLoggingConfigService : IAdminApiController
 
     private static List<string> ResolveServerUris(List<string> inputUris, List<string> currentUris)
     {
-        if (inputUris == null || inputUris.Count == 0)
-        {
-            return new List<string>();
-        }
+        if (inputUris == null || inputUris.Count == 0) return new List<string>();
 
-        if (inputUris.All(u => u == PlatformLoggingConfigConstants.ServerUriMaskPlaceholder))
-        {
-            return currentUris != null ? new List<string>(currentUris) : new List<string>();
-        }
+        if (inputUris.All(u => u == PlatformLoggingConfigConstants.ServerUriMaskPlaceholder)) return currentUris != null ? new List<string>(currentUris) : new List<string>();
 
         return inputUris.Where(u => u != PlatformLoggingConfigConstants.ServerUriMaskPlaceholder).ToList();
     }

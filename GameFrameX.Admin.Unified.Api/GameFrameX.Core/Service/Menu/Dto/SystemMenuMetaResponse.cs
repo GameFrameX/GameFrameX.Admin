@@ -49,5 +49,4 @@ public class SystemMenuMetaResponse
     /// 菜单上下文：console。
     /// </summary>
     public string MenuContext { get; set; } = null!;
-
 }

@@ -19,21 +19,13 @@ public static class MainDatabaseConnectionGuard
     /// <returns>原配置（已补默认 ConfigId）。</returns>
     public static DbConnectionConfig EnsureMainDatabase(DbConnectionConfig connectionConfig)
     {
-        if (string.IsNullOrWhiteSpace(connectionConfig.ConfigId?.ToString()))
-        {
-            connectionConfig.ConfigId = SqlSugarConst.MainConfigId;
-        }
+        if (string.IsNullOrWhiteSpace(connectionConfig.ConfigId?.ToString())) connectionConfig.ConfigId = SqlSugarConst.MainConfigId;
 
-        if (connectionConfig.ConfigId?.ToString() != SqlSugarConst.MainConfigId)
-        {
-            throw new InvalidOperationException("主库标识固定为 main，不允许配置其他连接。");
-        }
+        if (connectionConfig.ConfigId?.ToString() != SqlSugarConst.MainConfigId) throw new InvalidOperationException("主库标识固定为 main，不允许配置其他连接。");
 
         if (string.IsNullOrWhiteSpace(connectionConfig.ConnectionString))
-        {
             throw new InvalidOperationException(
                 "数据库主库连接配置缺失：请通过启动参数 --DbType + --ConnectionString（或 DBTYPE + CONNECTIONSTRING 成对环境变量）提供，或在 DbConnection 配置节 / 输出目录共享 Database.json 中配置。");
-        }
 
         ValidateProviderConnectionStringConsistency(connectionConfig);
         return connectionConfig;
@@ -47,27 +39,20 @@ public static class MainDatabaseConnectionGuard
     private static void ValidateProviderConnectionStringConsistency(DbConnectionConfig connectionConfig)
     {
         var connectionString = connectionConfig.ConnectionString;
-        if (string.IsNullOrWhiteSpace(connectionString))
-        {
-            return;
-        }
+        if (string.IsNullOrWhiteSpace(connectionString)) return;
 
         var isSqliteStyle = connectionString.StartsWith("DataSource=", StringComparison.OrdinalIgnoreCase)
                             || connectionString.StartsWith("Data Source=", StringComparison.OrdinalIgnoreCase);
 
         var configId = connectionConfig.ConfigId?.ToString() ?? "?";
         if (connectionConfig.DbType == DbType.Sqlite && !isSqliteStyle)
-        {
             throw new InvalidOperationException(
                 $"数据库连接配置 {configId} 的 DbType 为 Sqlite，但连接串不是 DataSource= 风格。" +
                 "切换数据库时 --DbType 与 --ConnectionString（环境变量形态 DBTYPE 与 CONNECTIONSTRING）必须成对设置。");
-        }
 
         if (connectionConfig.DbType == DbType.PostgreSQL && isSqliteStyle)
-        {
             throw new InvalidOperationException(
                 $"数据库连接配置 {configId} 的 DbType 为 PostgreSQL，但连接串是 DataSource= 风格。" +
                 "切换数据库时 --DbType 与 --ConnectionString（环境变量形态 DBTYPE 与 CONNECTIONSTRING）必须成对设置。");
-        }
     }
 }

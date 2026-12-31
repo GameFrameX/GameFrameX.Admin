@@ -11,5 +11,4 @@ public sealed class CryptoEnvelopeOptions
     /// 无 X-Crypto 头的请求原样放行（灰度窗口双形态——未注入会话密钥的旧客户端走明文）。
     /// </summary>
     public bool IsEnabled { get; set; }
-
 }

@@ -66,9 +66,9 @@ public static class DataExportHelper
     /// </summary>
     public static FileStreamResult BuildFileStreamResult(ExportedExcelPayload payload)
     {
-        return new FileStreamResult(new MemoryStream(payload.Bytes, writable: false), "application/octet-stream")
+        return new FileStreamResult(new MemoryStream(payload.Bytes, false), "application/octet-stream")
         {
-            FileDownloadName = payload.FileName,
+            FileDownloadName = payload.FileName
         };
     }
 
@@ -95,58 +95,44 @@ public static class DataExportHelper
             if (Attribute.IsDefined(property, typeof(ExportSensitiveAttribute), true)
                 || Attribute.IsDefined(property, typeof(ExportIgnoreAttribute), true)
                 || Attribute.IsDefined(property, typeof(JsonIgnoreAttribute), true))
-            {
                 return false;
-            }
 
             if (policy != null && !Attribute.IsDefined(property, typeof(ExportableAttribute), true)
-                && !(property.DeclaringType != typeof(T) && policy.InheritedProperties.Contains(property.Name)))
-            {
+                               && !(property.DeclaringType != typeof(T) && policy.InheritedProperties.Contains(property.Name)))
                 return false;
-            }
 
             var type = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
             return type.IsEnum || type == typeof(Guid) || type == typeof(DateTimeOffset)
-                || type == typeof(DateOnly) || type == typeof(TimeOnly) || type == typeof(TimeSpan)
-                || Type.GetTypeCode(type) is >= TypeCode.Boolean and <= TypeCode.String;
+                   || type == typeof(DateOnly) || type == typeof(TimeOnly) || type == typeof(TimeSpan)
+                   || Type.GetTypeCode(type) is >= TypeCode.Boolean and <= TypeCode.String;
         }
     }
 
     internal static bool HasExportableColumn<T>(IReadOnlyList<ExportColumnRequest>? columns)
     {
         return columns != null && columns.Any(column => column?.Field != null
-            && ExportMetadata<T>.Properties.ContainsKey(column.Field));
+                                                        && ExportMetadata<T>.Properties.ContainsKey(column.Field));
     }
 
     private static List<ResolvedExportColumn> ResolveColumns<T>(IReadOnlyList<ExportColumnRequest> columns)
     {
         var byName = ExportMetadata<T>.Properties;
         var resolved = new List<ResolvedExportColumn>();
-        if (columns == null)
-        {
-            return resolved;
-        }
+        if (columns == null) return resolved;
 
         var seenHeaders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var column in columns)
         {
-            if (string.IsNullOrWhiteSpace(column?.Field))
-            {
-                continue;
-            }
+            if (string.IsNullOrWhiteSpace(column?.Field)) continue;
 
             if (!byName.TryGetValue(column.Field, out var property))
-            {
                 // 非白名单或属性不存在：不输出。
                 continue;
-            }
 
             var header = string.IsNullOrWhiteSpace(column.Header) ? property.Name : column.Header;
             if (!seenHeaders.Add(header))
-            {
                 // 列标题重复时跳过，避免 MiniExcel 字典列冲突。
                 continue;
-            }
 
             resolved.Add(new ResolvedExportColumn(property, header));
         }
@@ -160,19 +146,13 @@ public static class DataExportHelper
     private static List<Dictionary<string, object?>> ProjectRows<T>(IEnumerable<T> rows, List<ResolvedExportColumn> columns)
     {
         var list = new List<Dictionary<string, object?>>();
-        if (columns.Count == 0)
-        {
-            return list;
-        }
+        if (columns.Count == 0) return list;
 
         var source = rows ?? Enumerable.Empty<T>();
         foreach (var row in source)
         {
             var dictionary = new Dictionary<string, object?>(columns.Count, StringComparer.Ordinal);
-            foreach (var column in columns)
-            {
-                dictionary[column.Header] = NormalizeValue(column.Property.GetValue(row));
-            }
+            foreach (var column in columns) dictionary[column.Header] = NormalizeValue(column.Property.GetValue(row));
 
             list.Add(dictionary);
         }
@@ -185,21 +165,12 @@ public static class DataExportHelper
     /// </summary>
     private static object? NormalizeValue(object? value)
     {
-        if (value == null)
-        {
-            return null;
-        }
+        if (value == null) return null;
 
-        if (value is long number && (number >= 1_000_000_000_000_000L || number <= -1_000_000_000_000_000L))
-        {
-            return number.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        }
+        if (value is long number && (number >= 1_000_000_000_000_000L || number <= -1_000_000_000_000_000L)) return number.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         var type = value.GetType();
-        if (type.IsEnum)
-        {
-            return value.ToString();
-        }
+        if (type.IsEnum) return value.ToString();
 
         return value;
     }

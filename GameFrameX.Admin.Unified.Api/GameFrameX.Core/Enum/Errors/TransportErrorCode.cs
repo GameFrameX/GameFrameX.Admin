@@ -20,5 +20,5 @@ public enum TransportErrorCode
     SessionKeyInactive = 20300005,
 
     [ErrorText("信封解密失败", "Envelope decryption failed")]
-    DecryptionFailed = 20300006,
+    DecryptionFailed = 20300006
 }

@@ -38,5 +38,5 @@ public enum AdvertisementCallbackConfigErrorCode
 
     /// <summary>不支持的广告回调提供商</summary>
     [ErrorText("广告平台只支持 TopOn、GoogleAdMob、Pangle、UnityAds", "Supported providers are TopOn, GoogleAdMob, Pangle and UnityAds")]
-    ProviderUnsupported = 31800007,
+    ProviderUnsupported = 31800007
 }

@@ -36,25 +36,16 @@ internal sealed class FileLoggingSink
     /// <param name="messages">调度器分发的消息批次（已过 WriteFilter）。</param>
     public async Task WriteAsync(IReadOnlyList<LogMessage> messages)
     {
-        if (messages.Count == 0)
-        {
-            return;
-        }
+        if (messages.Count == 0) return;
 
         var lines = new StringBuilder();
         foreach (var message in messages)
         {
             var line = FormatLine(message);
-            if (!string.IsNullOrWhiteSpace(line))
-            {
-                lines.AppendLine(line);
-            }
+            if (!string.IsNullOrWhiteSpace(line)) lines.AppendLine(line);
         }
 
-        if (lines.Length == 0)
-        {
-            return;
-        }
+        if (lines.Length == 0) return;
 
         await WriteLinesWithFallbackAsync(lines);
     }
@@ -62,10 +53,7 @@ internal sealed class FileLoggingSink
     private string FormatLine(LogMessage message)
     {
         var customLine = _options.MessageFormatRule?.Invoke(message);
-        if (!string.IsNullOrWhiteSpace(customLine))
-        {
-            return customLine!;
-        }
+        if (!string.IsNullOrWhiteSpace(customLine)) return customLine!;
 
         return SerializeMessage(message, _options.MessageFormat == LoggerFormatter.JsonIndented);
     }
@@ -81,7 +69,7 @@ internal sealed class FileLoggingSink
         catch (Exception writeError)
         {
             // 写入失败（磁盘/占用等）：按注册期 HandleWriteError 决定回退文件后重试一次
-            var writeErrorReport = new ProjectLoggingWriteError { CurrentFileName = fileName, };
+            var writeErrorReport = new ProjectLoggingWriteError { CurrentFileName = fileName };
             try
             {
                 _options.HandleWriteError?.Invoke(writeErrorReport);
@@ -92,10 +80,7 @@ internal sealed class FileLoggingSink
                 return;
             }
 
-            if (string.Equals(writeErrorReport.CurrentFileName, fileName, StringComparison.Ordinal))
-            {
-                return;
-            }
+            if (string.Equals(writeErrorReport.CurrentFileName, fileName, StringComparison.Ordinal)) return;
 
             try
             {
@@ -118,10 +103,7 @@ internal sealed class FileLoggingSink
     private static async Task WriteFileAsync(string fileName, StringBuilder lines)
     {
         var directory = Path.GetDirectoryName(fileName);
-        if (!string.IsNullOrEmpty(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
+        if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
 
         await File.AppendAllTextAsync(fileName, lines.ToString(), Encoding.UTF8);
     }

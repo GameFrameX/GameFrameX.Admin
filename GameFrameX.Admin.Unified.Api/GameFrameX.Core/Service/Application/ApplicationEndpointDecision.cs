@@ -30,5 +30,5 @@ public enum ApplicationEndpointDecision
     /// <remarks>
     /// The caller is a member of the target application but lacks the action permission.
     /// </remarks>
-    ActionForbidden = 3,
+    ActionForbidden = 3
 }

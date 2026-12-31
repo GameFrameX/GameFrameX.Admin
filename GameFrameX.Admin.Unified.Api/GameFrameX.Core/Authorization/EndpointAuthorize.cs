@@ -11,26 +11,16 @@ public static class EndpointAuthorize
     /// </summary>
     public static bool HasAnyBoundMenu(IEnumerable<long>? boundMenuIds, IEnumerable<long>? ownMenuIds)
     {
-        if (boundMenuIds == null || ownMenuIds == null)
-        {
-            return false;
-        }
+        if (boundMenuIds == null || ownMenuIds == null) return false;
 
         var owned = ownMenuIds is HashSet<long> ownSet
-                        ? ownSet
-                        : new HashSet<long>(ownMenuIds);
-        if (owned.Count == 0)
-        {
-            return false;
-        }
+            ? ownSet
+            : new HashSet<long>(ownMenuIds);
+        if (owned.Count == 0) return false;
 
         foreach (var bound in boundMenuIds)
-        {
             if (owned.Contains(bound))
-            {
                 return true;
-            }
-        }
 
         return false;
     }

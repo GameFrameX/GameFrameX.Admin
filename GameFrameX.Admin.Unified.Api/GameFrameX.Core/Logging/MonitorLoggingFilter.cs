@@ -91,7 +91,7 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
             HttpMethod = httpContext.Request.Method,
             RequestUrl = BuildRequestUrl(httpContext.Request),
             UserAgent = httpContext.Request.Headers.UserAgent.ToString(),
-            RemoteIpAddress = httpContext.GetRemoteIpAddressToIPv4(),
+            RemoteIpAddress = httpContext.GetRemoteIpAddressToIPv4()
         };
 
         var timeOperation = Stopwatch.StartNew();
@@ -107,7 +107,7 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
             // async 过滤器管线以任务异常形态上抛时兜底采集；重抛保证异常过滤器（AdminResultFilter.OnExceptionAsync）照常渲染
             timeOperation.Stop();
             capture.ElapsedMilliseconds = timeOperation.ElapsedMilliseconds;
-            EnqueueMonitorLog(BuildLogMessage(capture, executedContext, exception, validation: null, actionMethod));
+            EnqueueMonitorLog(BuildLogMessage(capture, executedContext, exception, null, actionMethod));
             throw;
         }
 
@@ -117,13 +117,11 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
         // 数据校验失败（[ApiController] 自动 400 短路）：validation 非空 → DatabaseLoggingWriter 跳过落库
         JsonObject? validation = null;
         if (!context.ModelState.IsValid)
-        {
             validation = new JsonObject
             {
                 [MonitorLogFields.Message] = "数据验证失败",
-                [MonitorLogFields.StatusCode] = StatusCodes.Status400BadRequest,
+                [MonitorLogFields.StatusCode] = StatusCodes.Status400BadRequest
             };
-        }
 
         EnqueueMonitorLog(BuildLogMessage(capture, executedContext, executionException, validation, actionMethod));
     }
@@ -138,15 +136,16 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
     {
         var settings = _runtimeState.GetSettings();
         var responseHttpContext = executedContext?.HttpContext ?? capture.HttpContext;
-        var minimalPlatformEvent = method.DeclaringType == typeof(GameFrameX.Core.Service.Application.ApplicationService);
+        var minimalPlatformEvent = method.DeclaringType == typeof(Service.Application.ApplicationService);
         // 公开登录与自行鉴权的会话动作由真实方法元数据确认，不能从 URL 或客户端目标推断。
-        var authenticationEvent = method.DeclaringType == typeof(GameFrameX.Core.Service.Auth.SystemAuthService)
-            && (method.Name is "LoginAsync" or "SwaggerCheckUrl" or "SwaggerSubmitUrlAsync"
-                || responseHttpContext.User.Identity?.IsAuthenticated == true
-                && method.Name is "GetUserInfoAsync" or "GetRefreshTokenAsync" or "Logout");
-        var platformEvent = responseHttpContext.Items[GameFrameX.Core.Service.Application.ApplicationMutationGuard.PlatformActionKey] is true || authenticationEvent;
+        var authenticationEvent = method.DeclaringType == typeof(Service.Auth.SystemAuthService)
+                                  && (method.Name is "LoginAsync" or "SwaggerCheckUrl" or "SwaggerSubmitUrlAsync"
+                                      || (responseHttpContext.User.Identity?.IsAuthenticated == true
+                                          && method.Name is "GetUserInfoAsync" or "GetRefreshTokenAsync" or "Logout"));
+        var platformEvent = responseHttpContext.Items[Service.Application.ApplicationMutationGuard.PlatformActionKey] is true || authenticationEvent;
         var loggedException = minimalPlatformEvent && executionException != null
-            ? new Exception(executionException.GetType().Name) : executionException;
+            ? new Exception(executionException.GetType().Name)
+            : executionException;
         var bufferWriter = new ArrayBufferWriter<byte>(4096);
         using (var writer = new Utf8JsonWriter(bufferWriter))
         {
@@ -161,11 +160,12 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
             writer.WriteString(MonitorLogFields.UserAgent, capture.UserAgent);
             writer.WriteString(MonitorLogFields.RemoteIPv4, capture.RemoteIpAddress);
             writer.WriteNumber(MonitorLogFields.TimeOperationElapsedMilliseconds, capture.ElapsedMilliseconds);
-            if (responseHttpContext.Items[GameFrameX.Core.Service.Application.ApplicationMutationGuard.AuthorizedApplicationKey] is long applicationId)
+            if (responseHttpContext.Items[Service.Application.ApplicationMutationGuard.AuthorizedApplicationKey] is long applicationId)
             {
                 writer.WriteNumber(MonitorLogFields.AuthorizedApplicationIdentifier, applicationId);
-                writer.WriteString(MonitorLogFields.SourceModule, responseHttpContext.Items[GameFrameX.Core.Service.Application.ApplicationMutationGuard.SourceModuleKey] as string);
+                writer.WriteString(MonitorLogFields.SourceModule, responseHttpContext.Items[Service.Application.ApplicationMutationGuard.SourceModuleKey] as string);
             }
+
             writer.WriteBoolean(MonitorLogFields.AuthorizedPlatformAction, platformEvent);
 
             WriteAuthorizationClaims(writer, responseHttpContext.User);
@@ -175,7 +175,11 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
                 writer.WriteStartArray();
                 writer.WriteEndArray();
             }
-            else { WriteParameters(writer, capture.Parameters); }
+            else
+            {
+                WriteParameters(writer, capture.Parameters);
+            }
+
             WriteReturnInformation(writer, minimalPlatformEvent ? null : executedContext?.Result, responseHttpContext, settings);
             WriteException(writer, loggedException);
             WriteValidation(writer, validation);
@@ -189,10 +193,10 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
             // 失败调用按 Error 级输出：DB Sink 最小级别语义放行，Writer 落 exception 表并填 Exception 字段
             logLevel = LogLevel.Error;
         }
-        else { if (validation != null)
+        else
         {
-            logLevel = settings.BahLogLevel;
-        } }
+            if (validation != null) logLevel = settings.BahLogLevel;
+        }
 
         return new LogMessage
         {
@@ -200,7 +204,7 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
             LogName = LogName,
             Message = monitorJson,
             Exception = loggedException,
-            TraceId = Activity.Current?.Id ?? capture.HttpContext.TraceIdentifier,
+            TraceId = Activity.Current?.Id ?? capture.HttpContext.TraceIdentifier
         };
     }
 
@@ -215,63 +219,35 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
     /// </summary>
     private JsonNode? ConvertValueToJsonNode(object? value)
     {
-        if (value == null)
-        {
-            return null;
-        }
+        if (value == null) return null;
 
         if (value is IFormFile formFile)
-        {
             return new JsonObject
             {
                 [MonitorLogFields.FileName] = formFile.FileName,
                 [MonitorLogFields.Length] = formFile.Length,
-                [MonitorLogFields.ContentType] = formFile.ContentType,
+                [MonitorLogFields.ContentType] = formFile.ContentType
             };
-        }
 
         if (value is byte[] byteArray)
-        {
             return new JsonObject
             {
-                [MonitorLogFields.Length] = byteArray.Length,
+                [MonitorLogFields.Length] = byteArray.Length
             };
-        }
 
-        if (value is string textValue)
-        {
-            return JsonValue.Create(textValue);
-        }
+        if (value is string textValue) return JsonValue.Create(textValue);
 
-        if (value is bool boolValue)
-        {
-            return JsonValue.Create(boolValue);
-        }
+        if (value is bool boolValue) return JsonValue.Create(boolValue);
 
-        if (value is int intValue)
-        {
-            return JsonValue.Create(intValue);
-        }
+        if (value is int intValue) return JsonValue.Create(intValue);
 
-        if (value is long longValue)
-        {
-            return JsonValue.Create(longValue);
-        }
+        if (value is long longValue) return JsonValue.Create(longValue);
 
-        if (value is double doubleValue)
-        {
-            return JsonValue.Create(doubleValue);
-        }
+        if (value is double doubleValue) return JsonValue.Create(doubleValue);
 
-        if (value is decimal decimalValue)
-        {
-            return JsonValue.Create(decimalValue);
-        }
+        if (value is decimal decimalValue) return JsonValue.Create(decimalValue);
 
-        if (value is DateTime dateTimeValue)
-        {
-            return JsonValue.Create(dateTimeValue);
-        }
+        if (value is DateTime dateTimeValue) return JsonValue.Create(dateTimeValue);
 
         return TrySerializeObject(value, out var json) ? JsonNode.Parse(json) : null;
     }
@@ -303,15 +279,12 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
         var snapshots = new List<MonitorParameterSnapshot>(context.ActionArguments.Count);
         foreach (var (name, value) in context.ActionArguments)
         {
-            if (metadata.SuppressedParameterNames.Contains(name))
-            {
-                continue;
-            }
+            if (metadata.SuppressedParameterNames.Contains(name)) continue;
 
             snapshots.Add(new MonitorParameterSnapshot
             {
                 Name = name,
-                Value = ConvertValueToJsonNode(value),
+                Value = ConvertValueToJsonNode(value)
             });
         }
 
@@ -349,13 +322,9 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
             writer.WriteString(MonitorLogFields.Name, snapshot.Name);
             writer.WritePropertyName(MonitorLogFields.Value);
             if (snapshot.Value != null)
-            {
                 snapshot.Value.WriteTo(writer);
-            }
             else
-            {
                 writer.WriteNullValue();
-            }
 
             writer.WriteEndObject();
         }
@@ -382,14 +351,10 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
             {
                 var serialized = SensitiveLogRedactor.Redact(JsonHelper.Serialize(returnValueNode, JsonSerializerOptions.Default))!;
                 if (settings.ReturnValueThreshold > 0 && serialized.Length > settings.ReturnValueThreshold)
-                {
                     // 超阈值截断为字符串，避免截断后的残缺 JSON 破坏行格式
                     writer.WriteStringValue(serialized[..settings.ReturnValueThreshold]);
-                }
                 else
-                {
                     JsonNode.Parse(serialized)!.WriteTo(writer);
-                }
             }
         }
         else
@@ -402,24 +367,22 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
 
     private JsonNode? ConvertReturnValueToJsonNode(IActionResult? result)
     {
-        object? value = result switch
+        var value = result switch
         {
             ObjectResult objectResult => objectResult.Value,
             JsonResult jsonResult => jsonResult.Value,
             ContentResult contentResult => contentResult.Content,
-            _ => null,
+            _ => null
         };
 
         if (value == null)
         {
             if (result is FileResult fileResult)
-            {
                 return new JsonObject
                 {
                     [MonitorLogFields.FileName] = fileResult.FileDownloadName,
-                    [MonitorLogFields.ContentType] = fileResult.ContentType,
+                    [MonitorLogFields.ContentType] = fileResult.ContentType
                 };
-            }
 
             return null;
         }
@@ -457,10 +420,7 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
 
     private static string ResolveControllerName(ControllerActionDescriptor descriptor, MethodInfo actionMethod)
     {
-        if (descriptor.RouteValues.TryGetValue("controller", out var routeController) && !string.IsNullOrEmpty(routeController))
-        {
-            return routeController;
-        }
+        if (descriptor.RouteValues.TryGetValue("controller", out var routeController) && !string.IsNullOrEmpty(routeController)) return routeController;
 
         return actionMethod.DeclaringType?.Name ?? string.Empty;
     }
@@ -481,15 +441,9 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
             {
                 var segment = segments[index];
                 var parameterStart = segment.IndexOf('{');
-                if (parameterStart > 0)
-                {
-                    return segment[..parameterStart];
-                }
+                if (parameterStart > 0) return segment[..parameterStart];
 
-                if (parameterStart < 0)
-                {
-                    return segment;
-                }
+                if (parameterStart < 0) return segment;
             }
         }
 
@@ -561,16 +515,12 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
         {
             HasSuppressMonitor = method.IsDefined(typeof(SuppressMonitorAttribute), true)
                                  || method.DeclaringType?.IsDefined(typeof(SuppressMonitorAttribute), true) == true,
-            DisplayTitle = method.GetCustomAttribute<DisplayNameAttribute>(true)?.DisplayName,
+            DisplayTitle = method.GetCustomAttribute<DisplayNameAttribute>(true)?.DisplayName
         };
 
         foreach (var parameter in method.GetParameters())
-        {
             if (parameter.IsDefined(typeof(SuppressMonitorAttribute), false))
-            {
                 metadata.SuppressedParameterNames.Add(parameter.Name ?? string.Empty);
-            }
-        }
 
         return metadata;
     }

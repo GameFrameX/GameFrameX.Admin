@@ -48,7 +48,7 @@ internal static class SharedAccountAuditRecorder
             CreatedId = operatorId,
             Account = operatorAccount,
             RealName = operatorRealName,
-            Message = JsonHelper.Serialize(new { @event = AccountDeletedEvent, userId, account, }, JsonSerializerOptions.Default),
+            Message = JsonHelper.Serialize(new { @event = AccountDeletedEvent, userId, account }, JsonSerializerOptions.Default)
         };
         await database.Insertable(operation).ExecuteCommandAsync();
     }
@@ -79,7 +79,7 @@ internal static class SharedAccountAuditRecorder
             CreatedId = operatorId,
             Account = operatorAccount,
             RealName = operatorRealName,
-            Message = JsonHelper.Serialize(new { @event = MembershipRevokedEvent, userId, account, roleIds = roleIds.OrderBy(roleId => roleId).ToArray(), }, JsonSerializerOptions.Default),
+            Message = JsonHelper.Serialize(new { @event = MembershipRevokedEvent, userId, account, roleIds = roleIds.OrderBy(roleId => roleId).ToArray() }, JsonSerializerOptions.Default)
         };
         await database.Insertable(operation).ExecuteCommandAsync();
     }

@@ -38,13 +38,10 @@ public class UserRoleService
         if (roleIdList.Count > 0)
         {
             var platformRoleIds = await _roleRepository.AsQueryable()
-                                                   .Where(role => roleIdList.Contains(role.Id) && role.Usage == RoleUsageEnum.Platform)
-                                                   .Select(role => role.Id)
-                                                   .ToListAsync();
-            if (platformRoleIds.Count != roleIdList.Count)
-            {
-                throw BusinessError.Oh(AuthErrorCode.Unauthorized);
-            }
+                .Where(role => roleIdList.Contains(role.Id) && role.Usage == RoleUsageEnum.Platform)
+                .Select(role => role.Id)
+                .ToListAsync();
+            if (platformRoleIds.Count != roleIdList.Count) throw BusinessError.Oh(AuthErrorCode.Unauthorized);
         }
 
         await _transactionRunner.ExecuteAsync(async () =>
@@ -56,10 +53,11 @@ public class UserRoleService
                 var roles = roleIdList.Select(u => new UserRoleEntity
                 {
                     UserId = input.UserId,
-                    RoleId = u,
+                    RoleId = u
                 }).ToList();
                 await _systemUserRoleRepository.InsertRangeAsync(roles);
             }
+
             _systemCacheService.Remove(CacheConst.KeyUserMenu + input.UserId);
             _systemCacheService.Remove(CacheConst.KeyUserButton + input.UserId);
         });
@@ -73,13 +71,13 @@ public class UserRoleService
     public async Task DeleteUserRoleByRoleIdAsync(long roleId)
     {
         await _systemUserRoleRepository.AsQueryable()
-                                .Where(u => u.RoleId == roleId)
-                                .Select(u => u.UserId)
-                                .ForEachAsync(userId =>
-                                {
-                                    _systemCacheService.Remove(CacheConst.KeyUserMenu + userId);
-                                    _systemCacheService.Remove(CacheConst.KeyUserButton + userId);
-                                });
+            .Where(u => u.RoleId == roleId)
+            .Select(u => u.UserId)
+            .ForEachAsync(userId =>
+            {
+                _systemCacheService.Remove(CacheConst.KeyUserMenu + userId);
+                _systemCacheService.Remove(CacheConst.KeyUserButton + userId);
+            });
 
         await _systemUserRoleRepository.DeleteAsync(u => u.RoleId == roleId);
     }
@@ -104,11 +102,11 @@ public class UserRoleService
     public async Task<List<RoleResponse>> GetUserRoleListAsync(long userId)
     {
         var systemUserRoleList = await _systemUserRoleRepository.AsQueryable()
-                                                         .Includes(u => u.RoleEntity)
-                                                         .Where(u => u.UserId == userId).ToListAsync();
+            .Includes(u => u.RoleEntity)
+            .Where(u => u.UserId == userId).ToListAsync();
         // 账号的平台角色输出不能混入应用模板；模板只能通过当前应用成员关系生效。
         return systemUserRoleList.Where(u => u.RoleEntity != null && u.RoleEntity.Usage == RoleUsageEnum.Platform
-            && u.RoleEntity.IsEnabled != false && u.RoleEntity.IsDeleted != true)
+                                                                  && u.RoleEntity.IsEnabled != false && u.RoleEntity.IsDeleted != true)
             .Select(u => u.RoleEntity.Adapt<RoleResponse>()).ToList();
     }
 
@@ -120,12 +118,12 @@ public class UserRoleService
     public async Task<List<long>> GetUserRoleIdListAsync(long userId)
     {
         return await _systemUserRoleRepository.AsQueryable()
-                                       .InnerJoin<RoleEntity>((userRole, role) => userRole.RoleId == role.Id)
-                                       .Where((userRole, role) => userRole.UserId == userId)
-                                       .Where((userRole, role) => role.Usage == RoleUsageEnum.Platform
-                                           && (role.IsEnabled == null || role.IsEnabled == true)
-                                           && (role.IsDeleted == null || role.IsDeleted == false))
-                                       .Select((userRole, role) => userRole.RoleId).ToListAsync();
+            .InnerJoin<RoleEntity>((userRole, role) => userRole.RoleId == role.Id)
+            .Where((userRole, role) => userRole.UserId == userId)
+            .Where((userRole, role) => role.Usage == RoleUsageEnum.Platform
+                                       && (role.IsEnabled == null || role.IsEnabled == true)
+                                       && (role.IsDeleted == null || role.IsDeleted == false))
+            .Select((userRole, role) => userRole.RoleId).ToListAsync();
     }
 
     /// <summary>
@@ -136,6 +134,6 @@ public class UserRoleService
     public async Task<List<long>> GetUserIdListAsync(long roleId)
     {
         return await _systemUserRoleRepository.AsQueryable()
-                                       .Where(u => u.RoleId == roleId).Select(u => u.UserId).ToListAsync();
+            .Where(u => u.RoleId == roleId).Select(u => u.UserId).ToListAsync();
     }
 }

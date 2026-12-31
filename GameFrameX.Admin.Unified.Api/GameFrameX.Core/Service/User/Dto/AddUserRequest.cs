@@ -137,7 +137,6 @@ public class AddUserRequest
     public AccountTypeEnum AccountType { get; set; } = AccountTypeEnum.NormalUser;
 
 
-
     /// <summary>
     /// 工号
     /// </summary>
@@ -152,5 +151,4 @@ public class AddUserRequest
     /// 角色集合
     /// </summary>
     public List<long> RoleIdList { get; set; } = null!;
-
 }

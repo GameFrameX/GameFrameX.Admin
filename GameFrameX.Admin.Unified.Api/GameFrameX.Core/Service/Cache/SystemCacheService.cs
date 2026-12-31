@@ -42,10 +42,7 @@ public class SystemCacheService : IAdminApiController
     [NonAction]
     public bool Set(string key, object value)
     {
-        if (string.IsNullOrWhiteSpace(key))
-        {
-            return false;
-        }
+        if (string.IsNullOrWhiteSpace(key)) return false;
 
         return _cache.Set($"{_cacheOptions.Prefix}{key}", value);
     }
@@ -60,10 +57,7 @@ public class SystemCacheService : IAdminApiController
     [NonAction]
     public bool Set(string key, object value, TimeSpan expire)
     {
-        if (string.IsNullOrWhiteSpace(key))
-        {
-            return false;
-        }
+        if (string.IsNullOrWhiteSpace(key)) return false;
 
         return _cache.Set($"{_cacheOptions.Prefix}{key}", value, expire);
     }
@@ -199,15 +193,14 @@ public class SystemCacheService : IAdminApiController
         var context = new HttpContextAccessor().HttpContext;
         // 参数路由按 MVC 已匹配的模板授权，禁止把任意键片段当作动作。
         var route = context?.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>()?.AttributeRouteInfo?.Template
-            ?? $"api/systemCache/{action}";
+                    ?? $"api/systemCache/{action}";
         var applicationId = await ApplicationReadGuard.RequireAsync(Database, route, method);
         return $"cache:app:{applicationId}:";
     }
 
     private static void RequirePrefix(string prefix, string key)
     {
-        if (string.IsNullOrEmpty(key) || !key.StartsWith(prefix, StringComparison.Ordinal))
-            { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
+        if (string.IsNullOrEmpty(key) || !key.StartsWith(prefix, StringComparison.Ordinal)) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
     }
 
     private static async Task RequireCacheSourceAsync(string prefix, string key)

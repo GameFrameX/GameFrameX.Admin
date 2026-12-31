@@ -17,6 +17,6 @@ public static class MiddlewareResponseWriter
     {
         context.Response.StatusCode = statusCode;
         context.Response.ContentType = "application/json";
-        await context.Response.WriteAsync(JsonHelper.Serialize(result, GameFrameX.Core.Serialization.JsonSerializerOptionsProvider.Envelope));
+        await context.Response.WriteAsync(JsonHelper.Serialize(result, Serialization.JsonSerializerOptionsProvider.Envelope));
     }
 }

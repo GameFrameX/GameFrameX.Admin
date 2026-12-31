@@ -50,10 +50,7 @@ public class SystemMessageService : IAdminApiController
     public async Task SendOtherUserAsync(MessageRequest input)
     {
         var user = _systemCacheService.Get<OnlineUserEntity>(CacheConst.KeyUserOnline + input.UserId);
-        if (user != null && !string.IsNullOrEmpty(user.ConnectionId))
-        {
-            await _chatHubContext.Clients.AllExcept(user.ConnectionId).ReceiveMessageAsync(input);
-        }
+        if (user != null && !string.IsNullOrEmpty(user.ConnectionId)) await _chatHubContext.Clients.AllExcept(user.ConnectionId).ReceiveMessageAsync(input);
     }
 
     /// <summary>
@@ -66,10 +63,7 @@ public class SystemMessageService : IAdminApiController
     public async Task SendUserAsync(MessageRequest input)
     {
         var user = _systemCacheService.Get<OnlineUserEntity>(CacheConst.KeyUserOnline + input.UserId);
-        if (user == null || string.IsNullOrEmpty(user.ConnectionId))
-        {
-            return;
-        }
+        if (user == null || string.IsNullOrEmpty(user.ConnectionId)) return;
 
         await _chatHubContext.Clients.Client(user.ConnectionId).ReceiveMessageAsync(input);
     }
@@ -83,19 +77,13 @@ public class SystemMessageService : IAdminApiController
     [ApiDescriptionSettings(Name = "SendUsers")]
     public async Task SendUsersAsync(MessageRequest input)
     {
-        if (input.UserIds == null || input.UserIds.Count == 0)
-        {
-            return;
-        }
+        if (input.UserIds == null || input.UserIds.Count == 0) return;
 
         var userlist = new List<string>();
         foreach (var userid in input.UserIds)
         {
             var user = _systemCacheService.Get<OnlineUserEntity>(CacheConst.KeyUserOnline + userid);
-            if (user != null && !string.IsNullOrEmpty(user.ConnectionId))
-            {
-                userlist.Add(user.ConnectionId);
-            }
+            if (user != null && !string.IsNullOrEmpty(user.ConnectionId)) userlist.Add(user.ConnectionId);
         }
 
         await _chatHubContext.Clients.Clients(userlist).ReceiveMessageAsync(input);
@@ -114,10 +102,7 @@ public class SystemMessageService : IAdminApiController
     [ApiDescriptionSettings(Name = "SendEmail")]
     public async Task<bool> SendEmailAsync([Required] string message, string title = "系统邮件", bool isHtml = false)
     {
-        if (string.IsNullOrWhiteSpace(message))
-        {
-            return false;
-        }
+        if (string.IsNullOrWhiteSpace(message)) return false;
 
         return await _systemEmailSender.SendAsync(SystemEmailPurpose.PlatformOps, ResolveDefaultReceiver(), title, message);
     }

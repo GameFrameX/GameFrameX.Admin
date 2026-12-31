@@ -31,9 +31,15 @@ public abstract class GenericCrudService<TEntity, TAddRequest, TUpdateRequest, T
         return response;
     }
 
-    protected virtual void PrepareAddResponse(TResponse response) => PreparePageResponse(response);
+    protected virtual void PrepareAddResponse(TResponse response)
+    {
+        PreparePageResponse(response);
+    }
 
-    protected virtual Task PrepareAddEntityAsync(TAddRequest input, MutationContext context) => Task.CompletedTask;
+    protected virtual Task PrepareAddEntityAsync(TAddRequest input, MutationContext context)
+    {
+        return Task.CompletedTask;
+    }
 
     protected virtual Task OnAddingAsync(TAddRequest input, MutationContext context)
     {

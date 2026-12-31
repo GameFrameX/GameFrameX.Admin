@@ -19,18 +19,15 @@ public sealed class ProjectEventPublisher : IEventPublisher
         foreach (var subscriber in subscribers)
         {
             var handlers = subscriber.GetType()
-                                     .GetMethods(BindingFlags.Instance | BindingFlags.Public)
-                                     .Where(method => method.GetCustomAttributes(typeof(EventSubscribeAttribute), true)
-                                                            .OfType<EventSubscribeAttribute>()
-                                                            .Any(attribute => attribute.EventId == eventId));
+                .GetMethods(BindingFlags.Instance | BindingFlags.Public)
+                .Where(method => method.GetCustomAttributes(typeof(EventSubscribeAttribute), true)
+                    .OfType<EventSubscribeAttribute>()
+                    .Any(attribute => attribute.EventId == eventId));
             foreach (var handler in handlers)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var result = handler.Invoke(subscriber, new object[] { context, });
-                if (result is Task task)
-                {
-                    await task;
-                }
+                var result = handler.Invoke(subscriber, new object[] { context });
+                if (result is Task task) await task;
             }
         }
     }

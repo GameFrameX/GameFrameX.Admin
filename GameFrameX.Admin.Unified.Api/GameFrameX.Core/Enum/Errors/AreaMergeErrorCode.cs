@@ -42,6 +42,5 @@ public enum AreaMergeErrorCode
 
     /// <summary>合服计划不允许取消。</summary>
     [ErrorText("合服计划不允许取消", "Merge plan cannot be cancelled")]
-    CancellationNotAllowed = 60700010,
-
+    CancellationNotAllowed = 60700010
 }

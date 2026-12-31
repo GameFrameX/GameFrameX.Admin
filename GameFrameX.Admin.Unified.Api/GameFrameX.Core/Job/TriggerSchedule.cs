@@ -40,10 +40,7 @@ public static class TriggerSchedule
     /// <returns>下一次运行时间；无法解释时为 null（触发器休眠，调用方记录一次告警即可）。</returns>
     public static DateTime? GetNextOccurrence(Trigger trigger, DateTime from)
     {
-        if (trigger == null || string.IsNullOrWhiteSpace(trigger.TriggerType))
-        {
-            return null;
-        }
+        if (trigger == null || string.IsNullOrWhiteSpace(trigger.TriggerType)) return null;
 
         var triggerType = trigger.TriggerType.Trim();
         var firstArgument = FirstArgument(trigger.Args);
@@ -54,10 +51,7 @@ public static class TriggerSchedule
 
         if (isPeriod)
         {
-            if (int.TryParse(firstArgument, out var seconds) && seconds > 0)
-            {
-                return from.AddSeconds(seconds);
-            }
+            if (int.TryParse(firstArgument, out var seconds) && seconds > 0) return from.AddSeconds(seconds);
 
             return null;
         }
@@ -65,10 +59,7 @@ public static class TriggerSchedule
         if (isCron)
         {
             var parser = CronNextOccurrenceParser;
-            if (parser == null || string.IsNullOrWhiteSpace(firstArgument))
-            {
-                return null;
-            }
+            if (parser == null || string.IsNullOrWhiteSpace(firstArgument)) return null;
 
             try
             {
@@ -91,7 +82,7 @@ public static class TriggerSchedule
     /// <returns>JSON 字符串数组载荷。</returns>
     public static string PeriodArguments(int seconds)
     {
-        return JsonHelper.Serialize(new[] { seconds.ToString(CultureInfo.InvariantCulture), }, JsonSerializerOptionsProvider.Admin);
+        return JsonHelper.Serialize(new[] { seconds.ToString(CultureInfo.InvariantCulture) }, JsonSerializerOptionsProvider.Admin);
     }
 
     /// <summary>
@@ -101,7 +92,7 @@ public static class TriggerSchedule
     /// <returns>JSON 字符串数组载荷。</returns>
     public static string CronArguments(string expression)
     {
-        return JsonHelper.Serialize(new[] { expression, }, JsonSerializerOptionsProvider.Admin);
+        return JsonHelper.Serialize(new[] { expression }, JsonSerializerOptionsProvider.Admin);
     }
 
     /// <summary>
@@ -109,21 +100,15 @@ public static class TriggerSchedule
     /// </summary>
     private static string? FirstArgument(string? arguments)
     {
-        if (string.IsNullOrWhiteSpace(arguments))
-        {
-            return null;
-        }
+        if (string.IsNullOrWhiteSpace(arguments)) return null;
 
         var trimmed = arguments.Trim();
-        if (!trimmed.StartsWith('['))
-        {
-            return trimmed;
-        }
+        if (!trimmed.StartsWith('[')) return trimmed;
 
         try
         {
             var items = JsonHelper.Deserialize<string[]>(trimmed, JsonSerializerOptionsProvider.Admin);
-            return items is { Length: > 0, } ? items[0] : null;
+            return items is { Length: > 0 } ? items[0] : null;
         }
         catch (Exception)
         {

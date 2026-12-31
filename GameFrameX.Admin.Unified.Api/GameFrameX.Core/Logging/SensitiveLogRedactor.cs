@@ -8,16 +8,16 @@ namespace GameFrameX.Core.Logging;
 /// <summary>日志专用凭据脱敏；从快照创建副本，不修改业务请求或响应。</summary>
 public static class SensitiveLogRedactor
 {
-    public const string Mask = GameFrameX.Core.Service.SensitiveFieldMask.MaskValue;
+    public const string Mask = Service.SensitiveFieldMask.MaskValue;
 
     public static bool IsSensitiveName(string name)
     {
         var normalized = NormalizeFieldName(name);
         return normalized.Contains("password") || normalized.Contains("secret") || normalized.Contains("token")
-            || normalized.Contains("privatekey") || normalized.Contains("signingkey") || normalized.Contains("sessionkey")
-            || normalized.Contains("encryptionkey") || normalized.Contains("credential") || normalized.Contains("connectionstring")
-            || normalized.Contains("apikey") || normalized.Contains("signkey") || normalized.Contains("verificationkey") || normalized.Contains("keymaterial")
-            || normalized is "key" or "keyvalue" or "authorization" or "accesskey";
+               || normalized.Contains("privatekey") || normalized.Contains("signingkey") || normalized.Contains("sessionkey")
+               || normalized.Contains("encryptionkey") || normalized.Contains("credential") || normalized.Contains("connectionstring")
+               || normalized.Contains("apikey") || normalized.Contains("signkey") || normalized.Contains("verificationkey") || normalized.Contains("keymaterial")
+               || normalized is "key" or "keyvalue" or "authorization" or "accesskey";
     }
 
     private static string NormalizeFieldName(string name)
@@ -27,10 +27,7 @@ public static class SensitiveLogRedactor
 
     public static string? Redact(string? text)
     {
-        if (string.IsNullOrEmpty(text) || text == Mask)
-        {
-            return text;
-        }
+        if (string.IsNullOrEmpty(text) || text == Mask) return text;
 
         try
         {
@@ -45,18 +42,12 @@ public static class SensitiveLogRedactor
 
     private static string RedactText(string text, int depth, HashSet<string> secrets)
     {
-        if (depth >= 32)
-        {
-            return Mask;
-        }
+        if (depth >= 32) return Mask;
 
         try
         {
             var node = JsonNode.Parse(text);
-            if (node == null)
-            {
-                return text;
-            }
+            if (node == null) return text;
 
             if (node is JsonValue scalar && scalar.TryGetValue<string>(out var nested))
             {
@@ -84,37 +75,23 @@ public static class SensitiveLogRedactor
     {
         var trimmed = text.TrimStart();
         if (trimmed.StartsWith('{') || trimmed.StartsWith('['))
-        {
             // 结构残缺：无法确定值边界，整体 fail-closed。
             return Mask;
-        }
 
         StringBuilder? result = null;
         var copiedLength = 0;
         for (var index = 0; index < text.Length; index++)
         {
             var current = text[index];
-            if (current != ':' && current != '=')
-            {
-                continue;
-            }
+            if (current != ':' && current != '=') continue;
 
             var nameStart = index;
-            while (nameStart > 0 && IsNameCharacter(text[nameStart - 1]))
-            {
-                nameStart--;
-            }
+            while (nameStart > 0 && IsNameCharacter(text[nameStart - 1])) nameStart--;
 
-            if (nameStart == index || !IsSensitiveUnstructuredName(text.Substring(nameStart, index - nameStart)))
-            {
-                continue;
-            }
+            if (nameStart == index || !IsSensitiveUnstructuredName(text.Substring(nameStart, index - nameStart))) continue;
 
             var valueStart = index + 1;
-            while (valueStart < text.Length && char.IsWhiteSpace(text[valueStart]) && text[valueStart] != '\n' && text[valueStart] != '\r')
-            {
-                valueStart++;
-            }
+            while (valueStart < text.Length && char.IsWhiteSpace(text[valueStart]) && text[valueStart] != '\n' && text[valueStart] != '\r') valueStart++;
 
             int valueEnd;
             if (valueStart < text.Length && text[valueStart] == '"')
@@ -122,38 +99,23 @@ public static class SensitiveLogRedactor
                 valueEnd = valueStart + 1;
                 while (valueEnd < text.Length && text[valueEnd] != '"')
                 {
-                    if (text[valueEnd] == '\\' && valueEnd + 1 < text.Length)
-                    {
-                        valueEnd++;
-                    }
+                    if (text[valueEnd] == '\\' && valueEnd + 1 < text.Length) valueEnd++;
 
                     valueEnd++;
                 }
 
-                if (valueEnd < text.Length)
-                {
-                    valueEnd++;
-                }
+                if (valueEnd < text.Length) valueEnd++;
             }
             else
             {
                 valueEnd = valueStart;
-                while (valueEnd < text.Length && text[valueEnd] != '&' && text[valueEnd] != '\n' && text[valueEnd] != '\r')
-                {
-                    valueEnd++;
-                }
+                while (valueEnd < text.Length && text[valueEnd] != '&' && text[valueEnd] != '\n' && text[valueEnd] != '\r') valueEnd++;
 
                 // 值已是掩码（上一轮结果）时跳过，避免把掩码后的同段内容再次吞并，保证幂等。
-                if (valueEnd - valueStart >= Mask.Length && text.AsSpan(valueStart, Mask.Length).SequenceEqual(Mask))
-                {
-                    valueEnd = valueStart;
-                }
+                if (valueEnd - valueStart >= Mask.Length && text.AsSpan(valueStart, Mask.Length).SequenceEqual(Mask)) valueEnd = valueStart;
             }
 
-            if (valueEnd == valueStart)
-            {
-                continue;
-            }
+            if (valueEnd == valueStart) continue;
 
             result ??= new StringBuilder(text.Length);
             result.Append(text, copiedLength, valueStart - copiedLength);
@@ -162,10 +124,7 @@ public static class SensitiveLogRedactor
             index = valueEnd - 1;
         }
 
-        if (result == null)
-        {
-            return text;
-        }
+        if (result == null) return text;
 
         result.Append(text, copiedLength, text.Length - copiedLength);
         return result.ToString();
@@ -178,15 +137,9 @@ public static class SensitiveLogRedactor
 
     private static bool IsSensitiveUnstructuredName(string name)
     {
-        if (IsSensitiveName(name))
-        {
-            return true;
-        }
+        if (IsSensitiveName(name)) return true;
 
-        if (name.IndexOf('%') < 0)
-        {
-            return false;
-        }
+        if (name.IndexOf('%') < 0) return false;
 
         try
         {
@@ -204,7 +157,6 @@ public static class SensitiveLogRedactor
         if (node is JsonObject dictionary)
         {
             foreach (var pair in dictionary.ToArray())
-            {
                 if (pair.Value is JsonValue value && value.TryGetValue<string>(out var text))
                 {
                     var redacted = ReplaceSecrets(text, secrets);
@@ -214,31 +166,29 @@ public static class SensitiveLogRedactor
                         changed = true;
                     }
                 }
-                else { if (pair.Value != null)
+                else
                 {
-                    changed |= ReplaceSecretValues(pair.Value, secrets);
-                } }
-            }
-        }
-        else { if (node is JsonArray array)
-        {
-            for (var index = 0; index < array.Count; index++)
-            {
-                if (array[index] is JsonValue value && value.TryGetValue<string>(out var text))
-                {
-                    var redacted = ReplaceSecrets(text, secrets);
-                    if (redacted != text)
-                    {
-                        array[index] = redacted;
-                        changed = true;
-                    }
+                    if (pair.Value != null) changed |= ReplaceSecretValues(pair.Value, secrets);
                 }
-                else { if (array[index] != null)
-                {
-                    changed |= ReplaceSecretValues(array[index]!, secrets);
-                } }
-            }
-        } }
+        }
+        else
+        {
+            if (node is JsonArray array)
+                for (var index = 0; index < array.Count; index++)
+                    if (array[index] is JsonValue value && value.TryGetValue<string>(out var text))
+                    {
+                        var redacted = ReplaceSecrets(text, secrets);
+                        if (redacted != text)
+                        {
+                            array[index] = redacted;
+                            changed = true;
+                        }
+                    }
+                    else
+                    {
+                        if (array[index] != null) changed |= ReplaceSecretValues(array[index]!, secrets);
+                    }
+        }
 
         return changed;
     }
@@ -258,10 +208,7 @@ public static class SensitiveLogRedactor
             if (text.Contains(Mask, StringComparison.Ordinal))
             {
                 var segments = text.Split(Mask);
-                for (var index = 0; index < segments.Length; index++)
-                {
-                    segments[index] = segments[index].Replace(secret, Mask, StringComparison.Ordinal);
-                }
+                for (var index = 0; index < segments.Length; index++) segments[index] = segments[index].Replace(secret, Mask, StringComparison.Ordinal);
 
                 text = string.Join(Mask, segments);
             }
@@ -281,24 +228,26 @@ public static class SensitiveLogRedactor
         {
             // Monitor 参数/claims 和 SqlSugar 差异列以 name/type/ColumnName + value 成对存储。
             var sensitiveValue = dictionary.Any(pair => NormalizeFieldName(pair.Key) is "name" or "type" or "columnname" or "dbcolumnname" or "parametername" or "code"
-                && pair.Value is JsonValue value && value.TryGetValue<string>(out var descriptor) && IsSensitiveName(descriptor));
+                                                        && pair.Value is JsonValue value && value.TryGetValue<string>(out var descriptor) && IsSensitiveName(descriptor));
             foreach (var pair in dictionary.ToArray())
-            {
                 if (IsSensitiveName(pair.Key) || (sensitiveValue && NormalizeFieldName(pair.Key) is "value" or "oldvalue" or "newvalue"))
                 {
                     if (pair.Value is JsonValue value && value.TryGetValue<string>(out var secret))
                     {
                         secrets.Add(secret);
                     }
-                    else { if (pair.Value is JsonValue scalarValue)
+                    else
                     {
-                        // 数字/布尔等非字符串标量也可能被其他字段回显，按原始 JSON 文本收集。
-                        secrets.Add(JsonHelper.Serialize(scalarValue, JsonSerializerOptions.Default));
+                        if (pair.Value is JsonValue scalarValue)
+                        {
+                            // 数字/布尔等非字符串标量也可能被其他字段回显，按原始 JSON 文本收集。
+                            secrets.Add(JsonHelper.Serialize(scalarValue, JsonSerializerOptions.Default));
+                        }
+                        else
+                        {
+                            if (pair.Value != null) CollectSecretValues(pair.Value, secrets, depth);
+                        }
                     }
-                    else { if (pair.Value != null)
-                    {
-                        CollectSecretValues(pair.Value, secrets, depth);
-                    } } }
 
 
                     if (!JsonNode.DeepEquals(pair.Value, JsonValue.Create(Mask)))
@@ -307,40 +256,41 @@ public static class SensitiveLogRedactor
                         changed = true;
                     }
                 }
-                else { if (pair.Value is JsonValue scalar && scalar.TryGetValue<string>(out var text))
+                else
                 {
-                    var redacted = RedactText(text, depth, secrets);
-                    if (redacted != text)
+                    if (pair.Value is JsonValue scalar && scalar.TryGetValue<string>(out var text))
                     {
-                        dictionary[pair.Key] = redacted;
-                        changed = true;
+                        var redacted = RedactText(text, depth, secrets);
+                        if (redacted != text)
+                        {
+                            dictionary[pair.Key] = redacted;
+                            changed = true;
+                        }
+                    }
+                    else
+                    {
+                        if (pair.Value != null) changed |= RedactNode(pair.Value, secrets, depth + 1);
                     }
                 }
-                else { if (pair.Value != null)
-                {
-                    changed |= RedactNode(pair.Value, secrets, depth + 1);
-                } } }
-            }
         }
-        else { if (node is JsonArray array)
+        else
         {
-            for (var index = 0; index < array.Count; index++)
-            {
-                if (array[index] is JsonValue value && value.TryGetValue<string>(out var text))
-                {
-                    var redacted = RedactText(text, depth, secrets);
-                    if (redacted != text)
+            if (node is JsonArray array)
+                for (var index = 0; index < array.Count; index++)
+                    if (array[index] is JsonValue value && value.TryGetValue<string>(out var text))
                     {
-                        array[index] = redacted;
-                        changed = true;
+                        var redacted = RedactText(text, depth, secrets);
+                        if (redacted != text)
+                        {
+                            array[index] = redacted;
+                            changed = true;
+                        }
                     }
-                }
-                else { if (array[index] != null)
-                {
-                    changed |= RedactNode(array[index]!, secrets, depth + 1);
-                } }
-            }
-        } }
+                    else
+                    {
+                        if (array[index] != null) changed |= RedactNode(array[index]!, secrets, depth + 1);
+                    }
+        }
 
         return changed;
     }
@@ -351,10 +301,7 @@ public static class SensitiveLogRedactor
     /// </summary>
     private static void CollectSecretValues(JsonNode node, HashSet<string> secrets, int depth)
     {
-        if (depth >= 32)
-        {
-            return;
-        }
+        if (depth >= 32) return;
 
         if (node is JsonValue scalar)
         {
@@ -365,10 +312,7 @@ public static class SensitiveLogRedactor
             else
             {
                 var raw = JsonHelper.Serialize(scalar, JsonSerializerOptions.Default);
-                if (raw.Length > 0 && raw != Mask)
-                {
-                    secrets.Add(raw);
-                }
+                if (raw.Length > 0 && raw != Mask) secrets.Add(raw);
             }
 
             return;
@@ -377,22 +321,15 @@ public static class SensitiveLogRedactor
         if (node is JsonObject dictionary)
         {
             foreach (var pair in dictionary)
-            {
                 if (pair.Value != null)
-                {
                     CollectSecretValues(pair.Value, secrets, depth + 1);
-                }
-            }
         }
-        else { if (node is JsonArray array)
+        else
         {
-            foreach (var item in array)
-            {
-                if (item != null)
-                {
-                    CollectSecretValues(item, secrets, depth + 1);
-                }
-            }
-        } }
+            if (node is JsonArray array)
+                foreach (var item in array)
+                    if (item != null)
+                        CollectSecretValues(item, secrets, depth + 1);
+        }
     }
 }

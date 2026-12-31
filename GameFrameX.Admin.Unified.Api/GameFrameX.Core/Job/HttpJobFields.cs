@@ -5,8 +5,10 @@ internal static class HttpJobFields
 {
     /// <summary>固定键 <c>HttpUrl</c>。</summary>
     internal const string HttpUrl = "HttpUrl";
+
     /// <summary>固定键 <c>HttpMethod</c>。</summary>
     internal const string HttpMethod = "HttpMethod";
+
     /// <summary>固定键 <c>HttpBody</c>。</summary>
     internal const string HttpBody = "HttpBody";
 }

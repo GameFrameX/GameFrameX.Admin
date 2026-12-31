@@ -76,5 +76,5 @@ public enum MailCampaignErrorCode
 
     /// <summary>附件数量必须大于0</summary>
     [ErrorText("附件数量必须大于0", "Attachment quantity must be positive")]
-    AttachmentQuantityInvalid = 31400015,
+    AttachmentQuantityInvalid = 31400015
 }

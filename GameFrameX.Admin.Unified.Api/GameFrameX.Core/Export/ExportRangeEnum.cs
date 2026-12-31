@@ -12,5 +12,5 @@ public enum ExportRangeEnum
     All = 0,
 
     /// <summary>仅导出当前分页。</summary>
-    CurrentPage = 1,
+    CurrentPage = 1
 }

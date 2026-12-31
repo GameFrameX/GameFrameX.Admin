@@ -38,18 +38,12 @@ public class MenuActionScopeService
     /// <exception cref="GameFrameX.Core.Exceptions.BusinessException">菜单集合与角色用途冲突时抛出 / Thrown when the menu set conflicts with the role usage</exception>
     public async Task EnsureRoleUsageAllowsAsync(RoleUsageEnum usage, IReadOnlyCollection<long> menuIds)
     {
-        if (menuIds.Count == 0 || !await _applications.AsQueryable().AnyAsync())
-        {
-            return;
-        }
+        if (menuIds.Count == 0 || !await _applications.AsQueryable().AnyAsync()) return;
 
         var forbidden = usage == RoleUsageEnum.Platform
-            ? await CollectScopeAsync(isApplicationScope: true)
-            : await CollectScopeAsync(isApplicationScope: false);
-        if (menuIds.Any(forbidden.Contains))
-        {
-            throw BusinessError.Oh(AuthErrorCode.Unauthorized);
-        }
+            ? await CollectScopeAsync(true)
+            : await CollectScopeAsync(false);
+        if (menuIds.Any(forbidden.Contains)) throw BusinessError.Oh(AuthErrorCode.Unauthorized);
     }
 
     /// <summary>读取角色定义时剔除与用途冲突的历史授权；模板定义不代表任何账号已获应用权限。</summary>
@@ -66,16 +60,16 @@ public class MenuActionScopeService
     {
         // 公开端点与仅需登录的端点不属于任何授权动作，不参与归类。
         var endpoints = await _endpoints.AsQueryable()
-                                      .Where(endpoint => endpoint.IsEnabled == true && endpoint.IsPublic == false && endpoint.IsAuthenticatedOnly == false)
-                                      .Select(endpoint => new { endpoint.Id, endpoint.IsPlatformScoped, })
-                                      .ToListAsync();
+            .Where(endpoint => endpoint.IsEnabled == true && endpoint.IsPublic == false && endpoint.IsAuthenticatedOnly == false)
+            .Select(endpoint => new { endpoint.Id, endpoint.IsPlatformScoped })
+            .ToListAsync();
         var endpointById = endpoints.ToDictionary(endpoint => endpoint.Id);
         var bindings = await _bindings.AsQueryable()
-                                    .Where(binding => endpointById.Keys.Contains(binding.EndpointId))
-                                    .Select(binding => new { binding.MenuId, binding.EndpointId, })
-                                    .ToListAsync();
+            .Where(binding => endpointById.Keys.Contains(binding.EndpointId))
+            .Select(binding => new { binding.MenuId, binding.EndpointId })
+            .ToListAsync();
 
-        var menus = await _menus.AsQueryable().Select(menu => new { menu.Id, menu.Pid, menu.Type, }).ToListAsync();
+        var menus = await _menus.AsQueryable().Select(menu => new { menu.Id, menu.Pid, menu.Type }).ToListAsync();
         var parentIdById = menus.ToDictionary(menu => menu.Id, menu => menu.Pid);
 
         // 关键逻辑：先归按钮，再沿父链上溯，保证“含应用按钮的页面/目录”不会混入平台角色。
@@ -84,11 +78,9 @@ public class MenuActionScopeService
         {
             var endpointScopes = menuGroup.Select(binding => endpointById[binding.EndpointId].IsPlatformScoped).ToList();
             var isApplication = endpointScopes.Any(isPlatform => !isPlatform);
-            if (isApplication == isApplicationScope)
-            {
-                AddWithParents(menuGroup.Key, parentIdById, scopedMenuIds);
-            }
+            if (isApplication == isApplicationScope) AddWithParents(menuGroup.Key, parentIdById, scopedMenuIds);
         }
+
         // 导航目录可以容纳两种独立子页，本身不授予任一动作；禁止把共享父目录当成跨域动作。
         scopedMenuIds.ExceptWith(menus.Where(menu => menu.Type == MenuTypeEnum.Dir).Select(menu => menu.Id));
 
@@ -97,7 +89,7 @@ public class MenuActionScopeService
 
     private static void AddWithParents(long menuId, IReadOnlyDictionary<long, long> parentIdById, HashSet<long> target)
     {
-        long current = menuId;
+        var current = menuId;
         while (current != 0 && target.Add(current) && parentIdById.TryGetValue(current, out current))
         {
         }

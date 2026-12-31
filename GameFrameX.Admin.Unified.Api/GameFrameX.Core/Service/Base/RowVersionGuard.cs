@@ -50,7 +50,7 @@ public static class RowVersionGuard
         var version = snapshot.RowVersion;
         var key = new RowKey(typeof(T), id);
         var confirmed = Confirmed.GetOrCreateValue(transaction);
-        if (confirmed.TryGetValue(key, out var confirmedFrom) && confirmedFrom == version) { return; }
+        if (confirmed.TryGetValue(key, out var confirmedFrom) && confirmedFrom == version) return;
 
         // 实体形式的条件更新不受全局过滤器影响，停用行同样可以确认；存量空版本行读出为 0，按 0 或 NULL 匹配后写为 1。
         snapshot.RowVersion = (version ?? 0) + 1;
@@ -78,8 +78,8 @@ public static class RowVersionGuard
     private static Func<ISqlSugarClient, EntityBase, Task> BuildConfirmer(Type entityType)
     {
         var method = typeof(RowVersionGuard).GetMethods(BindingFlags.Public | BindingFlags.Static)
-                        .Single(candidate => candidate.Name == nameof(ConfirmUnchangedAsync) && candidate.IsGenericMethodDefinition)
-                        .MakeGenericMethod(entityType);
+            .Single(candidate => candidate.Name == nameof(ConfirmUnchangedAsync) && candidate.IsGenericMethodDefinition)
+            .MakeGenericMethod(entityType);
         var database = Expression.Parameter(typeof(ISqlSugarClient), "database");
         var snapshot = Expression.Parameter(typeof(EntityBase), "snapshot");
         return Expression.Lambda<Func<ISqlSugarClient, EntityBase, Task>>(

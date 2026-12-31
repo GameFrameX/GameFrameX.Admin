@@ -384,5 +384,5 @@ public enum PlatformConfigErrorCode
 
     /// <summary>默认发件人邮箱不能为空</summary>
     [ErrorText("默认发件人邮箱不能为空", "Default sender email required")]
-    SenderRequired = 30500094,
+    SenderRequired = 30500094
 }

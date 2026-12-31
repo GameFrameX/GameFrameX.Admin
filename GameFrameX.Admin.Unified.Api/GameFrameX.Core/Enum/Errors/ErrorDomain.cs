@@ -39,5 +39,5 @@ public enum ErrorDomain
     /// <summary>
     /// 预留域（首位 8-9，新模块先登记段再写码）。
     /// </summary>
-    Reserved = 8,
+    Reserved = 8
 }

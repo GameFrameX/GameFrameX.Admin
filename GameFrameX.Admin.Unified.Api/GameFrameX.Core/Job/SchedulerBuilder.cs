@@ -9,10 +9,7 @@ public sealed class SchedulerBuilder : IEnumerable<TriggerBuilder>
     {
         _jobBuilder = jobBuilder;
         _triggerBuilders = triggerBuilders.ToList();
-        foreach (var triggerBuilder in _triggerBuilders)
-        {
-            triggerBuilder.Trigger.JobId = jobBuilder.JobId;
-        }
+        foreach (var triggerBuilder in _triggerBuilders) triggerBuilder.Trigger.JobId = jobBuilder.JobId;
     }
 
     public static SchedulerBuilder Create(JobBuilder jobBuilder, params TriggerBuilder[] triggerBuilders)

@@ -55,5 +55,5 @@ public enum PaymentErrorCode
 
     /// <summary>来源分包、生效分包或版本不属于原单。</summary>
     [ErrorText("订单与回调不匹配", "Payment order package mismatch")]
-    PaymentOrderPackageMismatch = 70400012,
+    PaymentOrderPackageMismatch = 70400012
 }

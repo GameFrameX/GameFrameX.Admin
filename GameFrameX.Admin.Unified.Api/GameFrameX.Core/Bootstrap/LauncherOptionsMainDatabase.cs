@@ -27,24 +27,16 @@ public static class LauncherOptionsMainDatabase
         var connectionString = launcherOptions.ConnectionString;
         var hasDatabaseType = !string.IsNullOrWhiteSpace(databaseType);
         var hasConnectionString = !string.IsNullOrWhiteSpace(connectionString);
-        if (!hasDatabaseType && !hasConnectionString)
-        {
-            return builder;
-        }
+        if (!hasDatabaseType && !hasConnectionString) return builder;
 
         if (!hasDatabaseType || !hasConnectionString)
-        {
             throw new InvalidOperationException(
                 "启动参数必须成对提供：--DbType 与 --ConnectionString（环境变量形态 DBTYPE + CONNECTIONSTRING 同理），半套会导致 provider 与连接串错配。");
-        }
 
         // 来源和对应值同属一个提供程序，后续 JSON 覆盖某个键时可独立追踪最终赢家。
         string Source(string name)
         {
-            if (arguments == null)
-            {
-                return nameof(LauncherOptions);
-            }
+            if (arguments == null) return nameof(LauncherOptions);
 
             var option = "--" + name;
             return arguments.Any(argument => argument.Equals(option, StringComparison.OrdinalIgnoreCase)
@@ -58,7 +50,7 @@ public static class LauncherOptionsMainDatabase
             [MainDatabaseDiagnostics.DatabaseTypeKey] = databaseType,
             [MainDatabaseDiagnostics.DatabaseTypeKey + SourceSuffix] = Source(nameof(LauncherOptions.DbType)),
             [MainDatabaseDiagnostics.ConnectionStringKey] = connectionString,
-            [MainDatabaseDiagnostics.ConnectionStringKey + SourceSuffix] = Source(nameof(LauncherOptions.ConnectionString)),
+            [MainDatabaseDiagnostics.ConnectionStringKey + SourceSuffix] = Source(nameof(LauncherOptions.ConnectionString))
         });
     }
 }

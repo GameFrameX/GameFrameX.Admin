@@ -38,6 +38,5 @@ public enum AreaProvisionErrorCode
 
     /// <summary>区服已被停用或合服，不能通过开服向导重新启用。</summary>
     [ErrorText("区服已被停用或合服，不能通过开服向导重新启用", "Server has been disabled or merged; provisioning cannot enable it again")]
-    ServerAlreadyClosed = 60600009,
-
+    ServerAlreadyClosed = 60600009
 }

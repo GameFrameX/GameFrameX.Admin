@@ -36,12 +36,8 @@ public class UserService : BaseSystemService
     internal static void NormalizeNewUser(UserEntity user)
     {
         foreach (var property in typeof(UserEntity).GetProperties().Where(u => u.PropertyType == typeof(string) && u.CanWrite))
-        {
             if (property.GetValue(user) == null)
-            {
                 property.SetValue(user, string.Empty);
-            }
-        }
     }
 
     /// <summary>
@@ -54,13 +50,13 @@ public class UserService : BaseSystemService
     public async Task<SqlSugarPagedList<UserResponse>> PageAsync(PageUserRequest input)
     {
         return await _userRepository.AsQueryable().ClearFilter<ISafeEnabledFilter>()
-                                   .Where(u => u.AccountType != AccountTypeEnum.SuperAdmin)
-                                   .WhereIF(!string.IsNullOrWhiteSpace(input.Account), u => u.Account.Contains(input.Account))
-                                   .WhereIF(!string.IsNullOrWhiteSpace(input.RealName), u => u.RealName.Contains(input.RealName))
-                                   .WhereIF(!string.IsNullOrWhiteSpace(input.Phone), u => u.Phone.Contains(input.Phone))
-                                   .OrderBy(u => u.OrderNo)
-                                   .Select<UserResponse>()
-                                   .ToPagedListAsync(input.Page, input.PageSize);
+            .Where(u => u.AccountType != AccountTypeEnum.SuperAdmin)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Account), u => u.Account.Contains(input.Account))
+            .WhereIF(!string.IsNullOrWhiteSpace(input.RealName), u => u.RealName.Contains(input.RealName))
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Phone), u => u.Phone.Contains(input.Phone))
+            .OrderBy(u => u.OrderNo)
+            .Select<UserResponse>()
+            .ToPagedListAsync(input.Page, input.PageSize);
     }
 
     /// <summary>
@@ -75,10 +71,7 @@ public class UserService : BaseSystemService
     public async Task<long> AddUserAsync(AddUserRequest input)
     {
         var isExist = await _userRepository.AsQueryable().Filter(null, true).AnyAsync(u => u.Account == input.Account);
-        if (isExist)
-        {
-            throw BusinessError.Oh(SystemUserErrorCode.AccountAlreadyExists);
-        }
+        if (isExist) throw BusinessError.Oh(SystemUserErrorCode.AccountAlreadyExists);
 
         var password = await _systemConfigService.GetConfigValueAsync<string>(CommonConst.SysPassword);
 
@@ -103,16 +96,12 @@ public class UserService : BaseSystemService
     [DisplayName("更新用户")]
     public async Task UpdateUserAsync(UpdateUserRequest input)
     {
-        if (await _userRepository.AsQueryable().Filter(null, true).AnyAsync(u => u.Account == input.Account && u.Id != input.Id))
-        {
-            throw BusinessError.Oh(SystemUserErrorCode.AccountAlreadyExists);
-        }
+        if (await _userRepository.AsQueryable().Filter(null, true).AnyAsync(u => u.Account == input.Account && u.Id != input.Id)) throw BusinessError.Oh(SystemUserErrorCode.AccountAlreadyExists);
 
         await _userRepository.AsUpdateable(input.Adapt<UserEntity>()).IgnoreColumns(true)
-                            .IgnoreColumns(u => new { u.Password, u.IsEnabled, }).ExecuteCommandAsync();
+            .IgnoreColumns(u => new { u.Password, u.IsEnabled }).ExecuteCommandAsync();
 
         await UpdateUserRolesAsync(input);
-
     }
 
     /// <summary>
@@ -122,8 +111,7 @@ public class UserService : BaseSystemService
     /// <returns></returns>
     private async Task UpdateUserRolesAsync(AddUserRequest input)
     {
-        await GrantRoleAsync(new UserRoleRequest { UserId = input.Id, RoleIdList = input.RoleIdList, });
-
+        await GrantRoleAsync(new UserRoleRequest { UserId = input.Id, RoleIdList = input.RoleIdList });
     }
 
     /// <summary>
@@ -149,51 +137,39 @@ public class UserService : BaseSystemService
             // 关键逻辑：读取账号主行快照，软删前按快照版本确认账号未被并发修改。成员授予同样在提交前确认账号快照：
             // 删除先提交则授予冲突重试后复查失败，授予先提交则删除在此冲突重试后清理新授予的成员关系。
             var user = await RowVersionGuard.ReadAsync<UserEntity>(database, input.Id) ?? throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
-            if (user.IsDeleted == true)
-            {
-                throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
-            }
+            if (user.IsDeleted == true) throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
 
-            if (user.AccountType == AccountTypeEnum.SuperAdmin)
-            {
-                throw BusinessError.Oh(SystemUserErrorCode.DeleteSuperAdminForbidden);
-            }
+            if (user.AccountType == AccountTypeEnum.SuperAdmin) throw BusinessError.Oh(SystemUserErrorCode.DeleteSuperAdminForbidden);
 
-            if (user.Id == CurrentUserContext.UserId)
-            {
-                throw BusinessError.Oh(SystemUserErrorCode.DeleteSelfForbidden);
-            }
+            if (user.Id == CurrentUserContext.UserId) throw BusinessError.Oh(SystemUserErrorCode.DeleteSelfForbidden);
 
             // 关键逻辑：删除前先取出全部有效成员授权（含已停用角色对应的行），逐应用留痕依赖这份快照。
             var memberships = await database.Queryable<ApplicationMemberEntity>()
-                                            .Where(member => member.UserId == user.Id)
-                                            .Select(member => new { member.ApplicationId, member.RoleId, })
-                                            .ToListAsync();
+                .Where(member => member.UserId == user.Id)
+                .Select(member => new { member.ApplicationId, member.RoleId })
+                .ToListAsync();
 
             // 显式软删身份主行，保留墓碑供并发授权事务复查，避免仓储 DeleteAsync 直接物理删除；版本条件确认即软删的并发仲裁。
             await RowVersionGuard.ConfirmUnchangedAsync(database, user);
             await database.Updateable<UserEntity>()
-                          .SetColumns(account => account.IsDeleted == true)
-                          .Where(account => account.Id == user.Id)
-                          .ExecuteCommandAsync();
+                .SetColumns(account => account.IsDeleted == true)
+                .Where(account => account.Id == user.Id)
+                .ExecuteCommandAsync();
 
             // 删除用户角色
             await _userRoleService.DeleteUserRoleByUserIdAsync(user.Id);
 
             // 成员授权不做进程内缓存，物理删除后事务提交即生效：该账号既有会话的下一次请求即被拒绝。
             await database.Deleteable<ApplicationMemberEntity>()
-                          .Where(member => member.UserId == user.Id)
-                          .ExecuteCommandAsync();
+                .Where(member => member.UserId == user.Id)
+                .ExecuteCommandAsync();
 
             var operatorId = CurrentUserContext.UserId;
             var operatorAccount = CurrentUserContext.Account;
             var operatorRealName = CurrentUserContext.RealName;
             await SharedAccountAuditRecorder.RecordAccountDeletedAsync(database, operatorId, operatorAccount, operatorRealName, user.Id, user.Account);
 
-            foreach (var applicationGroup in memberships.GroupBy(member => member.ApplicationId).OrderBy(group => group.Key))
-            {
-                await SharedAccountAuditRecorder.RecordMembershipRevokedAsync(database, operatorId, operatorAccount, operatorRealName, applicationGroup.Key, user.Id, user.Account, applicationGroup.Select(member => member.RoleId).ToList());
-            }
+            foreach (var applicationGroup in memberships.GroupBy(member => member.ApplicationId).OrderBy(group => group.Key)) await SharedAccountAuditRecorder.RecordMembershipRevokedAsync(database, operatorId, operatorAccount, operatorRealName, applicationGroup.Key, user.Id, user.Account, applicationGroup.Select(member => member.RoleId).ToList());
         });
     }
 
@@ -230,9 +206,9 @@ public class UserService : BaseSystemService
         input.Adapt(user);
         user.Id = CurrentUserContext.UserId;
         return await _userRepository.AsUpdateable(user)
-                                   // 关键逻辑：启用状态与删除标记属平台账号管理权限，本人资料接口不得改写。
-                                   .IgnoreColumns(u => new { u.CreatedTime, u.CreatedId, u.Account, u.Password, u.AccountType, u.IsEnabled, u.IsDeleted, u.RowVersion, })
-                                   .ExecuteCommandAsync();
+            // 关键逻辑：启用状态与删除标记属平台账号管理权限，本人资料接口不得改写。
+            .IgnoreColumns(u => new { u.CreatedTime, u.CreatedId, u.Account, u.Password, u.AccountType, u.IsEnabled, u.IsDeleted, u.RowVersion })
+            .ExecuteCommandAsync();
     }
 
     /// <summary>
@@ -245,14 +221,11 @@ public class UserService : BaseSystemService
     public async Task<int> SetStatusAsync(UserRequest input)
     {
         var user = await _userRepository.AsQueryable().ClearFilter<ISafeEnabledFilter>()
-                       .FirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
-        if (user.AccountType == AccountTypeEnum.SuperAdmin)
-        {
-            throw BusinessError.Oh(SystemUserErrorCode.ModifySuperAdminStatusForbidden);
-        }
+            .FirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
+        if (user.AccountType == AccountTypeEnum.SuperAdmin) throw BusinessError.Oh(SystemUserErrorCode.ModifySuperAdminStatusForbidden);
 
         user.IsEnabled = input.IsEnabled;
-        return await _userRepository.AsUpdateable(user).UpdateColumns(u => new { u.IsEnabled, }).ExecuteCommandAsync();
+        return await _userRepository.AsUpdateable(user).UpdateColumns(u => new { u.IsEnabled }).ExecuteCommandAsync();
     }
 
     /// <summary>
@@ -283,22 +256,15 @@ public class UserService : BaseSystemService
     public async Task<int> ChangePwdAsync(ChangePwdRequest input)
     {
         var user = await _userRepository.GetFirstAsync(u => u.Id == CurrentUserContext.UserId) ?? throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
-        if (!CryptogramUtility.VerifyPassword(input.PasswordOld, user.Password))
-        {
-            throw BusinessError.Oh(SystemUserErrorCode.OldPasswordMismatch);
-        }
+        if (!CryptogramUtility.VerifyPassword(input.PasswordOld, user.Password)) throw BusinessError.Oh(SystemUserErrorCode.OldPasswordMismatch);
 
         // 验证密码强度
         if (CryptogramUtility.StrongPassword)
-        {
             user.Password = Regex.IsMatch(input.PasswordNew, CryptogramUtility.PasswordStrengthValidation)
-                                ? CryptogramUtility.HashPassword(input.PasswordNew)
-                                : throw BusinessError.Oh(SystemUserErrorCode.PasswordPolicyViolation);
-        }
+                ? CryptogramUtility.HashPassword(input.PasswordNew)
+                : throw BusinessError.Oh(SystemUserErrorCode.PasswordPolicyViolation);
         else
-        {
             user.Password = CryptogramUtility.HashPassword(input.PasswordNew);
-        }
 
         return await _userRepository.AsUpdateable(user).UpdateColumns(u => u.Password).ExecuteCommandAsync();
     }
@@ -318,7 +284,7 @@ public class UserService : BaseSystemService
         await _userRepository.AsUpdateable(user).UpdateColumns(u => u.Password).ExecuteCommandAsync();
         return HttpJsonResultData<ResetPwdResponse>.Success(new ResetPwdResponse
         {
-            NewPassword = password,
+            NewPassword = password
         });
     }
 
@@ -333,5 +299,4 @@ public class UserService : BaseSystemService
     {
         return await _userRoleService.GetUserRoleIdListAsync(userId);
     }
-
 }

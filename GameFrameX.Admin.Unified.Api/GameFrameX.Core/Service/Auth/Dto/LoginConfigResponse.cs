@@ -14,6 +14,7 @@ public class LoginConfigResponse
     /// 是否启用图形验证码
     /// </summary>
     public bool CaptchaEnabled { get; set; }
+
     /// <summary>
     /// 是否启用邮箱自助注册
     /// </summary>

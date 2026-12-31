@@ -47,7 +47,7 @@ public static class HostOpenTelemetryExtensions
                 .AddService(serviceName)
                 .AddAttributes(new[]
                 {
-                    new KeyValuePair<string, object>("deployment.environment", builder.Environment.EnvironmentName),
+                    new KeyValuePair<string, object>("deployment.environment", builder.Environment.EnvironmentName)
                 }))
             .WithTracing(tracing => tracing
                 .AddAspNetCoreInstrumentation()

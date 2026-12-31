@@ -13,10 +13,7 @@ public class MemoryCacheService : ICache
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _locks = new();
     private readonly ConcurrentDictionary<string, object> _values = new();
 
-    public ICollection<string> Keys
-    {
-        get { return _keys.Keys; }
-    }
+    public ICollection<string> Keys => _keys.Keys;
 
     public T Get<T>(string key)
     {
@@ -62,10 +59,7 @@ public class MemoryCacheService : ICache
     public int Remove(string[] keys)
     {
         var count = 0;
-        foreach (var key in keys)
-        {
-            count += Remove(key);
-        }
+        foreach (var key in keys) count += Remove(key);
 
         return count;
     }
@@ -78,23 +72,16 @@ public class MemoryCacheService : ICache
     public T GetOrAdd<T>(string key, Func<string, T> callback, int expire = -1)
     {
 #pragma warning disable CS8600, CS8603, CS8601 // MemoryCache.TryGetValue 命中后 value 由 [MaybeNullWhen(false)] 担保非空；接口 T 不可改
-        if (_cache.TryGetValue(key, out T value))
-        {
-            return value;
-        }
+        if (_cache.TryGetValue(key, out T value)) return value;
 
         value = callback(key);
         _keys[key] = 0;
         _values[key] = value;
 
         if (expire > 0)
-        {
             _cache.Set(key, value, TimeSpan.FromSeconds(expire));
-        }
         else
-        {
             _cache.Set(key, value);
-        }
 
         return value;
 #pragma warning restore CS8600, CS8603, CS8601
@@ -102,10 +89,7 @@ public class MemoryCacheService : ICache
 
     public bool SetExpire(string key, TimeSpan expire)
     {
-        if (!_values.TryGetValue(key, out var value))
-        {
-            return false;
-        }
+        if (!_values.TryGetValue(key, out var value)) return false;
 
         _keys[key] = 0;
         _cache.Set(key, value, expire);
@@ -128,8 +112,8 @@ public class MemoryCacheService : ICache
     {
         var prefix = pattern.TrimEnd('*');
         var results = string.IsNullOrEmpty(prefix)
-                          ? _keys.Keys
-                          : _keys.Keys.Where(k => k.StartsWith(prefix));
+            ? _keys.Keys
+            : _keys.Keys.Where(k => k.StartsWith(prefix));
         return results.Take(maxCount);
     }
 
@@ -150,10 +134,7 @@ public class MemoryCacheService : ICache
 
         public void Dispose()
         {
-            if (_acquired)
-            {
-                _slim.Release();
-            }
+            if (_acquired) _slim.Release();
 
             _locks.TryRemove(_key, out _);
         }

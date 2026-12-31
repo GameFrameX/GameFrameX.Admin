@@ -31,40 +31,26 @@ public static class ExportFilePersistence
     public static async Task<long?> TryPersistAsync(ISqlSugarClient database, string sourceModule, ExportedExcelPayload payload, string?[]? auditSources = null)
     {
         var httpContext = new HttpContextAccessor().HttpContext;
-        if (httpContext == null || string.IsNullOrWhiteSpace(sourceModule) || payload.Bytes.Length == 0)
-        {
-            return null;
-        }
+        if (httpContext == null || string.IsNullOrWhiteSpace(sourceModule) || payload.Bytes.Length == 0) return null;
 
         httpContext.Response.Headers.CacheControl = "no-store";
         httpContext.Response.Headers["X-Content-Type-Options"] = "nosniff";
 
         if (!httpContext.Items.TryGetValue(ApplicationMutationGuard.AuthorizedApplicationKey, out var appObj)
             || appObj is not long applicationId || applicationId <= 0)
-        {
             return null;
-        }
 
         var adapterFactory = httpContext.RequestServices?.GetService<IObjectStorageAdapterFactory>();
-        if (adapterFactory == null)
-        {
-            return null;
-        }
+        if (adapterFactory == null) return null;
 
         var fileTable = database.EntityMaintenance.GetTableName<FileEntity>();
-        if (string.IsNullOrWhiteSpace(fileTable) || !database.DbMaintenance.IsAnyTable(fileTable, false))
-        {
-            return null;
-        }
+        if (string.IsNullOrWhiteSpace(fileTable) || !database.DbMaintenance.IsAnyTable(fileTable, false)) return null;
 
         long.TryParse(httpContext.User.FindFirst(ClaimConst.UserId)?.Value, out var ownerUserId);
         var fileId = SnowFlakeIdHelper.Instance.NextId();
         var filePath = $"Export/{sourceModule}";
         var suffix = Path.GetExtension(payload.FileName);
-        if (string.IsNullOrWhiteSpace(suffix))
-        {
-            suffix = ".xlsx";
-        }
+        if (string.IsNullOrWhiteSpace(suffix)) suffix = ".xlsx";
 
         var fileName = Path.GetFileNameWithoutExtension(payload.FileName);
         var objectKey = $"{filePath}/{fileId}{suffix}";
@@ -72,7 +58,7 @@ public static class ExportFilePersistence
 
         try
         {
-            using (var uploadStream = new MemoryStream(payload.Bytes, writable: false))
+            using (var uploadStream = new MemoryStream(payload.Bytes, false))
             {
                 await target.Adapter.PutAsync(target.Context, uploadStream, objectKey, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", httpContext.RequestAborted);
 
@@ -83,9 +69,10 @@ public static class ExportFilePersistence
                     FileScope = "Application",
                     SourceModule = sourceModule,
                     OwnerUserId = ownerUserId > 0 ? ownerUserId : null,
-                    AuditSuperAdmin = auditSources == null ? null : new GameFrameX.Core.Service.User.CurrentUserContext(new HttpContextAccessor()).SuperAdmin,
+                    AuditSuperAdmin = auditSources == null ? null : new Service.User.CurrentUserContext(new HttpContextAccessor()).SuperAdmin,
                     AuditSources = auditSources == null || auditSources.Any(source => string.IsNullOrWhiteSpace(source) || !source.All(char.IsAsciiLetterOrDigit))
-                        ? null : string.Join(",", auditSources.Order(StringComparer.Ordinal)),
+                        ? null
+                        : string.Join(",", auditSources.Order(StringComparer.Ordinal)),
                     Provider = target.Provider,
                     StorageConfigId = target.StorageConfigId,
                     BucketName = target.Context.Bucket ?? string.Empty,
@@ -96,7 +83,7 @@ public static class ExportFilePersistence
                     FileMd5 = string.Empty,
                     // 导出文件绝不暴露静态直链或公共外链，仅经受控下载端点实时鉴权读取。
                     Url = string.Empty,
-                    IsDeleted = false,
+                    IsDeleted = false
                 };
 
                 try

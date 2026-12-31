@@ -32,10 +32,10 @@ public class OnlineUserService : IAdminApiController
     public async Task<SqlSugarPagedList<OnlineUserResponse>> PageAsync(PageOnlineUserRequest input)
     {
         return await _systemOnlineUerRepository.AsQueryable()
-                                        .WhereIF(!string.IsNullOrWhiteSpace(input.UserName), u => u.UserName.Contains(input.UserName ?? string.Empty))
-                                        .WhereIF(!string.IsNullOrWhiteSpace(input.RealName), u => (u.RealName ?? string.Empty).Contains(input.RealName ?? string.Empty))
-                                        .Select<OnlineUserResponse>()
-                                        .ToPagedListAsync(input.Page, input.PageSize);
+            .WhereIF(!string.IsNullOrWhiteSpace(input.UserName), u => u.UserName.Contains(input.UserName ?? string.Empty))
+            .WhereIF(!string.IsNullOrWhiteSpace(input.RealName), u => (u.RealName ?? string.Empty).Contains(input.RealName ?? string.Empty))
+            .Select<OnlineUserResponse>()
+            .ToPagedListAsync(input.Page, input.PageSize);
     }
 
     /// <summary>
@@ -48,10 +48,7 @@ public class OnlineUserService : IAdminApiController
     [DisplayName("强制下线")]
     public async Task ForceOfflineAsync(OnlineUserEntity user)
     {
-        if (string.IsNullOrEmpty(user.ConnectionId))
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
+        if (string.IsNullOrEmpty(user.ConnectionId)) throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
 
         await _onlineUserHubContext.Clients.Client(user.ConnectionId).ForceOfflineAsync("强制下线");
         await _systemOnlineUerRepository.DeleteAsync(user);
@@ -67,10 +64,7 @@ public class OnlineUserService : IAdminApiController
         if (await _systemConfigService.GetConfigValueAsync<bool>(CommonConst.SysSingleLogin))
         {
             var user = await _systemOnlineUerRepository.GetFirstAsync(u => u.UserId == userId);
-            if (user == null)
-            {
-                return;
-            }
+            if (user == null) return;
 
             await ForceOfflineAsync(user);
         }

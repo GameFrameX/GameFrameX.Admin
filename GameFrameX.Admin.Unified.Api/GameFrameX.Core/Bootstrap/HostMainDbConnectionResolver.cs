@@ -58,10 +58,8 @@ public static class HostMainDbConnectionResolver
         }
 
         if (connectionConfig == null)
-        {
             throw new InvalidOperationException(
                 "数据库主库连接配置缺失：请通过启动参数 --DbType + --ConnectionString（或 DBTYPE + CONNECTIONSTRING 成对环境变量）提供，或在 DbConnection 配置节 / 输出目录共享 Database.json 中配置。");
-        }
 
         MainDatabaseConnectionGuard.EnsureMainDatabase(connectionConfig);
         report?.Invoke(configuration, connectionConfig);
@@ -71,10 +69,7 @@ public static class HostMainDbConnectionResolver
     private static DbConnectionConfig? LoadMainConnectionConfig(IConfiguration configuration)
     {
         var section = configuration.GetSection(DbConnectionConfig.SectionKey);
-        if (!section.Exists())
-        {
-            return null;
-        }
+        if (!section.Exists()) return null;
 
         return section.Get<DbConnectionConfig>();
     }

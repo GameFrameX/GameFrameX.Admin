@@ -26,10 +26,10 @@ public static class HostBootstrapCorsExtensions
             {
                 // 允许所有Origin策略
                 configurePolicy.AllowAnyOrigin()
-                               // 允许任何请求头
-                               .AllowAnyHeader()
-                               // 允许任何请求方法
-                               .AllowAnyMethod();
+                    // 允许任何请求头
+                    .AllowAnyHeader()
+                    // 允许任何请求方法
+                    .AllowAnyMethod();
             });
         });
         return services;

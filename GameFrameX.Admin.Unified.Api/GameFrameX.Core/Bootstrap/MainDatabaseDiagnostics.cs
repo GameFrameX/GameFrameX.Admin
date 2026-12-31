@@ -32,10 +32,7 @@ internal static class MainDatabaseDiagnostics
         var message = Format(configuration, connection);
         LogHelper.Info(message);
         // 容器默认关闭日志框架的控制台输出，启动失败时仍需在标准输出看到诊断。
-        if (!LogOptions.Default.IsConsole)
-        {
-            Console.WriteLine(message);
-        }
+        if (!LogOptions.Default.IsConsole) Console.WriteLine(message);
     }
 
     internal static string Format(IConfiguration configuration, DbConnectionConfig connection)
@@ -50,10 +47,8 @@ internal static class MainDatabaseDiagnostics
         // 与配置绑定的后写优先顺序保持一致，即使两个提供程序恰好给出了相同值。
         var provider = (configuration as IConfigurationRoot)?.Providers.Reverse().FirstOrDefault(item => item.TryGet(key, out _));
         if (provider is MemoryConfigurationProvider && provider.TryGet(key + LauncherOptionsMainDatabase.SourceSuffix, out var source)
-            && source is "--DbType" or "--ConnectionString" or "DBTYPE" or "CONNECTIONSTRING" or "LauncherOptions")
-        {
+                                                    && source is "--DbType" or "--ConnectionString" or "DBTYPE" or "CONNECTIONSTRING" or "LauncherOptions")
             return source;
-        }
 
         return provider switch
         {
@@ -69,19 +64,13 @@ internal static class MainDatabaseDiagnostics
         try
         {
             var content = original.Trim();
-            if (content.Length == 0 || original.Any(character => char.IsControl(character) && character != '\t' || character is '\u2028' or '\u2029'))
-            {
-                return Hidden;
-            }
+            if (content.Length == 0 || original.Any(character => (char.IsControl(character) && character != '\t') || character is '\u2028' or '\u2029')) return Hidden;
 
             // 部署工具可能把整串引号也传入容器。仅在解析时跳过，输出仍沿用原始边界。
             var start = original.Length - original.TrimStart().Length;
             if (content[0] is '"' or '\'')
             {
-                if (content.Length < 2 || content[^1] != content[0])
-                {
-                    return Hidden;
-                }
+                if (content.Length < 2 || content[^1] != content[0]) return Hidden;
 
                 content = content[1..^1];
                 start++;
@@ -98,10 +87,7 @@ internal static class MainDatabaseDiagnostics
                 }
 
                 var match = Field.Match(content, position);
-                if (!match.Success)
-                {
-                    return Hidden;
-                }
+                if (!match.Success) return Hidden;
 
                 var key = match.Groups["key"].Value.TrimEnd();
                 var value = match.Groups["value"];
@@ -111,9 +97,7 @@ internal static class MainDatabaseDiagnostics
                 if ((!builder.TryGetValue(key, out var parsed) && value.Length != 0)
                     || value.Value.EndsWith('\\') || value.Value.EndsWith("\\\"", StringComparison.Ordinal)
                     || value.Value.EndsWith("\\'", StringComparison.Ordinal))
-                {
                     return Hidden;
-                }
 
                 var decoded = parsed?.ToString() ?? string.Empty;
                 var password = key.Equals("Password", StringComparison.OrdinalIgnoreCase) || key.Equals("Pwd", StringComparison.OrdinalIgnoreCase);
@@ -126,10 +110,7 @@ internal static class MainDatabaseDiagnostics
                     var quoteLength = value.Length >= 2 && value.Value[0] is '"' or '\'' ? 1 : 0;
                     result.Append(content, position, value.Index - position + quoteLength);
                     result.Append(Hidden);
-                    if (password)
-                    {
-                        result.Append($"(len={decoded.Length})");
-                    }
+                    if (password) result.Append($"(len={decoded.Length})");
 
                     var end = value.Index + value.Length - quoteLength;
                     result.Append(content, end, position + match.Length - end);

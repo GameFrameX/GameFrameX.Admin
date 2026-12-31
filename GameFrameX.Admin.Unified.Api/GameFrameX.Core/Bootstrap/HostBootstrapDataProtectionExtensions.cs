@@ -48,8 +48,8 @@ public static class HostBootstrapDataProtectionExtensions
         {
             // 组合期 DI 未接线，static Serilog 是 SilentLogger 会吞日志——按 HostMainDbConnectionResolver 房规走 Console
             Console.Error.WriteLine($"[Error] DataProtection 密钥环目录不可写，新密钥将无法生成/轮换（已有密钥仍可读取；host 继续运行，业务不受影响）。" +
-                $" Path={keyDirectory.FullName} Error={exception.Message}" +
-                $" 修复指引：检查该目录挂载——宿主 bind mount 属主须匹配容器 app 用户（镜像 $APP_UID），或改用 named volume（首挂自动继承镜像内 chown）；移除只读挂载(:ro)；SELinux 环境追加 :z 标签。");
+                                    $" Path={keyDirectory.FullName} Error={exception.Message}" +
+                                    $" 修复指引：检查该目录挂载——宿主 bind mount 属主须匹配容器 app 用户（镜像 $APP_UID），或改用 named volume（首挂自动继承镜像内 chown）；移除只读挂载(:ro)；SELinux 环境追加 :z 标签。");
             Console.Error.Flush();
         }
     }

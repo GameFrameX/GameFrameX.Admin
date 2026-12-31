@@ -10,8 +10,8 @@ public static class PackageVersionQuery
         string applicationVersion, string language, string assetPackageName)
     {
         return query.Where(version => version.ApplicationId == applicationId && version.IsDeleted == false
-            && version.Package == packageName && version.AppVersion == applicationVersion
-            && version.Language == language && version.AssetPackageName == assetPackageName);
+                                                                             && version.Package == packageName && version.AppVersion == applicationVersion
+                                                                             && version.Language == language && version.AssetPackageName == assetPackageName);
     }
 
     public static ISugarQueryable<GameAppReleaseVersionEntity> Releases(
@@ -19,6 +19,6 @@ public static class PackageVersionQuery
         string applicationVersion, string language)
     {
         return query.Where(version => version.ApplicationId == applicationId && version.IsDeleted == false
-            && version.Package == packageName && version.AppVersion == applicationVersion && version.Language == language);
+                                                                             && version.Package == packageName && version.AppVersion == applicationVersion && version.Language == language);
     }
 }

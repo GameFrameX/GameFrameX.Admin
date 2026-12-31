@@ -15,28 +15,25 @@ public sealed class ApplicationPlayerProfileService
     {
         this.database = database;
     }
+
     /// <summary>只读核对应用、账号、处罚与已有档案。无档案时返回空，不建立玩家关联。</summary>
     /// <remarks>Checks admission without creating a profile. Callers must independently verify ownership.</remarks>
     public async Task<GameAppPlayerProfileEntity?> FindEligibleProfileAsync(long applicationId, long userId)
     {
-        if (applicationId <= 0 || userId <= 0)
-            { throw new BadHttpRequestException("归属或身份无效", 403); }
-        if (!await database.Queryable<GameFrameX.Entity.Business.ApplicationEntity>().AnyAsync(x => x.Id == applicationId && x.IsEnabled == true && x.IsDeleted == false))
-            { throw new BadHttpRequestException("应用不可用", 404); }
+        if (applicationId <= 0 || userId <= 0) throw new BadHttpRequestException("归属或身份无效", 403);
+        if (!await database.Queryable<ApplicationEntity>().AnyAsync(x => x.Id == applicationId && x.IsEnabled == true && x.IsDeleted == false)) throw new BadHttpRequestException("应用不可用", 404);
         var user = await database.Queryable<GameUserEntity>().FirstAsync(x => x.Id == userId && x.IsDeleted == false);
-        if (user == null || user.Status != GameUserStatus.Active)
-            { throw new BadHttpRequestException("账号不可用", 403); }
+        if (user == null || user.Status != GameUserStatus.Active) throw new BadHttpRequestException("账号不可用", 403);
 
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         if (await database.Queryable<GamePenaltyEntity>().AnyAsync(x => x.ApplicationId == applicationId
-            && x.TargetType == PenaltyTargetTypeEnum.Account && x.TargetId == userId.ToString()
-            && x.Status == PenaltyStatusEnum.Active && (x.ExpireTime == null || x.ExpireTime > now)
-            && (x.ActionType == PenaltyActionTypeEnum.Ban || x.ActionType == PenaltyActionTypeEnum.RestrictLogin)))
-            { throw new BadHttpRequestException("应用玩家已受限制", 403); }
+                                                                        && x.TargetType == PenaltyTargetTypeEnum.Account && x.TargetId == userId.ToString()
+                                                                        && x.Status == PenaltyStatusEnum.Active && (x.ExpireTime == null || x.ExpireTime > now)
+                                                                        && (x.ActionType == PenaltyActionTypeEnum.Ban || x.ActionType == PenaltyActionTypeEnum.RestrictLogin)))
+            throw new BadHttpRequestException("应用玩家已受限制", 403);
         // 普通查询的软删过滤不能用于首次建档判定，停用行仍占有唯一身份。
         var profile = await FindAsync(applicationId, userId);
-        if (profile != null && (profile.IsDeleted == true || profile.Status != 0))
-            { throw new BadHttpRequestException("应用玩家档案不可用", 403); }
+        if (profile != null && (profile.IsDeleted == true || profile.Status != 0)) throw new BadHttpRequestException("应用玩家档案不可用", 403);
         return profile;
     }
 
@@ -54,22 +51,25 @@ public sealed class ApplicationPlayerProfileService
             {
                 await database.Insertable(new GameAppPlayerProfileEntity
                 {
-                    ApplicationId = applicationId, UserId = userId, Status = 0,
+                    ApplicationId = applicationId, UserId = userId, Status = 0
                 }).ExecuteCommandAsync();
             }
             catch
             {
                 // 只有并发者确实插入同一唯一行才接受冲突；其余数据库错误原样上抛。
                 profile = await FindAsync(applicationId, userId);
-                if (profile == null) { throw; }
+                if (profile == null) throw;
             }
+
             profile ??= await FindAsync(applicationId, userId);
         }
-        if (profile == null || profile.IsDeleted == true || profile.Status != 0)
-            { throw new BadHttpRequestException("应用玩家档案不可用", 403); }
+
+        if (profile == null || profile.IsDeleted == true || profile.Status != 0) throw new BadHttpRequestException("应用玩家档案不可用", 403);
     }
 
-    private Task<GameAppPlayerProfileEntity> FindAsync(long applicationId, long userId) =>
-        database.Queryable<GameAppPlayerProfileEntity>().ClearFilter()
+    private Task<GameAppPlayerProfileEntity> FindAsync(long applicationId, long userId)
+    {
+        return database.Queryable<GameAppPlayerProfileEntity>().ClearFilter()
             .FirstAsync(x => x.ApplicationId == applicationId && x.UserId == userId);
+    }
 }

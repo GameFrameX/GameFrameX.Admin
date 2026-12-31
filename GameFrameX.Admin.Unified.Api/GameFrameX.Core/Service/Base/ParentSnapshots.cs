@@ -20,7 +20,7 @@ public sealed class ParentSnapshots
     /// <returns>释放时恢复外层作用域的句柄</returns>
     public static IDisposable BeginScope()
     {
-        if (Current.Value != null) { return new Restore(null); }
+        if (Current.Value != null) return new Restore(null);
         var scope = new ParentSnapshots();
         Current.Value = scope;
         return new Restore(() => Current.Value = null);
@@ -37,7 +37,7 @@ public sealed class ParentSnapshots
     /// <param name="database">当前事务所在的数据库客户端</param>
     public static async Task ConfirmPendingAsync(ISqlSugarClient database)
     {
-        if (Current.Value is { } pending) { await pending.ConfirmAsync(database); }
+        if (Current.Value is { } pending) await pending.ConfirmAsync(database);
     }
 
     /// <summary>记录一张快照；同一事务内重复读取同一行只确认一次，以首次读取的版本为准。</summary>
@@ -61,9 +61,8 @@ public sealed class ParentSnapshots
     public ParentSnapshots Merge(ParentSnapshots other)
     {
         foreach (var row in other._rows)
-        {
-            if (!_rows.Any(existing => existing.EntityType == row.EntityType && existing.Id == row.Id)) { _rows.Add(row); }
-        }
+            if (!_rows.Any(existing => existing.EntityType == row.EntityType && existing.Id == row.Id))
+                _rows.Add(row);
 
         return this;
     }
@@ -72,17 +71,14 @@ public sealed class ParentSnapshots
     /// <param name="database">当前事务所在的数据库客户端</param>
     public async Task ConfirmAsync(ISqlSugarClient database)
     {
-        foreach (var row in _rows)
-        {
-            await row.Confirm(database);
-        }
+        foreach (var row in _rows) await row.Confirm(database);
 
         _rows.Clear();
     }
 
     private void Add(ParentSnapshot snapshot)
     {
-        if (_rows.Any(row => row.EntityType == snapshot.EntityType && row.Id == snapshot.Id)) { return; }
+        if (_rows.Any(row => row.EntityType == snapshot.EntityType && row.Id == snapshot.Id)) return;
         _rows.Add(snapshot);
     }
 
@@ -90,8 +86,14 @@ public sealed class ParentSnapshots
     {
         private readonly Action? _restore;
 
-        public Restore(Action? restore) { _restore = restore; }
+        public Restore(Action? restore)
+        {
+            _restore = restore;
+        }
 
-        public void Dispose() { _restore?.Invoke(); }
+        public void Dispose()
+        {
+            _restore?.Invoke();
+        }
     }
 }

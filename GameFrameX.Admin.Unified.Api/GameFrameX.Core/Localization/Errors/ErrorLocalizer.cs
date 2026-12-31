@@ -27,10 +27,7 @@ public static class ErrorLocalizer
     public static string Localize(int code, string? cultureName = null)
     {
         var name = cultureName ?? CultureInfo.CurrentUICulture.Name;
-        if (ErrorSegmentRegistry.Texts.TryGetValue(code, out var text))
-        {
-            return IsEnglishCulture(name) ? text.EnUS : text.ZhCN;
-        }
+        if (ErrorSegmentRegistry.Texts.TryGetValue(code, out var text)) return IsEnglishCulture(name) ? text.EnUS : text.ZhCN;
 
         return code.ToString(CultureInfo.InvariantCulture);
     }
@@ -42,10 +39,7 @@ public static class ErrorLocalizer
     {
         var english = IsEnglishCulture(cultureName);
         var table = new Dictionary<string, string>();
-        foreach (var pair in ErrorSegmentRegistry.Texts)
-        {
-            table[pair.Key.ToString(CultureInfo.InvariantCulture)] = english ? pair.Value.EnUS : pair.Value.ZhCN;
-        }
+        foreach (var pair in ErrorSegmentRegistry.Texts) table[pair.Key.ToString(CultureInfo.InvariantCulture)] = english ? pair.Value.EnUS : pair.Value.ZhCN;
 
         return table;
     }

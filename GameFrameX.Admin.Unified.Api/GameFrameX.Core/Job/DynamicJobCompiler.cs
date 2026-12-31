@@ -14,10 +14,7 @@ public class DynamicJobCompiler
     {
         var jobAssembly = DynamicCSharpCompiler.Compile(script);
         var jobType = jobAssembly.GetTypes().FirstOrDefault(u => typeof(IJob).IsAssignableFrom(u));
-        if (jobType == null)
-        {
-            throw new InvalidOperationException("编译产物中未找到实现 IJob 的类型。");
-        }
+        if (jobType == null) throw new InvalidOperationException("编译产物中未找到实现 IJob 的类型。");
 
         return jobType;
     }

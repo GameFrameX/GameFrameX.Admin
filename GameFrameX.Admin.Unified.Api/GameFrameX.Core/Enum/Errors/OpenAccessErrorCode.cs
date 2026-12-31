@@ -34,5 +34,5 @@ public enum OpenAccessErrorCode
     /// 接口范围为空或格式无效
     /// </summary>
     [ErrorText("接口范围为空或格式无效", "Scopes are empty or invalid")]
-    ScopesEmptyOrInvalid = 31300006,
+    ScopesEmptyOrInvalid = 31300006
 }

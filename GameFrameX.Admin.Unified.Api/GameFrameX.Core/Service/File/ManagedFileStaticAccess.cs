@@ -24,18 +24,19 @@ public static class ManagedFileStaticAccess
                     return;
                 }
             }
+
             await next();
         });
     }
 
     private static readonly string[] ProtectedDirectoryPrefixes =
     {
-        "/upload/", "/uploads/", "/export/", "/exports/", "/protected/", "/private/", "/files/",
+        "/upload/", "/uploads/", "/export/", "/exports/", "/protected/", "/private/", "/files/"
     };
 
     private static readonly HashSet<string> ProtectedDocumentExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".xlsx", ".xls", ".csv", ".tsv", ".zip", ".tar", ".gz", ".pdf", ".doc", ".docx", ".txt", ".json", ".log", ".bak", ".sql",
+        ".xlsx", ".xls", ".csv", ".tsv", ".zip", ".tar", ".gz", ".pdf", ".doc", ".docx", ".txt", ".json", ".log", ".bak", ".sql"
     };
 
     /// <summary>
@@ -47,7 +48,7 @@ public static class ManagedFileStaticAccess
     public static async Task<bool> CanServeAsync(ISqlSugarClient database, string path, string absoluteUrl)
     {
         var normalized = NormalizePath(path);
-        if (string.IsNullOrEmpty(normalized)) { return false; }
+        if (string.IsNullOrEmpty(normalized)) return false;
         var trimmed = normalized.TrimStart('/');
         var name = Path.GetFileNameWithoutExtension(normalized);
         var generated = long.TryParse(name, out var id) && id > 0;
@@ -55,27 +56,27 @@ public static class ManagedFileStaticAccess
 
         var candidates = await database.Queryable<FileEntity>().ClearFilter()
             .Where(file => file.Url == path || file.Url == normalized || file.Url == trimmed || file.Url == absoluteUrl
-                || (generated && file.Id == id)
-                || (file.Url != null && file.Url.EndsWith(normalized))
-                || (file.FileName == name && (file.Suffix == suffix || string.IsNullOrEmpty(suffix))))
+                           || (generated && file.Id == id)
+                           || (file.Url != null && file.Url.EndsWith(normalized))
+                           || (file.FileName == name && (file.Suffix == suffix || string.IsNullOrEmpty(suffix))))
             .ToListAsync();
         var files = candidates.Where(file => MatchesPath(file, path, normalized, trimmed, absoluteUrl, generated, id)).ToList();
         if (files.Count == 0)
         {
-            if (generated) { return false; }
-            if (ProtectedDirectoryPrefixes.Any(prefix => normalized.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))) { return false; }
-            if (!string.IsNullOrEmpty(suffix) && ProtectedDocumentExtensions.Contains(suffix)) { return false; }
+            if (generated) return false;
+            if (ProtectedDirectoryPrefixes.Any(prefix => normalized.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))) return false;
+            if (!string.IsNullOrEmpty(suffix) && ProtectedDocumentExtensions.Contains(suffix)) return false;
             return true;
         }
 
         // 同一物理对象若存在多份归属记录，只有全部为明确的公开头像素材才允许静态服务。
         return files.All(file => file.IsDeleted == false && file.ApplicationId == null
-            && file.FileScope == "Self" && file.OwnerUserId > 0 && file.SourceModule == "avatar");
+                                                         && file.FileScope == "Self" && file.OwnerUserId > 0 && file.SourceModule == "avatar");
     }
 
     private static string NormalizePath(string rawPath)
     {
-        if (string.IsNullOrWhiteSpace(rawPath)) { return string.Empty; }
+        if (string.IsNullOrWhiteSpace(rawPath)) return string.Empty;
         var withoutQuery = rawPath.Split('?', '#')[0];
         string decoded;
         try
@@ -88,47 +89,37 @@ public static class ManagedFileStaticAccess
         }
 
         var normalized = decoded.Replace('\\', '/').Trim();
-        while (normalized.Contains("//", StringComparison.Ordinal))
-        {
-            normalized = normalized.Replace("//", "/", StringComparison.Ordinal);
-        }
+        while (normalized.Contains("//", StringComparison.Ordinal)) normalized = normalized.Replace("//", "/", StringComparison.Ordinal);
 
         return normalized.StartsWith('/') ? normalized : "/" + normalized;
     }
 
     private static bool MatchesPath(FileEntity file, string rawPath, string normalized, string trimmed, string absoluteUrl, bool generated, long id)
     {
-        if (generated && file.Id == id) { return true; }
+        if (generated && file.Id == id) return true;
         if (!string.IsNullOrWhiteSpace(file.Url))
         {
             if (string.Equals(file.Url, rawPath, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(file.Url, normalized, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(file.Url, trimmed, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(file.Url, absoluteUrl, StringComparison.OrdinalIgnoreCase))
-            {
                 return true;
-            }
 
             if (Uri.TryCreate(file.Url, UriKind.Absolute, out var uri)
                 && string.Equals(NormalizePath(uri.AbsolutePath), normalized, StringComparison.OrdinalIgnoreCase))
-            {
                 return true;
-            }
 
-            if (string.Equals(NormalizePath(file.Url), normalized, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
+            if (string.Equals(NormalizePath(file.Url), normalized, StringComparison.OrdinalIgnoreCase)) return true;
         }
 
         var directory = (file.FilePath ?? string.Empty).Replace('\\', '/').Trim('/');
         var fileSuffix = file.Suffix ?? string.Empty;
         var idPath = string.IsNullOrEmpty(directory) ? $"/{file.Id}{fileSuffix}" : $"/{directory}/{file.Id}{fileSuffix}";
-        if (string.Equals(idPath, normalized, StringComparison.OrdinalIgnoreCase)) { return true; }
+        if (string.Equals(idPath, normalized, StringComparison.OrdinalIgnoreCase)) return true;
         if (!string.IsNullOrWhiteSpace(file.FileName))
         {
             var namedPath = string.IsNullOrEmpty(directory) ? $"/{file.FileName}{fileSuffix}" : $"/{directory}/{file.FileName}{fileSuffix}";
-            if (string.Equals(namedPath, normalized, StringComparison.OrdinalIgnoreCase)) { return true; }
+            if (string.Equals(namedPath, normalized, StringComparison.OrdinalIgnoreCase)) return true;
         }
 
         return false;

@@ -36,8 +36,8 @@ public sealed class PlatformCaptchaConfigService : IAdminApiController
     {
         var config = await _systemConfigRepository.GetFirstAsync(u => u.Code == PlatformCaptchaConfigConstants.ConfigCode);
         var settings = config == null || string.IsNullOrWhiteSpace(config.Value)
-                           ? CreateDefaultSettings()
-                           : PlatformCaptchaConfigProvider.Deserialize(config.Value);
+            ? CreateDefaultSettings()
+            : PlatformCaptchaConfigProvider.Deserialize(config.Value);
 
         PlatformCaptchaConfigProvider.Validate(settings);
         return ToOutput(settings, config?.UpdateTime);
@@ -59,8 +59,8 @@ public sealed class PlatformCaptchaConfigService : IAdminApiController
         {
             var config = await _systemConfigRepository.GetFirstAsync(u => u.Code == PlatformCaptchaConfigConstants.ConfigCode);
             var current = config == null || string.IsNullOrWhiteSpace(config.Value)
-                              ? CreateDefaultSettings()
-                              : PlatformCaptchaConfigProvider.Deserialize(config.Value);
+                ? CreateDefaultSettings()
+                : PlatformCaptchaConfigProvider.Deserialize(config.Value);
 
             var next = ToSettings(input, Math.Max(current.Version, 0) + 1);
             var value = PlatformCaptchaConfigProvider.Serialize(next);
@@ -77,7 +77,7 @@ public sealed class PlatformCaptchaConfigService : IAdminApiController
                         SysFlag = YesNoEnum.Y,
                         GroupCode = "Security",
                         OrderNo = 20,
-                        Remark = "平台私有登录图形验证码配置",
+                        Remark = "平台私有登录图形验证码配置"
                     };
                     await _systemConfigRepository.InsertAsync(config);
                 }
@@ -92,25 +92,22 @@ public sealed class PlatformCaptchaConfigService : IAdminApiController
                 var originalValue = config.Value;
                 var now = TimerHelper.UnixTimeSeconds();
                 var affected = await _systemConfigRepository.AsUpdateable()
-                                                     .SetColumns(u => new SystemConfigEntity
-                                                     {
-                                                         Name = "平台图形验证码配置",
-                                                         Value = value,
-                                                         SysFlag = YesNoEnum.Y,
-                                                         GroupCode = "Security",
-                                                         Remark = "平台私有登录图形验证码配置",
-                                                         UpdateTime = now,
-                                                     })
-                                                     .Where(u => u.Id == config.Id && u.Value == originalValue)
-                                                     .ExecuteCommandAsync();
+                    .SetColumns(u => new SystemConfigEntity
+                    {
+                        Name = "平台图形验证码配置",
+                        Value = value,
+                        SysFlag = YesNoEnum.Y,
+                        GroupCode = "Security",
+                        Remark = "平台私有登录图形验证码配置",
+                        UpdateTime = now
+                    })
+                    .Where(u => u.Id == config.Id && u.Value == originalValue)
+                    .ExecuteCommandAsync();
 
                 if (affected == 0)
                 {
                     // 并发写入已改变 Value（含版本），重读重算后重试，保证版本单调递增。
-                    if (attempt < maxAttempts - 1)
-                    {
-                        continue;
-                    }
+                    if (attempt < maxAttempts - 1) continue;
 
                     throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
                 }
@@ -140,7 +137,7 @@ public sealed class PlatformCaptchaConfigService : IAdminApiController
             ExpirySeconds = settings.ExpirySeconds,
             IgnoreCase = settings.IgnoreCase,
             ImageOption = ToImageInput(settings.ImageOption),
-            UpdateTime = updateTime,
+            UpdateTime = updateTime
         };
     }
 
@@ -170,8 +167,8 @@ public sealed class PlatformCaptchaConfigService : IAdminApiController
                 BackgroundColor = input.ImageOption.BackgroundColor?.Trim() ?? string.Empty,
                 ForegroundColors = input.ImageOption.ForegroundColors?.Trim() ?? string.Empty,
                 Quality = input.ImageOption.Quality,
-                TextBold = input.ImageOption.TextBold,
-            },
+                TextBold = input.ImageOption.TextBold
+            }
         };
         PlatformCaptchaConfigProvider.Validate(settings);
         return settings;
@@ -195,7 +192,7 @@ public sealed class PlatformCaptchaConfigService : IAdminApiController
             BackgroundColor = image.BackgroundColor,
             ForegroundColors = image.ForegroundColors,
             Quality = image.Quality,
-            TextBold = image.TextBold,
+            TextBold = image.TextBold
         };
     }
 }

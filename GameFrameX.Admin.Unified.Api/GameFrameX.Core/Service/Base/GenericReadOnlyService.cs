@@ -21,16 +21,13 @@ public abstract class GenericReadOnlyService<TEntity, TResponse, TPageRequest>
     /// </summary>
     protected static void EnsureInputNotNull(object input)
     {
-        if (input is null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-        }
+        if (input is null) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
     }
 
     /// <summary>
     /// 分页查询
     /// </summary>
-    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [Authorization.ApplicationReadAction]
     [HttpPost(CrudActionRoutes.Page)]
     [ApiDescriptionSettings(Name = "Page")]
     public virtual async Task<SqlSugarPagedList<TResponse>> PageAsync(TPageRequest input)
@@ -39,17 +36,14 @@ public abstract class GenericReadOnlyService<TEntity, TResponse, TPageRequest>
         var query = await BuildScopedPageQueryAsync(input, CrudActionRoutes.Page);
         query = ApplyOrdering(query, input);
         var result = await query.ToPagedListAsync(input.Page, input.PageSize);
-        foreach (var item in result.Items) { PreparePageResponse(item); }
+        foreach (var item in result.Items) PreparePageResponse(item);
         return result;
     }
 
     /// <summary>
     /// 默认排序字段名，子类可 override
     /// </summary>
-    protected virtual string DefaultSortField
-    {
-        get { return nameof(EntityBasic.CreatedTime); }
-    }
+    protected virtual string DefaultSortField => nameof(EntityBasic.CreatedTime);
 
     /// <summary>
     /// 应用排序，子类可 override 自定义排序逻辑
@@ -66,14 +60,14 @@ public abstract class GenericReadOnlyService<TEntity, TResponse, TPageRequest>
     protected virtual ISugarQueryable<TResponse> BuildPageQuery(TPageRequest input)
     {
         return Repository.AsQueryable()
-                         .Where(u => u.IsDeleted == false)
-                         .Select<TResponse>();
+            .Where(u => u.IsDeleted == false)
+            .Select<TResponse>();
     }
 
     /// <summary>通过实体主键子查询在分页和计数前限定范围；响应 DTO 无须携带应用标识。</summary>
     private async Task<ISugarQueryable<TResponse>> BuildScopedPageQueryAsync(TPageRequest input, string action)
     {
-        if (!GameFrameX.Core.Service.Application.ApplicationReadQuery.Supports(typeof(TEntity))) { return BuildPageQuery(input); }
+        if (!Application.ApplicationReadQuery.Supports(typeof(TEntity))) return BuildPageQuery(input);
         var visible = await ReadQueryAsync(action);
         // 子类可自由投影或联表；外层交集使用响应契约的主键，不依赖其是否暴露应用字段。
         // 显式使用主键表达式和类型参数，避免字符串重载把子查询对象当作普通值参数。
@@ -88,7 +82,7 @@ public abstract class GenericReadOnlyService<TEntity, TResponse, TPageRequest>
         private static Expression<Func<TResponse, object>> Build()
         {
             var response = Expression.Parameter(typeof(TResponse), "response");
-            return Expression.Lambda<Func<TResponse, object>>(Expression.Convert(Expression.Property(response, nameof(GameFrameX.Entity.Base.EntityBasic.Id)), typeof(object)), response);
+            return Expression.Lambda<Func<TResponse, object>>(Expression.Convert(Expression.Property(response, nameof(EntityBasic.Id)), typeof(object)), response);
         }
     }
 
@@ -119,10 +113,7 @@ public abstract class GenericReadOnlyService<TEntity, TResponse, TPageRequest>
         var exportQuery = ApplyOrdering(await BuildScopedPageQueryAsync(query, CrudActionRoutes.Export), query);
 
         // 先完成应用和动作授权，过滤后没有可导出列时不查数据、不落盘。
-        if (!DataExportHelper.HasExportableColumn<TResponse>(columns))
-        {
-            return new NoContentResult();
-        }
+        if (!DataExportHelper.HasExportableColumn<TResponse>(columns)) return new NoContentResult();
 
         List<TResponse> rows;
         if (range == ExportRangeEnum.CurrentPage)
@@ -136,12 +127,9 @@ public abstract class GenericReadOnlyService<TEntity, TResponse, TPageRequest>
             rows = await exportQuery.Take(maximumRows).ToListAsync();
         }
 
-        if (rows.Count == 0)
-        {
-            return new NoContentResult();
-        }
+        if (rows.Count == 0) return new NoContentResult();
 
-        foreach (var item in rows) { PrepareExportResponse(item); }
+        foreach (var item in rows) PrepareExportResponse(item);
         var payload = await DataExportHelper.BuildExcelPayloadAsync(rows, columns, fileSuffix);
         await ExportFilePersistence.TryPersistAsync(Repository.Context, AdminApiRouteNaming.ControllerRouteSegment(GetType()), payload);
         return DataExportHelper.BuildFileStreamResult(payload);
@@ -150,22 +138,30 @@ public abstract class GenericReadOnlyService<TEntity, TResponse, TPageRequest>
     /// <summary>
     /// 详情
     /// </summary>
-    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [Authorization.ApplicationReadAction]
     [HttpGet(CrudActionRoutes.Detail)]
     public virtual async Task<TResponse> GetAsync([FromQuery] BaseIdRequest input)
     {
         var entity = await InnerGetAsync(input);
-        if (entity == null) { return MissingDetail(); }
+        if (entity == null) return MissingDetail();
         var response = entity.Adapt<TResponse>();
         await PrepareDetailResponseAsync(entity, response);
         return response;
     }
 
-    protected virtual TResponse MissingDetail() => default!;
+    protected virtual TResponse MissingDetail()
+    {
+        return default!;
+    }
 
-    protected virtual void PreparePageResponse(TResponse response) { }
+    protected virtual void PreparePageResponse(TResponse response)
+    {
+    }
 
-    protected virtual void PrepareExportResponse(TResponse response) => PreparePageResponse(response);
+    protected virtual void PrepareExportResponse(TResponse response)
+    {
+        PreparePageResponse(response);
+    }
 
     protected virtual Task PrepareDetailResponseAsync(TEntity entity, TResponse response)
     {
@@ -183,10 +179,7 @@ public abstract class GenericReadOnlyService<TEntity, TResponse, TPageRequest>
     /// <param name="field">时间戳字段选择器（如 row => row.StartTime）</param>
     protected static ISugarQueryable<T> ApplyDateRangeFilter<T>(ISugarQueryable<T> query, List<long?> range, Expression<Func<T, long?>> field)
     {
-        if (range == null || range.Count == 0)
-        {
-            return query;
-        }
+        if (range == null || range.Count == 0) return query;
 
         var start = range[0];
         query = query.WhereIF(start.HasValue, Compare(field, Expression.GreaterThan, start));

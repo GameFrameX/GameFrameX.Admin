@@ -25,10 +25,7 @@ public static class GameServerConfigBaselineSeed
         var assembly = Assembly.GetExecutingAssembly();
         using (var stream = assembly.GetManifestResourceStream(ResourceName))
         {
-            if (stream == null)
-            {
-                throw new InvalidOperationException("嵌入资源缺失：" + ResourceName);
-            }
+            if (stream == null) throw new InvalidOperationException("嵌入资源缺失：" + ResourceName);
 
             using (var document = JsonDocument.Parse(stream))
             {
@@ -46,7 +43,7 @@ public static class GameServerConfigBaselineSeed
                         Description = "原厂出厂基线（种子）",
                         CreatedTime = SeedTime,
                         UpdateTime = SeedTime,
-                        Id = IdBase + index,
+                        Id = IdBase + index
                     });
                     index++;
                 }

@@ -32,10 +32,7 @@ public sealed class PlatformJwtConfigService : IAdminApiController
     public async Task<PlatformJwtConfigResponse> DetailAsync()
     {
         var config = await _systemConfigRepository.GetFirstAsync(u => u.Code == PlatformJwtConfigConstants.ConfigCode);
-        if (config == null || string.IsNullOrWhiteSpace(config.Value))
-        {
-            return new PlatformJwtConfigResponse();
-        }
+        if (config == null || string.IsNullOrWhiteSpace(config.Value)) return new PlatformJwtConfigResponse();
 
         var settings = Deserialize(config.Value);
         PlatformJwtRuntimeProvider.Validate(settings, false);
@@ -51,7 +48,7 @@ public sealed class PlatformJwtConfigService : IAdminApiController
             ValidateAudience = settings.ValidateAudience,
             ValidateLifetime = settings.ValidateLifetime,
             TokenVersion = settings.TokenVersion,
-            UpdateTime = config.UpdateTime,
+            UpdateTime = config.UpdateTime
         };
     }
 
@@ -66,12 +63,12 @@ public sealed class PlatformJwtConfigService : IAdminApiController
     {
         var config = await _systemConfigRepository.GetFirstAsync(u => u.Code == PlatformJwtConfigConstants.ConfigCode);
         var current = config == null || string.IsNullOrWhiteSpace(config.Value)
-                          ? new PlatformJwtSettings()
-                          : Deserialize(config.Value);
+            ? new PlatformJwtSettings()
+            : Deserialize(config.Value);
 
         var nextSigningKey = input.IssuerSigningKey == PlatformJwtConfigConstants.MaskedSigningKey
-                                 ? current.IssuerSigningKey
-                                 : input.IssuerSigningKey?.Trim();
+            ? current.IssuerSigningKey
+            : input.IssuerSigningKey?.Trim();
 
         var next = new PlatformJwtSettings
         {
@@ -79,7 +76,7 @@ public sealed class PlatformJwtConfigService : IAdminApiController
             ValidIssuer = input.ValidIssuer?.Trim() ?? string.Empty,
             ValidAudience = input.ValidAudience?.Trim() ?? string.Empty,
             ClockSkew = input.ClockSkew,
-            TokenVersion = Math.Max(current.TokenVersion, 0) + 1,
+            TokenVersion = Math.Max(current.TokenVersion, 0) + 1
         };
         PlatformJwtRuntimeProvider.Validate(next, true);
 
@@ -94,7 +91,7 @@ public sealed class PlatformJwtConfigService : IAdminApiController
                 SysFlag = YesNoEnum.Y,
                 GroupCode = "Security",
                 OrderNo = 10,
-                Remark = "平台私有JWT签名与验证配置",
+                Remark = "平台私有JWT签名与验证配置"
             };
             await _systemConfigRepository.InsertAsync(config);
         }
@@ -105,7 +102,7 @@ public sealed class PlatformJwtConfigService : IAdminApiController
             config.SysFlag = YesNoEnum.Y;
             config.GroupCode = "Security";
             config.Remark = "平台私有JWT签名与验证配置";
-            await _systemConfigRepository.AsUpdateable(config).UpdateColumns(u => new { u.Name, u.Value, u.SysFlag, u.GroupCode, u.Remark, u.UpdateTime, }).ExecuteCommandAsync();
+            await _systemConfigRepository.AsUpdateable(config).UpdateColumns(u => new { u.Name, u.Value, u.SysFlag, u.GroupCode, u.Remark, u.UpdateTime }).ExecuteCommandAsync();
         }
 
         _systemCacheService.Remove(PlatformJwtConfigConstants.ConfigCode);
@@ -116,7 +113,7 @@ public sealed class PlatformJwtConfigService : IAdminApiController
         try
         {
             ArgumentNullException.ThrowIfNull(value);
-            return JsonHelper.DeserializeFromUtf8Bytes<PlatformJwtSettings>(System.Text.Encoding.UTF8.GetBytes(value), JsonSerializerOptions.Web) ?? throw new JsonException();
+            return JsonHelper.DeserializeFromUtf8Bytes<PlatformJwtSettings>(Encoding.UTF8.GetBytes(value), JsonSerializerOptions.Web) ?? throw new JsonException();
         }
         catch (JsonException)
         {

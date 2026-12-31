@@ -77,5 +77,5 @@ public enum OnlineModerationErrorCode
     PenaltyNotFound = 31700015,
 
     [ErrorText("处罚不是生效状态，无法撤销", "Only active penalties may be revoked")]
-    RevocationRequiresActivePenalty = 31700016,
+    RevocationRequiresActivePenalty = 31700016
 }

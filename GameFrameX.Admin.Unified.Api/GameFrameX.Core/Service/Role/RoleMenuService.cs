@@ -34,8 +34,8 @@ public class RoleMenuService
     public async Task<List<long>> GetRoleMenuIdListAsync(List<long> roleIdList)
     {
         var menuIdList = await _systemRoleMenuRepository.AsQueryable()
-                                                 .Where(u => roleIdList.Contains(u.RoleId))
-                                                 .Select(u => u.MenuId).ToListAsync();
+            .Where(u => roleIdList.Contains(u.RoleId))
+            .Select(u => u.MenuId).ToListAsync();
         return await ExcludeSuperAdminOnlyMenusAsync(menuIdList);
     }
 
@@ -55,7 +55,7 @@ public class RoleMenuService
                 var menus = input.MenuIdList.Select(u => new RoleMenuEntity
                 {
                     RoleId = input.Id,
-                    MenuId = u,
+                    MenuId = u
                 }).ToList();
                 await _systemRoleMenuRepository.InsertRangeAsync(menus);
             }
@@ -83,10 +83,7 @@ public class RoleMenuService
     /// </summary>
     private async Task<List<long>> ExcludeSuperAdminOnlyMenusAsync(List<long> menuIdList)
     {
-        if (menuIdList == null || menuIdList.Count == 0)
-        {
-            return menuIdList ?? new List<long>();
-        }
+        if (menuIdList == null || menuIdList.Count == 0) return menuIdList ?? new List<long>();
 
         var reservedMenuIds = await GetSuperAdminOnlyMenuIdsAsync();
         var readableMenuIds = MenuSeedCatalog.AdminReadableSuperAdminOnlyMenuIds;

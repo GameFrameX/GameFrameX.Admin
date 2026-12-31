@@ -106,5 +106,5 @@ public enum GamePlayerOrderErrorCode
     /// The purchase order contract is not configured for the current application or area.
     /// </remarks>
     [ErrorText("订单服务尚未对当前应用开放", "Purchase order service is not configured for this application")]
-    NotConfigured = 70200013,
+    NotConfigured = 70200013
 }

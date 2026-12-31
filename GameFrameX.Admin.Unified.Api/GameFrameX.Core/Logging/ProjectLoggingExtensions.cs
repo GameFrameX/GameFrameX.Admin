@@ -19,10 +19,7 @@ public static class ProjectLoggingExtensions
         configure?.Invoke(options);
         services.AddSingleton(new MonitorLoggingEntry(options));
         services.AddSingleton<MonitorLoggingRuntimeState>();
-        services.Configure<MvcOptions>(mvcOptions =>
-        {
-            mvcOptions.Filters.Add<MonitorLoggingFilter>(MonitorLoggingFilter.FilterOrder);
-        });
+        services.Configure<MvcOptions>(mvcOptions => { mvcOptions.Filters.Add<MonitorLoggingFilter>(MonitorLoggingFilter.FilterOrder); });
         return services;
     }
 

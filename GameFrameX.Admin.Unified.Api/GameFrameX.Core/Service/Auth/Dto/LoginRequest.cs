@@ -30,5 +30,4 @@ public class LoginRequest
     /// 验证码
     /// </summary>
     public string Code { get; set; } = null!;
-
 }

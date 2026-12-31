@@ -35,10 +35,7 @@ public static class ObjectStorageConfigCrypto
     public static string EncryptConfigJson(string provider, string configJson)
     {
         var sensitiveKeys = GetSensitiveKeys(provider);
-        if (sensitiveKeys.Count == 0)
-        {
-            return configJson;
-        }
+        if (sensitiveKeys.Count == 0) return configJson;
 
         return TransformSensitiveFields(configJson, sensitiveKeys, SecretCrypto.Encrypt);
     }
@@ -52,10 +49,7 @@ public static class ObjectStorageConfigCrypto
     /// <returns>敏感字段为明文、可直接构建 Provider 上下文的 ConfigJson</returns>
     public static string DecryptConfigJson(string provider, string configJson)
     {
-        if (string.IsNullOrWhiteSpace(configJson) || !configJson.Contains(SecretCrypto.EncryptedPrefix, StringComparison.Ordinal))
-        {
-            return configJson;
-        }
+        if (string.IsNullOrWhiteSpace(configJson) || !configJson.Contains(SecretCrypto.EncryptedPrefix, StringComparison.Ordinal)) return configJson;
 
         // 缓存 key 必须含 provider：敏感字段集合由 schema 决定，同一密文字符串在不同 provider 下的解密结果不同
         // ponytail: 并发首次 miss 会各自解密一次后竞争写入（最后者胜），浪费一次派生但不产生错误数据；配置读取并发度低，不值得加锁。
@@ -65,10 +59,7 @@ public static class ObjectStorageConfigCrypto
     private static string DecryptCore(string provider, string configJson)
     {
         var sensitiveKeys = GetSensitiveKeys(provider);
-        if (sensitiveKeys.Count == 0)
-        {
-            return configJson;
-        }
+        if (sensitiveKeys.Count == 0) return configJson;
 
         return TransformSensitiveFields(configJson, sensitiveKeys, SecretCrypto.Decrypt);
     }
@@ -78,10 +69,7 @@ public static class ObjectStorageConfigCrypto
     /// </summary>
     private static string TransformSensitiveFields(string configJson, List<string> sensitiveKeys, Func<string?, string?> transform)
     {
-        if (string.IsNullOrWhiteSpace(configJson))
-        {
-            return configJson;
-        }
+        if (string.IsNullOrWhiteSpace(configJson)) return configJson;
 
         JsonObject? node;
         try
@@ -94,18 +82,12 @@ public static class ObjectStorageConfigCrypto
             return configJson;
         }
 
-        if (node == null)
-        {
-            return configJson;
-        }
+        if (node == null) return configJson;
 
         var changed = false;
         foreach (var key in sensitiveKeys)
         {
-            if (!node.TryGetPropertyValue(key, out var value) || value is not JsonValue text || !text.TryGetValue<string>(out var raw) || string.IsNullOrEmpty(raw))
-            {
-                continue;
-            }
+            if (!node.TryGetPropertyValue(key, out var value) || value is not JsonValue text || !text.TryGetValue<string>(out var raw) || string.IsNullOrEmpty(raw)) continue;
 
             var transformed = transform(raw);
             if (!string.Equals(transformed, raw, StringComparison.Ordinal))
@@ -124,10 +106,7 @@ public static class ObjectStorageConfigCrypto
     private static List<string> GetSensitiveKeys(string provider)
     {
         var schema = SchemaCache.GetOrAdd(provider, key => SchemaProvider.GetSchema(key));
-        if (schema == null)
-        {
-            return new List<string>();
-        }
+        if (schema == null) return new List<string>();
 
         return schema.Fields.Where(field => field.Sensitive).Select(field => field.Key).ToList();
     }

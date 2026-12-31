@@ -30,10 +30,7 @@ public sealed class PackageBuildReportService
         {
             var package = await ApplicationResourceQuery.EnabledPackages(_packages.Context, applicationId)
                 .FirstAsync(candidate => candidate.Id == input.PackageId);
-            if (package == null)
-            {
-                throw new BadHttpRequestException("分包归属不一致", StatusCodes.Status404NotFound);
-            }
+            if (package == null) throw new BadHttpRequestException("分包归属不一致", StatusCodes.Status404NotFound);
 
             var language = string.IsNullOrWhiteSpace(input.Language) ? GameDimensionConst.LanguageDefault : input.Language;
             switch (input.ReportType?.Trim().ToLowerInvariant())
@@ -79,7 +76,7 @@ public sealed class PackageBuildReportService
             ResourceVersion = input.ResourceVersion,
             RootPath = input.RootPath,
             Language = language,
-            Description = string.Empty,
+            Description = string.Empty
         };
         await _assetVersions.InsertAsync(entity);
     }
@@ -113,7 +110,7 @@ public sealed class PackageBuildReportService
             Announcement = string.Empty,
             Description = string.Empty,
             DownloadUrl = input.DownloadUrl,
-            Language = language,
+            Language = language
         };
         await _releaseVersions.InsertAsync(entity);
     }

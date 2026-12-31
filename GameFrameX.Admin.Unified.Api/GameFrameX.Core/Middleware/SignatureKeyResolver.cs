@@ -19,10 +19,7 @@ public sealed class SignatureKeyResolver : ISignatureKeyResolver
     public async Task<SignatureKeyLookup> ResolveAsync(string kid)
     {
         var entity = await GetKeyAsync(kid);
-        if (entity == null)
-        {
-            return new SignatureKeyLookup(SignatureKeyLookupResult.NotFound, kid, null);
-        }
+        if (entity == null) return new SignatureKeyLookup(SignatureKeyLookupResult.NotFound, kid, null);
 
         var result = Judge(entity, TimerHelper.UnixTimeSeconds());
         return new SignatureKeyLookup(result, kid, result == SignatureKeyLookupResult.Active ? RuntimeKeyMaterialCache.Decrypt(entity.Secret) : null, entity.Id, entity.ApplicationId);
@@ -35,20 +32,11 @@ public sealed class SignatureKeyResolver : ISignatureKeyResolver
     /// </summary>
     internal static SignatureKeyLookupResult Judge(AppSignatureKeyEntity key, long now)
     {
-        if (key.IsDeleted != false || key.IsEnabled != true)
-        {
-            return SignatureKeyLookupResult.Disabled;
-        }
+        if (key.IsDeleted != false || key.IsEnabled != true) return SignatureKeyLookupResult.Disabled;
 
-        if (key.NotBeforeTime.HasValue && key.NotBeforeTime.Value > now)
-        {
-            return SignatureKeyLookupResult.NotYetValid;
-        }
+        if (key.NotBeforeTime.HasValue && key.NotBeforeTime.Value > now) return SignatureKeyLookupResult.NotYetValid;
 
-        if (key.ExpireTime.HasValue && key.ExpireTime.Value <= now)
-        {
-            return SignatureKeyLookupResult.Expired;
-        }
+        if (key.ExpireTime.HasValue && key.ExpireTime.Value <= now) return SignatureKeyLookupResult.Expired;
 
         return SignatureKeyLookupResult.Active;
     }
@@ -60,5 +48,4 @@ public sealed class SignatureKeyResolver : ISignatureKeyResolver
             .Where(key => key.Kid == kid && key.IsDeleted == false).Take(2).ToListAsync();
         return keys.Count == 1 ? keys[0] : null;
     }
-
 }

@@ -174,5 +174,5 @@ public enum AccountErrorCode
     /// 账号已被封禁/限制登录（旧 60200301）
     /// </summary>
     [ErrorText("账号已被封禁/限制登录", "Account is banned or restricted from logging in")]
-    AccountBanned = 60100301,
+    AccountBanned = 60100301
 }

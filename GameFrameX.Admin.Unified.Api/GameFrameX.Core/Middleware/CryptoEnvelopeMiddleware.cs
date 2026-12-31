@@ -152,10 +152,7 @@ public sealed class CryptoEnvelopeMiddleware
             if (context.Items[EnvelopeRequestStateItemKey] is EnvelopeRequestState state && responseBuffer.Length > 0)
             {
                 var envelope = await EncryptResponseAsync(state, responseBuffer);
-                if (!context.Response.HasStarted)
-                {
-                    context.Response.ContentLength = envelope.Length;
-                }
+                if (!context.Response.HasStarted) context.Response.ContentLength = envelope.Length;
 
                 await originalBody.WriteAsync(envelope);
                 return;
@@ -213,19 +210,13 @@ public sealed class CryptoEnvelopeMiddleware
     /// </summary>
     internal static bool IsValidKid(string kid)
     {
-        if (kid.Length < 1 || kid.Length > 64)
-        {
-            return false;
-        }
+        if (kid.Length < 1 || kid.Length > 64) return false;
 
         for (var i = 0; i < kid.Length; i++)
         {
             var c = kid[i];
             var ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-';
-            if (!ok)
-            {
-                return false;
-            }
+            if (!ok) return false;
         }
 
         return true;
@@ -249,10 +240,7 @@ public sealed class CryptoEnvelopeMiddleware
             return false;
         }
 
-        if (text.IndexOf('\\') >= 0)
-        {
-            return false;
-        }
+        if (text.IndexOf('\\') >= 0) return false;
 
         try
         {
@@ -262,9 +250,7 @@ public sealed class CryptoEnvelopeMiddleware
                 if (root.ValueKind != JsonValueKind.Object
                     || !root.TryGetProperty(CryptoEnvelopeFields.Version, out var v) || v.ValueKind != JsonValueKind.Number || !v.TryGetInt32(out var version) || version != 1
                     || !root.TryGetProperty(CryptoEnvelopeFields.KeyIdentifier, out var kidElement) || kidElement.ValueKind != JsonValueKind.String)
-                {
                     return false;
-                }
 
                 var kid = kidElement.GetString()!;
                 if (!IsValidKid(kid)
@@ -272,9 +258,7 @@ public sealed class CryptoEnvelopeMiddleware
                     || !root.TryGetProperty(CryptoEnvelopeFields.Timestamp, out var tsElement) || tsElement.ValueKind != JsonValueKind.Number || !tsElement.TryGetInt64(out var ts)
                     || !root.TryGetProperty(CryptoEnvelopeFields.InitializationVector, out var ivElement) || ivElement.ValueKind != JsonValueKind.String
                     || !root.TryGetProperty(CryptoEnvelopeFields.Ciphertext, out var ctElement) || ctElement.ValueKind != JsonValueKind.String)
-                {
                     return false;
-                }
 
                 byte[] iv;
                 byte[] ct;
@@ -288,10 +272,7 @@ public sealed class CryptoEnvelopeMiddleware
                     return false;
                 }
 
-                if (iv.Length != IvBytes || ct.Length <= TagBytes)
-                {
-                    return false;
-                }
+                if (iv.Length != IvBytes || ct.Length <= TagBytes) return false;
 
                 fields = new EnvelopeFields(kid, (ulong)midSigned, ts, iv, ct);
                 return true;
@@ -324,10 +305,7 @@ public sealed class CryptoEnvelopeMiddleware
             return false;
         }
 
-        if (plain.Length == 0)
-        {
-            return false;
-        }
+        if (plain.Length == 0) return false;
 
         if (plain[0] == FlagRaw)
         {
@@ -336,7 +314,6 @@ public sealed class CryptoEnvelopeMiddleware
         }
 
         if (plain[0] == FlagDeflate)
-        {
             try
             {
                 payload = InflateRaw(plain[1..]);
@@ -347,7 +324,6 @@ public sealed class CryptoEnvelopeMiddleware
                 payload = Array.Empty<byte>();
                 return false;
             }
-        }
 
         return false;
     }
@@ -364,11 +340,11 @@ public sealed class CryptoEnvelopeMiddleware
         var combined = EncryptWithTag(directionalKey, iv, plain, BuildAad(path, ts, mid));
         var builder = new StringBuilder(96 + kid.Length + 32 + Convert.ToBase64String(combined).Length);
         builder.Append("{\"v\":1,\"kid\":\"").Append(kid)
-               .Append("\",\"mid\":").Append(mid.ToString())
-               .Append(",\"ts\":").Append(ts.ToString())
-               .Append(",\"iv\":\"").Append(Convert.ToBase64String(iv))
-               .Append("\",\"ct\":\"").Append(Convert.ToBase64String(combined))
-               .Append("\"}");
+            .Append("\",\"mid\":").Append(mid.ToString())
+            .Append(",\"ts\":").Append(ts.ToString())
+            .Append(",\"iv\":\"").Append(Convert.ToBase64String(iv))
+            .Append("\",\"ct\":\"").Append(Convert.ToBase64String(combined))
+            .Append("\"}");
         return Encoding.UTF8.GetBytes(builder.ToString());
     }
 

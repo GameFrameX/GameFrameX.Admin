@@ -29,22 +29,15 @@ public class GlobalRequestHandlerFilter : IActionFilter
     /// <param name="context"></param>
     public void OnActionExecuting(ActionExecutingContext context)
     {
-        if (context.ActionDescriptor.EndpointMetadata.OfType<SuppressMonitorAttribute>().Any())
-        {
-            return;
-        }
+        if (context.ActionDescriptor.EndpointMetadata.OfType<SuppressMonitorAttribute>().Any()) return;
 
         if (context.Controller is BaseController baseController)
         {
             var controllerActionDescriptor = (ControllerActionDescriptor)context.ActionDescriptor;
             if (LogOptions.Default.IsConsole)
-            {
                 LogHelper.InfoConsole($"req ==> {controllerActionDescriptor.ControllerName}/{controllerActionDescriptor.ActionName} {context.ActionDescriptor.Id}: {JsonHelper.Serialize(context.ActionArguments)}");
-            }
             else
-            {
                 LogHelper.Info($"req ==> {JsonHelper.Serialize(context.ActionArguments)}");
-            }
         }
     }
 }

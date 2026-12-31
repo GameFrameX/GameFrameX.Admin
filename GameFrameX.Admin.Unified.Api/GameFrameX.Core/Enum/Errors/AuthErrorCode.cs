@@ -39,5 +39,5 @@ public enum AuthErrorCode
 
     /// <summary>登录失败次数过多，已锁定，请稍后重试</summary>
     [ErrorText("登录失败次数过多，已锁定，请稍后重试", "Too many failed attempts. Try again later")]
-    LoginLocked = 20100007,
+    LoginLocked = 20100007
 }

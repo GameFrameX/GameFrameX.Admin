@@ -25,13 +25,13 @@ public static class LoggingSetup
         // 日志监听
         services.AddMonitorLogging(options =>
         {
-            options.IgnorePropertyNames = new[] { "Byte", };
-            options.IgnorePropertyTypes = new[] { typeof(byte[]), };
+            options.IgnorePropertyNames = new[] { "Byte" };
+            options.IgnorePropertyTypes = new[] { typeof(byte[]) };
         });
 
         // 日志写入文件（文件日志为结构性参数，随 Host 重启生效）
-        var loggingMonitorSettings = new LoggingMonitorSettings { JsonBehavior = JsonBehavior.OnlyJson, };
-        Array.ForEach(new[] { LogLevel.Information, LogLevel.Warning, LogLevel.Error, }, logLevel =>
+        var loggingMonitorSettings = new LoggingMonitorSettings { JsonBehavior = JsonBehavior.OnlyJson };
+        Array.ForEach(new[] { LogLevel.Information, LogLevel.Warning, LogLevel.Error }, logLevel =>
         {
             services.AddFileLogging(options =>
             {

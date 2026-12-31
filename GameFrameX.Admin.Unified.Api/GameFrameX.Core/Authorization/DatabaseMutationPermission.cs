@@ -12,13 +12,18 @@ public static class DatabaseMutationPermission
         ["api/systemdatabase/deletetable"] = "systemDatabase:deleteTable",
         ["api/systemdatabase/addcolumn"] = "systemDatabase:addColumn",
         ["api/systemdatabase/updatecolumn"] = "systemDatabase:updateColumn",
-        ["api/systemdatabase/deletecolumn"] = "systemDatabase:deleteColumn",
+        ["api/systemdatabase/deletecolumn"] = "systemDatabase:deleteColumn"
     };
 
     private static readonly HashSet<long> Identifiers = Actions.Values.Select(StableSeedId.Menu).ToHashSet();
 
-    public static string? ForRoute(string route) => Actions.GetValueOrDefault(route);
+    public static string? ForRoute(string route)
+    {
+        return Actions.GetValueOrDefault(route);
+    }
 
-    public static bool IsRestricted(long identifier, string? key) =>
-        Identifiers.Contains(identifier) || (key != null && Actions.Values.Contains(key));
+    public static bool IsRestricted(long identifier, string? key)
+    {
+        return Identifiers.Contains(identifier) || (key != null && Actions.Values.Contains(key));
+    }
 }

@@ -12,7 +12,7 @@ public sealed class BusinessException : Exception
     /// 以模块错误码枚举创建业务异常（统一错误码体系唯一入口，见 ErrorSegmentRegistry）。
     /// 由 ErrorLocalizer 按请求语言解析文案（游戏生态默认中文）。
     /// </summary>
-    public BusinessException(global::System.Enum code, int statusCode = (int)global::System.Net.HttpStatusCode.BadRequest, Exception? innerException = null)
+    public BusinessException(global::System.Enum code, int statusCode = (int)System.Net.HttpStatusCode.BadRequest, Exception? innerException = null)
         : base(ErrorLocalizer.Localize(code), innerException)
     {
         ErrorCode = code;

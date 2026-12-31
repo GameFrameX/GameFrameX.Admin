@@ -25,7 +25,7 @@ public static class DynamicCSharpCompiler
         var references = GetMetadataReferences(additionalAssemblies);
         var compilation = CSharpCompilation.Create(
             string.IsNullOrWhiteSpace(assemblyName) ? $"DynamicAssembly_{SnowFlakeIdHelper.Instance.NextId()}" : assemblyName,
-            new[] { syntaxTree, },
+            new[] { syntaxTree },
             references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
@@ -35,8 +35,8 @@ public static class DynamicCSharpCompiler
             if (!result.Success)
             {
                 var errors = result.Diagnostics
-                                   .Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
-                                   .Select(diagnostic => diagnostic.ToString());
+                    .Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
+                    .Select(diagnostic => diagnostic.ToString());
                 throw BusinessError.Oh(SystemErrorCode.CompilationFailed);
             }
 
@@ -49,11 +49,11 @@ public static class DynamicCSharpCompiler
     {
         // ponytail: 引用当前 AppDomain 已加载程序集；若后续需要隔离插件依赖，升级为显式引用白名单。
         return AppDomain.CurrentDomain.GetAssemblies()
-                        .Concat(additionalAssemblies)
-                        .Where(assembly => !assembly.IsDynamic && !string.IsNullOrWhiteSpace(assembly.Location))
-                        .Select(assembly => assembly.Location)
-                        .Distinct(StringComparer.OrdinalIgnoreCase)
-                        .Select(location => MetadataReference.CreateFromFile(location))
-                        .ToArray();
+            .Concat(additionalAssemblies)
+            .Where(assembly => !assembly.IsDynamic && !string.IsNullOrWhiteSpace(assembly.Location))
+            .Select(assembly => assembly.Location)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(location => MetadataReference.CreateFromFile(location))
+            .ToArray();
     }
 }

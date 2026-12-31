@@ -72,45 +72,33 @@ public class ApplicationMemberService : BaseSystemService
             // 读取应用快照后复查操作者：其管理员身份可能已被并发撤销。
             RequireAdministrator(await _applicationAuthorization.RequireMemberRolesAsync(CurrentUserContext.UserId, application.Id));
             BindAuditScope(application.Id);
-            if (roleIds.Count == 0)
-            {
-                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-            }
+            if (roleIds.Count == 0) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
 
             // 关键逻辑：读取并复查目标账号快照。账号删除方先提交时复查为不存在；本事务先提交时，删除方随后的清理必然看到本次授予的成员关系。
             var account = await ReadAccountAsync(input.UserId) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
 
             // 关键逻辑：只允许仍然有效的应用角色模板，平台角色、已停用或已删除的模板不得经成员关系获得应用内效力。
             var templates = await ReadTemplatesAsync(roleIds);
-            if (templates.Count != roleIds.Count)
-            {
-                throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
-            }
+            if (templates.Count != roleIds.Count) throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
 
             // 重复授予按幂等处理：已存在的成员关系保持不变。应用主行的版本确认使并发重复授予串行生效，唯一索引只作最后兜底。
             var existingRoleIds = await _members.AsQueryable()
-                                                .Where(member => member.ApplicationId == application.Id && member.UserId == input.UserId)
-                                                .Select(member => member.RoleId)
-                                                .ToListAsync();
+                .Where(member => member.ApplicationId == application.Id && member.UserId == input.UserId)
+                .Select(member => member.RoleId)
+                .ToListAsync();
             var rows = roleIds.Except(existingRoleIds)
-                              .Select(roleId => new ApplicationMemberEntity
-                              {
-                                  ApplicationId = application.Id,
-                                  UserId = input.UserId,
-                                  RoleId = roleId,
-                              })
-                              .ToList();
-            if (rows.Count > 0)
-            {
-                await _members.AsInsertable(rows).ExecuteCommandAsync();
-            }
+                .Select(roleId => new ApplicationMemberEntity
+                {
+                    ApplicationId = application.Id,
+                    UserId = input.UserId,
+                    RoleId = roleId
+                })
+                .ToList();
+            if (rows.Count > 0) await _members.AsInsertable(rows).ExecuteCommandAsync();
 
             // 提交前确认账号与各模板快照未被并发修改，任一冲突即回滚重试。
             await RowVersionGuard.ConfirmUnchangedAsync(_db, account);
-            foreach (var template in templates)
-            {
-                await RowVersionGuard.ConfirmUnchangedAsync(_db, template);
-            }
+            foreach (var template in templates) await RowVersionGuard.ConfirmUnchangedAsync(_db, template);
         }, OptimisticRetry.IsVersionConflict);
     }
 
@@ -139,38 +127,32 @@ public class ApplicationMemberService : BaseSystemService
             RequireAdministrator(await _applicationAuthorization.RequireMemberRolesAsync(CurrentUserContext.UserId, application.Id));
             BindAuditScope(application.Id);
             var targetRoleIds = await _members.AsQueryable()
-                                               .Where(member => member.ApplicationId == application.Id && member.UserId == input.UserId)
-                                               .Select(member => member.RoleId)
-                                               .ToListAsync();
+                .Where(member => member.ApplicationId == application.Id && member.UserId == input.UserId)
+                .Select(member => member.RoleId)
+                .ToListAsync();
             var revocableRoleIds = roleIds.Count == 0 ? targetRoleIds : targetRoleIds.Where(roleIds.Contains).ToList();
-            if (revocableRoleIds.Count == 0)
-            {
-                return;
-            }
+            if (revocableRoleIds.Count == 0) return;
 
             // 关键逻辑：每个应用至少保留一名仍然有效的管理员，否则后续无人可以补授。检查与删除在同一事务内进行，提交前确认应用主行快照未变：
             // 两名管理员并发互相撤销时，后提交者冲突重试，重试后复查到只剩一名管理员并被拒绝。
             var administratorRoleIds = await _roles.AsQueryable()
-                                                    .Where(role => role.IsApplicationAdministrator
-                                                                   && role.Usage == RoleUsageEnum.ApplicationTemplate
-                                                                   && role.IsEnabled == true
-                                                                   && role.IsDeleted == false)
-                                                    .Select(role => role.Id)
-                                                    .ToListAsync();
+                .Where(role => role.IsApplicationAdministrator
+                               && role.Usage == RoleUsageEnum.ApplicationTemplate
+                               && role.IsEnabled == true
+                               && role.IsDeleted == false)
+                .Select(role => role.Id)
+                .ToListAsync();
             if (revocableRoleIds.Any(administratorRoleIds.Contains))
             {
                 var targetKeepsAdministrator = targetRoleIds.Except(revocableRoleIds).Any(administratorRoleIds.Contains);
                 var administratorUserIds = await GetEffectiveAdministratorUserIdsAsync(application.Id, administratorRoleIds);
-                if (!administratorUserIds.Any(userId => userId != input.UserId || targetKeepsAdministrator))
-                {
-                    throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
-                }
+                if (!administratorUserIds.Any(userId => userId != input.UserId || targetKeepsAdministrator)) throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
             }
 
             // 成员关系物理删除：唯一键 (ApplicationId, UserId, RoleId) 不因撤销留下占用行，重新授予不受影响。
             await _members.AsDeleteable()
-                          .Where(member => member.ApplicationId == application.Id && member.UserId == input.UserId && revocableRoleIds.Contains(member.RoleId))
-                          .ExecuteCommandAsync();
+                .Where(member => member.ApplicationId == application.Id && member.UserId == input.UserId && revocableRoleIds.Contains(member.RoleId))
+                .ExecuteCommandAsync();
         }, OptimisticRetry.IsVersionConflict);
     }
 
@@ -193,29 +175,29 @@ public class ApplicationMemberService : BaseSystemService
         await RequireAdministratorRolesAsync(input.ApplicationId);
         // 关键逻辑：模板被删除或停用后遗留的成员关系不计入列表与总数，显式过滤而不依赖全局查询过滤器。
         var rows = await _members.AsQueryable()
-                                 .Where(member => member.ApplicationId == input.ApplicationId)
-                                 .Where(member => SqlFunc.Subqueryable<RoleEntity>()
-                                                         .Where(role => role.Id == member.RoleId
-                                                                        && role.Usage == RoleUsageEnum.ApplicationTemplate
-                                                                        && role.IsEnabled == true
-                                                                        && role.IsDeleted == false)
-                                                         .Any())
-                                 .Select(member => new { member.UserId, member.RoleId, member.CreatedTime, })
-                                 .ToListAsync();
+            .Where(member => member.ApplicationId == input.ApplicationId)
+            .Where(member => SqlFunc.Subqueryable<RoleEntity>()
+                .Where(role => role.Id == member.RoleId
+                               && role.Usage == RoleUsageEnum.ApplicationTemplate
+                               && role.IsEnabled == true
+                               && role.IsDeleted == false)
+                .Any())
+            .Select(member => new { member.UserId, member.RoleId, member.CreatedTime })
+            .ToListAsync();
         var roleNames = await _roles.AsQueryable()
-                                  .Where(role => rows.Select(row => row.RoleId).Contains(role.Id))
-                                  .Select(role => new { role.Id, role.Name, })
-                                  .ToListAsync();
+            .Where(role => rows.Select(row => row.RoleId).Contains(role.Id))
+            .Select(role => new { role.Id, role.Name })
+            .ToListAsync();
         var roleNamesById = roleNames.ToDictionary(role => role.Id, role => role.Name);
 
         var page = Math.Max(input.Page, 1);
         var pageSize = Math.Max(input.PageSize, 1);
         var accounts = await LoadAccountsAsync(rows.Select(row => row.UserId).Distinct().ToList(), input.Account);
         var orderedUserIds = rows.GroupBy(row => row.UserId)
-                                 .Where(group => accounts.ContainsKey(group.Key))
-                                 .OrderByDescending(group => group.Min(row => row.CreatedTime))
-                                 .Select(group => group.Key)
-                                 .ToList();
+            .Where(group => accounts.ContainsKey(group.Key))
+            .OrderByDescending(group => group.Min(row => row.CreatedTime))
+            .Select(group => group.Key)
+            .ToList();
         var members = orderedUserIds.ToPagedList(page, pageSize);
 
         return new ApplicationMemberPageResponse
@@ -233,11 +215,11 @@ public class ApplicationMemberService : BaseSystemService
                     RealName = account.RealName,
                     CreatedTime = rows.Where(row => row.UserId == userId).Min(row => row.CreatedTime),
                     Roles = rows.Where(row => row.UserId == userId)
-                                .Select(row => new ApplicationMemberRoleResponse { Id = row.RoleId, Name = roleNamesById[row.RoleId], })
-                                .OrderBy(role => role.Id)
-                                .ToList(),
+                        .Select(row => new ApplicationMemberRoleResponse { Id = row.RoleId, Name = roleNamesById[row.RoleId] })
+                        .OrderBy(role => role.Id)
+                        .ToList()
                 };
-            }).ToList(),
+            }).ToList()
         };
     }
 
@@ -255,11 +237,11 @@ public class ApplicationMemberService : BaseSystemService
     {
         await RequireAdministratorRolesAsync(input.ApplicationId);
         return await _roles.AsQueryable()
-                           .Where(role => role.Usage == RoleUsageEnum.ApplicationTemplate
-                                          && role.IsEnabled == true && role.IsDeleted == false)
-                           .OrderBy(role => role.Id)
-                           .Select(role => new ApplicationMemberRoleResponse { Id = role.Id, Name = role.Name })
-                           .ToListAsync();
+            .Where(role => role.Usage == RoleUsageEnum.ApplicationTemplate
+                           && role.IsEnabled == true && role.IsDeleted == false)
+            .OrderBy(role => role.Id)
+            .Select(role => new ApplicationMemberRoleResponse { Id = role.Id, Name = role.Name })
+            .ToListAsync();
     }
 
     /// <summary>
@@ -280,18 +262,15 @@ public class ApplicationMemberService : BaseSystemService
     private static void BindAuditScope(long applicationId)
     {
         var context = new HttpContextAccessor().HttpContext;
-        if (context == null) { return; }
-        context.Items[GameFrameX.Core.Service.Application.ApplicationMutationGuard.AuthorizedApplicationKey] = applicationId;
-        context.Items[GameFrameX.Core.Service.Application.ApplicationMutationGuard.SourceModuleKey] = "applicationMember";
-        context.Items.Remove(GameFrameX.Core.Service.Application.ApplicationMutationGuard.PlatformActionKey);
+        if (context == null) return;
+        context.Items[ApplicationMutationGuard.AuthorizedApplicationKey] = applicationId;
+        context.Items[ApplicationMutationGuard.SourceModuleKey] = "applicationMember";
+        context.Items.Remove(ApplicationMutationGuard.PlatformActionKey);
     }
 
     private static void RequireAdministrator(List<ApplicationMemberRole> operatorRoles)
     {
-        if (!operatorRoles.Any(role => role.IsApplicationAdministrator))
-        {
-            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
-        }
+        if (!operatorRoles.Any(role => role.IsApplicationAdministrator)) throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
     }
 
     /// <summary>
@@ -304,16 +283,10 @@ public class ApplicationMemberService : BaseSystemService
     /// <exception cref="GameFrameX.Core.Exceptions.BusinessException">应用不存在或已停用时抛出 / Thrown when the application is missing or disabled</exception>
     private async Task<ApplicationEntity> RequireApplicationAsync(long applicationId)
     {
-        if (applicationId <= 0)
-        {
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        }
+        if (applicationId <= 0) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
 
         var application = await RowVersionGuard.ReadAsync<ApplicationEntity>(_db, applicationId);
-        if (application == null || application.IsEnabled != true || application.IsDeleted != false)
-        {
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        }
+        if (application == null || application.IsEnabled != true || application.IsDeleted != false) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
 
         return application;
     }
@@ -330,10 +303,7 @@ public class ApplicationMemberService : BaseSystemService
     {
         // 关键逻辑：启用列按三值逻辑显式判断，NULL 不能写成 IsEnabled == true（NULL 比较结果为 unknown，会把合法账号判为不存在）。
         var user = await RowVersionGuard.ReadAsync<UserEntity>(_db, userId);
-        if (user != null && user.IsDeleted == false && (user.IsEnabled == true || user.IsEnabled == null))
-        {
-            return user;
-        }
+        if (user != null && user.IsDeleted == false && (user.IsEnabled == true || user.IsEnabled == null)) return user;
 
         var superAdministrator = await RowVersionGuard.ReadAsync<SystemUserEntity>(_db, userId);
         return superAdministrator != null && superAdministrator.IsDeleted == false && (superAdministrator.IsEnabled == true || superAdministrator.IsEnabled == null)
@@ -354,10 +324,7 @@ public class ApplicationMemberService : BaseSystemService
         foreach (var roleId in roleIds.OrderBy(id => id))
         {
             var template = await RowVersionGuard.ReadAsync<RoleEntity>(_db, roleId);
-            if (template != null && template.Usage == RoleUsageEnum.ApplicationTemplate && template.IsEnabled == true && template.IsDeleted == false)
-            {
-                templates.Add(template);
-            }
+            if (template != null && template.Usage == RoleUsageEnum.ApplicationTemplate && template.IsEnabled == true && template.IsDeleted == false) templates.Add(template);
         }
 
         return templates;
@@ -372,23 +339,20 @@ public class ApplicationMemberService : BaseSystemService
     private async Task<List<long>> GetEffectiveAdministratorUserIdsAsync(long applicationId, List<long> administratorRoleIds)
     {
         var candidateUserIds = await _members.AsQueryable()
-                                             .Where(member => member.ApplicationId == applicationId && administratorRoleIds.Contains(member.RoleId))
-                                             .Select(member => member.UserId)
-                                             .Distinct()
-                                             .ToListAsync();
-        if (candidateUserIds.Count == 0)
-        {
-            return candidateUserIds;
-        }
+            .Where(member => member.ApplicationId == applicationId && administratorRoleIds.Contains(member.RoleId))
+            .Select(member => member.UserId)
+            .Distinct()
+            .ToListAsync();
+        if (candidateUserIds.Count == 0) return candidateUserIds;
 
         var businessUserIds = await _users.AsQueryable()
-                                          .Where(user => candidateUserIds.Contains(user.Id) && (user.IsEnabled == true || user.IsEnabled == null) && user.IsDeleted == false)
-                                          .Select(user => user.Id)
-                                          .ToListAsync();
+            .Where(user => candidateUserIds.Contains(user.Id) && (user.IsEnabled == true || user.IsEnabled == null) && user.IsDeleted == false)
+            .Select(user => user.Id)
+            .ToListAsync();
         var superAdministratorIds = await _superAdministrators.AsQueryable()
-                                                              .Where(user => candidateUserIds.Contains(user.Id) && (user.IsEnabled == true || user.IsEnabled == null) && user.IsDeleted == false)
-                                                              .Select(user => user.Id)
-                                                              .ToListAsync();
+            .Where(user => candidateUserIds.Contains(user.Id) && (user.IsEnabled == true || user.IsEnabled == null) && user.IsDeleted == false)
+            .Select(user => user.Id)
+            .ToListAsync();
         return businessUserIds.Concat(superAdministratorIds).ToList();
     }
 
@@ -402,34 +366,26 @@ public class ApplicationMemberService : BaseSystemService
     private async Task<Dictionary<long, MemberAccount>> LoadAccountsAsync(List<long> userIds, string? accountFilter)
     {
         var accounts = new Dictionary<long, MemberAccount>();
-        if (userIds.Count == 0)
-        {
-            return accounts;
-        }
+        if (userIds.Count == 0) return accounts;
 
         var businessUsers = await _users.AsQueryable()
-                                      .Where(user => userIds.Contains(user.Id) && (user.IsEnabled == true || user.IsEnabled == null) && user.IsDeleted == false)
-                                      .Select(user => new MemberAccount { UserId = user.Id, Account = user.Account, RealName = user.RealName, })
-                                      .ToListAsync();
+            .Where(user => userIds.Contains(user.Id) && (user.IsEnabled == true || user.IsEnabled == null) && user.IsDeleted == false)
+            .Select(user => new MemberAccount { UserId = user.Id, Account = user.Account, RealName = user.RealName })
+            .ToListAsync();
         var superAdministrators = await _superAdministrators.AsQueryable()
-                                                         .Where(user => userIds.Contains(user.Id) && (user.IsEnabled == true || user.IsEnabled == null) && user.IsDeleted == false)
-                                                         .Select(user => new MemberAccount { UserId = user.Id, Account = user.Account, RealName = user.RealName, })
-                                                         .ToListAsync();
+            .Where(user => userIds.Contains(user.Id) && (user.IsEnabled == true || user.IsEnabled == null) && user.IsDeleted == false)
+            .Select(user => new MemberAccount { UserId = user.Id, Account = user.Account, RealName = user.RealName })
+            .ToListAsync();
         foreach (var item in businessUsers.Concat(superAdministrators))
-        {
             if (string.IsNullOrWhiteSpace(accountFilter) || item.Account.Contains(accountFilter))
-            {
                 accounts[item.UserId] = item;
-            }
-        }
 
         return accounts;
     }
 
     private static List<long> NormalizeRoleIds(List<long>? roleIds)
     {
-        if (roleIds == null || roleIds.Any(id => id <= 0))
-            { throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed); }
+        if (roleIds == null || roleIds.Any(id => id <= 0)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
         return roleIds.Distinct().ToList();
     }
 

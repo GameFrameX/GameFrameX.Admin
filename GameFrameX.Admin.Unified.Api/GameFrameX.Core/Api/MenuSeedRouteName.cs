@@ -23,24 +23,20 @@ public static class MenuSeedRouteName
     public static string Of<TService>(string methodName) where TService : class
     {
         var methods = typeof(TService).GetMethods(BindingFlags.Public | BindingFlags.Instance)
-                                      .Where(u => u.Name == methodName)
-                                      .ToArray();
+            .Where(u => u.Name == methodName)
+            .ToArray();
         if (methods.Length == 0)
-        {
             throw new ArgumentException(
                 $"MenuSeedRouteName：{typeof(TService).Name} 上不存在公共实例方法 {methodName}，种子 Permission 推导失败。", nameof(methodName));
-        }
 
         // 同名重载可能挂不同路由（如基类 CRUD update 与派生回退 return）；路由集合不唯一即拒绝推导，
         // 避免静默取首个命中导致 Permission 指向错误端点。消歧手段：按语义改名派生方法（先例）。
         var routePaths = methods.Select(u => AdminApiRouteNaming.BuildRoutePath(typeof(TService), u))
-                                .Distinct(StringComparer.OrdinalIgnoreCase)
-                                .ToArray();
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
         if (routePaths.Length > 1)
-        {
             throw new InvalidOperationException(
                 $"MenuSeedRouteName：{typeof(TService).Name}.{methodName} 存在 {routePaths.Length} 个不同路由的重载（{string.Join("、", routePaths)}），无法按方法名消歧，请重命名方法或拆分种子按钮。");
-        }
 
         var routePath = routePaths[0];
 
@@ -49,10 +45,8 @@ public static class MenuSeedRouteName
         // 统一转冒号形态，与存量字面量及 RouteNameToRoutePath 反向变换兼容。
         const string apiPrefix = "api/";
         if (!routePath.StartsWith(apiPrefix, StringComparison.OrdinalIgnoreCase))
-        {
             throw new InvalidOperationException(
                 $"MenuSeedRouteName：{typeof(TService).Name}.{methodName} 推导路由 {routePath} 不含 api/ 前缀，无法生成 Permission。");
-        }
 
         return routePath[apiPrefix.Length..].Replace("/", ":");
     }

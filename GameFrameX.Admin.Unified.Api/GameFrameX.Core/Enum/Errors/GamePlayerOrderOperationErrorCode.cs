@@ -44,5 +44,5 @@ public enum GamePlayerOrderOperationErrorCode
 
     /// <summary>Google Play购买确认失败</summary>
     [ErrorText("Google Play购买确认失败", "Google Play purchase confirmation failed")]
-    ConfirmationFailed = 70100008,
+    ConfirmationFailed = 70100008
 }

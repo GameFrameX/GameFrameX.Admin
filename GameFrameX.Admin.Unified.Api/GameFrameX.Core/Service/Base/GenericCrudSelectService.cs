@@ -25,49 +25,49 @@ public abstract class GenericCrudSelectService<TEntity, TAddRequest, TUpdateRequ
     protected override ISugarQueryable<TResponse> BuildPageQuery(TPageRequest input)
     {
         return Repository.AsQueryable()
-                         .Where(u => u.IsDeleted == false)
-                         .WhereIF(!string.IsNullOrWhiteSpace(input.SearchKey),
-                                  u => (u.Name ?? string.Empty).Contains((input.SearchKey ?? string.Empty).Trim()))
-                         .Select<TResponse>();
+            .Where(u => u.IsDeleted == false)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.SearchKey),
+                u => (u.Name ?? string.Empty).Contains((input.SearchKey ?? string.Empty).Trim()))
+            .Select<TResponse>();
     }
 
     /// <summary>
     /// 获取选择器列表
     /// </summary>
-    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [Authorization.ApplicationReadAction]
     [HttpPost(CrudActionRoutes.Select)]
     public virtual async Task<List<BaseSelectPageResponse>> SelectAsync(BaseSelectPageRequest input)
     {
         var searchKey = input.SearchKey?.Trim() ?? string.Empty;
         var pageSize = Math.Min(input.PageSize > 0 ? input.PageSize : BaseSelectPageRequest.DefaultPageSize, BaseSelectPageRequest.MaxPageSize);
         var query = await (await ReadQueryAsync(CrudActionRoutes.Select))
-                                    .Where(u => u.IsDeleted == false)
-                                    .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u =>
-                                                 (u.Name ?? string.Empty).Contains(searchKey))
-                                    .Take(pageSize)
-                                    .ToListAsync();
+            .Where(u => u.IsDeleted == false)
+            .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u =>
+                (u.Name ?? string.Empty).Contains(searchKey))
+            .Take(pageSize)
+            .ToListAsync();
         var list = new List<BaseSelectPageResponse>(query.Count);
-        list.AddRange(query.Select(ts => new BaseSelectPageResponse { Id = ts.Id, Value = ts.Name ?? string.Empty, Label = ts.Description ?? string.Empty, }));
+        list.AddRange(query.Select(ts => new BaseSelectPageResponse { Id = ts.Id, Value = ts.Name ?? string.Empty, Label = ts.Description ?? string.Empty }));
         return list;
     }
 
     /// <summary>
     /// 获取选择器列表（字符串 ID）
     /// </summary>
-    [GameFrameX.Core.Authorization.ApplicationReadAction]
+    [Authorization.ApplicationReadAction]
     [HttpPost(CrudActionRoutes.SelectString)]
     public virtual async Task<List<BaseSelectPageStringResponse>> SelectStringAsync(BaseSelectPageRequest input)
     {
         var searchKey = input.SearchKey?.Trim() ?? string.Empty;
         var pageSize = Math.Min(input.PageSize > 0 ? input.PageSize : BaseSelectPageRequest.DefaultPageSize, BaseSelectPageRequest.MaxPageSize);
         var query = await (await ReadQueryAsync(CrudActionRoutes.SelectString))
-                                    .Where(u => u.IsDeleted == false)
-                                    .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u =>
-                                                 (u.Name ?? string.Empty).Contains(searchKey))
-                                    .Take(pageSize)
-                                    .ToListAsync();
+            .Where(u => u.IsDeleted == false)
+            .WhereIF(!string.IsNullOrWhiteSpace(searchKey), u =>
+                (u.Name ?? string.Empty).Contains(searchKey))
+            .Take(pageSize)
+            .ToListAsync();
         var list = new List<BaseSelectPageStringResponse>(query.Count);
-        list.AddRange(query.Select(ts => new BaseSelectPageStringResponse { Id = ts.Id.ToString(), Value = ts.Name ?? string.Empty, Label = ts.Description, }));
+        list.AddRange(query.Select(ts => new BaseSelectPageStringResponse { Id = ts.Id.ToString(), Value = ts.Name ?? string.Empty, Label = ts.Description }));
         return list;
     }
 
@@ -78,13 +78,10 @@ public abstract class GenericCrudSelectService<TEntity, TAddRequest, TUpdateRequ
     {
         var applicationId = context.ApplicationId;
         var query = Repository.AsQueryable();
-        if (HasDirectApplicationOwnership && applicationId.HasValue) { query = query.Where(ApplicationCondition(applicationId.Value)); }
+        if (HasDirectApplicationOwnership && applicationId.HasValue) query = query.Where(ApplicationCondition(applicationId.Value));
         var exists = excludeId.HasValue
-                         ? await query.AnyAsync(x => x.Name == name && x.Id != excludeId.Value)
-                         : await query.AnyAsync(x => x.Name == name);
-        if (exists)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
-        }
+            ? await query.AnyAsync(x => x.Name == name && x.Id != excludeId.Value)
+            : await query.AnyAsync(x => x.Name == name);
+        if (exists) throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
     }
 }

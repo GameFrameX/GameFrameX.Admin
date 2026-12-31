@@ -24,5 +24,5 @@ public enum DatabaseErrorCode
 
     /// <summary>表名不符合主库物理前缀边界，仅可操作 system_/global_ 前缀表</summary>
     [ErrorText("表名不符合主库物理前缀边界，仅可操作 system_/global_ 前缀表", "Table outside the permitted database scope")]
-    TableScopeDenied = 31200004,
+    TableScopeDenied = 31200004
 }

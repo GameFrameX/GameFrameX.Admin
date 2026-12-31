@@ -33,8 +33,8 @@ public sealed class PlatformPasswordPolicyConfigService : IAdminApiController
     {
         var config = await _systemConfigRepository.GetFirstAsync(u => u.Code == PlatformPasswordPolicyConfigConstants.ConfigCode);
         var settings = config == null || string.IsNullOrWhiteSpace(config.Value)
-                           ? PlatformPasswordPolicyConfigProvider.CreateDefaultSettings()
-                           : PlatformPasswordPolicyConfigProvider.Deserialize(config.Value);
+            ? PlatformPasswordPolicyConfigProvider.CreateDefaultSettings()
+            : PlatformPasswordPolicyConfigProvider.Deserialize(config.Value);
 
         PlatformPasswordPolicyConfigProvider.Validate(settings);
         return ToOutput(settings, config?.UpdateTime);
@@ -69,7 +69,7 @@ public sealed class PlatformPasswordPolicyConfigService : IAdminApiController
                         SysFlag = YesNoEnum.Y,
                         GroupCode = PlatformPasswordPolicyConfigConstants.GroupCode,
                         OrderNo = PlatformPasswordPolicyConfigConstants.OrderNo,
-                        Remark = PlatformPasswordPolicyConfigConstants.ConfigRemark,
+                        Remark = PlatformPasswordPolicyConfigConstants.ConfigRemark
                     });
                 }
                 catch (Exception) when (attempt < maxAttempts - 1)
@@ -82,24 +82,21 @@ public sealed class PlatformPasswordPolicyConfigService : IAdminApiController
                 var originalValue = config.Value;
                 var now = TimerHelper.UnixTimeSeconds();
                 var affected = await _systemConfigRepository.AsUpdateable()
-                                                     .SetColumns(u => new SystemConfigEntity
-                                                     {
-                                                         Name = PlatformPasswordPolicyConfigConstants.ConfigName,
-                                                         Value = value,
-                                                         SysFlag = YesNoEnum.Y,
-                                                         GroupCode = PlatformPasswordPolicyConfigConstants.GroupCode,
-                                                         Remark = PlatformPasswordPolicyConfigConstants.ConfigRemark,
-                                                         UpdateTime = now,
-                                                     })
-                                                     .Where(u => u.Id == config.Id && u.Value == originalValue)
-                                                     .ExecuteCommandAsync();
+                    .SetColumns(u => new SystemConfigEntity
+                    {
+                        Name = PlatformPasswordPolicyConfigConstants.ConfigName,
+                        Value = value,
+                        SysFlag = YesNoEnum.Y,
+                        GroupCode = PlatformPasswordPolicyConfigConstants.GroupCode,
+                        Remark = PlatformPasswordPolicyConfigConstants.ConfigRemark,
+                        UpdateTime = now
+                    })
+                    .Where(u => u.Id == config.Id && u.Value == originalValue)
+                    .ExecuteCommandAsync();
 
                 if (affected == 0)
                 {
-                    if (attempt < maxAttempts - 1)
-                    {
-                        continue;
-                    }
+                    if (attempt < maxAttempts - 1) continue;
 
                     throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
                 }
@@ -119,7 +116,7 @@ public sealed class PlatformPasswordPolicyConfigService : IAdminApiController
             StrongPassword = settings.StrongPassword,
             PasswordStrengthValidation = settings.PasswordStrengthValidation,
             PasswordStrengthValidationMsg = settings.PasswordStrengthValidationMsg,
-            UpdateTime = updateTime,
+            UpdateTime = updateTime
         };
     }
 
@@ -129,7 +126,7 @@ public sealed class PlatformPasswordPolicyConfigService : IAdminApiController
         {
             StrongPassword = input.StrongPassword,
             PasswordStrengthValidation = input.PasswordStrengthValidation,
-            PasswordStrengthValidationMsg = input.PasswordStrengthValidationMsg,
+            PasswordStrengthValidationMsg = input.PasswordStrengthValidationMsg
         };
         PlatformPasswordPolicyConfigProvider.Validate(settings);
         return settings;

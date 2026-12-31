@@ -37,5 +37,5 @@ public enum CommonErrorCode
 
     /// <summary>幂等键不能为空</summary>
     [ErrorText("幂等键不能为空", "Idempotency key required")]
-    IdempotencyKeyRequired = 20000006,
+    IdempotencyKeyRequired = 20000006
 }

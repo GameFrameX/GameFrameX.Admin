@@ -22,10 +22,7 @@ public sealed class ApplicationMutationAuthorizationService : IApplicationMutati
     public async Task<long> RequireAreaAsync(string route, long areaId)
     {
         var authorizedApplicationId = await ApplicationMutationGuard.RequireAsync(_database, route);
-        if (!await ApplicationResourceQuery.ContainsAreaAsync(_database, authorizedApplicationId, areaId))
-        {
-            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        }
+        if (!await ApplicationResourceQuery.ContainsAreaAsync(_database, authorizedApplicationId, areaId)) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
 
         return authorizedApplicationId;
     }

@@ -21,20 +21,20 @@ public static class HostBootstrapJwtExtensions
                           ?? throw new InvalidOperationException("未配置 JWTSettings，请在 appsettings.json 中配置与 Admin 一致的 JWTSettings 节点");
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-                .AddJwtBearer(bearerOptions =>
+            .AddJwtBearer(bearerOptions =>
+            {
+                bearerOptions.TokenValidationParameters = new TokenValidationParameters
                 {
-                    bearerOptions.TokenValidationParameters = new TokenValidationParameters
-                    {
-                        ValidateIssuerSigningKey = jwtSettings.ValidateIssuerSigningKey,
-                        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.IssuerSigningKey)),
-                        ValidateIssuer = jwtSettings.ValidateIssuer,
-                        ValidIssuer = jwtSettings.ValidIssuer,
-                        ValidateAudience = jwtSettings.ValidateAudience,
-                        ValidAudience = jwtSettings.ValidAudience,
-                        ValidateLifetime = jwtSettings.ValidateLifetime,
-                        ClockSkew = TimeSpan.FromSeconds(jwtSettings.ClockSkew),
-                    };
-                });
+                    ValidateIssuerSigningKey = jwtSettings.ValidateIssuerSigningKey,
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.IssuerSigningKey)),
+                    ValidateIssuer = jwtSettings.ValidateIssuer,
+                    ValidIssuer = jwtSettings.ValidIssuer,
+                    ValidateAudience = jwtSettings.ValidateAudience,
+                    ValidAudience = jwtSettings.ValidAudience,
+                    ValidateLifetime = jwtSettings.ValidateLifetime,
+                    ClockSkew = TimeSpan.FromSeconds(jwtSettings.ClockSkew)
+                };
+            });
         services.AddAuthorization();
     }
 }

@@ -50,5 +50,5 @@ public enum RedeemCodeErrorCode
 
     /// <summary>每角色可用次数必须大于等于0</summary>
     [ErrorText("每角色可用次数必须大于等于0", "Uses per player cannot be negative")]
-    PlayerLimitInvalid = 70300008,
+    PlayerLimitInvalid = 70300008
 }

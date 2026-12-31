@@ -10,7 +10,8 @@ public enum GamePlayerErrorCode
     /// <summary>
     /// 角色不存在
     /// </summary>
-    [ErrorText("角色不存在", "Player not found")] PlayerNotFound = 60200001,
+    [ErrorText("角色不存在", "Player not found")]
+    PlayerNotFound = 60200001,
 
     /// <summary>
     /// 角色名称不能为空
@@ -22,5 +23,5 @@ public enum GamePlayerErrorCode
     /// 角色已被封禁/限制登录
     /// </summary>
     [ErrorText("角色已被封禁/限制登录", "Player is banned or restricted from logging in")]
-    PlayerBanned = 60200003,
+    PlayerBanned = 60200003
 }

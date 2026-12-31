@@ -22,7 +22,7 @@ public class SystemConfigService : IAdminApiController
         PlatformCaptchaConfigConstants.ConfigCode,
         PlatformRateLimitConfigConstants.ConfigCode,
         PlatformLoggingConfigConstants.ConfigCode,
-        PlatformPasswordPolicyConfigConstants.ConfigCode,
+        PlatformPasswordPolicyConfigConstants.ConfigCode
     };
 
     private readonly SqlSugarRepository<SystemConfigEntity> _systemConfigRepository;
@@ -45,13 +45,13 @@ public class SystemConfigService : IAdminApiController
     public async Task<SqlSugarPagedList<SystemConfigResponse>> PageAsync(PageConfigRequest input)
     {
         return await _systemConfigRepository.AsQueryable()
-                                     .Where(u => u.Code != PlatformCaptchaConfigConstants.ConfigCode && u.Code != PlatformRateLimitConfigConstants.ConfigCode && u.Code != PlatformLoggingConfigConstants.ConfigCode && u.Code != PlatformPasswordPolicyConfigConstants.ConfigCode)
-                                     .WhereIF(!string.IsNullOrWhiteSpace(input.Name?.Trim()), u => u.Name.Contains(input.Name ?? string.Empty))
-                                     .WhereIF(!string.IsNullOrWhiteSpace(input.Code?.Trim()), u => (u.Code ?? string.Empty).Contains(input.Code ?? string.Empty))
-                                     .WhereIF(!string.IsNullOrWhiteSpace(input.GroupCode?.Trim()), u => (u.GroupCode ?? string.Empty).Equals(input.GroupCode ?? string.Empty))
-                                     .Select<SystemConfigResponse>()
-                                     .ApplyPageOrder(input.OrderBy, input.IsDescending)
-                                     .ToPagedListAsync(input.Page, input.PageSize);
+            .Where(u => u.Code != PlatformCaptchaConfigConstants.ConfigCode && u.Code != PlatformRateLimitConfigConstants.ConfigCode && u.Code != PlatformLoggingConfigConstants.ConfigCode && u.Code != PlatformPasswordPolicyConfigConstants.ConfigCode)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Name?.Trim()), u => u.Name.Contains(input.Name ?? string.Empty))
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Code?.Trim()), u => (u.Code ?? string.Empty).Contains(input.Code ?? string.Empty))
+            .WhereIF(!string.IsNullOrWhiteSpace(input.GroupCode?.Trim()), u => (u.GroupCode ?? string.Empty).Equals(input.GroupCode ?? string.Empty))
+            .Select<SystemConfigResponse>()
+            .ApplyPageOrder(input.OrderBy, input.IsDescending)
+            .ToPagedListAsync(input.Page, input.PageSize);
     }
 
     /// <summary>
@@ -63,9 +63,9 @@ public class SystemConfigService : IAdminApiController
     public async Task<List<SystemConfigResponse>> GetListAsync()
     {
         return await _systemConfigRepository.AsQueryable()
-                                     .Where(u => u.Code != PlatformCaptchaConfigConstants.ConfigCode && u.Code != PlatformRateLimitConfigConstants.ConfigCode && u.Code != PlatformLoggingConfigConstants.ConfigCode && u.Code != PlatformPasswordPolicyConfigConstants.ConfigCode)
-                                     .Select<SystemConfigResponse>()
-                                     .ToListAsync();
+            .Where(u => u.Code != PlatformCaptchaConfigConstants.ConfigCode && u.Code != PlatformRateLimitConfigConstants.ConfigCode && u.Code != PlatformLoggingConfigConstants.ConfigCode && u.Code != PlatformPasswordPolicyConfigConstants.ConfigCode)
+            .Select<SystemConfigResponse>()
+            .ToListAsync();
     }
 
     /// <summary>
@@ -80,10 +80,7 @@ public class SystemConfigService : IAdminApiController
     {
         EnsureNotProtected(input.Code);
         var isExist = await _systemConfigRepository.IsAnyAsync(u => u.Name == input.Name || u.Code == input.Code);
-        if (isExist)
-        {
-            throw BusinessError.Oh(PlatformConfigErrorCode.ParameterAlreadyExists);
-        }
+        if (isExist) throw BusinessError.Oh(PlatformConfigErrorCode.ParameterAlreadyExists);
 
         await _systemConfigRepository.InsertAsync(input.Adapt<SystemConfigEntity>());
     }
@@ -103,10 +100,7 @@ public class SystemConfigService : IAdminApiController
         EnsureNotProtected(input.Code);
 
         var isExist = await _systemConfigRepository.IsAnyAsync(u => (u.Name == input.Name || u.Code == input.Code) && u.Id != input.Id);
-        if (isExist)
-        {
-            throw BusinessError.Oh(PlatformConfigErrorCode.ParameterAlreadyExists);
-        }
+        if (isExist) throw BusinessError.Oh(PlatformConfigErrorCode.ParameterAlreadyExists);
 
         var config = input.Adapt<SystemConfigEntity>();
         await _systemConfigRepository.UpdateWithOptimisticLockAsync(config);
@@ -125,17 +119,12 @@ public class SystemConfigService : IAdminApiController
     public async Task DeleteConfigAsync(DeleteConfigRequest input)
     {
         var config = await _systemConfigRepository.GetFirstAsync(u => u.Id == input.Id);
-        if (config == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
+        if (config == null) throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
 
         EnsureNotProtected(config.Code);
 
         if (config.SysFlag == YesNoEnum.Y) // 禁止删除系统参数
-        {
             throw BusinessError.Oh(PlatformConfigErrorCode.DeleteSystemParameterForbidden);
-        }
 
         await _systemConfigRepository.DeleteAsync(config);
 
@@ -155,16 +144,11 @@ public class SystemConfigService : IAdminApiController
         foreach (var id in ids)
         {
             var config = await _systemConfigRepository.GetFirstAsync(u => u.Id == id);
-            if (config == null)
-            {
-                continue;
-            }
+            if (config == null) continue;
 
             EnsureNotProtected(config.Code);
             if (config.SysFlag == YesNoEnum.Y) // 禁止删除系统参数
-            {
                 continue;
-            }
 
             await _systemConfigRepository.DeleteAsync(config);
 
@@ -229,19 +213,13 @@ public class SystemConfigService : IAdminApiController
     [NonAction]
     public async Task SetConfigValueAsync(string code, string value)
     {
-        if (string.IsNullOrWhiteSpace(code))
-        {
-            return;
-        }
+        if (string.IsNullOrWhiteSpace(code)) return;
 
         var config = await _systemConfigRepository.GetFirstAsync(u => u.Code == code);
-        if (config == null)
-        {
-            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-        }
+        if (config == null) throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
 
         config.Value = value;
-        await _systemConfigRepository.AsUpdateable(config).UpdateColumns(u => new { u.Value, u.UpdateTime, }).ExecuteCommandAsync();
+        await _systemConfigRepository.AsUpdateable(config).UpdateColumns(u => new { u.Value, u.UpdateTime }).ExecuteCommandAsync();
         _systemCacheService.Remove(code);
     }
 
@@ -254,13 +232,13 @@ public class SystemConfigService : IAdminApiController
     public async Task<List<string>> GetGroupListAsync()
     {
         return (await _systemConfigRepository.AsQueryable()
-                                      .Where(u => u.Code != PlatformCaptchaConfigConstants.ConfigCode && u.Code != PlatformRateLimitConfigConstants.ConfigCode && u.Code != PlatformLoggingConfigConstants.ConfigCode && u.Code != PlatformPasswordPolicyConfigConstants.ConfigCode)
-                                      .GroupBy(u => u.GroupCode)
-                                      .Select(u => u.GroupCode)
-                                      .ToListAsync())
-               .Where(c => !string.IsNullOrEmpty(c))
-               .Select(c => c ?? string.Empty)
-               .ToList();
+                .Where(u => u.Code != PlatformCaptchaConfigConstants.ConfigCode && u.Code != PlatformRateLimitConfigConstants.ConfigCode && u.Code != PlatformLoggingConfigConstants.ConfigCode && u.Code != PlatformPasswordPolicyConfigConstants.ConfigCode)
+                .GroupBy(u => u.GroupCode)
+                .Select(u => u.GroupCode)
+                .ToListAsync())
+            .Where(c => !string.IsNullOrEmpty(c))
+            .Select(c => c ?? string.Empty)
+            .ToList();
     }
 
     /// <summary>
@@ -289,9 +267,6 @@ public class SystemConfigService : IAdminApiController
 
     private static void EnsureNotProtected(string? code)
     {
-        if (!string.IsNullOrWhiteSpace(code) && ProtectedConfigCodes.Contains(code))
-        {
-            throw BusinessError.Oh(PlatformConfigErrorCode.DedicatedPageRequired);
-        }
+        if (!string.IsNullOrWhiteSpace(code) && ProtectedConfigCodes.Contains(code)) throw BusinessError.Oh(PlatformConfigErrorCode.DedicatedPageRequired);
     }
 }

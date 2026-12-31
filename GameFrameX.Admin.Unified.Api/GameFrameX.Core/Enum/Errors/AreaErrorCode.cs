@@ -44,5 +44,5 @@ public enum AreaErrorCode
 
     /// <summary>区服不存在或未配置管理地址(HttpManageUrl)</summary>
     [ErrorText("区服不存在或未配置管理地址(HttpManageUrl)", "Server or management address not found")]
-    ManagementAddressMissing = 60300007,
+    ManagementAddressMissing = 60300007
 }

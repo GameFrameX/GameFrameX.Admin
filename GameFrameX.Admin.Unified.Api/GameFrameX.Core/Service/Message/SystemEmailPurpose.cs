@@ -27,5 +27,5 @@ public enum SystemEmailPurpose
     /// <summary>
     /// 邮箱自助注册验证码（SaaS 平台注册流程）。
     /// </summary>
-    RegisterVerificationCode = 4,
+    RegisterVerificationCode = 4
 }

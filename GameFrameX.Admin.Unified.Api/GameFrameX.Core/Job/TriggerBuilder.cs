@@ -12,20 +12,11 @@ public sealed class TriggerBuilder
         _trigger.TriggerId = triggerId;
     }
 
-    public string? TriggerId
-    {
-        get { return _trigger.TriggerId; }
-    }
+    public string? TriggerId => _trigger.TriggerId;
 
-    public string? JobId
-    {
-        get { return _trigger.JobId; }
-    }
+    public string? JobId => _trigger.JobId;
 
-    public Trigger Trigger
-    {
-        get { return _trigger; }
-    }
+    public Trigger Trigger => _trigger;
 
     public static TriggerBuilder Create(string? triggerId)
     {

@@ -38,10 +38,8 @@ internal sealed class LoggingDispatchService : BackgroundService
             {
                 batch.Add(await _queue.ReadAsync(stoppingToken));
                 while (batch.Count < MaxBatchSize && _queue.TryPeek(out _))
-                {
                     // 批量收拢：同请求周期的多条消息一次分发，减少每条的 Sink 往返
                     batch.Add(await _queue.ReadAsync(stoppingToken));
-                }
             }
             catch (OperationCanceledException)
             {
@@ -50,17 +48,14 @@ internal sealed class LoggingDispatchService : BackgroundService
 
             await DispatchAsync(batch);
             for (var processedIndex = 0; processedIndex < batch.Count; processedIndex++)
-            {
                 // 逐条终结排空计数：WaitDrainedAsync 的调用方看到 0 即代表全部 Sink 已处理完
                 _queue.NotifyMessageProcessed();
-            }
         }
     }
 
     private async Task DispatchAsync(List<LogMessage> batch)
     {
         foreach (var fileSink in _fileSinks)
-        {
             try
             {
                 await fileSink.WriteAsync(FilterForSink(batch, fileSink.Options));
@@ -69,10 +64,8 @@ internal sealed class LoggingDispatchService : BackgroundService
             {
                 DispatchLogError(exception, "文件日志写入失败");
             }
-        }
 
         foreach (var databaseSink in _databaseSinks)
-        {
             try
             {
                 await databaseSink.Writer.WriteAsync(FilterForSink(batch, databaseSink.Options), false);
@@ -82,7 +75,6 @@ internal sealed class LoggingDispatchService : BackgroundService
                 // DB/ES 写入失败隔离：吞并记录，不影响其它 Sink 与业务（日志写入失败不得影响业务线程）
                 DispatchLogError(exception, "数据库日志写入失败");
             }
-        }
     }
 
     private static List<LogMessage> FilterForSink(List<LogMessage> batch, ProjectLoggingOptions options)

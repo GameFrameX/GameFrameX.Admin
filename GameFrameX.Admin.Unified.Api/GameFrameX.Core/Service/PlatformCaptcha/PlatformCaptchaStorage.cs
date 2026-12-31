@@ -19,10 +19,7 @@ public sealed class PlatformCaptchaStorage : IStorage
     public void Set(string key, string value, DateTimeOffset absoluteExpiration)
     {
         var expire = absoluteExpiration - DateTimeOffset.Now;
-        if (expire <= TimeSpan.Zero)
-        {
-            return;
-        }
+        if (expire <= TimeSpan.Zero) return;
 
         _systemCacheService.Set(key, value, expire);
     }

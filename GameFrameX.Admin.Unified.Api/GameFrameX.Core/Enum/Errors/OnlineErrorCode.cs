@@ -179,5 +179,5 @@ public enum OnlineErrorCode
     /// Online 依赖服务暂不可用（镜像 8xxx）
     /// </summary>
     [ErrorText("Online 依赖服务暂不可用", "Online dependency temporarily unavailable")]
-    DependencyUnavailable = 32700002,
+    DependencyUnavailable = 32700002
 }

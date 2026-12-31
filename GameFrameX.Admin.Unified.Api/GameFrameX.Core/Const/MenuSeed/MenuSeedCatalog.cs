@@ -15,28 +15,16 @@ public static class MenuSeedCatalog
     /// <summary>
     /// 获取全部有效菜单和按钮。启动期必须先调用 <see cref="LoadFromDb"/>。
     /// </summary>
-    public static IReadOnlyList<GlobalMenuEntity> Menus
-    {
-        get { return _dbMenus ?? throw NotLoaded(); }
-    }
+    public static IReadOnlyList<GlobalMenuEntity> Menus => _dbMenus ?? throw NotLoaded();
 
     /// <summary>
     /// 获取全部有效菜单定义。定义由 DB 的 global_menu 行重建，不再来自 C# 静态数组。
     /// </summary>
-    public static IReadOnlyList<MenuSeedDefinition> AllDefinitions
-    {
-        get { return Definitions; }
-    }
+    public static IReadOnlyList<MenuSeedDefinition> AllDefinitions => Definitions;
 
-    private static IReadOnlyList<MenuSeedDefinition> Definitions
-    {
-        get { return _dbDefinitions ?? throw NotLoaded(); }
-    }
+    private static IReadOnlyList<MenuSeedDefinition> Definitions => _dbDefinitions ?? throw NotLoaded();
 
-    private static IReadOnlyDictionary<string, MenuSeedDefinition> DefinitionsByKey
-    {
-        get { return _dbDefinitionsByKey ?? throw NotLoaded(); }
-    }
+    private static IReadOnlyDictionary<string, MenuSeedDefinition> DefinitionsByKey => _dbDefinitionsByKey ?? throw NotLoaded();
 
     /// <summary>
     /// 获取仅超级管理员可见的根菜单 ID。
@@ -46,14 +34,14 @@ public static class MenuSeedCatalog
         get
         {
             var protectedKeys = Definitions.Where(definition => definition.SuperAdminOnly)
-                                           .Select(definition => definition.Key).ToHashSet(StringComparer.Ordinal);
+                .Select(definition => definition.Key).ToHashSet(StringComparer.Ordinal);
             // 超管子树可以挂在公共系统目录下，保护根不等于导航顶层根。
             return Definitions
-                   .Where(definition => definition.SuperAdminOnly
-                                        && (definition.ParentKey == null
-                                            || !BelongsToSuperAdminOnlySubtree(definition.ParentKey, protectedKeys)))
-                   .Select(definition => StableSeedId.Menu(definition.Key))
-                   .ToArray();
+                .Where(definition => definition.SuperAdminOnly
+                                     && (definition.ParentKey == null
+                                         || !BelongsToSuperAdminOnlySubtree(definition.ParentKey, protectedKeys)))
+                .Select(definition => StableSeedId.Menu(definition.Key))
+                .ToArray();
         }
     }
 
@@ -65,9 +53,9 @@ public static class MenuSeedCatalog
         get
         {
             return Definitions
-                   .Where(u => u.SuperAdminOnly && u.AllowAdminWhenSuperAdminOnly)
-                   .Select(u => StableSeedId.Menu(u.Key))
-                   .ToHashSet();
+                .Where(u => u.SuperAdminOnly && u.AllowAdminWhenSuperAdminOnly)
+                .Select(u => StableSeedId.Menu(u.Key))
+                .ToHashSet();
         }
     }
 
@@ -75,10 +63,7 @@ public static class MenuSeedCatalog
     /// 获取 SuperAdmin-only 整棵子树的菜单 ID（根 + 所有后代）。
     /// <para>供管理员登录菜单树过滤：任何落入超管专属子树的菜单（含历史残留授权，如某菜单由管理员可见改为超管专属后仍残留 role-menu 授权）都不应出现在管理员导航中。</para>
     /// </summary>
-    public static IReadOnlySet<long> SuperAdminOnlySubtreeMenuIds
-    {
-        get { return GetSuperAdminOnlySubtreeMenuIds(Definitions); }
-    }
+    public static IReadOnlySet<long> SuperAdminOnlySubtreeMenuIds => GetSuperAdminOnlySubtreeMenuIds(Definitions);
 
     /// <summary>
     /// 获取 SuperAdmin-only 整棵子树的菜单 ID（根 + 所有后代）。纯函数重载，供闭包计算器 / 同步引擎注入 definitions 复用。
@@ -86,14 +71,14 @@ public static class MenuSeedCatalog
     public static IReadOnlySet<long> GetSuperAdminOnlySubtreeMenuIds(IReadOnlyList<MenuSeedDefinition> definitions)
     {
         var superAdminOnlyKeys = definitions
-                                 .Where(u => u.SuperAdminOnly)
-                                 .Select(u => u.Key)
-                                 .ToHashSet(StringComparer.Ordinal);
+            .Where(u => u.SuperAdminOnly)
+            .Select(u => u.Key)
+            .ToHashSet(StringComparer.Ordinal);
         var definitionsByKey = definitions.ToDictionary(u => u.Key, u => u, StringComparer.Ordinal);
         return definitions
-               .Where(u => BelongsToSuperAdminOnlySubtree(u.Key, superAdminOnlyKeys, definitionsByKey))
-               .Select(u => StableSeedId.Menu(u.Key))
-               .ToHashSet();
+            .Where(u => BelongsToSuperAdminOnlySubtree(u.Key, superAdminOnlyKeys, definitionsByKey))
+            .Select(u => StableSeedId.Menu(u.Key))
+            .ToHashSet();
     }
 
     /// <summary>
@@ -102,11 +87,11 @@ public static class MenuSeedCatalog
     public static void LoadFromDb(ISqlSugarClient db)
     {
         var dbMenus = db.Queryable<GlobalMenuEntity>()
-                        .Where(u => u.IsDeleted == false)
-                        .OrderBy(u => u.Pid)
-                        .OrderBy(u => u.OrderNo)
-                        .OrderBy(u => u.Id)
-                        .ToList();
+            .Where(u => u.IsDeleted == false)
+            .OrderBy(u => u.Pid)
+            .OrderBy(u => u.OrderNo)
+            .OrderBy(u => u.Id)
+            .ToList();
 
         ValidateDbMenus(dbMenus);
 
@@ -114,10 +99,7 @@ public static class MenuSeedCatalog
         var dbDefinitions = dbMenus.Select(dbMenu =>
         {
             string? parentKey = null;
-            if (dbMenu.Pid != 0)
-            {
-                parentKey = idToKey[dbMenu.Pid];
-            }
+            if (dbMenu.Pid != 0) parentKey = idToKey[dbMenu.Pid];
 
             return new MenuSeedDefinition(
                 dbMenu.Key!,
@@ -152,23 +134,17 @@ public static class MenuSeedCatalog
 
     private static void ValidateDbMenus(IReadOnlyList<GlobalMenuEntity> dbMenus)
     {
-        if (dbMenus.Count == 0)
-        {
-            throw new InvalidOperationException("global_menu 菜单基线为空。请先执行受控菜单迁移，再启动 Admin Host。");
-        }
+        if (dbMenus.Count == 0) throw new InvalidOperationException("global_menu 菜单基线为空。请先执行受控菜单迁移，再启动 Admin Host。");
 
         var missingKeyIds = dbMenus
-                            .Where(u => string.IsNullOrWhiteSpace(u.Key))
-                            .Select(u => u.Id)
-                            .Take(10)
-                            .ToArray();
-        if (missingKeyIds.Length > 0)
-        {
-            throw new InvalidOperationException($"global_menu 存在缺少 Key 的有效菜单: {string.Join(", ", missingKeyIds)}。");
-        }
+            .Where(u => string.IsNullOrWhiteSpace(u.Key))
+            .Select(u => u.Id)
+            .Take(10)
+            .ToArray();
+        if (missingKeyIds.Length > 0) throw new InvalidOperationException($"global_menu 存在缺少 Key 的有效菜单: {string.Join(", ", missingKeyIds)}。");
 
         var duplicateKey = dbMenus.GroupBy(u => u.Key!, StringComparer.Ordinal)
-                                  .FirstOrDefault(u => u.Count() > 1);
+            .FirstOrDefault(u => u.Count() > 1);
         if (duplicateKey != null)
         {
             // 列出冲突行 id/key，避免只给重复值无法定位两行来源
@@ -177,8 +153,8 @@ public static class MenuSeedCatalog
         }
 
         var duplicatePermission = dbMenus.Where(u => !string.IsNullOrWhiteSpace(u.Permission))
-                                         .GroupBy(u => u.Permission!, StringComparer.Ordinal)
-                                         .FirstOrDefault(u => u.Count() > 1);
+            .GroupBy(u => u.Permission!, StringComparer.Ordinal)
+            .FirstOrDefault(u => u.Count() > 1);
         if (duplicatePermission != null)
         {
             // 列出冲突行 id/key，避免只给重复值无法定位两行来源
@@ -188,12 +164,7 @@ public static class MenuSeedCatalog
 
         var ids = dbMenus.Select(u => u.Id).ToHashSet();
         var missingParent = dbMenus.FirstOrDefault(u => u.Pid != 0 && !ids.Contains(u.Pid));
-        if (missingParent != null)
-        {
-            throw new InvalidOperationException($"global_menu 父级不存在: Key={missingParent.Key}, Pid={missingParent.Pid}。");
-        }
-
-
+        if (missingParent != null) throw new InvalidOperationException($"global_menu 父级不存在: Key={missingParent.Key}, Pid={missingParent.Pid}。");
 
 
         EnsureNoCycles(dbMenus);
@@ -208,10 +179,7 @@ public static class MenuSeedCatalog
             var current = menu;
             while (current.Pid != 0)
             {
-                if (!seen.Add(current.Id))
-                {
-                    throw new InvalidOperationException($"global_menu 父子关系存在环: Key={menu.Key}。");
-                }
+                if (!seen.Add(current.Id)) throw new InvalidOperationException($"global_menu 父子关系存在环: Key={menu.Key}。");
 
                 current = byId[current.Pid];
             }
@@ -235,15 +203,9 @@ public static class MenuSeedCatalog
         var guard = 0;
         while (!string.IsNullOrEmpty(current) && guard++ < 100)
         {
-            if (superAdminOnlyKeys.Contains(current))
-            {
-                return true;
-            }
+            if (superAdminOnlyKeys.Contains(current)) return true;
 
-            if (!definitionsByKey.TryGetValue(current, out var definition) || definition.ParentKey == null)
-            {
-                return false;
-            }
+            if (!definitionsByKey.TryGetValue(current, out var definition) || definition.ParentKey == null) return false;
 
             current = definition.ParentKey;
         }

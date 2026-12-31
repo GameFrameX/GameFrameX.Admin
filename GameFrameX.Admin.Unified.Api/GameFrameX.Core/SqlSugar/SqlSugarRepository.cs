@@ -41,5 +41,4 @@ public class SqlSugarRepository<T> : SimpleClient<T> where T : EntityBase, new()
     {
         return Context.UpdateWithOptimisticLockAsync(entity);
     }
-
 }

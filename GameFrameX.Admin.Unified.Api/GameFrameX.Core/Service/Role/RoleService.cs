@@ -50,12 +50,12 @@ public class RoleService : BaseSystemService
     public async Task<SqlSugarPagedList<RoleResponse>> PageAsync(PageRoleRequest input)
     {
         return await _systemRoleRepository.AsQueryable()
-                                   .WhereIF(!CurrentUserContext.SuperAdmin, u => u.CreatedId == CurrentUserContext.UserId) // 若非超管，则只能操作自己创建的角色
-                                   .WhereIF(!string.IsNullOrWhiteSpace(input.Name), u => u.Name.Contains(input.Name))
-                                   .WhereIF(!string.IsNullOrWhiteSpace(input.Code), u => (u.Code ?? string.Empty).Contains(input.Code ?? string.Empty))
-                                   .OrderBy(u => u.OrderNo)
-                                   .Select<RoleResponse>()
-                                   .ToPagedListAsync(input.Page, input.PageSize);
+            .WhereIF(!CurrentUserContext.SuperAdmin, u => u.CreatedId == CurrentUserContext.UserId) // 若非超管，则只能操作自己创建的角色
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Name), u => u.Name.Contains(input.Name))
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Code), u => (u.Code ?? string.Empty).Contains(input.Code ?? string.Empty))
+            .OrderBy(u => u.OrderNo)
+            .Select<RoleResponse>()
+            .ToPagedListAsync(input.Page, input.PageSize);
     }
 
     /// <summary>
@@ -70,8 +70,8 @@ public class RoleService : BaseSystemService
         var roleIdList = CurrentUserContext.SuperAdmin ? null : await _systemUserRoleService.GetUserRoleIdListAsync(CurrentUserContext.UserId);
 
         return await _systemRoleRepository.AsQueryable()
-                                   .WhereIF(roleIdList != null, u => u.CreatedId == CurrentUserContext.UserId || roleIdList!.Contains(u.Id)) // 若非超管，则只显示自己创建和已拥有的角色
-                                   .OrderBy(u => u.OrderNo).Select<RoleResponse>().ToListAsync();
+            .WhereIF(roleIdList != null, u => u.CreatedId == CurrentUserContext.UserId || roleIdList!.Contains(u.Id)) // 若非超管，则只显示自己创建和已拥有的角色
+            .OrderBy(u => u.OrderNo).Select<RoleResponse>().ToListAsync();
     }
 
     /// <summary>
@@ -87,10 +87,7 @@ public class RoleService : BaseSystemService
     {
         await _transactionRunner.ExecuteAsync(async () =>
         {
-            if (await _systemRoleRepository.IsAnyAsync(u => u.Name == input.Name && u.Code == input.Code))
-            {
-                throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
-            }
+            if (await _systemRoleRepository.IsAnyAsync(u => u.Name == input.Name && u.Code == input.Code)) throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
 
             // 关键逻辑：用途与菜单集合的校验先于任何写入，保证冲突输入整批原子拒绝。
             NormalizeUsage(input);
@@ -110,10 +107,7 @@ public class RoleService : BaseSystemService
     /// <returns></returns>
     private async Task UpdateRoleMenuAsync(long roleId, List<long>? menuIdList)
     {
-        if (menuIdList == null || menuIdList.Count < 1)
-        {
-            return;
-        }
+        if (menuIdList == null || menuIdList.Count < 1) return;
 
         // 将父节点为0的菜单排除，防止前端全选异常
         var pMenuIds = await _serviceProvider.GetRequiredService<SqlSugarRepository<GlobalMenuEntity>>().AsQueryable().Where(u => menuIdList.Contains(u.Id) && u.Pid == 0).ToListAsync(u => u.Id);
@@ -121,7 +115,7 @@ public class RoleService : BaseSystemService
         await GrantMenuAsync(new RoleMenuRequest
         {
             Id = roleId,
-            MenuIdList = menuIds.ToList(),
+            MenuIdList = menuIds.ToList()
         });
     }
 
@@ -139,17 +133,11 @@ public class RoleService : BaseSystemService
     {
         await _transactionRunner.ExecuteAsync(async () =>
         {
-            if (await _systemRoleRepository.IsAnyAsync(u => u.Name == input.Name && u.Code == input.Code && u.Id != input.Id))
-            {
-                throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
-            }
+            if (await _systemRoleRepository.IsAnyAsync(u => u.Name == input.Name && u.Code == input.Code && u.Id != input.Id)) throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
 
             // 关键逻辑：读取角色主行快照后校验，更新按快照版本条件提交；与并发成员授予、删除、停用冲突时重试并按最新状态复查。
             var existingRole = await RowVersionGuard.ReadAsync<RoleEntity>(_systemRoleRepository.Context, input.Id) ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-            if (existingRole.IsDeleted == true)
-            {
-                throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-            }
+            if (existingRole.IsDeleted == true) throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
 
             var usage = input.Usage ?? existingRole.Usage;
 
@@ -157,21 +145,13 @@ public class RoleService : BaseSystemService
             var isApplicationAdministrator = usage == RoleUsageEnum.ApplicationTemplate
                 ? input.IsApplicationAdministrator ?? existingRole.IsApplicationAdministrator
                 : false;
-            if (usage != RoleUsageEnum.ApplicationTemplate && input.IsApplicationAdministrator == true)
-            {
-                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-            }
+            if (usage != RoleUsageEnum.ApplicationTemplate && input.IsApplicationAdministrator == true) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
 
             if (existingRole.Code == CommonConst.ApplicationAdministratorRole && (usage != RoleUsageEnum.ApplicationTemplate || !isApplicationAdministrator))
-            {
                 // 关键逻辑：内置应用管理员模板是创建应用的前提，不得被改成普通模板或平台角色。
                 throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-            }
 
-            if (usage != existingRole.Usage)
-            {
-                await EnsureUsageChangeableAsync(existingRole);
-            }
+            if (usage != existingRole.Usage) await EnsureUsageChangeableAsync(existingRole);
 
             await EnsureAdministratorTemplateMaintainableAsync(existingRole, isApplicationAdministrator, input.IsEnabled);
 
@@ -181,9 +161,9 @@ public class RoleService : BaseSystemService
             if (usage != existingRole.Usage && (input.MenuIdList == null || input.MenuIdList.Count < 1))
             {
                 var existingMenuIds = await _serviceProvider.GetRequiredService<SqlSugarRepository<RoleMenuEntity>>().AsQueryable()
-                                               .Where(binding => binding.RoleId == input.Id)
-                                               .Select(binding => binding.MenuId)
-                                               .ToListAsync();
+                    .Where(binding => binding.RoleId == input.Id)
+                    .Select(binding => binding.MenuId)
+                    .ToListAsync();
                 await _menuActionScopeService.EnsureRoleUsageAllowsAsync(usage, existingMenuIds);
             }
 
@@ -193,7 +173,7 @@ public class RoleService : BaseSystemService
             // 客户端未传行版本时回退到刚加载行的当前版本：空参数与版本列比较会在 PostgreSQL 上报类型错误。
             patch.RowVersion = input.RowVersion ?? existingRole.RowVersion;
             await _systemRoleRepository.AsUpdateable(patch).IgnoreColumns(true)
-                                .IgnoreColumns(u => new { u.DataScope, }).ExecuteCommandWithOptLockAsync(true);
+                .IgnoreColumns(u => new { u.DataScope }).ExecuteCommandWithOptLockAsync(true);
 
             await UpdateRoleMenuAsync(existingRole.Id, input.MenuIdList);
             var cache = _serviceProvider.GetRequiredService<SystemCacheService>();
@@ -219,26 +199,14 @@ public class RoleService : BaseSystemService
             // 关键逻辑：读取模板主行快照后检查成员关系，删除前按快照版本确认模板未被并发修改。成员授予同样在提交前确认模板快照，
             // 因此删除与授予并发时只有两种结果：授予先提交则删除在此或确认时被拒绝并复查失败，删除先提交则授予复查失败，不会出现成员持有已删除模板。
             var systemRole = await RowVersionGuard.ReadAsync<RoleEntity>(_systemRoleRepository.Context, input.Id) ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-            if (systemRole.IsDeleted == true)
-            {
-                throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
-            }
+            if (systemRole.IsDeleted == true) throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
 
-            if (systemRole.Code == CommonConst.SysAdminRole)
-            {
-                throw BusinessError.Oh(RoleMenuErrorCode.DeleteSystemAdminRoleForbidden);
-            }
+            if (systemRole.Code == CommonConst.SysAdminRole) throw BusinessError.Oh(RoleMenuErrorCode.DeleteSystemAdminRoleForbidden);
 
-            if (systemRole.Code == CommonConst.ApplicationAdministratorRole)
-            {
-                throw BusinessError.Oh(RoleMenuErrorCode.DeleteBuiltInApplicationAdministratorRoleForbidden);
-            }
+            if (systemRole.Code == CommonConst.ApplicationAdministratorRole) throw BusinessError.Oh(RoleMenuErrorCode.DeleteBuiltInApplicationAdministratorRoleForbidden);
 
             // 成员检查复用持有模板锁的事务连接，避免额外的作用域仓储重新解析活动连接。
-            if (systemRole.Usage == RoleUsageEnum.ApplicationTemplate && await _systemRoleRepository.Context.Queryable<ApplicationMemberEntity>().AnyAsync(member => member.RoleId == systemRole.Id))
-            {
-                throw BusinessError.Oh(RoleMenuErrorCode.RoleHeldByApplicationMember);
-            }
+            if (systemRole.Usage == RoleUsageEnum.ApplicationTemplate && await _systemRoleRepository.Context.Queryable<ApplicationMemberEntity>().AnyAsync(member => member.RoleId == systemRole.Id)) throw BusinessError.Oh(RoleMenuErrorCode.RoleHeldByApplicationMember);
 
             // 版本条件确认即删除的并发仲裁：授予方先提交时此处冲突，重试后复查到成员关系被拒绝。
             await RowVersionGuard.ConfirmUnchangedAsync(_systemRoleRepository.Context, systemRole);
@@ -262,7 +230,7 @@ public class RoleService : BaseSystemService
     public async Task GrantMenuAsync(RoleMenuRequest input)
     {
         var role = await _systemRoleRepository.AsQueryable().Filter(null, true)
-                        .FirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+            .FirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
         await _menuActionScopeService.EnsureRoleUsageAllowsAsync(role.Usage, input.MenuIdList ?? new List<long>());
 
         await _systemRoleMenuService.GrantRoleMenuAsync(input);
@@ -278,7 +246,7 @@ public class RoleService : BaseSystemService
     public async Task<List<long>> GetOwnMenuListAsync([FromQuery] RoleRequest input)
     {
         var role = await _systemRoleRepository.AsQueryable().FirstAsync(item => item.Id == input.Id)
-            ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+                   ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
         var menuIds = await _systemRoleMenuService.GetRoleMenuIdListAsync(new List<long> { input.Id });
         return await _menuActionScopeService.FilterRoleMenuIdsAsync(role.Usage, menuIds);
     }
@@ -297,18 +265,15 @@ public class RoleService : BaseSystemService
         {
             // 与授予、更新和删除复用模板主行快照；只确认模板行，不涉及应用或账号行。
             var role = await RowVersionGuard.ReadAsync<RoleEntity>(_systemRoleRepository.Context, input.Id);
-            if (role == null || role.IsDeleted == true)
-            {
-                return;
-            }
+            if (role == null || role.IsDeleted == true) return;
 
             await EnsureAdministratorTemplateMaintainableAsync(role, role.IsApplicationAdministrator, input.IsEnabled);
             // 版本条件确认模板未被并发修改后再停用或启用；并发授予先提交时冲突重试，重试后复查到成员被拒绝。
             await RowVersionGuard.ConfirmUnchangedAsync(_systemRoleRepository.Context, role);
             role.IsEnabled = input.IsEnabled;
             affected = await _systemRoleRepository.AsUpdateable(role)
-                                                 .UpdateColumns(u => u.IsEnabled)
-                                                 .ExecuteCommandAsync();
+                .UpdateColumns(u => u.IsEnabled)
+                .ExecuteCommandAsync();
             var cache = _serviceProvider.GetRequiredService<SystemCacheService>();
             cache.RemoveByPrefixKey(CacheConst.KeyUserMenu);
             cache.RemoveByPrefixKey(CacheConst.KeyUserButton);
@@ -326,11 +291,9 @@ public class RoleService : BaseSystemService
     private async Task EnsureAdministratorTemplateMaintainableAsync(RoleEntity role, bool isApplicationAdministrator, bool isEnabled)
     {
         if (role.Usage == RoleUsageEnum.ApplicationTemplate && role.IsApplicationAdministrator
-            && (!isApplicationAdministrator || !isEnabled)
-            && await _systemRoleRepository.Context.Queryable<ApplicationMemberEntity>().Filter(null, true).AnyAsync(member => member.RoleId == role.Id))
-        {
+                                                            && (!isApplicationAdministrator || !isEnabled)
+                                                            && await _systemRoleRepository.Context.Queryable<ApplicationMemberEntity>().Filter(null, true).AnyAsync(member => member.RoleId == role.Id))
             throw BusinessError.Oh(RoleMenuErrorCode.ApplicationAdministratorTemplateHeld);
-        }
     }
 
     /// <summary>
@@ -341,18 +304,12 @@ public class RoleService : BaseSystemService
     {
         if (existingRole.Usage == RoleUsageEnum.ApplicationTemplate)
         {
-            if (await _systemRoleRepository.Context.Queryable<ApplicationMemberEntity>().AnyAsync(member => member.RoleId == existingRole.Id))
-            {
-                throw BusinessError.Oh(RoleMenuErrorCode.RoleBoundUsageImmutable);
-            }
+            if (await _systemRoleRepository.Context.Queryable<ApplicationMemberEntity>().AnyAsync(member => member.RoleId == existingRole.Id)) throw BusinessError.Oh(RoleMenuErrorCode.RoleBoundUsageImmutable);
 
             return;
         }
 
-        if ((await _systemUserRoleService.GetUserIdListAsync(existingRole.Id)).Count > 0)
-        {
-            throw BusinessError.Oh(RoleMenuErrorCode.RoleBoundUsageImmutable);
-        }
+        if ((await _systemUserRoleService.GetUserIdListAsync(existingRole.Id)).Count > 0) throw BusinessError.Oh(RoleMenuErrorCode.RoleBoundUsageImmutable);
     }
 
     /// <summary>
@@ -362,10 +319,7 @@ public class RoleService : BaseSystemService
     {
         if (role.Usage != RoleUsageEnum.ApplicationTemplate)
         {
-            if (role.IsApplicationAdministrator)
-            {
-                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-            }
+            if (role.IsApplicationAdministrator) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
 
             role.Usage = RoleUsageEnum.Platform;
         }

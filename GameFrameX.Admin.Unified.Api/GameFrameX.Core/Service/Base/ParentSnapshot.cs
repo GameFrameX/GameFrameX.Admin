@@ -24,6 +24,8 @@ public sealed class ParentSnapshot
 
     /// <summary>按实体运行时类型包装快照。</summary>
     /// <param name="snapshot">同一事务内读取到的父行快照</param>
-    public static ParentSnapshot Of(EntityBase snapshot) =>
-        new(snapshot.GetType(), snapshot.Id, database => RowVersionGuard.ConfirmUnchangedAsync(database, snapshot));
+    public static ParentSnapshot Of(EntityBase snapshot)
+    {
+        return new ParentSnapshot(snapshot.GetType(), snapshot.Id, database => RowVersionGuard.ConfirmUnchangedAsync(database, snapshot));
+    }
 }

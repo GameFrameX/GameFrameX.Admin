@@ -19,16 +19,16 @@ public static class HostBootstrapMvcExtensions
     public static IMvcBuilder AddHostControllers(this IServiceCollection services, Action<MvcOptions>? configureControllers = null)
     {
         return services.AddControllers(option =>
-                       {
-                           MvcFilterApp.Init(option.Filters);
-                           // 客户端（WebGL 小游戏与存量老包）对 string 字段会发 null/空串
-                           // （如 DeviceModel/PackageName/CurrentTask），NRT 隐式 required 会直接
-                           // 400 拦截（2026-09-10 线上实测：GameUserArchive/Upload 与
-                           // GameRemoteConfig/GetInfo 全断，含所有已发版本）。关闭隐式校验，
-                           // null 由 DTO 字段初值与 action 防御兜底。
-                           option.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
-                           configureControllers?.Invoke(option);
-                       })
-                       .AddJsonOptions(config => JsonSerializerOptionsProvider.ConfigureGame(config.JsonSerializerOptions));
+            {
+                MvcFilterApp.Init(option.Filters);
+                // 客户端（WebGL 小游戏与存量老包）对 string 字段会发 null/空串
+                // （如 DeviceModel/PackageName/CurrentTask），NRT 隐式 required 会直接
+                // 400 拦截（2026-09-10 线上实测：GameUserArchive/Upload 与
+                // GameRemoteConfig/GetInfo 全断，含所有已发版本）。关闭隐式校验，
+                // null 由 DTO 字段初值与 action 防御兜底。
+                option.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
+                configureControllers?.Invoke(option);
+            })
+            .AddJsonOptions(config => JsonSerializerOptionsProvider.ConfigureGame(config.JsonSerializerOptions));
     }
 }

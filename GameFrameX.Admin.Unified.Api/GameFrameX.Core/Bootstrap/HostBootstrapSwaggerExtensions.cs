@@ -34,14 +34,11 @@ public static class HostBootstrapSwaggerExtensions
         {
             var title = Assembly.GetEntryAssembly()?.GetName().Name ?? "GameFrameX";
             swaggerGenOptions.SchemaFilter<ResponseEnvelopeSchemaFilter>();
-            swaggerGenOptions.SwaggerDoc("v1", new OpenApiInfo { Title = title, Version = "v1", });
+            swaggerGenOptions.SwaggerDoc("v1", new OpenApiInfo { Title = title, Version = "v1" });
 
             var directoryInfo = new DirectoryInfo(AppContext.BaseDirectory);
             var fileList = directoryInfo.GetFiles("*.xml", SearchOption.AllDirectories);
-            foreach (var fileInfo in fileList)
-            {
-                swaggerGenOptions.IncludeXmlComments(fileInfo.FullName, true);
-            }
+            foreach (var fileInfo in fileList) swaggerGenOptions.IncludeXmlComments(fileInfo.FullName, true);
 
             swaggerGenOptions.OrderActionsBy(s => s.RelativePath);
         });

@@ -19,10 +19,7 @@ public static class AdminApiRouteNaming
     public static string ControllerRouteSegment(Type controllerType)
     {
         var name = controllerType.Name;
-        if (name.EndsWith("Service", StringComparison.Ordinal))
-        {
-            name = name[..^"Service".Length];
-        }
+        if (name.EndsWith("Service", StringComparison.Ordinal)) name = name[..^"Service".Length];
 
         return ToLowerCamelCase(name);
     }
@@ -35,10 +32,7 @@ public static class AdminApiRouteNaming
     {
         var configuredName = method.GetCustomAttribute<ApiDescriptionSettingsAttribute>(true)?.Name;
         var actionName = string.IsNullOrWhiteSpace(configuredName) ? method.Name : configuredName!;
-        if (httpMethodAttribute == null && IsGetAction(actionName))
-        {
-            actionName = actionName[3..];
-        }
+        if (httpMethodAttribute == null && IsGetAction(actionName)) actionName = actionName[3..];
 
         return ToLowerCamelCase(actionName);
     }
@@ -60,10 +54,7 @@ public static class AdminApiRouteNaming
     /// <summary>首字母转小写（已小写或空串原样返回）。</summary>
     public static string ToLowerCamelCase(string value)
     {
-        if (string.IsNullOrEmpty(value) || char.IsLower(value[0]))
-        {
-            return value;
-        }
+        if (string.IsNullOrEmpty(value) || char.IsLower(value[0])) return value;
 
         return char.ToLowerInvariant(value[0]) + value[1..];
     }
@@ -77,10 +68,7 @@ public static class AdminApiRouteNaming
         if (!string.IsNullOrWhiteSpace(attributeTemplate))
         {
             var template = attributeTemplate!.Trim();
-            if (template.StartsWith("/", StringComparison.Ordinal))
-            {
-                return template;
-            }
+            if (template.StartsWith("/", StringComparison.Ordinal)) return template;
 
             return $"api/{controllerSegment}/{template}";
         }
@@ -95,10 +83,7 @@ public static class AdminApiRouteNaming
     public static string? GetRouteParameterName(MethodInfo method)
     {
         var parameters = method.GetParameters();
-        if (parameters.Length != 1)
-        {
-            return null;
-        }
+        if (parameters.Length != 1) return null;
 
         var parameter = parameters[0];
         var targetType = Nullable.GetUnderlyingType(parameter.ParameterType) ?? parameter.ParameterType;
@@ -120,10 +105,7 @@ public static class AdminApiRouteNaming
         if (httpMethodAttribute == null && string.Equals(GetDefaultHttpMethod(method), "GET", StringComparison.OrdinalIgnoreCase))
         {
             var routeParameterName = GetRouteParameterName(method);
-            if (!string.IsNullOrEmpty(routeParameterName))
-            {
-                routePath += "/{" + routeParameterName + "}";
-            }
+            if (!string.IsNullOrEmpty(routeParameterName)) routePath += "/{" + routeParameterName + "}";
         }
 
         return routePath;

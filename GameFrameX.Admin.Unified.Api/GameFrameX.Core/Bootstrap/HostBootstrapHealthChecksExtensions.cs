@@ -20,8 +20,8 @@ public static class HostBootstrapHealthChecksExtensions
     public static IServiceCollection AddHostHealthChecks(this IServiceCollection services)
     {
         services.AddHealthChecks()
-                .AddCheck("self", () => HealthCheckResult.Healthy(), new[] { "live", })
-                .AddCheck<SqlSugarHealthCheck>("database", tags: new[] { "ready", });
+            .AddCheck("self", () => HealthCheckResult.Healthy(), new[] { "live" })
+            .AddCheck<SqlSugarHealthCheck>("database", tags: new[] { "ready" });
         return services;
     }
 
@@ -42,10 +42,7 @@ public static class HostBootstrapHealthChecksExtensions
 
     private static void MapSingle(IEndpointRouteBuilder endpoints, string pattern, Func<HealthCheckRegistration, bool> predicate, bool allowAnonymous)
     {
-        var builder = endpoints.MapHealthChecks(pattern, new HealthCheckOptions { Predicate = predicate, });
-        if (allowAnonymous)
-        {
-            builder.AllowAnonymous();
-        }
+        var builder = endpoints.MapHealthChecks(pattern, new HealthCheckOptions { Predicate = predicate });
+        if (allowAnonymous) builder.AllowAnonymous();
     }
 }

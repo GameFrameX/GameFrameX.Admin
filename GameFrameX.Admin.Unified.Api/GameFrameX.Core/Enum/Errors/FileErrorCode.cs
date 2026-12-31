@@ -72,5 +72,5 @@ public enum FileErrorCode
 
     /// <summary>未启用对象存储配置，请联系管理员在「对象存储配置」中启用一项</summary>
     [ErrorText("未启用对象存储配置，请联系管理员在「对象存储配置」中启用一项", "Enable a storage configuration first")]
-    StorageDisabled = 31000015,
+    StorageDisabled = 31000015
 }

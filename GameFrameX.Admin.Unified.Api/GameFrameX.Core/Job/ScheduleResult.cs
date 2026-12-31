@@ -7,5 +7,5 @@ public enum ScheduleResult
 {
     Succeed = 0,
     NotFound = 1,
-    Failed = 2,
+    Failed = 2
 }

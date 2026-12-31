@@ -15,6 +15,7 @@ public sealed class GlobalCacheService : IAdminApiController
     private readonly ICache _cache;
     private readonly string _prefix;
     private readonly ISqlSugarClient _database;
+
     public GlobalCacheService(ICache cache, IOptions<CacheOptions> options, ISqlSugarClient database)
     {
         _cache = cache;
@@ -77,14 +78,15 @@ public sealed class GlobalCacheService : IAdminApiController
         return _cache.Remove(Keys(prefixKey).Select(key => _prefix + key).ToArray());
     }
 
-    private List<string> Keys(string prefix) => _cache.Keys
-        .Where(key => key.StartsWith(_prefix + prefix, StringComparison.Ordinal))
-        .Select(key => key[_prefix.Length..]).OrderBy(key => key, StringComparer.Ordinal).ToList();
+    private List<string> Keys(string prefix)
+    {
+        return _cache.Keys
+            .Where(key => key.StartsWith(_prefix + prefix, StringComparison.Ordinal))
+            .Select(key => key[_prefix.Length..]).OrderBy(key => key, StringComparer.Ordinal).ToList();
+    }
 
     private static void RequireKey(string key)
     {
-        if (string.IsNullOrEmpty(key) || !key.StartsWith(NamespacePrefix, StringComparison.Ordinal))
-            { throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404); }
+        if (string.IsNullOrEmpty(key) || !key.StartsWith(NamespacePrefix, StringComparison.Ordinal)) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
     }
 }
-

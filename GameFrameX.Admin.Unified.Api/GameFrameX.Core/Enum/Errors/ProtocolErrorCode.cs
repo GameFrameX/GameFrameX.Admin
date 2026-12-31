@@ -18,5 +18,5 @@ public enum ProtocolErrorCode
 
     /// <summary>未知上报类型（asset / release）</summary>
     [ErrorText("未知上报类型（asset / release）", "Report type must be asset or release")]
-    ReportTypeInvalid = 20200003,
+    ReportTypeInvalid = 20200003
 }

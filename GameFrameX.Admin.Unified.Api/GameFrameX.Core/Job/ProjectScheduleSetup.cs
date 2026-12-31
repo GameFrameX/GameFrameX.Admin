@@ -23,14 +23,15 @@ public static class ProjectScheduleSetup
     {
         return app;
     }
+
     public static IEnumerable<SchedulerBuilder> ScanToBuilders(this IEnumerable<Type> types)
     {
-        foreach (var jobType in types.Where(type => typeof(IJob).IsAssignableFrom(type) && type is { IsClass: true, IsAbstract: false, }))
+        foreach (var jobType in types.Where(type => typeof(IJob).IsAssignableFrom(type) && type is { IsClass: true, IsAbstract: false }))
         {
             var jobBuilder = JobBuilder.Create(jobType);
             var triggerBuilders = jobType.GetCustomAttributes(typeof(TriggerAttribute), true)
-                                         .OfType<TriggerAttribute>()
-                                         .Select(attribute => ToTriggerBuilder(jobBuilder, attribute));
+                .OfType<TriggerAttribute>()
+                .Select(attribute => ToTriggerBuilder(jobBuilder, attribute));
             yield return SchedulerBuilder.Create(jobBuilder, triggerBuilders.ToArray());
         }
     }
@@ -41,22 +42,22 @@ public static class ProjectScheduleSetup
     private static TriggerBuilder ToTriggerBuilder(JobBuilder jobBuilder, TriggerAttribute attribute)
     {
         var triggerBuilder = TriggerBuilder.Create(attribute.TriggerId ?? $"{jobBuilder.JobId}_trigger")
-                                           .SetDescription(attribute.Description)
-                                           .SetMaxNumberOfRuns(attribute.MaxNumberOfRuns)
-                                           .SetRunOnStart(attribute.RunOnStart);
+            .SetDescription(attribute.Description)
+            .SetMaxNumberOfRuns(attribute.MaxNumberOfRuns)
+            .SetRunOnStart(attribute.RunOnStart);
         switch (attribute)
         {
             case PeriodSecondsAttribute periodAttribute:
             {
                 triggerBuilder.SetTriggerType("GameFrameX.Core", TriggerSchedule.PeriodTriggerType)
-                              .SetArgs(TriggerSchedule.PeriodArguments(periodAttribute.Seconds));
+                    .SetArgs(TriggerSchedule.PeriodArguments(periodAttribute.Seconds));
                 break;
             }
 
             case CronAttribute cronAttribute:
             {
                 triggerBuilder.SetTriggerType("GameFrameX.Core", TriggerSchedule.CronTriggerType)
-                              .SetArgs(TriggerSchedule.CronArguments(cronAttribute.Expression));
+                    .SetArgs(TriggerSchedule.CronArguments(cronAttribute.Expression));
                 break;
             }
 
@@ -72,6 +73,6 @@ public static class ProjectScheduleSetup
 
     public static SchedulerBuilder ScanToBuilder(this Type jobType)
     {
-        return new[] { jobType, }.ScanToBuilders().Single();
+        return new[] { jobType }.ScanToBuilders().Single();
     }
 }
