@@ -115,6 +115,17 @@ public sealed class FulfillmentClientSigningTests
             Assert.False(body.RootElement.TryGetProperty("RoleId", out _));
         }
 
+        // 时间戳、随机数和签名每次变化，之前的业务字段必须与游戏服退款向量逐字一致。
+        using (var document = LoadVectors())
+        {
+            var vector = document.RootElement.GetProperty("vectors").EnumerateArray()
+                .Single(item => item.GetProperty("command").GetString() == FulfillmentClient.RevokeRoute);
+            var expected = vector.GetProperty("bodyWithoutSign").GetString()!;
+            var timestampIndex = expected.IndexOf(",\"timestamp\":", StringComparison.Ordinal);
+            Assert.True(timestampIndex > 0);
+            Assert.StartsWith(expected[..timestampIndex] + ",\"timestamp\":", handler.RequestBodies[0], StringComparison.Ordinal);
+        }
+
         AssertSigned(handler.RequestBodies[0], FulfillmentClient.RevokeRoute, FulfillmentTestOptions.SignSecret);
     }
 

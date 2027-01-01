@@ -19,7 +19,6 @@ public sealed class GamePlayerOrderRefundRequest
 
     /// <summary>扣除对象玩家主键。</summary>
     // 游戏服退款签名协议固定字段，见 fulfillment-wire-vectors.json。
-    [JsonPropertyName("PlayerId")]
     public long PlayerId { get; set; }
 
     /// <summary>是否为充值扣除。</summary>
