@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc.Controllers;
 using GameFrameX.Foundation.Http.Normalization;
 
 namespace GameFrameX.Core.Filter;
@@ -8,9 +9,18 @@ public sealed class ResponseEnvelopeFilter : IAsyncActionFilter
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         var executed = await next();
-        if (executed.Exception != null || executed.ExceptionHandled ||
+        if (executed.Canceled || executed.Exception != null || executed.ExceptionHandled ||
+            context.HttpContext.Response.HasStarted ||
+            (context.ActionDescriptor is ControllerActionDescriptor action &&
+             ResponseEnvelopePolicy.HasExplicitResponse(action.MethodInfo.ReturnType)) ||
             ResponseEnvelopePolicy.ShouldSkip(context.ActionDescriptor.EndpointMetadata) ||
             ResponseEnvelopePolicy.ShouldSkip(context.Filters))
+        {
+            return;
+        }
+
+        var statusCode = (executed.Result as ObjectResult)?.StatusCode ?? context.HttpContext.Response.StatusCode;
+        if (statusCode is < 200 or >= 300 or 204 or 205)
         {
             return;
         }
@@ -18,14 +28,14 @@ public sealed class ResponseEnvelopeFilter : IAsyncActionFilter
         if (executed.Result is ObjectResult objectResult)
         {
             // action 已显式返回统一信封（HttpJsonResultData&lt;Output&gt）时直接透传，防止双重包装
-            if (ResponseEnvelopePolicy.IsEnvelope(objectResult.Value?.GetType()))
+            if (objectResult.Value is Stream or IResult or IActionResult or IHttpJsonResult or ProblemDetails)
             {
                 return;
             }
 
             objectResult.Value = HttpJsonResultData<object>.Success(objectResult.Value!);
             objectResult.DeclaredType = typeof(HttpJsonResultData<object>);
-            objectResult.StatusCode ??= StatusCodes.Status200OK;
+            objectResult.StatusCode ??= statusCode;
             return;
         }
 
@@ -33,7 +43,7 @@ public sealed class ResponseEnvelopeFilter : IAsyncActionFilter
         {
             executed.Result = new JsonResult(HttpJsonResultData<object>.Success())
             {
-                StatusCode = StatusCodes.Status200OK
+                StatusCode = statusCode
             };
         }
     }

@@ -12,6 +12,7 @@ public static class HostBootstrapMvcExtensions
     {
         var builder = services.AddControllers(options =>
         {
+            options.Filters.Add<ResponseEnvelopeFilter>();
             if (!isAdmin)
             {
                 MvcFilterApp.Init(options.Filters);
