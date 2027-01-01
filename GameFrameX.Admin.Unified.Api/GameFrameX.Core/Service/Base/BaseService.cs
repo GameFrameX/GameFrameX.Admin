@@ -66,10 +66,17 @@ public class BaseService<T> where T : EntityBasic, new()
             return null;
         }
 
-        route ??= $"api/{AdminServiceModule.Name(GetType())}/{action}";
         var httpContext = new HttpContextAccessor().HttpContext;
         if (httpContext != null)
         {
+            var descriptor = AdminServiceBinding.RequireAction(httpContext, GetType(), action);
+            var template = descriptor.AttributeRouteInfo!.Template!;
+            if (route != null && Authorization.ApiEndpointIdentity.NormalizeRoutePath(route) != Authorization.ApiEndpointIdentity.NormalizeRoutePath(template))
+            {
+                throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+            }
+
+            route = template;
             var endpoint = httpContext.GetEndpoint() as Microsoft.AspNetCore.Routing.RouteEndpoint;
             if (!HttpMethods.IsPost(httpContext.Request.Method) || endpoint?.RoutePattern.RawText == null
                                                                 || !string.Equals(Authorization.ApiEndpointIdentity.NormalizeRoutePath(endpoint.RoutePattern.RawText),
@@ -77,6 +84,11 @@ public class BaseService<T> where T : EntityBasic, new()
             {
                 throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
             }
+        }
+
+        if (string.IsNullOrWhiteSpace(route))
+        {
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
         }
 
         return await ApplicationMutationGuard.RequireAsync(Repository.Context, route, applicationId, userId);
@@ -138,8 +150,8 @@ public class BaseService<T> where T : EntityBasic, new()
     /// <summary>纯读动作每次重新校验实际路由，平台实体不从同名字段推断应用归属。</summary>
     protected Task<long> RequireReadApplicationAsync(string action, string httpMethod = "POST")
     {
-        return ApplicationReadGuard.RequireAsync(Repository.Context,
-            $"api/{AdminServiceModule.Name(GetType())}/{action}", httpMethod);
+        var descriptor = AdminServiceBinding.RequireAction(new HttpContextAccessor().HttpContext, GetType(), action);
+        return ApplicationReadGuard.RequireAsync(Repository.Context, descriptor.AttributeRouteInfo!.Template!, httpMethod);
     }
 
     /// <summary>管理端分页、详情与导出读路径需要可见禁用记录以便复核或重新启用；下拉选择器仍仅返回启用项。</summary>
@@ -171,7 +183,7 @@ public class BaseService<T> where T : EntityBasic, new()
     /// <param name="input">新增请求参数。</param>
     /// <param name="applicationId">后台持久化应用标识；普通 HTTP 调用须与请求目标一致。</param>
     /// <param name="userId">后台持久化发起账号；普通 HTTP 调用始终采用已认证当前账号。</param>
-    /// <param name="route">实际动作路由；为空时按控制器约定生成。</param>
+    /// <param name="route">后台执行须提供原始动作路由，HTTP 请求默认使用 MVC 动作模板。</param>
     /// <param name="beforeMapping">映射前校验和规范化请求。</param>
     /// <param name="prepare">持久化前处理实体。</param>
     /// <param name="after">同一事务内的后续操作。</param>
@@ -260,7 +272,7 @@ public class BaseService<T> where T : EntityBasic, new()
     /// <param name="input">更新请求参数。</param>
     /// <param name="applicationId">后台持久化应用标识；普通 HTTP 调用须与请求目标一致。</param>
     /// <param name="userId">后台持久化发起账号；普通 HTTP 调用始终采用已认证当前账号。</param>
-    /// <param name="route">实际动作路由；为空时按控制器约定生成。</param>
+    /// <param name="route">后台执行须提供原始动作路由，HTTP 请求默认使用 MVC 动作模板。</param>
     /// <param name="beforeMapping">映射前校验和规范化请求。</param>
     /// <param name="prepare">持久化前处理实体。</param>
     /// <param name="after">同一事务内的后续操作。</param>

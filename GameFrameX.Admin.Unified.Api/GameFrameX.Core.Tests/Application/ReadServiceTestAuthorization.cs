@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using System.Reflection;
-using GameFrameX.Core.Api;
-using GameFrameX.Application.ServerCenter.GameArea;
+using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Routing;
 using GameFrameX.Core.Const;
 using GameFrameX.Core.Service.Application;
@@ -70,11 +69,20 @@ internal sealed class ReadServiceTestAuthorization : IDisposable
     }
 
     // Resolve the verb from the same action and route convention as the Admin host.
+    internal static ControllerActionDescriptor ResolveAction(string route)
+    {
+        return Architecture.AdminEndpointGoldenSnapshotTests.Actions.Value.Single(candidate =>
+            string.Equals(candidate.AttributeRouteInfo?.Template, route, StringComparison.OrdinalIgnoreCase));
+    }
+
     internal static string Method(string route)
     {
-        var action = Architecture.AdminEndpointGoldenSnapshotTests.Actions.Value.Single(candidate =>
-            string.Equals(candidate.AttributeRouteInfo?.Template, route, StringComparison.OrdinalIgnoreCase));
-        return action.MethodInfo.GetCustomAttribute<HttpMethodAttribute>()!.HttpMethods.Single();
+        return Method(ResolveAction(route));
+    }
+
+    private static string Method(ControllerActionDescriptor descriptor)
+    {
+        return descriptor.MethodInfo.GetCustomAttribute<HttpMethodAttribute>()!.HttpMethods.Single();
     }
 
     internal void Enter(string route)
@@ -90,7 +98,8 @@ internal sealed class ReadServiceTestAuthorization : IDisposable
 
     internal static void Enter(string route, long userId, long applicationId, AccountTypeEnum accountType = AccountTypeEnum.SystemAdmin)
     {
-        var method = Method(route);
+        var descriptor = ResolveAction(route);
+        var method = Method(descriptor);
         var context = new DefaultHttpContext
         {
             User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimConst.UserId, userId.ToString()), new Claim(ClaimConst.AccountType, ((int)accountType).ToString()) }, "fixture"))
@@ -102,7 +111,7 @@ internal sealed class ReadServiceTestAuthorization : IDisposable
             context.Request.Headers[ApplicationAuthorizationService.ApplicationIdHeaderName] = applicationId.ToString();
         }
 
-        context.SetEndpoint(new RouteEndpoint(_ => Task.CompletedTask, RoutePatternFactory.Parse(route), 0, new EndpointMetadataCollection(new HttpMethodMetadata(new[] { method })), route));
+        context.SetEndpoint(new RouteEndpoint(_ => Task.CompletedTask, RoutePatternFactory.Parse(route), 0, new EndpointMetadataCollection(descriptor, new HttpMethodMetadata(new[] { method })), route));
         new HttpContextAccessor().HttpContext = context;
     }
 

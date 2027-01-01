@@ -270,7 +270,7 @@ public sealed class ProfileDeactivationTests
         context.Request.Method = action == "detail" ? "GET" : "POST";
         context.Request.Path = "/api/gameUser/" + action;
         context.Request.Headers[ApplicationAuthorizationService.ApplicationIdHeaderName] = application.ToString();
-        context.SetEndpoint(new RouteEndpoint(_ => Task.CompletedTask, RoutePatternFactory.Parse("api/gameUser/" + action), 0, EndpointMetadataCollection.Empty, action));
+        context.SetEndpoint(new RouteEndpoint(_ => Task.CompletedTask, RoutePatternFactory.Parse("api/gameUser/" + action), 0, new EndpointMetadataCollection(ReadServiceTestAuthorization.ResolveAction("api/gameUser/" + action)), action));
         new HttpContextAccessor().HttpContext = context;
     }
 }
