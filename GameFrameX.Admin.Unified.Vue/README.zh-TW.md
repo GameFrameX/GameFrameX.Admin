@@ -888,7 +888,7 @@ services:
 後端是 .NET + Swashbuckle，Swagger JSON 暴露在：
 
 ```
-http://localhost:20802/swagger/web.api/swagger.json
+http://localhost:20802/swagger/v1/swagger.json
 ```
 
 > Swagger **預設只在 dev 環境開**。生產 / Docker 必須設 `Swagger__Enabled=true`（或 `Swagger:Enabled=true`）才會暴露這個端點——這是後端 `Startup.cs` 的開關行為，目的是生產預設不外洩文檔。
@@ -900,7 +900,7 @@ ASPNETCORE_ENVIRONMENT=Development dotnet run --project ../GameFrameX.Admin.Unif
 Swagger__Enabled=true dotnet run --project ../GameFrameX.Admin.Unified.Api/GameFrameX.Web.Api &
 
 # 2. 拉 swagger.json
-curl -sSL http://localhost:20802/swagger/web.api/swagger.json -o openapi.json
+curl -sSL http://localhost:20802/swagger/v1/swagger.json -o openapi.json
 ls -lh openapi.json # 應 ~3 MB
 
 # 3. 跑前端生成
@@ -908,7 +908,7 @@ pnpm gen:api
 git diff src/api/ # 看有沒有破壞性變更
 ```
 
-Client / Hub API 也用同樣模式：`/swagger/client.api/swagger.json`（埠 20808）、`/swagger/hub.api/swagger.json`。前端 Admin 項目只用 Admin API，所以一般不用拉這兩個。
+Client / Hub API 也用同樣模式：`http://<host>:20808/swagger/v1/swagger.json`、`http://<host>:20806/swagger/v1/swagger.json`。前端 Admin 項目只用 Admin API，所以一般不用拉這兩個。
 
 ### 自動化腳本（可選）
 
@@ -927,11 +927,11 @@ BACKEND_PID=$!
 trap "kill $BACKEND_PID 2>/dev/null || true" EXIT
 
 for i in $(seq 1 30); do
-  curl -fsSL "${BACKEND_HOST}/swagger/web.api/swagger.json" -o /dev/null && break
+  curl -fsSL "${BACKEND_HOST}/swagger/v1/swagger.json" -o /dev/null && break
   sleep 1
 done
 
-curl -sSL "${BACKEND_HOST}/swagger/web.api/swagger.json" -o "${FRONTEND_REPO}/openapi.json"
+curl -sSL "${BACKEND_HOST}/swagger/v1/swagger.json" -o "${FRONTEND_REPO}/openapi.json"
 echo "wrote ${FRONTEND_REPO}/openapi.json"
 ```
 

@@ -244,7 +244,7 @@ docker compose up -d --build
 
 # Admin API（管理後台）
 dotnet run --project GameFrameX.Web.Api
-# 監聽 http://*:20802，Swagger UI: http://localhost:20802/kapi
+# 監聽 http://*:20802，Swagger UI: http://localhost:20802/swagger
 
 # Client API（遊戲客戶端）
 dotnet run --project GameFrameX.Client.Api
@@ -733,7 +733,7 @@ Admin API 的請求處理順序長這樣（從外到內）：
   → IP / 客戶端限流
   → 認證 / 授權
   → Schedule UI
-  → Knife4j (Swagger)
+  → Swagger UI
   → Project DI
   → SignalR Hub + MVC 路由
 ```
@@ -845,14 +845,12 @@ cd .. && docker compose up --build # 統一編排位於倉儲根（含前端共 
 
 | 項 | 值 | 出處 |
 |---|---|---|
-| Admin Swagger 文檔名 | `web.api` | `GameFrameX.Web.Api/Startup.cs` |
-| Admin Swagger JSON | `http://<host>:20802/swagger/web.api/swagger.json` | `Startup.WebDocument.RouteTemplate` |
-| Client API Swagger JSON | `http://<host>:20808/swagger/client.api/swagger.json` | `GameFrameX.Client.Api/Program.cs` |
-| Hub API Swagger JSON | `http://<host>:20806/swagger/v1/swagger.json` | `GameFrameX.Hub.Api/Program.cs`（`SwaggerDoc("v1", ...)`） |
+| Admin Swagger 文檔名 | `v1` | `GameFrameX.Core/Bootstrap/HostBootstrapSwaggerExtensions.cs` |
+| Admin Swagger JSON | `http://<host>:20802/swagger/v1/swagger.json` | `HostBootstrapSwaggerExtensions.AddHostSwaggerGen` |
+| Client API Swagger JSON | `http://<host>:20808/swagger/v1/swagger.json` | `HostBootstrapSwaggerExtensions.AddHostSwaggerGen` |
+| Hub API Swagger JSON | `http://<host>:20806/swagger/v1/swagger.json` | `HostBootstrapSwaggerExtensions.AddHostSwaggerGen` |
 | **預設開關**（三者一致） | 開發環境自動開；其他環境必須 `Swagger:Enabled=true`（環境變數 `Swagger__Enabled=true`） | 各自 `Program.cs` / `Startup.cs` |
 | **生產 / Docker 預設不暴露** | 是——Swagger 中介軟體壓根不掛載，沒有 `/swagger/...` 端點 | 同上 |
-
-> Hub API 的 Swagger 文檔名是 `v1`（不是 `hub.api`），所以 URL 是 `/swagger/v1/swagger.json`。Admin 前端一般只用 Admin API 的 `web.api`，Hub 和 Client 的 swagger 主要是給遊戲端 / CI 整合時查接口用。
 
 生產預設不掛 Swagger 是故意的——別把接口文檔往公網裸奔。
 
@@ -863,7 +861,7 @@ ASPNETCORE_ENVIRONMENT=Development dotnet run --project GameFrameX.Web.Api &
 Swagger__Enabled=true dotnet run --project GameFrameX.Web.Api &
 
 # 2. 拉到前端倉儲根
-curl -sSL http://localhost:20802/swagger/web.api/swagger.json \
+curl -sSL http://localhost:20802/swagger/v1/swagger.json \
   -o ../GameFrameX.Admin.Unified.Vue/openapi.json
 ls -lh ../GameFrameX.Admin.Unified.Vue/openapi.json # 大概 3 MB 才對
 
@@ -886,14 +884,14 @@ ls -lh ../GameFrameX.Admin.Unified.Vue/openapi.json # 大概 3 MB 才對
 | `Swagger__Enabled=true dotnet run --project GameFrameX.Web.Api` | 非 dev 環境啟動並暴露 Swagger |
 | `ASPNETCORE_ENVIRONMENT=Development dotnet run --project GameFrameX.Web.Api` | dev 環境啟動（Swagger 自動開） |
 | `cd .. && docker compose up --build` | Docker 一把起（倉儲根統一編排：PG + 三 API + 前端） |
-| `curl -sSL http://localhost:20802/swagger/web.api/swagger.json -o ../GameFrameX.Admin.Unified.Vue/openapi.json` | 匯出 Admin Swagger JSON 給前端 |
+| `curl -sSL http://localhost:20802/swagger/v1/swagger.json -o ../GameFrameX.Admin.Unified.Vue/openapi.json` | 匯出 Admin Swagger JSON 給前端 |
 
 常用地址：
 
 | 地址 | 是啥 |
 |------|------|
-| `http://localhost:20802/kapi` | Admin API 的 Knife4j / Swagger UI |
-| `http://localhost:20802/swagger/web.api/swagger.json` | Admin Swagger JSON（docName=`web.api`） |
+| `http://localhost:20802/swagger` | Admin API 的 Swagger UI |
+| `http://localhost:20802/swagger/v1/swagger.json` | Admin Swagger JSON（docName=`v1`） |
 | `http://localhost:20806/swagger` | Hub API 的 Swagger UI |
 | `http://localhost:20806/swagger/v1/swagger.json` | Hub Swagger JSON（docName=`v1`） |
 | `http://localhost:20806/health` | Hub API 健康檢查 |

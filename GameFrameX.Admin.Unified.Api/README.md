@@ -244,7 +244,7 @@ docker compose up -d --build
 
 # Admin API (admin console)
 dotnet run --project GameFrameX.Web.Api
-# Listens on http://*:20802, Swagger UI: http://localhost:20802/kapi
+# Listens on http://*:20802, Swagger UI: http://localhost:20802/swagger
 
 # Client API (game clients)
 dotnet run --project GameFrameX.Client.Api
@@ -733,7 +733,7 @@ Exception handling / HSTS
   → IP / client rate limiting
   → Authentication / authorization
   → Schedule UI
-  → Knife4j (Swagger)
+  → Swagger UI
   → Project DI
   → SignalR Hub + MVC routing
 ```
@@ -845,14 +845,12 @@ The frontend's TypeScript API client is generated from `openapi.json` + `pnpm ge
 
 | Item | Value | Source |
 |---|---|---|
-| Admin Swagger document name | `web.api` | `GameFrameX.Web.Api/Startup.cs` |
-| Admin Swagger JSON | `http://<host>:20802/swagger/web.api/swagger.json` | `Startup.WebDocument.RouteTemplate` |
-| Client API Swagger JSON | `http://<host>:20808/swagger/client.api/swagger.json` | `GameFrameX.Client.Api/Program.cs` |
-| Hub API Swagger JSON | `http://<host>:20806/swagger/v1/swagger.json` | `GameFrameX.Hub.Api/Program.cs` (`SwaggerDoc("v1", ...)`) |
+| Admin Swagger document name | `v1` | `GameFrameX.Core/Bootstrap/HostBootstrapSwaggerExtensions.cs` |
+| Admin Swagger JSON | `http://<host>:20802/swagger/v1/swagger.json` | `HostBootstrapSwaggerExtensions.AddHostSwaggerGen` |
+| Client API Swagger JSON | `http://<host>:20808/swagger/v1/swagger.json` | `HostBootstrapSwaggerExtensions.AddHostSwaggerGen` |
+| Hub API Swagger JSON | `http://<host>:20806/swagger/v1/swagger.json` | `HostBootstrapSwaggerExtensions.AddHostSwaggerGen` |
 | **Default switch** (same for all three) | On automatically in Development; elsewhere requires `Swagger:Enabled=true` (env var `Swagger__Enabled=true`) | Each `Program.cs` / `Startup.cs` |
 | **Not exposed in Production / Docker by default** | Yes — the Swagger middleware isn't mounted at all; there is no `/swagger/...` endpoint | Same as above |
-
-> Hub API's Swagger document name is `v1` (not `hub.api`), hence the URL `/swagger/v1/swagger.json`. The Admin frontend generally only uses Admin API's `web.api`; Hub and Client swaggers are mainly for game-server / CI integration lookups.
 
 Not mounting Swagger in production by default is deliberate — don't leave your API docs naked on the public internet.
 
@@ -863,7 +861,7 @@ ASPNETCORE_ENVIRONMENT=Development dotnet run --project GameFrameX.Web.Api &
 Swagger__Enabled=true dotnet run --project GameFrameX.Web.Api &
 
 # 2. Pull it into the frontend repository root
-curl -sSL http://localhost:20802/swagger/web.api/swagger.json \
+curl -sSL http://localhost:20802/swagger/v1/swagger.json \
   -o ../GameFrameX.Admin.Unified.Vue/openapi.json
 ls -lh ../GameFrameX.Admin.Unified.Vue/openapi.json   # should be roughly 3 MB
 
@@ -886,14 +884,14 @@ ls -lh ../GameFrameX.Admin.Unified.Vue/openapi.json   # should be roughly 3 MB
 | `Swagger__Enabled=true dotnet run --project GameFrameX.Web.Api` | Start in a non-dev environment with Swagger exposed |
 | `ASPNETCORE_ENVIRONMENT=Development dotnet run --project GameFrameX.Web.Api` | Start in dev environment (Swagger on automatically) |
 | `cd .. && docker compose up --build` | Bring everything up with Docker (root-level orchestration: PG + three APIs + frontend) |
-| `curl -sSL http://localhost:20802/swagger/web.api/swagger.json -o ../GameFrameX.Admin.Unified.Vue/openapi.json` | Export Admin Swagger JSON for the frontend |
+| `curl -sSL http://localhost:20802/swagger/v1/swagger.json -o ../GameFrameX.Admin.Unified.Vue/openapi.json` | Export Admin Swagger JSON for the frontend |
 
 Common addresses:
 
 | Address | What It Is |
 |------|------|
-| `http://localhost:20802/kapi` | Admin API's Knife4j / Swagger UI |
-| `http://localhost:20802/swagger/web.api/swagger.json` | Admin Swagger JSON (docName=`web.api`) |
+| `http://localhost:20802/swagger` | Admin API's Swagger UI |
+| `http://localhost:20802/swagger/v1/swagger.json` | Admin Swagger JSON (docName=`v1`) |
 | `http://localhost:20806/swagger` | Hub API's Swagger UI |
 | `http://localhost:20806/swagger/v1/swagger.json` | Hub Swagger JSON (docName=`v1`) |
 | `http://localhost:20806/health` | Hub API health check |

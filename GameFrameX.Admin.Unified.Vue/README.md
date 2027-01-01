@@ -890,7 +890,7 @@ Prerequisite for `pnpm gen:api`: export `openapi.json` from the backend — see 
 The backend is .NET + Swashbuckle; the Swagger JSON is exposed at:
 
 ```
-http://localhost:20802/swagger/web.api/swagger.json
+http://localhost:20802/swagger/v1/swagger.json
 ```
 
 > Swagger **is on only in the dev environment by default**. In production / Docker you must set `Swagger__Enabled=true` (or `Swagger:Enabled=true`) to expose this endpoint — this is the switch behavior in the backend's `Startup.cs`, so that documentation is not leaked in production by default.
@@ -902,7 +902,7 @@ ASPNETCORE_ENVIRONMENT=Development dotnet run --project ../GameFrameX.Admin.Unif
 Swagger__Enabled=true dotnet run --project ../GameFrameX.Admin.Unified.Api/GameFrameX.Web.Api &
 
 # 2. Pull swagger.json
-curl -sSL http://localhost:20802/swagger/web.api/swagger.json -o openapi.json
+curl -sSL http://localhost:20802/swagger/v1/swagger.json -o openapi.json
 ls -lh openapi.json   # should be ~3 MB
 
 # 3. Run the frontend generation
@@ -910,7 +910,7 @@ pnpm gen:api
 git diff src/api/     # check for breaking changes
 ```
 
-The Client / Hub APIs follow the same pattern: `/swagger/client.api/swagger.json` (port 20808) and `/swagger/hub.api/swagger.json`. The frontend Admin project uses only the Admin API, so you generally don't need those two.
+The Client / Hub APIs follow the same pattern: `http://<host>:20808/swagger/v1/swagger.json` and `http://<host>:20806/swagger/v1/swagger.json`. The frontend Admin project uses only the Admin API, so you generally don't need those two.
 
 ### Automation script (optional)
 
@@ -929,11 +929,11 @@ BACKEND_PID=$!
 trap "kill $BACKEND_PID 2>/dev/null || true" EXIT
 
 for i in $(seq 1 30); do
-  curl -fsSL "${BACKEND_HOST}/swagger/web.api/swagger.json" -o /dev/null && break
+  curl -fsSL "${BACKEND_HOST}/swagger/v1/swagger.json" -o /dev/null && break
   sleep 1
 done
 
-curl -sSL "${BACKEND_HOST}/swagger/web.api/swagger.json" -o "${FRONTEND_REPO}/openapi.json"
+curl -sSL "${BACKEND_HOST}/swagger/v1/swagger.json" -o "${FRONTEND_REPO}/openapi.json"
 echo "wrote ${FRONTEND_REPO}/openapi.json"
 ```
 

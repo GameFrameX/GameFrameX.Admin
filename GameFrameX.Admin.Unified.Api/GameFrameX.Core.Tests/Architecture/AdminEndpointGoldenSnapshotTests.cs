@@ -1,3 +1,6 @@
+using System.Net;
+using GameFrameX.Core.Bootstrap;
+using Microsoft.AspNetCore.TestHost;
 using GameFrameX.Core.Api;
 using GameFrameX.Web.Api.DependencyInjection;
 using Microsoft.AspNetCore.Builder;
@@ -57,12 +60,29 @@ public sealed class AdminEndpointGoldenSnapshotTests
     }
 
     [Fact]
+    public async Task SwaggerServesOnlyTheSharedDocumentPath()
+    {
+        using (var host = BuildHost())
+        {
+            host.UseHostSwaggerUi();
+            await host.StartAsync();
+            using (var client = host.GetTestClient())
+            using (var document = await client.GetAsync("/swagger/v1/swagger.json"))
+            using (var retired = await client.GetAsync("/swagger/web.api/swagger.json"))
+            {
+                Assert.Equal(HttpStatusCode.OK, document.StatusCode);
+                Assert.Equal(HttpStatusCode.NotFound, retired.StatusCode);
+            }
+        }
+    }
+
+    [Fact]
     public void OpenApiOperationsHaveDistinctNamesAndCoverEveryAction()
     {
         using (var host = BuildHost())
         {
             var document = host.Services.GetRequiredService<Swashbuckle.AspNetCore.Swagger.ISwaggerProvider>()
-                .GetSwagger(Web.Api.Startup.WebDocument.Name);
+                .GetSwagger("v1");
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var path in document.Paths)
             {
@@ -94,6 +114,7 @@ public sealed class AdminEndpointGoldenSnapshotTests
         {
             ApplicationName = typeof(Web.Api.Startup).Assembly.GetName().Name
         });
+        builder.WebHost.UseTestServer();
         builder.Services.AddAdminControllers();
         Web.Api.Startup.AddAdminSwagger(builder.Services);
         return builder.Build();

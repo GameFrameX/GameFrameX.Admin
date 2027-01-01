@@ -244,7 +244,7 @@ docker compose up -d --build
 
 # Admin API(관리 백오피스)
 dotnet run --project GameFrameX.Web.Api
-# http://*:20802 리스닝, Swagger UI: http://localhost:20802/kapi
+# http://*:20802 리스닝, Swagger UI: http://localhost:20802/swagger
 
 # Client API(게임 클라이언트)
 dotnet run --project GameFrameX.Client.Api
@@ -733,7 +733,7 @@ Admin API의 요청 처리 순서는 다음과 같습니다(바깥부터 안쪽)
   → IP / 클라이언트 속도 제한
   → 인증 / 인가
   → Schedule UI
-  → Knife4j (Swagger)
+  → Swagger UI
   → Project DI
   → SignalR Hub + MVC 라우팅
 ```
@@ -845,14 +845,12 @@ cd .. && docker compose up --build   # 통합 오케스트레이션은 리포지
 
 | 항목 | 값 | 출처 |
 |---|---|---|
-| Admin Swagger 문서명 | `web.api` | `GameFrameX.Web.Api/Startup.cs` |
-| Admin Swagger JSON | `http://<host>:20802/swagger/web.api/swagger.json` | `Startup.WebDocument.RouteTemplate` |
-| Client API Swagger JSON | `http://<host>:20808/swagger/client.api/swagger.json` | `GameFrameX.Client.Api/Program.cs` |
-| Hub API Swagger JSON | `http://<host>:20806/swagger/v1/swagger.json` | `GameFrameX.Hub.Api/Program.cs`(`SwaggerDoc("v1", ...)`) |
+| Admin Swagger 문서명 | `v1` | `GameFrameX.Core/Bootstrap/HostBootstrapSwaggerExtensions.cs` |
+| Admin Swagger JSON | `http://<host>:20802/swagger/v1/swagger.json` | `HostBootstrapSwaggerExtensions.AddHostSwaggerGen` |
+| Client API Swagger JSON | `http://<host>:20808/swagger/v1/swagger.json` | `HostBootstrapSwaggerExtensions.AddHostSwaggerGen` |
+| Hub API Swagger JSON | `http://<host>:20806/swagger/v1/swagger.json` | `HostBootstrapSwaggerExtensions.AddHostSwaggerGen` |
 | **기본 스위치**(세 호스트 동일) | 개발 환경에서 자동 켜짐; 다른 환경에서는 `Swagger:Enabled=true` 필수(환경 변수 `Swagger__Enabled=true`) | 각 `Program.cs` / `Startup.cs` |
 | **프로덕션 / Docker 기본 미노출** | 예——Swagger 미들웨어가 애초에 마운트되지 않아 `/swagger/...` 엔드포인트가 없음 | 동일 |
-
-> Hub API의 Swagger 문서명은 `v1`입니다(`hub.api`가 아님). 따라서 URL이 `/swagger/v1/swagger.json`입니다. Admin 프런트엔드는 보통 Admin API의 `web.api`만 사용하며, Hub와 Client의 swagger는 주로 게임 클라이언트 / CI 통합 시 인터페이스 확인용입니다.
 
 프로덕션에서 Swagger가 기본적으로 마운트되지 않는 것은 의도된 것입니다——API 문서를 공개망에 그대로 노출하지 마세요.
 
@@ -863,7 +861,7 @@ ASPNETCORE_ENVIRONMENT=Development dotnet run --project GameFrameX.Web.Api &
 Swagger__Enabled=true dotnet run --project GameFrameX.Web.Api &
 
 # 2. 프런트엔드 리포지토리 루트로 내려받기
-curl -sSL http://localhost:20802/swagger/web.api/swagger.json \
+curl -sSL http://localhost:20802/swagger/v1/swagger.json \
   -o ../GameFrameX.Admin.Unified.Vue/openapi.json
 ls -lh ../GameFrameX.Admin.Unified.Vue/openapi.json   # 약 3 MB여야 정상
 
@@ -886,14 +884,14 @@ ls -lh ../GameFrameX.Admin.Unified.Vue/openapi.json   # 약 3 MB여야 정상
 | `Swagger__Enabled=true dotnet run --project GameFrameX.Web.Api` | dev 외 환경에서 시작하며 Swagger 노출 |
 | `ASPNETCORE_ENVIRONMENT=Development dotnet run --project GameFrameX.Web.Api` | dev 환경에서 시작(Swagger 자동 켜짐) |
 | `cd .. && docker compose up --build` | Docker 원클릭 실행(리포지토리 루트 통합 오케스트레이션: PG + 3개 API + 프런트엔드) |
-| `curl -sSL http://localhost:20802/swagger/web.api/swagger.json -o ../GameFrameX.Admin.Unified.Vue/openapi.json` | Admin Swagger JSON을 프런트엔드로 내보내기 |
+| `curl -sSL http://localhost:20802/swagger/v1/swagger.json -o ../GameFrameX.Admin.Unified.Vue/openapi.json` | Admin Swagger JSON을 프런트엔드로 내보내기 |
 
 자주 쓰는 주소:
 
 | 주소 | 설명 |
 |------|------|
-| `http://localhost:20802/kapi` | Admin API의 Knife4j / Swagger UI |
-| `http://localhost:20802/swagger/web.api/swagger.json` | Admin Swagger JSON(docName=`web.api`) |
+| `http://localhost:20802/swagger` | Admin API의 Swagger UI |
+| `http://localhost:20802/swagger/v1/swagger.json` | Admin Swagger JSON(docName=`v1`) |
 | `http://localhost:20806/swagger` | Hub API의 Swagger UI |
 | `http://localhost:20806/swagger/v1/swagger.json` | Hub Swagger JSON(docName=`v1`) |
 | `http://localhost:20806/health` | Hub API 헬스 체크 |

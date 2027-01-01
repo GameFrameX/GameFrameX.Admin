@@ -889,7 +889,7 @@ services:
 백엔드는 .NET + Swashbuckle이며, Swagger JSON은 다음에 노출됩니다:
 
 ```
-http://localhost:20802/swagger/web.api/swagger.json
+http://localhost:20802/swagger/v1/swagger.json
 ```
 
 > Swagger는 **기본적으로 dev 환경에서만 켜집니다**. 프로덕션 / Docker에서는 `Swagger__Enabled=true`（또는 `Swagger:Enabled=true`）를 설정해야 이 엔드포인트가 노출됩니다——백엔드 `Startup.cs`의 스위치 동작으로, 프로덕션에서 기본적으로 문서가 유출되지 않도록 하기 위함입니다.
@@ -901,7 +901,7 @@ ASPNETCORE_ENVIRONMENT=Development dotnet run --project ../GameFrameX.Admin.Unif
 Swagger__Enabled=true dotnet run --project ../GameFrameX.Admin.Unified.Api/GameFrameX.Web.Api &
 
 # 2. swagger.json 가져오기
-curl -sSL http://localhost:20802/swagger/web.api/swagger.json -o openapi.json
+curl -sSL http://localhost:20802/swagger/v1/swagger.json -o openapi.json
 ls -lh openapi.json   # 약 ~3 MB여야 함
 
 # 3. 프런트엔드 생성 실행
@@ -909,7 +909,7 @@ pnpm gen:api
 git diff src/api/     # 파괴적 변경이 있는지 확인
 ```
 
-Client / Hub API도 같은 패턴입니다: `/swagger/client.api/swagger.json` (포트 20808), `/swagger/hub.api/swagger.json`. 프런트엔드 Admin 프로젝트는 Admin API만 사용하므로 일반적으로 이 두 개는 가져올 필요가 없습니다.
+Client / Hub API도 같은 패턴입니다: `http://<host>:20808/swagger/v1/swagger.json`, `http://<host>:20806/swagger/v1/swagger.json`. 프런트엔드 Admin 프로젝트는 Admin API만 사용하므로 일반적으로 이 두 개는 가져올 필요가 없습니다.
 
 ### 자동화 스크립트 (선택)
 
@@ -928,11 +928,11 @@ BACKEND_PID=$!
 trap "kill $BACKEND_PID 2>/dev/null || true" EXIT
 
 for i in $(seq 1 30); do
-  curl -fsSL "${BACKEND_HOST}/swagger/web.api/swagger.json" -o /dev/null && break
+  curl -fsSL "${BACKEND_HOST}/swagger/v1/swagger.json" -o /dev/null && break
   sleep 1
 done
 
-curl -sSL "${BACKEND_HOST}/swagger/web.api/swagger.json" -o "${FRONTEND_REPO}/openapi.json"
+curl -sSL "${BACKEND_HOST}/swagger/v1/swagger.json" -o "${FRONTEND_REPO}/openapi.json"
 echo "wrote ${FRONTEND_REPO}/openapi.json"
 ```
 

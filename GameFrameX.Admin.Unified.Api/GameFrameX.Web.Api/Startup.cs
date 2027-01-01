@@ -300,17 +300,9 @@ public class Startup
         // 任务调度看板
         app.UseScheduleUI();
 
-        // Swagger 暴露：开发环境默认开启；生产/Docker 通过配置 Swagger:IsEnabled（环境变量 Swagger__Enabled）显式开启，
-        // 兼顾“Docker 内可访问”与“生产默认不外泄文档”。三个 Api 项目各自独立 Swagger，互不聚合。
-        var enableSwagger = env.IsHostSwaggerEnabled(configuration);
-        if (enableSwagger)
+        if (env.IsHostSwaggerEnabled(configuration))
         {
-            app.UseSwagger();
-            app.UseSwaggerUI(options =>
-            {
-                options.RoutePrefix = "swagger";
-                options.SwaggerEndpoint("/" + WebDocument.RouteTemplate, WebDocument.Title);
-            });
+            app.UseHostSwaggerUi();
         }
 
         app.UseEndpoints(ConfigureEndpoints);
@@ -345,14 +337,10 @@ public class Startup
         }
     }
 
-    internal static HostSwaggerDocument WebDocument { get; } = new("web.api");
-
     internal static void AddAdminSwagger(IServiceCollection services)
     {
-        services.AddHostSwaggerGen(WebDocument, options =>
+        services.AddHostSwaggerGen(options =>
         {
-            options.DocInclusionPredicate((documentName, _) =>
-                string.Equals(documentName, WebDocument.Name, StringComparison.OrdinalIgnoreCase));
             options.OperationFilter<ApplicationHeaderOperationFilter>();
             options.OperationFilter<AdminResultOperationFilter>();
             // 让 schema 与 JsonSerializerOptionsProvider 的 long→string 运行时契约一致：

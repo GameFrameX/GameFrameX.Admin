@@ -30,14 +30,6 @@ public sealed class AdminApiMetadataTests
     }
 
     [Fact]
-    public void OpenApiGroups_AreProjectOwned()
-    {
-        // Web.Api 自己的 OpenApi 文档收敛为单个 web.api；三个 Api 项目各自独立 Swagger、互不聚合，
-        Assert.Equal("web.api", Web.Api.Startup.WebDocument.Name);
-        Assert.Equal("swagger/web.api/swagger.json", Web.Api.Startup.WebDocument.RouteTemplate);
-    }
-
-    [Fact]
     public void EndpointMetadata_UsesAspNetCoreHttpMethodMetadata()
     {
         var methods = AdminApiEndpointMetadata.GetHttpMethods(new object[] { new HttpMethodMetadata(new[] { "GET" }) });

@@ -889,7 +889,7 @@ services:
 バックエンドは .NET + Swashbuckle で、Swagger JSON は以下に公開されます：
 
 ```
-http://localhost:20802/swagger/web.api/swagger.json
+http://localhost:20802/swagger/v1/swagger.json
 ```
 
 > Swagger は**デフォルトで dev 環境のみ有効**です。本番 / Docker では `Swagger__Enabled=true`（または `Swagger:Enabled=true`）を設定しないとこのエンドポイントは公開されません——バックエンド `Startup.cs` のスイッチ動作で、本番でデフォルトはドキュメントを露出しないためです。
@@ -901,7 +901,7 @@ ASPNETCORE_ENVIRONMENT=Development dotnet run --project ../GameFrameX.Admin.Unif
 Swagger__Enabled=true dotnet run --project ../GameFrameX.Admin.Unified.Api/GameFrameX.Web.Api &
 
 # 2. swagger.json を取得
-curl -sSL http://localhost:20802/swagger/web.api/swagger.json -o openapi.json
+curl -sSL http://localhost:20802/swagger/v1/swagger.json -o openapi.json
 ls -lh openapi.json # 約 3 MB のはず
 
 # 3. フロントエンド生成を実行
@@ -909,7 +909,7 @@ pnpm gen:api
 git diff src/api/ # 破壊的変更がないか確認
 ```
 
-Client / Hub API も同じパターン：`/swagger/client.api/swagger.json`（ポート 20808）、`/swagger/hub.api/swagger.json`。フロントの Admin プロジェクトは Admin API だけ使うので、この 2 つは通常取得不要です。
+Client / Hub API も同じパターン：`http://<host>:20808/swagger/v1/swagger.json`、`http://<host>:20806/swagger/v1/swagger.json`。フロントの Admin プロジェクトは Admin API だけ使うので、この 2 つは通常取得不要です。
 
 ### 自動化スクリプト（任意）
 
@@ -928,11 +928,11 @@ BACKEND_PID=$!
 trap "kill $BACKEND_PID 2>/dev/null || true" EXIT
 
 for i in $(seq 1 30); do
-  curl -fsSL "${BACKEND_HOST}/swagger/web.api/swagger.json" -o /dev/null && break
+  curl -fsSL "${BACKEND_HOST}/swagger/v1/swagger.json" -o /dev/null && break
   sleep 1
 done
 
-curl -sSL "${BACKEND_HOST}/swagger/web.api/swagger.json" -o "${FRONTEND_REPO}/openapi.json"
+curl -sSL "${BACKEND_HOST}/swagger/v1/swagger.json" -o "${FRONTEND_REPO}/openapi.json"
 echo "wrote ${FRONTEND_REPO}/openapi.json"
 ```
 

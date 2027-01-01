@@ -896,7 +896,7 @@ services:
 后端是 .NET + Swashbuckle，Swagger JSON 暴露在：
 
 ```
-http://localhost:20802/swagger/web.api/swagger.json
+http://localhost:20802/swagger/v1/swagger.json
 ```
 
 > Swagger **默认只在 dev 环境开**。生产 / Docker 必须设 `Swagger__Enabled=true`（或 `Swagger:Enabled=true`）才会暴露这个端点——这是后端 `Startup.cs` 的开关行为，目的是生产默认不外泄文档。
@@ -908,7 +908,7 @@ ASPNETCORE_ENVIRONMENT=Development dotnet run --project ../GameFrameX.Admin.Unif
 Swagger__Enabled=true dotnet run --project ../GameFrameX.Admin.Unified.Api/GameFrameX.Web.Api &
 
 # 2. 拉 swagger.json
-curl -sSL http://localhost:20802/swagger/web.api/swagger.json -o openapi.json
+curl -sSL http://localhost:20802/swagger/v1/swagger.json -o openapi.json
 ls -lh openapi.json # 应 ~3 MB
 
 # 3. 跑前端生成
@@ -916,7 +916,7 @@ pnpm gen:api
 git diff src/api/ # 看有没有破坏性变更
 ```
 
-Client / Hub API 也用同样模式：`/swagger/client.api/swagger.json`（端口 20808）、`/swagger/hub.api/swagger.json`。前端 Admin 项目只用 Admin API，所以一般不用拉这两个。
+Client / Hub API 也用同样模式：`http://<host>:20808/swagger/v1/swagger.json`、`http://<host>:20806/swagger/v1/swagger.json`。前端 Admin 项目只用 Admin API，所以一般不用拉这两个。
 
 ### 自动化脚本（可选）
 
@@ -935,11 +935,11 @@ BACKEND_PID=$!
 trap "kill $BACKEND_PID 2>/dev/null || true" EXIT
 
 for i in $(seq 1 30); do
-  curl -fsSL "${BACKEND_HOST}/swagger/web.api/swagger.json" -o /dev/null && break
+  curl -fsSL "${BACKEND_HOST}/swagger/v1/swagger.json" -o /dev/null && break
   sleep 1
 done
 
-curl -sSL "${BACKEND_HOST}/swagger/web.api/swagger.json" -o "${FRONTEND_REPO}/openapi.json"
+curl -sSL "${BACKEND_HOST}/swagger/v1/swagger.json" -o "${FRONTEND_REPO}/openapi.json"
 echo "wrote ${FRONTEND_REPO}/openapi.json"
 ```
 

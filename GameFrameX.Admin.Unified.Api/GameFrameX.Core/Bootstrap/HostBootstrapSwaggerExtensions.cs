@@ -27,15 +27,19 @@ public static class HostBootstrapSwaggerExtensions
     /// 注册 Swagger 生成器：文档标题取入口程序集名，递归收录 XML 注释，按相对路径排序 action。
     /// </summary>
     /// <param name="services">服务集合。</param>
-    public static IServiceCollection AddHostSwaggerGen(this IServiceCollection services,
-        HostSwaggerDocument? document = null, Action<SwaggerGenOptions>? configure = null)
+    /// <param name="configure">宿主专属的文档过滤器配置。</param>
+    public static IServiceCollection AddHostSwaggerGen(this IServiceCollection services, Action<SwaggerGenOptions>? configure = null)
     {
         services.AddEndpointsApiExplorer();
         services.AddSwaggerGen(swaggerGenOptions =>
         {
-            document ??= new HostSwaggerDocument("v1");
+            const string version = "v1";
             swaggerGenOptions.SchemaFilter<ResponseEnvelopeSchemaFilter>();
-            swaggerGenOptions.SwaggerDoc(document.Name, new OpenApiInfo { Title = document.Title, Version = "v1" });
+            swaggerGenOptions.SwaggerDoc(version, new OpenApiInfo
+            {
+                Title = Assembly.GetEntryAssembly()?.GetName().Name ?? "GameFrameX",
+                Version = version
+            });
 
             var directoryInfo = new DirectoryInfo(AppContext.BaseDirectory);
             var fileList = directoryInfo.GetFiles("*.xml", SearchOption.AllDirectories);
@@ -54,7 +58,7 @@ public static class HostBootstrapSwaggerExtensions
     /// 暴露 Swagger 文档与 UI；仅在 <see cref="IsHostSwaggerEnabled"/> 为真时调用。
     /// </summary>
     /// <param name="app">host 应用。</param>
-    public static void UseHostSwaggerUi(this WebApplication app)
+    public static void UseHostSwaggerUi(this IApplicationBuilder app)
     {
         app.UseSwagger();
         app.UseSwaggerUI();
