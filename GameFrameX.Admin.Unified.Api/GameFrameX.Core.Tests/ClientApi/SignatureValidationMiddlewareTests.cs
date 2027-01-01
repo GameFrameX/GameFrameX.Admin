@@ -399,6 +399,31 @@ public sealed class SignatureValidationMiddlewareTests
         Assert.Equal((int)TransportErrorCode.SigningKeyUnknown, await ReadEnvelopeCodeAsync(context));
     }
 
+    [Theory]
+    [InlineData("GET", "List", "Language=zh-CN")]
+    [InlineData("POST", "ListByAreaId", "Id=100&Language=zh-CN")]
+    public async Task AnnouncementSignatureRequiresPublishedPath(string method, string action, string query)
+    {
+        const long timestamp = 1755244800;
+        var path = "/api/GameAnnouncement/" + action;
+        var body = Array.Empty<byte>();
+        foreach (var signedPath in new[] { path, "/api/GameAnnouncementService/" + action })
+        {
+            var message = CanonicalRequestBuilder.BuildV2Message(method, signedPath, query, KeyAId, timestamp, "1", body);
+            var signature = CanonicalRequestBuilder.HmacSha256Base64(Encoding.UTF8.GetBytes(KeyA), message);
+            var context = CreateV2Context(KeyAId, timestamp, 1, signature, method, path, "?" + query, body);
+            var nextCalled = false;
+            await InvokeAsync(context, CreateOptions(true), new MemoryCacheService(), () => nextCalled = true, CreateDualKeyRing());
+
+            Assert.Equal(signedPath == path, nextCalled);
+            if (signedPath != path)
+            {
+                Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
+                Assert.Equal((int)TransportErrorCode.SignatureInvalid, await ReadEnvelopeCodeAsync(context));
+            }
+        }
+    }
+
     [Fact]
     public async Task V2_WithoutAppHeader_ValidSignatureUsesMainKey()
     {

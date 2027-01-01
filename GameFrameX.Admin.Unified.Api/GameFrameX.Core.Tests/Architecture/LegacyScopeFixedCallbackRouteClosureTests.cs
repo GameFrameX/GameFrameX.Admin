@@ -50,7 +50,7 @@ public sealed class LegacyScopeFixedCallbackRouteClosureTests
         var difference = Assert.Single(LegacyScopeResidualRules.FixedCallbackRouteDifferences(injected, declared));
         Assert.Contains("{appId:long:min(1)}/{packageId:long:min(1)}/NotifyProbe", difference, StringComparison.Ordinal);
 
-        var nonCallback = declared.Append("api/GameAnnouncementService/List/{appId:long}").ToArray();
+        var nonCallback = declared.Append("api/GameAnnouncement/List/{appId:long}").ToArray();
         Assert.Equal(2, LegacyScopeResidualRules.FixedCallbackRouteDifferences(nonCallback, declared).Count);
     }
 

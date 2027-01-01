@@ -197,7 +197,7 @@ public sealed class ClientApiConfigEndpointTests
             db.SeedAnnouncement(1, 100, "default", "Area default");
             db.SeedAnnouncement(2, 100, "fr-FR", "Inactive localized", false);
             db.SeedAnnouncement(3, null, "default", "Global default");
-            var controller = new GameAnnouncementServiceController(db.Repository<GameAnnouncementEntity>());
+            var controller = new GameAnnouncementController(db.Repository<GameAnnouncementEntity>());
             db.AttachContext(controller);
             controller.HttpContext.Items[GameFrameX.Core.Middleware.ApplicationRuntimeResolver.VerifiedMachineApplicationItem] = db.TestApplication.Id;
 

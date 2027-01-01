@@ -53,7 +53,7 @@ public sealed class ThreeHostApiRoutingContractTests
     [Fact]
     public void Client_ContractControllers_InheritSingleTokenRoute()
     {
-        AssertTokenRoute(typeof(GameAnnouncementServiceController));
+        AssertTokenRoute(typeof(GameAnnouncementController));
         AssertTokenRoute(typeof(GameFrameX.Client.Api.GameAccount.Session.GameAccountController));
         AssertTokenRoute(typeof(GameFrameX.Client.Api.GamePlayerOrder.Session.GamePlayerOrderController));
         AssertTokenRoute(typeof(GameFrameX.Client.Api.GamePlayer.GamePlayerController));
@@ -90,7 +90,7 @@ public sealed class ThreeHostApiRoutingContractTests
 
     [Theory]
     [InlineData(typeof(GameAccountController), nameof(GameAccountController.Register), "POST", null)]
-    [InlineData(typeof(GameAnnouncementServiceController), nameof(GameAnnouncementServiceController.List), "GET", null)]
+    [InlineData(typeof(GameAnnouncementController), nameof(GameAnnouncementController.List), "GET", null)]
     [InlineData(typeof(GameWebShopController), nameof(GameWebShopController.NotifyWebShop), "GET", "~/{appId:long:min(1)}/{packageId:long:min(1)}/[action]")]
     [InlineData(typeof(GamePlayerOrderController), nameof(GamePlayerOrderController.Create), "POST", null)]
     [InlineData(typeof(GamePlayerOrderController), nameof(GamePlayerOrderController.QueryOrder), "POST", null)]

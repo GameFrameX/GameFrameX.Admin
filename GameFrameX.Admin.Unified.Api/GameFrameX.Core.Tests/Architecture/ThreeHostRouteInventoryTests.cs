@@ -53,6 +53,8 @@ public sealed class ThreeHostRouteInventoryTests
                 // 健康检查和 SignalR 由 ControllerRegistrationTests 单独核验。
                 continue;
 
+            Assert.False(action.ControllerTypeInfo.Name.EndsWith("ServiceController", StringComparison.OrdinalIgnoreCase),
+                $"{host} 的公开控制器不应使用 ServiceController 后缀 {action.ControllerTypeInfo.FullName}");
             var current = route.RoutePattern.RawText!.TrimStart('/');
             var handler = action.ControllerTypeInfo.FullName + "." + action.MethodInfo.Name;
             foreach (var verb in route.Metadata.GetRequiredMetadata<HttpMethodMetadata>().HttpMethods)
@@ -121,7 +123,6 @@ public sealed class ThreeHostRouteInventoryTests
                 "GameUserSession" => "GamePlayerSession",
                 "GameUserArchive" => "GamePlayerArchive",
                 "GameUserRank" => "GamePlayerRank",
-                "GameAnnouncementService" => "GameAnnouncement",
                 "FeatureSwitchSync" or "GameAppFeatureSwitch" => "GameFeatureSwitch",
                 "GameAppRemoteConfig" => "GameRemoteConfig",
                 "GameAppRemoteConfigKey" => "GameRemoteConfigKey",

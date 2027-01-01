@@ -148,11 +148,14 @@ public sealed class ClientApiEndpointCoverageTests
     [InlineData("GameRole/Login")]
     [InlineData("GameRole/Get")]
     [InlineData("GameRole/GetById")]
-    public async Task RemovedRoutesAreAbsent(string route)
+    [InlineData("GameAnnouncementService/List", "GET")]
+    [InlineData("GameAnnouncementService/ListByAreaId", "POST")]
+    public async Task RemovedRoutesAreAbsent(string route, string method = "POST")
     {
         using (var host = await StartClientHost())
         using (var client = host.GetTestClient())
-        using (var response = await client.PostAsync("/api/" + route, null))
+        using (var request = new HttpRequestMessage(new HttpMethod(method), "/api/" + route))
+        using (var response = await client.SendAsync(request))
         {
             Assert.Equal(StatusCodes.Status404NotFound, (int)response.StatusCode);
         }

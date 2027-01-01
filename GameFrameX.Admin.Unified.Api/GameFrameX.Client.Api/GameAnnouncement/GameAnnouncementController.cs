@@ -8,7 +8,7 @@ namespace GameFrameX.Client.Api.GameAnnouncement;
 /// <summary>
 /// 公告控制器
 /// </summary>
-public class GameAnnouncementServiceController : BaseController
+public class GameAnnouncementController : BaseController
 {
     private readonly SqlSugarRepository<GameAnnouncementEntity> _repository;
 
@@ -16,7 +16,7 @@ public class GameAnnouncementServiceController : BaseController
     ///
     /// </summary>
     /// <param name="repository"></param>
-    public GameAnnouncementServiceController(SqlSugarRepository<GameAnnouncementEntity> repository)
+    public GameAnnouncementController(SqlSugarRepository<GameAnnouncementEntity> repository)
     {
         _repository = repository;
     }
