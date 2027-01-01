@@ -61,7 +61,7 @@ public sealed class OptimisticConcurrencyTests : IDisposable
     {
         var context = new DefaultHttpContext();
         context.Response.Body = new MemoryStream();
-        var middleware = new OptimisticConcurrencyMiddleware(_ => throw new VersionExceptions("stale"));
+        var middleware = new UnhandledExceptionMiddleware(_ => throw new VersionExceptions("stale"));
 
         await middleware.InvokeAsync(context);
 

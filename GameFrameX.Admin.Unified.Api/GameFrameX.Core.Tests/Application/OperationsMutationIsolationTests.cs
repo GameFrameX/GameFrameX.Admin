@@ -9,7 +9,6 @@ using GameFrameX.Application.Platform.Job;
 using GameFrameX.Core.Authorization;
 using GameFrameX.Core.Cache;
 using GameFrameX.Core.Const;
-using GameFrameX.Core.Filter;
 using GameFrameX.Core.Option;
 using GameFrameX.Core.Service.Application;
 using GameFrameX.Core.Service.User;
@@ -560,7 +559,6 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
             mvc.AddMvcOptions(options =>
             {
                 options.Filters.Add(new AuthorizeFilter());
-                options.Filters.Add<ResponseExceptionFilter>();
             });
             builder.Services.AddPlatformJwt();
             builder.Services.AddAuthentication(options =>

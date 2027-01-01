@@ -1,6 +1,4 @@
 using GameFrameX.Core.Filter;
-using GameFrameX.Core.Localization.Errors;
-using Microsoft.AspNetCore.Diagnostics;
 
 namespace GameFrameX.Client.Api;
 
@@ -22,26 +20,5 @@ public static class ClientApiEnvelopeExtensions
                 ModelStateErrorResponseFactory.Create(context, includeFieldErrors: true);
         });
         return services;
-    }
-
-    /// <summary>
-    /// 未处理异常统一为 500 + 信封（code = InnerError）。详细异常仅记录到日志；
-    /// 须挂在请求本地化之后，使 message 按请求语言本地化。
-    /// </summary>
-    public static IApplicationBuilder UseClientApiEnvelopeExceptionHandler(this IApplicationBuilder application)
-    {
-        application.UseExceptionHandler(errorApplication =>
-        {
-            errorApplication.Run(async context =>
-            {
-                var error = context.Features.Get<IExceptionHandlerFeature>()?.Error;
-                var services = context.RequestServices;
-                services.GetService<ILoggerFactory>()?.CreateLogger(typeof(ClientApiEnvelopeExtensions).FullName!)
-                    .LogError(error, "Client.Api 未处理异常 {Method} {Path}", context.Request.Method, context.Request.Path);
-                var result = HttpJsonResultData<object>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
-                await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status500InternalServerError, result);
-            });
-        });
-        return application;
     }
 }

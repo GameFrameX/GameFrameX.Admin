@@ -13,7 +13,6 @@ using GameFrameX.Core.Bootstrap;
 using GameFrameX.Core.Cache;
 using GameFrameX.Core.EventBus;
 using GameFrameX.Core.Extension;
-using GameFrameX.Core.Filter;
 using GameFrameX.Core.Hub;
 using GameFrameX.Core.Job;
 using GameFrameX.Core.Logging;
@@ -168,7 +167,6 @@ public class Startup
                 // 取代 FallbackPolicy —— FallbackPolicy 连 Swagger 中间件路径、404 路径都拦截，
                 // 是 Swagger 返回 401 的根因；AuthorizeFilter 只作用于 MVC action，文档中间件天然匿名。
                 options.Filters.Add(new AuthorizeFilter());
-                options.Filters.Add<ResponseExceptionFilter>();
             });
         AddAdminSwagger(services);
 
@@ -258,8 +256,6 @@ public class Startup
     public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
     {
         var configuration = app.ApplicationServices.GetRequiredService<IConfiguration>();
-        app.UseMiddleware<OptimisticConcurrencyMiddleware>();
-
         if (env.IsDevelopment())
         {
             app.UseDeveloperExceptionPage();
@@ -285,6 +281,7 @@ public class Startup
 
         // 请求语言解析（Accept-Language → CurrentUICulture，错误码文案按请求语言返回）
         app.UseHostRequestLocalization();
+        app.UseMiddleware<UnhandledExceptionMiddleware>();
 
         app.UseRouting();
 

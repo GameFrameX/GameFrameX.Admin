@@ -75,14 +75,13 @@ internal static class Program
         var applicationLifetime = app.Services.GetRequiredService<IHostApplicationLifetime>();
         applicationLifetime.ApplicationStopped.Register(() => CrashExitWatchdog.Arm("GameFrameX.Hub.Api host 已停止"));
 
-        app.UseMiddleware<OptimisticConcurrencyMiddleware>();
-
         if (enableSwagger) app.UseHostSwaggerUi();
 
         // 设置跨域
         app.UseHostCors();
         // 请求语言解析（Accept-Language → CurrentUICulture，错误码文案按请求语言返回）
         app.UseHostRequestLocalization();
+        app.UseMiddleware<UnhandledExceptionMiddleware>();
         // 鉴权与授权（顺序：UseAuthentication 必须在 UseAuthorization 之前）
         app.UseRouting();
         app.UseAuthentication();

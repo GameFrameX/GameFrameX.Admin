@@ -12,6 +12,8 @@ public static class HostBootstrapMvcExtensions
     {
         var builder = services.AddControllers(options =>
         {
+            // MVC 异常过滤器逆序执行，登录阻断等专属处理优先。
+            options.Filters.Add<ResponseExceptionFilter>();
             options.Filters.Add<ResponseEnvelopeFilter>();
             if (!isAdmin)
             {

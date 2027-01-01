@@ -13,7 +13,6 @@ using GameFrameX.Core.Cache;
 using GameFrameX.Core.Const;
 using GameFrameX.Core.Enum.Errors;
 using GameFrameX.Core.Exceptions;
-using GameFrameX.Core.Filter;
 using GameFrameX.Core.Hub;
 using GameFrameX.Core.Service.Application;
 using GameFrameX.Core.Service.PlatformJwt;
@@ -829,7 +828,6 @@ public abstract class AuthorizationPipelineTestSuite
             mvc.AddMvcOptions(options =>
             {
                 options.Filters.Add(new AuthorizeFilter());
-                options.Filters.Add<ResponseExceptionFilter>();
             });
             builder.Services.AddPlatformJwt();
             builder.Services.AddProjectSignalR();

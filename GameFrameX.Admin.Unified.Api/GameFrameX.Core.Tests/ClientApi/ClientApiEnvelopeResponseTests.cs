@@ -1,3 +1,4 @@
+using GameFrameX.Core.Middleware;
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Builder;
 using System.Net;
@@ -76,7 +77,7 @@ public sealed class ClientApiEnvelopeResponseTests
             });
             webBuilder.Configure(app =>
             {
-                app.UseClientApiEnvelopeExceptionHandler();
+                app.UseMiddleware<UnhandledExceptionMiddleware>();
                 app.UseRouting();
                 app.UseEndpoints(endpoints => endpoints.MapControllers());
             });
