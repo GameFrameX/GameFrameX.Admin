@@ -11,12 +11,20 @@ public sealed class AdminResultFilter : IAsyncActionFilter, IAsyncExceptionFilte
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         var executed = await next();
-        if (executed.Exception != null || executed.ExceptionHandled || ShouldSkip(context)) return;
+        if (executed.Exception != null || executed.ExceptionHandled ||
+            ResponseEnvelopePolicy.ShouldSkip(context.ActionDescriptor.EndpointMetadata) ||
+            ResponseEnvelopePolicy.ShouldSkip(context.Filters))
+        {
+            return;
+        }
 
         if (executed.Result is ObjectResult objectResult)
         {
             // action 已显式返回统一信封（HttpJsonResultData&lt;Output&gt）时直接透传，防止双重包装
-            if (objectResult.Value is IHttpJsonResult) return;
+            if (ResponseEnvelopePolicy.IsEnvelope(objectResult.Value?.GetType()))
+            {
+                return;
+            }
 
             objectResult.Value = HttpJsonResultData<object>.Success(objectResult.Value!);
             objectResult.DeclaredType = typeof(HttpJsonResultData<object>);
@@ -46,12 +54,5 @@ public sealed class AdminResultFilter : IAsyncActionFilter, IAsyncExceptionFilte
         };
         context.ExceptionHandled = true;
         return Task.CompletedTask;
-    }
-
-    private static bool ShouldSkip(FilterContext context)
-    {
-        return context.ActionDescriptor.EndpointMetadata.OfType<NonUnifyAttribute>().Any()
-               || context.Filters.OfType<NonUnifyAttribute>().Any()
-               || context.ActionDescriptor.EndpointMetadata.OfType<NonActionAttribute>().Any();
     }
 }

@@ -1,6 +1,4 @@
 using GameFrameX.Core.Api;
-using GameFrameX.Foundation.Http.Normalization;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
@@ -16,7 +14,7 @@ namespace GameFrameX.Web.Api.ApiRouting;
 /// 本过滤器对每个 operation 的成功响应 schema 同步包一层 HttpJsonResultData 结构；
 /// action 已显式返回 <c>HttpJsonResultData&lt;Output&gt;</c> 时透传（schema 由签名天然生成，防双重包装，
 /// 与 AdminResultFilter 的 IHttpJsonResult 透传分支对应）；
-/// 并为缺少 operationId 的接口补全（path 段 + HttpMethod），与 AdminResultFilter.ShouldSkip
+/// 并为缺少 operationId 的接口补全（path 段 + HttpMethod），与 ResponseEnvelopePolicy
 /// 保持一致的跳过规则（[NonUnify]/[NonAction]）。
 /// </remarks>
 public sealed class AdminResultOperationFilter : IOperationFilter
@@ -46,16 +44,10 @@ public sealed class AdminResultOperationFilter : IOperationFilter
     private static bool ShouldSkip(OperationFilterContext context)
     {
         var methodInfo = context.MethodInfo;
-        if (methodInfo == null) return true;
-
-        if (methodInfo.GetCustomAttributes(true).OfType<NonActionAttribute>().Any()) return true;
-
-        if (methodInfo.GetCustomAttributes(true).OfType<NonUnifyAttribute>().Any()) return true;
-
-        var declaringType = methodInfo.DeclaringType;
-        if (declaringType != null && declaringType.GetCustomAttributes(true).OfType<NonUnifyAttribute>().Any()) return true;
-
-        return false;
+        return methodInfo == null ||
+               ResponseEnvelopePolicy.ShouldSkip(methodInfo.GetCustomAttributes(true)) ||
+               (methodInfo.DeclaringType != null &&
+                ResponseEnvelopePolicy.ShouldSkip(methodInfo.DeclaringType.GetCustomAttributes(true)));
     }
 
     /// <summary>
@@ -66,7 +58,7 @@ public sealed class AdminResultOperationFilter : IOperationFilter
         var returnType = context.MethodInfo.ReturnType;
         if (returnType.IsGenericType && returnType.GetGenericTypeDefinition() == typeof(Task<>)) returnType = returnType.GetGenericArguments()[0];
 
-        return typeof(IHttpJsonResult).IsAssignableFrom(returnType);
+        return ResponseEnvelopePolicy.IsEnvelope(returnType);
     }
 
     private static void WrapSuccessResponses(OpenApiOperation operation)
