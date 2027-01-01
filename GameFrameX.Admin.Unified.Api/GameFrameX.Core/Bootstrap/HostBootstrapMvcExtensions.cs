@@ -17,7 +17,8 @@ public static class HostBootstrapMvcExtensions
             options.Filters.Add<ResponseEnvelopeFilter>();
             if (!isAdmin)
             {
-                MvcFilterApp.Init(options.Filters);
+                options.Filters.Add<GlobalRequestHandlerFilter>();
+                options.Filters.Add<GlobalResponseHandlerFilter>();
                 // 存量游戏客户端可能发送空字符串，继续由动作处理。
                 options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
             }

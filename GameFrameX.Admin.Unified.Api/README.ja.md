@@ -439,14 +439,15 @@ Hub は署名を検証し、ビルド報告を `PackageBuildReportService` に�
 JWT は認証済みユーザーを使用します。マシン経路は AccessKey、HMAC 署名、scope、失効状態、紐付くユーザーを検証し、資格情報はユーザーに直接紐付きます。
 
 **5. 楽観ロックミドルウェアとヘルスチェックを内蔵。**
-`OptimisticConcurrencyMiddleware` はパイプラインの先頭にいて、並行制御が必要な書き込み操作を下支えします。ヘルスチェックのエンドポイントは 3 つ：`/health`、`/health/live`、`/health/ready`（compose の liveness probe に使用）。
+共通の例外処理は同時更新の競合を HTTP 409 に変換します。ヘルスチェックのエンドポイントは 3 つ：`/health`、`/health/live`、`/health/ready`（compose の liveness probe に使用）。
 
 Hub API のミドルウェアパイプラインの順序（`Program.cs`）：
 
 ```
-OptimisticConcurrencyMiddleware
-  → Swagger（スイッチ制御）
+Swagger（スイッチ制御）
   → CORS
+  → UseHostRequestLocalization
+  → UnhandledExceptionMiddleware
   → Authentication → Authorization
   → オープンアクセス HMAC 認証ミドルウェア（api/PackageBuildReport / /api/FeatureSwitchSync）
   → HealthChecks / MapControllers

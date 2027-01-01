@@ -1,8 +1,8 @@
+using GameFrameX.Core.Bootstrap;
 using GameFrameX.Client.Api.Services.Email;
 using GameFrameX.Client.Api.Services.GameLoginTicket;
 using GameFrameX.Entity.Business.Game.ServerConfig;
 using GameFrameX.Core.Extension.Cache;
-using GameFrameX.Core.Filter;
 using GameFrameX.Entity.Business.ClientApiConfig;
 using System.Net;
 using System.Net.Http.Headers;
@@ -628,11 +628,7 @@ public sealed class ClientIdentityAttributionPostgresTests
             services.AddSingleton<ISignatureKeyResolver, SignatureKeyResolver>();
             services.AddSingleton<IGameAppRiskEnforcementModeResolver, ClosedMode>();
             services.Configure<SignatureValidationOptions>(options => { options.IsEnabled = true; });
-            services.AddControllers(options =>
-            {
-                options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
-                options.Filters.Add<ApplicationRuntimeRejectionFilter>();
-            }).AddApplicationPart(typeof(GameAccountController).Assembly);
+            services.AddHostControllers().AddApplicationPart(typeof(GameAccountController).Assembly);
         }).Configure(app =>
         {
             app.UseExceptionHandler(error => error.Run(context =>

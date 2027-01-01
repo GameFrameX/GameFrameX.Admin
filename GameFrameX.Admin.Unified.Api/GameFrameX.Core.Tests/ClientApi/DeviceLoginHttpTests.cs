@@ -8,7 +8,6 @@ using GameFrameX.Application.PlayerCenter.GameUser;
 using GameFrameX.Client.Api.GameAccount;
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Core.Cache;
-using GameFrameX.Core.Filter;
 using GameFrameX.Core.Middleware;
 using GameFrameX.Core.SignatureAuth;
 using GameFrameX.Core.Tests.GameApi;
@@ -347,11 +346,7 @@ public sealed class DeviceLoginHttpTests
             var configuration = new Microsoft.Extensions.Configuration.ConfigurationManager();
             LoginSettingsFixture.Configure(db.MainDb, db.TestApplication.Id, CommerceTestContext.PackageId, "store:password,store:binding,store:session");
             services.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(configuration);
-            services.AddHostControllers(options =>
-            {
-                options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
-                options.Filters.Add<ApplicationRuntimeRejectionFilter>();
-            }).AddApplicationPart(typeof(GameAccountController).Assembly);
+            services.AddHostControllers().AddApplicationPart(typeof(GameAccountController).Assembly);
             services.AddSingleton(db.Repository<GameUserEmailEntity>());
             services.AddSingleton(new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy("unit-test-signing-key", 60)));
             services.AddScoped(_ => new ClientApiSessionKeyIssuer(db.Repository<SessionKeyEntity>()));

@@ -439,14 +439,15 @@ Hub는 서명을 확인한 후 빌드 보고를 `PackageBuildReportService`에 �
 JWT 요청은 인증된 사용자를 사용합니다. 머신 요청은 AccessKey, HMAC 서명, scope, 폐기 상태, 연결된 사용자를 검증하며 자격 증명은 사용자에게 직접 연결됩니다.
 
 **5. 자체 낙관적 잠금 미들웨어와 헬스 체크 내장.**
-`OptimisticConcurrencyMiddleware`가 파이프라인 맨 앞에 있어 동시성 제어가 필요한 쓰기 작업의 안전망이 됩니다. 헬스 체크 엔드포인트는 3개: `/health`, `/health/live`, `/health/ready`(compose가 생존 프로브로 사용).
+공통 예외 처리기는 동시 업데이트 충돌을 HTTP 409로 변환합니다. 헬스 체크 엔드포인트는 3개: `/health`, `/health/live`, `/health/ready`(compose가 생존 프로브로 사용).
 
 Hub API의 미들웨어 파이프라인 순서(`Program.cs`):
 
 ```
-OptimisticConcurrencyMiddleware
-  → Swagger(스위치 제어)
+Swagger(스위치 제어)
   → CORS
+  → UseHostRequestLocalization
+  → UnhandledExceptionMiddleware
   → Authentication → Authorization
   → 오픈 액세스 HMAC 인증 미들웨어(/api/PackageBuildReport / /api/FeatureSwitchSync)
   → HealthChecks / MapControllers

@@ -439,14 +439,15 @@ The machine-credential path validates AccessKey + signature + scope, **not JWT**
 JWT requests use the authenticated user. Machine requests validate AccessKey, HMAC signature, scope, revocation and the bound user; credentials bind a user directly and select nothing else.
 
 **5. Ships its own optimistic-lock middleware and health checks.**
-`OptimisticConcurrencyMiddleware` sits at the very front of the pipeline, backstopping write operations that need concurrency control. There are three health check endpoints: `/health`, `/health/live`, `/health/ready` (compose uses them for liveness probes).
+The shared exception handler maps concurrency conflicts to HTTP 409. There are three health check endpoints: `/health`, `/health/live`, `/health/ready` (compose uses them for liveness probes).
 
 Hub API's middleware pipeline order (`Program.cs`):
 
 ```
-OptimisticConcurrencyMiddleware
-  → Swagger (switch-controlled)
+Swagger (switch-controlled)
   → CORS
+  → UseHostRequestLocalization
+  → UnhandledExceptionMiddleware
   → Authentication → Authorization
   → Open-access HMAC auth middleware (/api/PackageBuildReport / /api/FeatureSwitchSync)
   → HealthChecks / MapControllers

@@ -1,3 +1,4 @@
+using GameFrameX.Core.Bootstrap;
 using GameFrameX.Core.Service.Business;
 using GameFrameX.Core.SqlSugar;
 using System.Net;
@@ -316,8 +317,7 @@ public sealed class ApplicationDeliveryAttributionTests
             services.AddScoped<IFallbackMatcher<GameAppVersionRequest, GameAppReleaseVersionEntity>, AppVersionFallbackMatcher>();
             services.AddScoped<IFallbackMatcher<AssetPackageVersionRequest, GameAppAssetPackageVersionEntity>, AssetPackageVersionFallbackMatcher>();
             services.AddScoped<RemoteConfigDeliveryService>();
-            services.AddControllers(options => options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true)
-                .AddJsonOptions(options => options.JsonSerializerOptions.PropertyNamingPolicy = null)
+            services.AddHostControllers()
                 .AddApplicationPart(typeof(GameAppVersionController).Assembly);
         }).Configure(app =>
         {
@@ -335,11 +335,7 @@ public sealed class ApplicationDeliveryAttributionTests
             services.AddScoped<PackageBuildReportService>();
             services.AddScoped<FeatureSwitchDeliveryResolver>();
             services.AddSingleton(new SystemCacheService(new MemoryCacheService(), Options.Create(new CacheOptions())));
-            services.AddControllers(options =>
-                {
-                    options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
-                    options.Filters.Add<Filter.ApplicationRuntimeRejectionFilter>();
-                }).AddJsonOptions(options => options.JsonSerializerOptions.PropertyNamingPolicy = null)
+            services.AddHostControllers()
                 .AddApplicationPart(typeof(PackageBuildReportController).Assembly);
         }).Configure(app =>
         {

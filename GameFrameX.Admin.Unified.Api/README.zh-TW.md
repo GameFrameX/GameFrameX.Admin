@@ -439,14 +439,15 @@ Hub 驗證簽章後將打包上報交給 `PackageBuildReportService`。它與後
 JWT 請求使用已驗證使用者；機器請求繼續驗證 AccessKey、HMAC 簽章、scope、撤銷狀態及綁定使用者，憑證只綁定使用者，不再選擇其他作用域。
 
 **5. 自帶樂觀鎖中介軟體和健康檢查。**
-`OptimisticConcurrencyMiddleware` 在管道最前面，給需要並發控制的寫操作兜底。健康檢查端點有三個：`/health`、`/health/live`、`/health/ready`（compose 用它做存活探測）。
+統一例外處理將並行衝突映射為 HTTP 409。健康檢查端點有三個：`/health`、`/health/live`、`/health/ready`（compose 用它做存活探測）。
 
 Hub API 的中介軟體管道順序（`Program.cs`）：
 
 ```
-OptimisticConcurrencyMiddleware
-  → Swagger（開關控制）
+Swagger（開關控制）
   → CORS
+  → UseHostRequestLocalization
+  → UnhandledExceptionMiddleware
   → Authentication → Authorization
   → 開放接入 HMAC 鑑權中介軟體（api/PackageBuildReport / /api/FeatureSwitchSync）
   → HealthChecks / MapControllers

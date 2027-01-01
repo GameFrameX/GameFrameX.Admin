@@ -500,14 +500,15 @@ Hub 验签后将打包上报交给 `PackageBuildReportService`。它与后台通
 JWT 请求使用已认证用户；机器请求继续校验 AccessKey、HMAC 签名、scope、撤销状态及绑定用户，凭证只绑定用户，不再选择其他作用域。
 
 **5. 自带乐观锁中间件和健康检查。**
-`OptimisticConcurrencyMiddleware` 在管道最前面，给需要并发控制的写操作兜底。健康检查端点有三个：`/health`、`/health/live`、`/health/ready`（compose 用它做存活探测）。
+统一异常处理将并发冲突映射为 HTTP 409。健康检查端点有三个：`/health`、`/health/live`、`/health/ready`（compose 用它做存活探测）。
 
 Hub API 的中间件管道顺序（`Program.cs`）：
 
 ```
-OptimisticConcurrencyMiddleware
-  → Swagger（开关控制）
+Swagger（开关控制）
   → CORS
+  → UseHostRequestLocalization
+  → UnhandledExceptionMiddleware
   → Authentication → Authorization
   → 开放接入 HMAC 鉴权中间件（api/PackageBuildReport / /api/FeatureSwitchSync）
   → HealthChecks / MapControllers

@@ -1,10 +1,10 @@
+using GameFrameX.Core.Bootstrap;
 using GamePlayerOrderController = GameFrameX.Client.Api.GamePlayerOrder.GamePlayerOrderController;
 using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Core.Extension.Cache;
 using System.Text;
 using System.Text.Json;
 using GameFrameX.Core.Cache;
-using GameFrameX.Core.Filter;
 using GameFrameX.Core.SignatureAuth;
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Client.Api.Services.ClientApiOptions;
@@ -308,7 +308,7 @@ public sealed class CommerceApplicationIsolationTests
                 services.AddSingleton<ICache>(new MemoryCacheService());
                 services.AddSingleton<IGameAppRiskEnforcementModeResolver, EnforceSignatures>();
                 services.Configure<SignatureValidationOptions>(options => options.IsEnabled = true);
-                services.AddControllers(options => options.Filters.Add<ApplicationRuntimeRejectionFilter>())
+                services.AddHostControllers()
                     .AddApplicationPart(typeof(GamePlayerOrderController).Assembly).AddControllersAsServices();
                 if (purchase == null) services.AddSingleton(CreatePayController(db));
                 if (purchase != null)
