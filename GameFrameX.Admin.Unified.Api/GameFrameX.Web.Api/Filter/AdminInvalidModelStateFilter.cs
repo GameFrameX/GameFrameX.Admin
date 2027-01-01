@@ -37,11 +37,13 @@ public sealed class AdminInvalidModelStateFilter : IActionFilter
     private static bool HasBindingFailure(ActionExecutingContext context)
     {
         foreach (var entry in context.ModelState.Values)
-        foreach (var error in entry.Errors)
         {
-            if (error.Exception != null || string.IsNullOrEmpty(error.ErrorMessage))
+            foreach (var error in entry.Errors)
             {
-                return true;
+                if (error.Exception != null || string.IsNullOrEmpty(error.ErrorMessage))
+                {
+                    return true;
+                }
             }
         }
 

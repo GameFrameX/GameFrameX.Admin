@@ -161,38 +161,40 @@ public sealed class DeliveryReadIsolationTests
             var role = await Database.SeedRoleAsync("DELIVERY-READS", RoleUsageEnum.ApplicationTemplate, false, buttons.ToArray());
             await Database.SeedMembershipAsync(ApplicationA, Member, role);
             foreach (var type in types)
-            foreach (var id in type == typeof(GameAdvertisementRewardEntity) || type == typeof(GameAreaMergePlanEntity)
-                         ? new[] { First, Second, Other, Mixed }
-                         : new[] { First, Second, Other })
             {
-                var applicationId = id == Other ? ApplicationB : ApplicationA;
-                var entity = (EntityBase)Activator.CreateInstance(type)!;
-                foreach (var property in type.GetProperties().Where(property => property.CanWrite && property.PropertyType == typeof(string)))
+                foreach (var id in type == typeof(GameAdvertisementRewardEntity) || type == typeof(GameAreaMergePlanEntity)
+                             ? new[] { First, Second, Other, Mixed }
+                             : new[] { First, Second, Other })
                 {
-                    property.SetValue(entity, $"{(id == Other ? "B-hidden" : "A-visible")}-{id}");
-                }
+                    var applicationId = id == Other ? ApplicationB : ApplicationA;
+                    var entity = (EntityBase)Activator.CreateInstance(type)!;
+                    foreach (var property in type.GetProperties().Where(property => property.CanWrite && property.PropertyType == typeof(string)))
+                    {
+                        property.SetValue(entity, $"{(id == Other ? "B-hidden" : "A-visible")}-{id}");
+                    }
 
-                entity.Id = id;
-                Set(entity, "ApplicationId", applicationId);
-                Set(entity, "IsEnabled", true);
-                Set(entity, "IsDeleted", false);
-                Set(entity, "RowVersion", (long?)1);
-                Set(entity, "Scope", ChannelScopeEnum.Business);
-                Set(entity, "PackageName", id == Second ? "second-package" : "shared-package");
-                Set(entity, "Package", "shared-package");
-                Set(entity, "PackageId", id == Other ? Other : First);
-                Set(entity, "AreaId", id is Other or Mixed ? Other : First);
-                Set(entity, "ClassifyId", id == Other ? Other : First);
-                Set(entity, "VersionId", id == Other ? Other : First);
-                Set(entity, "Provider", "TopOn");
-                Set(entity, "ConfigJson", "{}");
-                Set(entity, "ServerParams", "{}");
-                Set(entity, "ServerContainerId", "");
-                Set(entity, "SourceServerIds", (id is Other or Mixed ? Other : Second).ToString());
-                Set(entity, "TargetServerId", id == Other ? Other : First);
-                Set(entity, "DryRunReportSnapshot", "{}");
-                Set(entity, "ExecutionReportSnapshot", "{}");
-                await (Task)typeof(Fixture).GetMethod(nameof(InsertAsync), BindingFlags.Instance | BindingFlags.NonPublic)!.MakeGenericMethod(type).Invoke(this, new object[] { entity })!;
+                    entity.Id = id;
+                    Set(entity, "ApplicationId", applicationId);
+                    Set(entity, "IsEnabled", true);
+                    Set(entity, "IsDeleted", false);
+                    Set(entity, "RowVersion", (long?)1);
+                    Set(entity, "Scope", ChannelScopeEnum.Business);
+                    Set(entity, "PackageName", id == Second ? "second-package" : "shared-package");
+                    Set(entity, "Package", "shared-package");
+                    Set(entity, "PackageId", id == Other ? Other : First);
+                    Set(entity, "AreaId", id is Other or Mixed ? Other : First);
+                    Set(entity, "ClassifyId", id == Other ? Other : First);
+                    Set(entity, "VersionId", id == Other ? Other : First);
+                    Set(entity, "Provider", "TopOn");
+                    Set(entity, "ConfigJson", "{}");
+                    Set(entity, "ServerParams", "{}");
+                    Set(entity, "ServerContainerId", "");
+                    Set(entity, "SourceServerIds", (id is Other or Mixed ? Other : Second).ToString());
+                    Set(entity, "TargetServerId", id == Other ? Other : First);
+                    Set(entity, "DryRunReportSnapshot", "{}");
+                    Set(entity, "ExecutionReportSnapshot", "{}");
+                    await (Task)typeof(Fixture).GetMethod(nameof(InsertAsync), BindingFlags.Instance | BindingFlags.NonPublic)!.MakeGenericMethod(type).Invoke(this, new object[] { entity })!;
+                }
             }
 
             await Database.Db.Insertable(new GameFrameX.Entity.Business.Device.GameAppDeviceGroupRelationEntity

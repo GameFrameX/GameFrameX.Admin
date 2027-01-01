@@ -75,15 +75,17 @@ public sealed class ProjectSchedulerHostedService : BackgroundService
         }
 
         foreach (var scheduler in factory.GetJobSnapshot())
-        foreach (var persistence in _persistences)
         {
-            try
+            foreach (var persistence in _persistences)
             {
-                await persistence.PersistRegisteredAsync(scheduler.GetJobBuilder().Detail, scheduler.GetTriggerSnapshot(), stoppingToken);
-            }
-            catch (Exception exception)
-            {
-                _logger?.LogError(exception, "作业 {JobId} 注册期持久化失败", scheduler.JobId);
+                try
+                {
+                    await persistence.PersistRegisteredAsync(scheduler.GetJobBuilder().Detail, scheduler.GetTriggerSnapshot(), stoppingToken);
+                }
+                catch (Exception exception)
+                {
+                    _logger?.LogError(exception, "作业 {JobId} 注册期持久化失败", scheduler.JobId);
+                }
             }
         }
     }

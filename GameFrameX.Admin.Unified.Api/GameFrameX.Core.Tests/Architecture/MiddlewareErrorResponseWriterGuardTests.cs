@@ -45,16 +45,18 @@ public sealed class MiddlewareErrorResponseWriterGuardTests
     {
         var root = new DirectoryInfo(RepositoryRoot);
         foreach (var projectDir in root.EnumerateDirectories("GameFrameX.*"))
-        foreach (var file in projectDir.EnumerateFiles("*.cs", SearchOption.AllDirectories))
         {
-            var relative = Path.GetRelativePath(RepositoryRoot, file.FullName).Replace(Path.DirectorySeparatorChar, '/');
-            var segments = relative.Split('/');
-            if (segments.Contains("obj") || segments.Contains("bin") || !segments.Contains("Middleware"))
+            foreach (var file in projectDir.EnumerateFiles("*.cs", SearchOption.AllDirectories))
             {
-                continue;
-            }
+                var relative = Path.GetRelativePath(RepositoryRoot, file.FullName).Replace(Path.DirectorySeparatorChar, '/');
+                var segments = relative.Split('/');
+                if (segments.Contains("obj") || segments.Contains("bin") || !segments.Contains("Middleware"))
+                {
+                    continue;
+                }
 
-            yield return relative;
+                yield return relative;
+            }
         }
     }
 

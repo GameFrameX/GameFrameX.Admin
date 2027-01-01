@@ -93,9 +93,11 @@ public sealed class HostApplicationGameReferenceGuardTests
         foreach (var type in hostAssembly.GetTypes())
         {
             foreach (var constructor in type.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance))
-            foreach (var parameter in constructor.GetParameters())
             {
-                Collect(parameter.ParameterType, references);
+                foreach (var parameter in constructor.GetParameters())
+                {
+                    Collect(parameter.ParameterType, references);
+                }
             }
 
             foreach (var field in type.GetFields(memberFlags))

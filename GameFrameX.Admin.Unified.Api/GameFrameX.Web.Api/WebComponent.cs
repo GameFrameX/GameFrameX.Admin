@@ -62,19 +62,21 @@ public static class WebComponent
         };
 
         foreach (var directory in directories.Where(directory => !string.IsNullOrWhiteSpace(directory)))
-        foreach (var root in roots.Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            var path = Path.Combine(root, directory);
-            if (!Directory.Exists(path))
+            foreach (var root in roots.Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase))
             {
-                continue;
-            }
-
-            foreach (var file in Directory.EnumerateFiles(path, "*.json", SearchOption.TopDirectoryOnly).OrderBy(u => u, StringComparer.OrdinalIgnoreCase))
-            {
-                if (loadedFiles.Add(Path.GetFullPath(file)))
+                var path = Path.Combine(root, directory);
+                if (!Directory.Exists(path))
                 {
-                    builder.Configuration.AddJsonFile(file, false, true);
+                    continue;
+                }
+
+                foreach (var file in Directory.EnumerateFiles(path, "*.json", SearchOption.TopDirectoryOnly).OrderBy(u => u, StringComparer.OrdinalIgnoreCase))
+                {
+                    if (loadedFiles.Add(Path.GetFullPath(file)))
+                    {
+                        builder.Configuration.AddJsonFile(file, false, true);
+                    }
                 }
             }
         }

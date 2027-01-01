@@ -168,20 +168,22 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                     using (var client = host.GetTestClient())
                     {
                         foreach (var action in new[] { "NotifyAliPay", "NotifyApple", "NotifyGoogle", "NotifyWeChatPay", "NotifyXsolla", "NotifyGoodsDelivery", "NotifyWebShop" })
-                        foreach (var url in new[]
-                                 {
-                                     $"/6001/{action}", $"/api/GameOrder/{action}/6001", $"/api/GamePlayerOrder/{action}/6001", $"/api/v1/GameOrder/{action}/6001",
-                                     $"/api/{db.TestApplication.Id}/6001/{action}", $"/v1/{db.TestApplication.Id}/6001/{action}", $"/{action}/6001"
-                                 })
                         {
-                            using (var rejected = await client.PostAsync(url, null))
+                            foreach (var url in new[]
+                                     {
+                                         $"/6001/{action}", $"/api/GameOrder/{action}/6001", $"/api/GamePlayerOrder/{action}/6001", $"/api/v1/GameOrder/{action}/6001",
+                                         $"/api/{db.TestApplication.Id}/6001/{action}", $"/v1/{db.TestApplication.Id}/6001/{action}", $"/{action}/6001"
+                                     })
                             {
-                                Assert.Equal(404, (int)rejected.StatusCode);
-                                if (action is "NotifyGoodsDelivery" or "NotifyWebShop")
+                                using (var rejected = await client.PostAsync(url, null))
                                 {
-                                    using (var get = await client.GetAsync(url))
+                                    Assert.Equal(404, (int)rejected.StatusCode);
+                                    if (action is "NotifyGoodsDelivery" or "NotifyWebShop")
                                     {
-                                        Assert.Equal(404, (int)get.StatusCode);
+                                        using (var get = await client.GetAsync(url))
+                                        {
+                                            Assert.Equal(404, (int)get.StatusCode);
+                                        }
                                     }
                                 }
                             }

@@ -146,26 +146,28 @@ public sealed class DtoNamingConventionTests
         var actual = new HashSet<string>(StringComparer.Ordinal);
         var projectDirectory = Path.Combine(RepositoryRoot, "GameFrameX.Core.BaseInputOutput");
         foreach (var file in Directory.EnumerateFiles(projectDirectory, "*.cs"))
-        foreach (var declaration in ReadTypeDeclarations(file))
         {
-            if (declaration.Kind == "enum")
+            foreach (var declaration in ReadTypeDeclarations(file))
             {
-                continue;
-            }
+                if (declaration.Kind == "enum")
+                {
+                    continue;
+                }
 
-            if (declaration.Kind == "interface")
-            {
-                if (!declaration.TypeName.StartsWith("IBase", StringComparison.Ordinal) && !declaration.TypeName.StartsWith("ICrud", StringComparison.Ordinal))
+                if (declaration.Kind == "interface")
+                {
+                    if (!declaration.TypeName.StartsWith("IBase", StringComparison.Ordinal) && !declaration.TypeName.StartsWith("ICrud", StringComparison.Ordinal))
+                    {
+                        actual.Add($"R3|{ToRelative(file)}|{declaration.TypeName}");
+                    }
+
+                    continue;
+                }
+
+                if (!declaration.TypeName.StartsWith("Base", StringComparison.Ordinal))
                 {
                     actual.Add($"R3|{ToRelative(file)}|{declaration.TypeName}");
                 }
-
-                continue;
-            }
-
-            if (!declaration.TypeName.StartsWith("Base", StringComparison.Ordinal))
-            {
-                actual.Add($"R3|{ToRelative(file)}|{declaration.TypeName}");
             }
         }
 
@@ -177,11 +179,13 @@ public sealed class DtoNamingConventionTests
     {
         var actual = new HashSet<string>(StringComparer.Ordinal);
         foreach (var file in EnumerateAllSourceFiles())
-        foreach (var declaration in ReadTypeDeclarations(file))
         {
-            if (RedundantPrefixRegex.IsMatch(declaration.TypeName))
+            foreach (var declaration in ReadTypeDeclarations(file))
             {
-                actual.Add($"R4|{ToRelative(file)}|{declaration.TypeName}");
+                if (RedundantPrefixRegex.IsMatch(declaration.TypeName))
+                {
+                    actual.Add($"R4|{ToRelative(file)}|{declaration.TypeName}");
+                }
             }
         }
 
@@ -276,14 +280,16 @@ public sealed class DtoNamingConventionTests
     private static IEnumerable<string> EnumerateDtoSourceFiles()
     {
         foreach (var directory in EnumerateDirectoriesByName(RepositoryRoot, "Dto"))
-        foreach (var file in Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories))
         {
-            if (IsBuildOutput(file))
+            foreach (var file in Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories))
             {
-                continue;
-            }
+                if (IsBuildOutput(file))
+                {
+                    continue;
+                }
 
-            yield return file;
+                yield return file;
+            }
         }
     }
 

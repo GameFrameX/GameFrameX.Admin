@@ -53,11 +53,13 @@ public sealed class FulfillmentLedgerGuardTests
     {
         var offenders = new List<string>();
         foreach (var source in EnumerateProductionSources())
-        foreach (var token in RemovedTypesAndProtocols)
         {
-            if (source.Code.Contains(token, StringComparison.Ordinal))
+            foreach (var token in RemovedTypesAndProtocols)
             {
-                offenders.Add(Relative(source.Path) + " -> " + token);
+                if (source.Code.Contains(token, StringComparison.Ordinal))
+                {
+                    offenders.Add(Relative(source.Path) + " -> " + token);
+                }
             }
         }
 

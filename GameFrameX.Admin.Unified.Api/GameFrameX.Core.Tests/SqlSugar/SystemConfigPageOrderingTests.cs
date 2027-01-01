@@ -76,10 +76,12 @@ public sealed class SystemConfigPageOrderingTests
 
             // 白名单按输出类型属性名放行，每个属性都必须对应投影里真实存在的列，否则会生成列不存在的 SQL
             foreach (var property in typeof(SystemConfigResponse).GetProperties())
-            foreach (var descending in new[] { false, true })
             {
-                var page = await service.PageAsync(new PageConfigRequest { Page = 1, PageSize = 20, OrderBy = property.Name, IsDescending = descending });
-                Assert.Equal(2, page.Total);
+                foreach (var descending in new[] { false, true })
+                {
+                    var page = await service.PageAsync(new PageConfigRequest { Page = 1, PageSize = 20, OrderBy = property.Name, IsDescending = descending });
+                    Assert.Equal(2, page.Total);
+                }
             }
         }
     }

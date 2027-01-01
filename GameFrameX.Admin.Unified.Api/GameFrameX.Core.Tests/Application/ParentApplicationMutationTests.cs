@@ -37,9 +37,11 @@ public sealed class ParentApplicationMutationTests
             Database.Db.CodeFirst.InitTables(typeof(GameAreaEntity), typeof(GamePlayerEntity), typeof(GamePenaltyEntity),
                 typeof(GamePenaltyAppealEntity), typeof(GameRedeemCodeEntity), typeof(GameRedeemCodeUseRecordEntity), typeof(GameAppPlayerProfileEntity));
             foreach (var controller in new[] { "gamePlayer", "gamePenaltyAppeal", "gameRedeemCodeUseRecord" })
-            foreach (var action in new[] { "add", "update", "delete" })
             {
-                await Database.BindEndpointAsync("POST", $"api/{controller}/{action}".ToLowerInvariant(), AuthorizationPipelineDatabase.MailButton);
+                foreach (var action in new[] { "add", "update", "delete" })
+                {
+                    await Database.BindEndpointAsync("POST", $"api/{controller}/{action}".ToLowerInvariant(), AuthorizationPipelineDatabase.MailButton);
+                }
             }
 
             await ReloadEndpointCatalogAsync();

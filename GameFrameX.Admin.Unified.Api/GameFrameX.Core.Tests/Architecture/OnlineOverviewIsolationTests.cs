@@ -89,9 +89,11 @@ public sealed class OnlineOverviewIsolationTests
             }
 
             foreach (var constructor in elementType.GetConstructors())
-            foreach (var parameter in constructor.GetParameters())
             {
-                pending.Enqueue(parameter.ParameterType);
+                foreach (var parameter in constructor.GetParameters())
+                {
+                    pending.Enqueue(parameter.ParameterType);
+                }
             }
         }
 

@@ -238,14 +238,16 @@ public sealed class AppStoreServerApiClient
         {
             var queryString = new StringBuilder();
             foreach (var param in queryParameters)
-            foreach (var val in param.Value)
             {
-                if (queryString.Length > 0)
+                foreach (var val in param.Value)
                 {
-                    queryString.Append("&");
-                }
+                    if (queryString.Length > 0)
+                    {
+                        queryString.Append("&");
+                    }
 
-                queryString.Append($"{Uri.EscapeDataString(param.Key)}={Uri.EscapeDataString(val)}");
+                    queryString.Append($"{Uri.EscapeDataString(param.Key)}={Uri.EscapeDataString(val)}");
+                }
             }
 
             requestUrl += "?" + queryString;

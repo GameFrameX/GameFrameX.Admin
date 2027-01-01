@@ -142,15 +142,17 @@ public sealed class HmacSignatureGuardTests
     {
         var root = new DirectoryInfo(RepositoryRoot);
         foreach (var projectDir in root.EnumerateDirectories().Where(directory => IsScanScopeDirectory(directory.Name)))
-        foreach (var file in projectDir.EnumerateFiles("*.cs", SearchOption.AllDirectories))
         {
-            var relative = ToRelativePath(file.FullName);
-            if (IsBuildOutput(relative))
+            foreach (var file in projectDir.EnumerateFiles("*.cs", SearchOption.AllDirectories))
             {
-                continue;
-            }
+                var relative = ToRelativePath(file.FullName);
+                if (IsBuildOutput(relative))
+                {
+                    continue;
+                }
 
-            yield return relative;
+                yield return relative;
+            }
         }
     }
 

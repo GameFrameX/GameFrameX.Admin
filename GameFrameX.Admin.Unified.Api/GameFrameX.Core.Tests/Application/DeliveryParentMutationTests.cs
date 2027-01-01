@@ -49,19 +49,21 @@ public sealed class DeliveryParentMutationTests
                 typeof(GameAreaEntity), typeof(GameAreaMergePlanEntity));
             var buttons = new List<long>();
             foreach (var group in new[] { "advertisementCallbackConfig", "deviceGroup" })
-            foreach (var action in group == "advertisementCallbackConfig" ? new[] { "add", "update", "delete", "detail" } : new[] { "add", "update", "delete" })
             {
-                var key = $"{group}:{action}";
-                var button = await Database.Db.Queryable<Entity.Global.GlobalMenuEntity>()
-                    .Where(menu => menu.Key == key).Select(menu => menu.Id).FirstAsync();
-                if (button <= 0)
+                foreach (var action in group == "advertisementCallbackConfig" ? new[] { "add", "update", "delete", "detail" } : new[] { "add", "update", "delete" })
                 {
-                    button = 83000L + buttons.Count;
-                    await Database.SeedButtonAsync(button, key);
-                    await Database.BindEndpointAsync(action == "detail" ? "GET" : "POST", $"api/{group}/{action}".ToLowerInvariant(), button);
-                }
+                    var key = $"{group}:{action}";
+                    var button = await Database.Db.Queryable<Entity.Global.GlobalMenuEntity>()
+                        .Where(menu => menu.Key == key).Select(menu => menu.Id).FirstAsync();
+                    if (button <= 0)
+                    {
+                        button = 83000L + buttons.Count;
+                        await Database.SeedButtonAsync(button, key);
+                        await Database.BindEndpointAsync(action == "detail" ? "GET" : "POST", $"api/{group}/{action}".ToLowerInvariant(), button);
+                    }
 
-                buttons.Add(button);
+                    buttons.Add(button);
+                }
             }
 
             var role = await Database.SeedRoleAsync("DELIVERY-WRITER", RoleUsageEnum.ApplicationTemplate, false, buttons.ToArray());

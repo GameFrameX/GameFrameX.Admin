@@ -70,12 +70,14 @@ public sealed class AdminActionStyleContractTests
     {
         var actual = new HashSet<string>(StringComparer.Ordinal);
         foreach (var type in EnumerateAdminControllerTypes())
-        foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
         {
-            var template = GetHttpTemplate(method);
-            if (template is not null && template.StartsWith("/", StringComparison.Ordinal))
+            foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             {
-                actual.Add(type.Name + "." + method.Name);
+                var template = GetHttpTemplate(method);
+                if (template is not null && template.StartsWith("/", StringComparison.Ordinal))
+                {
+                    actual.Add(type.Name + "." + method.Name);
+                }
             }
         }
 
@@ -123,16 +125,18 @@ public sealed class AdminActionStyleContractTests
     {
         var actual = new HashSet<string>(StringComparer.Ordinal);
         foreach (var type in EnumerateAdminControllerTypes())
-        foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
         {
-            if (method.IsSpecialName || method.IsDefined(typeof(NonActionAttribute), false))
+            foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             {
-                continue;
-            }
+                if (method.IsSpecialName || method.IsDefined(typeof(NonActionAttribute), false))
+                {
+                    continue;
+                }
 
-            if (!method.IsDefined(typeof(DisplayNameAttribute), true))
-            {
-                actual.Add(type.Name + "." + method.Name);
+                if (!method.IsDefined(typeof(DisplayNameAttribute), true))
+                {
+                    actual.Add(type.Name + "." + method.Name);
+                }
             }
         }
 

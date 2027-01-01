@@ -42,12 +42,16 @@ public sealed class DeviceLoginHttpTests
                      new[] { "DeviceLogin", "deviceId" }, new[] { "WeChatLogin", "weChatId" },
                      new[] { "QQLogin", "qqId" }, new[] { "FacebookLogin", "facebookId" }, new[] { "GoogleLogin", "googleId" }, new[] { "AppleLogin", "appleId" }
                  })
-        foreach (var value in new[] { "known", "unknown", "", " " })
-        foreach (var session in new[] { false, true })
         {
-            if (value != "known" || !session)
+            foreach (var value in new[] { "known", "unknown", "", " " })
             {
-                yield return new object[] { endpoint[0], endpoint[1], value, session };
+                foreach (var session in new[] { false, true })
+                {
+                    if (value != "known" || !session)
+                    {
+                        yield return new object[] { endpoint[0], endpoint[1], value, session };
+                    }
+                }
             }
         }
     }

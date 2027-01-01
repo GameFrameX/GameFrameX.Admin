@@ -65,9 +65,11 @@ public sealed class ErrorCodeContractTests
     {
         var members = new List<ErrorCodeMember>();
         foreach (var enumType in ErrorCodeEnums)
-        foreach (var value in global::System.Enum.GetValues(enumType).Cast<object>())
         {
-            members.Add(new ErrorCodeMember(enumType, value.ToString() ?? string.Empty, Convert.ToInt32(value, CultureInfo.InvariantCulture)));
+            foreach (var value in global::System.Enum.GetValues(enumType).Cast<object>())
+            {
+                members.Add(new ErrorCodeMember(enumType, value.ToString() ?? string.Empty, Convert.ToInt32(value, CultureInfo.InvariantCulture)));
+            }
         }
 
         return members;

@@ -53,9 +53,11 @@ public class SystemJobService
         // 提取中括号里面的参数值
         var rgx = new Regex(@"(?i)(?<=\[)(.*)(?=\])");
         foreach (var job in jobDetails.Items)
-        foreach (var jobTrigger in job.JobTriggers)
         {
-            jobTrigger.Args = rgx.Match(jobTrigger.Args ?? "").Value;
+            foreach (var jobTrigger in job.JobTriggers)
+            {
+                jobTrigger.Args = rgx.Match(jobTrigger.Args ?? "").Value;
+            }
         }
 
         return jobDetails;

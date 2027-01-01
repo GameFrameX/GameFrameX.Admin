@@ -225,12 +225,14 @@ public sealed class ClientApiEndpointCoverageTests
                     Assert.Equal(2, operation.GetProperty("parameters").EnumerateArray()
                         .Count(parameter => parameter.GetProperty("in").GetString() == "path" && parameter.GetProperty("required").GetBoolean()));
                     foreach (var invalid in new[] { "0", "-1", "invalid", "9223372036854775808" })
-                    foreach (var segments in new[] { $"{invalid}/1", $"1/{invalid}" })
                     {
-                        using (var request = new HttpRequestMessage(new HttpMethod(payment.HttpMethod), $"/{segments}/{path.Split('/').Last()}"))
-                        using (var response = await client.SendAsync(request))
+                        foreach (var segments in new[] { $"{invalid}/1", $"1/{invalid}" })
                         {
-                            Assert.Equal(404, (int)response.StatusCode);
+                            using (var request = new HttpRequestMessage(new HttpMethod(payment.HttpMethod), $"/{segments}/{path.Split('/').Last()}"))
+                            using (var response = await client.SendAsync(request))
+                            {
+                                Assert.Equal(404, (int)response.StatusCode);
+                            }
                         }
                     }
                 }

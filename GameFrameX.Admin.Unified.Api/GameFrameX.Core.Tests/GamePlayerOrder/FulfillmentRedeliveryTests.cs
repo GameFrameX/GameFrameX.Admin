@@ -85,11 +85,17 @@ public sealed class FulfillmentRedeliveryTests : IDisposable
     public static IEnumerable<object[]> RecoveryCases()
     {
         foreach (var shop in new[] { false, true })
-        foreach (var manual in new[] { false, true })
-        foreach (var deduplicate in new[] { false, true })
-        foreach (var scenario in new[] { "future", "late", "credited", "legacy", "missing", "empty", "error", "business", "dns", "connection" })
         {
-            yield return new object[] { shop, manual, deduplicate, scenario };
+            foreach (var manual in new[] { false, true })
+            {
+                foreach (var deduplicate in new[] { false, true })
+                {
+                    foreach (var scenario in new[] { "future", "late", "credited", "legacy", "missing", "empty", "error", "business", "dns", "connection" })
+                    {
+                        yield return new object[] { shop, manual, deduplicate, scenario };
+                    }
+                }
+            }
         }
     }
 

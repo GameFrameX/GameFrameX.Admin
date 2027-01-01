@@ -348,9 +348,11 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
             ["onlineMessageAuditQuery"] = "page", ["onlineReportCase"] = "page", ["gameHome"] = "getOnline,onlineTrend,overview"
         };
         foreach (var (service, actions) in groups)
-        foreach (var action in actions.Split(','))
         {
-            yield return new object[] { $"api/{service}/{action}", action is "detail" or "gameAreaEntityAreaIdDropdown" ? "GET" : "POST" };
+            foreach (var action in actions.Split(','))
+            {
+                yield return new object[] { $"api/{service}/{action}", action is "detail" or "gameAreaEntityAreaIdDropdown" ? "GET" : "POST" };
+            }
         }
     }
 

@@ -318,12 +318,14 @@ public sealed class JsonSerializerOptionsConsolidationTests
         var legacy = pair.Legacy();
         var current = pair.Current();
         foreach (var json in Inputs())
-        foreach (var reader in Readers)
         {
-            var expected = Outcome(() => reader.Read(json, legacy));
-            var actual = Outcome(() => reader.Read(json, current));
-            Assert.True(string.Equals(expected, actual, StringComparison.Ordinal),
-                pair.Key + " " + pair.Origin + " → " + pair.Destination + " / 输入 " + Show(json) + " / " + reader.Name + "\n旧实例: " + expected + "\n新实例: " + actual);
+            foreach (var reader in Readers)
+            {
+                var expected = Outcome(() => reader.Read(json, legacy));
+                var actual = Outcome(() => reader.Read(json, current));
+                Assert.True(string.Equals(expected, actual, StringComparison.Ordinal),
+                    pair.Key + " " + pair.Origin + " → " + pair.Destination + " / 输入 " + Show(json) + " / " + reader.Name + "\n旧实例: " + expected + "\n新实例: " + actual);
+            }
         }
     }
 
@@ -363,15 +365,17 @@ public sealed class JsonSerializerOptionsConsolidationTests
     {
         var serialize = typeof(LogMessage).Assembly.GetType("GameFrameX.Core.Logging.FileLoggingSink")!.GetMethod("SerializeMessage", BindingFlags.NonPublic | BindingFlags.Static)!;
         foreach (var message in LoggingMessages())
-        foreach (var indented in new[] { false, true })
         {
-            var legacy = JsonSerializer.Serialize(message, new JsonSerializerOptions
+            foreach (var indented in new[] { false, true })
             {
-                Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-                WriteIndented = indented
-            });
-            var production = Outcome(() => (string)serialize.Invoke(null, new object[] { message, indented })!);
-            Assert.True(string.Equals("返回 " + legacy, production, StringComparison.Ordinal), "FileLoggingSink indented=" + indented + "\n旧内联选项: " + legacy + "\n生产入口: " + production);
+                var legacy = JsonSerializer.Serialize(message, new JsonSerializerOptions
+                {
+                    Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+                    WriteIndented = indented
+                });
+                var production = Outcome(() => (string)serialize.Invoke(null, new object[] { message, indented })!);
+                Assert.True(string.Equals("返回 " + legacy, production, StringComparison.Ordinal), "FileLoggingSink indented=" + indented + "\n旧内联选项: " + legacy + "\n生产入口: " + production);
+            }
         }
     }
 
