@@ -58,7 +58,10 @@ public sealed class CrashExitWatchdog
     {
         var terminationMessage = "[CrashExitWatchdog] " + reason + "，进程在 " + DefaultTimeout.TotalSeconds
                                  + " 秒内未自行终止（判定为崩溃/停机路径僵死），强制退出以恢复容器重启策略。" + Environment.NewLine;
-        if (exception != null) terminationMessage += "Exception: " + exception + Environment.NewLine;
+        if (exception != null)
+        {
+            terminationMessage += "Exception: " + exception + Environment.NewLine;
+        }
 
         return new CrashExitWatchdog(terminationMessage, DefaultTimeout);
     }
@@ -81,7 +84,10 @@ public sealed class CrashExitWatchdog
 
     private void Watch(object? timeout)
     {
-        if (_disarmed.Wait((TimeSpan)timeout!)) return;
+        if (_disarmed.Wait((TimeSpan)timeout!))
+        {
+            return;
+        }
 
         _termination(TerminationMessage);
     }

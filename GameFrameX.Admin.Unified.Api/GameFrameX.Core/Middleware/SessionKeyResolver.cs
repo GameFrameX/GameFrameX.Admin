@@ -19,7 +19,10 @@ public sealed class SessionKeyResolver : ISessionKeyResolver
     public async Task<SessionKeyLookup> ResolveAsync(string kid)
     {
         var entity = await GetKeyAsync(kid);
-        if (entity == null) return new SessionKeyLookup(SessionKeyLookupResult.NotFound, kid, null);
+        if (entity == null)
+        {
+            return new SessionKeyLookup(SessionKeyLookupResult.NotFound, kid, null);
+        }
 
         var result = Judge(entity, TimerHelper.UnixTimeSeconds());
         return new SessionKeyLookup(result, kid, result == SessionKeyLookupResult.Active ? RuntimeKeyMaterialCache.Decrypt(entity.Secret) : null);
@@ -32,11 +35,20 @@ public sealed class SessionKeyResolver : ISessionKeyResolver
     /// </summary>
     internal static SessionKeyLookupResult Judge(SessionKeyEntity key, long now)
     {
-        if (key.IsEnabled == false) return SessionKeyLookupResult.Disabled;
+        if (key.IsEnabled == false)
+        {
+            return SessionKeyLookupResult.Disabled;
+        }
 
-        if (key.NotBeforeTime.HasValue && key.NotBeforeTime.Value > now) return SessionKeyLookupResult.NotYetValid;
+        if (key.NotBeforeTime.HasValue && key.NotBeforeTime.Value > now)
+        {
+            return SessionKeyLookupResult.NotYetValid;
+        }
 
-        if (key.ExpireTime.HasValue && key.ExpireTime.Value <= now) return SessionKeyLookupResult.Expired;
+        if (key.ExpireTime.HasValue && key.ExpireTime.Value <= now)
+        {
+            return SessionKeyLookupResult.Expired;
+        }
 
         return SessionKeyLookupResult.Active;
     }

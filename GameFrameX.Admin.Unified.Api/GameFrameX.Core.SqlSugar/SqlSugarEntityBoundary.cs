@@ -37,7 +37,10 @@ public static class SqlSugarEntityBoundary
     private static string BoundaryPrefix(Type entityType)
     {
         var physicalName = GetPhysicalTableName(entityType, entityType.Name);
-        if (physicalName.StartsWith(PlatformTablePrefix, StringComparison.Ordinal)) return PlatformTablePrefix;
+        if (physicalName.StartsWith(PlatformTablePrefix, StringComparison.Ordinal))
+        {
+            return PlatformTablePrefix;
+        }
 
         return physicalName.StartsWith(GlobalTablePrefix, StringComparison.Ordinal) ? GlobalTablePrefix : string.Empty;
     }

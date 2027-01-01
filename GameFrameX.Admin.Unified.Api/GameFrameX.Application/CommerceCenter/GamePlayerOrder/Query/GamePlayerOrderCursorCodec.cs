@@ -38,7 +38,10 @@ public sealed class GamePlayerOrderCursorCodec
         createdTime = 0;
         orderId = 0;
         var separator = cursor.LastIndexOf('.');
-        if (separator <= 0 || separator == cursor.Length - 1) return false;
+        if (separator <= 0 || separator == cursor.Length - 1)
+        {
+            return false;
+        }
 
         byte[] payload;
         byte[] signature;
@@ -55,20 +58,31 @@ public sealed class GamePlayerOrderCursorCodec
         // 只接受编码器生成的标准形式，拒绝同一游标的其他文本表示。
         if (!string.Equals(cursor[..separator], Base64Url(payload), StringComparison.Ordinal) ||
             !string.Equals(cursor[(separator + 1)..], Base64Url(signature), StringComparison.Ordinal))
+        {
             return false;
+        }
 
         // 轮换期内任一密钥验证通过即可；比较使用固定时间，避免按字节泄露签名。
         var trusted = _options.CursorSigningKeys.Where(key => key.Length >= MinKeyLength)
             .Any(key => CryptographicOperations.FixedTimeEquals(Hmac(key, payload), signature));
-        if (!trusted) return false;
+        if (!trusted)
+        {
+            return false;
+        }
 
         try
         {
             var decoded = JsonHelper.DeserializeFromUtf8Bytes<CursorPayload>(payload, JsonSerializerOptions.Default);
-            if (decoded == null || decoded.Version != 1 || decoded.OrderId <= 0) return false;
+            if (decoded == null || decoded.Version != 1 || decoded.OrderId <= 0)
+            {
+                return false;
+            }
 
             var now = _clock.GetUtcNow().ToUnixTimeSeconds();
-            if (decoded.IssuedAt <= 0 || now - decoded.IssuedAt > Math.Max(1, _options.CursorLifetimeMinutes) * 60L) return false;
+            if (decoded.IssuedAt <= 0 || now - decoded.IssuedAt > Math.Max(1, _options.CursorLifetimeMinutes) * 60L)
+            {
+                return false;
+            }
 
             createdTime = decoded.CreatedTime;
             orderId = decoded.OrderId;

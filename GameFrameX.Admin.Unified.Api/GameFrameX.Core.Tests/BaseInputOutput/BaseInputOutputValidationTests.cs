@@ -151,7 +151,10 @@ public class BaseInputOutputValidationTests
             foreach (var attribute in GetStandardValidationAttributes(property))
             {
                 var result = attribute.GetValidationResult(value, context);
-                if (result != ValidationResult.Success) results.Add(result!);
+                if (result != ValidationResult.Success)
+                {
+                    results.Add(result!);
+                }
             }
         }
 

@@ -92,7 +92,10 @@ public sealed class GamePlayerOrderSessionTests
 
     public static IEnumerable<object[]> Operations()
     {
-        foreach (var operation in new[] { "Create", "QueryOrder", "ListPendingOrders" }) yield return new object[] { operation };
+        foreach (var operation in new[] { "Create", "QueryOrder", "ListPendingOrders" })
+        {
+            yield return new object[] { operation };
+        }
     }
 
     [Theory]
@@ -145,7 +148,11 @@ public sealed class GamePlayerOrderSessionTests
             Assert.Equal(200, plain.Status);
             Assert.Equal(0, plain.Code);
             // 同一玩家同一商品只允许一笔在途单：首单结清后第二次建单才成功，签名既不替代也不妨碍会话。
-            if (operation == "Create") await fixture.SettleAsync(plain.Data.GetProperty("OrderId").GetString()!);
+            if (operation == "Create")
+            {
+                await fixture.SettleAsync(plain.Data.GetProperty("OrderId").GetString()!);
+            }
+
             var signed = await fixture.SendAsync(operation, body, owner.AccessToken, fixture.ApplicationSignature());
             Assert.Equal(200, signed.Status);
             Assert.Equal(0, signed.Code);
@@ -165,7 +172,11 @@ public sealed class GamePlayerOrderSessionTests
 
                     break;
                 default:
-                    foreach (var reply in new[] { plain, signed }) Assert.Equal(existing, Assert.Single(reply.Data.GetProperty("Items").EnumerateArray()).GetProperty("OrderId").GetString());
+                    foreach (var reply in new[] { plain, signed })
+                    {
+                        Assert.Equal(existing, Assert.Single(reply.Data.GetProperty("Items").EnumerateArray()).GetProperty("OrderId").GetString());
+                    }
+
                     break;
             }
         }
@@ -490,7 +501,11 @@ public sealed class GamePlayerOrderSessionTests
             using (var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new ByteArrayContent(bytes) })
             {
                 request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-                if (bearer != null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
+                if (bearer != null)
+                {
+                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
+                }
+
                 if (signature != null)
                 {
                     var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();

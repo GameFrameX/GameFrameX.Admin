@@ -70,14 +70,23 @@ public class SystemAuthService
 
         // 暴力破解防护：检查锁定状态
         var lockoutKey = $"lockout:pwd:{account}";
-        if (_loginFailCache.Get(lockoutKey) is DateTime lockoutEnd && lockoutEnd > DateTime.UtcNow) throw BusinessError.Oh(AuthErrorCode.LoginLocked);
+        if (_loginFailCache.Get(lockoutKey) is DateTime lockoutEnd && lockoutEnd > DateTime.UtcNow)
+        {
+            throw BusinessError.Oh(AuthErrorCode.LoginLocked);
+        }
 
         var captchaSettings = await _platformCaptchaConfigProvider.GetRequiredSettingsAsync();
         if (captchaSettings.IsEnabled)
         {
-            if (input.CodeId <= 0 || string.IsNullOrWhiteSpace(input.Code)) throw BusinessError.Oh(SystemUserErrorCode.CaptchaInvalid);
+            if (input.CodeId <= 0 || string.IsNullOrWhiteSpace(input.Code))
+            {
+                throw BusinessError.Oh(SystemUserErrorCode.CaptchaInvalid);
+            }
 
-            if (!_captcha.Validate(input.CodeId.ToString(), input.Code)) throw BusinessError.Oh(SystemUserErrorCode.CaptchaInvalid);
+            if (!_captcha.Validate(input.CodeId.ToString(), input.Code))
+            {
+                throw BusinessError.Oh(SystemUserErrorCode.CaptchaInvalid);
+            }
         }
 
         // 账号是否存在（枚举防护：user null 跑假 Verify 对齐耗时 + 统一响应，不再抛 D0009）
@@ -89,15 +98,24 @@ public class SystemAuthService
         }
 
         // 首装向导：超管密码未初始化时拒绝密码登录，引导先完成初始化设置
-        if (user.AccountType == AccountTypeEnum.SuperAdmin && user is SystemUserEntity { PasswordConfigured: false }) throw BusinessError.Oh(SystemUserErrorCode.SuperAdminPasswordNotConfigured);
+        if (user.AccountType == AccountTypeEnum.SuperAdmin && user is SystemUserEntity { PasswordConfigured: false })
+        {
+            throw BusinessError.Oh(SystemUserErrorCode.SuperAdminPasswordNotConfigured);
+        }
 
         // 账号是否被冻结
-        if (user.IsEnabled == false) throw BusinessError.Oh(SystemUserErrorCode.AccountFrozen);
+        if (user.IsEnabled == false)
+        {
+            throw BusinessError.Oh(SystemUserErrorCode.AccountFrozen);
+        }
 
         // 密码是否正确（Argon2id 校验，不认历史 MD5/SM2/SM4 密文）
         var passwordCorrect = CryptogramUtility.VerifyPassword(input.Password, user.Password);
 
-        if (!passwordCorrect) RecordLoginFailure($"fail:pwd:{account}", lockoutKey);
+        if (!passwordCorrect)
+        {
+            RecordLoginFailure($"fail:pwd:{account}", lockoutKey);
+        }
 
         // 登录成功，清除计数
         _loginFailCache.Remove($"fail:pwd:{account}");
@@ -134,7 +152,10 @@ public class SystemAuthService
     /// <returns></returns>
     public async Task<LoginResponse> CreateTokenAsync(SystemUserBase user)
     {
-        if (user.AccountType != AccountTypeEnum.SuperAdmin) await _serviceProvider.GetRequiredService<OnlineUserService>().SingleLoginAsync(user.Id);
+        if (user.AccountType != AccountTypeEnum.SuperAdmin)
+        {
+            await _serviceProvider.GetRequiredService<OnlineUserService>().SingleLoginAsync(user.Id);
+        }
 
         // 生成Token令牌
         var tokenExpire = await _systemConfigService.GetTokenExpireAsync();
@@ -152,7 +173,10 @@ public class SystemAuthService
 
         // 设置响应报文头
         var httpContext = _httpContextAccessor.HttpContext;
-        if (httpContext == null) throw new InvalidOperationException("CreateToken 必须在 HTTP 请求上下文中调用。");
+        if (httpContext == null)
+        {
+            throw new InvalidOperationException("CreateToken 必须在 HTTP 请求上下文中调用。");
+        }
 
         httpContext.SetTokensOfResponseHeaders(accessToken, refreshToken);
 
@@ -172,7 +196,10 @@ public class SystemAuthService
         var systemUser = await db.Queryable<SystemUserEntity>()
             .Where(u => u.IsDeleted == false && u.Account == account)
             .FirstAsync();
-        if (systemUser != null) return systemUser;
+        if (systemUser != null)
+        {
+            return systemUser;
+        }
 
         return await db.Queryable<UserEntity>()
             .Where(u => u.IsDeleted == false && u.Account == account)
@@ -190,7 +217,10 @@ public class SystemAuthService
             ? await _systemUserRepository.GetFirstAsync(u => u.Id == userId)
             : await _systemUserRepository.Context.Queryable<UserEntity>().FirstAsync(u => u.IsDeleted == false && u.Id == userId);
 
-        if (user == null) throw BusinessError.Oh(SystemUserErrorCode.NotLoggedIn).StatusCode(401);
+        if (user == null)
+        {
+            throw BusinessError.Oh(SystemUserErrorCode.NotLoggedIn).StatusCode(401);
+        }
 
         var buttons = await _serviceProvider.GetRequiredService<GlobalMenuService>().GetOwnButtonPermListAsync();
 
@@ -214,7 +244,10 @@ public class SystemAuthService
     /// <returns></returns>
     public async Task<HttpJsonResultData<RefreshTokenResponse>> GetRefreshTokenAsync(string accessToken)
     {
-        if (string.IsNullOrWhiteSpace(accessToken)) throw BusinessError.Oh(AuthErrorCode.AccessTokenRequired);
+        if (string.IsNullOrWhiteSpace(accessToken))
+        {
+            throw BusinessError.Oh(AuthErrorCode.AccessTokenRequired);
+        }
 
         var refreshTokenExpire = await _systemConfigService.GetRefreshTokenExpireAsync();
         var refreshToken = await _platformJwtTokenService.GenerateRefreshTokenAsync(accessToken, refreshTokenExpire);
@@ -229,7 +262,10 @@ public class SystemAuthService
     /// </summary>
     public void Logout()
     {
-        if (string.IsNullOrWhiteSpace(_currentUserContext.Account)) throw BusinessError.Oh(SystemUserErrorCode.NotLoggedIn);
+        if (string.IsNullOrWhiteSpace(_currentUserContext.Account))
+        {
+            throw BusinessError.Oh(SystemUserErrorCode.NotLoggedIn);
+        }
     }
 
     /// <summary>
@@ -273,7 +309,10 @@ public class SystemAuthService
     public async Task<HttpJsonResultData<CaptchaResponse>> GetCaptchaAsync()
     {
         var captchaSettings = await _platformCaptchaConfigProvider.GetRequiredSettingsAsync();
-        if (!captchaSettings.IsEnabled) throw BusinessError.Oh(PlatformConfigErrorCode.CaptchaDisabled);
+        if (!captchaSettings.IsEnabled)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.CaptchaDisabled);
+        }
 
         var codeId = SnowFlakeIdHelper.Instance.NextId().ToString();
         var captcha = _captcha.Generate(codeId);
@@ -294,14 +333,23 @@ public class SystemAuthService
     public async Task<LoginResponse> SetupSuperAdminPasswordAsync([Required] SetupSuperAdminPasswordRequest input)
     {
         var clientKey = _httpContextAccessor.HttpContext?.GetRemoteIpAddressToIPv4();
-        if (string.IsNullOrWhiteSpace(clientKey)) clientKey = "unknown-client";
+        if (string.IsNullOrWhiteSpace(clientKey))
+        {
+            clientKey = "unknown-client";
+        }
 
         EnsureSetupPasswordAttemptAllowed(clientKey);
 
-        if (!string.Equals(input.Password, input.ConfirmPassword, StringComparison.Ordinal)) throw BusinessError.Oh(SystemUserErrorCode.SetupPasswordConfirmMismatch);
+        if (!string.Equals(input.Password, input.ConfirmPassword, StringComparison.Ordinal))
+        {
+            throw BusinessError.Oh(SystemUserErrorCode.SetupPasswordConfirmMismatch);
+        }
 
         // 密码强度（与 UserService.ChangePwd 同构：平台密码策略开关控制正则校验）
-        if (CryptogramUtility.StrongPassword && !Regex.IsMatch(input.Password, CryptogramUtility.PasswordStrengthValidation)) throw BusinessError.Oh(SystemUserErrorCode.PasswordPolicyViolation);
+        if (CryptogramUtility.StrongPassword && !Regex.IsMatch(input.Password, CryptogramUtility.PasswordStrengthValidation))
+        {
+            throw BusinessError.Oh(SystemUserErrorCode.PasswordPolicyViolation);
+        }
 
         // 条件更新防竞速：仅当仍处于未配置窗口时生效，抢占失败即 fail-closed
         var affectedRows = await _systemUserRepository.AsUpdateable()
@@ -313,11 +361,17 @@ public class SystemAuthService
             .Where(u => u.AccountType == AccountTypeEnum.SuperAdmin && u.PasswordConfigured == false)
             .ExecuteCommandAsync();
 
-        if (affectedRows <= 0) throw BusinessError.Oh(SystemUserErrorCode.SuperAdminPasswordAlreadyConfigured).StatusCode(403);
+        if (affectedRows <= 0)
+        {
+            throw BusinessError.Oh(SystemUserErrorCode.SuperAdminPasswordAlreadyConfigured).StatusCode(403);
+        }
 
         var superAdminUser = await _systemUserRepository.AsQueryable()
             .FirstAsync(u => u.AccountType == AccountTypeEnum.SuperAdmin);
-        if (superAdminUser == null) throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
+        if (superAdminUser == null)
+        {
+            throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
+        }
 
         return await CreateTokenAsync(superAdminUser);
     }
@@ -331,11 +385,17 @@ public class SystemAuthService
         if (_setupPasswordAttemptLimiter.TryGetValue(clientKey, out var lastAttempt))
         {
             var elapsed = (DateTime.UtcNow - lastAttempt).TotalSeconds;
-            if (elapsed < SetupPasswordMinIntervalSeconds) throw BusinessError.Oh(SystemUserErrorCode.OperationTooFrequent);
+            if (elapsed < SetupPasswordMinIntervalSeconds)
+            {
+                throw BusinessError.Oh(SystemUserErrorCode.OperationTooFrequent);
+            }
         }
 
         var dailyKey = $"{clientKey}:setup-password:{DateTime.UtcNow:yyyyMMdd}";
-        if (_setupPasswordDailyAttemptCounter.TryGetValue(dailyKey, out var count) && count >= SetupPasswordMaxDailyAttemptCount) throw BusinessError.Oh(SystemUserErrorCode.DailyOperationLimitReached);
+        if (_setupPasswordDailyAttemptCounter.TryGetValue(dailyKey, out var count) && count >= SetupPasswordMaxDailyAttemptCount)
+        {
+            throw BusinessError.Oh(SystemUserErrorCode.DailyOperationLimitReached);
+        }
 
         _setupPasswordAttemptLimiter[clientKey] = DateTime.UtcNow;
         _setupPasswordDailyAttemptCounter.AddOrUpdate(dailyKey, 1, (_, attemptCount) => attemptCount + 1);
@@ -348,7 +408,10 @@ public class SystemAuthService
     public int SwaggerCheckUrl()
     {
         var httpContext = _httpContextAccessor.HttpContext;
-        if (httpContext == null) return 401;
+        if (httpContext == null)
+        {
+            return 401;
+        }
 
         return httpContext.User.Identity?.IsAuthenticated == true ? 200 : 401;
     }
@@ -364,12 +427,21 @@ public class SystemAuthService
         {
             var user = await _systemUserRepository.AsQueryable().Filter(null, true)
                 .FirstAsync(u => u.Account.Equals(auth.UserName));
-            if (user == null) return 401;
+            if (user == null)
+            {
+                return 401;
+            }
 
-            if (user.IsEnabled == false) return 401;
+            if (user.IsEnabled == false)
+            {
+                return 401;
+            }
 
             var passwordCorrect = CryptogramUtility.VerifyPassword(auth.Password, user.Password);
-            if (!passwordCorrect) return 401;
+            if (!passwordCorrect)
+            {
+                return 401;
+            }
 
             await CreateTokenAsync(user);
             return 200;

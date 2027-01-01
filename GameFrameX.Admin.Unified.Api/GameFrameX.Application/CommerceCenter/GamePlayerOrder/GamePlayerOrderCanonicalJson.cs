@@ -66,7 +66,10 @@ public static class GamePlayerOrderCanonicalJson
                 break;
             case JsonValueKind.Array:
                 writer.WriteStartArray();
-                foreach (var item in element.EnumerateArray()) Write(writer, item);
+                foreach (var item in element.EnumerateArray())
+                {
+                    Write(writer, item);
+                }
 
                 writer.WriteEndArray();
                 break;

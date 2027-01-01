@@ -87,7 +87,10 @@ public static class WechatTenpayClientFactory
     /// <param name="apiV3Secret">用于解密证书密文的 APIv3 密钥 / The APIv3 key used to decrypt the certificate ciphertext</param>
     private static async Task EnsurePlatformCertificatesAsync(string cacheKey, WechatTenpayClient client, string apiV3Secret)
     {
-        if (client.PlatformCertificateManager is not InMemoryCertificateManager manager || manager.AllEntries().Any()) return;
+        if (client.PlatformCertificateManager is not InMemoryCertificateManager manager || manager.AllEntries().Any())
+        {
+            return;
+        }
 
         try
         {

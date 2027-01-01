@@ -16,6 +16,7 @@ public sealed class GooglePlayPurchaseService : IGooglePlayPurchaseService
         string purchaseToken)
     {
         foreach (var setting in settings)
+        {
             try
             {
                 using (var publisher = new GooglePlayApiManager(setting))
@@ -45,6 +46,7 @@ public sealed class GooglePlayPurchaseService : IGooglePlayPurchaseService
             {
                 LogHelper.Warning($"Google支付通知验证失败，继续尝试候选配置: {ex.Message}");
             }
+        }
 
 #pragma warning disable CS8603 // 接口 IGooglePlayPurchaseService 签名非空（跨项目共享，测试 fake 实现），未命中时返回 null 是契约语义
         return null;
@@ -59,7 +61,10 @@ public sealed class GooglePlayPurchaseService : IGooglePlayPurchaseService
         string purchaseToken,
         string? developerPayload = null)
     {
-        if (setting == null) return false;
+        if (setting == null)
+        {
+            return false;
+        }
 
         using (var publisher = new GooglePlayApiManager(setting))
         {

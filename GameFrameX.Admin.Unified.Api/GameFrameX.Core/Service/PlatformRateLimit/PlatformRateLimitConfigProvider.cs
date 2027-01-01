@@ -105,7 +105,10 @@ public sealed class PlatformRateLimitConfigProvider
     {
         Validate(settings);
         var value = JsonHelper.Serialize(settings, JsonSerializerOptions.Web);
-        if (value.Length > PlatformRateLimitConfigConstants.MaxSerializedLength) throw BusinessError.Oh(PlatformConfigErrorCode.RateLimitTooLong);
+        if (value.Length > PlatformRateLimitConfigConstants.MaxSerializedLength)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.RateLimitTooLong);
+        }
 
         return value;
     }
@@ -115,14 +118,29 @@ public sealed class PlatformRateLimitConfigProvider
     /// </summary>
     public static void Validate(PlatformRateLimitSettings settings)
     {
-        if (settings == null) throw BusinessError.Oh(PlatformConfigErrorCode.RateLimitRequired).StatusCode(500);
+        if (settings == null)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.RateLimitRequired).StatusCode(500);
+        }
 
-        if (settings.Version <= 0) throw BusinessError.Oh(PlatformConfigErrorCode.RateLimitVersionInvalid).StatusCode(500);
+        if (settings.Version <= 0)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.RateLimitVersionInvalid).StatusCode(500);
+        }
 
-        if (settings.PermitLimit <= 0 || settings.PermitLimit > 100000) throw BusinessError.Oh(PlatformConfigErrorCode.RequestLimitInvalid).StatusCode(500);
+        if (settings.PermitLimit <= 0 || settings.PermitLimit > 100000)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.RequestLimitInvalid).StatusCode(500);
+        }
 
-        if (settings.WindowSeconds <= 0 || settings.WindowSeconds > 3600) throw BusinessError.Oh(PlatformConfigErrorCode.RateWindowInvalid).StatusCode(500);
+        if (settings.WindowSeconds <= 0 || settings.WindowSeconds > 3600)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.RateWindowInvalid).StatusCode(500);
+        }
 
-        if (settings.QueueLimit < 0 || settings.QueueLimit > 100000) throw BusinessError.Oh(PlatformConfigErrorCode.QueueLimitInvalid).StatusCode(500);
+        if (settings.QueueLimit < 0 || settings.QueueLimit > 100000)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.QueueLimitInvalid).StatusCode(500);
+        }
     }
 }

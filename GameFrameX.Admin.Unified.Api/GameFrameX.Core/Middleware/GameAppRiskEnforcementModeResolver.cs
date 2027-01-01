@@ -22,7 +22,10 @@ public class GameAppRiskEnforcementModeResolver : IGameAppRiskEnforcementModeRes
             .Where(entity => entity.IsEnabled == true)
             .OrderByDescending(entity => entity.Id)
             .First();
-        if (policy == null) return RiskEnforcementModeEnum.FailClosed;
+        if (policy == null)
+        {
+            return RiskEnforcementModeEnum.FailClosed;
+        }
 
         return RiskEnforcementModeParser.Parse(policy.RiskPolicy, policy.SignatureRequired, policy.DeviceProofRequired);
     }

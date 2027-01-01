@@ -143,8 +143,12 @@ public class SeedInsertOnlyTests : IDisposable
     public void Dispose()
     {
         foreach (var dbPath in _dbPaths)
+        {
             if (File.Exists(dbPath))
+            {
                 File.Delete(dbPath);
+            }
+        }
     }
 
     private SqlSugarScope CreateScope(params string[] configIds)

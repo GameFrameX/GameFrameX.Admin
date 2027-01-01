@@ -29,25 +29,37 @@ public static class GamePlayerOrderIntentParser
     /// <exception cref="GamePlayerOrderException">请求格式非法时抛出 / Thrown when the request format is invalid</exception>
     public static GamePlayerOrderIntent Parse(GamePlayerOrderCreateRequest request)
     {
-        if (request.AppId <= 0) throw new GamePlayerOrderException(GamePlayerOrderErrorCode.InvalidRequest);
+        if (request.AppId <= 0)
+        {
+            throw new GamePlayerOrderException(GamePlayerOrderErrorCode.InvalidRequest);
+        }
 
         var accountId = ReadCanonicalId(request.AccountId);
         var playerId = ReadCanonicalId(request.PlayerId);
         var areaId = ReadCanonicalId(request.AreaId);
         var productId = ReadToken(request.ProductId, MaxIdentifierLength);
         var channel = ReadToken(request.Channel, MaxChannelLength).ToLowerInvariant();
-        if (channel.Any(character => character is not (>= 'a' and <= 'z') and not (>= '0' and <= '9') and not '-')) throw new GamePlayerOrderException(GamePlayerOrderErrorCode.InvalidRequest);
+        if (channel.Any(character => character is not (>= 'a' and <= 'z') and not (>= '0' and <= '9') and not '-'))
+        {
+            throw new GamePlayerOrderException(GamePlayerOrderErrorCode.InvalidRequest);
+        }
 
         string? selectionJson = null;
         if (request.Selection is { Count: > 0 })
         {
-            if (request.Selection.Count > MaxSelectionEntries) throw new GamePlayerOrderException(GamePlayerOrderErrorCode.InvalidRequest);
+            if (request.Selection.Count > MaxSelectionEntries)
+            {
+                throw new GamePlayerOrderException(GamePlayerOrderErrorCode.InvalidRequest);
+            }
 
             var selection = new SortedDictionary<string, string>(StringComparer.Ordinal);
             foreach (var entry in request.Selection)
             {
                 var key = ReadToken(entry.Key, MaxIdentifierLength);
-                if (!selection.TryAdd(key, ReadToken(entry.Value, MaxIdentifierLength))) throw new GamePlayerOrderException(GamePlayerOrderErrorCode.InvalidRequest);
+                if (!selection.TryAdd(key, ReadToken(entry.Value, MaxIdentifierLength)))
+                {
+                    throw new GamePlayerOrderException(GamePlayerOrderErrorCode.InvalidRequest);
+                }
             }
 
             selectionJson = GamePlayerOrderCanonicalJson.Canonicalize(JsonElement.Parse(JsonHelper.SerializeToUtf8Bytes(selection, JsonSerializerOptions.Default)));
@@ -69,14 +81,19 @@ public static class GamePlayerOrderIntentParser
     {
         if (!long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var value) || value <= 0 ||
             !string.Equals(text, value.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal))
+        {
             throw new GamePlayerOrderException(GamePlayerOrderErrorCode.InvalidRequest);
+        }
 
         return value;
     }
 
     private static string ReadToken(string? text, int maxLength)
     {
-        if (string.IsNullOrEmpty(text) || text.Length > maxLength || text.Any(char.IsControl)) throw new GamePlayerOrderException(GamePlayerOrderErrorCode.InvalidRequest);
+        if (string.IsNullOrEmpty(text) || text.Length > maxLength || text.Any(char.IsControl))
+        {
+            throw new GamePlayerOrderException(GamePlayerOrderErrorCode.InvalidRequest);
+        }
 
         return text;
     }

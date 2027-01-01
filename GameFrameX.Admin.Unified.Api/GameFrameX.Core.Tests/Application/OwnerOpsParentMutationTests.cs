@@ -67,7 +67,11 @@ public sealed class OwnerOpsParentMutationTests
                     var existing = await Database.Db.Queryable<Entity.Global.GlobalMenuEntity>().FirstAsync(row => row.Key == key);
                     var button = existing?.Id ?? ++next;
                     buttons.Add(button);
-                    if (existing == null) await Database.SeedButtonAsync(button, key);
+                    if (existing == null)
+                    {
+                        await Database.SeedButtonAsync(button, key);
+                    }
+
                     await Database.BindEndpointAsync("POST", $"api/{parts[0]}/{action}".ToLowerInvariant(), button);
                 }
             }
@@ -82,10 +86,13 @@ public sealed class OwnerOpsParentMutationTests
             // 共享管线的创建应用探针与新增首装按钮重名；只为隔离夹具的探针换名，保留真实按钮及其全部授权。
             if (Database.Db.Queryable<Entity.Global.GlobalMenuEntity>().Any(row => row.Key == "application:add"
                                                                                    && row.Id != AuthorizationPipelineDatabase.CreateApplicationButton))
+            {
                 Database.Db.Updateable<Entity.Global.GlobalMenuEntity>()
                     .SetColumns(row => row.Key == "authorizationProbe:createApplication")
                     .Where(row => row.Id == AuthorizationPipelineDatabase.CreateApplicationButton && row.Key == "application:add")
                     .ExecuteCommand();
+            }
+
             if (UseSigningSection is bool useSection)
             {
                 var key = useSection
@@ -146,9 +153,14 @@ public sealed class OwnerOpsParentMutationTests
                             await Success(response);
                             var player = await db.Queryable<GamePlayerEntity>().InSingleAsync(a.Player.Id);
                             if (action == "sync")
+                            {
                                 Assert.Equal(42, player.Level);
+                            }
                             else
+                            {
                                 Assert.Equal(action == "updateToSandBox", player.IsSandbox);
+                            }
+
                             Assert.True((await db.Queryable<OperationsParentMutationEntity>().SingleAsync()).Completed);
                             Assert.Null((await db.Queryable<GamePlayerEntity>().InSingleAsync(b.Player.Id)).IsSandbox);
                             Assert.Equal(1, remote.Calls);
@@ -158,9 +170,14 @@ public sealed class OwnerOpsParentMutationTests
                                 await Success(otherApplication);
                                 var otherPlayer = await db.Queryable<GamePlayerEntity>().InSingleAsync(b.Player.Id);
                                 if (action == "sync")
+                                {
                                     Assert.Equal(42, otherPlayer.Level);
+                                }
                                 else
+                                {
                                     Assert.Equal(action == "updateToSandBox", otherPlayer.IsSandbox);
+                                }
+
                                 Assert.Equal(2, remote.Calls);
                                 Assert.True((await db.Queryable<OperationsParentMutationEntity>().SingleAsync(row => row.ApplicationId == fixture.ApplicationB)).Completed);
                             }
@@ -404,7 +421,11 @@ public sealed class OwnerOpsParentMutationTests
     private static async Task<GameAppPackageEntity> Package(ISqlSugarClient db, long application)
     {
         var existing = await db.Queryable<GameAppPackageEntity>().FirstAsync(row => row.ApplicationId == application);
-        if (existing != null) return existing;
+        if (existing != null)
+        {
+            return existing;
+        }
+
         return await Insert(db, new GameAppPackageEntity
         {
             ApplicationId = application, Name = "shop-package", PackageName = "shop-" + application.ToString(CultureInfo.InvariantCulture),
@@ -434,11 +455,13 @@ public sealed class OwnerOpsParentMutationTests
                     }
 
                     foreach (var percent in new[] { 1, 100 })
+                    {
                         using (var response = await fixture.SendAsync(client, "api/gameOnlineConfigRollout/publish", AuthorizationPipelineDatabase.Member,
                                    Publish(percent), applicationId: fixture.ApplicationA))
                         {
                             await Success(response);
                         }
+                    }
 
                     using (var rollback = await fixture.SendAsync(client, "api/gameOnlineConfigRollout/rollback", AuthorizationPipelineDatabase.Member,
                                new { serverId = a.Area.Id, configKind = 1, configKey = source.Id.ToString(), targetVersion = 1, reason = "normal rollback" }, applicationId: fixture.ApplicationA))
@@ -668,8 +691,12 @@ public sealed class OwnerOpsParentMutationTests
         // 保留账本 NULL 历史，与首次创建的未投递行一致。
         foreach (var property in typeof(T).GetProperties().Where(property => property.CanWrite && property.PropertyType == typeof(string)
                                                                                                && (typeof(T) != typeof(GamePlayerOrderFulfillmentEntity) || property.Name != nameof(GamePlayerOrderFulfillmentEntity.ConsumedNegativeReceipts))))
+        {
             if (property.GetValue(entity) == null)
+            {
                 property.SetValue(entity, string.Empty);
+            }
+        }
 
         await db.Insertable(entity).ExecuteCommandAsync();
         return entity;
@@ -680,8 +707,12 @@ public sealed class OwnerOpsParentMutationTests
     {
         foreach (var property in typeof(GamePlayerOrderEntity).GetProperties().Where(property => property.CanWrite && property.PropertyType == typeof(string)
                                                                                                                    && property.GetCustomAttribute<SugarColumn>()?.IsNullable != true))
+        {
             if (property.GetValue(order) == null)
+            {
                 property.SetValue(order, string.Empty);
+            }
+        }
 
         await db.Insertable(order).ExecuteCommandAsync();
         return order;

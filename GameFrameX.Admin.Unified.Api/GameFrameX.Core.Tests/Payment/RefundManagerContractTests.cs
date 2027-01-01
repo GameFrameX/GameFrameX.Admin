@@ -26,7 +26,10 @@ public class RefundManagerContractTests
         };
 
         var channelNames = PaymentChannelRegistry.GetChannelNames();
-        foreach (var manager in managers) Assert.Contains(manager.ChannelName, channelNames);
+        foreach (var manager in managers)
+        {
+            Assert.Contains(manager.ChannelName, channelNames);
+        }
 
         Assert.Equal(4, managers.Select(m => m.ChannelName).Distinct(StringComparer.OrdinalIgnoreCase).Count());
     }
@@ -152,9 +155,13 @@ public class RefundManagerContractTests
         var error = await Assert.ThrowsAsync<Exceptions.BusinessException>(async () =>
         {
             if (query)
+            {
                 await service.QueryByOrderAsync(order);
+            }
             else
+            {
                 await service.RefundByOrderAsync(order, "test");
+            }
         });
         Assert.Equal((int)expected, error.Code);
     }
@@ -177,9 +184,13 @@ public class RefundManagerContractTests
         var error = await Assert.ThrowsAsync<Exceptions.BusinessException>(async () =>
         {
             if (query)
+            {
                 await service.QueryByOrderAsync(order);
+            }
             else
+            {
                 await service.RefundByOrderAsync(order, "test");
+            }
         });
         Assert.Equal((int)PaymentErrorCode.RefundConfigMissing, error.Code);
     }

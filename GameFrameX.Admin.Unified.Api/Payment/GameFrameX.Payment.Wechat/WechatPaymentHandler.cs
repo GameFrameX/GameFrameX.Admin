@@ -84,15 +84,24 @@ public class WechatPaymentHandler : IPaymentChannelHandler
     public async Task<PaymentChannelCreateOrderResponse> CreateOrderAsync(IGamePlayerOrderBase entity, object input, object user, HttpClient httpClient, IPaymentOptionSetting optionSetting)
     {
         var settings = optionSetting as WechatPayOptionSetting;
-        if (settings == null) return PaymentChannelCreateOrderResponse.Fail("配置类型错误");
+        if (settings == null)
+        {
+            return PaymentChannelCreateOrderResponse.Fail("配置类型错误");
+        }
 
         var validationError = ValidateSettings(settings);
-        if (!string.IsNullOrEmpty(validationError)) return PaymentChannelCreateOrderResponse.Fail(validationError);
+        if (!string.IsNullOrEmpty(validationError))
+        {
+            return PaymentChannelCreateOrderResponse.Fail(validationError);
+        }
 
         // 渠道附加参数（Scene / OpenId）由下单请求携带；Payment.Wechat 不引用 Client.Api DTO，按属性名反射软读取
         var scene = NormalizeScene(ResolveInputString(input, "Scene"));
         var openId = ResolveInputString(input, "OpenId");
-        if (scene == SceneJsapi && string.IsNullOrWhiteSpace(openId)) return PaymentChannelCreateOrderResponse.Fail("JSAPI 支付必须提供 OpenId");
+        if (scene == SceneJsapi && string.IsNullOrWhiteSpace(openId))
+        {
+            return PaymentChannelCreateOrderResponse.Fail("JSAPI 支付必须提供 OpenId");
+        }
 
         try
         {
@@ -181,7 +190,10 @@ public class WechatPaymentHandler : IPaymentChannelHandler
     public async Task<PaymentChannelVerifyReceiptResponse> VerifyReceiptAsync(IGamePlayerOrderBase entity, ITransactionData transactionData, HttpClient httpClient, IPaymentOptionSetting optionSetting)
     {
         var settings = optionSetting as WechatPayOptionSetting;
-        if (settings == null) return PaymentChannelVerifyReceiptResponse.Fail("配置类型错误");
+        if (settings == null)
+        {
+            return PaymentChannelVerifyReceiptResponse.Fail("配置类型错误");
+        }
 
         try
         {
@@ -243,17 +255,35 @@ public class WechatPaymentHandler : IPaymentChannelHandler
 
     private static string ValidateSettings(WechatPayOptionSetting settings)
     {
-        if (string.IsNullOrWhiteSpace(settings.WechatPayMerchantId)) return "微信支付商户号未配置";
+        if (string.IsNullOrWhiteSpace(settings.WechatPayMerchantId))
+        {
+            return "微信支付商户号未配置";
+        }
 
-        if (string.IsNullOrWhiteSpace(settings.WechatPayAppId)) return "微信支付应用 ID 未配置";
+        if (string.IsNullOrWhiteSpace(settings.WechatPayAppId))
+        {
+            return "微信支付应用 ID 未配置";
+        }
 
-        if (string.IsNullOrWhiteSpace(settings.WechatPayApiV3Secret)) return "微信支付 APIv3 密钥未配置";
+        if (string.IsNullOrWhiteSpace(settings.WechatPayApiV3Secret))
+        {
+            return "微信支付 APIv3 密钥未配置";
+        }
 
-        if (string.IsNullOrWhiteSpace(settings.WechatPayCertificateSerialNumber)) return "微信支付商户证书序列号未配置";
+        if (string.IsNullOrWhiteSpace(settings.WechatPayCertificateSerialNumber))
+        {
+            return "微信支付商户证书序列号未配置";
+        }
 
-        if (string.IsNullOrWhiteSpace(settings.WechatPayCertificatePrivateKey)) return "微信支付商户私钥未配置";
+        if (string.IsNullOrWhiteSpace(settings.WechatPayCertificatePrivateKey))
+        {
+            return "微信支付商户私钥未配置";
+        }
 
-        if (string.IsNullOrWhiteSpace(settings.WechatPayNotifyUrl)) return "微信支付回调通知地址未配置";
+        if (string.IsNullOrWhiteSpace(settings.WechatPayNotifyUrl))
+        {
+            return "微信支付回调通知地址未配置";
+        }
 
         return string.Empty;
     }
@@ -261,7 +291,10 @@ public class WechatPaymentHandler : IPaymentChannelHandler
     private static string NormalizeScene(string? scene)
     {
         var normalized = scene?.Trim().ToLowerInvariant();
-        if (normalized == SceneJsapi || normalized == SceneNative) return normalized;
+        if (normalized == SceneJsapi || normalized == SceneNative)
+        {
+            return normalized;
+        }
 
         // 缺省 app：游戏客户端主链路为原生 APP 调起；jsapi 必须显式携带（需 OpenId），native 由 Web 商城显式指定
         return SceneApp;

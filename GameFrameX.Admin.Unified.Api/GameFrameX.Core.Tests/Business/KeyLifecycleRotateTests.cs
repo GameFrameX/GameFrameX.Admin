@@ -205,7 +205,10 @@ public sealed class KeyLifecycleRotateTests : IDisposable
     private static string GetRepositoryRoot([global::System.Runtime.CompilerServices.CallerFilePath] string sourceFile = "")
     {
         var directory = new DirectoryInfo(Path.GetDirectoryName(sourceFile)!);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent!;
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
+        {
+            directory = directory.Parent!;
+        }
 
         return directory.FullName;
     }

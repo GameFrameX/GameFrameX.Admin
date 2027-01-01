@@ -43,7 +43,10 @@ public sealed class PlatformScopedEndpointContractTests
         while (directory != null)
         {
             var candidate = Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx");
-            if (File.Exists(candidate)) return directory.FullName;
+            if (File.Exists(candidate))
+            {
+                return directory.FullName;
+            }
 
             directory = directory.Parent;
         }

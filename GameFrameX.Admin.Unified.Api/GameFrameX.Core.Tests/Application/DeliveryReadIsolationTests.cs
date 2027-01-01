@@ -52,7 +52,10 @@ public sealed class DeliveryReadIsolationTests
 
         void Add(string group, string entity, params string[] actions)
         {
-            foreach (var action in actions) result.Add(new Route(group, entity, action, action is "detail" or "list" or "available" or "channels" or "schema" or "providers" or "templates" or "preview" or "status" ? "GET" : "POST"));
+            foreach (var action in actions)
+            {
+                result.Add(new Route(group, entity, action, action is "detail" or "list" or "available" or "channels" or "schema" or "providers" or "templates" or "preview" or "status" ? "GET" : "POST"));
+            }
         }
 
         Add("channelDefinition", "ChannelDefinitionEntity", "detail", "export", "page", "select", "selectString", "available");
@@ -106,7 +109,9 @@ public sealed class DeliveryReadIsolationTests
                         {
                             if (sql.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase)
                                 && (sql.Contains("game_app_package_entity", StringComparison.OrdinalIgnoreCase) || sql.Contains("game_area_entity", StringComparison.OrdinalIgnoreCase)))
+                            {
                                 _fixture.Queries.Enqueue(new QuerySample(sql, parameters.Select(p => new SugarParameter(p.ParameterName, p.Value)).ToArray()));
+                            }
                         };
                     }
 
@@ -162,7 +167,11 @@ public sealed class DeliveryReadIsolationTests
             {
                 var applicationId = id == Other ? ApplicationB : ApplicationA;
                 var entity = (EntityBase)Activator.CreateInstance(type)!;
-                foreach (var property in type.GetProperties().Where(property => property.CanWrite && property.PropertyType == typeof(string))) property.SetValue(entity, $"{(id == Other ? "B-hidden" : "A-visible")}-{id}");
+                foreach (var property in type.GetProperties().Where(property => property.CanWrite && property.PropertyType == typeof(string)))
+                {
+                    property.SetValue(entity, $"{(id == Other ? "B-hidden" : "A-visible")}-{id}");
+                }
+
                 entity.Id = id;
                 Set(entity, "ApplicationId", applicationId);
                 Set(entity, "IsEnabled", true);
@@ -199,7 +208,10 @@ public sealed class DeliveryReadIsolationTests
         private static void Set(object entity, string name, object value)
         {
             var property = entity.GetType().GetProperty(name);
-            if (property?.CanWrite == true && (Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType).IsInstanceOfType(value)) property.SetValue(entity, value);
+            if (property?.CanWrite == true && (Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType).IsInstanceOfType(value))
+            {
+                property.SetValue(entity, value);
+            }
         }
     }
 
@@ -218,7 +230,11 @@ public sealed class DeliveryReadIsolationTests
                     async Task<HttpResponseMessage> Send(long user, long app, long id = First, int page = 1)
                     {
                         var path = route.Path;
-                        if (route.Verb == "GET") path += $"?id={id}&provider=TopOn&payChannel=GooglePay";
+                        if (route.Verb == "GET")
+                        {
+                            path += $"?id={id}&provider=TopOn&payChannel=GooglePay";
+                        }
+
                         object body = route.Action == "export"
                             ? new { query = new { }, columns = new[] { new { field = route.Group == "channelDefinition" ? "Name" : "TransactionId", header = "导出字段" } }, range = 0 }
                             : new { id, page, pageSize = route.Action == "page" ? 1 : 100, appPackageId = First };
@@ -238,6 +254,7 @@ public sealed class DeliveryReadIsolationTests
                                 {
                                     Assert.True(success.StatusCode == HttpStatusCode.OK, route.Path + " positive: " + await success.Content.ReadAsStringAsync());
                                     if (route.Action == "export")
+                                    {
                                         using (var archive = new global::System.IO.Compression.ZipArchive(await success.Content.ReadAsStreamAsync()))
                                         {
                                             var xml = string.Join("\n", archive.Entries.Where(entry => entry.FullName.EndsWith(".xml", StringComparison.Ordinal))
@@ -253,6 +270,7 @@ public sealed class DeliveryReadIsolationTests
                                             _output.WriteLine(route.Verb + " " + route.Path + " verified scoped workbook and independent authorization");
                                             continue;
                                         }
+                                    }
 
                                     var text = await success.Content.ReadAsStringAsync();
                                     Assert.DoesNotContain("B-hidden", text);
@@ -298,7 +316,10 @@ public sealed class DeliveryReadIsolationTests
                                                 if (route.Action is "select" or "selectString" or "list" or "templates" or "available")
                                                 {
                                                     Assert.True(data.ValueKind == JsonValueKind.Array && data.GetArrayLength() == 2, route.Path + " both local rows: " + text);
-                                                    foreach (var row in data.EnumerateArray()) Assert.NotEqual(Other.ToString(), Field(row, "id").ToString());
+                                                    foreach (var row in data.EnumerateArray())
+                                                    {
+                                                        Assert.NotEqual(Other.ToString(), Field(row, "id").ToString());
+                                                    }
                                                 }
                                             }
                                         }
@@ -345,10 +366,12 @@ public sealed class DeliveryReadIsolationTests
                 }
 
                 foreach (var export in new[] { "api/channelDefinition/export", "api/gameAdvertisementReward/export" })
+                {
                     using (var revokedExport = await fixture.SendAsync(client, export, Member, applicationId: fixture.ApplicationA))
                     {
                         Assert.Equal(HttpStatusCode.NotFound, revokedExport.StatusCode);
                     }
+                }
 
                 _output.WriteLine("Revocation blocks subsequent package reads and both export paths");
                 Assert.NotEmpty(queryEvidence);

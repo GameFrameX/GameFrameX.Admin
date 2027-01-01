@@ -55,9 +55,13 @@ public sealed class ProjectScheduler
         {
             var existingIndex = _triggerBuilders.FindIndex(item => string.Equals(item.TriggerId, builder.TriggerId, StringComparison.Ordinal));
             if (existingIndex >= 0)
+            {
                 _triggerBuilders[existingIndex] = builder;
+            }
             else
+            {
                 _triggerBuilders.Add(builder);
+            }
         }
 
         return NotifyTriggerChangedAsync(builder.Trigger, PersistenceBehavior.Appended);
@@ -70,9 +74,13 @@ public sealed class ProjectScheduler
         {
             var existingIndex = _triggerBuilders.FindIndex(item => string.Equals(item.TriggerId, builder.TriggerId, StringComparison.Ordinal));
             if (existingIndex >= 0)
+            {
                 _triggerBuilders[existingIndex] = builder;
+            }
             else
+            {
                 _triggerBuilders.Add(builder);
+            }
         }
 
         return NotifyTriggerChangedAsync(builder.Trigger, PersistenceBehavior.Updated);
@@ -103,7 +111,10 @@ public sealed class ProjectScheduler
         lock (_triggerLock)
         {
             var trigger = _triggerBuilders.FirstOrDefault(item => string.Equals(item.TriggerId, triggerId, StringComparison.Ordinal))?.Trigger;
-            if (trigger != null) trigger.Status = TriggerStatus.Pause;
+            if (trigger != null)
+            {
+                trigger.Status = TriggerStatus.Pause;
+            }
         }
     }
 
@@ -112,13 +123,19 @@ public sealed class ProjectScheduler
         lock (_triggerLock)
         {
             var trigger = _triggerBuilders.FirstOrDefault(item => string.Equals(item.TriggerId, triggerId, StringComparison.Ordinal))?.Trigger;
-            if (trigger != null) trigger.Status = TriggerStatus.Ready;
+            if (trigger != null)
+            {
+                trigger.Status = TriggerStatus.Ready;
+            }
         }
     }
 
     public async Task<object?> RunAsync(CancellationToken cancellationToken)
     {
-        if (_paused || _jobBuilder.JobType == null) return null;
+        if (_paused || _jobBuilder.JobType == null)
+        {
+            return null;
+        }
 
         using (var scope = _serviceProvider.CreateScope())
         {
@@ -137,7 +154,10 @@ public sealed class ProjectScheduler
         triggerBuilder.Trigger.JobId = JobId;
         lock (_triggerLock)
         {
-            if (_triggerBuilders.All(item => !string.Equals(item.TriggerId, triggerBuilder.TriggerId, StringComparison.Ordinal))) _triggerBuilders.Add(triggerBuilder);
+            if (_triggerBuilders.All(item => !string.Equals(item.TriggerId, triggerBuilder.TriggerId, StringComparison.Ordinal)))
+            {
+                _triggerBuilders.Add(triggerBuilder);
+            }
         }
     }
 
@@ -165,7 +185,10 @@ public sealed class ProjectScheduler
     /// </summary>
     internal bool TryBeginExecution()
     {
-        if (!_jobBuilder.Detail.Concurrent) return Interlocked.CompareExchange(ref _executing, 1, 0) == 0;
+        if (!_jobBuilder.Detail.Concurrent)
+        {
+            return Interlocked.CompareExchange(ref _executing, 1, 0) == 0;
+        }
 
         return true;
     }
@@ -181,12 +204,18 @@ public sealed class ProjectScheduler
     private async Task NotifyChangedAsync(PersistenceBehavior behavior)
     {
         var context = new PersistenceContext(_jobBuilder.Detail, behavior);
-        foreach (var persistence in _persistences) await persistence.OnChangedAsync(context);
+        foreach (var persistence in _persistences)
+        {
+            await persistence.OnChangedAsync(context);
+        }
     }
 
     private async Task NotifyTriggerChangedAsync(Trigger trigger, PersistenceBehavior behavior)
     {
         var context = new PersistenceTriggerContext(trigger, behavior);
-        foreach (var persistence in _persistences) await persistence.OnTriggerChangedAsync(context);
+        foreach (var persistence in _persistences)
+        {
+            await persistence.OnTriggerChangedAsync(context);
+        }
     }
 }

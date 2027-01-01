@@ -27,7 +27,10 @@ public class PaymentChannelSelector : IPaymentChannelSelector
     /// <returns>推荐的支付渠道名称</returns>
     public string SelectBestChannel(string country = null, string platform = null, string preferredChannel = null)
     {
-        if (!string.IsNullOrEmpty(preferredChannel) && IsChannelAvailable(preferredChannel, country, platform)) return preferredChannel;
+        if (!string.IsNullOrEmpty(preferredChannel) && IsChannelAvailable(preferredChannel, country, platform))
+        {
+            return preferredChannel;
+        }
 
         return GetAvailableChannels(country, platform).FirstOrDefault();
     }

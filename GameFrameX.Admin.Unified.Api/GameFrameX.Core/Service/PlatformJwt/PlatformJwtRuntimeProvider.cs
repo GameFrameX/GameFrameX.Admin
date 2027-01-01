@@ -24,7 +24,10 @@ public sealed class PlatformJwtRuntimeProvider
     public async Task EnsureDefaultSettingsAsync()
     {
         var config = await _systemConfigRepository.GetFirstAsync(u => u.Code == PlatformJwtConfigConstants.ConfigCode);
-        if (config != null && !string.IsNullOrWhiteSpace(config.Value)) return;
+        if (config != null && !string.IsNullOrWhiteSpace(config.Value))
+        {
+            return;
+        }
 
         var settings = BuildDefaultSettings();
         Validate(settings, true);
@@ -63,7 +66,10 @@ public sealed class PlatformJwtRuntimeProvider
     public async Task<PlatformJwtSettings> GetRequiredSettingsAsync()
     {
         var config = await _systemConfigRepository.GetFirstAsync(u => u.Code == PlatformJwtConfigConstants.ConfigCode);
-        if (config == null || string.IsNullOrWhiteSpace(config.Value)) throw BusinessError.Oh(PlatformConfigErrorCode.JwtMissing).StatusCode(500);
+        if (config == null || string.IsNullOrWhiteSpace(config.Value))
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.JwtMissing).StatusCode(500);
+        }
 
         PlatformJwtSettings? settings;
         try
@@ -75,7 +81,10 @@ public sealed class PlatformJwtRuntimeProvider
             throw BusinessError.Oh(PlatformConfigErrorCode.JwtInvalid).StatusCode(500);
         }
 
-        if (settings == null) throw BusinessError.Oh(PlatformConfigErrorCode.JwtInvalid).StatusCode(500);
+        if (settings == null)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.JwtInvalid).StatusCode(500);
+        }
 
         Validate(settings, true);
         return settings;
@@ -115,22 +124,49 @@ public sealed class PlatformJwtRuntimeProvider
     /// </summary>
     public static void Validate(PlatformJwtSettings settings, bool requireSigningKey)
     {
-        if (settings == null) throw BusinessError.Oh(PlatformConfigErrorCode.JwtRequired).StatusCode(500);
+        if (settings == null)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.JwtRequired).StatusCode(500);
+        }
 
-        if (!settings.ValidateIssuerSigningKey || !settings.ValidateIssuer || !settings.ValidateAudience || !settings.ValidateLifetime) throw BusinessError.Oh(PlatformConfigErrorCode.JwtValidationRequired).StatusCode(500);
+        if (!settings.ValidateIssuerSigningKey || !settings.ValidateIssuer || !settings.ValidateAudience || !settings.ValidateLifetime)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.JwtValidationRequired).StatusCode(500);
+        }
 
-        if (!string.Equals(settings.Algorithm, PlatformJwtConfigConstants.Algorithm, StringComparison.Ordinal)) throw BusinessError.Oh(PlatformConfigErrorCode.JwtAlgorithmInvalid).StatusCode(500);
+        if (!string.Equals(settings.Algorithm, PlatformJwtConfigConstants.Algorithm, StringComparison.Ordinal))
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.JwtAlgorithmInvalid).StatusCode(500);
+        }
 
-        if (requireSigningKey && string.IsNullOrWhiteSpace(settings.IssuerSigningKey)) throw BusinessError.Oh(PlatformConfigErrorCode.JwtSigningKeyRequired).StatusCode(500);
+        if (requireSigningKey && string.IsNullOrWhiteSpace(settings.IssuerSigningKey))
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.JwtSigningKeyRequired).StatusCode(500);
+        }
 
-        if (!string.IsNullOrWhiteSpace(settings.IssuerSigningKey) && Encoding.UTF8.GetByteCount(settings.IssuerSigningKey) < 32) throw BusinessError.Oh(PlatformConfigErrorCode.JwtSigningKeyTooShort).StatusCode(500);
+        if (!string.IsNullOrWhiteSpace(settings.IssuerSigningKey) && Encoding.UTF8.GetByteCount(settings.IssuerSigningKey) < 32)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.JwtSigningKeyTooShort).StatusCode(500);
+        }
 
-        if (string.IsNullOrWhiteSpace(settings.ValidIssuer)) throw BusinessError.Oh(PlatformConfigErrorCode.JwtIssuerRequired).StatusCode(500);
+        if (string.IsNullOrWhiteSpace(settings.ValidIssuer))
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.JwtIssuerRequired).StatusCode(500);
+        }
 
-        if (string.IsNullOrWhiteSpace(settings.ValidAudience)) throw BusinessError.Oh(PlatformConfigErrorCode.JwtAudienceRequired).StatusCode(500);
+        if (string.IsNullOrWhiteSpace(settings.ValidAudience))
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.JwtAudienceRequired).StatusCode(500);
+        }
 
-        if (settings.ClockSkew < 0 || settings.ClockSkew > 300) throw BusinessError.Oh(PlatformConfigErrorCode.JwtClockSkewInvalid).StatusCode(500);
+        if (settings.ClockSkew < 0 || settings.ClockSkew > 300)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.JwtClockSkewInvalid).StatusCode(500);
+        }
 
-        if (settings.TokenVersion <= 0) throw BusinessError.Oh(PlatformConfigErrorCode.JwtVersionInvalid).StatusCode(500);
+        if (settings.TokenVersion <= 0)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.JwtVersionInvalid).StatusCode(500);
+        }
     }
 }

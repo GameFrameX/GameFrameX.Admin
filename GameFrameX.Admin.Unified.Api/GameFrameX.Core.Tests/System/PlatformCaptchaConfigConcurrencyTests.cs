@@ -86,14 +86,19 @@ public class PlatformCaptchaConfigConcurrencyTests : IDisposable
                     break;
                 }
 
-                if (++attempt >= 8) throw new InvalidOperationException("CAS 重试耗尽");
+                if (++attempt >= 8)
+                {
+                    throw new InvalidOperationException("CAS 重试耗尽");
+                }
             }
 
             if (i == 0)
+            {
                 await _db.Updateable<SystemConfigEntity>()
                     .SetColumns(u => new SystemConfigEntity { Value = SerializeWithVersion(99), UpdateTime = NowSeconds() })
                     .Where(u => u.Id == seeded.Id)
                     .ExecuteCommandAsync();
+            }
         }
 
         // 三次保存均成功，版本严格单调递增（并发写入的 99 会被下一次重读覆盖为更高的递增值）
@@ -160,6 +165,9 @@ public class PlatformCaptchaConfigConcurrencyTests : IDisposable
     public void Dispose()
     {
         _db.Dispose();
-        if (File.Exists(_dbPath)) File.Delete(_dbPath);
+        if (File.Exists(_dbPath))
+        {
+            File.Delete(_dbPath);
+        }
     }
 }

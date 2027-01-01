@@ -78,13 +78,22 @@ public class GameAppFeatureSwitchService : GenericCrudService<GameAppFeatureSwit
     private static void NormalizeAndValidate(GameAppFeatureSwitchBaseRequest input)
     {
         input.SwitchKey = (input.SwitchKey ?? string.Empty).Trim();
-        if (input.SwitchKey.Length == 0) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        if (input.SwitchKey.Length == 0)
+        {
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
 
         input.DisplayName = (input.DisplayName ?? string.Empty).Trim();
-        if (input.DisplayName.Length == 0) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        if (input.DisplayName.Length == 0)
+        {
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
 
         input.Audience = (input.Audience ?? string.Empty).Trim().ToLowerInvariant();
-        if (!FeatureSwitchAudienceValues.IsValid(input.Audience)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        if (!FeatureSwitchAudienceValues.IsValid(input.Audience))
+        {
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
 
         // 作用域维度空值统一落 Default 哨兵：投放侧「空 = 不限」的语义靠列值本身表达，
         // 不让 null / 空串 / "default" 三种写法在库里并存。
@@ -104,7 +113,10 @@ public class GameAppFeatureSwitchService : GenericCrudService<GameAppFeatureSwit
     /// <param name="input">新增或更新输入。</param>
     private static void ValidateValueJson(GameAppFeatureSwitchBaseRequest input)
     {
-        if (string.IsNullOrWhiteSpace(input.ValueJson)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        if (string.IsNullOrWhiteSpace(input.ValueJson))
+        {
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
 
         try
         {
@@ -125,7 +137,10 @@ public class GameAppFeatureSwitchService : GenericCrudService<GameAppFeatureSwit
     /// <param name="input">新增或更新输入。</param>
     private static void ValidateTimeWindow(GameAppFeatureSwitchBaseRequest input)
     {
-        if (input.StartTime.HasValue && input.EndTime.HasValue && input.StartTime.Value >= input.EndTime.Value) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        if (input.StartTime.HasValue && input.EndTime.HasValue && input.StartTime.Value >= input.EndTime.Value)
+        {
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
     }
 
     /// <summary>
@@ -135,7 +150,10 @@ public class GameAppFeatureSwitchService : GenericCrudService<GameAppFeatureSwit
     /// <param name="input">新增或更新输入。</param>
     private static void ValidateRollout(GameAppFeatureSwitchBaseRequest input)
     {
-        if (input.RolloutPercent < 0 || input.RolloutPercent > 100) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        if (input.RolloutPercent < 0 || input.RolloutPercent > 100)
+        {
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
 
         if (string.IsNullOrWhiteSpace(input.DeviceWhitelistJson))
         {
@@ -147,7 +165,10 @@ public class GameAppFeatureSwitchService : GenericCrudService<GameAppFeatureSwit
         {
             using (var document = JsonDocument.Parse(input.DeviceWhitelistJson))
             {
-                if (document.RootElement.ValueKind != JsonValueKind.Array) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+                if (document.RootElement.ValueKind != JsonValueKind.Array)
+                {
+                    throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+                }
             }
         }
         catch (JsonException)
@@ -176,7 +197,10 @@ public class GameAppFeatureSwitchService : GenericCrudService<GameAppFeatureSwit
                         && u.Channel == input.Channel)
             .WhereIF(excludeId.HasValue, u => u.Id != excludeId.Value)
             .AnyAsync();
-        if (duplicated) throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
+        if (duplicated)
+        {
+            throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
+        }
     }
 
     /// <summary>

@@ -88,7 +88,10 @@ public sealed class PlatformPasswordPolicyConfigService
 
                 if (affected == 0)
                 {
-                    if (attempt < maxAttempts - 1) continue;
+                    if (attempt < maxAttempts - 1)
+                    {
+                        continue;
+                    }
 
                     throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
                 }

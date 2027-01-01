@@ -128,7 +128,10 @@ public partial class GamePlayerOrderController
     /// </summary>
     private bool VerifyAliPayCallbackSign(IDictionary<string, string> data, AliPayOptionSetting aliPayOptionSetting)
     {
-        if (!data.TryGetValue(AliPayNotificationFields.Signature, out var sign) || string.IsNullOrWhiteSpace(sign)) return false;
+        if (!data.TryGetValue(AliPayNotificationFields.Signature, out var sign) || string.IsNullOrWhiteSpace(sign))
+        {
+            return false;
+        }
 
         if (string.IsNullOrWhiteSpace(aliPayOptionSetting.AliPayPublicKey))
         {
@@ -137,7 +140,10 @@ public partial class GamePlayerOrderController
         }
 
         var signType = GetAliPayNotifyValue(data, AliPayNotificationFields.SignatureType);
-        if (string.IsNullOrWhiteSpace(signType)) signType = aliPayOptionSetting.AliPaySignType;
+        if (string.IsNullOrWhiteSpace(signType))
+        {
+            signType = aliPayOptionSetting.AliPaySignType;
+        }
 
         return AlipaySignature.RSACheckV1(
             data,
@@ -149,7 +155,10 @@ public partial class GamePlayerOrderController
 
     private Dictionary<string, string> GetAliPayNotifyParameters()
     {
-        if (Request.HasFormContentType) return Request.Form.ToDictionary(x => x.Key, x => x.Value.ToString());
+        if (Request.HasFormContentType)
+        {
+            return Request.Form.ToDictionary(x => x.Key, x => x.Value.ToString());
+        }
 
         return Request.Query.ToDictionary(x => x.Key, x => x.Value.ToString());
     }

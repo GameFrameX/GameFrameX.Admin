@@ -28,12 +28,21 @@ public static class StableDeviceRolloutMatcher
         string? deviceWhitelistJson)
     {
         var normalizedDeviceId = NormalizeDeviceId(deviceId);
-        if (!string.IsNullOrEmpty(normalizedDeviceId) && IsWhitelisted(deviceWhitelistJson, normalizedDeviceId)) return true;
+        if (!string.IsNullOrEmpty(normalizedDeviceId) && IsWhitelisted(deviceWhitelistJson, normalizedDeviceId))
+        {
+            return true;
+        }
 
         var percent = Math.Clamp(rolloutPercent, 0, 100);
-        if (percent >= 100) return true;
+        if (percent >= 100)
+        {
+            return true;
+        }
 
-        if (percent <= 0 || string.IsNullOrEmpty(normalizedDeviceId)) return false;
+        if (percent <= 0 || string.IsNullOrEmpty(normalizedDeviceId))
+        {
+            return false;
+        }
 
         var bucket = GetStableBucket(normalizedDeviceId, recordId);
         return bucket < percent;
@@ -47,18 +56,28 @@ public static class StableDeviceRolloutMatcher
     /// <returns>命中返回 true，否则返回 false。</returns>
     private static bool IsWhitelisted(string? whitelistJson, string normalizedDeviceId)
     {
-        if (string.IsNullOrWhiteSpace(whitelistJson)) return false;
+        if (string.IsNullOrWhiteSpace(whitelistJson))
+        {
+            return false;
+        }
 
         try
         {
             using (var doc = JsonDocument.Parse(whitelistJson))
             {
-                if (doc.RootElement.ValueKind != JsonValueKind.Array) return false;
+                if (doc.RootElement.ValueKind != JsonValueKind.Array)
+                {
+                    return false;
+                }
 
                 foreach (var item in doc.RootElement.EnumerateArray())
+                {
                     if (item.ValueKind == JsonValueKind.String &&
                         string.Equals(NormalizeDeviceId(item.GetString()), normalizedDeviceId, StringComparison.Ordinal))
+                    {
                         return true;
+                    }
+                }
             }
         }
         catch (JsonException)

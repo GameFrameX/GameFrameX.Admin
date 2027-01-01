@@ -29,11 +29,13 @@ internal sealed class AuditLogTestAuthorization : IDisposable
             Id = PlatformUser, Account = "audit-platform", AccountType = AccountTypeEnum.SuperAdmin, IsEnabled = true, IsDeleted = false
         });
         foreach (var route in routes.Where(r => r.StartsWith("api/log")).Select(r => r.Replace("api/log", "api/globalLog")))
+        {
             ReadServiceTestAuthorization.Insert(db, new GlobalApiEndpointEntity
             {
                 Id = endpointId++, RoutePath = route.ToLowerInvariant(), HttpMethod = ReadServiceTestAuthorization.Method(route),
                 IsEnabled = true, IsPlatformScoped = true, IsDeleted = false
             });
+        }
     }
 
     public T For<T>(T service, string action) where T : class
@@ -41,9 +43,14 @@ internal sealed class AuditLogTestAuthorization : IDisposable
         var controller = AdminServiceModule.Name(service.GetType());
         var route = $"api/{controller}/{action}";
         if (controller.StartsWith("globalLog", StringComparison.Ordinal))
+        {
             ReadServiceTestAuthorization.Enter(route, PlatformUser, 0, AccountTypeEnum.SuperAdmin);
+        }
         else
+        {
             _application.Enter(route);
+        }
+
         return service;
     }
 

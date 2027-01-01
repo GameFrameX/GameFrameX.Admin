@@ -84,7 +84,9 @@ public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Gam
         if (input.Channel == null || input.Platform == null || input.AppVersion == null || input.Package == null
             || input.Language == null || input.CheckResourceUrl == null || input.CheckAppVersionUrl == null
             || input.Content == null || input.AotCodeList == null || input.Description == null)
+        {
             throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
     }
 
     /// <summary>
@@ -105,7 +107,10 @@ public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Gam
     private static void ValidateDeliveryFields<T>(T input) where T : class
     {
         var rolloutPercentProp = typeof(T).GetProperty(nameof(GameAppRemoteConfigEditRequest.RolloutPercent));
-        if (rolloutPercentProp?.GetValue(input) is int rolloutPercent && (rolloutPercent < 0 || rolloutPercent > 100)) throw BusinessError.Oh(PlatformConfigErrorCode.RolloutInvalid);
+        if (rolloutPercentProp?.GetValue(input) is int rolloutPercent && (rolloutPercent < 0 || rolloutPercent > 100))
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.RolloutInvalid);
+        }
 
         var whitelistProp = typeof(T).GetProperty(nameof(GameAppRemoteConfigEditRequest.DeviceWhitelistJson));
         var whitelistJson = whitelistProp?.GetValue(input) as string;
@@ -119,7 +124,10 @@ public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Gam
         {
             using (var doc = JsonDocument.Parse(whitelistJson))
             {
-                if (doc.RootElement.ValueKind != JsonValueKind.Array) throw BusinessError.Oh(PlatformConfigErrorCode.DeviceListInvalid);
+                if (doc.RootElement.ValueKind != JsonValueKind.Array)
+                {
+                    throw BusinessError.Oh(PlatformConfigErrorCode.DeviceListInvalid);
+                }
             }
         }
         catch (JsonException)
@@ -139,10 +147,16 @@ public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Gam
         var activeModeCodeProp = typeof(T).GetProperty(nameof(GameAppRemoteConfigEditRequest.ActiveModeCode));
         var contentProp = typeof(T).GetProperty(nameof(GameAppRemoteConfigEditRequest.Content));
 
-        if (modeContentsProp == null || activeModeCodeProp == null || contentProp == null) return;
+        if (modeContentsProp == null || activeModeCodeProp == null || contentProp == null)
+        {
+            return;
+        }
 
         var modeContents = modeContentsProp.GetValue(input) as string;
-        if (string.IsNullOrEmpty(modeContents)) return;
+        if (string.IsNullOrEmpty(modeContents))
+        {
+            return;
+        }
 
         var activeModeCode = activeModeCodeProp.GetValue(input) as string ?? "formal";
         activeModeCodeProp.SetValue(input, activeModeCode);
@@ -159,7 +173,10 @@ public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Gam
 
         if (dict?.TryGetValue(activeModeCode, out var activeContent) == true)
         {
-            if (activeContent.ValueKind != JsonValueKind.Object) throw BusinessError.Oh(PlatformConfigErrorCode.ModeObjectRequired);
+            if (activeContent.ValueKind != JsonValueKind.Object)
+            {
+                throw BusinessError.Oh(PlatformConfigErrorCode.ModeObjectRequired);
+            }
 
             contentProp.SetValue(input, activeContent.GetRawText());
         }

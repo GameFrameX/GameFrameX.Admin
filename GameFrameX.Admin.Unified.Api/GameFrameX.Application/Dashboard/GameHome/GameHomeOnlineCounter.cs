@@ -29,11 +29,16 @@ public static class GameHomeOnlineCounter
 
         if (areas == null || areas.Count == 0)
             // ponytail: 首页只需要在线人数摘要；无可用区服时降级为 0。
+        {
             return 0;
+        }
 
         var client = httpClientFactory.CreateClient();
         var total = 0;
-        foreach (var area in areas) total += await GetAreaOnlineAsync(client, area);
+        foreach (var area in areas)
+        {
+            total += await GetAreaOnlineAsync(client, area);
+        }
 
         return total;
     }

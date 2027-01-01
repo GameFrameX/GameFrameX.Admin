@@ -45,7 +45,10 @@ public class ExportLogResponse
         {
             await stream.SaveAsAsync(logList, excelType: ExcelType.XLSX);
             var payload = new Core.Export.ExportedExcelPayload(stream.ToArray(), DateTime.Now.ToString("yyyyMMddHHmm") + fileNameSuffix + ".xlsx");
-            if (database != null && !string.IsNullOrWhiteSpace(sourceModule)) await Core.Export.ExportFilePersistence.TryPersistAsync(database, sourceModule, payload, logList.Select(row => row.SourceModule).Distinct().ToArray());
+            if (database != null && !string.IsNullOrWhiteSpace(sourceModule))
+            {
+                await Core.Export.ExportFilePersistence.TryPersistAsync(database, sourceModule, payload, logList.Select(row => row.SourceModule).Distinct().ToArray());
+            }
 
             return Core.Export.DataExportHelper.BuildFileStreamResult(payload);
         }

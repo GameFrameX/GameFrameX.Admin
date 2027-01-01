@@ -148,7 +148,10 @@ public class PaymentConfigSchemaTests
         foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
             var an = assembly.GetName().Name;
-            if (string.IsNullOrEmpty(an) || !an.StartsWith("GameFrameX.Payment", StringComparison.Ordinal)) continue;
+            if (string.IsNullOrEmpty(an) || !an.StartsWith("GameFrameX.Payment", StringComparison.Ordinal))
+            {
+                continue;
+            }
 
             Type[] types;
             try
@@ -162,9 +165,15 @@ public class PaymentConfigSchemaTests
 
             foreach (var t in types)
             {
-                if (t.IsAbstract || t.IsInterface) continue;
+                if (t.IsAbstract || t.IsInterface)
+                {
+                    continue;
+                }
 
-                if (!typeof(IPaymentChannelHandler).IsAssignableFrom(t)) continue;
+                if (!typeof(IPaymentChannelHandler).IsAssignableFrom(t))
+                {
+                    continue;
+                }
 
                 object? instance;
                 try
@@ -179,17 +188,24 @@ public class PaymentConfigSchemaTests
 
                 if (instance == null)
                     // 反射返回 null（罕见场景），跳过不阻断对齐断言
+                {
                     continue;
+                }
 
                 var name = ((IPaymentChannelHandler)instance).ChannelName;
-                if (!string.IsNullOrWhiteSpace(name)) handlerNames.Add(name);
+                if (!string.IsNullOrWhiteSpace(name))
+                {
+                    handlerNames.Add(name);
+                }
             }
         }
 
         Assert.True(handlerNames.Count >= 1, "未发现任何 IPaymentChannelHandler 实现，反射扫描可能失效");
         foreach (var name in handlerNames)
+        {
             Assert.True(PaymentChannelRegistry.TryGet(name, out _),
                 $"Handler 声明渠道 '{name}'，但 Registry 未注册（对应 Option 类漏标 [PaymentChannel] 或 Name 与 Handler.ChannelName 不一致）");
+        }
     }
 
     private static PaymentConfigField Field(PaymentConfigSchema schema, string key)

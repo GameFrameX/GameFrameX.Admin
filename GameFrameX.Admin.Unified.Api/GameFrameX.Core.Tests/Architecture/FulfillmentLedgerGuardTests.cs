@@ -54,8 +54,12 @@ public sealed class FulfillmentLedgerGuardTests
         var offenders = new List<string>();
         foreach (var source in EnumerateProductionSources())
         foreach (var token in RemovedTypesAndProtocols)
+        {
             if (source.Code.Contains(token, StringComparison.Ordinal))
+            {
                 offenders.Add(Relative(source.Path) + " -> " + token);
+            }
+        }
 
         Assert.True(offenders.Count == 0, "生产代码出现已删除的旧发货实现字面量（统一账本收敛后不得回潮）：" + Environment.NewLine + string.Join(Environment.NewLine, offenders));
     }
@@ -67,9 +71,15 @@ public sealed class FulfillmentLedgerGuardTests
         foreach (var source in EnumerateProductionSources())
         {
             var writes = LedgerWriteRegex.Matches(source.Code);
-            if (writes.Count == 0 || !source.Code.Contains("GamePlayerOrderFulfillmentEntity", StringComparison.Ordinal)) continue;
+            if (writes.Count == 0 || !source.Code.Contains("GamePlayerOrderFulfillmentEntity", StringComparison.Ordinal))
+            {
+                continue;
+            }
 
-            if (source.Path.StartsWith(FulfillmentDirectory, StringComparison.Ordinal) || source.Path == GenericOperationsWriterPath) continue;
+            if (source.Path.StartsWith(FulfillmentDirectory, StringComparison.Ordinal) || source.Path == GenericOperationsWriterPath)
+            {
+                continue;
+            }
 
             // GamePlayerOrderFulfillmentService 只读账本；其余任何文件对账本行 Insertable/Updateable 均判失败
             offenders.Add(Relative(source.Path) + " -> " + writes.Count + " 处 Insertable/Updateable");
@@ -116,11 +126,18 @@ public sealed class FulfillmentLedgerGuardTests
         foreach (var source in EnumerateProductionSources())
         {
             var path = Relative(source.Path);
-            if (path == clientPath || !OrderDomainPrefixes.Any(prefix => path.StartsWith(prefix, StringComparison.Ordinal))) continue;
+            if (path == clientPath || !OrderDomainPrefixes.Any(prefix => path.StartsWith(prefix, StringComparison.Ordinal)))
+            {
+                continue;
+            }
 
             foreach (var route in GameServerDeliveryRoutes)
+            {
                 if (source.Code.Contains("\"" + route + "\"", StringComparison.Ordinal))
+                {
                     offenders.Add(path + " -> " + route);
+                }
+            }
         }
 
         Assert.True(offenders.Count == 0,
@@ -135,12 +152,22 @@ public sealed class FulfillmentLedgerGuardTests
             var depth = 0;
             var index = match.Index + match.Length - 1;
             for (; index < code.Length; index++)
+            {
                 if (code[index] == '(')
+                {
                     depth++;
-                else if (code[index] == ')' && --depth == 0) break;
+                }
+                else if (code[index] == ')' && --depth == 0)
+                {
+                    break;
+                }
+            }
 
             var body = code.Substring(match.Index, Math.Min(code.Length, index + 1) - match.Index);
-            if (ShippedCompareRegex.IsMatch(body)) return true;
+            if (ShippedCompareRegex.IsMatch(body))
+            {
+                return true;
+            }
         }
 
         return false;
@@ -162,7 +189,10 @@ public sealed class FulfillmentLedgerGuardTests
     private static string GetRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent;
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
+        {
+            directory = directory.Parent;
+        }
 
         return directory?.FullName ?? throw new InvalidOperationException("Repository root not found from " + AppContext.BaseDirectory);
     }

@@ -31,26 +31,40 @@ public static class ExportFilePersistence
     public static async Task<long?> TryPersistAsync(ISqlSugarClient database, string sourceModule, ExportedExcelPayload payload, string?[]? auditSources = null)
     {
         var httpContext = new HttpContextAccessor().HttpContext;
-        if (httpContext == null || string.IsNullOrWhiteSpace(sourceModule) || payload.Bytes.Length == 0) return null;
+        if (httpContext == null || string.IsNullOrWhiteSpace(sourceModule) || payload.Bytes.Length == 0)
+        {
+            return null;
+        }
 
         httpContext.Response.Headers.CacheControl = "no-store";
         httpContext.Response.Headers["X-Content-Type-Options"] = "nosniff";
 
         if (!httpContext.Items.TryGetValue(ApplicationMutationGuard.AuthorizedApplicationKey, out var appObj)
             || appObj is not long applicationId || applicationId <= 0)
+        {
             return null;
+        }
 
         var adapterFactory = httpContext.RequestServices?.GetService<IObjectStorageAdapterFactory>();
-        if (adapterFactory == null) return null;
+        if (adapterFactory == null)
+        {
+            return null;
+        }
 
         var fileTable = database.EntityMaintenance.GetTableName<FileEntity>();
-        if (string.IsNullOrWhiteSpace(fileTable) || !database.DbMaintenance.IsAnyTable(fileTable, false)) return null;
+        if (string.IsNullOrWhiteSpace(fileTable) || !database.DbMaintenance.IsAnyTable(fileTable, false))
+        {
+            return null;
+        }
 
         long.TryParse(httpContext.User.FindFirst(ClaimConst.UserId)?.Value, out var ownerUserId);
         var fileId = SnowFlakeIdHelper.Instance.NextId();
         var filePath = $"Export/{sourceModule}";
         var suffix = Path.GetExtension(payload.FileName);
-        if (string.IsNullOrWhiteSpace(suffix)) suffix = ".xlsx";
+        if (string.IsNullOrWhiteSpace(suffix))
+        {
+            suffix = ".xlsx";
+        }
 
         var fileName = Path.GetFileNameWithoutExtension(payload.FileName);
         var objectKey = $"{filePath}/{fileId}{suffix}";

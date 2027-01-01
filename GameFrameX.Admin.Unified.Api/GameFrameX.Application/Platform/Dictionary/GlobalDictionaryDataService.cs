@@ -21,7 +21,10 @@ public class GlobalDictionaryDataService : BaseService<GlobalDictionaryDataEntit
     /// <returns></returns>
     public async Task<SqlSugarPagedList<GlobalDictionaryDataResponse>> PageAsync(PageDictionaryDataRequest input)
     {
-        if (input.DictionaryTypeId <= 0) throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeNotFound);
+        if (input.DictionaryTypeId <= 0)
+        {
+            throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeNotFound);
+        }
 
         var code = input.Code?.Trim() ?? string.Empty;
         var value = input.Value?.Trim() ?? string.Empty;
@@ -84,14 +87,19 @@ public class GlobalDictionaryDataService : BaseService<GlobalDictionaryDataEntit
             query = query.Where(row => row.Id != identifier);
         }
 
-        if (await query.AnyAsync()) throw BusinessError.Oh(DictionaryErrorCode.DictionaryDataAlreadyExists);
+        if (await query.AnyAsync())
+        {
+            throw BusinessError.Oh(DictionaryErrorCode.DictionaryDataAlreadyExists);
+        }
     }
 
     private async Task EnsureDictionaryTypeExistsAsync(long dictionaryTypeId)
     {
         if (dictionaryTypeId <= 0 || !await Repository.Context.Queryable<GlobalDictionaryTypeEntity>()
                 .AnyAsync(u => u.Id == dictionaryTypeId))
+        {
             throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeNotFound);
+        }
     }
 
     /// <summary>

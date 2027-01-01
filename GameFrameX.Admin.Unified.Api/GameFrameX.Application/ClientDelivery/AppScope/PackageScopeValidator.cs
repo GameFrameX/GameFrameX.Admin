@@ -12,11 +12,17 @@ public static class PackageScopeValidator
     public static async Task ValidateAsync(string? package, ISugarQueryable<GameAppPackageEntity> packageQuery)
     {
         var normalized = string.IsNullOrWhiteSpace(package) ? string.Empty : package.Trim();
-        if (normalized.Length == 0 || normalized == DefaultPackage) return;
+        if (normalized.Length == 0 || normalized == DefaultPackage)
+        {
+            return;
+        }
 
         var exists = await packageQuery
             .Where(u => u.PackageName == normalized && u.IsEnabled != false)
             .AnyAsync();
-        if (!exists) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (!exists)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
     }
 }

@@ -29,7 +29,10 @@ public class SystemDatabaseService
     private DbConnectionConfig? LoadMainConnectionConfig()
     {
         var connectionConfig = _configuration.GetSection(DbConnectionConfig.SectionKey).Get<DbConnectionConfig>();
-        if (connectionConfig != null && string.IsNullOrWhiteSpace(connectionConfig.ConfigId?.ToString())) connectionConfig.ConfigId = SqlSugarConst.MainConfigId;
+        if (connectionConfig != null && string.IsNullOrWhiteSpace(connectionConfig.ConfigId?.ToString()))
+        {
+            connectionConfig.ConfigId = SqlSugarConst.MainConfigId;
+        }
 
         return connectionConfig;
     }
@@ -52,7 +55,10 @@ public class SystemDatabaseService
     public List<DbColumnResponse> GetColumnList(GetColumnListRequest input)
     {
         var db = _db.GetDatabaseScope(input.ConfigId);
-        if (string.IsNullOrWhiteSpace(input.TableName)) return new List<DbColumnResponse>();
+        if (string.IsNullOrWhiteSpace(input.TableName))
+        {
+            return new List<DbColumnResponse>();
+        }
 
         EnsurePlatformScopedTable(input.ConfigId, input.TableName);
         return db.DbMaintenance.GetColumnInfosByTableName(input.TableName, false).Adapt<List<DbColumnResponse>>();
@@ -90,7 +96,10 @@ public class SystemDatabaseService
         var db = GetValidConnection(input.ConfigId);
         db.DbMaintenance.AddColumn(input.TableName, column);
         db.DbMaintenance.AddColumnRemark(input.DbColumnName, input.TableName, input.ColumnDescription);
-        if (column.IsPrimarykey) db.DbMaintenance.AddPrimaryKey(input.TableName, input.DbColumnName);
+        if (column.IsPrimarykey)
+        {
+            db.DbMaintenance.AddPrimaryKey(input.TableName, input.DbColumnName);
+        }
     }
 
     /// <summary>
@@ -114,7 +123,10 @@ public class SystemDatabaseService
         var db = GetValidConnection(input.ConfigId);
         db.DbMaintenance.RenameColumn(input.TableName, input.OldColumnName, input.ColumnName);
         // PostgreSQL 的 COMMENT 直接覆盖旧值，驱动不支持先查询备注是否存在。
-        if (db.CurrentConnectionConfig.DbType != DbType.PostgreSQL && db.DbMaintenance.IsAnyColumnRemark(input.ColumnName, input.TableName)) db.DbMaintenance.DeleteColumnRemark(input.ColumnName, input.TableName);
+        if (db.CurrentConnectionConfig.DbType != DbType.PostgreSQL && db.DbMaintenance.IsAnyColumnRemark(input.ColumnName, input.TableName))
+        {
+            db.DbMaintenance.DeleteColumnRemark(input.ColumnName, input.TableName);
+        }
 
         db.DbMaintenance.AddColumnRemark(input.ColumnName, input.TableName, string.IsNullOrWhiteSpace(input.Description) ? input.ColumnName : input.Description);
     }
@@ -137,9 +149,15 @@ public class SystemDatabaseService
     public void AddTable(DbTableRequest input)
     {
         EnsurePlatformScopedTable(input.ConfigId, input.TableName);
-        if (input.DbColumnInfoList == null || !input.DbColumnInfoList.Any()) throw BusinessError.Oh(DatabaseErrorCode.ColumnsRequired);
+        if (input.DbColumnInfoList == null || !input.DbColumnInfoList.Any())
+        {
+            throw BusinessError.Oh(DatabaseErrorCode.ColumnsRequired);
+        }
 
-        if (input.DbColumnInfoList.GroupBy(u => u.DbColumnName).Any(u => u.Count() > 1)) throw BusinessError.Oh(DatabaseErrorCode.DuplicateFieldNameForbidden);
+        if (input.DbColumnInfoList.GroupBy(u => u.DbColumnName).Any(u => u.Count() > 1))
+        {
+            throw BusinessError.Oh(DatabaseErrorCode.DuplicateFieldNameForbidden);
+        }
 
         var db = GetValidConnection(input.ConfigId);
 
@@ -179,7 +197,11 @@ public class SystemDatabaseService
         var entity = DynamicBuilderHelper.CreateDynamicClass(input.TableName, properties, classCustomAttributes: attributes);
         // CodeFirst 对已有表会尝试更新，新增授权不得用于改变现有表。
         var physicalName = SqlSugarEntityBoundary.GetPhysicalTableName(entity, input.TableName);
-        if (db.DbMaintenance.IsAnyTable(physicalName, false)) throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
+        if (db.DbMaintenance.IsAnyTable(physicalName, false))
+        {
+            throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
+        }
+
         db.CodeFirst.InitTables(entity);
     }
 
@@ -207,9 +229,13 @@ public class SystemDatabaseService
         try
         {
             if (db.DbMaintenance.IsAnyTableRemark(input.TableName))
+            {
                 db.DbMaintenance.DeleteTableRemark(input.TableName);
+            }
             else
+            {
                 db.DbMaintenance.AddTableRemark(input.TableName, input.Description);
+            }
         }
         catch (NotSupportedException)
         {
@@ -231,7 +257,10 @@ public class SystemDatabaseService
     /// </summary>
     private SqlSugarScopeProvider GetValidConnection(string configId)
     {
-        if (string.IsNullOrWhiteSpace(configId)) throw BusinessError.Oh(DatabaseErrorCode.ConnectionMissing);
+        if (string.IsNullOrWhiteSpace(configId))
+        {
+            throw BusinessError.Oh(DatabaseErrorCode.ConnectionMissing);
+        }
 
         return _db.GetDatabaseScope(configId);
     }
@@ -242,6 +271,9 @@ public class SystemDatabaseService
         var isPlatformTable = !string.IsNullOrWhiteSpace(tableName)
                               && (tableName.StartsWith(SqlSugarEntityBoundary.PlatformTablePrefix, StringComparison.Ordinal)
                                   || tableName.StartsWith(SqlSugarEntityBoundary.GlobalTablePrefix, StringComparison.Ordinal));
-        if (!isPlatformTable) throw BusinessError.Oh(DatabaseErrorCode.TableScopeDenied);
+        if (!isPlatformTable)
+        {
+            throw BusinessError.Oh(DatabaseErrorCode.TableScopeDenied);
+        }
     }
 }

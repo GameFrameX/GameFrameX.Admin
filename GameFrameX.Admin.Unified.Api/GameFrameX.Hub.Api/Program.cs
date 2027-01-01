@@ -66,7 +66,10 @@ internal static class Program
 
         // Swagger 注册与暴露统一用配置开关（与 Web.Api 一致）：开发环境默认开，生产/Docker 用 Swagger:Enabled（环境变量 Swagger__Enabled）开启。
         var enableSwagger = builder.Environment.IsHostSwaggerEnabled(builder.Configuration);
-        if (enableSwagger) builder.Services.AddHostSwaggerGen();
+        if (enableSwagger)
+        {
+            builder.Services.AddHostSwaggerGen();
+        }
 
         var app = builder.Build();
 
@@ -75,7 +78,10 @@ internal static class Program
         var applicationLifetime = app.Services.GetRequiredService<IHostApplicationLifetime>();
         applicationLifetime.ApplicationStopped.Register(() => CrashExitWatchdog.Arm("GameFrameX.Hub.Api host 已停止"));
 
-        if (enableSwagger) app.UseHostSwaggerUi();
+        if (enableSwagger)
+        {
+            app.UseHostSwaggerUi();
+        }
 
         // 设置跨域
         app.UseHostCors();

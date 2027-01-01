@@ -24,7 +24,11 @@ public sealed class SqlSugarRepositoryDiResolutionTests : IDisposable
     public SqlSugarRepositoryDiResolutionTests()
     {
         SqlSugarCache.Configure(new FakeCache());
-        if (!PostgresTestDatabase.TryCreate(out var database, out var reason, "repository_resolution")) throw new InvalidOperationException(reason);
+        if (!PostgresTestDatabase.TryCreate(out var database, out var reason, "repository_resolution"))
+        {
+            throw new InvalidOperationException(reason);
+        }
+
         _database = database!;
         var mainConfig = _database.BuildDbConfig(SqlSugarConst.MainConfigId, false);
         SqlSugarSetup.SetDbConfig(mainConfig);

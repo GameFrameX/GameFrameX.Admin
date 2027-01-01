@@ -23,16 +23,31 @@ public sealed class FileNameTypeNameAlignmentTests
         foreach (var file in EnumerateSourceFiles())
         {
             var fileName = Path.GetFileNameWithoutExtension(file);
-            if (fileName.EndsWith(".g", StringComparison.Ordinal)) continue; // E3 生成文件
+            if (fileName.EndsWith(".g", StringComparison.Ordinal))
+            {
+                continue; // E3 生成文件
+            }
 
             var primary = ReadPrimaryTypeDeclaration(file);
-            if (primary is null) continue; // E3 无类型声明（top-level Program.cs 等）
+            if (primary is null)
+            {
+                continue; // E3 无类型声明（top-level Program.cs 等）
+            }
 
-            if (fileName == primary.TypeName) continue;
+            if (fileName == primary.TypeName)
+            {
+                continue;
+            }
 
-            if (fileName == primary.TypeName + "OfT") continue; // E2 泛型 TypeName<T> → TypeNameOfT.cs
+            if (fileName == primary.TypeName + "OfT")
+            {
+                continue; // E2 泛型 TypeName<T> → TypeNameOfT.cs
+            }
 
-            if (fileName.Contains('.', StringComparison.Ordinal) && fileName.Split('.')[0] == primary.TypeName && primary.IsPartial) continue; // E1 partial 分片 TypeName.Suffix.cs
+            if (fileName.Contains('.', StringComparison.Ordinal) && fileName.Split('.')[0] == primary.TypeName && primary.IsPartial)
+            {
+                continue; // E1 partial 分片 TypeName.Suffix.cs
+            }
 
             violations.Add($"{ToRelative(file)} | 主类型 {primary.TypeName}");
         }
@@ -46,7 +61,10 @@ public sealed class FileNameTypeNameAlignmentTests
     {
         var source = File.ReadAllText(file);
         var match = TypeDeclarationRegex.Match(source);
-        if (!match.Success) return null;
+        if (!match.Success)
+        {
+            return null;
+        }
 
         var isPartial = match.Groups[1].Value.Contains("partial", StringComparison.Ordinal);
         return new PrimaryTypeDeclaration(match.Groups[3].Value, isPartial);
@@ -56,7 +74,10 @@ public sealed class FileNameTypeNameAlignmentTests
     {
         foreach (var file in Directory.EnumerateFiles(RepositoryRoot, "*.cs", SearchOption.AllDirectories))
         {
-            if (IsBuildOutput(file) || file.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}", StringComparison.Ordinal)) continue;
+            if (IsBuildOutput(file) || file.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            {
+                continue;
+            }
 
             yield return file;
         }
@@ -76,7 +97,10 @@ public sealed class FileNameTypeNameAlignmentTests
     private static string GetRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent;
+        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
+        {
+            directory = directory.Parent;
+        }
 
         return directory?.FullName ?? throw new DirectoryNotFoundException("Could not find GameFrameX.Admin.Unified.slnx.");
     }

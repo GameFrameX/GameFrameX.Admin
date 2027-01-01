@@ -74,7 +74,10 @@ public sealed class CatalogUpgradePostgresTests
                              new("POST api/systemdatabase/deletecolumn", "systemDatabase:deleteColumn"),
                              new("GET api/systemjob/jobclusterlist", "systemJob:jobClusterList")
                          })
+                {
                     Assert.Equal(StableSeedId.Menu(binding.Owner), Assert.Single(map[binding.Route].BoundMenuIds));
+                }
+
                 Assert.DoesNotContain("POST api/gameplayerorder/add", map.Keys);
                 Assert.DoesNotContain(MenuSeedCatalog.AllDefinitions, menu => menu.Key.StartsWith("permission:auto:"));
                 var snapshot = await Snapshot();

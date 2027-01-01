@@ -21,13 +21,22 @@ public sealed class TopOnAdvertisementCallbackHandler : AdvertisementCallbackHan
     public OptionVerification Verify(AdvertisementCallbackOptions advertisementOptions, IQueryCollection query)
     {
         var option = DeserializeOption<TopOnAdvertisementCallbackOption>(advertisementOptions);
-        if (option == null || string.IsNullOrWhiteSpace(option.signingSecret)) return OptionVerification.Invalid(null);
+        if (option == null || string.IsNullOrWhiteSpace(option.signingSecret))
+        {
+            return OptionVerification.Invalid(null);
+        }
 
         var sign = QueryValue(query, option.signParam);
-        if (string.IsNullOrWhiteSpace(sign)) return OptionVerification.Invalid(option);
+        if (string.IsNullOrWhiteSpace(sign))
+        {
+            return OptionVerification.Invalid(option);
+        }
 
         var transactionId = QueryValue(query, option.transactionIdParam);
-        if (string.IsNullOrWhiteSpace(transactionId)) return OptionVerification.Invalid(option);
+        if (string.IsNullOrWhiteSpace(transactionId))
+        {
+            return OptionVerification.Invalid(option);
+        }
 
         var placementId = QueryValue(query, option.placementIdParam);
         var adsourceId = QueryValue(query, option.adsourceIdParam);
@@ -41,11 +50,17 @@ public sealed class TopOnAdvertisementCallbackHandler : AdvertisementCallbackHan
                   "&reward_name=" + rewardName +
                   "&sec_key=" + option.signingSecret;
         var ilrd = QueryValue(query, "ilrd");
-        if (!string.IsNullOrEmpty(ilrd)) raw += "&ilrd=" + ilrd;
+        if (!string.IsNullOrEmpty(ilrd))
+        {
+            raw += "&ilrd=" + ilrd;
+        }
 
         var hash = MD5.HashData(Encoding.UTF8.GetBytes(raw));
         var expected = BitConverter.ToString(hash).Replace("-", string.Empty).ToLowerInvariant();
-        if (!string.Equals(expected, sign, StringComparison.OrdinalIgnoreCase)) return OptionVerification.Invalid(option);
+        if (!string.Equals(expected, sign, StringComparison.OrdinalIgnoreCase))
+        {
+            return OptionVerification.Invalid(option);
+        }
 
         var isSandBox = long.TryParse(QueryValue(query, "is_test"), out var isTest) && isTest > 0;
         var advertisementPackageId = long.TryParse(QueryValue(query, option.extraDataParam), out var pkgId) ? pkgId : (long?)null;
@@ -65,7 +80,10 @@ public sealed class TopOnAdvertisementCallbackHandler : AdvertisementCallbackHan
     public Task<PlayerResolution?> ResolvePlayerAsync(object option, IQueryCollection query)
     {
         var typed = option as TopOnAdvertisementCallbackOption;
-        if (typed == null) return Task.FromResult<PlayerResolution?>(null);
+        if (typed == null)
+        {
+            return Task.FromResult<PlayerResolution?>(null);
+        }
 
         return ResolvePlayerByIdAsync(query, typed.userIdParam);
     }

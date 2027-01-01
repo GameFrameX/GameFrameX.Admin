@@ -79,20 +79,29 @@ public partial class GamePlayerOrderController
                 var verified = new List<ApplePaymentOptionSetting>();
                 foreach (var candidate in _paymentChannelFactory.GetOptionSettings("apple").OfType<ApplePaymentOptionSetting>())
                 {
-                    if (string.IsNullOrWhiteSpace(candidate.ApplePaymentRootCertificate)) continue;
+                    if (string.IsNullOrWhiteSpace(candidate.ApplePaymentRootCertificate))
+                    {
+                        continue;
+                    }
 
                     try
                     {
                         var notificationPayloadJson = AppleJwsVerifier.VerifyAndDecode(applePayNotification.SignedPayload, candidate.ApplePaymentRootCertificate);
                         var candidatePayload = JsonHelper.Deserialize<ResponseBodyV2DecodedPayload>(notificationPayloadJson);
-                        if (candidatePayload?.Data == null || string.IsNullOrWhiteSpace(candidatePayload.Data.SignedTransactionInfo)) continue;
+                        if (candidatePayload?.Data == null || string.IsNullOrWhiteSpace(candidatePayload.Data.SignedTransactionInfo))
+                        {
+                            continue;
+                        }
 
                         transactionPayloadJson = AppleJwsVerifier.VerifyAndDecode(candidatePayload.Data.SignedTransactionInfo, candidate.ApplePaymentRootCertificate);
                         var signedTransaction = JsonHelper.Deserialize<JWSTransactionDecodedPayload>(transactionPayloadJson);
                         if (string.IsNullOrWhiteSpace(candidate.ApplePaymentBundleId) ||
                             candidatePayload.Data.BundleId != candidate.ApplePaymentBundleId ||
                             signedTransaction?.BundleId != candidate.ApplePaymentBundleId)
+                        {
                             continue;
+                        }
+
                         applePaymentOptionSetting = candidate;
                         applePayNotificationPayload = candidatePayload;
                         verified.Add(candidate);
@@ -270,7 +279,11 @@ public partial class GamePlayerOrderController
                 if (applePayNotificationPayload.NotificationType == NotificationTypeV2.REFUND)
                 {
                     var gamePlayerOrder = await FindAppleOrderAsync(transactionInfo);
-                    if (gamePlayerOrder != null && !await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gamePlayerOrder)) return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+                    if (gamePlayerOrder != null && !await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gamePlayerOrder))
+                    {
+                        return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+                    }
+
                     if (gamePlayerOrder == null)
                     {
                         LogHelper.Warning($"Apple退款通知未找到订单 - transactionId:{transactionInfo.TransactionId}, originalTransactionId:{transactionInfo.OriginalTransactionId}");
@@ -326,9 +339,15 @@ public partial class GamePlayerOrderController
     private async Task<GamePlayerOrderEntity?> FindAppleOrderAsync(JWSTransactionDecodedPayload transactionInfo)
     {
         GamePlayerOrderEntity? gamePlayerOrder = null;
-        if (!string.IsNullOrWhiteSpace(transactionInfo.TransactionId)) gamePlayerOrder = await PRepository.GetSingleAsync(m => m.AppleTransactionId == transactionInfo.TransactionId);
+        if (!string.IsNullOrWhiteSpace(transactionInfo.TransactionId))
+        {
+            gamePlayerOrder = await PRepository.GetSingleAsync(m => m.AppleTransactionId == transactionInfo.TransactionId);
+        }
 
-        if (gamePlayerOrder == null && !string.IsNullOrWhiteSpace(transactionInfo.OriginalTransactionId)) gamePlayerOrder = await PRepository.GetSingleAsync(m => m.AppleOriginalTransactionId == transactionInfo.OriginalTransactionId);
+        if (gamePlayerOrder == null && !string.IsNullOrWhiteSpace(transactionInfo.OriginalTransactionId))
+        {
+            gamePlayerOrder = await PRepository.GetSingleAsync(m => m.AppleOriginalTransactionId == transactionInfo.OriginalTransactionId);
+        }
 
         if (gamePlayerOrder == null &&
             !string.IsNullOrWhiteSpace(transactionInfo.AppAccountToken) &&
@@ -348,7 +367,10 @@ public partial class GamePlayerOrderController
     /// <param name="applePaymentOptionSetting">Apple支付配置</param>
     private async Task<bool> AppleConsumptionHandler(JWSTransactionDecodedPayload transactionInfo, ApplePaymentOptionSetting applePaymentOptionSetting)
     {
-        if (transactionInfo == null || string.IsNullOrEmpty(transactionInfo.TransactionId)) return false;
+        if (transactionInfo == null || string.IsNullOrEmpty(transactionInfo.TransactionId))
+        {
+            return false;
+        }
 
         if (!IsAppleServerApiConfigured(applePaymentOptionSetting))
         {
@@ -369,7 +391,10 @@ public partial class GamePlayerOrderController
             // 沙盒模式
             var appStoreServerApiClientSandbox = GetAppStoreServerApiClientSandbox(applePaymentOptionSetting);
             var isSuccess = await appStoreServerApiClientSandbox.SendConsumptionInformation(transactionInfo.TransactionId, consumptionRequest);
-            if (isSuccess is false) LogHelper.Error($"Apple Pay 交易处理失败 - {transactionInfo.TransactionId}");
+            if (isSuccess is false)
+            {
+                LogHelper.Error($"Apple Pay 交易处理失败 - {transactionInfo.TransactionId}");
+            }
 
             return isSuccess;
         }
@@ -378,7 +403,10 @@ public partial class GamePlayerOrderController
             // 生产模式
             var appStoreServerApiClientProduction = GetAppStoreServerApiClientProduction(applePaymentOptionSetting);
             var isSuccess = await appStoreServerApiClientProduction.SendConsumptionInformation(transactionInfo.TransactionId, consumptionRequest);
-            if (isSuccess is false) LogHelper.Error($"Apple Pay 交易处理失败 - {transactionInfo.TransactionId}");
+            if (isSuccess is false)
+            {
+                LogHelper.Error($"Apple Pay 交易处理失败 - {transactionInfo.TransactionId}");
+            }
 
             return isSuccess;
         }

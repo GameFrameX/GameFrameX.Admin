@@ -108,9 +108,15 @@ public sealed class GamePlayerSessionEndpointTests : IDisposable
                 Requests.Add(request.Method + " " + path + " " + body);
             }
 
-            if (!string.Equals(path, ChangeNamePath, StringComparison.OrdinalIgnoreCase)) return Json(HttpStatusCode.NotFound, "{}");
+            if (!string.Equals(path, ChangeNamePath, StringComparison.OrdinalIgnoreCase))
+            {
+                return Json(HttpStatusCode.NotFound, "{}");
+            }
 
-            if (BeforeReply != null) await BeforeReply(body);
+            if (BeforeReply != null)
+            {
+                await BeforeReply(body);
+            }
 
             switch (ChangeNameReply)
             {
@@ -237,7 +243,10 @@ public sealed class GamePlayerSessionEndpointTests : IDisposable
                     }
                 }
 
-                foreach (var operation in new[] { "List", "Register", "Login", "Get", "ChangeName" }) Assert.Contains("api/GamePlayer/" + operation, routes);
+                foreach (var operation in new[] { "List", "Register", "Login", "Get", "ChangeName" })
+                {
+                    Assert.Contains("api/GamePlayer/" + operation, routes);
+                }
 
                 Assert.DoesNotContain(endpoints, endpoint => endpoint.Metadata.GetMetadata<ControllerActionDescriptor>()?.ControllerTypeInfo.Name == "GameRoleController");
                 Assert.Contains("GameLoginTicketKey.PublicKeys", ControllerActions(endpoints));
@@ -350,24 +359,30 @@ public sealed class GamePlayerSessionEndpointTests : IDisposable
             {
                 const string path = "/api/GamePlayer/Get";
                 foreach (var body in new[] { "", "null", "{", "{\"PlayerId\":true}" })
+                {
                     using (var response = await client.PostAsync(path, new StringContent(body, Encoding.UTF8, "application/json")))
                     {
                         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
                         Assert.Empty(await response.Content.ReadAsByteArrayAsync());
                     }
+                }
 
                 foreach (var mediaType in new[] { "text/plain", "text/json" })
+                {
                     using (var response = await client.PostAsync(path, new StringContent("{}", Encoding.UTF8, mediaType)))
                     {
                         Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
                         Assert.Empty(await response.Content.ReadAsByteArrayAsync());
                     }
+                }
 
                 foreach (var body in new[] { "{}", "{\"playerId\":\"7001\"}" })
+                {
                     using (var response = await client.PostAsync(path, new StringContent(body, Encoding.UTF8, "application/json")))
                     {
                         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
                     }
+                }
             }
         }
     }
@@ -1134,7 +1149,10 @@ public sealed class GamePlayerSessionEndpointTests : IDisposable
         using (var request = new HttpRequestMessage(HttpMethod.Post, path))
         {
             request.Content = JsonContent.Create(body, options: new JsonSerializerOptions());
-            if (bearer != null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
+            if (bearer != null)
+            {
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
+            }
 
             using (var response = await client.SendAsync(request))
             {

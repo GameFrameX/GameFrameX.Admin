@@ -200,7 +200,10 @@ public class ObjectStorageAdapterContractTests
 
         public Task<Stream> OpenReadAsync(ObjectStorageAdapterContext context, string objectKey, CancellationToken cancellationToken = default)
         {
-            if (!Stored.TryGetValue(objectKey, out var bytes)) throw new FileNotFoundException("对象不存在：" + objectKey);
+            if (!Stored.TryGetValue(objectKey, out var bytes))
+            {
+                throw new FileNotFoundException("对象不存在：" + objectKey);
+            }
 
             return Task.FromResult<Stream>(new MemoryStream(bytes));
         }

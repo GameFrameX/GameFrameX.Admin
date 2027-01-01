@@ -187,6 +187,7 @@ public sealed class DeliveryParentMutationTests
             using (var client = fixture.CreateClient())
             {
                 foreach (var target in new[] { new { Route = "gameAdvertisementReward", Row = (EntityBase)ledger }, new { Route = "gameAppAssetPackageVersionHistory", Row = (EntityBase)history } })
+                {
                     using (var denied = await fixture.SendAsync(client, $"api/{target.Route}/delete", Member,
                                new { id = target.Route == "gameAdvertisementReward" ? otherLedger.Id : otherHistory.Id, rowVersion = 0 }, applicationId: fixture.ApplicationB))
                     {
@@ -197,6 +198,7 @@ public sealed class DeliveryParentMutationTests
                             Assert.Equal(HttpStatusCode.NotFound, deleted.StatusCode);
                         }
                     }
+                }
 
                 var deletedLedger = await Row<GameAdvertisementRewardEntity>(db, ledger.Id);
                 var deletedHistory = await Row<GameAppAssetPackageVersionHistoryEntity>(db, history.Id);
@@ -310,8 +312,12 @@ public sealed class DeliveryParentMutationTests
     private static async Task<T> Insert<T>(ISqlSugarClient db, T entity) where T : EntityBase, new()
     {
         foreach (var property in typeof(T).GetProperties().Where(p => p.CanWrite && p.PropertyType == typeof(string)))
+        {
             if (property.GetValue(entity) == null)
+            {
                 property.SetValue(entity, string.Empty);
+            }
+        }
 
         entity.IsDeleted = false;
         entity.IsEnabled ??= true;

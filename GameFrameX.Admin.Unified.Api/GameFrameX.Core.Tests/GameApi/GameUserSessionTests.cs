@@ -265,7 +265,11 @@ public sealed class GameUserSessionTests
             CreateRepository<GamePlayerOrderEntity>(db), CreateRepository<GameAppServerConfigEntity>(db));
         db.InitBusinessTables(typeof(GameAppPlayerProfileEntity), typeof(GamePenaltyEntity));
         var user = db.MainDb.Queryable<GameUserEntity>().InSingle(userId);
-        if (user == null && seedIdentity) user = db.SeedUser(userId, "session-player-" + userId);
+        if (user == null && seedIdentity)
+        {
+            user = db.SeedUser(userId, "session-player-" + userId);
+        }
+
         var issuer = new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy("session-fixture-policy", 60));
         var token = issuer.IssueAsync(user ?? MakeUser(userId, GameUserStatus.Active, 0), "Fixture", FixtureApplicationId).GetAwaiter().GetResult();
         var context = new DefaultHttpContext();
@@ -280,7 +284,11 @@ public sealed class GameUserSessionTests
     {
         db.InitBusinessTables(typeof(T));
         db.InitBusinessTables(typeof(ApplicationEntity));
-        if (!db.MainDb.Queryable<ApplicationEntity>().Any(x => x.Id == FixtureApplicationId)) db.SeedApplication(FixtureApplicationId, "session-fixture");
+        if (!db.MainDb.Queryable<ApplicationEntity>().Any(x => x.Id == FixtureApplicationId))
+        {
+            db.SeedApplication(FixtureApplicationId, "session-fixture");
+        }
+
         return new SqlSugarRepository<T>(db.MainDb);
     }
 

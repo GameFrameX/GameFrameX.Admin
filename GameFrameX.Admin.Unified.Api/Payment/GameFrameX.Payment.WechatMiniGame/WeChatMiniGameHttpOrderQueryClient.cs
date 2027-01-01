@@ -53,7 +53,10 @@ public sealed class WeChatMiniGameHttpOrderQueryClient : IWeChatMiniGameOrderQue
         CancellationToken cancellationToken)
     {
         var accessToken = await GetAccessTokenAsync(options, cancellationToken);
-        if (string.IsNullOrEmpty(accessToken)) return new WeChatMiniGameOrderQueryResult { Success = false, ErrorCode = -1, ErrorMessage = "access_token 获取失败" };
+        if (string.IsNullOrEmpty(accessToken))
+        {
+            return new WeChatMiniGameOrderQueryResult { Success = false, ErrorCode = -1, ErrorMessage = "access_token 获取失败" };
+        }
 
         var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         // 请求体字段固定：env 沙盒为 1、正式为 0，biz_id 固定为 2。
@@ -82,12 +85,14 @@ public sealed class WeChatMiniGameHttpOrderQueryClient : IWeChatMiniGameOrderQue
                         var root = document.RootElement;
                         var errorCode = root.TryGetProperty(WeChatMiniGameResponseFields.ErrorCode, out var error) && error.TryGetInt32(out var code) ? code : -1;
                         if (!response.IsSuccessStatusCode || errorCode != 0)
+                        {
                             return new WeChatMiniGameOrderQueryResult
                             {
                                 Success = false,
                                 ErrorCode = errorCode,
                                 ErrorMessage = root.TryGetProperty(WeChatMiniGameResponseFields.ErrorMessage, out var message) ? message.GetString() ?? string.Empty : string.Empty
                             };
+                        }
 
                         return new WeChatMiniGameOrderQueryResult
                         {
@@ -113,7 +118,11 @@ public sealed class WeChatMiniGameHttpOrderQueryClient : IWeChatMiniGameOrderQue
             var url = $"{_baseAddress}/cgi-bin/token?grant_type=client_credential&appid={Uri.EscapeDataString(options.AppId)}&secret={Uri.EscapeDataString(options.AppSecret)}";
             using (var response = await client.GetAsync(url, cancellationToken))
             {
-                if (!response.IsSuccessStatusCode) return string.Empty;
+                if (!response.IsSuccessStatusCode)
+                {
+                    return string.Empty;
+                }
+
                 using (var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken)))
                 {
                     return document.RootElement.TryGetProperty(WeChatMiniGameResponseFields.AccessToken, out var token) ? token.GetString() ?? string.Empty : string.Empty;

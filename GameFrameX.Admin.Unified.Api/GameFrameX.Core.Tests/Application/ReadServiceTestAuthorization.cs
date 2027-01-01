@@ -46,10 +46,17 @@ internal sealed class ReadServiceTestAuthorization : IDisposable
         db.CodeFirst.InitTables(typeof(UserEntity), typeof(SystemUserEntity), typeof(ApplicationEntity), typeof(ApplicationMemberEntity),
             typeof(RoleEntity), typeof(RoleMenuEntity), typeof(GlobalMenuEntity), typeof(GlobalMenuEndpointEntity), typeof(GlobalApiEndpointEntity));
         Insert(db, new UserEntity { Id = userId, Account = "read-test", IsEnabled = true, IsDeleted = false });
-        if (!db.Queryable<ApplicationEntity>().ClearFilter().Any(item => item.Id == applicationId)) Insert(db, new ApplicationEntity { Id = applicationId, Name = "read-test", Code = "read_test", IsEnabled = true, IsDeleted = false });
+        if (!db.Queryable<ApplicationEntity>().ClearFilter().Any(item => item.Id == applicationId))
+        {
+            Insert(db, new ApplicationEntity { Id = applicationId, Name = "read-test", Code = "read_test", IsEnabled = true, IsDeleted = false });
+        }
+
         Insert(db, new RoleEntity { Id = 712003, Name = "read-test", Code = "read_test", Usage = RoleUsageEnum.ApplicationTemplate, IsEnabled = true, IsDeleted = false });
         Insert(db, new ApplicationMemberEntity { Id = 712004, ApplicationId = applicationId, UserId = userId, RoleId = 712003 });
-        foreach (var route in routes.Distinct()) Grant(route, Method(route));
+        foreach (var route in routes.Distinct())
+        {
+            Grant(route, Method(route));
+        }
     }
 
     internal void Grant(string route, string method)
@@ -90,7 +97,11 @@ internal sealed class ReadServiceTestAuthorization : IDisposable
         };
         context.Request.Method = method;
         context.Request.Path = "/" + route;
-        if (applicationId > 0) context.Request.Headers[ApplicationAuthorizationService.ApplicationIdHeaderName] = applicationId.ToString();
+        if (applicationId > 0)
+        {
+            context.Request.Headers[ApplicationAuthorizationService.ApplicationIdHeaderName] = applicationId.ToString();
+        }
+
         context.SetEndpoint(new RouteEndpoint(_ => Task.CompletedTask, RoutePatternFactory.Parse(route), 0, new EndpointMetadataCollection(new HttpMethodMetadata(new[] { method })), route));
         new HttpContextAccessor().HttpContext = context;
     }
@@ -98,8 +109,12 @@ internal sealed class ReadServiceTestAuthorization : IDisposable
     internal static void Insert<T>(ISqlSugarClient db, T row) where T : class, new()
     {
         foreach (var property in typeof(T).GetProperties().Where(p => p.CanWrite && p.PropertyType == typeof(string)))
+        {
             if (property.GetValue(row) == null)
+            {
                 property.SetValue(row, string.Empty);
+            }
+        }
 
         db.Insertable(row).ExecuteCommand();
     }

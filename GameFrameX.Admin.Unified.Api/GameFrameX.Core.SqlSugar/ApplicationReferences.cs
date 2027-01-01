@@ -30,7 +30,11 @@ public static class ApplicationReferences
                 .Where(columns.Contains).ToArray();
             // 微信服务商的字符串应用标识不引用后台应用主键。
             var app = type != typeof(GameFrameX.Entity.System.SystemWechatPayEntity) && columns.Contains("application_id");
-            if (!app && packages.Length == 0) continue;
+            if (!app && packages.Length == 0)
+            {
+                continue;
+            }
+
             yield return new Reference(info.DbTableName, app && !Logical.Contains(type.Name) &&
                                                          !ApplicationOwnedEntities.AuditEntityTypes.Contains(type), packages);
         }
@@ -39,7 +43,11 @@ public static class ApplicationReferences
     /// <summary>使用组合外键阻止同一个包号在错误的应用下被引用；缺失即补建，已有则核对定义。</summary>
     public static void Ensure(ISqlSugarClient db)
     {
-        if (db.CurrentConnectionConfig.DbType != DbType.PostgreSQL) return;
+        if (db.CurrentConnectionConfig.DbType != DbType.PostgreSQL)
+        {
+            return;
+        }
+
         var app = db.EntityMaintenance.GetEntityInfoNoCache(typeof(ApplicationEntity)).DbTableName;
         var package = db.EntityMaintenance.GetEntityInfoNoCache(typeof(GameAppPackageEntity)).DbTableName;
         var count = 0;
@@ -48,18 +56,29 @@ public static class ApplicationReferences
         {
             if (db.Ado.GetInt("SELECT COUNT(*) FROM pg_constraint WHERE conrelid=to_regclass(@table) AND conname=@name",
                     new SugarParameter("@table", table), new SugarParameter("@name", name)) == 0)
+            {
                 db.Ado.ExecuteCommand($"ALTER TABLE \"{table}\" ADD CONSTRAINT \"{name}\" {definition}");
+            }
+
             var actual = db.Ado.GetString(@"SELECT pg_get_constraintdef(oid) FROM pg_constraint
                 WHERE conrelid=to_regclass(@table) AND conname=@name AND convalidated",
                 new SugarParameter("@table", table), new SugarParameter("@name", name));
-            if (!string.Equals(actual, definition, StringComparison.Ordinal)) throw new InvalidOperationException($"应用引用约束不匹配 {table}.{name}，期望 {definition}，实际 {actual}");
+            if (!string.Equals(actual, definition, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException($"应用引用约束不匹配 {table}.{name}，期望 {definition}，实际 {actual}");
+            }
+
             count++;
         }
 
         Constraint(package, "uq_package_application_id", "UNIQUE (application_id, id)");
         foreach (var (table, physical, packages) in Inventory(db))
         {
-            if (!physical) continue;
+            if (!physical)
+            {
+                continue;
+            }
+
             Constraint(table, "fk_business_application", $"FOREIGN KEY (application_id) REFERENCES {app}(id) ON DELETE RESTRICT");
             foreach (var column in packages)
             {

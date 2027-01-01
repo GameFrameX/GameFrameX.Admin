@@ -23,11 +23,20 @@ public abstract class AdvertisementCallbackHandlerBase
     /// </summary>
     protected static TOption? DeserializeOption<TOption>(AdvertisementCallbackOptions advertisementOptions) where TOption : class, IAdvertisementCallbackOptionSetting
     {
-        if (string.IsNullOrWhiteSpace(advertisementOptions?.ConfigJson)) return null;
+        if (string.IsNullOrWhiteSpace(advertisementOptions?.ConfigJson))
+        {
+            return null;
+        }
 
-        if (advertisementOptions.Provider == null || !AdvertisementCallbackProviderRegistry.TryGet(advertisementOptions.Provider, out var binding) || binding == null) return null;
+        if (advertisementOptions.Provider == null || !AdvertisementCallbackProviderRegistry.TryGet(advertisementOptions.Provider, out var binding) || binding == null)
+        {
+            return null;
+        }
 
-        if (binding.OptionType != typeof(TOption)) return null;
+        if (binding.OptionType != typeof(TOption))
+        {
+            return null;
+        }
 
         try
         {
@@ -42,7 +51,10 @@ public abstract class AdvertisementCallbackHandlerBase
 
     protected static string QueryValue(IQueryCollection query, string key)
     {
-        if (string.IsNullOrEmpty(key)) return string.Empty;
+        if (string.IsNullOrEmpty(key))
+        {
+            return string.Empty;
+        }
 
         return query.TryGetValue(key, out var values) ? values.ToString() : string.Empty;
     }
@@ -53,10 +65,16 @@ public abstract class AdvertisementCallbackHandlerBase
     protected async Task<PlayerResolution?> ResolvePlayerByIdAsync(IQueryCollection query, string playerIdParam)
     {
         var playerIdRaw = QueryValue(query, playerIdParam);
-        if (!long.TryParse(playerIdRaw, out var playerId)) return null;
+        if (!long.TryParse(playerIdRaw, out var playerId))
+        {
+            return null;
+        }
 
         var player = await PlayerRepository.GetByIdAsync(playerId);
-        if (player == null) return null;
+        if (player == null)
+        {
+            return null;
+        }
 
         return new PlayerResolution { Player = player, UserId = player.UserId };
     }

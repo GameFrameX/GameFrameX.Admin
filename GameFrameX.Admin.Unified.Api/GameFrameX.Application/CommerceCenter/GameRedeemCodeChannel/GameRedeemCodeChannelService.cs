@@ -39,7 +39,10 @@ public class GameRedeemCodeChannelService
     /// </summary>
     private static void EnsureValidPlayerUsageLimit(int playerUsageLimit)
     {
-        if (playerUsageLimit < 0) throw BusinessError.Oh(RedeemCodeErrorCode.PlayerLimitInvalid);
+        if (playerUsageLimit < 0)
+        {
+            throw BusinessError.Oh(RedeemCodeErrorCode.PlayerLimitInvalid);
+        }
     }
 
     protected override ISugarQueryable<GameRedeemCodeChannelResponse> BuildPageQuery(PageGameRedeemCodeChannelEntityRequest input)

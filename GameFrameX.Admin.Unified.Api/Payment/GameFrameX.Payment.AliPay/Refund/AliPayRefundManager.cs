@@ -64,9 +64,15 @@ public sealed class AliPayRefundManager : IRefundManager
         ArgumentNullException.ThrowIfNull(optionSetting);
         ArgumentNullException.ThrowIfNull(context);
 
-        if (optionSetting is not AliPayOptionSetting settings) return Task.FromResult(PaymentChannelRefundResponse.Fail("支付宝退款配置类型错误"));
+        if (optionSetting is not AliPayOptionSetting settings)
+        {
+            return Task.FromResult(PaymentChannelRefundResponse.Fail("支付宝退款配置类型错误"));
+        }
 
-        if (string.IsNullOrWhiteSpace(context.OutTradeNo)) return Task.FromResult(PaymentChannelRefundResponse.Fail("支付宝退款失败：商户订单号（outTradeNo）为空"));
+        if (string.IsNullOrWhiteSpace(context.OutTradeNo))
+        {
+            return Task.FromResult(PaymentChannelRefundResponse.Fail("支付宝退款失败：商户订单号（outTradeNo）为空"));
+        }
 
         try
         {
@@ -129,9 +135,15 @@ public sealed class AliPayRefundManager : IRefundManager
         ArgumentNullException.ThrowIfNull(optionSetting);
         ArgumentNullException.ThrowIfNull(context);
 
-        if (optionSetting is not AliPayOptionSetting settings) return Task.FromResult(PaymentChannelRefundQueryResponse.Fail("支付宝退款查询配置类型错误"));
+        if (optionSetting is not AliPayOptionSetting settings)
+        {
+            return Task.FromResult(PaymentChannelRefundQueryResponse.Fail("支付宝退款查询配置类型错误"));
+        }
 
-        if (string.IsNullOrWhiteSpace(context.OutTradeNo)) return Task.FromResult(PaymentChannelRefundQueryResponse.Fail("支付宝退款查询失败：商户订单号（outTradeNo）为空"));
+        if (string.IsNullOrWhiteSpace(context.OutTradeNo))
+        {
+            return Task.FromResult(PaymentChannelRefundQueryResponse.Fail("支付宝退款查询失败：商户订单号（outTradeNo）为空"));
+        }
 
         try
         {
@@ -159,7 +171,10 @@ public sealed class AliPayRefundManager : IRefundManager
             if (response.IsError)
             {
                 // ACQ.TRADE_NOT_EXIST：退款不存在（未发起过退款），归一为 None 而非查询失败
-                if (string.Equals(response.SubCode, "ACQ.TRADE_NOT_EXIST", StringComparison.Ordinal) || string.Equals(response.SubCode, "ACQ.REFUND_NOT_EXIST", StringComparison.Ordinal)) return Task.FromResult(PaymentChannelRefundQueryResponse.Success(RefundChannelStatusEnum.None, response.Body));
+                if (string.Equals(response.SubCode, "ACQ.TRADE_NOT_EXIST", StringComparison.Ordinal) || string.Equals(response.SubCode, "ACQ.REFUND_NOT_EXIST", StringComparison.Ordinal))
+                {
+                    return Task.FromResult(PaymentChannelRefundQueryResponse.Success(RefundChannelStatusEnum.None, response.Body));
+                }
 
                 LogHelper.Error($"支付宝退款查询失败: {response.Code} {response.Msg} {response.SubCode} {response.SubMsg}");
                 return Task.FromResult(PaymentChannelRefundQueryResponse.Fail(

@@ -131,13 +131,23 @@ public sealed class NamingAbbreviationGuardTests
     /// <summary>分词并返回命中的禁止简写词（无命中返回空）。品牌豁免与 GFX 前缀豁免优先。</summary>
     private static string[] FindProhibitedWords(string identifier)
     {
-        if (string.IsNullOrEmpty(identifier)) return Array.Empty<string>();
+        if (string.IsNullOrEmpty(identifier))
+        {
+            return Array.Empty<string>();
+        }
 
         foreach (var brand in ThirdPartyBrandExemptions)
+        {
             if (identifier.Contains(brand, StringComparison.Ordinal))
+            {
                 return Array.Empty<string>();
+            }
+        }
 
-        if (identifier.StartsWith("GFX", StringComparison.Ordinal) || identifier.StartsWith("Gfx", StringComparison.Ordinal)) return Array.Empty<string>();
+        if (identifier.StartsWith("GFX", StringComparison.Ordinal) || identifier.StartsWith("Gfx", StringComparison.Ordinal))
+        {
+            return Array.Empty<string>();
+        }
 
         var trimmed = identifier.TrimStart('_');
         return WordSplitRegex.Matches(trimmed)
@@ -176,22 +186,34 @@ public sealed class NamingAbbreviationGuardTests
 
             foreach (var type in types)
             {
-                if (IsSyntheticName(type.Name)) continue;
+                if (IsSyntheticName(type.Name))
+                {
+                    continue;
+                }
 
                 RecordViolation(violations, assemblyName, type.FullName ?? type.Name, "Type", type.Name);
 
                 foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
                 {
-                    if (method.IsSpecialName || IsSyntheticName(method.Name)) continue; // get_/set_/op_ 等由属性自身与运算符覆盖；编译器生成名跳过
+                    if (method.IsSpecialName || IsSyntheticName(method.Name))
+                    {
+                        continue; // get_/set_/op_ 等由属性自身与运算符覆盖；编译器生成名跳过
+                    }
 
                     RecordViolation(violations, assemblyName, type.FullName ?? type.Name, "Method", method.Name);
                 }
 
-                foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)) RecordViolation(violations, assemblyName, type.FullName ?? type.Name, "Property", property.Name);
+                foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+                {
+                    RecordViolation(violations, assemblyName, type.FullName ?? type.Name, "Property", property.Name);
+                }
 
                 foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
                 {
-                    if (IsSyntheticName(field.Name)) continue; // <Prop>k__BackingField 等编译器生成字段
+                    if (IsSyntheticName(field.Name))
+                    {
+                        continue; // <Prop>k__BackingField 等编译器生成字段
+                    }
 
                     RecordViolation(violations, assemblyName, type.FullName ?? type.Name, "Field", field.Name);
                 }
@@ -204,7 +226,10 @@ public sealed class NamingAbbreviationGuardTests
     private static void RecordViolation(SortedDictionary<string, string> violations, string assemblyName, string typeName, string kind, string identifier)
     {
         var words = FindProhibitedWords(identifier);
-        if (words.Length > 0) violations[assemblyName + "|" + typeName + "|" + kind + "|" + identifier] = string.Join("/", words);
+        if (words.Length > 0)
+        {
+            violations[assemblyName + "|" + typeName + "|" + kind + "|" + identifier] = string.Join("/", words);
+        }
     }
 
     private static bool IsSyntheticName(string name)
@@ -221,11 +246,17 @@ public sealed class NamingAbbreviationGuardTests
         foreach (var rawLine in File.ReadAllLines(path))
         {
             var line = rawLine.Trim();
-            if (line.Length == 0 || line.StartsWith("#", StringComparison.Ordinal)) continue;
+            if (line.Length == 0 || line.StartsWith("#", StringComparison.Ordinal))
+            {
+                continue;
+            }
 
             var entry = line;
             var commentIndex = entry.IndexOf(" #", StringComparison.Ordinal);
-            if (commentIndex >= 0) entry = entry[..commentIndex].TrimEnd();
+            if (commentIndex >= 0)
+            {
+                entry = entry[..commentIndex].TrimEnd();
+            }
 
             entries.Add(entry);
         }
@@ -276,14 +307,21 @@ public sealed class NamingAbbreviationGuardTests
     {
         var required = new HashSet<string>(RequiredAssemblies, StringComparer.Ordinal);
         foreach (var assemblyPath in Directory.EnumerateFiles(AppContext.BaseDirectory, "GameFrameX*.dll").Order(StringComparer.Ordinal))
+        {
             if (required.Contains(Path.GetFileNameWithoutExtension(assemblyPath)))
+            {
                 yield return assemblyPath;
+            }
+        }
     }
 
     private static string GetRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent;
+        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
+        {
+            directory = directory.Parent;
+        }
 
         return directory?.FullName ?? throw new DirectoryNotFoundException("Could not find GameFrameX.Admin.Unified.slnx.");
     }

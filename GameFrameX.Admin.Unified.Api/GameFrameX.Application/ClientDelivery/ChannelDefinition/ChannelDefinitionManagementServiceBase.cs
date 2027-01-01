@@ -105,17 +105,29 @@ public abstract class ChannelDefinitionManagementServiceBase<TEntity>
         Normalize(input);
 
         var existing = context.OriginalEntity!;
-        if (existing.Scope != ManagedScope) throw BusinessError.Oh(PlatformConfigErrorCode.ChannelScopeMismatch);
+        if (existing.Scope != ManagedScope)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.ChannelScopeMismatch);
+        }
 
-        if (ManagedScope == ChannelScopeEnum.System && !_currentUserContext.SuperAdmin) throw BusinessError.Oh(PlatformConfigErrorCode.SystemChannelEditingForbidden);
+        if (ManagedScope == ChannelScopeEnum.System && !_currentUserContext.SuperAdmin)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.SystemChannelEditingForbidden);
+        }
 
         EnsureScopePermission();
         await CheckCodeUniqueAsync(context, input.Code, input.Scope, input.Id);
 
         var referenced = await IsPackageReferencedAsync(input.Id);
-        if (referenced && !string.Equals(existing.Code, input.Code, StringComparison.OrdinalIgnoreCase)) throw BusinessError.Oh(PlatformConfigErrorCode.ChannelCodeLocked);
+        if (referenced && !string.Equals(existing.Code, input.Code, StringComparison.OrdinalIgnoreCase))
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.ChannelCodeLocked);
+        }
 
-        if (referenced && existing.Scope != input.Scope) throw BusinessError.Oh(PlatformConfigErrorCode.ChannelScopeLocked);
+        if (referenced && existing.Scope != input.Scope)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.ChannelScopeLocked);
+        }
     }
 
     protected override Task OnUpdatedAsync(UpdateChannelDefinitionRequest input, MutationContext context)
@@ -150,6 +162,7 @@ public abstract class ChannelDefinitionManagementServiceBase<TEntity>
         var pageSize = Math.Min(input.PageSize > 0 ? input.PageSize : BaseSelectPageRequest.DefaultPageSize, BaseSelectPageRequest.MaxPageSize);
         var channels = new List<GameFrameX.Entity.System.ChannelDefinition>();
         if (ManagedScope == ChannelScopeEnum.Business && _globalChannelRepository != null)
+        {
             channels.AddRange(await _globalChannelRepository.AsQueryable()
                 .Filter(null, true)
                 .Where(u => u.IsDeleted == false)
@@ -160,6 +173,7 @@ public abstract class ChannelDefinitionManagementServiceBase<TEntity>
                 .OrderBy(u => u.Name)
                 .Take(pageSize)
                 .ToListAsync());
+        }
 
         // 合并只读公共渠道与当前应用业务渠道；清除启用过滤后仍保留显式归属条件。
         channels.AddRange(await ApplicationReadQuery.Apply(Repository.AsQueryable().Filter(null, true), applicationId)
@@ -195,23 +209,40 @@ public abstract class ChannelDefinitionManagementServiceBase<TEntity>
         var entity = await Repository.AsQueryable()
             .Filter(null, true)
             .FirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        if (applicationId.HasValue) ApplicationMutationGuard.RequireSameApplication(applicationId.Value, (entity as ChannelDefinitionEntity)?.ApplicationId);
-        if (entity.Scope != ManagedScope) throw BusinessError.Oh(PlatformConfigErrorCode.ChannelScopeMismatch);
+        if (applicationId.HasValue)
+        {
+            ApplicationMutationGuard.RequireSameApplication(applicationId.Value, (entity as ChannelDefinitionEntity)?.ApplicationId);
+        }
 
-        if (ManagedScope == ChannelScopeEnum.System && !_currentUserContext.SuperAdmin) throw BusinessError.Oh(PlatformConfigErrorCode.SystemChannelDeletionForbidden);
+        if (entity.Scope != ManagedScope)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.ChannelScopeMismatch);
+        }
+
+        if (ManagedScope == ChannelScopeEnum.System && !_currentUserContext.SuperAdmin)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.SystemChannelDeletionForbidden);
+        }
 
         var referenced = await IsPackageReferencedAsync(input.Id);
-        if (referenced) throw BusinessError.Oh(PlatformConfigErrorCode.ChannelInUse);
+        if (referenced)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.ChannelInUse);
+        }
 
         await Repository.FakeDeleteAsync(entity);
     }
 
     private async Task CheckCodeUniqueAsync(MutationContext context, string code, ChannelScopeEnum scope, long? excludeId = null)
     {
-        if (string.IsNullOrWhiteSpace(code)) throw BusinessError.Oh(PlatformConfigErrorCode.ChannelCodeRequired);
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.ChannelCodeRequired);
+        }
 
         bool existsSystemCode;
         if (ManagedScope == ChannelScopeEnum.System || _globalChannelRepository == null)
+        {
             existsSystemCode = excludeId.HasValue
                 ? await Repository.AsQueryable().Filter(null, true)
                     .AnyAsync(u => u.Scope == ChannelScopeEnum.System &&
@@ -219,7 +250,9 @@ public abstract class ChannelDefinitionManagementServiceBase<TEntity>
                                    u.Id != excludeId.Value)
                 : await Repository.AsQueryable().Filter(null, true)
                     .AnyAsync(u => u.Scope == ChannelScopeEnum.System && u.Code == code);
+        }
         else
+        {
             existsSystemCode = excludeId.HasValue
                 ? await _globalChannelRepository.AsQueryable().Filter(null, true)
                     .AnyAsync(u => u.Scope == ChannelScopeEnum.System &&
@@ -227,26 +260,39 @@ public abstract class ChannelDefinitionManagementServiceBase<TEntity>
                                    u.Id != excludeId.Value)
                 : await _globalChannelRepository.AsQueryable().Filter(null, true)
                     .AnyAsync(u => u.Scope == ChannelScopeEnum.System && u.Code == code);
+        }
 
         if (scope == ChannelScopeEnum.System)
         {
-            if (existsSystemCode) throw BusinessError.Oh(PlatformConfigErrorCode.SystemChannelDuplicate);
+            if (existsSystemCode)
+            {
+                throw BusinessError.Oh(PlatformConfigErrorCode.SystemChannelDuplicate);
+            }
 
             return;
         }
 
-        if (existsSystemCode) throw BusinessError.Oh(PlatformConfigErrorCode.SystemChannelCodeReserved);
+        if (existsSystemCode)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.SystemChannelCodeReserved);
+        }
 
         var applicationId = context.RequiredApplicationId;
         var existsCode = await Repository.Context.Queryable<ChannelDefinitionEntity>()
             .ClearFilter().Where(u => u.ApplicationId == applicationId && u.Scope == ChannelScopeEnum.Business && u.Code == code)
             .WhereIF(excludeId.HasValue, u => u.Id != excludeId!.Value).AnyAsync();
-        if (existsCode) throw BusinessError.Oh(PlatformConfigErrorCode.ChannelCodeDuplicate);
+        if (existsCode)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.ChannelCodeDuplicate);
+        }
     }
 
     private void EnsureScopePermission()
     {
-        if (ManagedScope == ChannelScopeEnum.System && !_currentUserContext.SuperAdmin) throw BusinessError.Oh(PlatformConfigErrorCode.SystemChannelRestricted);
+        if (ManagedScope == ChannelScopeEnum.System && !_currentUserContext.SuperAdmin)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.SystemChannelRestricted);
+        }
     }
 
     private void ApplyScope(GameFrameX.Entity.System.ChannelDefinition entity, ChannelScopeEnum scope)

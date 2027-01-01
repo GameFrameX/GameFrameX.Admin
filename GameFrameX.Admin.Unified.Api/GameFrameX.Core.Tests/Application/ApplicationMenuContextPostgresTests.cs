@@ -184,8 +184,15 @@ public sealed class ApplicationMenuContextPostgresTests
         foreach (var menu in menus)
         {
             yield return menu;
-            if (menu.Children == null) continue;
-            foreach (var child in Flatten(menu.Children)) yield return child;
+            if (menu.Children == null)
+            {
+                continue;
+            }
+
+            foreach (var child in Flatten(menu.Children))
+            {
+                yield return child;
+            }
         }
     }
 }

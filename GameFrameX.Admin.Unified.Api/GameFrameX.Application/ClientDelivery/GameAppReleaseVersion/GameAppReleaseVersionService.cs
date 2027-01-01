@@ -82,6 +82,9 @@ public class GameAppReleaseVersionService : GenericCrudService<Entity.Business.G
         }
 
         var exists = await query.AnyAsync();
-        if (exists) throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
+        if (exists)
+        {
+            throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
+        }
     }
 }

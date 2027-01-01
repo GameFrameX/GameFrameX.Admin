@@ -65,7 +65,10 @@ public sealed class ApiEndpointCatalogSyncTests
                 .Where(u => !u.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
                 .Select(u => new FileInfo(u))
                 .ToArray();
-            if (candidates.Length == 1) return candidates[0];
+            if (candidates.Length == 1)
+            {
+                return candidates[0];
+            }
 
             directory = directory.Parent;
         }

@@ -89,11 +89,18 @@ public class GameOnlinePlayerSegmentService
     {
         var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameOnlinePlayerSegment/delete");
         var existing = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (existing == null) throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        if (existing == null)
+        {
+            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        }
+
         Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);
 
         var referenced = await _rolloutRepository.GetFirstAsync(u => u.SegmentId == input.Id);
-        if (referenced != null) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        if (referenced != null)
+        {
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
 
         await base.DeleteAsync(input);
     }
@@ -106,11 +113,18 @@ public class GameOnlinePlayerSegmentService
     {
         var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameOnlinePlayerSegment/syncOnline");
         var entity = await Repository.GetFirstAsync(u => u.Id == input.Id);
-        if (entity == null) throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        if (entity == null)
+        {
+            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        }
+
         Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, entity.ApplicationId);
         await OperationsApplicationReferences.AreaAsync(Repository.Context, input.ServerId, applicationId);
 
-        if (string.IsNullOrWhiteSpace(input.Reason)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        if (string.IsNullOrWhiteSpace(input.Reason))
+        {
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
 
         try
         {
@@ -121,7 +135,9 @@ public class GameOnlinePlayerSegmentService
             entity.LastSyncServerId = input.ServerId;
             if (result.OnlineSegmentId > 0)
                 // Online 侧分配的分群标识；0 = 本次未返回（幂等重同步可能不重复分配），保留既有值
+            {
                 entity.LastOnlineSegmentId = result.OnlineSegmentId;
+            }
 
             entity.LastServerCode = 0;
             entity.LastServerMessage = result.Message;
@@ -169,7 +185,10 @@ public class GameOnlinePlayerSegmentService
     /// </summary>
     private static void ValidateConditions(string? conditionsJson)
     {
-        if (string.IsNullOrWhiteSpace(conditionsJson)) return;
+        if (string.IsNullOrWhiteSpace(conditionsJson))
+        {
+            return;
+        }
 
         List<OnlineSegmentCondition> conditions;
         try
@@ -183,11 +202,20 @@ public class GameOnlinePlayerSegmentService
 
         foreach (var condition in conditions)
         {
-            if (!OnlineRolloutSemanticMap.SegmentConditionFields.Contains(condition.Field)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+            if (!OnlineRolloutSemanticMap.SegmentConditionFields.Contains(condition.Field))
+            {
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+            }
 
-            if (!OnlineRolloutSemanticMap.SegmentConditionOperators.Contains(condition.Op)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+            if (!OnlineRolloutSemanticMap.SegmentConditionOperators.Contains(condition.Op))
+            {
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+            }
 
-            if (string.IsNullOrWhiteSpace(condition.Value)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+            if (string.IsNullOrWhiteSpace(condition.Value))
+            {
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+            }
         }
     }
 }

@@ -259,8 +259,11 @@ public sealed class ClientApiAccountEndpointTests
             var legacy = await issuer.IssueAsync(owner, "Email");
             var bearer = "Bearer " + token.Token;
             foreach (var credential in new[] { "", "Bearer invalid", "Bearer " + foreign.Token, "Bearer " + legacy.Token })
+            {
                 await SendAccountAsync(client, applicationId, nameof(GameAccountController.ReActive),
                     new GameAccountReactivateRequest { Id = owner.Id }, HttpStatusCode.Forbidden, credential);
+            }
+
             await SendAccountAsync(client, applicationId, nameof(GameAccountController.BindPhone),
                 new GameAccountBindPhoneRequest { UserId = other.Id, Phone = "13800138000", AccessToken = token.Token },
                 HttpStatusCode.Forbidden);

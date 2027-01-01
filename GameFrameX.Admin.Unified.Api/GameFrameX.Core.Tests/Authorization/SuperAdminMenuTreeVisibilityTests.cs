@@ -87,7 +87,10 @@ public sealed class SuperAdminMenuTreeVisibilityTests : IDisposable
     private void UseIdentity(bool superAdmin)
     {
         var claims = new List<Claim> { new(ClaimConst.UserId, "1") };
-        if (superAdmin) claims.Add(new Claim(ClaimConst.AccountType, ((int)AccountTypeEnum.SuperAdmin).ToString()));
+        if (superAdmin)
+        {
+            claims.Add(new Claim(ClaimConst.AccountType, ((int)AccountTypeEnum.SuperAdmin).ToString()));
+        }
 
         _accessor.HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(claims, "test")) };
     }

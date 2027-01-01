@@ -74,11 +74,13 @@ public sealed class ProfileDeactivationTests
                                     Assert.Equal(ApplicationTestHost.Member, stopped.DeletedId);
                                     var stoppedBefore = JsonSerializer.Serialize(stopped);
                                     foreach (var action in new[] { "delete", "ban", "unseal" })
+                                    {
                                         using (var repeated = await host.Post("api/gameUser/" + action, ApplicationTestHost.Member, host.A, new { id = host.Player }))
                                         {
                                             Assert.Equal(HttpStatusCode.NotFound, repeated.StatusCode);
                                             Assert.Equal(await Error(absent), await Error(repeated));
                                         }
+                                    }
 
                                     Assert.Equal(stoppedBefore, JsonSerializer.Serialize(await RawProfile(host.Db, host.A, host.Player)));
                                     Assert.Equal(globalBefore, JsonSerializer.Serialize(await host.Db.Queryable<GameUserEntity>().InSingleAsync(host.Player)));
@@ -91,6 +93,7 @@ public sealed class ProfileDeactivationTests
                                     }));
                                     Assert.Equal(2, await host.Db.Queryable<GameAppPlayerProfileEntity>().ClearFilter().CountAsync(p => p.UserId == host.Player));
                                     foreach (var action in new[] { "page", "select", "selectString" })
+                                    {
                                         using (var a = await host.Post("api/gameUser/" + action, ApplicationTestHost.Member, host.A, new { id = host.Player, page = 1, pageSize = 20 }))
                                         {
                                             using (var b = await host.Post("api/gameUser/" + action, ApplicationTestHost.OperatorA, host.B, new { id = host.Player, page = 1, pageSize = 20 }))
@@ -101,6 +104,7 @@ public sealed class ProfileDeactivationTests
                                                 Assert.Contains(host.Player.ToString(), await b.Content.ReadAsStringAsync());
                                             }
                                         }
+                                    }
                                 }
                             }
                         }
@@ -243,8 +247,12 @@ public sealed class ProfileDeactivationTests
     private static async Task Insert<T>(ISqlSugarClient db, T entity) where T : class, new()
     {
         foreach (var property in typeof(T).GetProperties().Where(p => p.CanWrite && p.PropertyType == typeof(string)))
+        {
             if (property.GetValue(entity) == null)
+            {
                 property.SetValue(entity, string.Empty);
+            }
+        }
 
         await db.Insertable(entity).ExecuteCommandAsync();
     }

@@ -91,7 +91,11 @@ public class GamePlayerOrderFulfillmentService
     {
         EnsureInputNotNull(input);
         var applicationId = await Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gamePlayerOrderFulfillment/export");
-        if (!await GmCenter.OperationsReadAuthorization.CanReadAsync(Repository.Context, applicationId, "api/gamePlayerOrderFulfillment/page")) throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        if (!await GmCenter.OperationsReadAuthorization.CanReadAsync(Repository.Context, applicationId, "api/gamePlayerOrderFulfillment/page"))
+        {
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        }
+
         return await ExportCoreAsync(input.Query, input.Columns, input.Range, "玩家订单履约", 1000);
     }
 
@@ -107,7 +111,11 @@ public class GamePlayerOrderFulfillmentService
             // 直连退款只登记发起，必须能追溯到已登录的操作人与有效原因。
             var actor = _currentUserContext.UserId;
             var directReason = input.Reason?.Trim();
-            if (actor <= 0 || string.IsNullOrEmpty(directReason) || directReason.Length > 512) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+            if (actor <= 0 || string.IsNullOrEmpty(directReason) || directReason.Length > 512)
+            {
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+            }
+
             await _refundService.RequestAsync(order, directReason, actor);
             return new GamePlayerOrderFulfillmentActionResponse { OrderId = order.Id, Type = GamePlayerOrderFulfillmentTypeEnum.Refund };
         }
@@ -116,7 +124,9 @@ public class GamePlayerOrderFulfillmentService
 
         if (order.Status != GamePlayerOrderStatusEnum.Unpaid)
             // 渠道退款必须先于本地账本扣除成功执行；渠道失败或不支持时抛统一错误码，本地账本不动。
+        {
             await _channelRefundService.RefundByOrderAsync(order, reason);
+        }
 
         EnsureAccepted(await _refundService.RecordChannelRefundAsync(order.Id, reason, _currentUserContext.UserId), false);
         return new GamePlayerOrderFulfillmentActionResponse { OrderId = order.Id, Type = GamePlayerOrderFulfillmentTypeEnum.Refund };
@@ -198,9 +208,15 @@ public class GamePlayerOrderFulfillmentService
     /// <summary>核对只查回执：查到终局回执即入账；仍不明（未查到回执、回执不符、被其他持有者占用）按结果不明或并发冲突返回，账本行可操作性不变。</summary>
     private static void EnsureReconciled(FulfillmentResult result)
     {
-        if (result.Outcome == FulfillmentOutcome.Busy) throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
+        if (result.Outcome == FulfillmentOutcome.Busy)
+        {
+            throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
+        }
 
-        if (result.Outcome is FulfillmentOutcome.Review or FulfillmentOutcome.NotDue) throw BusinessError.Oh(GamePlayerOrderOperationErrorCode.FulfillmentOutcomeUnknown);
+        if (result.Outcome is FulfillmentOutcome.Review or FulfillmentOutcome.NotDue)
+        {
+            throw BusinessError.Oh(GamePlayerOrderOperationErrorCode.FulfillmentOutcomeUnknown);
+        }
     }
 
     /// <summary>人工履约只接受账本主键：端点授权后按当前应用逐层校验账本及关联订单归属。</summary>
@@ -208,14 +224,22 @@ public class GamePlayerOrderFulfillmentService
     {
         var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, route);
         var fulfillment = await Repository.GetFirstAsync(u => u.Id == inputId && u.IsDeleted == false);
-        if (fulfillment == null || fulfillment.OrderId <= 0) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (fulfillment == null || fulfillment.OrderId <= 0)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
+
         return await RequireOwnedOrderAsync(fulfillment, applicationId);
     }
 
     /// <summary>账本行及其关联订单都必须属于当前应用，且订单的区服 / 分包等引用在该应用内成立。</summary>
     private async Task<GamePlayerOrderEntity> RequireOwnedOrderAsync(GamePlayerOrderFulfillmentEntity fulfillment, long applicationId)
     {
-        if (fulfillment.OrderId <= 0) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (fulfillment.OrderId <= 0)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
+
         Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, fulfillment.ApplicationId);
         var order = await _orderRepository.GetFirstAsync(u => u.Id == fulfillment.OrderId && u.IsDeleted == false)
                     ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
@@ -233,7 +257,9 @@ public class GamePlayerOrderFulfillmentService
     {
         if (result.Outcome is FulfillmentOutcome.Review or FulfillmentOutcome.Busy or FulfillmentOutcome.NotDue
             || (rejectionIsError && result.Outcome == FulfillmentOutcome.Rejected))
+        {
             throw BusinessError.Oh(GamePlayerOrderOperationErrorCode.OperationFailed);
+        }
     }
 }
 #pragma warning restore CS8602, CS8604, CS8629

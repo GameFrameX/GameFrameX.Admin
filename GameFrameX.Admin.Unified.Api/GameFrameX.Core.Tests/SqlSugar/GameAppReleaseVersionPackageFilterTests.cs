@@ -96,7 +96,10 @@ public sealed class GameAppReleaseVersionPackageFilterTests : IDisposable
                         && u.AppVersion == appVersion
                         && u.Package == package
                         && u.Language == language);
-        if (excludeId.HasValue) query = query.Where(u => u.Id != excludeId.Value);
+        if (excludeId.HasValue)
+        {
+            query = query.Where(u => u.Id != excludeId.Value);
+        }
 
         return await query.AnyAsync();
     }
@@ -134,6 +137,9 @@ public sealed class GameAppReleaseVersionPackageFilterTests : IDisposable
     public void Dispose()
     {
         _db.Dispose();
-        if (File.Exists(_dbPath)) File.Delete(_dbPath);
+        if (File.Exists(_dbPath))
+        {
+            File.Delete(_dbPath);
+        }
     }
 }

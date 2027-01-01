@@ -29,7 +29,10 @@ public sealed class SessionLoginProvider : GameLoginProvider<SessionLoginProvide
         if ((!principal.IsValid && !principal.IsExpired) || principal.ApplicationId != applicationId || principal.PurchasePackageId != packageId ||
             principal.Provider?.StartsWith(GameSessionLogin.ProviderPrefix, StringComparison.Ordinal) != true ||
             string.IsNullOrEmpty(principal.SessionKeyId))
+        {
             return null;
+        }
+
         return new GameLoginProof { Session = principal };
     }
 }

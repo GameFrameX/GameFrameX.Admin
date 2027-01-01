@@ -18,7 +18,10 @@ public static class RemoteConfigRolloutMatcher
     /// <returns>命中返回 true，否则返回 false。</returns>
     public static bool IsMatch(GameAppRemoteConfigEntity record, string? deviceId)
     {
-        if (record.IsEnabled == false) return false;
+        if (record.IsEnabled == false)
+        {
+            return false;
+        }
 
         return StableDeviceRolloutMatcher.IsMatch(
             record.Id,

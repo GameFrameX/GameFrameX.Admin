@@ -51,6 +51,9 @@ public class GlobalPlatformSeedDataTests
             "NintendoSwitch"
         };
 
-        foreach (var expectedPlatformName in expectedPlatformNames) Assert.Contains(expectedPlatformName, platformNames);
+        foreach (var expectedPlatformName in expectedPlatformNames)
+        {
+            Assert.Contains(expectedPlatformName, platformNames);
+        }
     }
 }

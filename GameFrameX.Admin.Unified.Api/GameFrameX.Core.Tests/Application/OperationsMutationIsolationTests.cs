@@ -69,7 +69,10 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
         foreach (var group in groups)
         {
             var parts = group.Split(':');
-            foreach (var action in parts[1].Split(',')) yield return new object[] { $"api/{parts[0]}/{action}" };
+            foreach (var action in parts[1].Split(','))
+            {
+                yield return new object[] { $"api/{parts[0]}/{action}" };
+            }
         }
     }
 
@@ -432,7 +435,11 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
         {
             Assert.Equal(foreign ? HttpStatusCode.NotFound : HttpStatusCode.OK, update.StatusCode);
             var after = await read();
-            if (foreign) Assert.Equal(entity.RowVersion, after.RowVersion);
+            if (foreign)
+            {
+                Assert.Equal(entity.RowVersion, after.RowVersion);
+            }
+
             using (var delete = await _host.Post($"api/{group}/delete", ApplicationTestHost.Member, _host.A,
                        new { id = entity.Id, rowVersion = after.RowVersion }))
             {
@@ -585,7 +592,11 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
             {
                 request.Headers.Add(TestAuthenticationHandler.UserHeader, userId.ToString());
                 request.Headers.Add(ApplicationAuthorizationService.ApplicationIdHeaderName, app.ToString());
-                if (super) request.Headers.Add(TestAuthenticationHandler.SuperAdministratorHeader, "1");
+                if (super)
+                {
+                    request.Headers.Add(TestAuthenticationHandler.SuperAdministratorHeader, "1");
+                }
+
                 request.Content = JsonContent.Create(body);
                 var response = await client.SendAsync(request);
                 client.Dispose();
@@ -602,8 +613,12 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
         public async Task Insert<T>(T entity) where T : class, new()
         {
             foreach (var property in typeof(T).GetProperties().Where(u => u.CanWrite && u.PropertyType == typeof(string) && !OrderPackageFixture.IsNullableString(u)))
+            {
                 if (property.GetValue(entity) == null)
+                {
                     property.SetValue(entity, string.Empty);
+                }
+            }
 
             await Db.Insertable(entity).ExecuteCommandAsync();
         }
@@ -645,7 +660,10 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
 
             _identity?.Dispose();
             NpgsqlConnection.ClearAllPools();
-            if (_database.Length > 0) await ExecuteMaintenance($"DROP DATABASE IF EXISTS \"{_database}\" WITH (FORCE)");
+            if (_database.Length > 0)
+            {
+                await ExecuteMaintenance($"DROP DATABASE IF EXISTS \"{_database}\" WITH (FORCE)");
+            }
         }
     }
 }

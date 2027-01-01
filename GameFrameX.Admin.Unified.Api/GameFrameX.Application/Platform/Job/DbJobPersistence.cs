@@ -32,7 +32,10 @@ public class DbJobPersistence : IJobPersistence
                 return PlatformJobTypes.Contains(job.JobType);
             }).ToList();
             // 若数据库不存在任何作业，则直接返回
-            if (!await jobDetailRepository.IsAnyAsync(u => true, stoppingToken)) return allJobs;
+            if (!await jobDetailRepository.IsAnyAsync(u => true, stoppingToken))
+            {
+                return allJobs;
+            }
 
             // 遍历所有定义的作业
             for (var index = allJobs.Count - 1; index >= 0; index--)
@@ -43,7 +46,11 @@ public class DbJobPersistence : IJobPersistence
 
                 // 加载数据库数据
                 var dbDetail = jobDetailRepository.GetFirst(u => u.JobId == jobBuilder.JobId);
-                if (dbDetail == null) continue;
+                if (dbDetail == null)
+                {
+                    continue;
+                }
+
                 if (PlatformJobTypes.Resolve(dbDetail) == null)
                 {
                     allJobs.RemoveAt(index);
@@ -69,7 +76,10 @@ public class DbJobPersistence : IJobPersistence
                 {
                     // 加载数据库数据
                     var dbTrigger = dbTriggers.FirstOrDefault(u => u.JobId == jobBuilder.JobId && u.TriggerId == triggerBuilder.TriggerId);
-                    if (dbTrigger == null) continue;
+                    if (dbTrigger == null)
+                    {
+                        continue;
+                    }
 
                     LoadFromDb(dbTrigger, triggerBuilder).Updated(); // 标记更新
                 }
@@ -77,7 +87,10 @@ public class DbJobPersistence : IJobPersistence
                 // 遍历所有非编译时定义的触发器加入到作业中
                 foreach (var dbTrigger in dbTriggers)
                 {
-                    if (schedulerBuilder.GetTriggerBuilder(dbTrigger.TriggerId)?.JobId == jobBuilder.JobId) continue;
+                    if (schedulerBuilder.GetTriggerBuilder(dbTrigger.TriggerId)?.JobId == jobBuilder.JobId)
+                    {
+                        continue;
+                    }
 
                     var triggerBuilder = LoadFromDb(dbTrigger, TriggerBuilder.Create(dbTrigger.TriggerId));
                     schedulerBuilder.AddTriggerBuilder(triggerBuilder); // 先添加
@@ -93,9 +106,17 @@ public class DbJobPersistence : IJobPersistence
             var storedJobs = jobDetailRepository.GetList(u => u.CreateType == JobCreateTypeEnum.BuiltIn && u.JobScope == "Platform" && u.ApplicationId == null);
             foreach (var dbDetail in storedJobs)
             {
-                if (registeredIds.Contains(dbDetail.JobId)) continue;
+                if (registeredIds.Contains(dbDetail.JobId))
+                {
+                    continue;
+                }
+
                 var jobType = PlatformJobTypes.Resolve(dbDetail);
-                if (jobType == null) continue;
+                if (jobType == null)
+                {
+                    continue;
+                }
+
                 var jobBuilder = LoadFromDb(
                     dbDetail,
                     JobBuilder.Create(jobType)
@@ -259,23 +280,31 @@ public class DbJobPersistence : IJobPersistence
 
             var detailEntity = ToDetailEntity(jobDetail);
             if (await jobDetailRepository.IsAnyAsync(u => u.JobId == detailEntity.JobId, stoppingToken))
+            {
                 await jobDetailRepository.AsUpdateable(detailEntity)
                     .WhereColumns(u => new { u.JobId })
                     .IgnoreColumns(u => new { u.Id, u.CreateType, u.ScriptCode, u.ApplicationId, u.JobScope })
                     .ExecuteCommandAsync(stoppingToken);
+            }
             else
+            {
                 await jobDetailRepository.AsInsertable(detailEntity).ExecuteCommandAsync(stoppingToken);
+            }
 
             foreach (var trigger in triggers)
             {
                 var triggerEntity = ToTriggerEntity(trigger);
                 if (await jobTriggerRepository.IsAnyAsync(u => u.JobId == triggerEntity.JobId && u.TriggerId == triggerEntity.TriggerId, stoppingToken))
+                {
                     await jobTriggerRepository.AsUpdateable(triggerEntity)
                         .WhereColumns(u => new { u.TriggerId, u.JobId })
                         .IgnoreColumns(u => new { u.Id })
                         .ExecuteCommandAsync(stoppingToken);
+                }
                 else
+                {
                     await jobTriggerRepository.AsInsertable(triggerEntity).ExecuteCommandAsync(stoppingToken);
+                }
             }
         }
     }

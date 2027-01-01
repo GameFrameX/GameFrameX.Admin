@@ -17,7 +17,10 @@ public sealed class ErrorCodeContractTests
         get
         {
             var directory = new DirectoryInfo(AppContext.BaseDirectory);
-            while (directory != null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent;
+            while (directory != null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
+            {
+                directory = directory.Parent;
+            }
 
             return directory?.FullName ?? throw new DirectoryNotFoundException("Could not find GameFrameX.Admin.Unified.slnx.");
         }
@@ -63,7 +66,9 @@ public sealed class ErrorCodeContractTests
         var members = new List<ErrorCodeMember>();
         foreach (var enumType in ErrorCodeEnums)
         foreach (var value in global::System.Enum.GetValues(enumType).Cast<object>())
+        {
             members.Add(new ErrorCodeMember(enumType, value.ToString() ?? string.Empty, Convert.ToInt32(value, CultureInfo.InvariantCulture)));
+        }
 
         return members;
     }
@@ -108,7 +113,10 @@ public sealed class ErrorCodeContractTests
         }
 
         Assert.Equal(declared.Order(), ErrorSegmentRegistry.Segments.Keys.Order());
-        foreach (var member in AllMembers()) Assert.Equal(member.EnumType, ErrorSegmentRegistry.Find(member.Value / 100000)?.EnumType);
+        foreach (var member in AllMembers())
+        {
+            Assert.Equal(member.EnumType, ErrorSegmentRegistry.Find(member.Value / 100000)?.EnumType);
+        }
     }
 
     [Fact]
@@ -205,7 +213,10 @@ public sealed class ErrorCodeContractTests
             }
             else
             {
-                if (string.IsNullOrWhiteSpace(text.ZhCN) || string.IsNullOrWhiteSpace(text.EnUS)) problems.Add($"{member.EnumType.Name}.{member.Member}={member.Value}：[ErrorText] 中文或英文文案为空");
+                if (string.IsNullOrWhiteSpace(text.ZhCN) || string.IsNullOrWhiteSpace(text.EnUS))
+                {
+                    problems.Add($"{member.EnumType.Name}.{member.Member}={member.Value}：[ErrorText] 中文或英文文案为空");
+                }
             }
         }
 
@@ -224,11 +235,17 @@ public sealed class ErrorCodeContractTests
             var normalized = file.Replace(Path.DirectorySeparatorChar, '/');
             if (normalized.Contains("/bin/") || normalized.Contains("/obj/") ||
                 normalized.Contains("/.menu-test/") || normalized.EndsWith("ErrorCodeContractTests.cs", StringComparison.Ordinal))
+            {
                 continue;
+            }
 
             foreach (var line in File.ReadAllLines(file))
+            {
                 if (pattern.IsMatch(line))
+                {
                     violations.Add($"{normalized}: {line.Trim()}");
+                }
+            }
         }
 
         Assert.True(violations.Count == 0, "发现 (XxxErrorCode)数字 强转字面量（禁止魔法数字，须直接引用枚举成员）：\n" + string.Join("\n", violations));
@@ -249,7 +266,10 @@ public sealed class ErrorCodeContractTests
             "GameFrameX.Core.Enum/ErrorCodeItemMetadataAttribute.cs"
         };
 
-        foreach (var relative in legacyFiles) Assert.False(File.Exists(Path.Combine(RepositoryRoot, relative)), $"旧三 host 错误码枚举文件不得复现：{relative}（C264 已切换为 Core 模块 enum）");
+        foreach (var relative in legacyFiles)
+        {
+            Assert.False(File.Exists(Path.Combine(RepositoryRoot, relative)), $"旧三 host 错误码枚举文件不得复现：{relative}（C264 已切换为 Core 模块 enum）");
+        }
 
         // 全仓不得残留旧引用：using（含别名）或裸 ResultCode 成员引用（排除本测试文件自身与 bin/obj）
         var usingPattern = new Regex(@"using\s+(?:\w+\s*=\s*)?GameFrameX\.(?:Client|Hub|Game)\.Api\.Result\s*;");
@@ -263,11 +283,17 @@ public sealed class ErrorCodeContractTests
             var normalized = file.Replace(Path.DirectorySeparatorChar, '/');
             if (normalized.Contains("/bin/") || normalized.Contains("/obj/") ||
                 normalized.Contains("/.menu-test/") || normalized.EndsWith("ErrorCodeContractTests.cs", StringComparison.Ordinal))
+            {
                 continue;
+            }
 
             foreach (var line in File.ReadAllLines(file))
+            {
                 if (usingPattern.IsMatch(line) || memberPattern.IsMatch(line) || adminLegacyPattern.IsMatch(line))
+                {
                     violations.Add($"{normalized}: {line.Trim()}");
+                }
+            }
         }
 
         Assert.True(violations.Count == 0, "发现旧错误码体系残留引用（C264 三 host ResultCode / C265 Admin ErrorCodeEnum 系已统一为 Core 模块 enum）：\n" + string.Join("\n", violations));
@@ -291,11 +317,13 @@ public sealed class ErrorCodeContractTests
 
         var export = new SortedDictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
         foreach (var pair in zh)
+        {
             export[pair.Key] = new Dictionary<string, string>
             {
                 [ErrorLocalizer.DefaultCulture] = pair.Value,
                 [ErrorLocalizer.EnglishCulture] = en[pair.Key]
             };
+        }
 
         var options = new JsonSerializerOptions
         {
@@ -319,7 +347,10 @@ public sealed class ErrorCodeContractTests
         Assert.Equal(20300004, (int)TransportErrorCode.EnvelopeKeyUnknown);
         Assert.Equal(20300005, (int)TransportErrorCode.SessionKeyInactive);
         Assert.Equal(20300006, (int)TransportErrorCode.DecryptionFailed);
-        foreach (var value in values) Assert.NotEqual(ErrorLocalizer.Localize((int)value, "zh-CN"), ErrorLocalizer.Localize((int)value, "en-US"));
+        foreach (var value in values)
+        {
+            Assert.NotEqual(ErrorLocalizer.Localize((int)value, "zh-CN"), ErrorLocalizer.Localize((int)value, "en-US"));
+        }
     }
 
     // 框架行为：Enum 构造 message 缺省走 ErrorLocalizer（默认中文；请求语言英文走 en-US），Code 出站数值。

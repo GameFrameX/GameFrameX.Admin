@@ -128,7 +128,10 @@ public static class WeChatMiniGameSignature
     public static string DecryptPushMessage(string encodingAesKey, string encrypt, string expectedApplicationId)
     {
         var key = Convert.FromBase64String(encodingAesKey.PadRight(encodingAesKey.Length + (4 - encodingAesKey.Length % 4) % 4, '='));
-        if (key.Length != 32) throw new FormatException("EncodingAESKey 解码后必须是 32 字节");
+        if (key.Length != 32)
+        {
+            throw new FormatException("EncodingAESKey 解码后必须是 32 字节");
+        }
 
         var cipher = Convert.FromBase64String(encrypt);
         using (var aes = Aes.Create())
@@ -140,14 +143,30 @@ public static class WeChatMiniGameSignature
             using (var decryptor = aes.CreateDecryptor())
             {
                 var plain = decryptor.TransformFinalBlock(cipher, 0, cipher.Length);
-                if (plain.Length == 0 || plain.Length % 32 != 0) throw new FormatException("密文长度非法");
+                if (plain.Length == 0 || plain.Length % 32 != 0)
+                {
+                    throw new FormatException("密文长度非法");
+                }
+
                 var padding = plain[^1];
-                if (padding < 1 || padding > 32 || plain.AsSpan(plain.Length - padding).IndexOfAnyExcept(padding) >= 0) throw new FormatException("消息填充非法");
+                if (padding < 1 || padding > 32 || plain.AsSpan(plain.Length - padding).IndexOfAnyExcept(padding) >= 0)
+                {
+                    throw new FormatException("消息填充非法");
+                }
+
                 var length = plain.Length - padding;
                 var wechatApplicationId = Encoding.UTF8.GetBytes(expectedApplicationId);
-                if (length < 20 + wechatApplicationId.Length) throw new FormatException("消息长度非法");
+                if (length < 20 + wechatApplicationId.Length)
+                {
+                    throw new FormatException("消息长度非法");
+                }
+
                 var messageLength = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(plain.AsSpan(16, 4));
-                if (messageLength != length - 20 - wechatApplicationId.Length || !plain.AsSpan(length - wechatApplicationId.Length, wechatApplicationId.Length).SequenceEqual(wechatApplicationId)) throw new FormatException("消息长度或 微信应用标识 不匹配");
+                if (messageLength != length - 20 - wechatApplicationId.Length || !plain.AsSpan(length - wechatApplicationId.Length, wechatApplicationId.Length).SequenceEqual(wechatApplicationId))
+                {
+                    throw new FormatException("消息长度或 微信应用标识 不匹配");
+                }
+
                 return Encoding.UTF8.GetString(plain, 20, messageLength);
             }
         }

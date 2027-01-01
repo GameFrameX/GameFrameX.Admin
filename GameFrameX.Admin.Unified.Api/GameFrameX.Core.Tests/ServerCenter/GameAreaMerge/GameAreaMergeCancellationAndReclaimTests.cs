@@ -49,6 +49,7 @@ public sealed class GameAreaMergeCancellationAndReclaimTests
                 else
                 {
                     if (state == GameAreaMergePlanStatus.Failed)
+                    {
                         await context.Database.Updateable<GameAreaMergePlanEntity>()
                             .SetColumns(item => new GameAreaMergePlanEntity
                             {
@@ -57,6 +58,7 @@ public sealed class GameAreaMergeCancellationAndReclaimTests
                             })
                             .Where(item => item.Id == plan.Id)
                             .ExecuteCommandAsync();
+                    }
                 }
             }
 

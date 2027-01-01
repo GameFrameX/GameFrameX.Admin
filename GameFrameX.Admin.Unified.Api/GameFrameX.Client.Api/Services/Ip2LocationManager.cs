@@ -29,7 +29,10 @@ public static class Ip2LocationManager
     public static void Init()
     {
         var databasePath = Environment.GetEnvironmentVariable("IP2LOCATION_DB_PATH");
-        if (string.IsNullOrWhiteSpace(databasePath)) databasePath = DefaultDatabasePath;
+        if (string.IsNullOrWhiteSpace(databasePath))
+        {
+            databasePath = DefaultDatabasePath;
+        }
 
         var fileInfo = new FileInfo(databasePath);
         if (!fileInfo.Exists)

@@ -88,7 +88,9 @@ public sealed class FulfillmentRedeliveryTests : IDisposable
         foreach (var manual in new[] { false, true })
         foreach (var deduplicate in new[] { false, true })
         foreach (var scenario in new[] { "future", "late", "credited", "legacy", "missing", "empty", "error", "business", "dns", "connection" })
+        {
             yield return new object[] { shop, manual, deduplicate, scenario };
+        }
     }
 
     [Theory]
@@ -134,7 +136,11 @@ public sealed class FulfillmentRedeliveryTests : IDisposable
             }
 
             var ledger = await database.Queryable<GamePlayerOrderFulfillmentEntity>().SingleAsync();
-            if (scenario == "credited") server.ClearReceipts();
+            if (scenario == "credited")
+            {
+                server.ClearReceipts();
+            }
+
             if (scenario == "legacy")
             {
                 var history = JsonHelper.Serialize(new Dictionary<string, string> { ["old"] = $"1:{ledger.LastAttemptLease}:1800000001" });
@@ -153,9 +159,13 @@ public sealed class FulfillmentRedeliveryTests : IDisposable
                 Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Pending, ledger.Status);
                 Assert.Equal(1800000005, ledger.NextRetryAt);
                 if (manual)
+                {
                     await dispatcher.DispatchAsync(ledger.Id, "operator");
+                }
                 else
+                {
                     await dispatcher.DispatchDueAsync("worker");
+                }
             }
             else
             {
@@ -172,13 +182,21 @@ public sealed class FulfillmentRedeliveryTests : IDisposable
                     server.NextNotGrantedFinal = true;
                     server.NegativeReceiptId = "review";
                     server.NegativeCommittedAt = clock.UnixSeconds + (scenario == "future" ? 1 : 0);
-                    if (scenario == "empty") server.InvalidNegativeReceiptField = "receiptId";
+                    if (scenario == "empty")
+                    {
+                        server.InvalidNegativeReceiptField = "receiptId";
+                    }
                 }
 
                 if (manual)
+                {
                     await dispatcher.ReconcileAsync(ledger.Id, "operator");
+                }
                 else
+                {
                     await dispatcher.DispatchDueAsync("worker");
+                }
+
                 if (scenario == "future")
                 {
                     await dispatcher.RetryManuallyAsync(ledger.Id);
@@ -200,8 +218,16 @@ public sealed class FulfillmentRedeliveryTests : IDisposable
                 }
 
                 server.RepeatDenial = false;
-                if (scenario is not ("future" or "credited")) server.CompleteDelayedGrant(ledger.IdempotencyKey);
-                if (scenario == "credited") server.PersistReceipt(ledger.IdempotencyKey);
+                if (scenario is not ("future" or "credited"))
+                {
+                    server.CompleteDelayedGrant(ledger.IdempotencyKey);
+                }
+
+                if (scenario == "credited")
+                {
+                    server.PersistReceipt(ledger.IdempotencyKey);
+                }
+
                 clock.AdvanceSeconds(121);
                 await dispatcher.RetryManuallyAsync(ledger.Id);
                 await dispatcher.DispatchDueAsync("recovery");
@@ -284,7 +310,11 @@ public sealed class FulfillmentRedeliveryTests : IDisposable
             _gameServer.NextNotGrantedFinal = true;
             _gameServer.NegativeReceiptId = $"other-{timestamp}";
             _gameServer.NegativeCommittedAt = timestamp;
-            if (manual || (await PurchaseAsync()).Status == GamePlayerOrderFulfillmentStatusEnum.Review) await _dispatcher.ReconcileAsync(ledger.Id, "operator");
+            if (manual || (await PurchaseAsync()).Status == GamePlayerOrderFulfillmentStatusEnum.Review)
+            {
+                await _dispatcher.ReconcileAsync(ledger.Id, "operator");
+            }
+
             await _dispatcher.DispatchDueAsync("worker");
             await _dispatcher.RetryManuallyAsync(ledger.Id);
             Assert.Equal((1, 1), (_gameServer.GrantCalls, _gameServer.GrantsDelivered));
@@ -693,9 +723,21 @@ public sealed class FulfillmentRedeliveryTests : IDisposable
         Assert.Equal(FulfillmentReasons.Disposition.ReconcileOnly, FulfillmentReasons.Classify(Row(GamePlayerOrderFulfillmentStatusEnum.InFlight, null)));
         Assert.Equal(FulfillmentReasons.Disposition.Redeliverable, FulfillmentReasons.Classify(Row(GamePlayerOrderFulfillmentStatusEnum.Pending, null)));
         Assert.Equal(FulfillmentReasons.Disposition.ReconcileOnly, FulfillmentReasons.Classify(Row(GamePlayerOrderFulfillmentStatusEnum.Pending, FulfillmentReasons.Rejected)));
-        foreach (var code in FulfillmentReasons.RedeliverableReviewReasons) Assert.Equal(FulfillmentReasons.Disposition.Redeliverable, FulfillmentReasons.Classify(Row(GamePlayerOrderFulfillmentStatusEnum.Review, code)));
-        foreach (var code in FulfillmentReasons.ReconcileOnlyReviewReasons) Assert.Equal(FulfillmentReasons.Disposition.ReconcileOnly, FulfillmentReasons.Classify(Row(GamePlayerOrderFulfillmentStatusEnum.Review, code)));
-        foreach (var code in FulfillmentReasons.BlockedReviewReasons) Assert.Equal(FulfillmentReasons.Disposition.Blocked, FulfillmentReasons.Classify(Row(GamePlayerOrderFulfillmentStatusEnum.Review, code)));
+        foreach (var code in FulfillmentReasons.RedeliverableReviewReasons)
+        {
+            Assert.Equal(FulfillmentReasons.Disposition.Redeliverable, FulfillmentReasons.Classify(Row(GamePlayerOrderFulfillmentStatusEnum.Review, code)));
+        }
+
+        foreach (var code in FulfillmentReasons.ReconcileOnlyReviewReasons)
+        {
+            Assert.Equal(FulfillmentReasons.Disposition.ReconcileOnly, FulfillmentReasons.Classify(Row(GamePlayerOrderFulfillmentStatusEnum.Review, code)));
+        }
+
+        foreach (var code in FulfillmentReasons.BlockedReviewReasons)
+        {
+            Assert.Equal(FulfillmentReasons.Disposition.Blocked, FulfillmentReasons.Classify(Row(GamePlayerOrderFulfillmentStatusEnum.Review, code)));
+        }
+
         // 未登记的原因按只核对处理（宁可少发不可双发）。
         Assert.Equal(FulfillmentReasons.Disposition.ReconcileOnly, FulfillmentReasons.Classify(Row(GamePlayerOrderFulfillmentStatusEnum.Review, "something-new")));
         Assert.Equal(FulfillmentReasons.Disposition.ReconcileOnly, FulfillmentReasons.Classify(Row(GamePlayerOrderFulfillmentStatusEnum.Review, null)));

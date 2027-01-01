@@ -209,6 +209,9 @@ public sealed class GameAppAssetPackageVersionSelectTests : IDisposable
     {
         _authorization.Dispose();
         _db.Dispose();
-        if (File.Exists(_dbPath)) File.Delete(_dbPath);
+        if (File.Exists(_dbPath))
+        {
+            File.Delete(_dbPath);
+        }
     }
 }

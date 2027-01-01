@@ -61,6 +61,9 @@ public class GameAppVersionDefinitionService
         var exists = excludeId.HasValue
             ? await Repository.AsQueryable().ClearFilter().AnyAsync(x => x.ApplicationId == applicationId && x.IsDeleted == false && x.Name == name && x.Id != excludeId.Value)
             : await Repository.AsQueryable().ClearFilter().AnyAsync(x => x.ApplicationId == applicationId && x.IsDeleted == false && x.Name == name);
-        if (exists) throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
+        if (exists)
+        {
+            throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
+        }
     }
 }

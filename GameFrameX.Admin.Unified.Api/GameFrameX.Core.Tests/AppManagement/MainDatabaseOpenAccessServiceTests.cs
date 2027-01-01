@@ -30,7 +30,10 @@ public sealed class MainDatabaseOpenAccessServiceTests : IDisposable
         {
             database.InitBusinessTables(typeof(GameAppOpenAccessEntity), typeof(UserEntity));
             var user = new UserEntity { Id = 100 };
-            foreach (var property in typeof(UserEntity).GetProperties().Where(x => x.PropertyType == typeof(string) && x.CanWrite)) property.SetValue(user, "test");
+            foreach (var property in typeof(UserEntity).GetProperties().Where(x => x.PropertyType == typeof(string) && x.CanWrite))
+            {
+                property.SetValue(user, "test");
+            }
 
             database.MainDb.Insertable(user).ExecuteCommand();
             var repository = new SqlSugarRepository<GameAppOpenAccessEntity> { Context = database.MainDb };

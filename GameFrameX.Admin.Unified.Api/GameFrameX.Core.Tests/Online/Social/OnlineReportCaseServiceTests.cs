@@ -338,9 +338,15 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
         public Task<TResponse> PostAsync<TResponse>(string action, object request, OnlineScopeContext scope) where TResponse : class
         {
             Calls.Add(new OnlineCall(action, request, scope.ServerId));
-            if (_failures.TryGetValue(action, out var failure)) throw failure;
+            if (_failures.TryGetValue(action, out var failure))
+            {
+                throw failure;
+            }
 
-            if (_responses.TryGetValue(action, out var configured) && configured is TResponse typed) return Task.FromResult(typed);
+            if (_responses.TryGetValue(action, out var configured) && configured is TResponse typed)
+            {
+                return Task.FromResult(typed);
+            }
 
             // 通知 / 案件回写走 PostAsync<object>：任意占位实例满足解包语义即可。
             var payload = typeof(TResponse) == typeof(object)
@@ -364,6 +370,9 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
     {
         _authorization.Dispose();
         _scopeOwner.Dispose();
-        if (File.Exists(_dbPath)) File.Delete(_dbPath);
+        if (File.Exists(_dbPath))
+        {
+            File.Delete(_dbPath);
+        }
     }
 }

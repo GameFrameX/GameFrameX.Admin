@@ -54,7 +54,10 @@ public class GamePlayerService : GenericCrudSelectService<GamePlayerEntity, Game
         var query = BuildPageQuery(input).MergeTable().In<long>(row => row.Id, playerIds);
         query = ApplyOrdering(query, input);
         var result = await query.ToPagedListAsync(input.Page, input.PageSize);
-        foreach (var item in result.Items) item.PlayerId = item.Id.ToString();
+        foreach (var item in result.Items)
+        {
+            item.PlayerId = item.Id.ToString();
+        }
 
         return result;
     }
@@ -66,7 +69,11 @@ public class GamePlayerService : GenericCrudSelectService<GamePlayerEntity, Game
     /// <returns></returns>
     public override async Task UpdateAsync(GamePlayerUpdateRequest input)
     {
-        if (!long.TryParse(input.PlayerId, out var id)) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (!long.TryParse(input.PlayerId, out var id))
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
+
         input.Id = id;
         await base.UpdateAsync(input);
     }
@@ -96,17 +103,34 @@ public class GamePlayerService : GenericCrudSelectService<GamePlayerEntity, Game
     private async Task<PreparedPlayerOperation> RequirePlayerAsync(GamePlayerUpdateRequest input, string route, string command, object request)
     {
         var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, route);
-        if (!long.TryParse(input.PlayerId, out var id)) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        if (Repository.Context.Ado.Transaction != null) throw new InvalidOperationException("Remote player operations require an independently committed claim.");
+        if (!long.TryParse(input.PlayerId, out var id))
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
+
+        if (Repository.Context.Ado.Transaction != null)
+        {
+            throw new InvalidOperationException("Remote player operations require an independently committed claim.");
+        }
+
         return await InMutationTransactionAsync(async () =>
         {
             var player = await ParentApplicationMutation.RequireRowAsync<GamePlayerEntity>(Repository.Context, id);
             await ParentApplicationMutation.ValidateAsync(Repository.Context, player, applicationId);
             if (request is PlayerSetSandBoxRequest sandbox)
+            {
                 sandbox.PlayerId = player.Id;
+            }
             else
+            {
                 ((PlayerGetInfoRequest)request).PlayerId = player.Id;
-            if (input.RowVersion.HasValue && input.RowVersion != player.RowVersion) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+            }
+
+            if (input.RowVersion.HasValue && input.RowVersion != player.RowVersion)
+            {
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+            }
+
             var area = await Repository.Context.Queryable<GameAreaEntity>().InSingleAsync(player.AreaId);
             var address = GameServerEndpointUrlBuilder.Build(area, GameServerEndpointKindEnum.Fulfillment, command);
             var operation = await GmCenter.OperationsParentMutation.ClaimAsync(Repository.Context,
@@ -123,7 +147,11 @@ public class GamePlayerService : GenericCrudSelectService<GamePlayerEntity, Game
         {
             var player = await ParentApplicationMutation.RequireRowAsync<GamePlayerEntity>(Repository.Context, original.Id);
             await ParentApplicationMutation.ValidateAsync(Repository.Context, player, operation.ApplicationId);
-            if (player.AreaId != original.AreaId || player.RowVersion != original.RowVersion) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+            if (player.AreaId != original.AreaId || player.RowVersion != original.RowVersion)
+            {
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+            }
+
             apply(player);
             GmCenter.OperationsApplicationReferences.RequireSingleRow(await Repository.Context.Updateable(player)
                 .Where(row => row.Id == original.Id && row.AreaId == original.AreaId && row.IsDeleted == false)
@@ -151,7 +179,10 @@ public class GamePlayerService : GenericCrudSelectService<GamePlayerEntity, Game
         var prepared = await RequirePlayerAsync(input, route, "req_player_set_sand_box", request);
         var content = await _httpClient.PostJsonToStringAsync(prepared.Address, request);
         var response = content.ToHttpJsonResult<PlayerSetSandBoxResponse>();
-        if (!response.IsSuccess) throw new InvalidOperationException($"游戏角色沙盒设置失败，错误码 {response.Code}");
+        if (!response.IsSuccess)
+        {
+            throw new InvalidOperationException($"游戏角色沙盒设置失败，错误码 {response.Code}");
+        }
 
         await CompletePlayerAsync(prepared.Player, prepared.Operation, player => player.IsSandbox = enabled);
     }
@@ -225,7 +256,10 @@ public class GamePlayerService : GenericCrudSelectService<GamePlayerEntity, Game
     {
         var applicationId = await Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gamePlayer/detail", "GET");
         var entity = await Core.Service.Application.ApplicationReadQuery.Apply(Repository.AsQueryable(), applicationId).FirstAsync(u => u.Id == input.Id);
-        if (entity == null) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (entity == null)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
 
         var response = entity.Adapt<GamePlayerPageResponse>();
         response.PlayerId = entity.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);

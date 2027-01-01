@@ -41,7 +41,10 @@ public static class AppleJwsVerifier
     /// <exception cref="FormatException">证书内容既不含 PEM 头又不是合法 Base64 时抛出 / Thrown when the certificate content has no PEM header and is not valid Base64</exception>
     public static string VerifyAndDecode(string jws, string rootCaContent)
     {
-        if (string.IsNullOrWhiteSpace(rootCaContent)) throw new SecurityException("Apple Root CA certificate content is empty");
+        if (string.IsNullOrWhiteSpace(rootCaContent))
+        {
+            throw new SecurityException("Apple Root CA certificate content is empty");
+        }
 
         var rootCa = _rootCaCache.GetOrAdd(rootCaContent, LoadCertificate);
         return VerifyAndDecode(jws, rootCa);
@@ -60,10 +63,16 @@ public static class AppleJwsVerifier
     /// <exception cref="SecurityException">JWS 为空、格式非法、证书链校验失败或签名验证失败时抛出 / Thrown when the JWS is empty or malformed, the certificate chain validation fails, or the signature verification fails</exception>
     public static string VerifyAndDecode(string jws, X509Certificate2 rootCa)
     {
-        if (string.IsNullOrWhiteSpace(jws)) throw new SecurityException("JWS is null or empty");
+        if (string.IsNullOrWhiteSpace(jws))
+        {
+            throw new SecurityException("JWS is null or empty");
+        }
 
         var parts = jws.Split('.');
-        if (parts.Length != 3) throw new SecurityException("Invalid JWS format: expected 3 parts");
+        if (parts.Length != 3)
+        {
+            throw new SecurityException("Invalid JWS format: expected 3 parts");
+        }
 
         // 1. 解码 header，提取 x5c 证书链
         string headerJson;
@@ -86,9 +95,15 @@ public static class AppleJwsVerifier
             throw new SecurityException("Failed to parse JWS header JSON", ex);
         }
 
-        if (header?.X5c == null || header.X5c.Count == 0) throw new SecurityException("No x5c certificate chain in JWS header");
+        if (header?.X5c == null || header.X5c.Count == 0)
+        {
+            throw new SecurityException("No x5c certificate chain in JWS header");
+        }
 
-        if (!string.IsNullOrEmpty(header.Alg) && header.Alg != "ES256") throw new SecurityException($"Unexpected JWS algorithm: {header.Alg}, expected ES256");
+        if (!string.IsNullOrEmpty(header.Alg) && header.Alg != "ES256")
+        {
+            throw new SecurityException($"Unexpected JWS algorithm: {header.Alg}, expected ES256");
+        }
 
         // 2. 从 x5c 加载证书
         List<X509Certificate2> certificates;
@@ -115,7 +130,10 @@ public static class AppleJwsVerifier
                 chain.ChainPolicy.CustomTrustStore.Add(rootCa);
 
                 // 自定义根信任模式下系统证书库被忽略；x5c 中除叶子外的证书只作为中间证书候选提供，不被视为受信任根。
-                for (var i = 1; i < certificates.Count; i++) chain.ChainPolicy.ExtraStore.Add(certificates[i]);
+                for (var i = 1; i < certificates.Count; i++)
+                {
+                    chain.ChainPolicy.ExtraStore.Add(certificates[i]);
+                }
 
                 if (!chain.Build(leafCert))
                 {
@@ -127,7 +145,10 @@ public static class AppleJwsVerifier
         finally
         {
             // 清理临时证书（leafCert 在签名验证后清理）
-            for (var i = 1; i < certificates.Count; i++) certificates[i].Dispose();
+            for (var i = 1; i < certificates.Count; i++)
+            {
+                certificates[i].Dispose();
+            }
         }
 
         // 4. 使用叶子证书公钥验证 JWS 签名
@@ -135,7 +156,10 @@ public static class AppleJwsVerifier
         {
             using (var ecdsa = leafCert.GetECDsaPublicKey())
             {
-                if (ecdsa == null) throw new SecurityException("Leaf certificate does not contain an ECDSA public key");
+                if (ecdsa == null)
+                {
+                    throw new SecurityException("Leaf certificate does not contain an ECDSA public key");
+                }
 
                 var securityKey = new ECDsaSecurityKey(ecdsa)
                 {
@@ -153,7 +177,10 @@ public static class AppleJwsVerifier
                 var handler = new JsonWebTokenHandler();
                 var result = handler.ValidateToken(jws, parameters);
 
-                if (!result.IsValid) throw new SecurityException("JWS signature verification failed", result.Exception);
+                if (!result.IsValid)
+                {
+                    throw new SecurityException("JWS signature verification failed", result.Exception);
+                }
             }
         }
         finally
@@ -179,7 +206,10 @@ public static class AppleJwsVerifier
     {
         var trimmed = content.Trim();
 
-        if (trimmed.Contains("BEGIN CERTIFICATE")) return X509Certificate2.CreateFromPem(trimmed);
+        if (trimmed.Contains("BEGIN CERTIFICATE"))
+        {
+            return X509Certificate2.CreateFromPem(trimmed);
+        }
 
         return X509CertificateLoader.LoadCertificate(Convert.FromBase64String(trimmed));
     }

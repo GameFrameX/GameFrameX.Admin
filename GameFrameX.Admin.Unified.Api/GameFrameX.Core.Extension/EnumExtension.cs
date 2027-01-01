@@ -26,7 +26,10 @@ public static class EnumExtension
     /// <returns></returns>
     public static List<EnumItem> EnumToList(this Type type)
     {
-        if (!type.IsEnum) throw new ArgumentException("Type '" + type.Name + "' is not an enum.");
+        if (!type.IsEnum)
+        {
+            throw new ArgumentException("Type '" + type.Name + "' is not an enum.");
+        }
 
         var arr = Enum.GetNames(type);
         return arr.Select(sl =>

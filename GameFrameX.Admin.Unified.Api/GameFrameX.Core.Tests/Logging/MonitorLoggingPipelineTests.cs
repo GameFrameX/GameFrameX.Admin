@@ -107,10 +107,17 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
         }
 
         foreach (var dbPath in _dbPaths)
+        {
             if (File.Exists(dbPath))
+            {
                 File.Delete(dbPath);
+            }
+        }
 
-        if (Directory.Exists(_contentRoot)) Directory.Delete(_contentRoot, true);
+        if (Directory.Exists(_contentRoot))
+        {
+            Directory.Delete(_contentRoot, true);
+        }
     }
 
     /// <summary>
@@ -492,7 +499,11 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
                     app.UseRouting();
                     app.Use(async (context, next) =>
                     {
-                        if (context.Request.Path == "/api/monitorPipeline/page" && context.Request.Headers.ContainsKey(ApplicationAuthorizationService.ApplicationIdHeaderName)) await ApplicationReadGuard.RequireAsync(_db, "api/monitorPipeline/page");
+                        if (context.Request.Path == "/api/monitorPipeline/page" && context.Request.Headers.ContainsKey(ApplicationAuthorizationService.ApplicationIdHeaderName))
+                        {
+                            await ApplicationReadGuard.RequireAsync(_db, "api/monitorPipeline/page");
+                        }
+
                         await next();
                     });
                     app.UseEndpoints(endpoints => { endpoints.MapControllers(); });
@@ -511,7 +522,11 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
             using (var request = new HttpRequestMessage(HttpMethod.Post, path))
             {
                 request.Headers.Add("X-Test-Identity", identity);
-                if (applicationId.HasValue) request.Headers.Add(ApplicationAuthorizationService.ApplicationIdHeaderName, applicationId.Value.ToString());
+                if (applicationId.HasValue)
+                {
+                    request.Headers.Add(ApplicationAuthorizationService.ApplicationIdHeaderName, applicationId.Value.ToString());
+                }
+
                 request.Content = new StringContent(json, Encoding.UTF8, "application/json");
                 var response = await client.SendAsync(request);
                 var statusCode = response.StatusCode;

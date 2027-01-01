@@ -65,7 +65,10 @@ public static class InitialAdminBootstrap
     private static async Task<long> EnsureSysAdminRoleAsync(ISqlSugarClient db)
     {
         var role = await db.Queryable<RoleEntity>().Where(u => u.Code == CommonConst.SysAdminRole).FirstAsync();
-        if (role != null) return role.Id;
+        if (role != null)
+        {
+            return role.Id;
+        }
 
         role = new RoleEntity
         {
@@ -88,7 +91,10 @@ public static class InitialAdminBootstrap
     /// </summary>
     private static async Task EnsureApplicationAdministratorRoleAsync(ISqlSugarClient db)
     {
-        if (await db.Queryable<RoleEntity>().Where(u => u.Code == CommonConst.ApplicationAdministratorRole).AnyAsync()) return;
+        if (await db.Queryable<RoleEntity>().Where(u => u.Code == CommonConst.ApplicationAdministratorRole).AnyAsync())
+        {
+            return;
+        }
 
         // 关键逻辑：管理员身份由模板标记表达，不绑定任何菜单，应用内动作对管理员全部放行。
         await db.Insertable(new RoleEntity
@@ -123,7 +129,10 @@ public static class InitialAdminBootstrap
 
         var grantedMenuIds = (await db.Queryable<RoleMenuEntity>().Where(u => u.RoleId == roleId).Select(u => u.MenuId).ToListAsync()).ToHashSet();
         var missingMenuIds = grantableMenuIds.Where(id => !grantedMenuIds.Contains(id)).ToArray();
-        if (missingMenuIds.Length == 0) return;
+        if (missingMenuIds.Length == 0)
+        {
+            return;
+        }
 
         await db.Insertable(missingMenuIds.Select(menuId => new RoleMenuEntity
         {
@@ -170,12 +179,17 @@ public static class InitialAdminBootstrap
             return;
         }
 
-        if (usingDefaults) Console.WriteLine($"[InitialAdmin] 环境变量未设置，使用默认账号 {DefaultInitialAccount} 静默创建首个业务管理员（默认口令见 {nameof(InitialAdminBootstrap)} 常量），请登录后尽快修改密码。");
+        if (usingDefaults)
+        {
+            Console.WriteLine($"[InitialAdmin] 环境变量未设置，使用默认账号 {DefaultInitialAccount} 静默创建首个业务管理员（默认口令见 {nameof(InitialAdminBootstrap)} 常量），请登录后尽快修改密码。");
+        }
 
         if (CryptogramUtility.StrongPassword && !Regex.IsMatch(password!, CryptogramUtility.PasswordStrengthValidation))
             // fail-closed：拒绝带着弱口令启动；错误信息只带变量名与策略提示，不带密码。
+        {
             throw new InvalidOperationException(
                 $"环境变量 {InitialPasswordEnvironmentVariable} 的初始密码不满足平台密码强度策略：{CryptogramUtility.PasswordStrengthValidationMsg}。请调整密码后重启。");
+        }
 
         var user = new UserEntity
         {

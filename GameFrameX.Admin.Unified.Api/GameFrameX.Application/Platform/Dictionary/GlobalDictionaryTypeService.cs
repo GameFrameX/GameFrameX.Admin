@@ -55,7 +55,10 @@ public class GlobalDictionaryTypeService
     public async Task<List<GlobalDictionaryDataResponse>> GetDataListAsync(GetDataDictionaryTypeRequest input)
     {
         var dictionaryType = await _globalDictionaryTypeRepository.GetFirstAsync(u => u.Code == input.Code);
-        if (dictionaryType == null) throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeNotFound);
+        if (dictionaryType == null)
+        {
+            throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeNotFound);
+        }
 
         return await _globalDictionaryDataService.GetDictionaryDataListByDictionaryTypeIdAsync(dictionaryType.Id);
     }
@@ -68,7 +71,10 @@ public class GlobalDictionaryTypeService
     public async Task AddDictionaryTypeAsync(AddDictionaryTypeRequest input)
     {
         var isExist = await _globalDictionaryTypeRepository.IsAnyAsync(u => u.Code == input.Code);
-        if (isExist) throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeAlreadyExists);
+        if (isExist)
+        {
+            throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeAlreadyExists);
+        }
 
         await _globalDictionaryTypeRepository.InsertAsync(input.Adapt<GlobalDictionaryTypeEntity>());
     }
@@ -81,10 +87,16 @@ public class GlobalDictionaryTypeService
     public async Task UpdateDictionaryTypeAsync(UpdateDictionaryTypeRequest input)
     {
         var isExist = await _globalDictionaryTypeRepository.IsAnyAsync(u => u.Id == input.Id);
-        if (!isExist) throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeNotFound);
+        if (!isExist)
+        {
+            throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeNotFound);
+        }
 
         isExist = await _globalDictionaryTypeRepository.IsAnyAsync(u => u.Code == input.Code && u.Id != input.Id);
-        if (isExist) throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeAlreadyExists);
+        if (isExist)
+        {
+            throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeAlreadyExists);
+        }
 
         await _globalDictionaryTypeRepository.Context.UpdateWithOptimisticLockAsync(input.Adapt<GlobalDictionaryTypeEntity>());
     }
@@ -97,7 +109,10 @@ public class GlobalDictionaryTypeService
     public async Task DeleteDictionaryTypeAsync(DeleteDictionaryTypeRequest input)
     {
         var dictionaryType = await _globalDictionaryTypeRepository.GetFirstAsync(u => u.Id == input.Id);
-        if (dictionaryType == null) throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeNotFound);
+        if (dictionaryType == null)
+        {
+            throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeNotFound);
+        }
 
         // 删除字典值
         await _globalDictionaryTypeRepository.DeleteAsync(dictionaryType);
@@ -122,7 +137,10 @@ public class GlobalDictionaryTypeService
     public async Task SetStatusAsync(DictionaryTypeRequest input)
     {
         var dictionaryType = await _globalDictionaryTypeRepository.GetFirstAsync(u => u.Id == input.Id);
-        if (dictionaryType == null) throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeNotFound);
+        if (dictionaryType == null)
+        {
+            throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeNotFound);
+        }
 
         dictionaryType.IsEnabled = input.IsEnabled;
         await _globalDictionaryTypeRepository.Context.UpdateWithOptimisticLockAsync(dictionaryType);

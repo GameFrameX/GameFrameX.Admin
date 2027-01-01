@@ -53,9 +53,11 @@ public static class SnowFlakeExtension
     {
         var workerField = SnowflakeWorkerField();
         if (workerField is null || workerField.GetValue(null) is not null)
+        {
             throw new InvalidOperationException(
                 "紧凑雪花布局必须在首次访问 SnowFlakeIdHelper.Instance 之前应用：单例已创建（或 Foundation _worker 字段不可见），" +
                 "继续启动会以旧布局生成 18 位长 ID 并与紧凑布局进程的 ID 空间重叠。请检查启动装配顺序，确保布局应用先于任何 NextId 调用。");
+        }
 
         SnowFlakeIdHelper.BaseTime = CompactEpochMilliseconds;
         SnowFlakeIdHelper.WorkerIdBits = CompactWorkerIdBits;
@@ -74,10 +76,12 @@ public static class SnowFlakeExtension
     internal static void ValidateWorkerId(int workerId)
     {
         if (workerId < 0 || workerId >= WorkerIdCount)
+        {
             throw new InvalidOperationException(
                 $"SnowFlake WorkerId={workerId} 超出紧凑布局合法域 [0,{WorkerIdCount - 1}]（单数据中心同库写入实例上限 8）。" +
                 "请为同库写入的每个实例（Web.Api 副本 / Hub / Client）互斥配置 SnowFlake:WorkerId（环境变量 SnowFlake__WorkerId）；" +
                 "超过 8 个同库实例无法部署，启动失败为预期行为。");
+        }
     }
 
     /// <summary>
@@ -91,12 +95,17 @@ public static class SnowFlakeExtension
     public static int ResolveWorkerId(IConfiguration configuration, int workerIdIfUnconfigured)
     {
         var configured = configuration["SnowFlake:WorkerId"];
-        if (string.IsNullOrWhiteSpace(configured)) return workerIdIfUnconfigured;
+        if (string.IsNullOrWhiteSpace(configured))
+        {
+            return workerIdIfUnconfigured;
+        }
 
         if (!int.TryParse(configured, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed))
+        {
             throw new InvalidOperationException(
                 $"SnowFlake:WorkerId 配置值 \"{configured}\" 不是合法的非负整数（环境变量 SnowFlake__WorkerId 须为 0-7 纯数字）。" +
                 "配置错误不允许静默回退兜底值——会以兜底 WorkerId 与其它同库实例撞库。");
+        }
 
         return parsed;
     }

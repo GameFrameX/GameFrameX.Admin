@@ -54,7 +54,10 @@ public sealed class LogPageSearchKeyFilterTests : IDisposable
     {
         _authorization.Dispose();
         _db.Dispose();
-        if (File.Exists(_dbPath)) File.Delete(_dbPath);
+        if (File.Exists(_dbPath))
+        {
+            File.Delete(_dbPath);
+        }
     }
 
     [Fact]
@@ -333,7 +336,10 @@ public sealed class LogPageSearchKeyFilterTests : IDisposable
     {
         const string plain = "historical-credential-23456";
         var root = new GameFrameX.Entity.System.SystemUserEntity { Id = 999, Account = "renamed-root", AccountType = AccountTypeEnum.SuperAdmin, IsDeleted = true };
-        foreach (var property in root.GetType().GetProperties().Where(property => property.PropertyType == typeof(string) && property.CanWrite && property.GetValue(root) == null)) property.SetValue(root, string.Empty);
+        foreach (var property in root.GetType().GetProperties().Where(property => property.PropertyType == typeof(string) && property.CanWrite && property.GetValue(root) == null))
+        {
+            property.SetValue(root, string.Empty);
+        }
 
         await _db.Insertable(root).ExecuteCommandAsync();
         await _db.Insertable(new[]
@@ -344,7 +350,11 @@ public sealed class LogPageSearchKeyFilterTests : IDisposable
             new SystemLogOperationEntity { EventScope = "Global", Id = 504, Account = "renamed-account", CreatedId = 999, Message = "root-id-record" }
         }).ExecuteCommandAsync();
         await _db.Insertable(new SystemLogOperationEntity { EventScope = "Global", Id = 601, Account = "renamed-root", CreatedId = 0, Message = "historical-root-login-record" }).ExecuteCommandAsync();
-        foreach (var platformRow in await _db.Queryable<SystemLogOperationEntity>().ToListAsync()) await InsertAuditAsync<LogOperationEntity, SystemLogOperationEntity>(platformRow.Adapt<LogOperationEntity>());
+        foreach (var platformRow in await _db.Queryable<SystemLogOperationEntity>().ToListAsync())
+        {
+            await InsertAuditAsync<LogOperationEntity, SystemLogOperationEntity>(platformRow.Adapt<LogOperationEntity>());
+        }
+
         var service = BuildOperationService();
         var page = await _authorization.For(service, "page").PageAsync(new PageLogRequest { Page = 1, PageSize = 20 });
         var own = Assert.Single(page.Items);

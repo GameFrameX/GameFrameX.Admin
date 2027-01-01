@@ -85,7 +85,10 @@ internal sealed class IdentityLifecycleDatabase : IDisposable
     /// </summary>
     public static IdentityLifecycleDatabase? TryCreatePostgres()
     {
-        if (!PostgresTestDatabase.TryCreate(out var postgres, out _)) return null;
+        if (!PostgresTestDatabase.TryCreate(out var postgres, out _))
+        {
+            return null;
+        }
 
         return new IdentityLifecycleDatabase(BuildConfig(DbType.PostgreSQL, postgres!.ConnectionString), null, postgres);
     }
@@ -101,7 +104,10 @@ internal sealed class IdentityLifecycleDatabase : IDisposable
     public void Dispose()
     {
         _postgres?.Dispose();
-        if (_sqlitePath != null && File.Exists(_sqlitePath)) File.Delete(_sqlitePath);
+        if (_sqlitePath != null && File.Exists(_sqlitePath))
+        {
+            File.Delete(_sqlitePath);
+        }
     }
 
     private static DbConnectionConfig BuildConfig(DbType dbType, string connectionString)

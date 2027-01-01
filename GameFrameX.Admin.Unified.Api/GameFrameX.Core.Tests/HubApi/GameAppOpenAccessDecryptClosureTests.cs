@@ -107,7 +107,10 @@ public sealed class GameAppOpenAccessDecryptClosureTests : IDisposable
 
         _db.MainDb.Updateable(credential).ExecuteCommand();
         var context = CreateSignedRequest("hub-open-access-secret");
-        if (scenario == "tampered") context.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes("{\"tampered\":true}"));
+        if (scenario == "tampered")
+        {
+            context.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes("{\"tampered\":true}"));
+        }
 
         var nextCalled = false;
         var middleware = new GameAppOpenAccessAuthMiddleware(_ =>

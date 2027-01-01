@@ -153,9 +153,14 @@ public sealed class RoleTemplateLifecycleTests
                     await new SqlSugarTransactionRunner(holder.Db).ExecuteAsync(async () =>
                     {
                         if (operation == 3)
+                        {
                             await holder.Roles.DeleteRoleAsync(new DeleteRoleRequest { Id = template.Id });
+                        }
                         else
+                        {
                             await MaintainAsync(holder, template, operation);
+                        }
+
                         grant = Task.Run(() => Record.ExceptionAsync(() => Members(grantor).GrantAsync(new ApplicationMemberChangeRequest
                         {
                             ApplicationId = application, UserId = IdentityLifecycleDatabase.Target, RoleIds = new List<long> { administrator.Id, template.Id }

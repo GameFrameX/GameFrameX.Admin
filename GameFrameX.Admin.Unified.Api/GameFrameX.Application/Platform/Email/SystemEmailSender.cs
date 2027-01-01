@@ -46,7 +46,10 @@ public sealed class SystemEmailSender : ISystemEmailSender
         try
         {
             var result = await SystemEmailDispatcher.SendAsync(provider, target, subject, body);
-            if (!result.IsSuccess) _logger.LogError("平台系统邮件发送失败：purpose={Purpose}, provider={Provider}, receiver={Receiver}, reason={Reason}", purpose, provider.Provider, target, result.FailureReason);
+            if (!result.IsSuccess)
+            {
+                _logger.LogError("平台系统邮件发送失败：purpose={Purpose}, provider={Provider}, receiver={Receiver}, reason={Reason}", purpose, provider.Provider, target, result.FailureReason);
+            }
 
             return result.IsSuccess;
         }

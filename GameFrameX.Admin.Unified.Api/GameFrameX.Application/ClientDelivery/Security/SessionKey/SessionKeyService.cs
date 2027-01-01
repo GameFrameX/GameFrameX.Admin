@@ -48,7 +48,10 @@ public class SessionKeyService : KeyRingService<SessionKeyEntity, SessionKeyResp
             .Where(u => u.IsDeleted == false && u.Id == input.Id)
             .Select<SessionKeyResponse>()
             .FirstAsync();
-        if (item == null) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (item == null)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
 
         // SqlSugar 按列名投影会带出密文，此处强制重置为脱敏占位
         item.Secret = SensitiveFieldMask.MaskValue;

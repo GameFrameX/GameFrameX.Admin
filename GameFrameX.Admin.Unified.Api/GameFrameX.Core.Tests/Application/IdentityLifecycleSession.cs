@@ -229,7 +229,10 @@ internal sealed class IdentityLifecycleSession : IDisposable
 
             // pg_stat_activity 在事务中可能复用早期统计快照；pg_locks 每次读取实时状态，能看到稍后才进入等待的竞争会话。
             var blocked = await Db.Ado.GetIntAsync("SELECT COUNT(*) FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))");
-            if (blocked > 0) return;
+            if (blocked > 0)
+            {
+                return;
+            }
 
             await Task.Yield();
         }
@@ -250,6 +253,9 @@ internal sealed class IdentityLifecycleSession : IDisposable
     /// </summary>
     private static void FillEmptyStrings(SystemUserBase user)
     {
-        foreach (var property in user.GetType().GetProperties().Where(item => item.PropertyType == typeof(string) && item.CanWrite)) property.SetValue(user, property.GetValue(user) ?? string.Empty);
+        foreach (var property in user.GetType().GetProperties().Where(item => item.PropertyType == typeof(string) && item.CanWrite))
+        {
+            property.SetValue(user, property.GetValue(user) ?? string.Empty);
+        }
     }
 }

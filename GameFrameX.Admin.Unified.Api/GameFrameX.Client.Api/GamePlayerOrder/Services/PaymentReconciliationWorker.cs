@@ -28,6 +28,7 @@ public sealed class PaymentReconciliationWorker : BackgroundService
         using (var timer = new PeriodicTimer(interval))
         {
             while (await timer.WaitForNextTickAsync(stoppingToken))
+            {
                 try
                 {
                     await using (var scope = _scopes.CreateAsyncScope())
@@ -43,6 +44,7 @@ public sealed class PaymentReconciliationWorker : BackgroundService
                 {
                     _logger.LogWarning("支付订单核对轮次未完成，错误类型 {ExceptionType}", exception.GetType().Name);
                 }
+            }
         }
     }
 }

@@ -75,7 +75,10 @@ public class GlobalMenuSeedAudiencePrefixGuardTests
 
     private static string FirstSegment(string? value)
     {
-        if (string.IsNullOrEmpty(value)) return string.Empty;
+        if (string.IsNullOrEmpty(value))
+        {
+            return string.Empty;
+        }
 
         return value.TrimStart('/').Split('/')[0];
     }
@@ -90,7 +93,10 @@ public class GlobalMenuSeedAudiencePrefixGuardTests
             .Where(m =>
             {
                 var component = m.Component;
-                if (string.IsNullOrEmpty(component)) return false;
+                if (string.IsNullOrEmpty(component))
+                {
+                    return false;
+                }
 
                 return component != "Layout" && !component.StartsWith("layout/", StringComparison.Ordinal);
             })

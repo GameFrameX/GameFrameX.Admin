@@ -157,12 +157,14 @@ public sealed class LegacyMemberVisibilityTests
                 DeletedNullEnabledSuperAdministratorId
             };
             foreach (var accountId in invalidatedAccountIds)
+            {
                 await host.Members.GrantAsync(new ApplicationMemberChangeRequest
                 {
                     ApplicationId = application.Id,
                     UserId = accountId,
                     RoleIds = new List<long> { administratorTemplateId }
                 });
+            }
 
             await host.Db.Updateable<UserEntity>().SetColumns(user => user.IsEnabled == false).Where(user => user.Id == DisabledBusinessUserId).ExecuteCommandAsync();
             await host.Db.Updateable<UserEntity>().SetColumns(user => user.IsDeleted == true).Where(user => user.Id == DeletedBusinessUserId).ExecuteCommandAsync();

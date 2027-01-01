@@ -56,7 +56,10 @@ public static class GrafanaLokiAnalyticsManager
     {
         _sendInterval = sendIntervalSeconds * 1000;
         _batchSize = batchSize;
-        if (!string.IsNullOrEmpty(lokiUrl)) _lokiUrl = lokiUrl;
+        if (!string.IsNullOrEmpty(lokiUrl))
+        {
+            _lokiUrl = lokiUrl;
+        }
 
         InitializeTimer();
     }
@@ -67,7 +70,10 @@ public static class GrafanaLokiAnalyticsManager
     /// <param name="lokiUrl">Loki服务器URL</param>
     public static void SetLokiUrl(string lokiUrl)
     {
-        if (!string.IsNullOrEmpty(lokiUrl)) _lokiUrl = lokiUrl;
+        if (!string.IsNullOrEmpty(lokiUrl))
+        {
+            _lokiUrl = lokiUrl;
+        }
     }
 
     /// <summary>
@@ -90,7 +96,10 @@ public static class GrafanaLokiAnalyticsManager
             eventsToSend.AddRange(batchToSend);
         }
 
-        if (eventsToSend.Count == 0) return;
+        if (eventsToSend.Count == 0)
+        {
+            return;
+        }
 
         await SendBatchToLoki(eventsToSend);
     }
@@ -103,14 +112,20 @@ public static class GrafanaLokiAnalyticsManager
     /// <returns>JSON字符串</returns>
     private static string BuildPayload(List<GrafanaLokiAnalyticsEntry> logs, Dictionary<string, string> labels)
     {
-        if (logs == null || logs.Count == 0) return string.Empty;
+        if (logs == null || logs.Count == 0)
+        {
+            return string.Empty;
+        }
 
         var grafanaLokiAnalyticsData = new GrafanaLokiAnalyticsData();
         var grafanaLokiAnalyticsDataStreamsItem = new GrafanaLokiAnalyticsDataStreamsItem();
         grafanaLokiAnalyticsData.Streams.Add(grafanaLokiAnalyticsDataStreamsItem);
 
         // 添加标签
-        foreach (var label in labels) grafanaLokiAnalyticsDataStreamsItem.Stream[label.Key] = label.Value;
+        foreach (var label in labels)
+        {
+            grafanaLokiAnalyticsDataStreamsItem.Stream[label.Key] = label.Value;
+        }
 
         // 添加日志条目
         foreach (var log in logs)
@@ -154,7 +169,10 @@ public static class GrafanaLokiAnalyticsManager
     /// <param name="parameters">事件参数</param>
     public static void Event(string eventName, Dictionary<string, object>? parameters = null)
     {
-        if (string.IsNullOrEmpty(eventName)) return;
+        if (string.IsNullOrEmpty(eventName))
+        {
+            return;
+        }
 
         var gameEvent = new GrafanaLokiAnalyticsEntry(eventName, parameters ?? new Dictionary<string, object>(), LokiPublicProperties);
 

@@ -58,6 +58,9 @@ public class SystemAuthServiceLoginEnumerationTests
     public void EnumerationDecoyHash_DoesNotMatchTypicalUserPasswords()
     {
         // 诱饵不匹配常见密码，确保假 Verify 路径总返回 false（user null 路径走假比对，结果被丢弃）
-        foreach (var pwd in new[] { "123456", "password", "admin", "right-password" }) Assert.False(CryptogramUtility.VerifyPassword(pwd, CryptogramUtility.EnumerationDecoyHash));
+        foreach (var pwd in new[] { "123456", "password", "admin", "right-password" })
+        {
+            Assert.False(CryptogramUtility.VerifyPassword(pwd, CryptogramUtility.EnumerationDecoyHash));
+        }
     }
 }

@@ -32,7 +32,10 @@ public sealed class HostBootstrapSnowflakeCompactLayoutTests
     {
         // 单例经 ModuleInitializer 已应用紧凑布局；此处首次（或后续）访问触发生成。
         var ids = new List<long>(2000);
-        for (var i = 0; i < 2000; i++) ids.Add(SnowFlakeIdHelper.Instance.NextId());
+        for (var i = 0; i < 2000; i++)
+        {
+            ids.Add(SnowFlakeIdHelper.Instance.NextId());
+        }
 
         Assert.All(ids, id => Assert.True(id > 0, $"Id 应为正数：{id}"));
         // 2^53 JS 安全域（决策核心目标：Admin 页面主键展示不丢精度）
@@ -40,7 +43,10 @@ public sealed class HostBootstrapSnowflakeCompactLayoutTests
         // 紧凑量级：当前 13-14 位数字（epoch 2026-09-01，2030 年前 ≤15 位）
         Assert.All(ids, id => Assert.True(id >= 1_000_000_000_000L && id < 100_000_000_000_000L, $"Id 不在 13-14 位量级：{id}"));
         // 同进程内严格单调（时间戳左移占高位 + 序列低位自增）
-        for (var i = 1; i < ids.Count; i++) Assert.True(ids[i] > ids[i - 1], $"Id 非单调递增：{ids[i - 1]} -> {ids[i]}");
+        for (var i = 1; i < ids.Count; i++)
+        {
+            Assert.True(ids[i] > ids[i - 1], $"Id 非单调递增：{ids[i - 1]} -> {ids[i]}");
+        }
 
         Assert.Equal(ids.Count, ids.Distinct().Count());
     }
@@ -123,7 +129,10 @@ public sealed class HostBootstrapSnowflakeCompactLayoutTests
     public void ResolveWorkerId_ConfigurationOverridesFallback(string? configured, int fallback, int expected)
     {
         var builder = new ConfigurationBuilder();
-        if (configured is not null) builder.AddInMemoryCollection(new Dictionary<string, string?> { ["SnowFlake:WorkerId"] = configured });
+        if (configured is not null)
+        {
+            builder.AddInMemoryCollection(new Dictionary<string, string?> { ["SnowFlake:WorkerId"] = configured });
+        }
 
         Assert.Equal(expected, SnowFlakeExtension.ResolveWorkerId(builder.Build(), fallback));
     }

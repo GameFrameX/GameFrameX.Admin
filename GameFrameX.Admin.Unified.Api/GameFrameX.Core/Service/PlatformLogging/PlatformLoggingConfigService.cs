@@ -88,7 +88,10 @@ public sealed class PlatformLoggingConfigService
 
                 if (affected == 0)
                 {
-                    if (attempt < maxAttempts - 1) continue;
+                    if (attempt < maxAttempts - 1)
+                    {
+                        continue;
+                    }
 
                     throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
                 }
@@ -105,7 +108,10 @@ public sealed class PlatformLoggingConfigService
     {
         var esUriCount = settings.ElasticSearch.ServerUris?.Count ?? 0;
         var maskedUris = new List<string>(esUriCount);
-        for (var i = 0; i < esUriCount; i++) maskedUris.Add(PlatformLoggingConfigConstants.ServerUriMaskPlaceholder);
+        for (var i = 0; i < esUriCount; i++)
+        {
+            maskedUris.Add(PlatformLoggingConfigConstants.ServerUriMaskPlaceholder);
+        }
 
         return new PlatformLoggingConfigResponse
         {
@@ -187,9 +193,15 @@ public sealed class PlatformLoggingConfigService
 
     private static List<string> ResolveServerUris(List<string> inputUris, List<string> currentUris)
     {
-        if (inputUris == null || inputUris.Count == 0) return new List<string>();
+        if (inputUris == null || inputUris.Count == 0)
+        {
+            return new List<string>();
+        }
 
-        if (inputUris.All(u => u == PlatformLoggingConfigConstants.ServerUriMaskPlaceholder)) return currentUris != null ? new List<string>(currentUris) : new List<string>();
+        if (inputUris.All(u => u == PlatformLoggingConfigConstants.ServerUriMaskPlaceholder))
+        {
+            return currentUris != null ? new List<string>(currentUris) : new List<string>();
+        }
 
         return inputUris.Where(u => u != PlatformLoggingConfigConstants.ServerUriMaskPlaceholder).ToList();
     }

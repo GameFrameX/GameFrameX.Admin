@@ -37,7 +37,10 @@ public sealed class LogPagePostgresTests
                     database.Insertable(CreateLog<SystemLogOperationEntity>(2, 50, "historical-admin")).ExecuteCommand();
                     database.Insertable(CreateLog<LogOperationEntity>(1, 100, "current-admin")).ExecuteCommand();
                     var administrator = new SystemUserEntity { Id = 999, Account = "root-account", AccountType = AccountTypeEnum.SuperAdmin, IsDeleted = true };
-                    foreach (var property in administrator.GetType().GetProperties().Where(property => property.PropertyType == typeof(string) && property.CanWrite && property.GetValue(administrator) == null)) property.SetValue(administrator, string.Empty);
+                    foreach (var property in administrator.GetType().GetProperties().Where(property => property.PropertyType == typeof(string) && property.CanWrite && property.GetValue(administrator) == null))
+                    {
+                        property.SetValue(administrator, string.Empty);
+                    }
 
                     database.Insertable(administrator).ExecuteCommand();
                     var rootRow = CreateLog<SystemLogOperationEntity>(3, 25, "root-account");
@@ -93,7 +96,10 @@ public sealed class LogPagePostgresTests
                 {
                     database.CodeFirst.InitTables<SystemLogOperationEntity, LogOperationEntity, SystemUserEntity>();
                     var administrator = new SystemUserEntity { Id = 999, Account = "root-account", AccountType = AccountTypeEnum.SuperAdmin, IsDeleted = true };
-                    foreach (var property in administrator.GetType().GetProperties().Where(property => property.PropertyType == typeof(string) && property.CanWrite && property.GetValue(administrator) == null)) property.SetValue(administrator, string.Empty);
+                    foreach (var property in administrator.GetType().GetProperties().Where(property => property.PropertyType == typeof(string) && property.CanWrite && property.GetValue(administrator) == null))
+                    {
+                        property.SetValue(administrator, string.Empty);
+                    }
 
                     database.Insertable(administrator).ExecuteCommand();
                     // 主键顺序与创建时间顺序相反，且两条历史记录时间相同：默认排序须按创建时间降序、再按主键降序。
@@ -143,7 +149,10 @@ public sealed class LogPagePostgresTests
     private static TLog CreateLog<TLog>(long identity, long timestamp, string account) where TLog : LogOperationFields, new()
     {
         var row = new TLog();
-        foreach (var property in typeof(TLog).GetProperties().Where(property => property.PropertyType == typeof(string) && property.CanWrite)) property.SetValue(row, string.Empty);
+        foreach (var property in typeof(TLog).GetProperties().Where(property => property.PropertyType == typeof(string) && property.CanWrite))
+        {
+            property.SetValue(row, string.Empty);
+        }
 
         row.EventScope = row is SystemLogOperationEntity ? "Global" : "Application";
         row.ApplicationId = row is SystemLogOperationEntity ? null : ReadServiceTestAuthorization.ApplicationId;

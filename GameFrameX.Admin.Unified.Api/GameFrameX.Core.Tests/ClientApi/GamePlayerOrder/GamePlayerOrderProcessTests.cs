@@ -95,12 +95,14 @@ public sealed class GamePlayerOrderProcessTests
                 fixture.GameServer.ReceiptCount);
             Assert.Equal(1, fixture.GameServer.SeenKeys.Count(seen => seen == currencyLedger.IdempotencyKey));
             foreach (var ledger in new[] { settledCurrency, await fixture.LedgerAsync(paid) })
+            {
                 if (ledger.Status == GamePlayerOrderFulfillmentStatusEnum.Success)
                 {
                     var receipt = Assert.Single(fixture.GameServer.Receipts, pair => pair.Key == ledger.IdempotencyKey).Value;
                     Assert.Equal(receipt.ReceiptId, ledger.ReceiptId);
                     Assert.Equal(receipt.CommittedAt, ledger.CommittedAt);
                 }
+            }
 
             // 并发重放支付通知：重复交易只返回重复，不新建账本行，也不再触发发放。
             var grants = fixture.GameServer.GrantCalls;
@@ -112,7 +114,10 @@ public sealed class GamePlayerOrderProcessTests
             Assert.Equal(grants, fixture.GameServer.GrantCalls);
             Assert.Equal(2, await fixture.Db.MainDb.Queryable<GamePlayerOrderFulfillmentEntity>().CountAsync());
 
-            if (fault == "normal") await VerifyManualRetryAsync(fixture, survivor);
+            if (fault == "normal")
+            {
+                await VerifyManualRetryAsync(fixture, survivor);
+            }
         }
     }
 

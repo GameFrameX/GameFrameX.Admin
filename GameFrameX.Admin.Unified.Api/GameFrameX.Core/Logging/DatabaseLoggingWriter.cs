@@ -31,43 +31,71 @@ public class DatabaseLoggingWriter : IDatabaseLoggingWriter, IDisposable
     {
         // C171：同 Host 动态关停——保存后快照 database.enabled=false 时，写路径立即停止落库。
         var loggingConfig = _serviceScope.ServiceProvider.GetService<PlatformLoggingConfigProvider>();
-        if (loggingConfig != null && !loggingConfig.GetSnapshot().Database.IsEnabled) return;
+        if (loggingConfig != null && !loggingConfig.GetSnapshot().Database.IsEnabled)
+        {
+            return;
+        }
 
-        foreach (var logMsg in logMsgs) await WriteSingleAsync(logMsg);
+        foreach (var logMsg in logMsgs)
+        {
+            await WriteSingleAsync(logMsg);
+        }
     }
 
     private async Task WriteSingleAsync(LogMessage logMsg)
     {
         var jsonStr = logMsg.Context?.Get("loggingMonitor")?.ToString();
-        if (string.IsNullOrWhiteSpace(jsonStr)) return;
+        if (string.IsNullOrWhiteSpace(jsonStr))
+        {
+            return;
+        }
 
         var loggingMonitor = JsonNode.Parse(SensitiveLogRedactor.Redact(jsonStr)!)!.AsObject();
 
         // 不记录数据校验日志
-        if (loggingMonitor[MonitorLogFields.Validation] != null) return;
+        if (loggingMonitor[MonitorLogFields.Validation] != null)
+        {
+            return;
+        }
 
         // 获取当前操作者
         string account = "", realName = "", userId = "";
         var authorizationClaims = loggingMonitor[MonitorLogFields.AuthorizationClaims]?.AsArray();
         if (authorizationClaims != null)
+        {
             foreach (var item in authorizationClaims)
             {
-                if (item == null) continue;
+                if (item == null)
+                {
+                    continue;
+                }
 
                 var claimType = (string?)item[MonitorLogFields.Type];
-                if (claimType == ClaimConst.Account) account = (string?)item[MonitorLogFields.Value] ?? string.Empty;
+                if (claimType == ClaimConst.Account)
+                {
+                    account = (string?)item[MonitorLogFields.Value] ?? string.Empty;
+                }
 
-                if (claimType == ClaimConst.RealName) realName = (string?)item[MonitorLogFields.Value] ?? string.Empty;
+                if (claimType == ClaimConst.RealName)
+                {
+                    realName = (string?)item[MonitorLogFields.Value] ?? string.Empty;
+                }
 
-                if (claimType == ClaimConst.UserId) userId = (string?)item[MonitorLogFields.Value] ?? string.Empty;
+                if (claimType == ClaimConst.UserId)
+                {
+                    userId = (string?)item[MonitorLogFields.Value] ?? string.Empty;
+                }
             }
+        }
 
         if (string.IsNullOrWhiteSpace(account))
+        {
             TryFillAccountFromSuccessfulLoginParameters(
                 (string?)loggingMonitor[MonitorLogFields.ActionTypeName],
                 loggingMonitor[MonitorLogFields.Parameters] is { } loginParameters ? JsonHelper.Serialize(loginParameters, JsonSerializerOptions.Default) : null,
                 loggingMonitor[MonitorLogFields.ReturnInformation] is { } loginResult ? JsonHelper.Serialize(loginResult, JsonSerializerOptions.Default) : null,
                 ref account);
+        }
 
         var remoteIPv4 = (string?)loggingMonitor[MonitorLogFields.RemoteIPv4] ?? string.Empty;
         var ipAddressInfo = GetIpAddress(remoteIPv4);
@@ -117,9 +145,14 @@ public class DatabaseLoggingWriter : IDatabaseLoggingWriter, IDisposable
             entity.EventScope = eventScope;
             entity.Exception = loggingMonitor[MonitorLogFields.Exception] is { } exceptionDetails ? JsonHelper.Serialize(exceptionDetails, JsonSerializerOptions.Default) : null;
             if (entity is LogExceptionEntity applicationException)
+            {
                 await db.Insertable(applicationException).ExecuteCommandAsync();
+            }
             else
+            {
                 await db.Insertable((SystemLogExceptionEntity)entity).ExecuteCommandAsync();
+            }
+
             try
             {
                 await _eventPublisher.PublishAsync("Send:ErrorMail", loggingMonitor[MonitorLogFields.Exception]);
@@ -139,13 +172,21 @@ public class DatabaseLoggingWriter : IDatabaseLoggingWriter, IDisposable
             entity.SourceModule = sourceModule;
             entity.EventScope = eventScope;
             if (entity is LogVisitEntity applicationVisit)
+            {
                 await db.Insertable(applicationVisit).ExecuteCommandAsync();
+            }
             else
+            {
                 await db.Insertable((SystemLogVisitEntity)entity).ExecuteCommandAsync();
+            }
+
             return;
         }
 
-        if (!await _systemConfigService.GetConfigValueAsync<bool>(CommonConst.SysOpLog)) return;
+        if (!await _systemConfigService.GetConfigValueAsync<bool>(CommonConst.SysOpLog))
+        {
+            return;
+        }
 
         LogOperationFields operation = applicationId is > 0 ? new LogOperationEntity() : new SystemLogOperationEntity();
         FillOperationFields(operation, ctx);
@@ -154,9 +195,13 @@ public class DatabaseLoggingWriter : IDatabaseLoggingWriter, IDisposable
         operation.EventScope = eventScope;
         operation.Exception = loggingMonitor[MonitorLogFields.Exception] is { } operationException ? JsonHelper.Serialize(operationException, JsonSerializerOptions.Default) : null;
         if (operation is LogOperationEntity applicationOperation)
+        {
             await db.Insertable(applicationOperation).ExecuteCommandAsync();
+        }
         else
+        {
             await db.Insertable((SystemLogOperationEntity)operation).ExecuteCommandAsync();
+        }
     }
 
     /// <summary>
@@ -208,14 +253,26 @@ public class DatabaseLoggingWriter : IDatabaseLoggingWriter, IDisposable
         string? returnInformationJson,
         ref string account)
     {
-        if (!string.Equals(actionTypeName, "Login", StringComparison.Ordinal)) return;
+        if (!string.Equals(actionTypeName, "Login", StringComparison.Ordinal))
+        {
+            return;
+        }
 
-        if (!IsSuccessfulUnifiedReturn(returnInformationJson)) return;
+        if (!IsSuccessfulUnifiedReturn(returnInformationJson))
+        {
+            return;
+        }
 
         var scope = TryReadLoginScope(parametersJson);
-        if (scope == null) return;
+        if (scope == null)
+        {
+            return;
+        }
 
-        if (string.IsNullOrWhiteSpace(account) && !string.IsNullOrWhiteSpace(scope.Account)) account = scope.Account;
+        if (string.IsNullOrWhiteSpace(account) && !string.IsNullOrWhiteSpace(scope.Account))
+        {
+            account = scope.Account;
+        }
     }
 
     /// <summary>
@@ -225,7 +282,10 @@ public class DatabaseLoggingWriter : IDatabaseLoggingWriter, IDisposable
     /// <returns>是否成功。</returns>
     internal static bool IsSuccessfulUnifiedReturn(string? returnInformationJson)
     {
-        if (string.IsNullOrWhiteSpace(returnInformationJson)) return false;
+        if (string.IsNullOrWhiteSpace(returnInformationJson))
+        {
+            return false;
+        }
 
         try
         {
@@ -250,24 +310,38 @@ public class DatabaseLoggingWriter : IDatabaseLoggingWriter, IDisposable
     /// <returns>登录范围。</returns>
     internal static LoginScope? TryReadLoginScope(string? parametersJson)
     {
-        if (string.IsNullOrWhiteSpace(parametersJson)) return null;
+        if (string.IsNullOrWhiteSpace(parametersJson))
+        {
+            return null;
+        }
 
         try
         {
             using (var document = JsonDocument.Parse(parametersJson))
             {
-                if (document.RootElement.ValueKind != JsonValueKind.Array) return null;
+                if (document.RootElement.ValueKind != JsonValueKind.Array)
+                {
+                    return null;
+                }
 
                 foreach (var parameter in document.RootElement.EnumerateArray())
                 {
                     if (!TryGetProperty(parameter, "value", out var value)
                         || value.ValueKind != JsonValueKind.Object)
+                    {
                         continue;
+                    }
 
                     var scope = new LoginScope();
-                    if (TryGetProperty(value, "account", out var account) && account.ValueKind == JsonValueKind.String) scope.Account = account.GetString();
+                    if (TryGetProperty(value, "account", out var account) && account.ValueKind == JsonValueKind.String)
+                    {
+                        scope.Account = account.GetString();
+                    }
 
-                    if (!string.IsNullOrWhiteSpace(scope.Account)) return scope;
+                    if (!string.IsNullOrWhiteSpace(scope.Account))
+                    {
+                        return scope;
+                    }
                 }
             }
         }
@@ -316,12 +390,16 @@ public class DatabaseLoggingWriter : IDatabaseLoggingWriter, IDisposable
     private static bool TryGetProperty(JsonElement element, string name, out JsonElement value)
     {
         if (element.ValueKind == JsonValueKind.Object)
+        {
             foreach (var property in element.EnumerateObject())
+            {
                 if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase))
                 {
                     value = property.Value;
                     return true;
                 }
+            }
+        }
 
         value = default;
         return false;

@@ -59,7 +59,10 @@ internal sealed class ClientApiRecordingHttpHandler : HttpMessageHandler
         _requestUris.Add(uri?.ToString() ?? string.Empty);
         var path = uri?.AbsolutePath ?? string.Empty;
         _requestPaths.Add(path);
-        if (request.Content != null) _requestBodies.Add(await request.Content.ReadAsStringAsync(cancellationToken));
+        if (request.Content != null)
+        {
+            _requestBodies.Add(await request.Content.ReadAsStringAsync(cancellationToken));
+        }
 
         var key = _responses.ContainsKey(uri?.ToString() ?? string.Empty)
             ? uri!.ToString()

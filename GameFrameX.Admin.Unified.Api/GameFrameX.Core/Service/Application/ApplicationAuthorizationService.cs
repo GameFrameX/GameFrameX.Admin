@@ -51,7 +51,10 @@ public class ApplicationAuthorizationService
     public static long? ReadRequestedApplicationId(HttpRequest request)
     {
         var values = request.Headers[ApplicationIdHeaderName];
-        if (values.Count != 1 || !long.TryParse(values[0], out var applicationId) || applicationId <= 0) return null;
+        if (values.Count != 1 || !long.TryParse(values[0], out var applicationId) || applicationId <= 0)
+        {
+            return null;
+        }
 
         return applicationId;
     }
@@ -68,7 +71,10 @@ public class ApplicationAuthorizationService
     /// <returns>已授权且仍然有效的应用Id / Ids of the authorized applications that are still effective</returns>
     public async Task<List<long>> GetAccessibleApplicationIdsAsync(long userId)
     {
-        if (userId <= 0) return new List<long>();
+        if (userId <= 0)
+        {
+            return new List<long>();
+        }
 
         // 关键逻辑：显式过滤启用与删除标记。超级管理员请求不挂全局查询过滤器，不能依赖过滤器兜底。
         var applications = await _applications.AsQueryable()
@@ -108,14 +114,23 @@ public class ApplicationAuthorizationService
         _ = superAdministrator;
 
         // 关键逻辑：缺目标应用、应用不存在或已停用、非成员三种情况统一返回“不存在”，不泄露应用是否存在。
-        if (requestedApplicationId is not > 0 || !await ApplicationExistsAsync(requestedApplicationId.Value)) return ApplicationEndpointDecision.ApplicationNotFound;
+        if (requestedApplicationId is not > 0 || !await ApplicationExistsAsync(requestedApplicationId.Value))
+        {
+            return ApplicationEndpointDecision.ApplicationNotFound;
+        }
 
         var roles = await GetMemberRolesAsync(userId, requestedApplicationId.Value);
-        if (roles.Count == 0) return ApplicationEndpointDecision.ApplicationNotFound;
+        if (roles.Count == 0)
+        {
+            return ApplicationEndpointDecision.ApplicationNotFound;
+        }
 
         // 关键逻辑：平台身份不传导到应用。超级管理员不走放行，动作权限只由其在该应用持有的有效角色决定；
         // 持只读模板的超级管理员与普通只读成员同等对待。
-        if (roles.Any(role => role.IsApplicationAdministrator)) return ApplicationEndpointDecision.Allowed;
+        if (roles.Any(role => role.IsApplicationAdministrator))
+        {
+            return ApplicationEndpointDecision.Allowed;
+        }
 
         return await HasBoundActionAsync(roles, entry) ? ApplicationEndpointDecision.Allowed : ApplicationEndpointDecision.ActionForbidden;
     }
@@ -132,12 +147,18 @@ public class ApplicationAuthorizationService
     /// <exception cref="GameFrameX.Core.Exceptions.BusinessException">应用不存在或已停用时抛出 / Thrown when the application does not exist or is disabled</exception>
     public async Task<ApplicationEntity> RequireApplicationAsync(long applicationId)
     {
-        if (applicationId <= 0) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (applicationId <= 0)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
 
         var application = await _applications.AsQueryable()
             .Where(item => item.Id == applicationId && item.IsEnabled == true && item.IsDeleted == false)
             .FirstAsync();
-        if (application == null) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (application == null)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
 
         return application;
     }
@@ -156,7 +177,10 @@ public class ApplicationAuthorizationService
     {
         _ = await RequireApplicationAsync(applicationId);
         var roles = await GetMemberRolesAsync(userId, applicationId);
-        if (roles.Count == 0) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (roles.Count == 0)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
 
         return roles;
     }
@@ -173,13 +197,19 @@ public class ApplicationAuthorizationService
     /// <returns>有效角色模板列表；平台角色、停用或软删的角色不计入 / The effective role templates; platform roles and disabled or deleted roles are excluded</returns>
     public async Task<List<ApplicationMemberRole>> GetMemberRolesAsync(long userId, long applicationId)
     {
-        if (userId <= 0) return new List<ApplicationMemberRole>();
+        if (userId <= 0)
+        {
+            return new List<ApplicationMemberRole>();
+        }
 
         var memberRoleIds = await _members.AsQueryable()
             .Where(member => member.ApplicationId == applicationId && member.UserId == userId)
             .Select(member => member.RoleId)
             .ToListAsync();
-        if (memberRoleIds.Count == 0) return new List<ApplicationMemberRole>();
+        if (memberRoleIds.Count == 0)
+        {
+            return new List<ApplicationMemberRole>();
+        }
 
         // 关键逻辑：只认启用且未删除的应用角色模板，显式过滤而不依赖全局查询过滤器。
         return await _roles.AsQueryable()
@@ -214,17 +244,27 @@ public class ApplicationAuthorizationService
     /// </summary>
     private async Task<bool> HasBoundActionAsync(List<ApplicationMemberRole> roles, EndpointPermissionEntry entry)
     {
-        if (entry.BoundMenuIds.Count == 0) return false;
+        if (entry.BoundMenuIds.Count == 0)
+        {
+            return false;
+        }
 
         var roleIds = roles.Select(role => role.RoleId).ToList();
         var ownMenuIds = (await _roleMenus.AsQueryable()
             .Where(binding => roleIds.Contains(binding.RoleId))
             .Select(binding => binding.MenuId)
             .ToListAsync()).ToHashSet();
-        if (ownMenuIds.Count == 0) return false;
+        if (ownMenuIds.Count == 0)
+        {
+            return false;
+        }
 
         var candidateIds = ownMenuIds.Where(entry.BoundMenuIds.Contains).ToList();
-        if (candidateIds.Count == 0) return false;
+        if (candidateIds.Count == 0)
+        {
+            return false;
+        }
+
         var isReadOnly = string.Equals(entry.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) || IsDeclaredReadAction(entry);
         var granted = await _menus.AsQueryable()
             .Where(menu => candidateIds.Contains(menu.Id) && menu.IsEnabled == true && menu.IsDeleted == false)
@@ -242,7 +282,10 @@ public class ApplicationAuthorizationService
         var endpoint = context?.GetEndpoint() as Microsoft.AspNetCore.Routing.RouteEndpoint;
         if (endpoint?.RoutePattern.RawText == null || !string.Equals(context!.Request.Method, entry.HttpMethod, StringComparison.OrdinalIgnoreCase)
                                                    || !string.Equals(ApiEndpointIdentity.NormalizeRoutePath(endpoint.RoutePattern.RawText), entry.RoutePath, StringComparison.OrdinalIgnoreCase))
+        {
             return false;
+        }
+
         return endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>()?.MethodInfo
             .IsDefined(typeof(ApplicationReadActionAttribute), true) == true;
     }

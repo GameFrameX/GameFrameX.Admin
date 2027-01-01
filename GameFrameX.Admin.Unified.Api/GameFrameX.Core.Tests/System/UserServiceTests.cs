@@ -11,7 +11,10 @@ public class UserServiceTests
 
         UserService.NormalizeNewUser(user);
 
-        foreach (var property in typeof(UserEntity).GetProperties().Where(u => u.PropertyType == typeof(string) && u.CanWrite)) Assert.NotNull(property.GetValue(user));
+        foreach (var property in typeof(UserEntity).GetProperties().Where(u => u.PropertyType == typeof(string) && u.CanWrite))
+        {
+            Assert.NotNull(property.GetValue(user));
+        }
 
         Assert.Equal("demo", user.Account);
         Assert.Equal(string.Empty, user.Avatar);

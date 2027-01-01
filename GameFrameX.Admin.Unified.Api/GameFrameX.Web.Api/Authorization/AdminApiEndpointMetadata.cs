@@ -27,12 +27,21 @@ public static class AdminApiEndpointMetadata
         var header = ApplicationHeaderRequirement.Required;
         if (Find<MixedScopedAttribute>() != null)
             // 混合资源由服务根据实际对象校验应用或平台权限。
+        {
             header = ApplicationHeaderRequirement.Optional;
+        }
         else if (isPublic)
+        {
             header = ApplicationHeaderRequirement.None;
+        }
         else if (authenticated != null)
+        {
             header = authenticated.ApplicationHeader;
-        else if (platform) header = ApplicationHeaderRequirement.None;
+        }
+        else if (platform)
+        {
+            header = ApplicationHeaderRequirement.None;
+        }
 
         return (isPublic, authenticated != null, platform, header);
     }

@@ -48,14 +48,25 @@ public class GameMailDeliveryJob : IScheduleJob
                         ?? throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
         var applicationId = await RequireDeliveryAsync(execution);
         var mailId = execution.MailId;
-        if (mailId <= 0) return Task.CompletedTask;
+        if (mailId <= 0)
+        {
+            return Task.CompletedTask;
+        }
+
         _logger.LogInformation("GameMailDeliveryJob 执行时间: {ExecutionTime}, MailId: {MailId}", DateTime.Now, mailId);
 
         // 已发送可正常结束；发送中和未知结果必须保留待核对，不能当成成功清理任务。
         var gameMailEntity = await _mailRepository.GetSingleAsync(u => u.Id == mailId && u.ApplicationId == applicationId && u.IsDeleted == false, cancellationToken)
                              ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        if (gameMailEntity.Status == GameMailStatus.Sent) return Task.CompletedTask;
-        if (gameMailEntity.Status != GameMailStatus.Draft) throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
+        if (gameMailEntity.Status == GameMailStatus.Sent)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (gameMailEntity.Status != GameMailStatus.Draft)
+        {
+            throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
+        }
 
         var gameAreaEntity = await _gameAreaEntityRepository.GetSingleAsync(u => u.Id == gameMailEntity.AreaId && u.IsDeleted == false, cancellationToken)
                              ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
@@ -76,7 +87,10 @@ public class GameMailDeliveryJob : IScheduleJob
             playerIdArray = _gamePlayerEntityRepository.AsQueryable()
                 .Where(u => gameMailEntity.AreaId == u.AreaId && u.IsDeleted == false && playerIdList.Contains(u.Id.ToString()))
                 .ToList(m => m.Id);
-            if (playerIdArray.Count != playerIdList.Distinct().Count()) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            if (playerIdArray.Count != playerIdList.Distinct().Count())
+            {
+                throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            }
         }
 
         var reqPostMailRequest = new PostMailRequest
@@ -95,7 +109,10 @@ public class GameMailDeliveryJob : IScheduleJob
             // 发送邮件
             var items = JsonHelper.Deserialize<List<GamePropItem>>(gameMailEntity.AttachmentsJson);
             reqPostMailRequest.Items = items;
-            foreach (var gamePropItemEntity in reqPostMailRequest.Items) gamePropItemEntity.Id = gamePropItemEntity.ItemId;
+            foreach (var gamePropItemEntity in reqPostMailRequest.Items)
+            {
+                gamePropItemEntity.Id = gamePropItemEntity.ItemId;
+            }
         }
 
         await ClaimCurrentInstructionAsync(execution, gameMailEntity);
@@ -124,12 +141,18 @@ public class GameMailDeliveryJob : IScheduleJob
             {
                 // 指令行快照登记到认领事务：提交前以版本条件确认指令未被并发改写。
                 var instruction = await RowVersionGuard.ReadAsync<GameTimeJobEntity>(db, execution.JobId.Value);
-                if (instruction != null) ParentSnapshots.Track(instruction);
+                if (instruction != null)
+                {
+                    ParentSnapshots.Track(instruction);
+                }
             }
 
             await RequireDeliveryAsync(execution);
         });
-        if (!claimed) throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
+        if (!claimed)
+        {
+            throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
+        }
     }
 
     private Task<long> RequireDeliveryAsync(ApplicationExecutionContext execution)

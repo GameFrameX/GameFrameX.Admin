@@ -86,7 +86,10 @@ public sealed class SchedulerTriggerLoopTests
             var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
             while (DateTime.UtcNow < deadline)
             {
-                if (condition()) break;
+                if (condition())
+                {
+                    break;
+                }
 
                 await Task.Delay(TimeSpan.FromMilliseconds(100));
             }
@@ -104,7 +107,10 @@ public sealed class SchedulerTriggerLoopTests
     {
         var services = new ServiceCollection();
         services.AddSingleton<ISchedulerFactory, ProjectSchedulerFactory>();
-        if (includePersistence) services.AddSingleton<IJobPersistence, NoOperationJobPersistence>();
+        if (includePersistence)
+        {
+            services.AddSingleton<IJobPersistence, NoOperationJobPersistence>();
+        }
 
         return services.BuildServiceProvider();
     }

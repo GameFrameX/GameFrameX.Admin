@@ -48,7 +48,10 @@ public class ApplicationService : BaseSystemService
     {
         // 关键逻辑：操作者只取登录态，不接受任何入参指定的创建者。
         var operatorId = CurrentUserContext.UserId;
-        if (operatorId <= 0) throw BusinessError.Oh(AuthErrorCode.Unauthorized);
+        if (operatorId <= 0)
+        {
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized);
+        }
 
         var code = input.Code.Trim();
         var name = input.Name.Trim();
@@ -59,10 +62,16 @@ public class ApplicationService : BaseSystemService
                 SystemUserBase? creator = CurrentUserContext.SuperAdmin
                     ? await RowVersionGuard.ReadAsync<SystemUserEntity>(_applications.Context, operatorId)
                     : await RowVersionGuard.ReadAsync<UserEntity>(_applications.Context, operatorId);
-                if (creator == null || creator.IsDeleted != false || creator.IsEnabled == false) throw BusinessError.Oh(AuthErrorCode.Unauthorized);
+                if (creator == null || creator.IsDeleted != false || creator.IsEnabled == false)
+                {
+                    throw BusinessError.Oh(AuthErrorCode.Unauthorized);
+                }
 
                 // 关键逻辑：应用与管理员成员关系同事务写入，任一步失败整体回滚，不留孤立应用。
-                if (await _applications.AsQueryable().AnyAsync(item => item.Code == code || (item.Name == name && item.IsDeleted == false))) throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
+                if (await _applications.AsQueryable().AnyAsync(item => item.Code == code || (item.Name == name && item.IsDeleted == false)))
+                {
+                    throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
+                }
 
                 var administratorRoleId = await _roles.AsQueryable()
                     .Where(role => role.Code == CommonConst.ApplicationAdministratorRole)
@@ -74,7 +83,9 @@ public class ApplicationService : BaseSystemService
                 if (template == null || template.Code != CommonConst.ApplicationAdministratorRole
                                      || template.IsEnabled != true || template.IsDeleted != false
                                      || template.Usage != Entity.Enum.RoleUsageEnum.ApplicationTemplate || !template.IsApplicationAdministrator)
+                {
                     throw new InvalidOperationException("内置应用管理员角色模板缺失，无法创建应用。");
+                }
 
                 var application = await _applications.AsInsertable(new ApplicationEntity
                 {
@@ -95,7 +106,10 @@ public class ApplicationService : BaseSystemService
 
                 // 提交前确认创建者账号与管理员模板快照未被并发修改：账号删除、模板停用或删除先提交时冲突重试，重试后复查拒绝。
                 await RowVersionGuard.ConfirmUnchangedAsync(_applications.Context, creator);
-                if (template != null) await RowVersionGuard.ConfirmUnchangedAsync(_roles.Context, template);
+                if (template != null)
+                {
+                    await RowVersionGuard.ConfirmUnchangedAsync(_roles.Context, template);
+                }
             });
         }
         catch (Exception exception) when (IsUniqueConstraintViolation(exception))
@@ -152,7 +166,10 @@ public class ApplicationService : BaseSystemService
         for (var current = exception; current != null; current = current.InnerException!)
         {
             var message = current.Message;
-            if (message.Contains("23505", StringComparison.Ordinal) || message.Contains("UNIQUE constraint", StringComparison.OrdinalIgnoreCase)) return true;
+            if (message.Contains("23505", StringComparison.Ordinal) || message.Contains("UNIQUE constraint", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
         }
 
         return false;

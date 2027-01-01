@@ -81,7 +81,11 @@ public class EntityStringLengthContractTests
     {
         var lines = File.ReadAllLines(path);
         for (var i = 0; i < lines.Length; i++)
+        {
             if (patterns.Any(pattern => pattern.IsMatch(lines[i])))
+            {
                 yield return $"{Path.GetFileName(path)}:{i + 1}:{lines[i].Trim()}";
+            }
+        }
     }
 }

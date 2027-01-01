@@ -90,7 +90,11 @@ public sealed class DeliveryMergeMutationTests
                 Assert.NotNull(plan);
                 Assert.Equal(sources, plan.SourceServerIds);
                 Assert.False(string.IsNullOrWhiteSpace(plan.FailureMessage));
-                if (action == "execute_server_merge") Assert.Equal(GameAreaMergePlanStatus.Executing, plan.Status);
+                if (action == "execute_server_merge")
+                {
+                    Assert.Equal(GameAreaMergePlanStatus.Executing, plan.Status);
+                }
+
                 calls.Add(action);
                 if (unknown && action == "execute_server_merge")
                 {
@@ -118,8 +122,12 @@ public sealed class DeliveryMergeMutationTests
                     OnlineAdminApiPrefix = "online/admin", IsEnabled = true, IsDeleted = false, RowVersion = 0
                 };
                 foreach (var property in typeof(GameAreaEntity).GetProperties().Where(p => p.CanWrite && p.PropertyType == typeof(string)))
+                {
                     if (property.GetValue(area) == null)
+                    {
                         property.SetValue(area, string.Empty);
+                    }
+                }
 
                 await db.Insertable(area).ExecuteCommandAsync();
                 participants.Add(area);
@@ -134,8 +142,12 @@ public sealed class DeliveryMergeMutationTests
                     OnlineAdminApiPrefix = "online/admin", IsEnabled = true, IsDeleted = false, RowVersion = 0
                 };
                 foreach (var property in typeof(GameAreaEntity).GetProperties().Where(p => p.CanWrite && p.PropertyType == typeof(string)))
+                {
                     if (property.GetValue(area) == null)
+                    {
                         property.SetValue(area, string.Empty);
+                    }
+                }
 
                 await db.Insertable(area).ExecuteCommandAsync();
                 controls.Add(area);
@@ -179,7 +191,10 @@ public sealed class DeliveryMergeMutationTests
                                         {
                                             Assert.NotEqual(HttpStatusCode.OK, repeated.StatusCode);
                                             Assert.Equal(1, calls.Count(action => action == "execute_server_merge"));
-                                            foreach (var source in participants.Skip(1)) Assert.NotEqual(GameServerStatus.Merged, (await db.Queryable<GameAreaEntity>().InSingleAsync(source.Id)).ServerStatus);
+                                            foreach (var source in participants.Skip(1))
+                                            {
+                                                Assert.NotEqual(GameServerStatus.Merged, (await db.Queryable<GameAreaEntity>().InSingleAsync(source.Id)).ServerStatus);
+                                            }
                                         }
                                     }
                                     else
@@ -212,7 +227,11 @@ public sealed class DeliveryMergeMutationTests
                                     var control = await db.Queryable<GameAreaMergePlanEntity>().InSingleAsync(controlPlan.Id);
                                     Assert.Equal(GameAreaMergePlanStatus.Approved, control.Status);
                                     Assert.Equal(controlPlan.RowVersion, control.RowVersion);
-                                    foreach (var area in controls) Assert.True((await db.Queryable<GameAreaEntity>().InSingleAsync(area.Id)).IsEnabled);
+                                    foreach (var area in controls)
+                                    {
+                                        Assert.True((await db.Queryable<GameAreaEntity>().InSingleAsync(area.Id)).IsEnabled);
+                                    }
+
                                     _output.WriteLine(JsonSerializer.Serialize(new
                                     {
                                         kind = "other-application-control", fixture.ApplicationB,
@@ -227,7 +246,11 @@ public sealed class DeliveryMergeMutationTests
         }
         finally
         {
-            if (remote != null) await remote.DisposeAsync();
+            if (remote != null)
+            {
+                await remote.DisposeAsync();
+            }
+
             await fixture.DisposeAsync();
         }
     }
@@ -245,8 +268,12 @@ public sealed class DeliveryMergeMutationTests
             {
                 var area = new GameAreaEntity { Name = name, ApplicationId = fixture.ApplicationA, IsDeleted = false, IsEnabled = true, RowVersion = 0 };
                 foreach (var property in typeof(GameAreaEntity).GetProperties().Where(p => p.CanWrite && p.PropertyType == typeof(string)))
+                {
                     if (property.GetValue(area) == null)
+                    {
                         property.SetValue(area, string.Empty);
+                    }
+                }
 
                 await db.Insertable(area).ExecuteCommandAsync();
                 areas.Add(area);
@@ -274,7 +301,10 @@ public sealed class DeliveryMergeMutationTests
                         kind = "merge-cancel", fixture.ApplicationA, stored.Id, stored.RowVersion,
                         stored.Status, stored.CancelledByOperatorId, stored.CancelledTime, stored.CancellationReason
                     }));
-                    foreach (var area in areas) Assert.True((await db.Queryable<GameAreaEntity>().InSingleAsync(area.Id)).IsEnabled);
+                    foreach (var area in areas)
+                    {
+                        Assert.True((await db.Queryable<GameAreaEntity>().InSingleAsync(area.Id)).IsEnabled);
+                    }
                 }
             }
         }

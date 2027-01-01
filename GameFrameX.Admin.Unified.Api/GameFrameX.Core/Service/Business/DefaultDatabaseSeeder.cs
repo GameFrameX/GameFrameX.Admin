@@ -34,7 +34,10 @@ public static class DefaultDatabaseSeeder
         var hasAny = database.Queryable<ObjectStorageConfigEntity>()
             .Filter(null, true)
             .Any();
-        if (hasAny) return;
+        if (hasAny)
+        {
+            return;
+        }
 
         database.Insertable(BuildDefaultObjectStorageConfig()).ExecuteCommand();
     }
@@ -43,7 +46,10 @@ public static class DefaultDatabaseSeeder
     internal static void Upsert<T>(SqlSugarScopeProvider database, IEnumerable<T> data) where T : class, new()
     {
         var items = data.ToList();
-        if (items.Count == 0) return;
+        if (items.Count == 0)
+        {
+            return;
+        }
 
         var entityInfo = database.EntityMaintenance.GetEntityInfo<T>();
         var primaryKeyColumns = entityInfo.Columns.Where(u => u.IsPrimarykey).Select(u => u.PropertyName).ToArray();

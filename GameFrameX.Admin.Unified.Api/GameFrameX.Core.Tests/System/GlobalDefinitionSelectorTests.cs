@@ -184,6 +184,9 @@ public sealed class GlobalDefinitionSelectorTests : IDisposable
     public void Dispose()
     {
         _database.Dispose();
-        if (File.Exists(_databasePath)) File.Delete(_databasePath);
+        if (File.Exists(_databasePath))
+        {
+            File.Delete(_databasePath);
+        }
     }
 }

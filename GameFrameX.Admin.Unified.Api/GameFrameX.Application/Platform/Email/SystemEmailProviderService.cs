@@ -116,12 +116,21 @@ public class SystemEmailProviderService
     /// </summary>
     public async Task<bool> SendTestEmailAsync(SystemEmailProviderTestSendRequest input)
     {
-        if (input == null) throw BusinessError.Oh(PlatformConfigErrorCode.TestEmailRequired);
+        if (input == null)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.TestEmailRequired);
+        }
 
-        if (input.Id <= 0) throw BusinessError.Oh(PlatformConfigErrorCode.EmailIdentifierRequired);
+        if (input.Id <= 0)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.EmailIdentifierRequired);
+        }
 
         var entity = await Repository.GetFirstAsync(e => e.Id == input.Id && e.IsEnabled == true);
-        if (entity == null) throw BusinessError.Oh(PlatformConfigErrorCode.EmailUnavailable);
+        if (entity == null)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.EmailUnavailable);
+        }
 
         EmailSendResult result;
         try
@@ -148,7 +157,10 @@ public class SystemEmailProviderService
     /// </summary>
     private static void MaskSensitiveFields(SystemEmailProviderResponse output)
     {
-        if (output == null) return;
+        if (output == null)
+        {
+            return;
+        }
 
         output.UserName = SensitiveFieldMask.MaskIfNotEmpty(output.UserName);
         output.Password = SensitiveFieldMask.MaskIfNotEmpty(output.Password);
@@ -173,20 +185,35 @@ public class SystemEmailProviderService
     /// </summary>
     private static void ValidateProviderRequiredFields(string provider, string? defaultFromEmail, string? host, int? port, string? secretId, string? secretKey, ulong? templateId)
     {
-        if (string.IsNullOrWhiteSpace(defaultFromEmail)) throw BusinessError.Oh(PlatformConfigErrorCode.SenderRequired);
+        if (string.IsNullOrWhiteSpace(defaultFromEmail))
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.SenderRequired);
+        }
 
         if (string.Equals(provider, "Smtp", StringComparison.OrdinalIgnoreCase))
         {
-            if (string.IsNullOrWhiteSpace(host)) throw BusinessError.Oh(PlatformConfigErrorCode.MailHostRequired);
+            if (string.IsNullOrWhiteSpace(host))
+            {
+                throw BusinessError.Oh(PlatformConfigErrorCode.MailHostRequired);
+            }
 
-            if (!port.HasValue || port.Value <= 0) throw BusinessError.Oh(PlatformConfigErrorCode.MailPortInvalid);
+            if (!port.HasValue || port.Value <= 0)
+            {
+                throw BusinessError.Oh(PlatformConfigErrorCode.MailPortInvalid);
+            }
         }
 
         if (string.Equals(provider, "TencentCloudSes", StringComparison.OrdinalIgnoreCase))
         {
-            if (string.IsNullOrWhiteSpace(secretId) || string.IsNullOrWhiteSpace(secretKey)) throw BusinessError.Oh(PlatformConfigErrorCode.EmailCredentialsRequired);
+            if (string.IsNullOrWhiteSpace(secretId) || string.IsNullOrWhiteSpace(secretKey))
+            {
+                throw BusinessError.Oh(PlatformConfigErrorCode.EmailCredentialsRequired);
+            }
 
-            if (!templateId.HasValue || templateId.Value == 0) throw BusinessError.Oh(PlatformConfigErrorCode.EmailTemplateRequired);
+            if (!templateId.HasValue || templateId.Value == 0)
+            {
+                throw BusinessError.Oh(PlatformConfigErrorCode.EmailTemplateRequired);
+            }
         }
     }
 }

@@ -30,7 +30,10 @@ public sealed class PackageBuildReportService
         {
             var package = await ApplicationResourceQuery.EnabledPackages(_packages.Context, applicationId)
                 .FirstAsync(candidate => candidate.Id == input.PackageId);
-            if (package == null) throw new BadHttpRequestException("分包归属不一致", StatusCodes.Status404NotFound);
+            if (package == null)
+            {
+                throw new BadHttpRequestException("分包归属不一致", StatusCodes.Status404NotFound);
+            }
 
             var language = string.IsNullOrWhiteSpace(input.Language) ? GameDimensionConst.LanguageDefault : input.Language;
             switch (input.ReportType?.Trim().ToLowerInvariant())

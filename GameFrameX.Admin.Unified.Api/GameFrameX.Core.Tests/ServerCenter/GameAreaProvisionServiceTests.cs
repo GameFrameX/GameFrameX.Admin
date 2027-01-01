@@ -283,7 +283,10 @@ public sealed class GameAreaProvisionServiceTests : IDisposable
                 if (path.EndsWith("register_server_open", StringComparison.Ordinal))
                 {
                     RegistrationCount++;
-                    if (RegistrationFailures-- > 0) return OnlineReply(new { }, 8001);
+                    if (RegistrationFailures-- > 0)
+                    {
+                        return OnlineReply(new { }, 8001);
+                    }
 
                     Registered = true;
                     if (LoseRegistrationResponse)

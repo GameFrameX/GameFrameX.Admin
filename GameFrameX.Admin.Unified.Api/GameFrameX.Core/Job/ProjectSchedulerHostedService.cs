@@ -39,17 +39,25 @@ public sealed class ProjectSchedulerHostedService : BackgroundService
 
     private async Task RunAsync(CancellationToken stoppingToken)
     {
-        foreach (var builder in ProjectTypeCatalog.EffectiveTypes.ScanToBuilders()) _schedulerFactory.AddJob(builder);
+        foreach (var builder in ProjectTypeCatalog.EffectiveTypes.ScanToBuilders())
+        {
+            _schedulerFactory.AddJob(builder);
+        }
 
         foreach (var persistence in _persistences)
         {
             var builders = await persistence.PreloadAsync(stoppingToken);
-            foreach (var builder in builders) _schedulerFactory.AddJob(builder);
+            foreach (var builder in builders)
+            {
+                _schedulerFactory.AddJob(builder);
+            }
         }
 
         if (_persistences.Count == 0)
             // GFX_DISABLE_SCHEDULE=1：保持既有"只注册占位"语义，不启动触发循环。
+        {
             return;
+        }
 
         await PersistRegisteredJobsAsync(stoppingToken);
         await RunTriggerLoopAsync(stoppingToken);
@@ -61,10 +69,14 @@ public sealed class ProjectSchedulerHostedService : BackgroundService
     /// </summary>
     private async Task PersistRegisteredJobsAsync(CancellationToken stoppingToken)
     {
-        if (_schedulerFactory is not ProjectSchedulerFactory factory) return;
+        if (_schedulerFactory is not ProjectSchedulerFactory factory)
+        {
+            return;
+        }
 
         foreach (var scheduler in factory.GetJobSnapshot())
         foreach (var persistence in _persistences)
+        {
             try
             {
                 await persistence.PersistRegisteredAsync(scheduler.GetJobBuilder().Detail, scheduler.GetTriggerSnapshot(), stoppingToken);
@@ -73,6 +85,7 @@ public sealed class ProjectSchedulerHostedService : BackgroundService
             {
                 _logger?.LogError(exception, "作业 {JobId} 注册期持久化失败", scheduler.JobId);
             }
+        }
     }
 
     /// <summary>
@@ -113,21 +126,36 @@ public sealed class ProjectSchedulerHostedService : BackgroundService
 
     private void EvaluateAndFire(DateTime now)
     {
-        if (_schedulerFactory is not ProjectSchedulerFactory factory) return;
+        if (_schedulerFactory is not ProjectSchedulerFactory factory)
+        {
+            return;
+        }
 
-        if (factory.IsPausedAll()) return;
+        if (factory.IsPausedAll())
+        {
+            return;
+        }
 
         foreach (var scheduler in factory.GetJobSnapshot())
         {
-            if (scheduler.IsPaused() || scheduler.JobType == null) continue;
+            if (scheduler.IsPaused() || scheduler.JobType == null)
+            {
+                continue;
+            }
 
-            foreach (var trigger in scheduler.GetTriggerSnapshot()) EvaluateTrigger(scheduler, trigger, now);
+            foreach (var trigger in scheduler.GetTriggerSnapshot())
+            {
+                EvaluateTrigger(scheduler, trigger, now);
+            }
         }
     }
 
     private void EvaluateTrigger(ProjectScheduler scheduler, Trigger trigger, DateTime now)
     {
-        if (trigger.Status == TriggerStatus.Pause || trigger.Status == TriggerStatus.Completed) return;
+        if (trigger.Status == TriggerStatus.Pause || trigger.Status == TriggerStatus.Completed)
+        {
+            return;
+        }
 
         if (trigger.EndTime != null && now > trigger.EndTime)
         {
@@ -150,7 +178,10 @@ public sealed class ProjectSchedulerHostedService : BackgroundService
             }
 
             var initialNext = TriggerSchedule.GetNextOccurrence(trigger, now);
-            if (trigger.StartTime != null && trigger.StartTime > now) initialNext = trigger.StartTime;
+            if (trigger.StartTime != null && trigger.StartTime > now)
+            {
+                initialNext = trigger.StartTime;
+            }
 
             trigger.NextRunTime = initialNext;
             if (initialNext == null)
@@ -165,7 +196,10 @@ public sealed class ProjectSchedulerHostedService : BackgroundService
         }
 
 
-        if (trigger.NextRunTime <= now) Fire(scheduler, trigger, now);
+        if (trigger.NextRunTime <= now)
+        {
+            Fire(scheduler, trigger, now);
+        }
     }
 
     private void Fire(ProjectScheduler scheduler, Trigger trigger, DateTime now)
@@ -183,7 +217,10 @@ public sealed class ProjectSchedulerHostedService : BackgroundService
         trigger.NumberOfRuns++;
         trigger.LastRunTime = now;
         trigger.NextRunTime = TriggerSchedule.GetNextOccurrence(trigger, now);
-        if (trigger.MaxNumberOfRuns > 0 && trigger.NumberOfRuns >= trigger.MaxNumberOfRuns) trigger.Status = TriggerStatus.Completed;
+        if (trigger.MaxNumberOfRuns > 0 && trigger.NumberOfRuns >= trigger.MaxNumberOfRuns)
+        {
+            trigger.Status = TriggerStatus.Completed;
+        }
 
         _ = Task.Run(async () =>
         {

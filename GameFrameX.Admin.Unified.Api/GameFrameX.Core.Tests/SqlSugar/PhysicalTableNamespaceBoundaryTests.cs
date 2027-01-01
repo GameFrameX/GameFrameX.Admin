@@ -116,7 +116,10 @@ public class PhysicalTableNamespaceBoundaryTests
         var current = type.BaseType;
         while (current != null && current != typeof(object))
         {
-            foreach (var property in current.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)) baseNames.Add(property.Name);
+            foreach (var property in current.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+            {
+                baseNames.Add(property.Name);
+            }
 
             current = current.BaseType;
         }
@@ -130,9 +133,15 @@ public class PhysicalTableNamespaceBoundaryTests
     {
         return property.CustomAttributes.Any(attribute =>
         {
-            if (!JsonRenameAttributeNames.Contains(attribute.AttributeType.FullName, StringComparer.Ordinal)) return false;
+            if (!JsonRenameAttributeNames.Contains(attribute.AttributeType.FullName, StringComparer.Ordinal))
+            {
+                return false;
+            }
 
-            if (attribute.AttributeType.FullName == "System.Runtime.Serialization.DataMemberAttribute") return attribute.NamedArguments.Any(argument => argument.MemberName == "Name");
+            if (attribute.AttributeType.FullName == "System.Runtime.Serialization.DataMemberAttribute")
+            {
+                return attribute.NamedArguments.Any(argument => argument.MemberName == "Name");
+            }
 
             return true;
         });

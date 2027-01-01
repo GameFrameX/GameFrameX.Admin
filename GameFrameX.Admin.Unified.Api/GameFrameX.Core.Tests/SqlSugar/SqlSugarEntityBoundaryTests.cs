@@ -171,6 +171,7 @@ public class SqlSugarEntityBoundaryTests
             {
                 var service = new SystemDatabaseService(scope, new ConfigurationBuilder().Build());
                 foreach (var tableName in new[] { "system_order_state_probe_entity", "global_order_state_probe_entity" })
+                {
                     service.AddTable(new DbTableRequest
                     {
                         ConfigId = "main", TableName = tableName, Description = "boundary probe",
@@ -180,6 +181,7 @@ public class SqlSugarEntityBoundaryTests
                             new DbColumnRequest { DbColumnName = "Name", DataType = "varchar", Length = 32, IsNullable = 1 }
                         }
                     });
+                }
 
                 var db = scope.GetConnectionScope("main");
                 Assert.True(db.DbMaintenance.IsAnyTable("system_order_state_probe_entity", false));
@@ -188,7 +190,10 @@ public class SqlSugarEntityBoundaryTests
         }
         finally
         {
-            foreach (var suffix in new[] { string.Empty, "-journal", "-wal", "-shm" }) File.Delete(path + suffix);
+            foreach (var suffix in new[] { string.Empty, "-journal", "-wal", "-shm" })
+            {
+                File.Delete(path + suffix);
+            }
         }
     }
 }

@@ -97,7 +97,10 @@ public class GameUserRankController : BaseController
         var beforeRank = rows.ToDictionary(x => x.Id, x => x.Rank);
         var ordered = RecomputeRanks(rows);
         var changed = ordered.Where(x => beforeRank[x.Id] != x.Rank).ToArray();
-        if (changed.Length > 0) await _rankRepository.UpdateRangeAsync(changed);
+        if (changed.Length > 0)
+        {
+            await _rankRepository.UpdateRangeAsync(changed);
+        }
 
         // ponytail: IsFinished 朴素时间窗判定——组创建时间（组内最早 CreatedTime）+ 固定窗长
         // （周榜 7 天 / 活动榜 3 天），无独立结算任务与活动配置源，超窗即视为已结算；
@@ -157,7 +160,10 @@ public class GameUserRankController : BaseController
     /// </summary>
     private async Task PadRobotsAsync(long applicationId, GameUserRankJoinRequest request, string groupId, List<GameRankEntryEntity> rows)
     {
-        if (rows.Count >= BoardSize) return;
+        if (rows.Count >= BoardSize)
+        {
+            return;
+        }
 
         var memberIds = rows.Select(x => x.UserId).ToHashSet();
         // ponytail: 真实档候选全量取回内存随机（同 RandomRobots）；玩家量上来后改 SQL 随机抽样或机器人池配置
@@ -224,7 +230,10 @@ public class GameUserRankController : BaseController
     {
         // 玩家可能因 token 推进在多个组留有历史行，取最新一行（雪花 Id 单调）作为当前榜
         var ownRows = await _rankRepository.GetListAsync(x => x.ApplicationId == applicationId && x.RankType == rankType && x.UserId == userId);
-        if (ownRows.Count == 0) return 0;
+        if (ownRows.Count == 0)
+        {
+            return 0;
+        }
 
         var ownGroupId = ownRows.OrderByDescending(x => x.Id).First().GroupId;
         var groupRows = await _rankRepository.GetListAsync(x => x.ApplicationId == applicationId && x.RankType == rankType && x.GroupId == ownGroupId);
@@ -233,11 +242,13 @@ public class GameUserRankController : BaseController
         var ordered = groupRows.OrderByDescending(x => x.Score).ThenBy(x => x.UserId).ToList();
         var rank = 0L;
         for (var i = 0; i < ordered.Count; i++)
+        {
             if (ordered[i].UserId == userId)
             {
                 rank = i + 1;
                 break;
             }
+        }
 
         tracked.Rank = (int)rank;
         await _rankRepository.UpdateAsync(tracked);
@@ -250,7 +261,10 @@ public class GameUserRankController : BaseController
     private static List<GameRankEntryEntity> RecomputeRanks(List<GameRankEntryEntity> rows)
     {
         var ordered = rows.OrderByDescending(x => x.Score).ThenBy(x => x.UserId).ToList();
-        for (var i = 0; i < ordered.Count; i++) ordered[i].Rank = i + 1;
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            ordered[i].Rank = i + 1;
+        }
 
         return ordered;
     }
@@ -259,6 +273,7 @@ public class GameUserRankController : BaseController
     {
         var result = new List<GameRankItemResponse>();
         foreach (var row in ordered)
+        {
             result.Add(new GameRankItemResponse
             {
                 UserId = row.UserId,
@@ -269,6 +284,7 @@ public class GameUserRankController : BaseController
                 Rank = row.Rank,
                 Badge = row.Badge
             });
+        }
 
         return result;
     }

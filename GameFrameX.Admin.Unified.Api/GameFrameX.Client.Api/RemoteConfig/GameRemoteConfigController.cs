@@ -44,7 +44,10 @@ public class GameRemoteConfigController : BaseController<GameAppRemoteConfigEnti
             DeviceId = remoteConfigRequest.DeviceId
         });
 
-        if (gameRemoteConfig == null) return HttpJsonResultData<RemoteConfigResponse>.Error(CommonErrorCode.NotFound, ErrorLocalizer.Localize(CommonErrorCode.NotFound));
+        if (gameRemoteConfig == null)
+        {
+            return HttpJsonResultData<RemoteConfigResponse>.Error(CommonErrorCode.NotFound, ErrorLocalizer.Localize(CommonErrorCode.NotFound));
+        }
 
         var response = new RemoteConfigResponse();
 
@@ -95,9 +98,13 @@ public class GameRemoteConfigController : BaseController<GameAppRemoteConfigEnti
                                 else
                                 {
                                     if (response.Location.CountryLong == "Malaysia")
+                                    {
                                         response.Location.Currency = "MYR";
+                                    }
                                     else
+                                    {
                                         response.Location.Currency = "USD";
+                                    }
                                 }
                             }
                         }

@@ -288,14 +288,20 @@ public sealed class AuthorizationPipelineDatabase : IDisposable
         var missing = menuIds.Except(existing)
             .Select(menuId => new GlobalMenuEndpointEntity { MenuId = menuId, EndpointId = endpoint.Id })
             .ToList();
-        if (missing.Count > 0) await _client.Insertable(missing).ExecuteCommandAsync();
+        if (missing.Count > 0)
+        {
+            await _client.Insertable(missing).ExecuteCommandAsync();
+        }
     }
 
     public void Dispose()
     {
         _client.Dispose();
         _postgres?.Dispose();
-        if (_sqlitePath != null && File.Exists(_sqlitePath)) File.Delete(_sqlitePath);
+        if (_sqlitePath != null && File.Exists(_sqlitePath))
+        {
+            File.Delete(_sqlitePath);
+        }
     }
 
     /// <summary>
@@ -303,6 +309,9 @@ public sealed class AuthorizationPipelineDatabase : IDisposable
     /// </summary>
     private static void FillEmptyStrings(SystemUserBase user)
     {
-        foreach (var property in user.GetType().GetProperties().Where(item => item.PropertyType == typeof(string) && item.CanWrite)) property.SetValue(user, property.GetValue(user) ?? string.Empty);
+        foreach (var property in user.GetType().GetProperties().Where(item => item.PropertyType == typeof(string) && item.CanWrite))
+        {
+            property.SetValue(user, property.GetValue(user) ?? string.Empty);
+        }
     }
 }

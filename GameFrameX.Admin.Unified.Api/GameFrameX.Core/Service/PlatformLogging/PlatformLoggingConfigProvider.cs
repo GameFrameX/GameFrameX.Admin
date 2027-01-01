@@ -93,7 +93,10 @@ public sealed class PlatformLoggingConfigProvider
     {
         Validate(settings);
         var value = JsonHelper.Serialize(settings, JsonSerializerOptions.Web);
-        if (value.Length > PlatformLoggingConfigConstants.MaxSerializedLength) throw BusinessError.Oh(PlatformConfigErrorCode.LoggingTooLong);
+        if (value.Length > PlatformLoggingConfigConstants.MaxSerializedLength)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.LoggingTooLong);
+        }
 
         return value;
     }
@@ -103,26 +106,47 @@ public sealed class PlatformLoggingConfigProvider
     /// </summary>
     public static void Validate(PlatformLoggingSettings settings)
     {
-        if (settings == null) throw BusinessError.Oh(PlatformConfigErrorCode.LoggingRequired).StatusCode(500);
+        if (settings == null)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.LoggingRequired).StatusCode(500);
+        }
 
-        if (settings.File == null || settings.Database == null || settings.ElasticSearch == null || settings.Monitor == null) throw BusinessError.Oh(PlatformConfigErrorCode.LoggingGroupMissing).StatusCode(500);
+        if (settings.File == null || settings.Database == null || settings.ElasticSearch == null || settings.Monitor == null)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.LoggingGroupMissing).StatusCode(500);
+        }
 
-        if (settings.File.FileSizeLimitBytes < 1024 || settings.File.FileSizeLimitBytes > 1073741824) throw BusinessError.Oh(PlatformConfigErrorCode.LogFileSizeInvalid).StatusCode(500);
+        if (settings.File.FileSizeLimitBytes < 1024 || settings.File.FileSizeLimitBytes > 1073741824)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.LogFileSizeInvalid).StatusCode(500);
+        }
 
-        if (settings.File.MaxRollingFiles < 1 || settings.File.MaxRollingFiles > 365) throw BusinessError.Oh(PlatformConfigErrorCode.LogFileCountInvalid).StatusCode(500);
+        if (settings.File.MaxRollingFiles < 1 || settings.File.MaxRollingFiles > 365)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.LogFileCountInvalid).StatusCode(500);
+        }
 
-        if (settings.Monitor.ReturnValueThreshold < 0 || settings.Monitor.ReturnValueThreshold > 100000) throw BusinessError.Oh(PlatformConfigErrorCode.MonitorThresholdInvalid).StatusCode(500);
+        if (settings.Monitor.ReturnValueThreshold < 0 || settings.Monitor.ReturnValueThreshold > 100000)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.MonitorThresholdInvalid).StatusCode(500);
+        }
 
         EnsureLogLevelName(settings.Database.MinimumLevel);
         EnsureLogLevelName(settings.Monitor.BahLogLevel);
         EnsureJsonBehavior(settings.Monitor.JsonBehavior);
 
-        if (settings.ElasticSearch.ServerUris == null) settings.ElasticSearch.ServerUris = new List<string>();
+        if (settings.ElasticSearch.ServerUris == null)
+        {
+            settings.ElasticSearch.ServerUris = new List<string>();
+        }
     }
 
     private static void EnsureLogLevelName(string levelName)
     {
-        if (string.IsNullOrWhiteSpace(levelName) || !System.Enum.TryParse<LogLevel>(levelName, true, out _)) throw BusinessError.Oh(PlatformConfigErrorCode.LogLevelInvalid).StatusCode(500);
+        if (string.IsNullOrWhiteSpace(levelName) || !System.Enum.TryParse<LogLevel>(levelName, true, out _))
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.LogLevelInvalid).StatusCode(500);
+        }
     }
 
     private static void EnsureJsonBehavior(string jsonBehavior)
@@ -130,7 +154,9 @@ public sealed class PlatformLoggingConfigProvider
         if (string.IsNullOrWhiteSpace(jsonBehavior)
             || (!string.Equals(jsonBehavior, "None", StringComparison.OrdinalIgnoreCase)
                 && !string.Equals(jsonBehavior, "OnlyJson", StringComparison.OrdinalIgnoreCase)))
+        {
             throw BusinessError.Oh(PlatformConfigErrorCode.MonitorJsonInvalid).StatusCode(500);
+        }
     }
 
     private static PlatformLoggingSettings CloneSettings(PlatformLoggingSettings source)

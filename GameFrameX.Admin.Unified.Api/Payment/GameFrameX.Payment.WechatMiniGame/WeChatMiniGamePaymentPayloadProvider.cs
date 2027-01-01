@@ -62,21 +62,32 @@ public sealed class WeChatMiniGamePaymentPayloadProvider : IPurchasePaymentPaylo
     public async Task<JsonElement?> CreatePayloadAsync(PurchasePaymentOrder order, HttpClient httpClient, CancellationToken cancellationToken)
     {
         var options = _optionsProvider.FindBound(order.ApplicationId, order.SourcePackageId, order.EffectivePackageId, order.Environment, order.PaymentConfigVersionId);
-        if (options == null || !options.IsUsable()) return null;
+        if (options == null || !options.IsUsable())
+        {
+            return null;
+        }
 
         long userId;
         // 订单账号必须是纯数字的玩家主键，才能据此定位会话。
-        if (!long.TryParse(order.AccountId, NumberStyles.None, CultureInfo.InvariantCulture, out userId)) return null;
+        if (!long.TryParse(order.AccountId, NumberStyles.None, CultureInfo.InvariantCulture, out userId))
+        {
+            return null;
+        }
 
         var session = await _sessionStore.FindLatestAsync(order.ApplicationId, order.SourcePackageId, options.AppId, userId, cancellationToken);
         // 仅支持人民币；没有有效会话或 openid 时无法计算用户登录态签名。
         if (session == null || string.IsNullOrEmpty(session.OpenId) || string.IsNullOrEmpty(session.SessionKey) || order.Currency != "CNY")
             // 没有有效 session_key 时无法计算用户登录态签名：宁可让渠道不可用，也不让客户端带无效签名去支付。
+        {
             return null;
+        }
 
         var digest = WeChatMiniGameSignature.PayerDigest(options.AppId, session.OpenId);
         // 签发载荷前先把付款人摘要与商户作用域绑定到订单，绑定失败即视为渠道不可用。
-        if (!await _binding.TryBindAsync(order, digest, options.MerchantScope, cancellationToken)) return null;
+        if (!await _binding.TryBindAsync(order, digest, options.MerchantScope, cancellationToken))
+        {
+            return null;
+        }
 
         var signData = BuildSignData(options, order);
         var paySig = WeChatMiniGameSignature.ComputeClientPaySig(options.AppKey, signData);

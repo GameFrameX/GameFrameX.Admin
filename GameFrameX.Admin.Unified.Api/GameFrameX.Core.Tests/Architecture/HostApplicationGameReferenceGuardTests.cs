@@ -94,18 +94,32 @@ public sealed class HostApplicationGameReferenceGuardTests
         {
             foreach (var constructor in type.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance))
             foreach (var parameter in constructor.GetParameters())
+            {
                 Collect(parameter.ParameterType, references);
+            }
 
-            foreach (var field in type.GetFields(memberFlags)) Collect(field.FieldType, references);
+            foreach (var field in type.GetFields(memberFlags))
+            {
+                Collect(field.FieldType, references);
+            }
 
-            foreach (var property in type.GetProperties(memberFlags)) Collect(property.PropertyType, references);
+            foreach (var property in type.GetProperties(memberFlags))
+            {
+                Collect(property.PropertyType, references);
+            }
 
             foreach (var method in type.GetMethods(memberFlags))
             {
-                if (method.IsSpecialName) continue;
+                if (method.IsSpecialName)
+                {
+                    continue;
+                }
 
                 Collect(method.ReturnType, references);
-                foreach (var parameter in method.GetParameters()) Collect(parameter.ParameterType, references);
+                foreach (var parameter in method.GetParameters())
+                {
+                    Collect(parameter.ParameterType, references);
+                }
             }
         }
 
@@ -115,7 +129,10 @@ public sealed class HostApplicationGameReferenceGuardTests
     /// <summary>递归展开数组 / 指针 / byref 元素类型与泛型参数位置，收集命名空间以 GameFrameX.Application. 开头的类型。</summary>
     private static void Collect(Type? type, HashSet<string> references)
     {
-        if (type is null) return;
+        if (type is null)
+        {
+            return;
+        }
 
         if (type.IsArray || type.IsPointer || type.IsByRef)
         {
@@ -123,15 +140,24 @@ public sealed class HostApplicationGameReferenceGuardTests
             return;
         }
 
-        if (type.IsGenericParameter) return;
+        if (type.IsGenericParameter)
+        {
+            return;
+        }
 
         if (type.IsGenericType && !type.IsGenericTypeDefinition)
         {
-            foreach (var argument in type.GetGenericArguments()) Collect(argument, references);
+            foreach (var argument in type.GetGenericArguments())
+            {
+                Collect(argument, references);
+            }
 
             return;
         }
 
-        if (type.Namespace is not null && type.Namespace.StartsWith("GameFrameX.Application.", StringComparison.Ordinal)) references.Add(type.FullName ?? type.Namespace);
+        if (type.Namespace is not null && type.Namespace.StartsWith("GameFrameX.Application.", StringComparison.Ordinal))
+        {
+            references.Add(type.FullName ?? type.Namespace);
+        }
     }
 }

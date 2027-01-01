@@ -93,7 +93,11 @@ public class FileService
             .OrderBy(u => u.CreatedTime, OrderByType.Desc)
             .Select<FileResponse>()
             .ToPagedListAsync(input.Page, input.PageSize);
-        foreach (var item in page.Items) item.Url = string.Empty;
+        foreach (var item in page.Items)
+        {
+            item.Url = string.Empty;
+        }
+
         return page;
     }
 
@@ -137,14 +141,23 @@ public class FileService
     /// <returns></returns>
     private async Task<FileResponse> UploadFileFromBase64Async(string strBase64, string fileName, string contentType, string? path, UploadOwner owner)
     {
-        if (string.IsNullOrWhiteSpace(strBase64)) throw BusinessError.Oh(FileErrorCode.FileNotFound);
+        if (string.IsNullOrWhiteSpace(strBase64))
+        {
+            throw BusinessError.Oh(FileErrorCode.FileNotFound);
+        }
 
         var fileData = Convert.FromBase64String(strBase64);
         using (var ms = new MemoryStream(fileData, false))
         {
-            if (string.IsNullOrEmpty(fileName)) fileName = $"{SnowFlakeIdHelper.Instance.NextId()}.jpg";
+            if (string.IsNullOrEmpty(fileName))
+            {
+                fileName = $"{SnowFlakeIdHelper.Instance.NextId()}.jpg";
+            }
 
-            if (string.IsNullOrEmpty(contentType)) contentType = "image/jpg";
+            if (string.IsNullOrEmpty(contentType))
+            {
+                contentType = "image/jpg";
+            }
 
             IFormFile formFile = new FormFile(ms, 0, fileData.Length, "file", fileName)
             {
@@ -180,7 +193,10 @@ public class FileService
     private async Task<List<FileResponse>> UploadBatchAsync(List<IFormFile> files, UploadOwner owner)
     {
         var filelist = new List<FileResponse>();
-        foreach (var file in files) filelist.Add(await UploadScopedFileAsync(file, "", owner));
+        foreach (var file in files)
+        {
+            filelist.Add(await UploadScopedFileAsync(file, "", owner));
+        }
 
         return filelist;
     }
@@ -193,7 +209,11 @@ public class FileService
     public async Task<IActionResult> DownloadFileAsync(FileRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(_systemFileRepository.Context, "api/file/downloadFile");
-        if (input == null || (input.Id <= 0 && string.IsNullOrWhiteSpace(input.Url))) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (input == null || (input.Id <= 0 && string.IsNullOrWhiteSpace(input.Url)))
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
+
         var file = await _systemFileRepository.AsQueryable()
                        .Where(row => row.FileScope == "Application" && row.ApplicationId == applicationId && row.IsDeleted == false)
                        .WhereIF(input.Id > 0, row => row.Id == input.Id)
@@ -222,7 +242,11 @@ public class FileService
             .WhereIF(input.StartTime.HasValue, file => file.CreatedTime >= input.StartTime)
             .WhereIF(input.EndTime.HasValue, file => file.CreatedTime <= input.EndTime)
             .OrderBy(file => file.CreatedTime, OrderByType.Desc).Select<FileResponse>().ToPagedListAsync(input.Page, input.PageSize);
-        foreach (var item in page.Items) item.Url = string.Empty;
+        foreach (var item in page.Items)
+        {
+            item.Url = string.Empty;
+        }
+
         return page;
     }
 
@@ -230,7 +254,11 @@ public class FileService
     public async Task<IActionResult> PlatformDownloadAsync(FileRequest input)
     {
         await MixedScopeReadGuard.RequirePlatformAsync(_systemFileRepository.Context, "api/file/platformDownload");
-        if (input == null || (input.Id <= 0 && string.IsNullOrWhiteSpace(input.Url))) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (input == null || (input.Id <= 0 && string.IsNullOrWhiteSpace(input.Url)))
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
+
         var file = await _systemFileRepository.AsQueryable()
                        .Where(row => row.FileScope == "Platform" && row.ApplicationId == null && row.SourceModule == "file" && row.IsDeleted == false)
                        .WhereIF(input.Id > 0, row => row.Id == input.Id)
@@ -325,24 +353,43 @@ public class FileService
         {
             if (scopes.Count != 1 || scopes[0] is not ("Application" or "Platform")
                                   || (platformEndpoint && scopes[0] != "Platform"))
+            {
                 throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+            }
+
             scope = scopes[0]!;
         }
 
-        if (scope == "Application") return new UploadOwner(scope, await ApplicationMutationGuard.RequireAsync(_systemFileRepository.Context, "api/file/" + action), null);
+        if (scope == "Application")
+        {
+            return new UploadOwner(scope, await ApplicationMutationGuard.RequireAsync(_systemFileRepository.Context, "api/file/" + action), null);
+        }
 
         // Both the historic fileScope query and the domain-specific route keep the platform-only boundary.
-        if (!_currentUserContext.SuperAdmin) throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        if (!_currentUserContext.SuperAdmin)
+        {
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        }
+
         if (platformEndpoint)
+        {
             await MixedScopeReadGuard.RequirePlatformAsync(_systemFileRepository.Context, "api/file/platform" + char.ToUpperInvariant(action[0]) + action[1..]);
+        }
         else
+        {
             BindPlatformAuditScope();
+        }
+
         return new UploadOwner(scope, null, null);
     }
 
     private UploadOwner PersonalUploadOwner()
     {
-        if (_currentUserContext.UserId <= 0) throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        if (_currentUserContext.UserId <= 0)
+        {
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        }
+
         BindPlatformAuditScope();
         return new UploadOwner("Self", null, _currentUserContext.UserId);
     }
@@ -354,7 +401,10 @@ public class FileService
         var applicationId = owner.ApplicationId;
         var personal = owner.Scope == "Self";
         var sourceModule = personal ? savePath == "Upload/Avatar" ? "avatar" : "signature" : "file";
-        if (file == null) throw BusinessError.Oh(FileErrorCode.FileNotFound);
+        if (file == null)
+        {
+            throw BusinessError.Oh(FileErrorCode.FileNotFound);
+        }
 
         // 必须存在唯一启用的对象存储配置。命中 0 条 → 未配置；命中 ≥2 条 → 配置异常（不变量违反）。
         // 两者都明确报错，不 fallback、不静默取首条（spec-review P1：Resolver 遇多条视为配置错误）。
@@ -362,13 +412,22 @@ public class FileService
         var config = EnsureSingleActiveConfig(activeConfigs);
 
         // 大小限额直接按字节比较，避免历史 KB/字节混用导致的 1024 倍偏差。
-        if (file.Length > config.MaxFileSizeBytes) throw BusinessError.Oh(FileErrorCode.FileSizeExceeded);
+        if (file.Length > config.MaxFileSizeBytes)
+        {
+            throw BusinessError.Oh(FileErrorCode.FileSizeExceeded);
+        }
 
         // 内容类型校验：AllowedContentTypesJson 为空表示不限制。
-        if (!IsContentTypeAllowed(config, file.ContentType)) throw BusinessError.Oh(FileErrorCode.FileTypeNotAllowed);
+        if (!IsContentTypeAllowed(config, file.ContentType))
+        {
+            throw BusinessError.Oh(FileErrorCode.FileTypeNotAllowed);
+        }
 
         var suffix = ResolveSuffix(file);
-        if (string.IsNullOrWhiteSpace(suffix)) throw BusinessError.Oh(FileErrorCode.FileExtensionInvalid);
+        if (string.IsNullOrWhiteSpace(suffix))
+        {
+            throw BusinessError.Oh(FileErrorCode.FileExtensionInvalid);
+        }
 
         var sizeKb = ((long)(file.Length / 1024.0)).ToString();
         var path = ResolveUploadPath(savePath, config.PathTemplate);
@@ -387,7 +446,10 @@ public class FileService
                                                                      && u.FileScope == fileScope && u.ApplicationId == applicationId
                                                                      && u.OwnerUserId == ownerUserId && u.SourceModule == sourceModule
                                                                      && u.SizeKb == sizeKb);
-            if (dup != null) return dup;
+            if (dup != null)
+            {
+                return dup;
+            }
         }
 
         var newFile = new FileEntity
@@ -486,11 +548,18 @@ public class FileService
         var database = _systemFileRepository.Context;
         if (http?.User.Identity?.IsAuthenticated != true
             || !await AuthenticatedSubjectValidator.IsActiveAsync(database, http.User))
+        {
             throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(401);
+        }
+
         var signature = _currentUserContext.SuperAdmin
             ? await database.Queryable<SystemUserEntity>().Where(user => user.Id == _currentUserContext.UserId).Select(user => user.Signature).FirstAsync()
             : await database.Queryable<UserEntity>().Where(user => user.Id == _currentUserContext.UserId).Select(user => user.Signature).FirstAsync();
-        if (!long.TryParse(Path.GetFileNameWithoutExtension(signature), out var fileId)) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (!long.TryParse(Path.GetFileNameWithoutExtension(signature), out var fileId))
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
+
         var file = await database.Queryable<FileEntity>().ClearFilter()
             .Where(row => row.Id == fileId && row.FileScope == "Self" && row.ApplicationId == null
                           && row.SourceModule == "signature" && row.OwnerUserId == _currentUserContext.UserId && row.IsDeleted == false)
@@ -517,15 +586,23 @@ public class FileService
             || !await AuthenticatedSubjectValidator.IsActiveAsync(database, http.User)
             || !long.TryParse(http.User.FindFirst(ClaimConst.UserId)?.Value, out var userId)
             || userId <= 0)
+        {
             throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(401);
+        }
 
         var requestedApplicationId = ApplicationAuthorizationService.ReadRequestedApplicationId(http.Request);
-        if (requestedApplicationId is not > 0) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (requestedApplicationId is not > 0)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
 
         var authorization = new ApplicationAuthorizationService(database);
         await authorization.RequireMemberRolesAsync(userId, requestedApplicationId.Value);
 
-        if (input == null || input.Id <= 0) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (input == null || input.Id <= 0)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
 
         var file = await database.Queryable<FileEntity>().ClearFilter()
             .Where(row => row.Id == input.Id
@@ -538,7 +615,9 @@ public class FileService
             || string.Equals(file.SourceModule, "file", StringComparison.OrdinalIgnoreCase)
             || string.Equals(file.SourceModule, "avatar", StringComparison.OrdinalIgnoreCase)
             || string.Equals(file.SourceModule, "signature", StringComparison.OrdinalIgnoreCase))
+        {
             throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
 
         await RequireAuditWorkbookAsync(file, requestedApplicationId.Value);
         await MixedScopeReadGuard.RequireSourceAsync(database, requestedApplicationId.Value, file.SourceModule, true);
@@ -560,7 +639,11 @@ public class FileService
     private static void ApplyNoStoreHeaders()
     {
         var http = new HttpContextAccessor().HttpContext;
-        if (http == null) return;
+        if (http == null)
+        {
+            return;
+        }
+
         http.Response.Headers.CacheControl = "no-store";
         http.Response.Headers["X-Content-Type-Options"] = "nosniff";
     }
@@ -586,7 +669,10 @@ public class FileService
             var usedByBusiness = await database.Queryable<UserEntity>().ClearFilter<ISafeEnabledFilter>()
                 .AnyAsync(u => u.Signature == previousSignature);
             var previous = await _systemFileRepository.GetFirstAsync(item => item.Id == previousFileId);
-            if (!usedByPlatform && !usedByBusiness && previous?.FileScope == "Self" && previous.OwnerUserId == _currentUserContext.UserId) await DeleteFileAsync(new DeleteFileRequest { Id = previousFileId });
+            if (!usedByPlatform && !usedByBusiness && previous?.FileScope == "Self" && previous.OwnerUserId == _currentUserContext.UserId)
+            {
+                await DeleteFileAsync(new DeleteFileRequest { Id = previousFileId });
+            }
         }
 
         return response;
@@ -603,7 +689,10 @@ public class FileService
         if (long.TryParse(Path.GetFileNameWithoutExtension(user.Avatar), out var previousId) && previousId != response.Id)
         {
             var previous = await _systemFileRepository.GetFirstAsync(item => item.Id == previousId);
-            if (previous?.FileScope == "Self" && previous.OwnerUserId == _currentUserContext.UserId) await DeleteFileAsync(new DeleteFileRequest { Id = previousId });
+            if (previous?.FileScope == "Self" && previous.OwnerUserId == _currentUserContext.UserId)
+            {
+                await DeleteFileAsync(new DeleteFileRequest { Id = previousId });
+            }
         }
 
         return response;
@@ -614,27 +703,42 @@ public class FileService
     {
         if (file.FileScope == "Self")
         {
-            if (file.OwnerUserId != _currentUserContext.UserId || _currentUserContext.UserId <= 0) throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+            if (file.OwnerUserId != _currentUserContext.UserId || _currentUserContext.UserId <= 0)
+            {
+                throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+            }
+
             BindPlatformAuditScope();
             return;
         }
 
         if (file.FileScope == "Platform" && file.ApplicationId == null)
         {
-            if (!_currentUserContext.SuperAdmin) throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+            if (!_currentUserContext.SuperAdmin)
+            {
+                throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+            }
+
             BindPlatformAuditScope();
             return;
         }
 
         var applicationId = await ApplicationMutationGuard.RequireAsync(_systemFileRepository.Context, route);
         ApplicationMutationGuard.RequireSameApplication(applicationId, file.ApplicationId);
-        if (file.FileScope != "Application" || file.SourceModule != "file") throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        if (file.FileScope != "Application" || file.SourceModule != "file")
+        {
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        }
     }
 
     private static void BindPlatformAuditScope()
     {
         var context = new HttpContextAccessor().HttpContext;
-        if (context == null) return;
+        if (context == null)
+        {
+            return;
+        }
+
         context.Items[ApplicationMutationGuard.PlatformActionKey] = true;
         context.Items.Remove(ApplicationMutationGuard.AuthorizedApplicationKey);
         context.Items.Remove(ApplicationMutationGuard.SourceModuleKey);
@@ -658,7 +762,10 @@ public class FileService
         }
 
         // 导出服务允许显式本地存储。配置失效时禁止改用相同路径的本地文件。
-        if (file.StorageConfigId.HasValue || !string.Equals(file.Provider, "local", StringComparison.OrdinalIgnoreCase)) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (file.StorageConfigId.HasValue || !string.Equals(file.Provider, "local", StringComparison.OrdinalIgnoreCase))
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
 
         var localAdapter = _adapterFactory.Resolve("local");
         var localContext = _adapterFactory.BuildContext("local", "{}", file.FilePath ?? "Upload");
@@ -701,9 +808,15 @@ public class FileService
     /// <returns>唯一启用配置。</returns>
     internal static ObjectStorageConfigEntity EnsureSingleActiveConfig(List<ObjectStorageConfigEntity> activeConfigs)
     {
-        if (activeConfigs == null || activeConfigs.Count == 0) throw BusinessError.Oh(FileErrorCode.StorageDisabled);
+        if (activeConfigs == null || activeConfigs.Count == 0)
+        {
+            throw BusinessError.Oh(FileErrorCode.StorageDisabled);
+        }
 
-        if (activeConfigs.Count > 1) throw BusinessError.Oh(FileErrorCode.MultipleProvidersEnabled);
+        if (activeConfigs.Count > 1)
+        {
+            throw BusinessError.Oh(FileErrorCode.MultipleProvidersEnabled);
+        }
 
         return activeConfigs[0];
     }
@@ -715,14 +828,24 @@ public class FileService
     /// <param name="path"></param>
     private static void EnsureSafeRelativePath(string path)
     {
-        if (string.IsNullOrWhiteSpace(path)) return;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
 
-        if (Path.IsPathRooted(path)) throw BusinessError.Oh(FileErrorCode.AbsolutePathForbidden);
+        if (Path.IsPathRooted(path))
+        {
+            throw BusinessError.Oh(FileErrorCode.AbsolutePathForbidden);
+        }
 
         var segments = path.Replace('\\', '/').Split(new[] { '/' }, StringSplitOptions.None);
         foreach (var segment in segments)
+        {
             if (segment == "..")
+            {
                 throw BusinessError.Oh(FileErrorCode.ParentPathForbidden);
+            }
+        }
     }
 
     private static string ResolveSuffix(IFormFile file)
@@ -733,7 +856,10 @@ public class FileService
             var contentTypeProvider = new FileExtensionContentTypeProvider();
             suffix = contentTypeProvider.Mappings.FirstOrDefault(u => u.Value == file.ContentType).Key;
             // 修改 image/jpeg 类型返回的 .jpe 后缀
-            if (suffix == ".jpe") suffix = ".jpg";
+            if (suffix == ".jpe")
+            {
+                suffix = ".jpg";
+            }
         }
 
         return suffix ?? string.Empty;
@@ -741,12 +867,18 @@ public class FileService
 
     private static bool IsContentTypeAllowed(ObjectStorageConfigEntity config, string contentType)
     {
-        if (string.IsNullOrWhiteSpace(config.AllowedContentTypesJson)) return true;
+        if (string.IsNullOrWhiteSpace(config.AllowedContentTypesJson))
+        {
+            return true;
+        }
 
         try
         {
             var allowed = JsonHelper.Deserialize<List<string>>(config.AllowedContentTypesJson, JsonSerializerOptions.Default);
-            if (allowed == null || allowed.Count == 0) return true;
+            if (allowed == null || allowed.Count == 0)
+            {
+                return true;
+            }
 
             return allowed.Contains(contentType);
         }
@@ -775,10 +907,21 @@ public class FileService
     /// <summary>复核工作簿生成者、行级可见性和全部来源权限；未能证明整簿可见时在打开对象流前拒绝。</summary>
     private async Task RequireAuditWorkbookAsync(FileEntity file, long applicationId)
     {
-        if (file.SourceModule?.ToLowerInvariant() is not ("logoperation" or "logexception")) return;
-        if (file.OwnerUserId != _currentUserContext.UserId || file.AuditSuperAdmin != _currentUserContext.SuperAdmin || file.AuditSources == null) throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        if (file.SourceModule?.ToLowerInvariant() is not ("logoperation" or "logexception"))
+        {
+            return;
+        }
+
+        if (file.OwnerUserId != _currentUserContext.UserId || file.AuditSuperAdmin != _currentUserContext.SuperAdmin || file.AuditSources == null)
+        {
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        }
+
         var sources = Sources(file);
         var readable = await MixedScopeReadGuard.ReadableSourcesAsync(_systemFileRepository.Context, applicationId, sources);
-        if (!sources.All(readable.Contains)) throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        if (!sources.All(readable.Contains))
+        {
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        }
     }
 }

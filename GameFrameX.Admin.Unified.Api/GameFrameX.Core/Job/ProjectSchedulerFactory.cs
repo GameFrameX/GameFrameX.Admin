@@ -24,10 +24,16 @@ public sealed class ProjectSchedulerFactory : ISchedulerFactory
     public void AddJob(SchedulerBuilder builder)
     {
         var jobBuilder = builder.GetJobBuilder();
-        if (string.IsNullOrWhiteSpace(jobBuilder.JobId)) return;
+        if (string.IsNullOrWhiteSpace(jobBuilder.JobId))
+        {
+            return;
+        }
 
         var scheduler = new ProjectScheduler(jobBuilder, _serviceProvider, _persistences);
-        foreach (var triggerBuilder in builder.GetEnumerable()) scheduler.AttachTriggerBuilder(triggerBuilder);
+        foreach (var triggerBuilder in builder.GetEnumerable())
+        {
+            scheduler.AttachTriggerBuilder(triggerBuilder);
+        }
 
         _jobs[jobBuilder.JobId] = scheduler;
     }
@@ -70,7 +76,10 @@ public sealed class ProjectSchedulerFactory : ISchedulerFactory
 
     public async Task<ScheduleResult> TryRunJobAsync(string jobId)
     {
-        if (_paused || !_jobs.TryGetValue(jobId, out var scheduler)) return ScheduleResult.NotFound;
+        if (_paused || !_jobs.TryGetValue(jobId, out var scheduler))
+        {
+            return ScheduleResult.NotFound;
+        }
 
         await scheduler.RunAsync(CancellationToken.None);
         // 手动执行同样推进触发器运行态并写回：该路径不经过触发循环的 Fire，

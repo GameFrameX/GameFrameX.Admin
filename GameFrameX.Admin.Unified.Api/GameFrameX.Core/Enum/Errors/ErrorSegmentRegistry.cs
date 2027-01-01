@@ -32,27 +32,45 @@ public static class ErrorSegmentRegistry
         var texts = new Dictionary<int, ErrorTextAttribute>();
         foreach (var (type, attributes) in declarations)
         {
-            if (global::System.Enum.GetUnderlyingType(type) != typeof(int)) throw new InvalidOperationException($"{type.Name} 必须是 int 枚举。");
+            if (global::System.Enum.GetUnderlyingType(type) != typeof(int))
+            {
+                throw new InvalidOperationException($"{type.Name} 必须是 int 枚举。");
+            }
 
             foreach (var attribute in attributes)
             {
                 var segment = attribute.Segment;
                 var module = attribute.Module;
-                if (string.IsNullOrWhiteSpace(module) || string.IsNullOrWhiteSpace(attribute.Description)) throw new InvalidOperationException($"{type.Name} 的号段 {segment} 缺少模块名或说明。");
+                if (string.IsNullOrWhiteSpace(module) || string.IsNullOrWhiteSpace(attribute.Description))
+                {
+                    throw new InvalidOperationException($"{type.Name} 的号段 {segment} 缺少模块名或说明。");
+                }
 
                 var entry = new ErrorSegment(segment, ResolveDomain(segment), module, type, attribute.Description);
-                if (!segments.TryAdd(segment, entry)) throw new InvalidOperationException($"号段 {segment} 重复登记于 {segments[segment].EnumType.Name} 和 {type.Name}。");
+                if (!segments.TryAdd(segment, entry))
+                {
+                    throw new InvalidOperationException($"号段 {segment} 重复登记于 {segments[segment].EnumType.Name} 和 {type.Name}。");
+                }
             }
 
             foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Static))
             {
                 var code = (int)field.GetRawConstantValue()!;
-                if (code is < 10000000 or > 99999999 || !segments.TryGetValue(code / 100000, out var owner) || owner.EnumType != type) throw new InvalidOperationException($"{type.Name}.{field.Name} 的错误码 {code} 必须为本枚举声明号段内的八位数字。");
+                if (code is < 10000000 or > 99999999 || !segments.TryGetValue(code / 100000, out var owner) || owner.EnumType != type)
+                {
+                    throw new InvalidOperationException($"{type.Name}.{field.Name} 的错误码 {code} 必须为本枚举声明号段内的八位数字。");
+                }
 
                 var text = field.GetCustomAttribute<ErrorTextAttribute>();
-                if (text == null || string.IsNullOrWhiteSpace(text.ZhCN) || string.IsNullOrWhiteSpace(text.EnUS)) throw new InvalidOperationException($"{type.Name}.{field.Name} 缺少中英文错误文案。");
+                if (text == null || string.IsNullOrWhiteSpace(text.ZhCN) || string.IsNullOrWhiteSpace(text.EnUS))
+                {
+                    throw new InvalidOperationException($"{type.Name}.{field.Name} 缺少中英文错误文案。");
+                }
 
-                if (!texts.TryAdd(code, text)) throw new InvalidOperationException($"{type.Name}.{field.Name} 重复使用错误码 {code}。");
+                if (!texts.TryAdd(code, text))
+                {
+                    throw new InvalidOperationException($"{type.Name}.{field.Name} 重复使用错误码 {code}。");
+                }
             }
         }
 
@@ -61,7 +79,10 @@ public static class ErrorSegmentRegistry
 
     private static ErrorDomain ResolveDomain(int segment)
     {
-        if (global::System.Enum.IsDefined((ReservedErrorSegment)segment)) throw new InvalidOperationException($"号段 {segment} 已预留或退役。");
+        if (global::System.Enum.IsDefined((ReservedErrorSegment)segment))
+        {
+            throw new InvalidOperationException($"号段 {segment} 已预留或退役。");
+        }
 
         return segment switch
         {

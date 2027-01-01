@@ -156,7 +156,11 @@ public sealed class ApplicationDeliveryAttributionTests
             {
                 var owner = entry.Owner;
                 var package = entry.Package;
-                foreach (var controller in new ControllerBase[] { announcements, areas, devices, switches }) Trusted(db, controller, owner);
+                foreach (var controller in new ControllerBase[] { announcements, areas, devices, switches })
+                {
+                    Trusted(db, controller, owner);
+                }
+
                 Assert.Equal(owner.ToString(), Data(await announcements.List(new GameAnnouncementListRequest()))[0].GetProperty("Title").GetString());
                 var local = Data(await announcements.ListByAreaId(new GameAnnouncementListRequest { Id = owner + 2 }));
                 Assert.Equal(2, local.GetArrayLength());
@@ -166,7 +170,11 @@ public sealed class ApplicationDeliveryAttributionTests
                 Assert.Equal(owner + 2, result[0].GetProperty("GameAreaList")[0].GetProperty("Id").GetInt64());
                 var device = Data(await devices.RegisterDevice(new DeviceRegisterRequest { DeviceUniqueIdentifier = "same-device" })).GetProperty("DeviceId").GetInt64();
                 Assert.Equal(device, Data(await devices.RegisterDevice(new DeviceRegisterRequest { DeviceUniqueIdentifier = "same-device" })).GetProperty("DeviceId").GetInt64());
-                if (firstDevice.HasValue) Assert.NotEqual(firstDevice.Value, device);
+                if (firstDevice.HasValue)
+                {
+                    Assert.NotEqual(firstDevice.Value, device);
+                }
+
                 firstDevice = device;
                 Assert.Equal(owner.ToString(), Data(await switches.GetInfo(new FeatureSwitchRequest { PackageName = package })).GetProperty("Switches")[0].GetProperty("ValueJson").GetString());
             }
@@ -216,9 +224,13 @@ public sealed class ApplicationDeliveryAttributionTests
                     Assert.Equal(0, await Code(await client.SendAsync(Signed("/api/PackageBuildReport/Report", request, "machine-b"))));
                     Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(Signed("/api/PackageBuildReport/Report", request, "machine-unknown"))).StatusCode);
                     if (reportType == "asset")
+                    {
                         Assert.Equal(new[] { 110L, 220L }, db.MainDb.Queryable<GameAppAssetPackageVersionEntity>().OrderBy(x => x.ApplicationId).ToList().Select(x => x.ApplicationId));
+                    }
                     else
+                    {
                         Assert.Equal(new[] { 110L, 220L }, db.MainDb.Queryable<GameAppReleaseVersionEntity>().OrderBy(x => x.ApplicationId).ToList().Select(x => x.ApplicationId));
+                    }
                 }
             }
         }

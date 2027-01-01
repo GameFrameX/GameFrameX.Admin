@@ -62,7 +62,10 @@ public sealed class AntiCheatEventIdempotencyStore : IIdempotencyStore
     /// <inheritdoc />
     public async Task<bool> TryBeginProcessingAsync(IdempotencyRecord newRecord, CancellationToken cancellationToken = default)
     {
-        if (newRecord == null) throw new ArgumentNullException(nameof(newRecord));
+        if (newRecord == null)
+        {
+            throw new ArgumentNullException(nameof(newRecord));
+        }
 
         try
         {
@@ -74,7 +77,10 @@ public sealed class AntiCheatEventIdempotencyStore : IIdempotencyStore
         {
             // 并发同键由唯一索引仲裁：输家重读既有行即视为已入账（Replay）；重读无行 = 非冲突异常，原样上抛
             var concurrent = await _repository.GetFirstAsync(u => u.IdempotencyKey == newRecord.IdempotencyKey && u.ApplicationId == _eventTemplate.ApplicationId);
-            if (concurrent == null) throw;
+            if (concurrent == null)
+            {
+                throw;
+            }
 
             return false;
         }
@@ -84,26 +90,41 @@ public sealed class AntiCheatEventIdempotencyStore : IIdempotencyStore
     public async Task CompleteAsync(IdempotencyCompletionRequest request, CancellationToken cancellationToken = default)
     {
         var exists = await _repository.GetFirstAsync(u => u.IdempotencyKey == request.Identifier.IdempotencyKey && u.ApplicationId == _eventTemplate.ApplicationId);
-        if (exists == null) throw new InvalidOperationException($"幂等记录不存在，无法落为完成：scope={request.Identifier.IdempotencyScope} key={request.Identifier.IdempotencyKey}");
+        if (exists == null)
+        {
+            throw new InvalidOperationException($"幂等记录不存在，无法落为完成：scope={request.Identifier.IdempotencyScope} key={request.Identifier.IdempotencyKey}");
+        }
     }
 
     /// <inheritdoc />
     public async Task FailAsync(IdempotencyFailureRequest request, CancellationToken cancellationToken = default)
     {
-        if (request == null) throw new ArgumentNullException(nameof(request));
+        if (request == null)
+        {
+            throw new ArgumentNullException(nameof(request));
+        }
 
         // 执行失败 = 撤销占位行（本站点执行即插入，撤销即删除；调用方保证占位成功后才调用）
         var rows = await _repository.AsDeleteable().Where(u => u.IdempotencyKey == request.Identifier.IdempotencyKey && u.ApplicationId == _eventTemplate.ApplicationId).ExecuteCommandAsync();
-        if (rows == 0) throw new InvalidOperationException($"幂等记录不存在，无法落为失败：scope={request.Identifier.IdempotencyScope} key={request.Identifier.IdempotencyKey}");
+        if (rows == 0)
+        {
+            throw new InvalidOperationException($"幂等记录不存在，无法落为失败：scope={request.Identifier.IdempotencyScope} key={request.Identifier.IdempotencyKey}");
+        }
     }
 
     /// <inheritdoc />
     public async Task<IdempotencyRecord?> TryGetRecordAsync(IdempotencyRecordIdentifier identifier, CancellationToken cancellationToken = default)
     {
-        if (identifier == null) throw new ArgumentNullException(nameof(identifier));
+        if (identifier == null)
+        {
+            throw new ArgumentNullException(nameof(identifier));
+        }
 
         var entity = await _repository.GetFirstAsync(u => u.IdempotencyKey == identifier.IdempotencyKey && u.ApplicationId == _eventTemplate.ApplicationId);
-        if (entity == null) return null;
+        if (entity == null)
+        {
+            return null;
+        }
 
         // 已入账事件恒为已完成：无 Processing 中间态，占位成功即终态
         return new IdempotencyRecord(

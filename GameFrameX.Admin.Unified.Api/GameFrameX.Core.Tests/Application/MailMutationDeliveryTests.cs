@@ -114,12 +114,14 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
                                 Assert.Equal(outcome == "success" ? GameMailStatus.Sent : GameMailStatus.Sending, row.Status);
                                 Assert.Equal(outcome == "success" ? 2L : 1L, row.RowVersion);
                                 if (outcome != "success")
+                                {
                                     using (var execution = new GameFrameX.Core.Service.Application.ApplicationExecutionContext(_host.A, ApplicationTestHost.Member, entity.Id).Enter())
                                     {
                                         await Assert.ThrowsAsync<Exceptions.BusinessException>(() => _host.RunMailJob());
                                         Assert.Equal(1, remote.Calls);
                                         Assert.Equal(GameMailStatus.Sending, (await _host.Db.Queryable<GameMailEntity>().InSingleAsync(entity.Id)).Status);
                                     }
+                                }
                             }
                             else
                             {
@@ -128,7 +130,10 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
                                 Assert.Equal(outcome == "success" ? action == "publish" ? MailCampaignPublishStatus.Published : MailCampaignPublishStatus.Revoked
                                     : action == "publish" ? MailCampaignPublishStatus.Publishing : MailCampaignPublishStatus.Revoking, row.PublishStatus);
                                 Assert.Equal(1L, row.RowVersion);
-                                if (outcome == "success") Assert.Equal(777, row.ServerCampaignId);
+                                if (outcome == "success")
+                                {
+                                    Assert.Equal(777, row.ServerCampaignId);
+                                }
                             }
                         }
                     }
@@ -198,9 +203,14 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
                 var first = scheduledFirst ? Job() : Sync();
                 await remote.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15));
                 if (scheduledFirst)
+                {
                     await Sync();
+                }
                 else
+                {
                     await Assert.ThrowsAsync<Exceptions.BusinessException>(Job);
+                }
+
                 remote.Release.TrySetResult();
                 await first;
                 Assert.Equal(1, remote.Calls);
@@ -389,7 +399,11 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
         await _host.Insert(entity);
         var table = _host.Db.EntityMaintenance.GetTableName<T>();
         // 用原生 SQL 还原历史 NULL，绕过插入审计和实体默认值，并验证实际存储值。
-        if (!version.HasValue) Assert.Equal(1, await _host.Db.Ado.ExecuteCommandAsync($"UPDATE \"{table}\" SET row_version = NULL WHERE id = {entity.Id}"));
+        if (!version.HasValue)
+        {
+            Assert.Equal(1, await _host.Db.Ado.ExecuteCommandAsync($"UPDATE \"{table}\" SET row_version = NULL WHERE id = {entity.Id}"));
+        }
+
         Assert.Equal(version.HasValue ? 0 : 1, await _host.Db.Ado.GetIntAsync(
             $"SELECT COUNT(*) FROM \"{table}\" WHERE id = {entity.Id} AND row_version IS NULL"));
         var stored = await _host.Db.Queryable<T>().InSingleAsync(entity.Id);
@@ -419,7 +433,11 @@ public sealed class MailMutationDeliveryTests : IClassFixture<OperationsMutation
                 await context.Request.ReadFromJsonAsync<global::System.Text.Json.JsonElement>();
                 var calls = Interlocked.Increment(ref remote.Calls);
                 remote.Entered.TrySetResult();
-                if (remote.ReleaseOnSecond && calls == 2) remote.Release.TrySetResult();
+                if (remote.ReleaseOnSecond && calls == 2)
+                {
+                    remote.Release.TrySetResult();
+                }
+
                 await remote.Release.Task;
                 if (outcome == "unknown")
                 {

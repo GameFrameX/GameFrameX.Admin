@@ -33,6 +33,7 @@ public static class MainDatabaseInitializer
     public static void EnsureReady(ConnectionConfig config)
     {
         for (var attempt = 1;; attempt++)
+        {
             try
             {
                 using (var db = OpenMaintenanceConnection(config))
@@ -64,6 +65,7 @@ public static class MainDatabaseInitializer
                 // 另一宿主正在同时初始化：待其提交后，本轮幂等安装只会看到已就绪的状态。
                 Thread.Sleep(attempt * 200);
             }
+        }
     }
 
     /// <summary>另一宿主并发初始化时暴露的瞬时冲突：PostgreSQL 的序列化失败、死锁、同名对象已存在与唯一冲突，SQLite 的库被占用或对象已存在。</summary>
@@ -71,12 +73,22 @@ public static class MainDatabaseInitializer
     {
         for (var current = exception; current != null; current = current.InnerException!)
         {
-            if (current is Npgsql.PostgresException { SqlState: var state } && ConcurrentStates.Contains(state)) return true;
-            if (current is Microsoft.Data.Sqlite.SqliteException { SqliteErrorCode: 5 or 6 }) return true;
+            if (current is Npgsql.PostgresException { SqlState: var state } && ConcurrentStates.Contains(state))
+            {
+                return true;
+            }
+
+            if (current is Microsoft.Data.Sqlite.SqliteException { SqliteErrorCode: 5 or 6 })
+            {
+                return true;
+            }
+
             if (current is not Npgsql.PostgresException
                 && (current.Message.Contains("database is locked", StringComparison.OrdinalIgnoreCase)
                     || current.Message.Contains("already exists", StringComparison.OrdinalIgnoreCase)))
+            {
                 return true;
+            }
         }
 
         return false;
@@ -93,7 +105,11 @@ public static class MainDatabaseInitializer
                      .Where(type => !ApplicationOwnedEntities.AuditEntityTypes.Contains(type)))
         {
             var table = Table(db, type);
-            if (!Exists(db, table)) continue;
+            if (!Exists(db, table))
+            {
+                continue;
+            }
+
             SetNotNull(db, table, ApplicationIdentifierColumn);
             AddCheck(db, table, "ownership_application", "application_id > 0");
         }
@@ -108,13 +124,19 @@ public static class MainDatabaseInitializer
         foreach (var type in ApplicationOwnedEntities.AuditEntityTypes)
         {
             var table = Table(db, type);
-            if (Exists(db, table)) AddCheck(db, table, "ownership_scope", AuditCheckExpression(type));
+            if (Exists(db, table))
+            {
+                AddCheck(db, table, "ownership_scope", AuditCheckExpression(type));
+            }
         }
 
         foreach (var type in MixedEntityTypes)
         {
             var table = Table(db, type);
-            if (Exists(db, table)) AddCheck(db, table, "ownership_scope", MixedCheckExpression(type));
+            if (Exists(db, table))
+            {
+                AddCheck(db, table, "ownership_scope", MixedCheckExpression(type));
+            }
         }
 
         var rewardTable = Table(db, typeof(GameAdvertisementRewardEntity));
@@ -124,7 +146,11 @@ public static class MainDatabaseInitializer
         }
 
         var bindingTable = Table(db, typeof(GameWeChatMiniGameBindingEntity));
-        if (Exists(db, bindingTable)) AddCheck(db, bindingTable, "binding_scope", "application_id > 0 AND user_id > 0");
+        if (Exists(db, bindingTable))
+        {
+            AddCheck(db, bindingTable, "binding_scope", "application_id > 0 AND user_id > 0");
+        }
+
         EnsureActiveUniqueIndex<ApplicationEntity>(db, "ux_application_active_name", row => row.Name, row => row.IsDeleted == false, "is_deleted = false");
         EnsureActiveUniqueIndex<GameAppPackageEntity>(db, "ux_game_app_package_active_default", row => row.ApplicationId,
             row => row.IsDefault == true && row.IsDeleted == false, "is_default = true AND is_deleted = false");
@@ -140,7 +166,11 @@ public static class MainDatabaseInitializer
         var config = new ConnectionConfig { ConfigId = "main", DbType = source.DbType, ConnectionString = source.ConnectionString };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         config.IsAutoCloseConnection = false;
-        if (config.DbType == DbType.Sqlite) EnsureSqliteDataDirectory(config.ConnectionString);
+        if (config.DbType == DbType.Sqlite)
+        {
+            EnsureSqliteDataDirectory(config.ConnectionString);
+        }
+
         var db = new SqlSugarClient(config);
         db.Ado.Open();
         return db;
@@ -152,8 +182,16 @@ public static class MainDatabaseInitializer
         Expression<Func<TEntity, bool>> predicate, string predicateSql) where TEntity : EntityBase, new()
     {
         var table = Table(db, typeof(TEntity));
-        if ((!IsPostgres(db) && !IsSqlite(db)) || !Exists(db, table)) return;
-        if (db.Queryable<TEntity>().ClearFilter().Where(predicate).GroupBy(key).Having(row => SqlFunc.AggregateCount(row.Id) > 1).Count() > 0) throw new InvalidOperationException($"存量记录重复，无法创建唯一索引 {name}。");
+        if ((!IsPostgres(db) && !IsSqlite(db)) || !Exists(db, table))
+        {
+            return;
+        }
+
+        if (db.Queryable<TEntity>().ClearFilter().Where(predicate).GroupBy(key).Having(row => SqlFunc.AggregateCount(row.Id) > 1).Count() > 0)
+        {
+            throw new InvalidOperationException($"存量记录重复，无法创建唯一索引 {name}。");
+        }
+
         var keyMember = key.Body is UnaryExpression unary ? (MemberExpression)unary.Operand : (MemberExpression)key.Body;
         var keyColumn = db.EntityMaintenance.GetEntityInfoNoCache(typeof(TEntity)).Columns.Single(column => column.PropertyName == keyMember.Member.Name).DbColumnName;
         db.Ado.ExecuteCommand($"CREATE UNIQUE INDEX IF NOT EXISTS {Q(db, name)} ON {Q(db, table)} ({Q(db, keyColumn)}) WHERE {predicateSql}");
@@ -186,7 +224,11 @@ public static class MainDatabaseInitializer
     private static void SetSqliteNotNull(ISqlSugarClient db, string table, string name)
     {
         var columns = db.DbMaintenance.GetColumnInfosByTableName(table, false);
-        if (!columns.Single(column => column.DbColumnName == name).IsNullable) return;
+        if (!columns.Single(column => column.DbColumnName == name).IsNullable)
+        {
+            return;
+        }
+
         var sql = db.Ado.GetString("SELECT sql FROM sqlite_master WHERE type='table' AND name=@name", new SugarParameter("@name", table));
         var pattern = "(?i)([\\\"`\\[]?" + System.Text.RegularExpressions.Regex.Escape(name) + "[\\\"`\\]]?\\s+\\w+(?:\\([^)]*\\))?)(?:\\s+NULL\\b)?";
         var updated = System.Text.RegularExpressions.Regex.Replace(sql, pattern, match => match.Groups[1].Value + " NOT NULL");
@@ -203,7 +245,10 @@ public static class MainDatabaseInitializer
         db.Ado.ExecuteCommand($"INSERT INTO {Q(db, temporary)} ({columnNames}) SELECT {columnNames} FROM {Q(db, table)}");
         db.Ado.ExecuteCommand($"DROP TABLE {Q(db, table)}");
         db.Ado.ExecuteCommand($"ALTER TABLE {Q(db, temporary)} RENAME TO {Q(db, table)}");
-        foreach (DataRow item in schema.Rows) db.Ado.ExecuteCommand((string)item["sql"]);
+        foreach (DataRow item in schema.Rows)
+        {
+            db.Ado.ExecuteCommand((string)item["sql"]);
+        }
     }
 
     private static void InstallAdvertisementRewardConstraint(ISqlSugarClient database, string table)
@@ -221,7 +266,10 @@ public static class MainDatabaseInitializer
         var name = CheckName(table, suffix);
         if (IsPostgres(db))
         {
-            if (db.Ado.GetInt("SELECT COUNT(*) FROM pg_constraint WHERE conrelid=to_regclass(@table) AND conname=@name", new SugarParameter("@table", table), new SugarParameter("@name", name)) == 0) db.Ado.ExecuteCommand($"ALTER TABLE {Q(db, table)} ADD CONSTRAINT {Q(db, name)} CHECK ({expression})");
+            if (db.Ado.GetInt("SELECT COUNT(*) FROM pg_constraint WHERE conrelid=to_regclass(@table) AND conname=@name", new SugarParameter("@table", table), new SugarParameter("@name", name)) == 0)
+            {
+                db.Ado.ExecuteCommand($"ALTER TABLE {Q(db, table)} ADD CONSTRAINT {Q(db, name)} CHECK ({expression})");
+            }
         }
         else
         {
@@ -262,18 +310,29 @@ public static class MainDatabaseInitializer
         foreach (var segment in connectionString.Split(';'))
         {
             var separatorIndex = segment.IndexOf('=');
-            if (separatorIndex <= 0) continue;
+            if (separatorIndex <= 0)
+            {
+                continue;
+            }
 
             var key = segment[..separatorIndex].Trim();
             if (!string.Equals(key, "DataSource", StringComparison.OrdinalIgnoreCase)
                 && !string.Equals(key, "Data Source", StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
+            }
 
             var dataSource = segment[(separatorIndex + 1)..].Trim();
-            if (dataSource.Contains(":memory:")) return;
+            if (dataSource.Contains(":memory:"))
+            {
+                return;
+            }
 
             var directory = Path.GetDirectoryName(Path.GetFullPath(dataSource));
-            if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
 
             return;
         }

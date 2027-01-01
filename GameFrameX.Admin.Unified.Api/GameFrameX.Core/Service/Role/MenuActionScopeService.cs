@@ -38,12 +38,18 @@ public class MenuActionScopeService
     /// <exception cref="GameFrameX.Core.Exceptions.BusinessException">菜单集合与角色用途冲突时抛出 / Thrown when the menu set conflicts with the role usage</exception>
     public async Task EnsureRoleUsageAllowsAsync(RoleUsageEnum usage, IReadOnlyCollection<long> menuIds)
     {
-        if (menuIds.Count == 0 || !await _applications.AsQueryable().AnyAsync()) return;
+        if (menuIds.Count == 0 || !await _applications.AsQueryable().AnyAsync())
+        {
+            return;
+        }
 
         var forbidden = usage == RoleUsageEnum.Platform
             ? await CollectScopeAsync(true)
             : await CollectScopeAsync(false);
-        if (menuIds.Any(forbidden.Contains)) throw BusinessError.Oh(AuthErrorCode.Unauthorized);
+        if (menuIds.Any(forbidden.Contains))
+        {
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized);
+        }
     }
 
     /// <summary>读取角色定义时剔除与用途冲突的历史授权；模板定义不代表任何账号已获应用权限。</summary>
@@ -78,7 +84,10 @@ public class MenuActionScopeService
         {
             var endpointScopes = menuGroup.Select(binding => endpointById[binding.EndpointId].IsPlatformScoped).ToList();
             var isApplication = endpointScopes.Any(isPlatform => !isPlatform);
-            if (isApplication == isApplicationScope) AddWithParents(menuGroup.Key, parentIdById, scopedMenuIds);
+            if (isApplication == isApplicationScope)
+            {
+                AddWithParents(menuGroup.Key, parentIdById, scopedMenuIds);
+            }
         }
 
         // 导航目录可以容纳两种独立子页，本身不授予任一动作；禁止把共享父目录当成跨域动作。

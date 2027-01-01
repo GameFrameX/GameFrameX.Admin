@@ -54,11 +54,13 @@ public class GameRedeemCodeService : GenericCrudService<GameRedeemCodeEntity, Ad
 
         var newList = new List<GamePropItem>();
         foreach (var attachmentItem in gamePropItemEntities)
+        {
             if (goodsDict.TryGetValue(attachmentItem.Id, out var gameGoodsEntity))
             {
                 attachmentItem.ItemId = gameGoodsEntity.ConfigId;
                 newList.Add(attachmentItem);
             }
+        }
 
         input.Contents = JsonHelper.Serialize(newList, JsonSerializerOptionsProvider.Embedded);
     }

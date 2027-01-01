@@ -100,16 +100,23 @@ public class OnlineReportCaseService
 
         // 第一步（仅 Mute/Ban）：处罚事实源写入。先落账后联动——事实源是 Admin 侧唯一处罚事实。
         long? penaltyId = null;
-        if (input.Decision == OnlineReportDecisionKind.Mute || input.Decision == OnlineReportDecisionKind.Ban) penaltyId = (await WritePenaltyFactAsync(input, handledAt, applicationId)).Id;
+        if (input.Decision == OnlineReportDecisionKind.Mute || input.Decision == OnlineReportDecisionKind.Ban)
+        {
+            penaltyId = (await WritePenaltyFactAsync(input, handledAt, applicationId)).Id;
+        }
 
         // 第二步（仅 Mute/Ban）：联动命令下发（Online 运行时生效）。失败不回滚事实源，明细进响应可重试。
         OnlinePenaltyLinkResponse? linkCommand = null;
-        if (penaltyId.HasValue) linkCommand = await _penaltyLinkCommandService.ExecuteLinkAsync(penaltyId.Value, MapDecisionToLinkCommand(input.Decision));
+        if (penaltyId.HasValue)
+        {
+            linkCommand = await _penaltyLinkCommandService.ExecuteLinkAsync(penaltyId.Value, MapDecisionToLinkCommand(input.Decision));
+        }
 
         // 第三步之一：当事人通知（Warn/Mute/Ban；失败不阻断处置，原因落响应）。
         var notified = false;
         string? notifiedFailureReason = null;
         if (NeedsPlayerNotification(input.Decision))
+        {
             try
             {
                 await _onlineServerClient.PostAsync<object>(SendAdminNotificationAction, new OnlineNotificationSendRequest
@@ -124,6 +131,7 @@ public class OnlineReportCaseService
             {
                 notifiedFailureReason = exception.Message;
             }
+        }
 
         // 第三步之二：案件状态回写 Online（失败不阻断处置，原因落响应；回写失败须人工重查）。
         var caseUpdated = false;
@@ -165,7 +173,9 @@ public class OnlineReportCaseService
     {
         if (!input.DurationMinutes.HasValue)
             // Mute / Ban 必带时长（DTO Range 校验不覆盖「必填」语义，服务端兜底）。
+        {
             throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
 
         return await _penaltyEntityService.AddForApplicationAsync(new AddGamePenaltyEntityRequest
         {

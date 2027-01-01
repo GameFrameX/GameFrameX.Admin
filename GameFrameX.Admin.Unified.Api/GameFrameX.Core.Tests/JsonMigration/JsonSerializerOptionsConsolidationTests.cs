@@ -192,7 +192,10 @@ public sealed class JsonSerializerOptionsConsolidationTests
             JsonSerializerOptionsProvider.PlainIndentedRelaxedEscaping
         };
         var targets = Registry.Select(pair => pair.Current()).ToList();
-        foreach (var instance in providerInstances) Assert.Contains(targets, target => ReferenceEquals(target, instance));
+        foreach (var instance in providerInstances)
+        {
+            Assert.Contains(targets, target => ReferenceEquals(target, instance));
+        }
 
         Assert.Contains(targets, target => ReferenceEquals(target, JsonSerializerOptions.Default));
         Assert.Contains(targets, target => ReferenceEquals(target, JsonSerializerOptions.Web));
@@ -274,10 +277,15 @@ public sealed class JsonSerializerOptionsConsolidationTests
             CompareOutcomes(pair, payload.Name + " / JsonSerializer.Serialize", options => JsonSerializer.Serialize(payload.Value, options));
             CompareOutcomes(pair, payload.Name + " / JsonSerializer.SerializeToUtf8Bytes", options => Convert.ToHexString(JsonSerializer.SerializeToUtf8Bytes(payload.Value, options)));
             if (payload.Value is string[] strings)
+            {
                 Assert.Equal(JsonSerializer.SerializeToUtf8Bytes(strings, pair.Legacy()),
                     JsonHelper.SerializeToUtf8Bytes(payload.Value, pair.Current()));
+            }
 
-            if (payload.Value is not null) CompareOutcomes(pair, payload.Name + " / 按运行时类型的 Type 重载", options => JsonSerializer.Serialize(payload.Value, payload.Value.GetType(), options));
+            if (payload.Value is not null)
+            {
+                CompareOutcomes(pair, payload.Name + " / 按运行时类型的 Type 重载", options => JsonSerializer.Serialize(payload.Value, payload.Value.GetType(), options));
+            }
 
             CompareOutcomes(pair, payload.Name + " / JsonHelper.Serialize", options => JsonHelper.Serialize(payload.Value!, options));
             CompareOutcomes(pair, payload.Name + " / JsonHelper.SerializeToUtf8Bytes", options => Convert.ToHexString(JsonHelper.SerializeToUtf8Bytes(payload.Value!, options)));
@@ -311,9 +319,15 @@ public sealed class JsonSerializerOptionsConsolidationTests
         foreach (var sample in History())
         {
             CompareOutcomes(pair, sample.Name + " / JsonElement 直读", options => JsonSerializer.Deserialize<JsonElement>(sample.Json, options).GetRawText());
-            if (sample.TypedRead is not null) CompareOutcomes(pair, sample.Name + " / 强类型读", options => sample.TypedRead(sample.Json, options));
+            if (sample.TypedRead is not null)
+            {
+                CompareOutcomes(pair, sample.Name + " / 强类型读", options => sample.TypedRead(sample.Json, options));
+            }
 
-            if (sample.Write is null) continue;
+            if (sample.Write is null)
+            {
+                continue;
+            }
 
             CompareOutcomes(pair, sample.Name + " / 写", sample.Write);
             // 固定值（C422 抄录）只对产生它的那个实例成立：Web 默认、Embedded
@@ -453,9 +467,14 @@ public sealed class JsonSerializerOptionsConsolidationTests
                                                                   && member.Expression.ToString().Replace("global::", string.Empty) is "JsonSerializer" or "System.Text.Json.JsonSerializer" or "Json" or "ProjectJsonSerializer.Default"
                                                                   && (member.Name.Identifier.Text.StartsWith("Serialize", StringComparison.Ordinal)
                                                                       || member.Name.Identifier.Text.StartsWith("Deserialize", StringComparison.Ordinal)))
+                {
                     offenders.Add(relative + ":" + (tree.GetLineSpan(node.Span).StartLinePosition.Line + 1) + " 统一使用 JsonHelper");
+                }
 
-                if (relative == providerPath || !IsJsonSerializerOptionsCreation(node, out var kind)) continue;
+                if (relative == providerPath || !IsJsonSerializerOptionsCreation(node, out var kind))
+                {
+                    continue;
+                }
 
                 var line = tree.GetLineSpan(node.Span).StartLinePosition.Line + 1;
                 offenders.Add(relative + ":" + line + "（" + kind + "）");
@@ -903,7 +922,10 @@ public sealed class JsonSerializerOptionsConsolidationTests
     {
         foreach (var name in ExpectedPropertyNames)
         {
-            if (name == "IsReadOnly") continue;
+            if (name == "IsReadOnly")
+            {
+                continue;
+            }
 
             var expected = ReadProperty(legacy, name);
             var actual = ReadProperty(current, name);
@@ -959,9 +981,15 @@ public sealed class JsonSerializerOptionsConsolidationTests
 
     private static string DescribeResolver(IJsonTypeInfoResolver? resolver)
     {
-        if (resolver is null) return "<null>";
+        if (resolver is null)
+        {
+            return "<null>";
+        }
 
-        if (ReferenceEquals(resolver, ReflectionDefaultResolver)) return "DefaultJsonTypeInfoResolver.DefaultInstance";
+        if (ReferenceEquals(resolver, ReflectionDefaultResolver))
+        {
+            return "DefaultJsonTypeInfoResolver.DefaultInstance";
+        }
 
         if (resolver is DefaultJsonTypeInfoResolver defaultResolver)
         {
@@ -969,44 +997,80 @@ public sealed class JsonSerializerOptionsConsolidationTests
             return "DefaultJsonTypeInfoResolver 修饰器=[" + string.Join(",", modifiers) + "]";
         }
 
-        if (resolver is IList<IJsonTypeInfoResolver> chain) return "chain=[" + string.Join(",", chain.Select(DescribeResolver)) + "]";
+        if (resolver is IList<IJsonTypeInfoResolver> chain)
+        {
+            return "chain=[" + string.Join(",", chain.Select(DescribeResolver)) + "]";
+        }
 
         return resolver.GetType().FullName + "（其他实例）";
     }
 
     private static string DescribeEncoder(JavaScriptEncoder? encoder)
     {
-        if (encoder is null) return "<默认编码器>";
+        if (encoder is null)
+        {
+            return "<默认编码器>";
+        }
 
-        if (ReferenceEquals(encoder, JavaScriptEncoder.UnsafeRelaxedJsonEscaping)) return "JavaScriptEncoder.UnsafeRelaxedJsonEscaping";
+        if (ReferenceEquals(encoder, JavaScriptEncoder.UnsafeRelaxedJsonEscaping))
+        {
+            return "JavaScriptEncoder.UnsafeRelaxedJsonEscaping";
+        }
 
-        if (ReferenceEquals(encoder, JavaScriptEncoder.Default)) return "JavaScriptEncoder.Default";
+        if (ReferenceEquals(encoder, JavaScriptEncoder.Default))
+        {
+            return "JavaScriptEncoder.Default";
+        }
 
-        if (ReferenceEquals(encoder, UnicodeJsonEncoder.Singleton)) return "UnicodeJsonEncoder.Singleton";
+        if (ReferenceEquals(encoder, UnicodeJsonEncoder.Singleton))
+        {
+            return "UnicodeJsonEncoder.Singleton";
+        }
 
         return encoder.GetType().FullName + "（其他实例）";
     }
 
     private static string DescribeReferenceHandler(ReferenceHandler? handler)
     {
-        if (handler is null) return "<null>";
+        if (handler is null)
+        {
+            return "<null>";
+        }
 
-        if (ReferenceEquals(handler, ReferenceHandler.IgnoreCycles)) return "ReferenceHandler.IgnoreCycles";
+        if (ReferenceEquals(handler, ReferenceHandler.IgnoreCycles))
+        {
+            return "ReferenceHandler.IgnoreCycles";
+        }
 
-        if (ReferenceEquals(handler, ReferenceHandler.Preserve)) return "ReferenceHandler.Preserve";
+        if (ReferenceEquals(handler, ReferenceHandler.Preserve))
+        {
+            return "ReferenceHandler.Preserve";
+        }
 
         return handler.GetType().FullName + "（其他实例）";
     }
 
     private static string DescribeNamingPolicy(JsonNamingPolicy? policy)
     {
-        if (policy is null) return "<null>";
+        if (policy is null)
+        {
+            return "<null>";
+        }
 
-        if (ReferenceEquals(policy, JsonNamingPolicy.CamelCase)) return "JsonNamingPolicy.CamelCase";
+        if (ReferenceEquals(policy, JsonNamingPolicy.CamelCase))
+        {
+            return "JsonNamingPolicy.CamelCase";
+        }
 
-        if (ReferenceEquals(policy, JsonNamingPolicy.SnakeCaseLower)) return "JsonNamingPolicy.SnakeCaseLower";
+        if (ReferenceEquals(policy, JsonNamingPolicy.SnakeCaseLower))
+        {
+            return "JsonNamingPolicy.SnakeCaseLower";
+        }
 
-        if (ReferenceEquals(policy, JsonNamingPolicy.KebabCaseLower)) return "JsonNamingPolicy.KebabCaseLower";
+        if (ReferenceEquals(policy, JsonNamingPolicy.KebabCaseLower))
+        {
+            return "JsonNamingPolicy.KebabCaseLower";
+        }
 
         return policy.GetType().FullName + "（其他实例）";
     }
@@ -1020,7 +1084,10 @@ public sealed class JsonSerializerOptionsConsolidationTests
         foreach (var file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
         {
             var segments = Path.GetRelativePath(root, file).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            if (segments.Contains("bin") || segments.Contains("obj") || segments.Contains("GameFrameX.Core.Tests")) continue;
+            if (segments.Contains("bin") || segments.Contains("obj") || segments.Contains("GameFrameX.Core.Tests"))
+            {
+                continue;
+            }
 
             yield return file;
         }
@@ -1040,7 +1107,10 @@ public sealed class JsonSerializerOptionsConsolidationTests
             return true;
         }
 
-        if (node is not ImplicitObjectCreationExpressionSyntax implicitCreation) return false;
+        if (node is not ImplicitObjectCreationExpressionSyntax implicitCreation)
+        {
+            return false;
+        }
 
         // 目标类型 new：先看语法上的声明位置（字段 / 属性 / 变量 / 参数 / 返回类型），声明类型是别的类型就不是选项实例
         foreach (var ancestor in implicitCreation.Ancestors())
@@ -1061,7 +1131,10 @@ public sealed class JsonSerializerOptionsConsolidationTests
                 return isOptions;
             }
 
-            if (ancestor is BaseMethodDeclarationSyntax or LocalFunctionStatementSyntax or FieldDeclarationSyntax or PropertyDeclarationSyntax or CompilationUnitSyntax) break;
+            if (ancestor is BaseMethodDeclarationSyntax or LocalFunctionStatementSyntax or FieldDeclarationSyntax or PropertyDeclarationSyntax or CompilationUnitSyntax)
+            {
+                break;
+            }
         }
 
         // 实参位置的目标类型 new：没有声明位置可依据，按初始化器成员名或实参内容判定
@@ -1088,7 +1161,10 @@ public sealed class JsonSerializerOptionsConsolidationTests
     private static string SolutionRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent;
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
+        {
+            directory = directory.Parent;
+        }
 
         return directory?.FullName ?? throw new InvalidOperationException("Solution root not found from " + AppContext.BaseDirectory);
     }

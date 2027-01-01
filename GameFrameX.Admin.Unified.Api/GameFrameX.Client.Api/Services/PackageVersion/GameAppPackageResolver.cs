@@ -55,11 +55,19 @@ public class GameAppPackageResolver
     /// <remarks>Resolve ownership from a unique enabled server-side package registration.</remarks>
     public long? ResolveApplicationId(string? packageName)
     {
-        if (string.IsNullOrWhiteSpace(packageName)) return null;
+        if (string.IsNullOrWhiteSpace(packageName))
+        {
+            return null;
+        }
+
         var owners = _database.Queryable<GameAppPackageEntity>()
             .Where(p => p.PackageName == packageName && p.IsEnabled == true && p.IsDeleted == false)
             .Select(p => p.ApplicationId).Distinct().Take(2).ToList();
-        if (owners.Count != 1 || owners[0] <= 0) return null;
+        if (owners.Count != 1 || owners[0] <= 0)
+        {
+            return null;
+        }
+
         var applicationId = owners[0];
         return _database.Queryable<ApplicationEntity>()
             .Any(a => a.Id == applicationId && a.IsEnabled == true && a.IsDeleted == false)
@@ -74,7 +82,10 @@ public class GameAppPackageResolver
         var applicationId = await new ApplicationRuntimeResolver(_database).RequireAsync(context, areaId: areaId);
         if (!string.IsNullOrWhiteSpace(packageName) && !await ApplicationResourceQuery.EnabledPackages(_database, applicationId)
                 .AnyAsync(p => p.PackageName == packageName))
+        {
             throw new BadHttpRequestException("分包归属不一致", StatusCodes.Status404NotFound);
+        }
+
         return applicationId;
     }
 
@@ -103,7 +114,10 @@ public class GameAppPackageResolver
     {
         var db = _database;
         var signal = GetSignal(db);
-        if (_cache is { } existing && existing.Signal == signal) return existing;
+        if (_cache is { } existing && existing.Signal == signal)
+        {
+            return existing;
+        }
 
         var refreshed = RefreshCache(db, signal);
         _cache = refreshed;
@@ -131,7 +145,10 @@ public class GameAppPackageResolver
         foreach (var pkg in children)
         {
             var masterName = masters.FirstOrDefault(m => m.Id == pkg.ParentPackageId && m.ApplicationId == pkg.ApplicationId)?.PackageName;
-            if (masterName != null) cache[new PackageKey(pkg.ApplicationId, pkg.PackageName)] = masterName;
+            if (masterName != null)
+            {
+                cache[new PackageKey(pkg.ApplicationId, pkg.PackageName)] = masterName;
+            }
         }
 
         return new PackageCache(signal, cache);

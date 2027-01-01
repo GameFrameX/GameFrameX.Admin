@@ -22,7 +22,10 @@ public class SystemEnumService
             .ToList();
 
         var result = new List<EnumTypeResponse>();
-        foreach (var item in enumTypeList) result.Add(GetEnumDescription(item));
+        foreach (var item in enumTypeList)
+        {
+            result.Add(GetEnumDescription(item));
+        }
 
         return result;
     }
@@ -54,7 +57,10 @@ public class SystemEnumService
     public List<EnumItem> GetEnumDataList(EnumRequest input)
     {
         var enumType = ProjectTypeCatalog.EffectiveTypes.FirstOrDefault(u => u.IsEnum && u.Name == input.EnumName && u.GetCustomAttribute<AdminEnumAttribute>() != null);
-        if (enumType is not { IsEnum: true }) throw BusinessError.Oh(ProtocolErrorCode.NoEnumType);
+        if (enumType is not { IsEnum: true })
+        {
+            throw BusinessError.Oh(ProtocolErrorCode.NoEnumType);
+        }
 
         return enumType.EnumToList();
     }
@@ -72,7 +78,10 @@ public class SystemEnumService
 
         // 获取字段类型
         var fieldType = entityType.GetProperties().FirstOrDefault(u => u.Name == input.FieldName)?.PropertyType;
-        if (fieldType is not { IsEnum: true } || fieldType.GetCustomAttribute<AdminEnumAttribute>() == null) throw BusinessError.Oh(ProtocolErrorCode.NoEnumType);
+        if (fieldType is not { IsEnum: true } || fieldType.GetCustomAttribute<AdminEnumAttribute>() == null)
+        {
+            throw BusinessError.Oh(ProtocolErrorCode.NoEnumType);
+        }
 
         return fieldType.EnumToList();
     }

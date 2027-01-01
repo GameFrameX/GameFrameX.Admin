@@ -69,6 +69,9 @@ public class GameAppAssetPackageService : GenericCrudSelectService<Entity.Busine
         }
 
         var exists = await query.AnyAsync();
-        if (exists) throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
+        if (exists)
+        {
+            throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
+        }
     }
 }

@@ -291,7 +291,10 @@ public sealed class GameOnlineConfigRolloutServiceTests : IDisposable
         public Task<OnlineConfigRolloutDispatchResponse> PublishRolloutToOnlineAsync(GameOnlineConfigRolloutEntity rollout)
         {
             PublishCalls += 1;
-            if (FailNextPublish) throw BusinessError.Oh(OnlineErrorCode.StateOperationForbidden);
+            if (FailNextPublish)
+            {
+                throw BusinessError.Oh(OnlineErrorCode.StateOperationForbidden);
+            }
 
             return Task.FromResult(new OnlineConfigRolloutDispatchResponse
             {

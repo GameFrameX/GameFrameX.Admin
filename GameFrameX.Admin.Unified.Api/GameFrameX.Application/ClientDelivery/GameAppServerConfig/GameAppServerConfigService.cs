@@ -57,7 +57,10 @@ public class GameAppServerConfigService : GenericCrudService<Entity.Business.Gam
         var duplicated = excludeId == null
             ? await Repository.AsQueryable().ClearFilter().FirstAsync(u => u.ApplicationId == applicationId && u.IsDeleted == false && u.Key == key)
             : await Repository.AsQueryable().ClearFilter().FirstAsync(u => u.ApplicationId == applicationId && u.IsDeleted == false && u.Key == key && u.Id != excludeId);
-        if (duplicated != null) throw BusinessError.Oh(PlatformConfigErrorCode.ConfigurationKeyDuplicate);
+        if (duplicated != null)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.ConfigurationKeyDuplicate);
+        }
     }
 
     /// <summary>
@@ -67,7 +70,10 @@ public class GameAppServerConfigService : GenericCrudService<Entity.Business.Gam
     /// </summary>
     private static void NormalizeAndStamp(GameAppServerConfigBaseRequest input)
     {
-        if (string.IsNullOrWhiteSpace(input.Config)) throw BusinessError.Oh(PlatformConfigErrorCode.ContentRequired);
+        if (string.IsNullOrWhiteSpace(input.Config))
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.ContentRequired);
+        }
 
         try
         {

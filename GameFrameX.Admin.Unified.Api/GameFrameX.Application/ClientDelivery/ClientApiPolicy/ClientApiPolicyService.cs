@@ -47,7 +47,10 @@ public class ClientApiPolicyService
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/clientApiPolicy/rotate");
         var entity = await Repository.GetFirstAsync(e => e.Id == input.Id);
         ApplicationMutationGuard.RequireSameApplication(applicationId, entity?.ApplicationId);
-        if (entity == null) throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        if (entity == null)
+        {
+            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        }
 
         var plain = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
         entity.SigningKey = SecretCrypto.Encrypt(plain) ?? string.Empty;
@@ -125,10 +128,14 @@ public class ClientApiPolicyService
         {
             if (string.IsNullOrEmpty(storedKey))
                 // 新增（无库中原值）或库中为空：空白提交 → 服务端生成 64-hex（CSPRNG 32 字节，与传输签名/会话密钥同源风格）
+            {
                 plain = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
+            }
             else
                 // 保留库中原值：明文形态（存量）或密文形态（加密后）均由 Encrypt 幂等处理
+            {
                 plain = storedKey;
+            }
         }
         else
         {
@@ -146,7 +153,10 @@ public class ClientApiPolicyService
         var exists = excludeId.HasValue
             ? await Repository.AsQueryable().ClearFilter().AnyAsync(x => x.ApplicationId == applicationId && x.IsDeleted == false && x.Id != excludeId.Value)
             : await Repository.AsQueryable().ClearFilter().AnyAsync(x => x.ApplicationId == applicationId && x.IsDeleted == false);
-        if (exists) throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
+        if (exists)
+        {
+            throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
+        }
     }
 
     /// <summary>
@@ -154,12 +164,21 @@ public class ClientApiPolicyService
     /// </summary>
     private static void ValidateTicketExpireTime(long ticketExpireTime)
     {
-        if (ticketExpireTime == 0) return;
+        if (ticketExpireTime == 0)
+        {
+            return;
+        }
 
         var now = TimerHelper.UnixTimeSeconds();
-        if (ticketExpireTime <= now) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        if (ticketExpireTime <= now)
+        {
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
 
-        if (ticketExpireTime > now + TicketExpireSecondsMax) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        if (ticketExpireTime > now + TicketExpireSecondsMax)
+        {
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
     }
 }
 #pragma warning restore CS8604, CS8629

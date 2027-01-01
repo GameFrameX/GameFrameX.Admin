@@ -84,7 +84,10 @@ public class AuditRetentionService
                 .OrderBy(u => u.Id)
                 .Take(batchLimit)
                 .ToListAsync(cancellationToken);
-            if (sourceRows.Count == 0) break;
+            if (sourceRows.Count == 0)
+            {
+                break;
+            }
 
             var archivedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             var archiveRows = sourceRows.Select(row =>
@@ -100,10 +103,16 @@ public class AuditRetentionService
                 await db.Insertable(archiveRows).ExecuteCommandAsync(cancellationToken);
                 await db.Deleteable<TSource>().In(sourceIds).ExecuteCommandAsync(cancellationToken);
             });
-            if (!moved.IsSuccess) throw moved.ErrorException ?? new InvalidOperationException($"审计日志归档事务失败：{logKind}");
+            if (!moved.IsSuccess)
+            {
+                throw moved.ErrorException ?? new InvalidOperationException($"审计日志归档事务失败：{logKind}");
+            }
 
             tableResult.ArchivedCount += sourceRows.Count;
-            if (sourceRows.Count < batchLimit) break;
+            if (sourceRows.Count < batchLimit)
+            {
+                break;
+            }
         }
 
         return tableResult;
@@ -124,10 +133,16 @@ public class AuditRetentionService
                 .Take(batchLimit)
                 .Select(u => u.Id)
                 .ToListAsync(cancellationToken);
-            if (archiveIds.Count == 0) break;
+            if (archiveIds.Count == 0)
+            {
+                break;
+            }
 
             purgedCount += await db.Deleteable<TArchive>().In(archiveIds).ExecuteCommandAsync(cancellationToken);
-            if (archiveIds.Count < batchLimit) break;
+            if (archiveIds.Count < batchLimit)
+            {
+                break;
+            }
         }
 
         return purgedCount;

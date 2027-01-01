@@ -27,7 +27,10 @@ public sealed class ProjectEventPublisher : IEventPublisher
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var result = handler.Invoke(subscriber, new object[] { context });
-                if (result is Task task) await task;
+                if (result is Task task)
+                {
+                    await task;
+                }
             }
         }
     }

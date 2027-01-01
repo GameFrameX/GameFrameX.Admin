@@ -66,7 +66,10 @@ public sealed class EmailSender : IEmailSender
         var context = _httpContextAccessor?.HttpContext ?? throw new BadHttpRequestException("缺少可信应用上下文", 403);
         var applicationId = await new ApplicationRuntimeResolver(_database).RequireAsync(context);
         var entity = await EmailConfigSelector.SelectAsync(_database, (int)purpose, applicationId);
-        if (entity == null) return null;
+        if (entity == null)
+        {
+            return null;
+        }
 
         // ：邮件凭据读取边界解密（起库内密文；无前缀明文直通兼容存量行；
         // 进程级密文缓存兜底，避免每次发送 PBKDF2 派生）。实体为本次查询的请求本地实例，改写无副作用。
@@ -76,7 +79,9 @@ public sealed class EmailSender : IEmailSender
         if (string.IsNullOrWhiteSpace(entity.FromEmailAddress) ||
             string.IsNullOrWhiteSpace(entity.FromEmailSecretId) ||
             string.IsNullOrWhiteSpace(entity.FromEmailSecretKey))
+        {
             return null;
+        }
 
         return new EmailOptionsSnapshot
         {
@@ -95,7 +100,10 @@ public sealed class EmailSender : IEmailSender
 
     private static string ApplySubjectPrefix(EmailOptionsSnapshot snapshot, string subject)
     {
-        if (string.IsNullOrWhiteSpace(snapshot.DefaultSubjectPrefix)) return subject;
+        if (string.IsNullOrWhiteSpace(snapshot.DefaultSubjectPrefix))
+        {
+            return subject;
+        }
 
         return $"{snapshot.DefaultSubjectPrefix}{subject}";
     }

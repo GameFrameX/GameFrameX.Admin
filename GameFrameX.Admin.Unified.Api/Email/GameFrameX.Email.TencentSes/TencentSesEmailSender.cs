@@ -23,17 +23,35 @@ public sealed class TencentSesEmailSender : IEmailSender
     /// <inheritdoc />
     public Task<EmailSendResult> SendAsync(EmailSendOptions options, CancellationToken cancellationToken = default)
     {
-        if (options == null) return Task.FromResult(EmailSendResult.Fail(EmailSendFailureReason.InvalidInput));
+        if (options == null)
+        {
+            return Task.FromResult(EmailSendResult.Fail(EmailSendFailureReason.InvalidInput));
+        }
 
-        if (string.IsNullOrWhiteSpace(options.SecretId) || string.IsNullOrWhiteSpace(options.SecretKey)) return Task.FromResult(EmailSendResult.Fail(EmailSendFailureReason.MissingCredentials));
+        if (string.IsNullOrWhiteSpace(options.SecretId) || string.IsNullOrWhiteSpace(options.SecretKey))
+        {
+            return Task.FromResult(EmailSendResult.Fail(EmailSendFailureReason.MissingCredentials));
+        }
 
-        if (!options.TemplateId.HasValue || options.TemplateId.Value == 0) return Task.FromResult(EmailSendResult.Fail(EmailSendFailureReason.MissingCredentials));
+        if (!options.TemplateId.HasValue || options.TemplateId.Value == 0)
+        {
+            return Task.FromResult(EmailSendResult.Fail(EmailSendFailureReason.MissingCredentials));
+        }
 
-        if (string.IsNullOrWhiteSpace(options.FromEmailAddress)) return Task.FromResult(EmailSendResult.Fail(EmailSendFailureReason.MissingCredentials));
+        if (string.IsNullOrWhiteSpace(options.FromEmailAddress))
+        {
+            return Task.FromResult(EmailSendResult.Fail(EmailSendFailureReason.MissingCredentials));
+        }
 
-        if (string.IsNullOrWhiteSpace(options.ReceiverEmail)) return Task.FromResult(EmailSendResult.Fail(EmailSendFailureReason.InvalidInput));
+        if (string.IsNullOrWhiteSpace(options.ReceiverEmail))
+        {
+            return Task.FromResult(EmailSendResult.Fail(EmailSendFailureReason.InvalidInput));
+        }
 
-        if (string.IsNullOrWhiteSpace(options.Subject)) return Task.FromResult(EmailSendResult.Fail(EmailSendFailureReason.InvalidInput));
+        if (string.IsNullOrWhiteSpace(options.Subject))
+        {
+            return Task.FromResult(EmailSendResult.Fail(EmailSendFailureReason.InvalidInput));
+        }
 
         try
         {
@@ -104,7 +122,10 @@ public sealed class TencentSesEmailSender : IEmailSender
         var data = string.IsNullOrWhiteSpace(templateDataJson)
             ? new SendEmailTemplateData()
             : SendEmailTemplateData.Parse(templateDataJson) ?? new SendEmailTemplateData();
-        if (string.IsNullOrWhiteSpace(data.Username)) data.Username = body ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(data.Username))
+        {
+            data.Username = body ?? string.Empty;
+        }
 
         return data;
     }

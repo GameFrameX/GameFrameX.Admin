@@ -362,9 +362,13 @@ public sealed class ApplicationMembershipTests : IDisposable
             var disable = entry.Disable;
             var user = await _host.Db.Queryable<UserEntity>().FirstAsync(item => item.Id == userId);
             if (disable)
+            {
                 user.IsEnabled = false;
+            }
             else
+            {
                 user.IsDeleted = true;
+            }
 
             await _host.Db.Updateable(user).UpdateColumns(item => new { item.IsEnabled, item.IsDeleted }).ExecuteCommandAsync();
             var exception = await Assert.ThrowsAsync<BusinessException>(() => _host.Members.GrantAsync(new ApplicationMemberChangeRequest

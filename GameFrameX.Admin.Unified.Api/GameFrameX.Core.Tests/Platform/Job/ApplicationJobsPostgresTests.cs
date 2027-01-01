@@ -67,7 +67,11 @@ public sealed class ApplicationJobsPostgresTests
             {
                 var normalized = ApiEndpointIdentity.NormalizeRoutePath(route);
                 var endpoint = await db.Queryable<GlobalApiEndpointEntity>().FirstAsync(row => row.HttpMethod == "POST" && row.RoutePath == normalized);
-                if (endpoint == null) await InsertAsync(new GlobalApiEndpointEntity { Id = Foundation.Utility.DistributedSystem.Snowflake.SnowFlakeIdHelper.Instance.NextId(), HttpMethod = "POST", RoutePath = normalized });
+                if (endpoint == null)
+                {
+                    await InsertAsync(new GlobalApiEndpointEntity { Id = Foundation.Utility.DistributedSystem.Snowflake.SnowFlakeIdHelper.Instance.NextId(), HttpMethod = "POST", RoutePath = normalized });
+                }
+
                 await database.BindEndpointAsync("POST", normalized, button);
             }
 
@@ -90,8 +94,12 @@ public sealed class ApplicationJobsPostgresTests
             async Task InsertAsync<T>(T entity) where T : Entity.Base.EntityBasic, new()
             {
                 foreach (var property in typeof(T).GetProperties().Where(property => property.CanWrite && property.PropertyType == typeof(string)))
+                {
                     if (property.GetValue(entity) == null)
+                    {
                         property.SetValue(entity, string.Empty);
+                    }
+                }
 
                 entity.IsEnabled = true;
                 entity.IsDeleted = false;
@@ -309,8 +317,16 @@ public sealed class ApplicationJobsPostgresTests
             var body = await request.Content!.ReadAsStringAsync(cancellationToken);
             Requests.Enqueue(new CapturedMail(request.RequestUri!, body, execution!));
             var arrival = Interlocked.Increment(ref _arrivals);
-            if (arrival == 2) _firstPair.TrySetResult(true);
-            if (arrival <= 2) await _firstPair.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+            if (arrival == 2)
+            {
+                _firstPair.TrySetResult(true);
+            }
+
+            if (arrival <= 2)
+            {
+                await _firstPair.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+            }
+
             Assert.Equal(execution, ApplicationExecutionContext.Current);
             var envelope = HttpJsonResultData<string>.Success(JsonHelper.Serialize(new PostMailResponse()));
             return new HttpResponseMessage(HttpStatusCode.OK)

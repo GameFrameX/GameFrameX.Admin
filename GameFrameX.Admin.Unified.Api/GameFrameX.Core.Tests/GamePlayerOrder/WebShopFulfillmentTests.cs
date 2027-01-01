@@ -362,9 +362,13 @@ public sealed class WebShopFulfillmentTests
             fixture.GameServer.BeforeSendFailure = HttpRequestError.NameResolutionError;
             Assert.Equal(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await fixture.Controller.NotifyWebShop(WebShopTestContext.SignedNotify(orderId)))));
             if (mismatch == "player-deleted")
+            {
                 await fixture.Db.MainDb.Updateable<GamePlayerEntity>().SetColumns(player => player.IsDeleted == true).Where(player => player.Id == 3001).ExecuteCommandAsync();
+            }
             else
+            {
                 await fixture.Db.MainDb.Updateable<GamePlayerEntity>().SetColumns(player => player.AreaId == 9999).Where(player => player.Id == 3001).ExecuteCommandAsync();
+            }
 
             fixture.Clock.AdvanceSeconds(5);
             Assert.Equal(1, await fixture.Dispatcher.DispatchDueAsync("worker"));

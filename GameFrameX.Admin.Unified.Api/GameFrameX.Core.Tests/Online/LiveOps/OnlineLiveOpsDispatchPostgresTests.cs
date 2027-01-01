@@ -92,7 +92,11 @@ public sealed class OnlineLiveOpsDispatchPostgresTests
                                                                                        && body.EnumerateObject().Count() == 3;
                          var code = refuse ? 5000 : valid ? 0 : 4000;
                          receipts.Add(new { path = context.Request.Path.Value, body, onlineCode = code, confirmVersion = code == 0 ? version : null });
-                         if (code == 0) effective++;
+                         if (code == 0)
+                         {
+                             effective++;
+                         }
+
                          var ack = new { Code = code, Data = code == 0 ? new { ConfirmVersion = version } : null };
                          await context.Response.WriteAsJsonAsync(new { code = 0, data = JsonSerializer.Serialize(ack) });
                      }))
@@ -123,9 +127,14 @@ public sealed class OnlineLiveOpsDispatchPostgresTests
                         }));
                         Assert.Equal(status, (int)reply.StatusCode);
                         if (code.HasValue)
+                        {
                             Assert.Equal(code.Value, actualCode);
+                        }
                         else
+                        {
                             Assert.NotEqual(0, actualCode);
+                        }
+
                         Assert.Equal(calls, receipts.Count);
                         Assert.Equal(accepted, effective);
                         return data;

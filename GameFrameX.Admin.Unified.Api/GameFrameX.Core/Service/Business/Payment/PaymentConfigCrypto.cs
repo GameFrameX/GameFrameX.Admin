@@ -44,9 +44,17 @@ public static class PaymentConfigCrypto
     {
         if (payChannel == "wechatminigame")
         {
-            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable)) || SecretCrypto.IsEncrypted(configJson)) throw new InvalidOperationException("小游戏凭据缺少加密密钥或内容无效");
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable)) || SecretCrypto.IsEncrypted(configJson))
+            {
+                throw new InvalidOperationException("小游戏凭据缺少加密密钥或内容无效");
+            }
+
             var cipher = SecretCrypto.Encrypt(configJson);
-            if (!SecretCrypto.IsEncrypted(cipher)) throw new InvalidOperationException("小游戏凭据加密失败");
+            if (!SecretCrypto.IsEncrypted(cipher))
+            {
+                throw new InvalidOperationException("小游戏凭据加密失败");
+            }
+
             return cipher!;
         }
 
@@ -64,11 +72,18 @@ public static class PaymentConfigCrypto
     {
         if (payChannel == "wechatminigame")
         {
-            if (!SecretCrypto.IsEncrypted(configJson) || string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable))) throw new InvalidOperationException("小游戏凭据未加密或密钥不可用");
+            if (!SecretCrypto.IsEncrypted(configJson) || string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable)))
+            {
+                throw new InvalidOperationException("小游戏凭据未加密或密钥不可用");
+            }
+
             return SecretCrypto.Decrypt(configJson) ?? throw new InvalidOperationException("小游戏凭据解密失败");
         }
 
-        if (string.IsNullOrWhiteSpace(configJson) || !configJson.Contains(SecretCrypto.EncryptedPrefix, StringComparison.Ordinal)) return configJson;
+        if (string.IsNullOrWhiteSpace(configJson) || !configJson.Contains(SecretCrypto.EncryptedPrefix, StringComparison.Ordinal))
+        {
+            return configJson;
+        }
 
         // 缓存 key 必须含渠道：敏感字段集合由渠道 Option 反射决定，同一密文字符串在不同渠道下的解密结果不同
         // ponytail: 并发首次 miss 会各自解密一次后竞争写入（最后者胜），浪费一次派生但不产生错误数据；下单读取并发度可控，不值得加锁。
@@ -80,10 +95,16 @@ public static class PaymentConfigCrypto
     /// </summary>
     private static string TransformSensitiveFields(string payChannel, string configJson, Func<string?, string?> transform)
     {
-        if (string.IsNullOrWhiteSpace(configJson)) return configJson;
+        if (string.IsNullOrWhiteSpace(configJson))
+        {
+            return configJson;
+        }
 
         var sensitiveKeys = GetSensitiveKeys(payChannel);
-        if (sensitiveKeys.Count == 0) return configJson;
+        if (sensitiveKeys.Count == 0)
+        {
+            return configJson;
+        }
 
         JsonObject? node;
         try
@@ -95,12 +116,18 @@ public static class PaymentConfigCrypto
             return configJson;
         }
 
-        if (node == null) return configJson;
+        if (node == null)
+        {
+            return configJson;
+        }
 
         var changed = false;
         foreach (var key in node.Select(entry => entry.Key).Where(key => sensitiveKeys.Contains(key, StringComparer.OrdinalIgnoreCase)).ToArray())
         {
-            if (!node.TryGetPropertyValue(key, out var value) || value is not JsonValue text || !text.TryGetValue<string>(out var raw) || string.IsNullOrEmpty(raw)) continue;
+            if (!node.TryGetPropertyValue(key, out var value) || value is not JsonValue text || !text.TryGetValue<string>(out var raw) || string.IsNullOrEmpty(raw))
+            {
+                continue;
+            }
 
             var transformed = transform(raw);
             if (!string.Equals(transformed, raw, StringComparison.Ordinal))
@@ -122,14 +149,21 @@ public static class PaymentConfigCrypto
         return SensitiveKeysCache.GetOrAdd(payChannel ?? string.Empty, channel =>
         {
             var optionType = PaymentChannelRegistry.GetOptionType(channel);
-            if (optionType == null) return new List<string>();
+            if (optionType == null)
+            {
+                return new List<string>();
+            }
 
             var keys = optionType.GetProperties(BindingFlags.Public | BindingFlags.Instance)
                 .Where(property => property.GetCustomAttribute<PaymentFieldAttribute>() is { Sensitive: true })
                 .Select(property => property.Name)
                 .ToList();
             // 已退役的共享密钥仍可能存在于历史版本，存储时同样保护，不向渠道表单暴露。
-            if (string.Equals(channel, "apple", StringComparison.OrdinalIgnoreCase)) keys.Add("ApplePaymentSharedSecret");
+            if (string.Equals(channel, "apple", StringComparison.OrdinalIgnoreCase))
+            {
+                keys.Add("ApplePaymentSharedSecret");
+            }
+
             return keys;
         });
     }

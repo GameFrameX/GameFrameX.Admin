@@ -20,13 +20,25 @@ public static class SystemEmailDispatcher
     /// </summary>
     public static async Task<EmailSendResult> SendAsync(SystemEmailProviderEntity provider, string receiverEmail, string subject, string body)
     {
-        if (provider == null) throw new InvalidOperationException("平台系统邮件 Provider 配置为空");
+        if (provider == null)
+        {
+            throw new InvalidOperationException("平台系统邮件 Provider 配置为空");
+        }
 
-        if (string.IsNullOrWhiteSpace(receiverEmail)) throw new InvalidOperationException("收件人邮箱不能为空");
+        if (string.IsNullOrWhiteSpace(receiverEmail))
+        {
+            throw new InvalidOperationException("收件人邮箱不能为空");
+        }
 
-        if (string.IsNullOrWhiteSpace(provider.Provider)) throw new InvalidOperationException("平台系统邮件 Provider 类型不能为空");
+        if (string.IsNullOrWhiteSpace(provider.Provider))
+        {
+            throw new InvalidOperationException("平台系统邮件 Provider 类型不能为空");
+        }
 
-        if (!EmailSenderRegistry.TryGet(provider.Provider, out var sender)) throw new InvalidOperationException($"未注册的邮件 Provider：{provider.Provider}");
+        if (!EmailSenderRegistry.TryGet(provider.Provider, out var sender))
+        {
+            throw new InvalidOperationException($"未注册的邮件 Provider：{provider.Provider}");
+        }
 
         var options = BuildOptions(provider, receiverEmail, subject, body);
         return await sender.SendAsync(options);

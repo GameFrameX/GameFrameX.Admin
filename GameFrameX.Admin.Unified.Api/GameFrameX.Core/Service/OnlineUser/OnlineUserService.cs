@@ -43,7 +43,10 @@ public class OnlineUserService
     [NonValidation]
     public async Task ForceOfflineAsync(OnlineUserEntity user)
     {
-        if (string.IsNullOrEmpty(user.ConnectionId)) throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        if (string.IsNullOrEmpty(user.ConnectionId))
+        {
+            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        }
 
         await _onlineUserHubContext.Clients.Client(user.ConnectionId).ForceOfflineAsync("强制下线");
         await _systemOnlineUerRepository.DeleteAsync(user);
@@ -58,7 +61,10 @@ public class OnlineUserService
         if (await _systemConfigService.GetConfigValueAsync<bool>(CommonConst.SysSingleLogin))
         {
             var user = await _systemOnlineUerRepository.GetFirstAsync(u => u.UserId == userId);
-            if (user == null) return;
+            if (user == null)
+            {
+                return;
+            }
 
             await ForceOfflineAsync(user);
         }

@@ -45,9 +45,15 @@ public class GamePenaltyService
     {
         await GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
             input.Adapt<GamePenaltyEntity>(), applicationId);
-        if (string.IsNullOrWhiteSpace(input.TargetId)) throw BusinessError.Oh(OnlineModerationErrorCode.TargetRequired);
+        if (string.IsNullOrWhiteSpace(input.TargetId))
+        {
+            throw BusinessError.Oh(OnlineModerationErrorCode.TargetRequired);
+        }
 
-        if (string.IsNullOrWhiteSpace(input.Reason)) throw BusinessError.Oh(OnlineModerationErrorCode.PenaltyReasonRequired);
+        if (string.IsNullOrWhiteSpace(input.Reason))
+        {
+            throw BusinessError.Oh(OnlineModerationErrorCode.PenaltyReasonRequired);
+        }
 
         var entity = input.Adapt<GamePenaltyEntity>();
         entity.ApplicationId = applicationId;
@@ -85,9 +91,15 @@ public class GamePenaltyService
     {
         var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePenalty/revoke");
         var entity = await Repository.GetFirstAsync(p => p.Id == input.Id && p.ApplicationId == applicationId && p.IsDeleted == false);
-        if (entity == null) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (entity == null)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
 
-        if (entity.Status != PenaltyStatusEnum.Active) throw BusinessError.Oh(OnlineModerationErrorCode.RevocationRequiresActivePenalty);
+        if (entity.Status != PenaltyStatusEnum.Active)
+        {
+            throw BusinessError.Oh(OnlineModerationErrorCode.RevocationRequiresActivePenalty);
+        }
 
         entity.Status = PenaltyStatusEnum.Revoked;
         entity.RevokeOperatorId = _currentUserContext.UserId;
@@ -123,7 +135,10 @@ public class GamePenaltyService
     private async Task<OnlinePenaltyCommandKind> MapActionTypeToLinkCommand(long penaltyId)
     {
         var entity = await Repository.GetFirstAsync(p => p.Id == penaltyId);
-        if (entity == null) throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        if (entity == null)
+        {
+            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        }
 
         return entity.ActionType == PenaltyActionTypeEnum.Ban || entity.ActionType == PenaltyActionTypeEnum.RestrictLogin
             ? OnlinePenaltyCommandKind.Ban

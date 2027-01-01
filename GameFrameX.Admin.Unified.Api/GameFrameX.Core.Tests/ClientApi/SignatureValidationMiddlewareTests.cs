@@ -67,10 +67,16 @@ public sealed class SignatureValidationMiddlewareTests
         context.Response.Body = new MemoryStream(); // 默认 Stream.Null 会吞掉错误信封，无法断言
         context.Request.Method = method;
         context.Request.Path = path;
-        if (!string.IsNullOrEmpty(query)) context.Request.QueryString = new QueryString(query);
+        if (!string.IsNullOrEmpty(query))
+        {
+            context.Request.QueryString = new QueryString(query);
+        }
 
         context.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(body));
-        if (signature != null) context.Request.Headers[SignatureValidationMiddleware.ColaSignatureHeader] = signature;
+        if (signature != null)
+        {
+            context.Request.Headers[SignatureValidationMiddleware.ColaSignatureHeader] = signature;
+        }
 
         return context;
     }
@@ -83,7 +89,10 @@ public sealed class SignatureValidationMiddlewareTests
     private static byte[] HexToBytes(string hex)
     {
         var bytes = new byte[hex.Length / 2];
-        for (var i = 0; i < bytes.Length; i++) bytes[i] = Convert.ToByte(hex.Substring(i * 2, 2), 16);
+        for (var i = 0; i < bytes.Length; i++)
+        {
+            bytes[i] = Convert.ToByte(hex.Substring(i * 2, 2), 16);
+        }
 
         return bytes;
     }
@@ -100,7 +109,10 @@ public sealed class SignatureValidationMiddlewareTests
         context.Response.Body = new MemoryStream();
         context.Request.Method = method;
         context.Request.Path = path;
-        if (!string.IsNullOrEmpty(query)) context.Request.QueryString = new QueryString(query);
+        if (!string.IsNullOrEmpty(query))
+        {
+            context.Request.QueryString = new QueryString(query);
+        }
 
         context.Request.Body = new MemoryStream(body ?? Encoding.UTF8.GetBytes(V1Body));
         context.Request.Headers[SignatureValidationMiddleware.ColaSignatureHeader] = V2Header(keyId, ts, mid, signatureBase64);
@@ -740,7 +752,10 @@ public sealed class SignatureValidationMiddlewareTests
         public Task<SignatureKeyLookup> ResolveAsync(string kid)
         {
             var entity = _keys.FirstOrDefault(x => x.Kid == kid);
-            if (entity == null) return Task.FromResult(new SignatureKeyLookup(SignatureKeyLookupResult.NotFound, kid, null));
+            if (entity == null)
+            {
+                return Task.FromResult(new SignatureKeyLookup(SignatureKeyLookupResult.NotFound, kid, null));
+            }
 
             var result = SignatureKeyResolver.Judge(entity, TimerHelper.UnixTimeSeconds());
             return Task.FromResult(new SignatureKeyLookup(result, kid, result == SignatureKeyLookupResult.Active ? entity.Secret : null));

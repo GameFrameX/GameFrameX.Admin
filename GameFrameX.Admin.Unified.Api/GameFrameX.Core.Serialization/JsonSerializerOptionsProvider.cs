@@ -178,14 +178,24 @@ public static class JsonSerializerOptionsProvider
             {
                 var retired = typeInfo.Properties.FirstOrDefault(property =>
                     string.Equals(property.Name, nameof(IHttpJsonResult.ErrorCode), StringComparison.OrdinalIgnoreCase));
-                if (retired != null) typeInfo.Properties.Remove(retired);
+                if (retired != null)
+                {
+                    typeInfo.Properties.Remove(retired);
+                }
             }
 
-            if (!formatIdentifiers) return;
+            if (!formatIdentifiers)
+            {
+                return;
+            }
 
             foreach (var property in typeInfo.Properties)
+            {
                 if (IsIdentifierProperty(property))
+                {
                     property.NumberHandling = JsonNumberHandling.WriteAsString | JsonNumberHandling.AllowReadingFromString;
+                }
+            }
         });
 
         return resolver;
@@ -218,15 +228,23 @@ public static class JsonSerializerOptionsProvider
     {
         public override List<long> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
-            if (reader.TokenType == JsonTokenType.Null) return new List<long>();
+            if (reader.TokenType == JsonTokenType.Null)
+            {
+                return new List<long>();
+            }
 
             var list = new List<long>();
-            if (reader.TokenType != JsonTokenType.StartArray) throw new JsonException($"期望 long 数组，实际 {reader.TokenType}");
+            if (reader.TokenType != JsonTokenType.StartArray)
+            {
+                throw new JsonException($"期望 long 数组，实际 {reader.TokenType}");
+            }
 
             while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+            {
                 list.Add(reader.TokenType == JsonTokenType.String
                     ? long.Parse(reader.GetString()!, CultureInfo.InvariantCulture)
                     : reader.GetInt64());
+            }
 
             return list;
         }
@@ -234,7 +252,10 @@ public static class JsonSerializerOptionsProvider
         public override void Write(Utf8JsonWriter writer, List<long> value, JsonSerializerOptions options)
         {
             writer.WriteStartArray();
-            foreach (var item in value) writer.WriteStringValue(item.ToString(CultureInfo.InvariantCulture));
+            foreach (var item in value)
+            {
+                writer.WriteStringValue(item.ToString(CultureInfo.InvariantCulture));
+            }
 
             writer.WriteEndArray();
         }
@@ -247,7 +268,10 @@ public static class JsonSerializerOptionsProvider
         public override DateTime Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
             var value = reader.GetString();
-            if (DateTime.TryParseExact(value, Format, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var parsed)) return parsed;
+            if (DateTime.TryParseExact(value, Format, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var parsed))
+            {
+                return parsed;
+            }
 
             return DateTime.Parse(value!, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
         }

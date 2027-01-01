@@ -58,7 +58,10 @@ public class TableNameRoutingAlignmentTests
                 continue;
             }
 
-            if (!string.Equals(physical, qualified, StringComparison.Ordinal)) mismatches.Add($"{entityType.FullName}: physical=\"{physical}\", qualified=\"{qualified}\"");
+            if (!string.Equals(physical, qualified, StringComparison.Ordinal))
+            {
+                mismatches.Add($"{entityType.FullName}: physical=\"{physical}\", qualified=\"{qualified}\"");
+            }
         }
 
         Assert.True(mismatches.Count == 0,

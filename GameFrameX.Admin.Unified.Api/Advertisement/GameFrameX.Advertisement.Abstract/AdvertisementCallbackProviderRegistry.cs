@@ -64,13 +64,25 @@ public static class AdvertisementCallbackProviderRegistry
         var candidates = new Dictionary<string, Assembly>(StringComparer.Ordinal);
         foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
-            if (assembly.IsDynamic) continue;
+            if (assembly.IsDynamic)
+            {
+                continue;
+            }
+
             var name = assembly.GetName();
-            if (name.Name?.StartsWith(AssemblyPrefix, StringComparison.Ordinal) == true) candidates.TryAdd(name.FullName, assembly);
+            if (name.Name?.StartsWith(AssemblyPrefix, StringComparison.Ordinal) == true)
+            {
+                candidates.TryAdd(name.FullName, assembly);
+            }
+
             foreach (var reference in assembly.GetReferencedAssemblies())
+            {
                 if (reference.Name?.StartsWith(AssemblyPrefix, StringComparison.Ordinal) == true
                     && !candidates.ContainsKey(reference.FullName))
+                {
                     candidates.Add(reference.FullName, Assembly.Load(reference));
+                }
+            }
         }
 
         foreach (var assembly in candidates.Values)
@@ -95,14 +107,22 @@ public static class AdvertisementCallbackProviderRegistry
     {
         foreach (var type in types)
         {
-            if (type.IsAbstract || type.IsInterface || !typeof(IAdvertisementCallbackOptionSetting).IsAssignableFrom(type)) continue;
+            if (type.IsAbstract || type.IsInterface || !typeof(IAdvertisementCallbackOptionSetting).IsAssignableFrom(type))
+            {
+                continue;
+            }
 
             var attr = type.GetCustomAttribute<AdvertisementCallbackProviderAttribute>();
-            if (attr == null || string.IsNullOrWhiteSpace(attr.Name)) continue;
+            if (attr == null || string.IsNullOrWhiteSpace(attr.Name))
+            {
+                continue;
+            }
 
             if (result.ContainsKey(attr.Name))
+            {
                 throw new InvalidOperationException(
                     $"广告回调 Provider 标识冲突：'{attr.Name}' 同时标注在 {type.FullName} 与 {result[attr.Name].OptionType.FullName}");
+            }
 
             result[attr.Name] = new ProviderBinding(attr.Name, attr.Label, type);
         }

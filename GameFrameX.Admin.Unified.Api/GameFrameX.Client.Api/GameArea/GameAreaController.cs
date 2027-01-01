@@ -45,9 +45,13 @@ public class GameAreaController : BaseController<GameAreaEntity>
             {
                 var gameAreaEntityDto = gameAreaEntity.Adapt<GameAreaResponse>();
                 if (areaPolicy.EnableReturnHttpManager)
+                {
                     gameAreaEntityDto.HttpManageUrl = gameAreaEntity.HttpManageUrl;
+                }
                 else
+                {
                     gameAreaEntityDto.HttpManageUrl = string.Empty;
+                }
 
                 gameAreaCatEntityDto.GameAreaList.Add(gameAreaEntityDto);
             }

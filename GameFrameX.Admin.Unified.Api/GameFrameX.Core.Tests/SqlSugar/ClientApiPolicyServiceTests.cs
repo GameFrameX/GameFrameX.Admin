@@ -115,7 +115,9 @@ public sealed class ClientApiPolicyServiceTests : IDisposable
             {
                 if (statement.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase)
                     && statement.Contains(table, StringComparison.OrdinalIgnoreCase))
+                {
                     reads++;
+                }
             };
             try
             {

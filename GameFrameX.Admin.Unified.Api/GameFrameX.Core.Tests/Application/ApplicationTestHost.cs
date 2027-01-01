@@ -266,12 +266,19 @@ public sealed class ApplicationTestHost : IDisposable
 
     public void Dispose()
     {
-        foreach (var session in _sessions) session.Dispose();
+        foreach (var session in _sessions)
+        {
+            session.Dispose();
+        }
 
         (Db as IDisposable)?.Dispose();
         foreach (var dbPath in _dbPaths)
+        {
             if (File.Exists(dbPath))
+            {
                 File.Delete(dbPath);
+            }
+        }
     }
 
     /// <summary>
@@ -314,6 +321,9 @@ public sealed class ApplicationTestHost : IDisposable
     /// </summary>
     private static void FillEmptyStrings(SystemUserBase user)
     {
-        foreach (var property in user.GetType().GetProperties().Where(item => item.PropertyType == typeof(string) && item.CanWrite)) property.SetValue(user, property.GetValue(user) ?? string.Empty);
+        foreach (var property in user.GetType().GetProperties().Where(item => item.PropertyType == typeof(string) && item.CanWrite))
+        {
+            property.SetValue(user, property.GetValue(user) ?? string.Empty);
+        }
     }
 }

@@ -69,7 +69,10 @@ public sealed class GameAreaProvisionService
             if (existing != null)
             {
                 ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);
-                if (existing.IsDeleted == true || !MatchesRequest(existing, input)) throw BusinessError.Oh(AreaProvisionErrorCode.ServerConflict);
+                if (existing.IsDeleted == true || !MatchesRequest(existing, input))
+                {
+                    throw BusinessError.Oh(AreaProvisionErrorCode.ServerConflict);
+                }
 
                 return BuildStatus(existing);
             }
@@ -102,7 +105,10 @@ public sealed class GameAreaProvisionService
             {
                 // 另一个宿主可能已写入同一幂等键，只有完全相同的请求才可继续。
                 existing = await FindAsync(input.ServerId);
-                if (existing != null && MatchesRequest(existing, input)) return BuildStatus(existing);
+                if (existing != null && MatchesRequest(existing, input))
+                {
+                    return BuildStatus(existing);
+                }
 
                 throw new BusinessException(AreaProvisionErrorCode.PersistenceFailed, innerException: exception);
             }
@@ -126,32 +132,50 @@ public sealed class GameAreaProvisionService
             var area = await FindAsync(input.Id) ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
             ApplicationMutationGuard.RequireSameApplication(applicationId, area.ApplicationId);
             await RequireReferencesAsync(area);
-            if (area.IsEnabled == true) return BuildStatus(area, await QueryCalendarAsync(area));
+            if (area.IsEnabled == true)
+            {
+                return BuildStatus(area, await QueryCalendarAsync(area));
+            }
 
-            if (area.CreationTime > 0) throw BusinessError.Oh(AreaProvisionErrorCode.ServerAlreadyClosed);
+            if (area.CreationTime > 0)
+            {
+                throw BusinessError.Oh(AreaProvisionErrorCode.ServerAlreadyClosed);
+            }
 
             if (string.IsNullOrWhiteSpace(area.ServerContainerId))
+            {
                 try
                 {
                     await _areaService.OpenAsync(input);
                     area = await RequireAreaAsync(input.Id);
-                    if (string.IsNullOrWhiteSpace(area.ServerContainerId)) throw BusinessError.Oh(AreaProvisionErrorCode.ContainerFailed);
+                    if (string.IsNullOrWhiteSpace(area.ServerContainerId))
+                    {
+                        throw BusinessError.Oh(AreaProvisionErrorCode.ContainerFailed);
+                    }
                 }
                 catch (Exception exception)
                 {
                     throw new BusinessException(AreaProvisionErrorCode.ContainerFailed, innerException: exception);
                 }
+            }
 
             var calendar = await QueryCalendarAsync(area);
-            if (calendar.MergedIntoServerId > 0) throw BusinessError.Oh(AreaProvisionErrorCode.ServerAlreadyClosed);
+            if (calendar.MergedIntoServerId > 0)
+            {
+                throw BusinessError.Oh(AreaProvisionErrorCode.ServerAlreadyClosed);
+            }
 
             if (!calendar.Registered)
+            {
                 try
                 {
                     var scope = await _scopeFactory.CreateForProvisioningAsync(area.Id, "register_server_open");
                     var registration = await _onlineClient.PostAsync<GameAreaProvisionRegistrationResponse>(
                         "register_server_open", new { }, scope);
-                    if (registration == null || registration.ServerId != area.Id || registration.OpenedAtUnixMilliseconds <= 0) throw BusinessError.Oh(AreaProvisionErrorCode.RegistrationFailed);
+                    if (registration == null || registration.ServerId != area.Id || registration.OpenedAtUnixMilliseconds <= 0)
+                    {
+                        throw BusinessError.Oh(AreaProvisionErrorCode.RegistrationFailed);
+                    }
 
                     calendar = new GameAreaProvisionCalendarResponse
                     {
@@ -162,6 +186,7 @@ public sealed class GameAreaProvisionService
                 {
                     throw new BusinessException(AreaProvisionErrorCode.RegistrationFailed, innerException: exception);
                 }
+            }
 
             // 同一个乐观锁更新原子落下锚点与启用；外部修改行版本时拒绝覆盖。
             area.CreationTime = calendar.OpenedAtUnixMilliseconds / 1000;
@@ -214,7 +239,10 @@ public sealed class GameAreaProvisionService
                 ? await _scopeFactory.CreateAsync(area.Id, "query_server_calendar")
                 : await _scopeFactory.CreateForProvisioningAsync(area.Id, "query_server_calendar");
             var calendar = await _onlineClient.PostAsync<GameAreaProvisionCalendarResponse>("query_server_calendar", new { }, scope);
-            if (calendar == null || calendar.ServerId != area.Id || (calendar.Registered && calendar.OpenedAtUnixMilliseconds <= 0)) throw BusinessError.Oh(AreaProvisionErrorCode.CalendarFailed);
+            if (calendar == null || calendar.ServerId != area.Id || (calendar.Registered && calendar.OpenedAtUnixMilliseconds <= 0))
+            {
+                throw BusinessError.Oh(AreaProvisionErrorCode.CalendarFailed);
+            }
 
             return calendar;
         }
@@ -258,7 +286,10 @@ public sealed class GameAreaProvisionService
 
     private static void ValidateIdentifier(BaseIdRequest input)
     {
-        if (input == null || input.Id <= 0 || input.Id > 9007199254740991L) throw BusinessError.Oh(AreaProvisionErrorCode.InvalidRequest);
+        if (input == null || input.Id <= 0 || input.Id > 9007199254740991L)
+        {
+            throw BusinessError.Oh(AreaProvisionErrorCode.InvalidRequest);
+        }
     }
 
     private static void ValidateCreate(GameAreaProvisionCreateRequest input)
@@ -267,7 +298,9 @@ public sealed class GameAreaProvisionService
             || input.ServerId == input.TemplateId || string.IsNullOrWhiteSpace(input.Name) || input.Name.Trim().Length > 256
             || !IsAddress(input.HttpManageUrl, "http", "https") || !IsAddress(input.TcpSocketUrl, "tcp", "tcps")
             || !IsAddress(input.WebSocketUrl, "ws", "wss") || string.IsNullOrWhiteSpace(input.ServerParameters))
+        {
             throw BusinessError.Oh(AreaProvisionErrorCode.InvalidRequest);
+        }
 
         ParseServerParameters(input.ServerParameters);
     }
@@ -288,7 +321,10 @@ public sealed class GameAreaProvisionService
     private static string MergeServerParameters(string templateParameters, string overrides)
     {
         var parameters = ParseServerParameters(templateParameters);
-        foreach (var pair in ParseServerParameters(overrides)) parameters[pair.Key] = pair.Value;
+        foreach (var pair in ParseServerParameters(overrides))
+        {
+            parameters[pair.Key] = pair.Value;
+        }
 
         return JsonHelper.Serialize(parameters, JsonSerializerOptions.Default);
     }
@@ -304,7 +340,10 @@ public sealed class GameAreaProvisionService
         try
         {
             var parsed = JsonHelper.Deserialize<Dictionary<string, string>>(string.IsNullOrWhiteSpace(parameters) ? "{}" : parameters, JsonSerializerOptions.Default);
-            if (parsed == null || parsed.Any(pair => string.IsNullOrWhiteSpace(pair.Key) || pair.Value == null)) throw BusinessError.Oh(AreaProvisionErrorCode.InvalidRequest);
+            if (parsed == null || parsed.Any(pair => string.IsNullOrWhiteSpace(pair.Key) || pair.Value == null))
+            {
+                throw BusinessError.Oh(AreaProvisionErrorCode.InvalidRequest);
+            }
 
             return parsed;
         }

@@ -30,7 +30,10 @@ public sealed class ThreeHostRouteInventoryTests
             .Select(line => line.Split('|')).Select(fields => fields[2] + " " + fields[1].TrimStart('/'));
         Assert.Equal(baseline.Order(StringComparer.Ordinal), Routes("Web.Api"));
 
-        if (Environment.GetEnvironmentVariable("GAMEFRAMEX_WRITE_ROUTE_INVENTORY") == "1") File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "three-host-route-inventory.md"), Render(endpoints));
+        if (Environment.GetEnvironmentVariable("GAMEFRAMEX_WRITE_ROUTE_INVENTORY") == "1")
+        {
+            File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "three-host-route-inventory.md"), Render(endpoints));
+        }
 
         string[] Routes(string host)
         {
@@ -51,7 +54,9 @@ public sealed class ThreeHostRouteInventoryTests
             var action = route.Metadata.GetMetadata<ControllerActionDescriptor>();
             if (action == null)
                 // 健康检查和 SignalR 由 ControllerRegistrationTests 单独核验。
+            {
                 continue;
+            }
 
             Assert.False(action.ControllerTypeInfo.Name.EndsWith("ServiceController", StringComparison.OrdinalIgnoreCase),
                 $"{host} 的公开控制器不应使用 ServiceController 后缀 {action.ControllerTypeInfo.FullName}");
@@ -91,9 +96,15 @@ public sealed class ThreeHostRouteInventoryTests
 
     private static (string Target, string Impact) Plan(string host, string route)
     {
-        if (host == "Client.Api" && ClientApiEndpointCoverageMatrix.ByKey.Values.Any(item => item.Route == route && item.IsPublicCallback)) return (route, "渠道回调固定");
+        if (host == "Client.Api" && ClientApiEndpointCoverageMatrix.ByKey.Values.Any(item => item.Route == route && item.IsPublicCallback))
+        {
+            return (route, "渠道回调固定");
+        }
 
-        if (host == "Web.Api" && route is "swagger/checkUrl" or "swagger/submitUrl") return (route, "Swagger 认证固定");
+        if (host == "Web.Api" && route is "swagger/checkUrl" or "swagger/submitUrl")
+        {
+            return (route, "Swagger 认证固定");
+        }
 
         var segments = route.Split('/');
         Assert.True(segments.Length >= 3 && segments[0] == "api", route);
@@ -168,7 +179,10 @@ public sealed class ThreeHostRouteInventoryTests
         foreach (var group in endpoints.GroupBy(item => item.Host))
         {
             report.AppendLine($"\n## {group.Key}\n\n| 方法 | 当前路径 | 目标路径 | 影响 | 当前处理方法 |\n|---|---|---|---|---|");
-            foreach (var item in group.OrderBy(item => item.Current, StringComparer.Ordinal).ThenBy(item => item.Verb, StringComparer.Ordinal)) report.AppendLine($"| {item.Verb} | `/{item.Current}` | `/{item.Target}` | {item.Impact} | `{item.Handler}` |");
+            foreach (var item in group.OrderBy(item => item.Current, StringComparer.Ordinal).ThenBy(item => item.Verb, StringComparer.Ordinal))
+            {
+                report.AppendLine($"| {item.Verb} | `/{item.Current}` | `/{item.Target}` | {item.Impact} | `{item.Handler}` |");
+            }
         }
 
         return report.ToString();

@@ -60,7 +60,10 @@ public sealed class ClientApiEndpointCoverageTests
 
                 var action = endpoint.Metadata.GetMetadata<ControllerActionDescriptor>();
                 Assert.NotNull(action);
-                if (action.ControllerTypeInfo.Assembly != typeof(GameAdWebHookController).Assembly) continue;
+                if (action.ControllerTypeInfo.Assembly != typeof(GameAdWebHookController).Assembly)
+                {
+                    continue;
+                }
 
                 var key = $"{action.ControllerName}.{action.MethodInfo.Name}";
                 var httpMethod = Assert.Single(endpoint.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods);
@@ -90,7 +93,10 @@ public sealed class ClientApiEndpointCoverageTests
             Assert.Equal(9, sessionCount);
             var expected = ClientApiEndpointCoverageMatrix.ByKey;
             Assert.Equal(expected.Keys.Order(StringComparer.Ordinal), endpoints.Keys.Order(StringComparer.Ordinal));
-            foreach (var entry in expected) Assert.Equal(entry.Value.Route, endpoints[entry.Key]);
+            foreach (var entry in expected)
+            {
+                Assert.Equal(entry.Value.Route, endpoints[entry.Key]);
+            }
         }
     }
 
@@ -220,11 +226,13 @@ public sealed class ClientApiEndpointCoverageTests
                         .Count(parameter => parameter.GetProperty("in").GetString() == "path" && parameter.GetProperty("required").GetBoolean()));
                     foreach (var invalid in new[] { "0", "-1", "invalid", "9223372036854775808" })
                     foreach (var segments in new[] { $"{invalid}/1", $"1/{invalid}" })
+                    {
                         using (var request = new HttpRequestMessage(new HttpMethod(payment.HttpMethod), $"/{segments}/{path.Split('/').Last()}"))
                         using (var response = await client.SendAsync(request))
                         {
                             Assert.Equal(404, (int)response.StatusCode);
                         }
+                    }
                 }
                 else
                 {
@@ -288,7 +296,10 @@ public sealed class ClientApiEndpointCoverageTests
         var app = builder.Build();
         app.UseRouting();
         app.UseSwagger();
-        if (database != null) app.UseMiddleware<PublicCallbackResolutionMiddleware>();
+        if (database != null)
+        {
+            app.UseMiddleware<PublicCallbackResolutionMiddleware>();
+        }
 
         app.MapControllers();
         await app.StartAsync();

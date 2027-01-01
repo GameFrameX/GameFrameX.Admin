@@ -85,7 +85,10 @@ public sealed class WeChatMiniGameSignatureTests
         var plain = new byte[16];
         RandomNumberGenerator.Fill(plain);
         var length = BitConverter.GetBytes(message.Length);
-        if (BitConverter.IsLittleEndian) Array.Reverse(length);
+        if (BitConverter.IsLittleEndian)
+        {
+            Array.Reverse(length);
+        }
 
         var payload = plain.Concat(length).Concat(Encoding.UTF8.GetBytes(message)).Concat(Encoding.UTF8.GetBytes(wechatApplicationId)).ToArray();
         var key = Convert.FromBase64String(encodingAesKey.PadRight(encodingAesKey.Length + (4 - encodingAesKey.Length % 4) % 4, '='));

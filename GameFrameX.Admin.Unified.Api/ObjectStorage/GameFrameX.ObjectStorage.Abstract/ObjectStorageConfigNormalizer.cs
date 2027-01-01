@@ -23,10 +23,16 @@ public static class ObjectStorageConfigNormalizer
         string configJson,
         string oldConfigJson)
     {
-        if (schemaProvider == null) throw new ArgumentNullException(nameof(schemaProvider));
+        if (schemaProvider == null)
+        {
+            throw new ArgumentNullException(nameof(schemaProvider));
+        }
 
         var schema = schemaProvider.GetSchema(provider);
-        if (schema == null) throw new ArgumentException("未注册的对象存储 Provider：" + provider, nameof(provider));
+        if (schema == null)
+        {
+            throw new ArgumentException("未注册的对象存储 Provider：" + provider, nameof(provider));
+        }
 
         var input = ParseObject(configJson);
         var old = ParseObject(oldConfigJson);
@@ -41,20 +47,33 @@ public static class ObjectStorageConfigNormalizer
             }
             else
             {
-                if (old != null && old.TryGetPropertyValue(field.Key, out var oldNode) && !IsEmptyNode(oldNode)) value = oldNode;
+                if (old != null && old.TryGetPropertyValue(field.Key, out var oldNode) && !IsEmptyNode(oldNode))
+                {
+                    value = oldNode;
+                }
             }
 
             if (field.Sensitive && IsMaskValue(value))
             {
                 if (old != null && old.TryGetPropertyValue(field.Key, out var oldNode2) && !IsEmptyNode(oldNode2))
+                {
                     value = oldNode2;
+                }
                 else
+                {
                     value = null;
+                }
             }
 
-            if (field.Required && IsEmptyNode(value)) throw new ArgumentException($"字段 {field.Label}（{field.Key}）必填");
+            if (field.Required && IsEmptyNode(value))
+            {
+                throw new ArgumentException($"字段 {field.Label}（{field.Key}）必填");
+            }
 
-            if (value != null) result[field.Key] = value.DeepClone();
+            if (value != null)
+            {
+                result[field.Key] = value.DeepClone();
+            }
         }
 
         return JsonHelper.Serialize(result, JsonSerializerOptions.Default);
@@ -71,26 +90,43 @@ public static class ObjectStorageConfigNormalizer
     /// </summary>
     public static string MaskFields(IObjectStorageConfigSchemaProvider schemaProvider, string provider, string configJson)
     {
-        if (string.IsNullOrWhiteSpace(configJson)) return configJson;
+        if (string.IsNullOrWhiteSpace(configJson))
+        {
+            return configJson;
+        }
 
         var node = ParseObject(configJson);
-        if (node == null) return configJson;
+        if (node == null)
+        {
+            return configJson;
+        }
 
         var schema = schemaProvider != null ? schemaProvider.GetSchema(provider) : null;
         if (schema != null)
+        {
             foreach (var field in schema.Fields)
             {
-                if (!field.Sensitive) continue;
+                if (!field.Sensitive)
+                {
+                    continue;
+                }
 
-                if (node.TryGetPropertyValue(field.Key, out _) && !IsEmptyNode(node[field.Key])) node[field.Key] = ObjectStorageConfigMask.Placeholder;
+                if (node.TryGetPropertyValue(field.Key, out _) && !IsEmptyNode(node[field.Key]))
+                {
+                    node[field.Key] = ObjectStorageConfigMask.Placeholder;
+                }
             }
+        }
 
         return JsonHelper.Serialize(node, JsonSerializerOptions.Default);
     }
 
     private static JsonObject? ParseObject(string json)
     {
-        if (string.IsNullOrWhiteSpace(json)) return null;
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return null;
+        }
 
         try
         {
@@ -106,7 +142,10 @@ public static class ObjectStorageConfigNormalizer
 
     private static bool IsEmptyNode(JsonNode? node)
     {
-        if (node == null) return true;
+        if (node == null)
+        {
+            return true;
+        }
 
         return node is JsonValue value && value.TryGetValue<string>(out var text) && string.IsNullOrEmpty(text);
     }

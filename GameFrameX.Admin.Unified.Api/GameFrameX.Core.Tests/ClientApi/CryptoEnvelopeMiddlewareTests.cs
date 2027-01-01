@@ -79,10 +79,16 @@ public sealed class CryptoEnvelopeMiddlewareTests
         context.Response.Body = new MemoryStream();
         context.Request.Method = "POST";
         context.Request.Path = path;
-        if (!string.IsNullOrEmpty(query)) context.Request.QueryString = new QueryString(query);
+        if (!string.IsNullOrEmpty(query))
+        {
+            context.Request.QueryString = new QueryString(query);
+        }
 
         context.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(envelopeJson));
-        if (cryptoHeader != null) context.Request.Headers[CryptoEnvelopeMiddleware.CryptoHeader] = cryptoHeader;
+        if (cryptoHeader != null)
+        {
+            context.Request.Headers[CryptoEnvelopeMiddleware.CryptoHeader] = cryptoHeader;
+        }
 
 
         return context;
@@ -183,7 +189,10 @@ public sealed class CryptoEnvelopeMiddlewareTests
     private static byte[] HexToBytes(string hex)
     {
         var bytes = new byte[hex.Length / 2];
-        for (var i = 0; i < bytes.Length; i++) bytes[i] = Convert.ToByte(hex.Substring(i * 2, 2), 16);
+        for (var i = 0; i < bytes.Length; i++)
+        {
+            bytes[i] = Convert.ToByte(hex.Substring(i * 2, 2), 16);
+        }
 
         return bytes;
     }
@@ -692,7 +701,10 @@ public sealed class CryptoEnvelopeMiddlewareTests
         public Task<SessionKeyLookup> ResolveAsync(string kid)
         {
             var entity = _keys.FirstOrDefault(x => x.Kid == kid);
-            if (entity == null) return Task.FromResult(new SessionKeyLookup(SessionKeyLookupResult.NotFound, kid, null));
+            if (entity == null)
+            {
+                return Task.FromResult(new SessionKeyLookup(SessionKeyLookupResult.NotFound, kid, null));
+            }
 
             var result = SessionKeyResolver.Judge(entity, TimerHelper.UnixTimeSeconds());
             return Task.FromResult(new SessionKeyLookup(result, kid, result == SessionKeyLookupResult.Active ? entity.Secret : null));

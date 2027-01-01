@@ -59,7 +59,10 @@ public sealed class ManagedFileStaticAccessTests
             }
             finally
             {
-                if (!postgres) File.Delete(sqlitePath);
+                if (!postgres)
+                {
+                    File.Delete(sqlitePath);
+                }
             }
         }
     }

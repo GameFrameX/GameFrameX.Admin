@@ -67,7 +67,10 @@ public class GameUserMiscController : BaseController
         var robots = new List<GameUserRobotResponse>();
         foreach (var candidate in pool)
         {
-            if (robots.Count >= count) break;
+            if (robots.Count >= count)
+            {
+                break;
+            }
 
             robots.Add(new GameUserRobotResponse { UserId = candidate.UserId, Name = candidate.NickName, Icon = candidate.Icon });
         }

@@ -39,7 +39,10 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
             var database = context.HttpContext.RequestServices.GetRequiredService<GameFrameX.Core.SqlSugar.SqlSugarRepository<GameMailTemplateCategoryEntity>>().Context;
             database.Aop.OnLogExecuting = (sql, parameters) =>
             {
-                if (sql.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase) && sql.Contains("game_mail_template_category_entity")) _statements.Enqueue(new QueryStatement(sql, parameters));
+                if (sql.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase) && sql.Contains("game_mail_template_category_entity"))
+                {
+                    _statements.Enqueue(new QueryStatement(sql, parameters));
+                }
             };
             try
             {
@@ -72,7 +75,11 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
             Database.Db.CodeFirst.InitTables<GameMailTemplateCategoryEntity, ChannelDefinitionEntity>();
             foreach (var prefix in new[] { Category, Channel })
             {
-                foreach (var action in new[] { "page", "select", "selectString" }) await Database.BindEndpointAsync("POST", (prefix + action).ToLowerInvariant(), AuthorizationPipelineDatabase.MailButton);
+                foreach (var action in new[] { "page", "select", "selectString" })
+                {
+                    await Database.BindEndpointAsync("POST", (prefix + action).ToLowerInvariant(), AuthorizationPipelineDatabase.MailButton);
+                }
+
                 await Database.BindEndpointAsync("GET", (prefix + "detail").ToLowerInvariant(), AuthorizationPipelineDatabase.MailButton);
             }
 
@@ -93,13 +100,24 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
                 {
                     var descriptor = endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>();
                     var declaring = descriptor?.MethodInfo.DeclaringType;
-                    if (declaring?.IsGenericType != true) continue;
+                    if (declaring?.IsGenericType != true)
+                    {
+                        continue;
+                    }
+
                     var action = endpoint.RoutePattern.RawText?.Split('/').Last();
-                    if (action is not ("page" or "detail" or "select" or "selectString")) continue;
+                    if (action is not ("page" or "detail" or "select" or "selectString"))
+                    {
+                        continue;
+                    }
+
                     var definition = declaring.GetGenericTypeDefinition();
                     if (definition != typeof(Service.Base.GenericCrudService<,,,,>)
                         && definition != typeof(Service.Base.GenericCrudSelectService<,,,,>))
+                    {
                         continue;
+                    }
+
                     var entity = declaring.GenericTypeArguments[0];
                     var verbs = endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.HttpMethodMetadata>()!.HttpMethods;
                     var route = endpoint.RoutePattern.RawText!;
@@ -124,6 +142,7 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
             var statements = _fixture.Statements;
             statements.Clear();
             for (var page = 1; page <= 2; page++)
+            {
                 using (var response = await _fixture.SendAsync(client, Category + "page", AuthorizationPipelineDatabase.Member,
                            new { Page = page, PageSize = 1, OrderBy = "Name", IsDescending = false }, applicationId: _fixture.ApplicationA))
                 {
@@ -131,6 +150,7 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
                     Assert.Equal(2, data.GetProperty("total").GetInt32());
                     names.Add(Assert.Single(data.GetProperty("items").EnumerateArray()).GetProperty("name").GetString()!);
                 }
+            }
 
             Assert.Equal(new[] { "A-one", "A-two" }, names);
             var evidenceDirectory = Environment.GetEnvironmentVariable("GFX_C412_QUERY_EVIDENCE_DIR");

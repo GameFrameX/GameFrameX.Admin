@@ -12,11 +12,18 @@ public static class RepositoryExtension
         where T : EntityBase, new()
     {
         // SqlSugar 限列更新必须显式包含版本列，否则旧快照可能重复通过版本条件。
-        if (columns.Body is not NewExpression selection || selection.Arguments.Count == 0) throw new ArgumentException("请用匿名对象选择实体字段", nameof(columns));
+        if (columns.Body is not NewExpression selection || selection.Arguments.Count == 0)
+        {
+            throw new ArgumentException("请用匿名对象选择实体字段", nameof(columns));
+        }
 
         var names = selection.Arguments.Select(argument =>
         {
-            if (argument is not MemberExpression member || member.Expression != columns.Parameters[0]) throw new ArgumentException("仅允许直接选择实体字段", nameof(columns));
+            if (argument is not MemberExpression member || member.Expression != columns.Parameters[0])
+            {
+                throw new ArgumentException("仅允许直接选择实体字段", nameof(columns));
+            }
+
             return member.Member.Name;
         }).Append(nameof(EntityBase.RowVersion)).Distinct().ToArray();
         return update.UpdateColumns(names);
@@ -49,7 +56,10 @@ public static class RepositoryExtension
             .Where(row => row.Id == entity.Id && row.IsDeleted == false)
             .IgnoreColumns(true).EnableDiffLogEvent()
             .IncludeVersionedColumns(row => new { row.IsDeleted, row.UpdateTime, row.UpdatedId });
-        if (ownership != null) update = update.Where(ownership);
+        if (ownership != null)
+        {
+            update = update.Where(ownership);
+        }
 
         return update.ExecuteCommandWithOptLockAsync(true);
     }
@@ -125,7 +135,10 @@ public static class RepositoryExtension
     public static Task<int> UpdateWithOptimisticLockAsync<T>(this ISqlSugarClient db, T entity, bool ignoreAllNullColumns = true, bool enableDiffLog = false) where T : EntityBase, new()
     {
         var updateable = db.Updateable(entity).AS().IgnoreColumns(ignoreAllNullColumns);
-        if (enableDiffLog) updateable.EnableDiffLogEvent();
+        if (enableDiffLog)
+        {
+            updateable.EnableDiffLogEvent();
+        }
 
         return updateable.ExecuteCommandWithOptLockAsync(true);
     }

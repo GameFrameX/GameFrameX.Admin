@@ -135,11 +135,14 @@ public sealed class GameSessionLoginTests
             Assert.DoesNotContain(token.Claims, claim => claim.Type == "playerId");
             HttpResponseMessage result;
             if (request.RequestUri!.IsLoopback)
+            {
                 using (var client = new HttpClient())
                 {
                     result = await client.PostAsJsonAsync(request.RequestUri, new Dictionary<string, string> { ["Ticket"] = ticket! }, cancellationToken);
                 }
+            }
             else
+            {
                 result = new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new StringContent(JsonSerializer.Serialize(new
@@ -149,6 +152,7 @@ public sealed class GameSessionLoginTests
                         RequestId = token.Id
                     }))
                 };
+            }
 
             var response = JsonSerializer.Deserialize<JsonElement>(await result.Content.ReadAsStringAsync(cancellationToken));
             Observed.Add(response.GetProperty("PlayerId").GetString()!);
@@ -236,7 +240,11 @@ public sealed class GameSessionLoginTests
                 VerifiedSignatureKey? verified = null;
                 host.Use(async (context, next) =>
                 {
-                    if (verified != null) context.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem] = verified;
+                    if (verified != null)
+                    {
+                        context.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem] = verified;
+                    }
+
                     await next();
                 });
                 host.MapControllers();
@@ -260,7 +268,11 @@ public sealed class GameSessionLoginTests
                                }, new JsonSerializerOptions()))
                         {
                             Assert.Equal(rejected ? HttpStatusCode.Unauthorized : HttpStatusCode.OK, response.StatusCode);
-                            if (rejected) return null;
+                            if (rejected)
+                            {
+                                return null;
+                            }
+
                             var body = await response.Content.ReadAsStringAsync();
                             Assert.DoesNotContain("private-session", body);
                             Assert.DoesNotContain("existing-player", body);
@@ -297,7 +309,11 @@ public sealed class GameSessionLoginTests
                                }, new JsonSerializerOptions()))
                         {
                             Assert.Equal(expected, response.StatusCode);
-                            if (!response.IsSuccessStatusCode) return null;
+                            if (!response.IsSuccessStatusCode)
+                            {
+                                return null;
+                            }
+
                             using (var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync()))
                             {
                                 AssertEnvelope(document.RootElement);
@@ -322,6 +338,7 @@ public sealed class GameSessionLoginTests
                                  new { }, "legacy", new { DeviceSecret = 1 }, new { Code = "wrong" },
                                  new { DeviceSecret = new string('a', 48), Unknown = true }
                              })
+                    {
                         using (var invalid = await client.PostAsJsonAsync("/api/GameAccount/Login", new
                                {
                                    PackageId = "701", Channel = "device", Provider = "device", Credential = malformed
@@ -329,6 +346,7 @@ public sealed class GameSessionLoginTests
                         {
                             Assert.True(invalid.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized);
                         }
+                    }
 
                     await Submit("device", " ", "device", HttpStatusCode.Unauthorized);
                     await Submit("device", "invalid", "device", HttpStatusCode.Unauthorized);
@@ -454,7 +472,11 @@ public sealed class GameSessionLoginTests
                             using (var response = await client.SendAsync(message))
                             {
                                 Assert.Equal(expected, response.StatusCode);
-                                if (!response.IsSuccessStatusCode) return default;
+                                if (!response.IsSuccessStatusCode)
+                                {
+                                    return default;
+                                }
+
                                 var body = await response.Content.ReadFromJsonAsync<JsonElement>();
                                 AssertEnvelope(body);
                                 Assert.Equal(identity.AccountId, body.GetProperty("data").GetProperty("AccountId").GetString());
@@ -513,7 +535,11 @@ public sealed class GameSessionLoginTests
                     {
                         using (var request = new HttpRequestMessage(HttpMethod.Post, "/api/GamePlayerOrder/" + operation + "WithSession"))
                         {
-                            if (account != null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", account.AccessToken);
+                            if (account != null)
+                            {
+                                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", account.AccessToken);
+                            }
+
                             request.Content = JsonContent.Create(new
                             {
                                 PackageId = package, Channel = account == device ? "device" : "wechatminigame",
@@ -530,7 +556,11 @@ public sealed class GameSessionLoginTests
                             using (var response = await client.SendAsync(request))
                             {
                                 Assert.Equal(expected, response.StatusCode);
-                                if (!response.IsSuccessStatusCode) return default;
+                                if (!response.IsSuccessStatusCode)
+                                {
+                                    return default;
+                                }
+
                                 var body = await response.Content.ReadFromJsonAsync<JsonElement>();
                                 AssertEnvelope(body, body.GetProperty("code").GetInt32());
                                 return body;
@@ -655,6 +685,7 @@ public sealed class GameSessionLoginTests
                     LoginSettingsFixture.Configure(database.MainDb, application, 701, "store:device", 901);
                     await Submit("session", sameDevice.AccessToken, "store", HttpStatusCode.Forbidden);
                     if (!string.IsNullOrEmpty(fixture))
+                    {
                         using (var output = File.Open(fixture, FileMode.CreateNew))
                         {
                             JsonSerializer.Serialize(output, new
@@ -663,6 +694,7 @@ public sealed class GameSessionLoginTests
                                 Old = oldTicket, Repeat = repeatTicket, Resume = resumeTicket, Fresh = freshTicket, Device = deviceTicket, Password = passwordTicket
                             });
                         }
+                    }
                 }
             }
         }

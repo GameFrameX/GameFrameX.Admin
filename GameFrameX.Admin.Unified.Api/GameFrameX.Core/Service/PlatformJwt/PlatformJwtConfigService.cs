@@ -28,7 +28,10 @@ public sealed class PlatformJwtConfigService
     public async Task<PlatformJwtConfigResponse> DetailAsync()
     {
         var config = await _systemConfigRepository.GetFirstAsync(u => u.Code == PlatformJwtConfigConstants.ConfigCode);
-        if (config == null || string.IsNullOrWhiteSpace(config.Value)) return new PlatformJwtConfigResponse();
+        if (config == null || string.IsNullOrWhiteSpace(config.Value))
+        {
+            return new PlatformJwtConfigResponse();
+        }
 
         var settings = Deserialize(config.Value);
         PlatformJwtRuntimeProvider.Validate(settings, false);

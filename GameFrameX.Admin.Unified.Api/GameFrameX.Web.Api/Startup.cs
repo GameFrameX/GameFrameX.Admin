@@ -122,6 +122,7 @@ public class Startup
                 .Where(o => !string.IsNullOrWhiteSpace(o))
                 .ToArray();
             if (origins.Length > 0)
+            {
                 services.AddCors(options =>
                 {
                     options.AddDefaultPolicy(policy => policy.AllowAnyHeader()
@@ -131,6 +132,7 @@ public class Startup
                         .WithExposedHeaders("Content-Disposition", "X-Export-File-Id", "X-Export-Download-Path", "X-Authorization-Version")
                         .AllowCredentials());
                 });
+            }
         }
         else
         {
@@ -190,7 +192,10 @@ public class Startup
                 var settings = context.RequestServices.GetRequiredService<PlatformRateLimitConfigProvider>().GetSnapshot();
                 var ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
                 var partitionKey = PlatformRateLimitConfigProvider.BuildPartitionKey(settings, ip);
-                if (!settings.IsEnabled) return RateLimitPartition.GetNoLimiter(partitionKey);
+                if (!settings.IsEnabled)
+                {
+                    return RateLimitPartition.GetNoLimiter(partitionKey);
+                }
 
                 return RateLimitPartition.GetFixedWindowLimiter(partitionKey,
                     _ => new FixedWindowRateLimiterOptions
@@ -237,20 +242,34 @@ public class Startup
 
     private static void AddKnownProxies(ForwardedHeadersOptions options, string? proxies)
     {
-        if (string.IsNullOrWhiteSpace(proxies)) return;
+        if (string.IsNullOrWhiteSpace(proxies))
+        {
+            return;
+        }
 
         foreach (var proxy in proxies.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
             if (IPAddress.TryParse(proxy, out var ipAddress))
+            {
                 options.KnownProxies.Add(ipAddress);
+            }
+        }
     }
 
     private static void AddKnownNetworks(ForwardedHeadersOptions options, string? networks)
     {
-        if (string.IsNullOrWhiteSpace(networks)) return;
+        if (string.IsNullOrWhiteSpace(networks))
+        {
+            return;
+        }
 
         foreach (var network in networks.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
             if (System.Net.IPNetwork.TryParse(network, out var ipNetwork))
+            {
                 options.KnownIPNetworks.Add(ipNetwork);
+            }
+        }
     }
 
     public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
@@ -325,7 +344,10 @@ public class Startup
     private static T ResolveStartupService<T>(IServiceCollection services) where T : class
     {
         var descriptor = services.LastOrDefault(item => item.ServiceType == typeof(T));
-        if (descriptor?.ImplementationInstance is T instance) return instance;
+        if (descriptor?.ImplementationInstance is T instance)
+        {
+            return instance;
+        }
 
         // ponytail: Startup 仍保留无参激活路径；若启动期改为构造注入，删除这个兜底。
         using (var provider = services.BuildServiceProvider())

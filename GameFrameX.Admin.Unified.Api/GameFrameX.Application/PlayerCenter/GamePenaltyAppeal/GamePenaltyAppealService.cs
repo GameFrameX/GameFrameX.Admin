@@ -38,16 +38,28 @@ public class GamePenaltyAppealService
             await ParentApplicationMutation.ValidateAsync(Repository.Context,
                 input.Adapt<GamePenaltyAppealEntity>(), applicationId!.Value);
             var penalty = await _penaltyRepository.GetFirstAsync(p => p.Id == input.PenaltyId);
-            if (penalty == null) throw BusinessError.Oh(OnlineModerationErrorCode.PenaltyNotFound);
+            if (penalty == null)
+            {
+                throw BusinessError.Oh(OnlineModerationErrorCode.PenaltyNotFound);
+            }
 
-            if (penalty.Status != PenaltyStatusEnum.Active) throw BusinessError.Oh(OnlineModerationErrorCode.AppealRequiresActivePenalty);
+            if (penalty.Status != PenaltyStatusEnum.Active)
+            {
+                throw BusinessError.Oh(OnlineModerationErrorCode.AppealRequiresActivePenalty);
+            }
 
 
             var pendingExists = await Repository.IsAnyAsync(a => a.PenaltyId == input.PenaltyId
                                                                  && a.Status == AppealStatusEnum.Pending);
-            if (pendingExists) throw BusinessError.Oh(OnlineModerationErrorCode.AppealPending);
+            if (pendingExists)
+            {
+                throw BusinessError.Oh(OnlineModerationErrorCode.AppealPending);
+            }
 
-            if (string.IsNullOrWhiteSpace(input.Reason)) throw BusinessError.Oh(OnlineModerationErrorCode.AppealReasonRequired);
+            if (string.IsNullOrWhiteSpace(input.Reason))
+            {
+                throw BusinessError.Oh(OnlineModerationErrorCode.AppealReasonRequired);
+            }
 
             var entity = input.Adapt<GamePenaltyAppealEntity>();
             entity.Status = AppealStatusEnum.Pending;
@@ -85,7 +97,11 @@ public class GamePenaltyAppealService
         {
             var appeal = await ParentApplicationMutation.RequireRowAsync<GamePenaltyAppealEntity>(Repository.Context, input.Id);
             await ParentApplicationMutation.ValidateAsync(Repository.Context, appeal, applicationId);
-            if (appeal.Status != AppealStatusEnum.Pending) throw BusinessError.Oh(OnlineModerationErrorCode.AppealReviewed);
+            if (appeal.Status != AppealStatusEnum.Pending)
+            {
+                throw BusinessError.Oh(OnlineModerationErrorCode.AppealReviewed);
+            }
+
             appeal.Status = approvedStatus;
             appeal.ReviewerId = reviewerId;
             appeal.ReviewRemark = input.Remark;

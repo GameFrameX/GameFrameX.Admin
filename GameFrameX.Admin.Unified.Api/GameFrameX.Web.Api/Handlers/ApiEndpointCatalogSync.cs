@@ -60,7 +60,10 @@ public sealed class ApiEndpointCatalogSync : IHostedService
                 await SynchronizeDeclaredBindingsAsync(menuRepository, endpointRepository, bindingRepository);
                 await BindBusinessEndpointsAsync(endpointRepository, bindingRepository, menuRepository);
             });
-            if (!tran.IsSuccess) throw new InvalidOperationException("ApiEndpointCatalogSync 事务同步失败。", tran.ErrorException);
+            if (!tran.IsSuccess)
+            {
+                throw new InvalidOperationException("ApiEndpointCatalogSync 事务同步失败。", tran.ErrorException);
+            }
 
             MenuSeedCatalog.LoadFromDb(menuRepository.Context);
             InvalidateAuthorizationCaches(cache);
@@ -189,7 +192,10 @@ public sealed class ApiEndpointCatalogSync : IHostedService
                     }
 
                     row.LastSeenTime = now;
-                    if (dirty) await repository.AsUpdateable(row).ExecuteCommandAsync();
+                    if (dirty)
+                    {
+                        await repository.AsUpdateable(row).ExecuteCommandAsync();
+                    }
                 }
                 else
                 {
@@ -221,9 +227,15 @@ public sealed class ApiEndpointCatalogSync : IHostedService
             var orphanCount = 0;
             foreach (var row in rows)
             {
-                if (row.IsDeleted == true) continue;
+                if (row.IsDeleted == true)
+                {
+                    continue;
+                }
 
-                if (liveEndpoints.ContainsKey(ApiEndpointIdentity.ToEndpointKey(row.HttpMethod, row.RoutePath))) continue;
+                if (liveEndpoints.ContainsKey(ApiEndpointIdentity.ToEndpointKey(row.HttpMethod, row.RoutePath)))
+                {
+                    continue;
+                }
 
                 if (!row.IsOrphan || row.IsEnabled != false)
                 {
@@ -236,7 +248,10 @@ public sealed class ApiEndpointCatalogSync : IHostedService
                 orphanCount++;
             }
 
-            if (orphanCount > 0) _logger.LogWarning("端点孤儿 {Count} 个（DB 有行但本次扫描无活端点，已禁用并保留授权）。", orphanCount);
+            if (orphanCount > 0)
+            {
+                _logger.LogWarning("端点孤儿 {Count} 个（DB 有行但本次扫描无活端点，已禁用并保留授权）。", orphanCount);
+            }
         }
         finally
         {
@@ -258,7 +273,10 @@ public sealed class ApiEndpointCatalogSync : IHostedService
             .Select(u => new { u.Id, u.Permission })
             .ToListAsync();
 
-        if (buttons.Count == 0) return;
+        if (buttons.Count == 0)
+        {
+            return;
+        }
 
         var endpoints = await endpointRepository.AsQueryable().Where(u => u.IsEnabled == true).ToListAsync();
         var endpointsByPath = endpoints.ToLookup(e => e.RoutePath, StringComparer.OrdinalIgnoreCase);
@@ -299,7 +317,11 @@ public sealed class ApiEndpointCatalogSync : IHostedService
                 var key = new BindingKey(btn.Id, endpoint.Id);
                 if (existing.TryGetValue(key, out var previous))
                 {
-                    if (previous.IsDeleted == true || previous.IsAuto) toRestore.Add(previous.Id);
+                    if (previous.IsDeleted == true || previous.IsAuto)
+                    {
+                        toRestore.Add(previous.Id);
+                    }
+
                     continue;
                 }
 
@@ -308,15 +330,22 @@ public sealed class ApiEndpointCatalogSync : IHostedService
         }
 
         if (toRestore.Count > 0)
+        {
             await bindingRepository.AsUpdateable().SetColumns(binding => new GlobalMenuEndpointEntity { IsDeleted = false, IsAuto = false })
                 .Where(binding => toRestore.Contains(binding.Id)).ExecuteCommandAsync();
+        }
 
-        if (toInsert.Count > 0) await bindingRepository.AsInsertable(toInsert).ExecuteCommandAsync();
+        if (toInsert.Count > 0)
+        {
+            await bindingRepository.AsInsertable(toInsert).ExecuteCommandAsync();
+        }
 
         if (orphanButtonIds.Count > 0)
+        {
             await bindingRepository.AsDeleteable()
                 .Where(binding => binding.IsAuto == false && orphanButtonIds.Contains(binding.MenuId))
                 .ExecuteCommandAsync();
+        }
 
         _logger.LogInformation("绑定同步：按钮 {Button}，回填 {Filled}，孤立按钮 {Orphan}。", buttons.Count, toInsert.Count, orphanButtons);
     }
@@ -360,27 +389,42 @@ public sealed class ApiEndpointCatalogSync : IHostedService
             // 管理员可读的超管专属例外只适用于原显式端点，不向辅助端点传导。
             var ids = owners[new OwnerKey(ownerPath, ep.IsPlatformScoped)].Select(row => row.MenuId)
                 .Where(id => !buttonsById[id].AllowAdminWhenSuperAdminOnly).Distinct().ToArray();
-            if (!declaredPaths.Contains(ownerPath)) continue;
-            foreach (var id in ids) desired.Add(new BindingKey(id, ep.Id));
+            if (!declaredPaths.Contains(ownerPath))
+            {
+                continue;
+            }
+
+            foreach (var id in ids)
+            {
+                desired.Add(new BindingKey(id, ep.Id));
+            }
+
             break;
         }
 
         var staleIds = bindings.Where(row => row.IsDeleted != true && (!bindableMenuIds.Contains(row.MenuId)
                                                                        || (row.IsAuto && !desired.Contains(new BindingKey(row.MenuId, row.EndpointId))))).Select(row => row.Id).ToList();
         if (staleIds.Count > 0)
+        {
             await bindingRepository.AsUpdateable().SetColumns(row => new GlobalMenuEndpointEntity { IsDeleted = true })
                 .Where(row => staleIds.Contains(row.Id)).ExecuteCommandAsync();
+        }
 
         var existing = bindings.ToDictionary(row => new BindingKey(row.MenuId, row.EndpointId));
         var restore = desired.Where(key => existing.TryGetValue(key, out var row) && row.IsDeleted == true)
             .Select(key => existing[key].Id).ToList();
         if (restore.Count > 0)
+        {
             await bindingRepository.AsUpdateable().SetColumns(row => new GlobalMenuEndpointEntity { IsAuto = true, IsDeleted = false })
                 .Where(row => restore.Contains(row.Id)).ExecuteCommandAsync();
+        }
 
         var additions = desired.Where(key => !existing.ContainsKey(key)).Select(key => new GlobalMenuEndpointEntity
             { MenuId = key.MenuId, EndpointId = key.EndpointId, IsAuto = true }).ToList();
-        if (additions.Count > 0) await bindingRepository.AsInsertable(additions).ExecuteCommandAsync();
+        if (additions.Count > 0)
+        {
+            await bindingRepository.AsInsertable(additions).ExecuteCommandAsync();
+        }
     }
 
     private static IEnumerable<string> BusinessPermissionRoutes(GlobalApiEndpointEntity endpoint)
@@ -395,7 +439,10 @@ public sealed class ApiEndpointCatalogSync : IHostedService
         }
         else
         {
-            if (endpoint.HttpMethod == "GET" && ReadPermissionOwners.TryGetValue(endpoint.RoutePath, out var owner)) yield return owner;
+            if (endpoint.HttpMethod == "GET" && ReadPermissionOwners.TryGetValue(endpoint.RoutePath, out var owner))
+            {
+                yield return owner;
+            }
         }
     }
 

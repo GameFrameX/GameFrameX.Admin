@@ -97,10 +97,16 @@ public static class PaymentChannelRegistry
         var result = new Dictionary<string, ChannelBinding>(StringComparer.OrdinalIgnoreCase);
         foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
-            if (assembly == null) continue;
+            if (assembly == null)
+            {
+                continue;
+            }
 
             var name = assembly.GetName().Name;
-            if (string.IsNullOrEmpty(name) || !name.StartsWith(AssemblyPrefix, StringComparison.Ordinal)) continue;
+            if (string.IsNullOrEmpty(name) || !name.StartsWith(AssemblyPrefix, StringComparison.Ordinal))
+            {
+                continue;
+            }
 
             Type[] types;
             try
@@ -123,16 +129,27 @@ public static class PaymentChannelRegistry
     {
         foreach (var type in types)
         {
-            if (type.IsAbstract || type.IsInterface) continue;
+            if (type.IsAbstract || type.IsInterface)
+            {
+                continue;
+            }
 
-            if (!typeof(IPaymentOptionSetting).IsAssignableFrom(type)) continue;
+            if (!typeof(IPaymentOptionSetting).IsAssignableFrom(type))
+            {
+                continue;
+            }
 
             var attr = type.GetCustomAttribute<PaymentChannelAttribute>();
-            if (attr == null || string.IsNullOrWhiteSpace(attr.Name)) continue;
+            if (attr == null || string.IsNullOrWhiteSpace(attr.Name))
+            {
+                continue;
+            }
 
             if (result.ContainsKey(attr.Name))
+            {
                 throw new InvalidOperationException(
                     $"支付渠道标识冲突：'{attr.Name}' 同时标注在 {type.FullName} 与 {result[attr.Name].OptionType.FullName}");
+            }
 
             result[attr.Name] = new ChannelBinding(type, attr.Label);
         }

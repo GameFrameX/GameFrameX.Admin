@@ -38,23 +38,47 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
             await base.InitializeAsync();
             EnsureAvailable();
             Database.Db.CodeFirst.InitTables<GameMailTemplateCategoryEntity>();
-            foreach (var action in new[] { "add", "update", "delete" }) await Database.BindEndpointAsync("POST", (Prefix + action).ToLowerInvariant(), AuthorizationPipelineDatabase.MailButton);
+            foreach (var action in new[] { "add", "update", "delete" })
+            {
+                await Database.BindEndpointAsync("POST", (Prefix + action).ToLowerInvariant(), AuthorizationPipelineDatabase.MailButton);
+            }
+
             await ReloadEndpointCatalogAsync();
             var directory = Environment.GetEnvironmentVariable("GFX_C411_EVIDENCE_DIR");
-            if (string.IsNullOrEmpty(directory)) return;
+            if (string.IsNullOrEmpty(directory))
+            {
+                return;
+            }
+
             Directory.CreateDirectory(directory);
             var rows = new List<string> { "method\troute\tentity\tdeclaring_type\tclassification" };
             foreach (var endpoint in App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>())
             {
                 var descriptor = endpoint.Metadata.GetMetadata<ControllerActionDescriptor>();
                 var declaring = descriptor?.MethodInfo.DeclaringType;
-                if (declaring == null || !declaring.IsGenericType) continue;
+                if (declaring == null || !declaring.IsGenericType)
+                {
+                    continue;
+                }
+
                 var definition = declaring.GetGenericTypeDefinition();
-                if (definition != typeof(GenericUpdateDeleteService<,,,>) && definition != typeof(GenericCrudService<,,,,>)) continue;
+                if (definition != typeof(GenericUpdateDeleteService<,,,>) && definition != typeof(GenericCrudService<,,,,>))
+                {
+                    continue;
+                }
+
                 var verbs = endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods;
-                if (verbs == null || !verbs.Contains("POST")) continue;
+                if (verbs == null || !verbs.Contains("POST"))
+                {
+                    continue;
+                }
+
                 var action = endpoint.RoutePattern.RawText?.Split('/').Last();
-                if (action is not ("add" or "update" or "delete")) continue;
+                if (action is not ("add" or "update" or "delete"))
+                {
+                    continue;
+                }
+
                 var entity = declaring.GenericTypeArguments[0];
                 var direct = ApplicationOwnedEntities.DirectEntityTypes.Contains(entity) && !ApplicationOwnedEntities.AuditEntityTypes.Contains(entity);
                 rows.Add($"POST\t{endpoint.RoutePattern.RawText}\t{entity.FullName}\t{definition.Name}\t{(direct ? "direct-application" : "entity-specific-policy")}");
@@ -231,7 +255,11 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
                             await using (var activity = new Npgsql.NpgsqlCommand("SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%UPDATE%' AND query ILIKE '%game_mail_template_category_entity%')", connection, transaction))
                             {
                                 waiting = (bool)(await activity.ExecuteScalarAsync())!;
-                                if (waiting) break;
+                                if (waiting)
+                                {
+                                    break;
+                                }
+
                                 await Task.Delay(20);
                             }
                         }
@@ -251,7 +279,11 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
                     }
                     finally
                     {
-                        if (!committed) await transaction.RollbackAsync();
+                        if (!committed)
+                        {
+                            await transaction.RollbackAsync();
+                        }
+
                         using (var completed = await pending)
                         {
                         }

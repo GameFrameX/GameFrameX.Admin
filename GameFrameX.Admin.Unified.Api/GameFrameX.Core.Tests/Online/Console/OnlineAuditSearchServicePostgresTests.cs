@@ -39,11 +39,14 @@ public sealed class OnlineAuditSearchServicePostgresTests
                     authorization.Enter(route);
                     var service = new OnlineAuditSearchService(new SqlSugarRepository<SystemLogOperationEntity>(db), new SqlSugarRepository<GamePenaltyEntity>(db), new SqlSugarRepository<GameOnlineConfigRolloutEntity>(db), BuildOnlineEventFake(), new OnlineScopeContextFactory(new SqlSugarRepository<GameAreaEntity>(db)));
                     for (var i = 1; i <= 75; i++)
+                    {
                         ReadServiceTestAuthorization.Insert(db, new LogOperationEntity
                         {
                             Id = i, ApplicationId = app, EventScope = "Application", SourceModule = "gameMail",
                             Account = i == 74 ? "deep-match" : "batch", IsDeleted = false, LogDateTime = T4, CreatedTime = T4
                         });
+                    }
+
                     ReadServiceTestAuthorization.Insert(db, new LogOperationEntity
                     {
                         Id = 76, ApplicationId = app, EventScope = "Application",
@@ -54,7 +57,10 @@ public sealed class OnlineAuditSearchServicePostgresTests
                         Id = 77, ApplicationId = app + 1, EventScope = "Application",
                         SourceModule = "gameMail", LogDateTime = T4, CreatedTime = T4, Account = "deep-match"
                     });
-                    for (var i = 1; i <= 3; i++) ReadServiceTestAuthorization.Insert(db, new GamePenaltyEntity { Id = i, ApplicationId = app, OperatorId = i, CreatedTime = T4, TargetId = "synthetic" });
+                    for (var i = 1; i <= 3; i++)
+                    {
+                        ReadServiceTestAuthorization.Insert(db, new GamePenaltyEntity { Id = i, ApplicationId = app, OperatorId = i, CreatedTime = T4, TargetId = "synthetic" });
+                    }
 
                     async Task Check(string? actor, IEnumerable<string> expected)
                     {

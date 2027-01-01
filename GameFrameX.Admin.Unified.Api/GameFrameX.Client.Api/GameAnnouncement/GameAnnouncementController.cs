@@ -52,7 +52,10 @@ public class GameAnnouncementController : BaseController
     private async Task<List<GameAnnouncementResponse>> GetActiveAnnouncements(long applicationId, long? areaId, string language)
     {
         var result = new List<GameAnnouncementResponse>();
-        if (areaId.HasValue) result.AddRange(await GetAnnouncementBucket(applicationId, areaId.Value, language));
+        if (areaId.HasValue)
+        {
+            result.AddRange(await GetAnnouncementBucket(applicationId, areaId.Value, language));
+        }
 
         result.AddRange(await GetAnnouncementBucket(applicationId, null, language));
         return result.OrderBy(u => u.AreaId.HasValue ? 0 : 1)
@@ -66,7 +69,10 @@ public class GameAnnouncementController : BaseController
         if (!string.Equals(language, GameDimensionConst.LanguageDefault, StringComparison.OrdinalIgnoreCase))
         {
             var localized = await QueryActiveAnnouncements(applicationId, areaId, language, false);
-            if (localized.Count > 0) return localized;
+            if (localized.Count > 0)
+            {
+                return localized;
+            }
         }
 
         return await QueryActiveAnnouncements(applicationId, areaId, GameDimensionConst.LanguageDefault, true);

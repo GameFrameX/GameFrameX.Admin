@@ -46,9 +46,15 @@ public sealed class SensitiveFieldMaskGuardTests
             for (var i = 0; i < lines.Length; i++)
             {
                 var line = lines[i];
-                if (line.TrimStart().StartsWith("//")) continue;
+                if (line.TrimStart().StartsWith("//"))
+                {
+                    continue;
+                }
 
-                if (MaskLiteralPattern.IsMatch(line)) violations.Add($"{relativePath}:{i + 1}: {line.Trim()}");
+                if (MaskLiteralPattern.IsMatch(line))
+                {
+                    violations.Add($"{relativePath}:{i + 1}: {line.Trim()}");
+                }
             }
         }
 
@@ -68,7 +74,10 @@ public sealed class SensitiveFieldMaskGuardTests
 
     private static bool IsGuardedSourceFile(string relativePath)
     {
-        if (ExcludedDirectoryNameFragments.Any(fragment => relativePath.Contains(fragment, StringComparison.Ordinal))) return false;
+        if (ExcludedDirectoryNameFragments.Any(fragment => relativePath.Contains(fragment, StringComparison.Ordinal)))
+        {
+            return false;
+        }
 
         return !ExcludedDirectoryPrefixes.Any(prefix => relativePath.StartsWith(prefix, StringComparison.Ordinal));
     }
@@ -76,7 +85,10 @@ public sealed class SensitiveFieldMaskGuardTests
     private static string GetRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent;
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
+        {
+            directory = directory.Parent;
+        }
 
         return directory?.FullName ?? throw new InvalidOperationException("Repository root not found from " + AppContext.BaseDirectory);
     }

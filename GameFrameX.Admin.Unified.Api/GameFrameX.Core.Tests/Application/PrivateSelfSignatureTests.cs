@@ -54,8 +54,12 @@ public sealed class PrivateSelfSignatureTests
                         Signature = "Upload/Signature/1001.png", IsEnabled = true, IsDeleted = false
                     };
                     foreach (var property in typeof(UserEntity).GetProperties().Where(property => property.PropertyType == typeof(string) && property.CanWrite))
+                    {
                         if (property.GetValue(owner) == null)
+                        {
                             property.SetValue(owner, string.Empty);
+                        }
+                    }
 
                     await db.Insertable(owner).ExecuteCommandAsync();
                     await db.Insertable(new FileEntity

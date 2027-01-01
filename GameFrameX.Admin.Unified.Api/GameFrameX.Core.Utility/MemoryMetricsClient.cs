@@ -14,7 +14,10 @@ public class MemoryMetricsClient
         var output = ShellUtil.Cmd("wmic", "OS get FreePhysicalMemory,TotalVisibleMemorySize /Value");
         var metrics = new MemoryMetrics();
         var lines = output.Trim().Split('\n', (char)StringSplitOptions.RemoveEmptyEntries);
-        if (lines.Length <= 0) return metrics;
+        if (lines.Length <= 0)
+        {
+            return metrics;
+        }
 
         var freeMemoryParts = lines[0].Split('=', (char)StringSplitOptions.RemoveEmptyEntries);
         var totalMemoryParts = lines[1].Split('=', (char)StringSplitOptions.RemoveEmptyEntries);
@@ -35,7 +38,10 @@ public class MemoryMetricsClient
         var output = ShellUtil.Bash("free -m | awk '{print $2,$3,$4,$5,$6}'");
         var metrics = new MemoryMetrics();
         var lines = output.Split('\n', (char)StringSplitOptions.RemoveEmptyEntries);
-        if (lines.Length <= 0) return metrics;
+        if (lines.Length <= 0)
+        {
+            return metrics;
+        }
 
         // 修复：检查 lines 长度是否足够访问索引 1
         if (lines != null && lines.Length > 1)

@@ -56,7 +56,10 @@ public sealed class JsonHelperMigrationParityTests
             var helper = Outcome(() => JsonHelper.Serialize(sample.Value, options));
             Assert.True(direct == helper, optionName + " / " + sample.Name + "\n直接调用: " + direct + "\nJsonHelper: " + helper);
 
-            if (sample.Value is string[] strings) Assert.Equal(JsonSerializer.SerializeToUtf8Bytes(strings, options), JsonHelper.SerializeToUtf8Bytes(sample.Value, options));
+            if (sample.Value is string[] strings)
+            {
+                Assert.Equal(JsonSerializer.SerializeToUtf8Bytes(strings, options), JsonHelper.SerializeToUtf8Bytes(sample.Value, options));
+            }
 
             var directBytes = direct;
             var helperBytes = Outcome(() => Encoding.UTF8.GetString(JsonHelper.SerializeToUtf8Bytes(sample.Value, options)));

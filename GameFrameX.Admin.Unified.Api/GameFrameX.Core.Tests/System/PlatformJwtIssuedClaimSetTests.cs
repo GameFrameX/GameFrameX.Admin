@@ -78,6 +78,9 @@ public sealed class PlatformJwtIssuedClaimSetTests : IDisposable
     public void Dispose()
     {
         _client.Dispose();
-        if (File.Exists(_dbPath)) File.Delete(_dbPath);
+        if (File.Exists(_dbPath))
+        {
+            File.Delete(_dbPath);
+        }
     }
 }

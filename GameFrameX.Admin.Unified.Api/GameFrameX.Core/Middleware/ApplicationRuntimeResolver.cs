@@ -22,7 +22,10 @@ public sealed class ApplicationRuntimeResolver
     /// <summary>交叉验证凭证、分包和区服归属；缺少可信来源或不一致时拒绝。</summary>
     public async Task<long> RequireAsync(HttpContext? context, long? packageId = null, long? areaId = null)
     {
-        if (context == null) throw new BadHttpRequestException("缺少可信应用上下文", StatusCodes.Status403Forbidden);
+        if (context == null)
+        {
+            throw new BadHttpRequestException("缺少可信应用上下文", StatusCodes.Status403Forbidden);
+        }
 
         long applicationId;
         if (context.Items.TryGetValue(VerifiedMachineApplicationItem, out var machine) && machine is long machineId && machineId > 0)
@@ -59,10 +62,26 @@ public sealed class ApplicationRuntimeResolver
             }
         }
 
-        if (applicationId <= 0) throw new BadHttpRequestException("应用归属不可判定", StatusCodes.Status403Forbidden);
-        if (!await database.Queryable<ApplicationEntity>().AnyAsync(x => x.Id == applicationId && x.IsEnabled == true && x.IsDeleted == false)) throw new BadHttpRequestException("应用归属不可判定", StatusCodes.Status404NotFound);
-        if (packageId.HasValue && !await ApplicationResourceQuery.EnabledPackages(database, applicationId).AnyAsync(x => x.Id == packageId.Value)) throw new BadHttpRequestException("分包归属不一致", StatusCodes.Status404NotFound);
-        if (areaId.HasValue && !await ApplicationResourceQuery.EnabledAreas(database, applicationId).AnyAsync(x => x.Id == areaId.Value)) throw new BadHttpRequestException("区服归属不一致", StatusCodes.Status404NotFound);
+        if (applicationId <= 0)
+        {
+            throw new BadHttpRequestException("应用归属不可判定", StatusCodes.Status403Forbidden);
+        }
+
+        if (!await database.Queryable<ApplicationEntity>().AnyAsync(x => x.Id == applicationId && x.IsEnabled == true && x.IsDeleted == false))
+        {
+            throw new BadHttpRequestException("应用归属不可判定", StatusCodes.Status404NotFound);
+        }
+
+        if (packageId.HasValue && !await ApplicationResourceQuery.EnabledPackages(database, applicationId).AnyAsync(x => x.Id == packageId.Value))
+        {
+            throw new BadHttpRequestException("分包归属不一致", StatusCodes.Status404NotFound);
+        }
+
+        if (areaId.HasValue && !await ApplicationResourceQuery.EnabledAreas(database, applicationId).AnyAsync(x => x.Id == areaId.Value))
+        {
+            throw new BadHttpRequestException("区服归属不一致", StatusCodes.Status404NotFound);
+        }
+
         return applicationId;
     }
 }

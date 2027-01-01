@@ -43,6 +43,9 @@ public static class HostBootstrapHealthChecksExtensions
     private static void MapSingle(IEndpointRouteBuilder endpoints, string pattern, Func<HealthCheckRegistration, bool> predicate, bool allowAnonymous)
     {
         var builder = endpoints.MapHealthChecks(pattern, new HealthCheckOptions { Predicate = predicate });
-        if (allowAnonymous) builder.AllowAnonymous();
+        if (allowAnonymous)
+        {
+            builder.AllowAnonymous();
+        }
     }
 }

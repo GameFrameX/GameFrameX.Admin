@@ -61,7 +61,11 @@ public sealed class ClientApiTokenIssuer
             SigningCredentials = CreateSigningCredentials(signingKey, "client-api-hmac-v1")
         };
 
-        if (purchasePackageId is > 0) descriptor.Subject.AddClaim(new Claim("purchasePackageId", purchasePackageId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        if (purchasePackageId is > 0)
+        {
+            descriptor.Subject.AddClaim(new Claim("purchasePackageId", purchasePackageId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        }
+
         return new ClientApiTokenResponse(_handler.CreateToken(descriptor), TimerHelper.DateTimeToSeconds(expiresAt.UtcDateTime, true));
     }
 
@@ -80,7 +84,10 @@ public sealed class ClientApiTokenIssuer
 
     private async Task<ClientApiTokenValidationResponse> ValidateCoreAsync(string token, bool distinguishExpiration)
     {
-        if (string.IsNullOrWhiteSpace(token)) return ClientApiTokenValidationResponse.Fail;
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return ClientApiTokenValidationResponse.Fail;
+        }
 
         string? signingKey;
         if (_database == null)
@@ -119,7 +126,9 @@ public sealed class ClientApiTokenIssuer
 
         if (string.IsNullOrWhiteSpace(signingKey))
             // 当前策略行未配置签名密钥，无法校验任何令牌
+        {
             return ClientApiTokenValidationResponse.Fail;
+        }
 
         var parameters = new TokenValidationParameters
         {
@@ -143,7 +152,10 @@ public sealed class ClientApiTokenIssuer
             result = await _handler.ValidateTokenAsync(token, parameters);
         }
 
-        if (!result.IsValid) return ClientApiTokenValidationResponse.Fail;
+        if (!result.IsValid)
+        {
+            return ClientApiTokenValidationResponse.Fail;
+        }
 
         var claims = result.ClaimsIdentity.Claims.ToArray();
         var tokenUse = claims.FirstOrDefault(c => c.Type == TokenUseClaim)?.Value;
@@ -169,7 +181,10 @@ public sealed class ClientApiTokenIssuer
 
     private static SymmetricSecurityKey CreateSecurityKey(string configuredKey)
     {
-        if (string.IsNullOrWhiteSpace(configuredKey)) throw new InvalidOperationException("Client API token signing key is not configured.");
+        if (string.IsNullOrWhiteSpace(configuredKey))
+        {
+            throw new InvalidOperationException("Client API token signing key is not configured.");
+        }
 
         return new SymmetricSecurityKey(SHA256.HashData(Encoding.UTF8.GetBytes(configuredKey)));
     }

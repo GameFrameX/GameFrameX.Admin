@@ -39,7 +39,10 @@ public class GameUserPasswordService
     /// <returns>格式合法且匹配返回 true；格式非法或不匹配返回 false</returns>
     public bool Verify(string plaintext, string storedHash)
     {
-        if (storedHash == null) return false;
+        if (storedHash == null)
+        {
+            return false;
+        }
 
         return PasswordHashHelper.Verify(plaintext ?? string.Empty, storedHash);
     }

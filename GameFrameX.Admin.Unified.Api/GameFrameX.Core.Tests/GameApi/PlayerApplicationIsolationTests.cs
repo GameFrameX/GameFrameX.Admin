@@ -60,7 +60,11 @@ public sealed class PlayerApplicationIsolationTests
         {
             db.SeedApplication(AppB, "players-b");
             db.InitBusinessTables(typeof(GameRankEntryEntity), typeof(GameUserArchiveEntity));
-            foreach (var app in new[] { db.TestApplication.Id, AppB }) await db.MainDb.Insertable(new GameRankEntryEntity { ApplicationId = app, RankType = 1, GroupId = "same-group", UserId = User, Score = app == AppB ? 900 : 100, Name = app == AppB ? "乙" : "甲" }).ExecuteCommandAsync();
+            foreach (var app in new[] { db.TestApplication.Id, AppB })
+            {
+                await db.MainDb.Insertable(new GameRankEntryEntity { ApplicationId = app, RankType = 1, GroupId = "same-group", UserId = User, Score = app == AppB ? 900 : 100, Name = app == AppB ? "乙" : "甲" }).ExecuteCommandAsync();
+            }
+
             var controller = new GameUserRankController(db.Repository<GameRankEntryEntity>(), db.Repository<GameUserArchiveEntity>());
             PlayerBusinessTestContext.Attach(controller, db, User);
             Assert.Equal("甲", (await controller.Query(new GameUserRankQueryRequest { UserId = User, RankType = 1, GroupId = "same-group" })).Data.Ranks.Single().Name);

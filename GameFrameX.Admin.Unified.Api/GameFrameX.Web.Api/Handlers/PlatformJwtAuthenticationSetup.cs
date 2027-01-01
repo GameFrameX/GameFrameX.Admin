@@ -49,14 +49,21 @@ public static class PlatformJwtAuthenticationSetup
                     // SignalR WebSocket 握手无法携带 Authorization header，客户端以 ?access_token= 传递
                     // （ASP.NET Core 官方推荐做法）；仅对 Hub 路径放行 query token，其余端点仍只认 header。
                     var accessToken = context.Request.Query["access_token"];
-                    if (!string.IsNullOrEmpty(accessToken) && context.HttpContext.Request.Path.StartsWithSegments("/hubs")) context.Token = accessToken;
+                    if (!string.IsNullOrEmpty(accessToken) && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                    {
+                        context.Token = accessToken;
+                    }
+
                     var provider = context.HttpContext.RequestServices.GetRequiredService<PlatformJwtRuntimeProvider>();
                     context.Options.TokenValidationParameters = await provider.CreateValidationParametersAsync();
                 },
                 OnTokenValidated = async context =>
                 {
                     var tokenService = context.HttpContext.RequestServices.GetRequiredService<PlatformJwtTokenService>();
-                    if (context.Principal == null || !await tokenService.ValidateTokenVersionAsync(context.Principal)) context.Fail("平台JWT令牌版本已失效");
+                    if (context.Principal == null || !await tokenService.ValidateTokenVersionAsync(context.Principal))
+                    {
+                        context.Fail("平台JWT令牌版本已失效");
+                    }
                 },
                 OnAuthenticationFailed = context =>
                 {
@@ -71,7 +78,10 @@ public static class PlatformJwtAuthenticationSetup
                 OnForbidden = async context =>
                 {
                     // 应用授权拒绝已按“目标不存在”写出 404，主体失效已写出 401：响应已开始，不再覆盖为 403。
-                    if (context.Response.HasStarted) return;
+                    if (context.Response.HasStarted)
+                    {
+                        return;
+                    }
 
                     context.Response.StatusCode = StatusCodes.Status403Forbidden;
                     await context.Response.WriteAsJsonAsync(HttpJsonResultData<object>.Error(AuthErrorCode.Unauthorized, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized)));
@@ -87,7 +97,10 @@ public static class PlatformJwtAuthenticationSetup
     internal static async Task WriteUnauthorizedAsync(HttpContext httpContext)
     {
         // 过期令牌刷新后，授权处理器可能已按失效主体写出 401；后续 challenge 不得再次修改已开始的响应。
-        if (httpContext.Response.HasStarted) return;
+        if (httpContext.Response.HasStarted)
+        {
+            return;
+        }
 
         httpContext.Response.StatusCode = StatusCodes.Status401Unauthorized;
         await httpContext.Response.WriteAsJsonAsync(HttpJsonResultData<object>.Error(AuthErrorCode.TokenExpired, ErrorLocalizer.Localize(AuthErrorCode.TokenExpired)));

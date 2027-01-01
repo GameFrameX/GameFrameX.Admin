@@ -98,7 +98,10 @@ public sealed class GameUserRaceTests
                 }
                 else
                 {
-                    if (groupType == "3") tier3++;
+                    if (groupType == "3")
+                    {
+                        tier3++;
+                    }
                 }
             }
 

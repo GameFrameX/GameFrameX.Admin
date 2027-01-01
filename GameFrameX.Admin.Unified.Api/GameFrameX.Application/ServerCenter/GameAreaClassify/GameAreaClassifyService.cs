@@ -32,7 +32,11 @@ public class GameAreaClassifyService
     {
         var existing = context.OriginalEntity!;
 
-        if (string.IsNullOrWhiteSpace(input.DockerPassword)) input.DockerPassword = existing.DockerPassword;
+        if (string.IsNullOrWhiteSpace(input.DockerPassword))
+        {
+            input.DockerPassword = existing.DockerPassword;
+        }
+
         return Task.CompletedTask;
     }
 }

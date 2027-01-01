@@ -31,7 +31,10 @@ public sealed class GamePlayerOrderQueryService
     /// <returns>可见订单；不存在或不可见返回 null / Visible order, or null when absent or invisible</returns>
     public async Task<GamePlayerOrderEntity?> FindVisibleAsync(GamePlayerOrderScope scope, string publicOrderId)
     {
-        if (string.IsNullOrEmpty(publicOrderId) || publicOrderId.Length > 64) return null;
+        if (string.IsNullOrEmpty(publicOrderId) || publicOrderId.Length > 64)
+        {
+            return null;
+        }
 
         return await ScopeQuery(database, scope)
             .Where(order => order.OrderId == publicOrderId)
@@ -58,7 +61,10 @@ public sealed class GamePlayerOrderQueryService
         long? idAfter = null;
         if (!string.IsNullOrEmpty(cursor))
         {
-            if (!_cursorCodec.TryDecode(cursor, out var cursorCreatedTime, out var cursorOrderId)) throw new GamePlayerOrderException(GamePlayerOrderErrorCode.InvalidCursor);
+            if (!_cursorCodec.TryDecode(cursor, out var cursorCreatedTime, out var cursorOrderId))
+            {
+                throw new GamePlayerOrderException(GamePlayerOrderErrorCode.InvalidCursor);
+            }
 
             createdBefore = cursorCreatedTime;
             idAfter = cursorOrderId;
@@ -68,7 +74,10 @@ public sealed class GamePlayerOrderQueryService
         var query = ScopeQuery(database, scope)
             .Where(order => order.Status == GamePlayerOrderStatusEnum.Unpaid || order.Status == GamePlayerOrderStatusEnum.NotShipped
                                                                              || order.Status == GamePlayerOrderStatusEnum.InitiateRefund);
-        if (createdBefore is long since && idAfter is long after) query = query.Where(order => order.CreatedTime < since || (order.CreatedTime == since && order.Id < after));
+        if (createdBefore is long since && idAfter is long after)
+        {
+            query = query.Where(order => order.CreatedTime < since || (order.CreatedTime == since && order.Id < after));
+        }
 
         // 多取一条判断是否还有下一页；排序键与游标一致，保证翻页不重不漏。
         var (rows, nextCursor) = await query.OrderBy(order => order.CreatedTime, OrderByType.Desc).OrderBy(order => order.Id, OrderByType.Desc)

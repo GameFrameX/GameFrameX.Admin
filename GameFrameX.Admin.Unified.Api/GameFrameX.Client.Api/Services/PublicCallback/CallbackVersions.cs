@@ -12,10 +12,17 @@ internal sealed class CallbackVersions
     {
         var matches = successful.ToList();
 
-        if (context.Items[typeof(CallbackVersions)] is not CallbackVersions proof) return matches.Count == 1 ? matches[0] : null;
+        if (context.Items[typeof(CallbackVersions)] is not CallbackVersions proof)
+        {
+            return matches.Count == 1 ? matches[0] : null;
+        }
 
         proof._verified.Clear();
-        if (matches.Count == 0 || matches.Any(m => !proof.Options.ContainsKey(m))) return null;
+        if (matches.Count == 0 || matches.Any(m => !proof.Options.ContainsKey(m)))
+        {
+            return null;
+        }
+
         var versions = matches.Select(m => proof.Options[m]).ToList();
         if (versions.Select(v => v.MerchantFingerprint).Distinct().Count() != 1)
         {
@@ -23,7 +30,11 @@ internal sealed class CallbackVersions
             return null;
         }
 
-        foreach (var version in versions) proof._verified.Add(version.Id);
+        foreach (var version in versions)
+        {
+            proof._verified.Add(version.Id);
+        }
+
         return matches[0];
     }
 

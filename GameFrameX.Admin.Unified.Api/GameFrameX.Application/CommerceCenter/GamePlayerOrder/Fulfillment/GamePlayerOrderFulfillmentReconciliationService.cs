@@ -33,6 +33,7 @@ public sealed class GamePlayerOrderFulfillmentReconciliationService
             .ToListAsync();
         var repaired = 0;
         foreach (var order in paidOrders)
+        {
             try
             {
                 await _intents.EnsurePurchaseIntentAsync(order);
@@ -42,6 +43,7 @@ public sealed class GamePlayerOrderFulfillmentReconciliationService
             {
                 // 无法建意图的订单不重试：它会在账本页之外由订单侧的未发货状态暴露给运营。
             }
+        }
 
         return repaired;
     }

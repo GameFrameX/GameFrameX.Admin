@@ -37,7 +37,10 @@ public class SystemCacheService
     /// <returns></returns>
     public bool Set(string key, object value)
     {
-        if (string.IsNullOrWhiteSpace(key)) return false;
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return false;
+        }
 
         return _cache.Set($"{_cacheOptions.Prefix}{key}", value);
     }
@@ -51,7 +54,10 @@ public class SystemCacheService
     /// <returns></returns>
     public bool Set(string key, object value, TimeSpan expire)
     {
-        if (string.IsNullOrWhiteSpace(key)) return false;
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return false;
+        }
 
         return _cache.Set($"{_cacheOptions.Prefix}{key}", value, expire);
     }
@@ -177,7 +183,10 @@ public class SystemCacheService
 
     private static void RequirePrefix(string prefix, string key)
     {
-        if (string.IsNullOrEmpty(key) || !key.StartsWith(prefix, StringComparison.Ordinal)) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (string.IsNullOrEmpty(key) || !key.StartsWith(prefix, StringComparison.Ordinal))
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
     }
 
     private static async Task RequireCacheSourceAsync(string prefix, string key)

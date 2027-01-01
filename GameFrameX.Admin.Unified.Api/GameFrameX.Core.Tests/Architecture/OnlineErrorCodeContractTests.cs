@@ -122,7 +122,10 @@ public sealed class OnlineErrorCodeContractTests
     private static List<MirrorMemberRow> EnumMembers()
     {
         var members = new List<MirrorMemberRow>();
-        foreach (var value in global::System.Enum.GetValues(typeof(OnlineErrorCode)).Cast<object>()) members.Add(new MirrorMemberRow(value.ToString() ?? string.Empty, Convert.ToInt32(value, CultureInfo.InvariantCulture)));
+        foreach (var value in global::System.Enum.GetValues(typeof(OnlineErrorCode)).Cast<object>())
+        {
+            members.Add(new MirrorMemberRow(value.ToString() ?? string.Empty, Convert.ToInt32(value, CultureInfo.InvariantCulture)));
+        }
 
         return members;
     }
@@ -175,9 +178,15 @@ public sealed class OnlineErrorCodeContractTests
             Assert.NotNull(text);
 
             var key = value.ToString(CultureInfo.InvariantCulture);
-            if (!zh.TryGetValue(key, out var zhText) || zhText != text!.ZhCN) problems.Add($"{field.Name}={value}：zh-CN 码表缺失或文案与 [ErrorText] 不一致（表={zh.GetValueOrDefault(key) ?? "<缺失>"}，声明={text.ZhCN}）");
+            if (!zh.TryGetValue(key, out var zhText) || zhText != text!.ZhCN)
+            {
+                problems.Add($"{field.Name}={value}：zh-CN 码表缺失或文案与 [ErrorText] 不一致（表={zh.GetValueOrDefault(key) ?? "<缺失>"}，声明={text.ZhCN}）");
+            }
 
-            if (!en.TryGetValue(key, out var enText) || enText != text.EnUS) problems.Add($"{field.Name}={value}：en-US 码表缺失或文案与 [ErrorText] 不一致（表={en.GetValueOrDefault(key) ?? "<缺失>"}，声明={text.EnUS}）");
+            if (!en.TryGetValue(key, out var enText) || enText != text.EnUS)
+            {
+                problems.Add($"{field.Name}={value}：en-US 码表缺失或文案与 [ErrorText] 不一致（表={en.GetValueOrDefault(key) ?? "<缺失>"}，声明={text.EnUS}）");
+            }
         }
 
         Assert.True(problems.Count == 0, string.Join("\n", problems));
@@ -194,7 +203,10 @@ public sealed class OnlineErrorCodeContractTests
             var inSegment = members.Where(m => m.Value / 100000 == segment).OrderBy(m => m.Value).ToList();
             Assert.NotEmpty(inSegment);
 
-            for (var i = 0; i < inSegment.Count; i++) Assert.Equal(segment * 100000 + 1 + i, inSegment[i].Value);
+            for (var i = 0; i < inSegment.Count; i++)
+            {
+                Assert.Equal(segment * 100000 + 1 + i, inSegment[i].Value);
+            }
         }
 
         // 八段之外不承载任何成员（对照 VaultSegmentTable 的段集合，防第九段悄悄出现）。

@@ -66,15 +66,25 @@ public class GameWebShopOrderService : GenericCrudSelectService<GameWebShopOrder
     public async Task RedoAsync(BaseUpdateRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameWebShopOrder/redo");
-        if (Repository.Context.Ado.Transaction != null) throw new InvalidOperationException("Order delivery requires an independently committed claim.");
+        if (Repository.Context.Ado.Transaction != null)
+        {
+            throw new InvalidOperationException("Order delivery requires an independently committed claim.");
+        }
+
         var ledgerId = await InMutationTransactionAsync(async () =>
         {
             var entity = await ParentApplicationMutation.RequireRowAsync<GameWebShopOrderEntity>(Repository.Context, input.Id);
             ParentSnapshots.Track(entity);
             await ParentApplicationMutation.ValidateAsync(Repository.Context, entity, applicationId);
-            if (input.RowVersion.HasValue && input.RowVersion != entity.RowVersion) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+            if (input.RowVersion.HasValue && input.RowVersion != entity.RowVersion)
+            {
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+            }
 
-            if (entity.OrderStatus) throw new Exception("已经补发过");
+            if (entity.OrderStatus)
+            {
+                throw new Exception("已经补发过");
+            }
 
             // 侧表 OrderId 即订单公开单号，应用内唯一索引保证至多一张订单；跨应用的订单不会被当前应用命中。
             var order = await Repository.Context.Queryable<GamePlayerOrderEntity>()

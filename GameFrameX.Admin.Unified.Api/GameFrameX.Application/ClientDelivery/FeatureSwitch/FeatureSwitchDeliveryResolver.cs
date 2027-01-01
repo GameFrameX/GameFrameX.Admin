@@ -88,9 +88,15 @@ public sealed class FeatureSwitchDeliveryResolver
     /// <returns>有效返回 true，否则返回 false。</returns>
     private static bool IsEffective(GameAppFeatureSwitchEntity row, FeatureSwitchDeliveryQuery query)
     {
-        if (row.IsEnabled == false) return false;
+        if (row.IsEnabled == false)
+        {
+            return false;
+        }
 
-        if (!IsAudienceMatch(row.Audience, query.Audience)) return false;
+        if (!IsAudienceMatch(row.Audience, query.Audience))
+        {
+            return false;
+        }
 
         return IsInTimeWindow(row, query.NowUtc);
     }
@@ -103,9 +109,15 @@ public sealed class FeatureSwitchDeliveryResolver
     /// <returns>匹配返回 true，否则返回 false。</returns>
     private static bool IsAudienceMatch(string audience, FeatureSwitchAudience target)
     {
-        if (audience == FeatureSwitchAudienceValues.Both) return true;
+        if (audience == FeatureSwitchAudienceValues.Both)
+        {
+            return true;
+        }
 
-        if (target == FeatureSwitchAudience.Client) return audience == FeatureSwitchAudienceValues.Client;
+        if (target == FeatureSwitchAudience.Client)
+        {
+            return audience == FeatureSwitchAudienceValues.Client;
+        }
 
         return audience == FeatureSwitchAudienceValues.Server;
     }
@@ -119,9 +131,15 @@ public sealed class FeatureSwitchDeliveryResolver
     /// <returns>落在窗内返回 true，否则返回 false。</returns>
     private static bool IsInTimeWindow(GameAppFeatureSwitchEntity row, DateTime nowUtc)
     {
-        if (row.StartTime.HasValue && nowUtc < ToUtc(row.StartTime.Value)) return false;
+        if (row.StartTime.HasValue && nowUtc < ToUtc(row.StartTime.Value))
+        {
+            return false;
+        }
 
-        if (row.EndTime.HasValue && nowUtc >= ToUtc(row.EndTime.Value)) return false;
+        if (row.EndTime.HasValue && nowUtc >= ToUtc(row.EndTime.Value))
+        {
+            return false;
+        }
 
         return true;
     }
@@ -150,7 +168,10 @@ public sealed class FeatureSwitchDeliveryResolver
     /// <returns>匹配返回 true，否则返回 false。</returns>
     private static bool IsDimensionMatch(string rowValue, string? queryValue, string defaultValue)
     {
-        if (rowValue == defaultValue) return true;
+        if (rowValue == defaultValue)
+        {
+            return true;
+        }
 
         return queryValue != null && string.Equals(rowValue, queryValue, StringComparison.Ordinal);
     }
@@ -163,7 +184,10 @@ public sealed class FeatureSwitchDeliveryResolver
     /// <returns>匹配返回 true，否则返回 false。</returns>
     private static bool IsPackageMatch(string rowValue, IReadOnlyList<string>? packageCandidates)
     {
-        if (rowValue == GameDimensionConst.PackageNameDefault) return true;
+        if (rowValue == GameDimensionConst.PackageNameDefault)
+        {
+            return true;
+        }
 
         return packageCandidates != null && packageCandidates.Contains(rowValue, StringComparer.Ordinal);
     }
@@ -176,7 +200,10 @@ public sealed class FeatureSwitchDeliveryResolver
     /// <returns>命中返回 true，否则返回 false。</returns>
     private static bool IsRolloutHit(GameAppFeatureSwitchEntity row, FeatureSwitchDeliveryQuery query)
     {
-        if (query.Audience == FeatureSwitchAudience.Server) return true;
+        if (query.Audience == FeatureSwitchAudience.Server)
+        {
+            return true;
+        }
 
         return StableDeviceRolloutMatcher.IsMatch(
             row.Id,
@@ -210,13 +237,25 @@ public sealed class FeatureSwitchDeliveryResolver
     {
         var score = 0;
 
-        if (query.Platform != null && string.Equals(row.Platform, query.Platform, StringComparison.Ordinal)) score += PlatformScopeScore;
+        if (query.Platform != null && string.Equals(row.Platform, query.Platform, StringComparison.Ordinal))
+        {
+            score += PlatformScopeScore;
+        }
 
-        if (query.PackageCandidates != null && query.PackageCandidates.Contains(row.Package, StringComparer.Ordinal)) score += PackageScopeScore;
+        if (query.PackageCandidates != null && query.PackageCandidates.Contains(row.Package, StringComparer.Ordinal))
+        {
+            score += PackageScopeScore;
+        }
 
-        if (query.Language != null && string.Equals(row.Language, query.Language, StringComparison.Ordinal)) score += LanguageScopeScore;
+        if (query.Language != null && string.Equals(row.Language, query.Language, StringComparison.Ordinal))
+        {
+            score += LanguageScopeScore;
+        }
 
-        if (query.Channel != null && string.Equals(row.Channel, query.Channel, StringComparison.Ordinal)) score += ChannelScopeScore;
+        if (query.Channel != null && string.Equals(row.Channel, query.Channel, StringComparison.Ordinal))
+        {
+            score += ChannelScopeScore;
+        }
 
         return score;
     }

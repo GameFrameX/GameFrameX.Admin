@@ -10,7 +10,10 @@ public sealed class JobBuilder
     private JobBuilder(Type? jobType)
     {
         _jobType = jobType;
-        if (jobType == null) return;
+        if (jobType == null)
+        {
+            return;
+        }
 
         var attribute = jobType.GetCustomAttributes(typeof(JobDetailAttribute), true).OfType<JobDetailAttribute>().FirstOrDefault();
         _detail.JobId = attribute?.JobId ?? jobType.Name;
@@ -93,7 +96,10 @@ public sealed class JobBuilder
 
     private static Type? ResolveType(string? assemblyName, string? typeName)
     {
-        if (string.IsNullOrWhiteSpace(typeName)) return null;
+        if (string.IsNullOrWhiteSpace(typeName))
+        {
+            return null;
+        }
 
         return ProjectTypeCatalog.EffectiveTypes.FirstOrDefault(type => type.FullName == typeName)
                ?? Type.GetType($"{typeName}, {assemblyName}", false);

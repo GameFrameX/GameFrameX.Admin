@@ -21,23 +21,40 @@ public static class FulfillmentVerdictRules
     public static FulfillmentVerdict Classify(FulfillmentResponse response, GamePlayerOrderFulfillmentEntity ledger, GamePlayerOrderEntity order,
         FulfillmentOperation operation, string? expectedDigest)
     {
-        if (operation != FulfillmentOperation.Query && response.NotSent) return FulfillmentVerdict.Rejected;
-        if (!response.TransportSucceeded || response.BusinessCode != FulfillmentEnvelope.SuccessCode || response.Receipt == null) return FulfillmentVerdict.Retry;
+        if (operation != FulfillmentOperation.Query && response.NotSent)
+        {
+            return FulfillmentVerdict.Rejected;
+        }
+
+        if (!response.TransportSucceeded || response.BusinessCode != FulfillmentEnvelope.SuccessCode || response.Receipt == null)
+        {
+            return FulfillmentVerdict.Retry;
+        }
 
         var receipt = response.Receipt;
         if (!string.Equals(receipt.IdempotencyKey, ledger.IdempotencyKey, StringComparison.Ordinal)
             || !string.Equals(receipt.OrderId, order.OrderId, StringComparison.Ordinal))
+        {
             return operation == FulfillmentOperation.Query ? FulfillmentVerdict.Retry : FulfillmentVerdict.Review;
+        }
 
         if (!receipt.Final)
             // 未终局的回执只是「还没落定」，按未知处理，不结算也不解锁重发。
+        {
             return FulfillmentVerdict.Retry;
+        }
 
         // 摘要必须与意图全等：摘要不符的回执不能证明这份记录属于本次意图，既不结算也不解锁重发。
-        if (string.IsNullOrWhiteSpace(receipt.GrantDigest) || !string.Equals(receipt.GrantDigest, expectedDigest ?? string.Empty, StringComparison.Ordinal)) return operation == FulfillmentOperation.Query ? FulfillmentVerdict.Retry : FulfillmentVerdict.Review;
+        if (string.IsNullOrWhiteSpace(receipt.GrantDigest) || !string.Equals(receipt.GrantDigest, expectedDigest ?? string.Empty, StringComparison.Ordinal))
+        {
+            return operation == FulfillmentOperation.Query ? FulfillmentVerdict.Retry : FulfillmentVerdict.Review;
+        }
 
         // 缺少编号或提交时间时不承认终局，否定回执无论时间和编号都不授权重投。
-        if (receipt.CommittedAt <= 0 || string.IsNullOrWhiteSpace(receipt.ReceiptId)) return operation == FulfillmentOperation.Query ? FulfillmentVerdict.Retry : FulfillmentVerdict.Review;
+        if (receipt.CommittedAt <= 0 || string.IsNullOrWhiteSpace(receipt.ReceiptId))
+        {
+            return operation == FulfillmentOperation.Query ? FulfillmentVerdict.Retry : FulfillmentVerdict.Review;
+        }
 
         return receipt.Granted ? FulfillmentVerdict.Settle : FulfillmentVerdict.Negative;
     }

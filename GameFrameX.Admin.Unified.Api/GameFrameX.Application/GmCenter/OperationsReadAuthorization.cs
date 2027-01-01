@@ -12,11 +12,19 @@ internal static class OperationsReadAuthorization
     internal static async Task<bool> CanReadAsync(ISqlSugarClient database, long applicationId, string route, string method = "POST")
     {
         var context = new HttpContextAccessor().HttpContext;
-        if (context?.User.Identity?.IsAuthenticated != true || !long.TryParse(context.User.FindFirst(Core.Const.ClaimConst.UserId)?.Value, out var userId)) return false;
+        if (context?.User.Identity?.IsAuthenticated != true || !long.TryParse(context.User.FindFirst(Core.Const.ClaimConst.UserId)?.Value, out var userId))
+        {
+            return false;
+        }
+
         var path = ApiEndpointIdentity.NormalizeRoutePath(route);
         var endpoint = await database.Queryable<GlobalApiEndpointEntity>().ClearFilter()
             .FirstAsync(row => row.RoutePath == path && row.HttpMethod == method && row.IsEnabled == true && row.IsOrphan == false);
-        if (endpoint == null || endpoint.IsPublic || endpoint.IsPlatformScoped) return false;
+        if (endpoint == null || endpoint.IsPublic || endpoint.IsPlatformScoped)
+        {
+            return false;
+        }
+
         var bindings = await database.Queryable<GlobalMenuEndpointEntity>().Where(row => row.EndpointId == endpoint.Id).Select(row => row.MenuId).ToListAsync();
         return await new ApplicationAuthorizationService(database).AuthorizeEndpointAsync(userId, false,
                    new EndpointPermissionEntry { EndpointId = endpoint.Id, RoutePath = path, HttpMethod = method, BoundMenuIds = bindings.ToHashSet() }, applicationId)

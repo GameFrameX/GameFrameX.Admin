@@ -345,7 +345,9 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
         };
         foreach (var (service, actions) in groups)
         foreach (var action in actions.Split(','))
+        {
             yield return new object[] { $"api/{service}/{action}", action is "detail" or "gameAreaEntityAreaIdDropdown" ? "GET" : "POST" };
+        }
     }
 
     [SkippableTheory]
@@ -405,8 +407,12 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
         }
 
         foreach (var property in typeof(T).GetProperties().Where(p => p.CanWrite && p.PropertyType == typeof(string) && !OrderPackageFixture.IsNullableString(p)))
+        {
             if (property.GetValue(row) == null)
+            {
                 property.SetValue(row, string.Empty);
+            }
+        }
 
         await _host.Database.Db.Insertable(row).ExecuteCommandAsync();
         return row;

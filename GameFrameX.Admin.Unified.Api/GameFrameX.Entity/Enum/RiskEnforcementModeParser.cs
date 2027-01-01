@@ -23,8 +23,12 @@ public static class RiskEnforcementModeParser
     public static RiskEnforcementModeEnum Parse(string riskPolicy, bool signatureRequired, bool deviceProofRequired)
     {
         if (!string.IsNullOrWhiteSpace(riskPolicy))
+        {
             if (global::System.Enum.TryParse(riskPolicy.Trim(), true, out RiskEnforcementModeEnum parsed))
+            {
                 return parsed;
+            }
+        }
 
         return signatureRequired || deviceProofRequired
             ? RiskEnforcementModeEnum.FailClosed

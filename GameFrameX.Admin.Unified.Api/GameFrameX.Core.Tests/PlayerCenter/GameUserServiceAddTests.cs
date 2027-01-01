@@ -27,9 +27,13 @@ public sealed class GameUserServiceAddTests
             var failure = await Assert.ThrowsAsync<Exceptions.BusinessException>(async () =>
             {
                 if (byMail)
+                {
                     await service.AddByMailAsync(request);
+                }
                 else
+                {
                     await service.AddAsync(request);
+                }
             });
             Assert.Equal(20000001, failure.Code);
             Assert.False(await db.MainDb.Queryable<GameUserEntity>().AnyAsync());

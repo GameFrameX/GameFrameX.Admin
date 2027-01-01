@@ -55,7 +55,10 @@ public sealed class WeChatMiniGameLoginProvider : GameLoginProvider<WeChatMiniGa
         var settings = Credentials ?? options.FindForPackage(applicationId, source);
         if (settings == null || settings.ApplicationId != applicationId || settings.PackageId != source ||
             string.IsNullOrWhiteSpace(settings.AppId) || string.IsNullOrWhiteSpace(settings.AppSecret))
+        {
             throw new InvalidOperationException("微信登录未配置");
+        }
+
         return settings;
     }
 
@@ -81,13 +84,21 @@ public sealed class WeChatMiniGameLoginProvider : GameLoginProvider<WeChatMiniGa
 
     internal async Task<GameLoginProof?> VerifyCodeAsync(long applicationId, long packageId, string credential, CancellationToken cancellation)
     {
-        if (!ValidText(credential, 256)) return null;
+        if (!ValidText(credential, 256))
+        {
+            return null;
+        }
+
         var settings = RequireSettings(applicationId, packageId);
         using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation))
         {
             timeout.CancelAfter(TimeSpan.FromSeconds(7));
             var verified = await client.CodeToSessionAsync(settings, credential, timeout.Token);
-            if (!verified.Success || string.IsNullOrWhiteSpace(verified.OpenId) || string.IsNullOrWhiteSpace(verified.SessionKey)) return null;
+            if (!verified.Success || string.IsNullOrWhiteSpace(verified.OpenId) || string.IsNullOrWhiteSpace(verified.SessionKey))
+            {
+                return null;
+            }
+
             return new GameLoginProof
             {
                 Subject = verified.OpenId, PlatformId = settings.AppId,

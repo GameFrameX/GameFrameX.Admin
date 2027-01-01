@@ -42,16 +42,27 @@ internal sealed class GameAreaMergeTestContext : IDisposable
         PostgresTestDatabase? postgres = null;
         if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(PostgresTestDatabase.ConnectionStringEnvironmentVariable))
             && !PostgresTestDatabase.TryCreate(out postgres, out var reason, "c411_merge_regression"))
+        {
             throw new InvalidOperationException(reason);
+        }
+
         _owner = new AuthorizationPipelineDatabase(postgres);
         ApplicationId = _owner.SeedApplicationAsync("merge-a").GetAwaiter().GetResult();
         OtherApplicationId = _owner.SeedApplicationAsync("merge-b").GetAwaiter().GetResult();
-        foreach (var identifier in new long[] { 11, 12, 13 }) _owner.SeedBusinessUserAsync(identifier, $"merge-{identifier}").GetAwaiter().GetResult();
+        foreach (var identifier in new long[] { 11, 12, 13 })
+        {
+            _owner.SeedBusinessUserAsync(identifier, $"merge-{identifier}").GetAwaiter().GetResult();
+        }
+
         const long button = 782001;
         _owner.SeedButtonAsync(button, "merge-regression:operate").GetAwaiter().GetResult();
         var writer = _owner.SeedRoleAsync("merge-writer", RoleUsageEnum.ApplicationTemplate, false, button).GetAwaiter().GetResult();
         var reader = _owner.SeedRoleAsync("merge-no-actions", RoleUsageEnum.ApplicationTemplate, false).GetAwaiter().GetResult();
-        foreach (var identifier in new long[] { 11, 12 }) _owner.SeedMembershipAsync(ApplicationId, identifier, writer).GetAwaiter().GetResult();
+        foreach (var identifier in new long[] { 11, 12 })
+        {
+            _owner.SeedMembershipAsync(ApplicationId, identifier, writer).GetAwaiter().GetResult();
+        }
+
         _owner.SeedMembershipAsync(ApplicationId, 13, reader).GetAwaiter().GetResult();
         long endpointId = 782010;
         foreach (var action in new[] { "add", "dryRun", "approve", "execute", "cancel", "detail", "page" })
@@ -73,6 +84,7 @@ internal sealed class GameAreaMergeTestContext : IDisposable
         Database.CodeFirst.InitTables(typeof(GameAreaMergePlanEntity), typeof(GameAreaEntity), typeof(GameAreaClassifyEntity));
         ReadServiceTestAuthorization.Insert(Database, new GameAreaClassifyEntity { Id = 10, ApplicationId = ApplicationId, Name = "合服测试分类", LocalizationKey = "area", IsEnabled = true, IsDeleted = false });
         foreach (var identifier in new long[] { 101, 102, 103, 104 })
+        {
             ReadServiceTestAuthorization.Insert(Database, new GameAreaEntity
             {
                 Id = identifier, ApplicationId = ApplicationId, Name = $"合服区服{identifier}", ClassifyId = 10, IsEnabled = true, IsDeleted = false, RowVersion = 0,
@@ -81,6 +93,8 @@ internal sealed class GameAreaMergeTestContext : IDisposable
                 ServerEvents = "[]", AccessControls = "{}", ServerContainerId = "", ServerParams = "{}", AppVersion = "1",
                 GmApiPrefix = "gm/api", ControlApiPrefix = "control", OnlineAdminApiPrefix = "online/admin"
             });
+        }
+
         Login(11);
         _httpClient = new HttpClient(Handler);
         var client = new GameAreaMergeClient(_httpClient, new OnlineServerEndpointResolver(), Repository<GameAreaEntity>(),
@@ -176,7 +190,11 @@ internal sealed class GameAreaMergeTestContext : IDisposable
         {
             var action = request.RequestUri!.Segments.Last();
             Actions.Add(action);
-            if (action == FailAction) throw new HttpRequestException("test failure");
+            if (action == FailAction)
+            {
+                throw new HttpRequestException("test failure");
+            }
+
             using (var document = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken)))
             {
                 var payload = document.RootElement;
@@ -187,7 +205,11 @@ internal sealed class GameAreaMergeTestContext : IDisposable
 
             if (action == "execute_server_merge")
             {
-                if (OnExecuteAsync != null) await OnExecuteAsync();
+                if (OnExecuteAsync != null)
+                {
+                    await OnExecuteAsync();
+                }
+
                 cancellationToken.ThrowIfCancellationRequested();
             }
 

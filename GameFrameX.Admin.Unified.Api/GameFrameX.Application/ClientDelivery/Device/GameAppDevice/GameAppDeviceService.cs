@@ -78,11 +78,17 @@ public class GameAppDeviceService : GenericCrudSelectService<GameAppDeviceEntity
     /// </summary>
     private async Task EnsureDeviceUniqueIdentifierUniqueAsync(long applicationId, string? deviceUniqueIdentifier, long? excludeId)
     {
-        if (string.IsNullOrWhiteSpace(deviceUniqueIdentifier)) return;
+        if (string.IsNullOrWhiteSpace(deviceUniqueIdentifier))
+        {
+            return;
+        }
 
         var exists = excludeId.HasValue
             ? await Repository.AsQueryable().ClearFilter().AnyAsync(u => u.ApplicationId == applicationId && u.IsDeleted == false && u.DeviceUniqueIdentifier == deviceUniqueIdentifier && u.Id != excludeId.Value)
             : await Repository.AsQueryable().ClearFilter().AnyAsync(u => u.ApplicationId == applicationId && u.IsDeleted == false && u.DeviceUniqueIdentifier == deviceUniqueIdentifier);
-        if (exists) throw BusinessError.Oh(PlatformConfigErrorCode.MachineCodeDuplicate);
+        if (exists)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.MachineCodeDuplicate);
+        }
     }
 }

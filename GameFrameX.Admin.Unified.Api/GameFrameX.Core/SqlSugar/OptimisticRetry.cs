@@ -20,10 +20,14 @@ public static class OptimisticRetry
     public static bool IsVersionConflict(Exception exception)
     {
         for (var current = exception; current != null; current = current.InnerException!)
+        {
             if (current is VersionExceptions
                 || current is Npgsql.PostgresException { SqlState: "40P01" or "40001" }
                 || current is Microsoft.Data.Sqlite.SqliteException { SqliteErrorCode: 5 or 6 })
+            {
                 return true;
+            }
+        }
 
         return false;
     }
@@ -35,6 +39,7 @@ public static class OptimisticRetry
     public static async Task<T> ExecuteAsync<T>(Func<Task<T>> attempt, Func<Exception, bool> retryable)
     {
         for (var iteration = 1;; iteration++)
+        {
             try
             {
                 return await attempt();
@@ -44,5 +49,6 @@ public static class OptimisticRetry
                 // 错开冲突各方，避免同一批并发请求再次同时进入。
                 await Task.Delay(Random.Shared.Next(10, 50));
             }
+        }
     }
 }

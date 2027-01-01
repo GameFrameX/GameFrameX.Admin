@@ -169,7 +169,10 @@ public class GameAreaService : GenericCrudSelectService<GameAreaEntity, AddGameA
 
     private static string NormalizeApiPrefix(string value, string fallback)
     {
-        if (string.IsNullOrWhiteSpace(value)) return fallback;
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return fallback;
+        }
 
         var trimmed = value.Trim().Trim('/');
         return trimmed.Length == 0 ? fallback : trimmed;
@@ -185,7 +188,10 @@ public class GameAreaService : GenericCrudSelectService<GameAreaEntity, AddGameA
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameArea/disableDelete");
         var entity = await GetAreaForManagementAsync(input.Id);
         ApplicationMutationGuard.RequireSameApplication(applicationId, entity?.ApplicationId);
-        if (entity == null) throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        if (entity == null)
+        {
+            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        }
 
 
         var gameAreaClassify = await RequireClassificationAsync(applicationId, entity.ClassifyId);
@@ -193,7 +199,9 @@ public class GameAreaService : GenericCrudSelectService<GameAreaEntity, AddGameA
 
         if (!string.IsNullOrEmpty(url))
             // 执行停止
+        {
             await _httpClient.PostJsonToStringAsync(url + "api/Containers/Stop", new BaseRequest { Id = entity.ServerContainerId });
+        }
 
         await Repository.FakeDeleteAsync(entity); //假删除
         //await Repository.DeleteAsync(entity); //真删除
@@ -210,13 +218,22 @@ public class GameAreaService : GenericCrudSelectService<GameAreaEntity, AddGameA
         //获取区服信息
         var entity = await GetAreaForManagementAsync(input.Id);
         ApplicationMutationGuard.RequireSameApplication(applicationId, entity?.ApplicationId);
-        if (entity == null) throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        if (entity == null)
+        {
+            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        }
 
         var gameAreaClassify = await RequireClassificationAsync(applicationId, entity.ClassifyId);
         var url = gameAreaClassify?.HttpManagerUrl;
-        if (string.IsNullOrWhiteSpace(url)) throw BusinessError.Oh(AreaProvisionErrorCode.ContainerFailed);
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            throw BusinessError.Oh(AreaProvisionErrorCode.ContainerFailed);
+        }
 
-        if (!string.IsNullOrWhiteSpace(entity.ServerContainerId)) return;
+        if (!string.IsNullOrWhiteSpace(entity.ServerContainerId))
+        {
+            return;
+        }
 
         var createDockerContainer = new CreateDockerContainer
         {
@@ -247,7 +264,10 @@ public class GameAreaService : GenericCrudSelectService<GameAreaEntity, AddGameA
             try
             {
                 var resultData = JsonHelper.Deserialize<RespCreateDockerContainer>(content);
-                if (resultData == null || resultData.Code != 0 || string.IsNullOrWhiteSpace(resultData.Data)) throw BusinessError.Oh(AreaProvisionErrorCode.ContainerFailed);
+                if (resultData == null || resultData.Code != 0 || string.IsNullOrWhiteSpace(resultData.Data))
+                {
+                    throw BusinessError.Oh(AreaProvisionErrorCode.ContainerFailed);
+                }
 
                 entity.ServerContainerId = resultData.Data;
                 await Repository.Context.UpdateWithOptimisticLockAsync(entity);
@@ -273,12 +293,18 @@ public class GameAreaService : GenericCrudSelectService<GameAreaEntity, AddGameA
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameArea/stop");
         var entity = await GetAreaForManagementAsync(input.Id);
         ApplicationMutationGuard.RequireSameApplication(applicationId, entity?.ApplicationId);
-        if (entity == null) throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        if (entity == null)
+        {
+            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        }
 
 
         var gameAreaClassify = await RequireClassificationAsync(applicationId, entity.ClassifyId);
         var url = gameAreaClassify.HttpManagerUrl;
-        if (string.IsNullOrEmpty(url)) throw new Exception("游戏区服的管理地址未配置");
+        if (string.IsNullOrEmpty(url))
+        {
+            throw new Exception("游戏区服的管理地址未配置");
+        }
 
         // 执行停止
         await _httpClient.PostJsonToStringAsync(url + "api/Containers/Stop", new BaseRequest { Id = entity.ServerContainerId });
@@ -294,14 +320,23 @@ public class GameAreaService : GenericCrudSelectService<GameAreaEntity, AddGameA
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameArea/restart");
         var gameAreaEntity = await GetAreaForManagementAsync(input.Id);
         ApplicationMutationGuard.RequireSameApplication(applicationId, gameAreaEntity?.ApplicationId);
-        if (gameAreaEntity == null) throw new Exception("游戏区服不存在");
+        if (gameAreaEntity == null)
+        {
+            throw new Exception("游戏区服不存在");
+        }
 
-        if (string.IsNullOrEmpty(gameAreaEntity.ServerContainerId)) throw new Exception("游戏区服的容器ID不存在");
+        if (string.IsNullOrEmpty(gameAreaEntity.ServerContainerId))
+        {
+            throw new Exception("游戏区服的容器ID不存在");
+        }
 
         var gameAreaClassify = await RequireClassificationAsync(applicationId, gameAreaEntity.ClassifyId);
         var url = gameAreaClassify.HttpManagerUrl;
 
-        if (string.IsNullOrEmpty(url)) throw new Exception("游戏区服的管理地址未配置");
+        if (string.IsNullOrEmpty(url))
+        {
+            throw new Exception("游戏区服的管理地址未配置");
+        }
 
         // 执行重启
         await _httpClient.PostJsonToStringAsync(url + "api/Containers/Restart", new BaseRequest { Id = gameAreaEntity.ServerContainerId });

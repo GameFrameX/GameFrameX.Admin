@@ -16,7 +16,10 @@ public static class MenuSeedStaleRowCleaner
         var staleRows = validRows
             .Where(u => IsEvolutionResidue(u, seedIdsByKey, activeIds))
             .ToList();
-        if (staleRows.Count == 0) return Array.Empty<string>();
+        if (staleRows.Count == 0)
+        {
+            return Array.Empty<string>();
+        }
 
         var staleIds = staleRows.Select(u => u.Id).ToList();
         db.Updateable<GlobalMenuEntity>()
@@ -36,7 +39,10 @@ public static class MenuSeedStaleRowCleaner
     private static bool IsEvolutionResidue(GlobalMenuEntity row, IReadOnlyDictionary<string, long> seedIdsByKey, HashSet<long> activeIds)
     {
         var key = row.Key ?? string.Empty;
-        if (!seedIdsByKey.TryGetValue(key, out var seedId)) return true;
+        if (!seedIdsByKey.TryGetValue(key, out var seedId))
+        {
+            return true;
+        }
 
         return row.Id != seedId && activeIds.Contains(seedId);
     }

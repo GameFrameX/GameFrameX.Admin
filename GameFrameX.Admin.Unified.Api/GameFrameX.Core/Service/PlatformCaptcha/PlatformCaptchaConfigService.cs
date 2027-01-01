@@ -99,7 +99,10 @@ public sealed class PlatformCaptchaConfigService
                 if (affected == 0)
                 {
                     // 并发写入已改变 Value（含版本），重读重算后重试，保证版本单调递增。
-                    if (attempt < maxAttempts - 1) continue;
+                    if (attempt < maxAttempts - 1)
+                    {
+                        continue;
+                    }
 
                     throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
                 }

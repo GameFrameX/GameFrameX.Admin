@@ -134,7 +134,10 @@ public sealed class ClientApiWeChatPayCallbackTests
                 var handler = CallbackGameServerHandler.Create();
                 var controller = CreateController(db, handler, setting);
                 AttachWechatCallback(controller, db, material.BuildSuccessNotification(7101, 650));
-                if (foreignPackage) CommerceTestContext.UseForeignPackage(controller, db);
+                if (foreignPackage)
+                {
+                    CommerceTestContext.UseForeignPackage(controller, db);
+                }
 
                 var result = await controller.NotifyWeChatPay();
 
@@ -501,8 +504,12 @@ public sealed class ClientApiWeChatPayCallbackTests
         public void Dispose()
         {
             foreach (var key in _cacheKeys)
+            {
                 if (ClientCache.TryRemove(key, out var client))
+                {
                     client.Dispose();
+                }
+            }
 
             _platformCertificate.Dispose();
             _platformRsa.Dispose();
@@ -582,7 +589,11 @@ public sealed class ClientApiWeChatPayCallbackTests
 
         public IEnumerable<IPaymentOptionSetting> GetOptionSettings(string channelName)
         {
-            if (!IsSupported(channelName)) return Array.Empty<IPaymentOptionSetting>();
+            if (!IsSupported(channelName))
+            {
+                return Array.Empty<IPaymentOptionSetting>();
+            }
+
             return new[] { _setting }.Concat(_previous);
         }
     }
@@ -610,7 +621,10 @@ public sealed class ClientApiWeChatPayCallbackTests
                     {
                         if (!interrupted && sql.TrimStart().StartsWith("UPDATE", StringComparison.OrdinalIgnoreCase)
                                          && sql.Contains("provider_transaction_id", StringComparison.OrdinalIgnoreCase))
+                        {
                             claimed = true;
+                        }
+
                         if (claimed && !interrupted && db.MainDb.Ado.Transaction == null)
                         {
                             interrupted = true;

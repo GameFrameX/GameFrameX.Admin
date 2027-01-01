@@ -29,7 +29,10 @@ public class SqliteLogGrafanaLokiStorage : ILogGrafanaLokiStorage
             var logDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, logFilePath);
             _sqLiteConnection = new SQLiteConnection(logDirectory);
             var tableInfo = _sqLiteConnection.GetTableInfo(nameof(GrafanaLokiAnalyticsEntry));
-            if (tableInfo == null || tableInfo.Count == 0) _sqLiteConnection.CreateTable<GrafanaLokiAnalyticsEntry>();
+            if (tableInfo == null || tableInfo.Count == 0)
+            {
+                _sqLiteConnection.CreateTable<GrafanaLokiAnalyticsEntry>();
+            }
 
             _tableQuery = _sqLiteConnection.Table<GrafanaLokiAnalyticsEntry>();
         }
@@ -87,13 +90,19 @@ public class SqliteLogGrafanaLokiStorage : ILogGrafanaLokiStorage
     /// <param name="ids">已处理的日志条目Id列表</param>
     public void ClearProcessedLogs(List<string> ids)
     {
-        if (ids == null || ids.Count == 0) return;
+        if (ids == null || ids.Count == 0)
+        {
+            return;
+        }
 
         lock (_fileLock)
         {
             try
             {
-                foreach (var logId in ids) _sqLiteConnection.Delete<GrafanaLokiAnalyticsEntry>(logId);
+                foreach (var logId in ids)
+                {
+                    _sqLiteConnection.Delete<GrafanaLokiAnalyticsEntry>(logId);
+                }
             }
             catch (Exception ex)
             {

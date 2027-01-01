@@ -85,7 +85,10 @@ internal static class ApplicationMembershipConcurrencyScenarios
         }
         finally
         {
-            foreach (var session in sessions) session.Dispose();
+            foreach (var session in sessions)
+            {
+                session.Dispose();
+            }
         }
     }
 
@@ -180,7 +183,10 @@ internal static class ApplicationMembershipConcurrencyScenarios
     {
         var application = await host.SeedApplicationAsync("ROMA");
         var administratorRole = await host.AdministratorTemplateIdAsync();
-        foreach (var administratorId in administratorIds) await host.GrantFromSuperAdministratorAsync(application, administratorId, administratorRole);
+        foreach (var administratorId in administratorIds)
+        {
+            await host.GrantFromSuperAdministratorAsync(application, administratorId, administratorRole);
+        }
 
         await host.RevokeFromSuperAdministratorAsync(application, ApplicationTestHost.SuperAdministrator);
         return application;

@@ -77,7 +77,9 @@ public sealed class GamePlayerOrderCatalogDocument
         var cacheKey = parsed.CatalogVersion + "|" + parsed.Digest;
         if (Cache.Count >= 64)
             // 目录版本数量有限；超过上限说明摘要异常多，直接清空而不是无限增长。
+        {
             Cache.Clear();
+        }
 
         return Cache.GetOrAdd(cacheKey, parsed);
     }
@@ -97,7 +99,10 @@ public sealed class GamePlayerOrderCatalogDocument
 
     private static GamePlayerOrderCatalogDocument ParseCore(string json)
     {
-        if (string.IsNullOrWhiteSpace(json)) throw new GamePlayerOrderCatalogException("目录正文为空");
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            throw new GamePlayerOrderCatalogException("目录正文为空");
+        }
 
         JsonDocument document;
         try
@@ -112,16 +117,28 @@ public sealed class GamePlayerOrderCatalogDocument
         using (document)
         {
             var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object) throw new GamePlayerOrderCatalogException("目录根节点必须是对象");
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                throw new GamePlayerOrderCatalogException("目录根节点必须是对象");
+            }
 
             var catalogVersion = ReadIdentifier(root, GamePlayerOrderCatalogFields.CatalogVersion, MaxIdentifierLength);
             var applicationCode = ReadIdentifier(root, GamePlayerOrderCatalogFields.ApplicationCode, MaxIdentifierLength);
             var currency = ReadIdentifier(root, GamePlayerOrderCatalogFields.Currency, 3);
-            if (currency.Length != 3 || currency.Any(character => character < 'A' || character > 'Z')) throw new GamePlayerOrderCatalogException("目录币种必须是 ISO 4217 三字母大写代码");
+            if (currency.Length != 3 || currency.Any(character => character < 'A' || character > 'Z'))
+            {
+                throw new GamePlayerOrderCatalogException("目录币种必须是 ISO 4217 三字母大写代码");
+            }
 
-            if (!root.TryGetProperty(GamePlayerOrderCatalogFields.Items, out var itemsElement) || itemsElement.ValueKind != JsonValueKind.Array || itemsElement.GetArrayLength() == 0) throw new GamePlayerOrderCatalogException("目录必须包含非空商品清单");
+            if (!root.TryGetProperty(GamePlayerOrderCatalogFields.Items, out var itemsElement) || itemsElement.ValueKind != JsonValueKind.Array || itemsElement.GetArrayLength() == 0)
+            {
+                throw new GamePlayerOrderCatalogException("目录必须包含非空商品清单");
+            }
 
-            if (itemsElement.GetArrayLength() > MaxItems) throw new GamePlayerOrderCatalogException("目录商品数量超过上限 " + MaxItems);
+            if (itemsElement.GetArrayLength() > MaxItems)
+            {
+                throw new GamePlayerOrderCatalogException("目录商品数量超过上限 " + MaxItems);
+            }
 
             var items = new List<GamePlayerOrderCatalogItem>();
             var keys = new HashSet<string>(StringComparer.Ordinal);
@@ -129,7 +146,10 @@ public sealed class GamePlayerOrderCatalogDocument
             {
                 var item = ReadItem(itemElement, currency);
                 var key = item.ProductId + "\n" + item.OfferKey;
-                if (!keys.Add(key)) throw new GamePlayerOrderCatalogException("目录商品编号与报价键重复：" + key.Trim());
+                if (!keys.Add(key))
+                {
+                    throw new GamePlayerOrderCatalogException("目录商品编号与报价键重复：" + key.Trim());
+                }
 
                 items.Add(item);
             }
@@ -153,7 +173,11 @@ public sealed class GamePlayerOrderCatalogDocument
                     [GamePlayerOrderCatalogFields.Status] = item.Status,
                     [GamePlayerOrderCatalogFields.GrantSpec] = JsonHelper.Deserialize<JsonElement>(item.GrantSpecJson, JsonSerializerOptions.Default)
                 };
-                if (item.PurchaseKind != null) fields[GamePlayerOrderCatalogFields.PurchaseKind] = item.PurchaseKind;
+                if (item.PurchaseKind != null)
+                {
+                    fields[GamePlayerOrderCatalogFields.PurchaseKind] = item.PurchaseKind;
+                }
+
                 return fields;
             }), JsonSerializerOptions.Default)));
 
@@ -170,33 +194,57 @@ public sealed class GamePlayerOrderCatalogDocument
 
     private static GamePlayerOrderCatalogItem ReadItem(JsonElement element, string catalogCurrency)
     {
-        if (element.ValueKind != JsonValueKind.Object) throw new GamePlayerOrderCatalogException("目录条目必须是对象");
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            throw new GamePlayerOrderCatalogException("目录条目必须是对象");
+        }
 
         var productId = ReadIdentifier(element, GamePlayerOrderCatalogFields.ProductIdentifier, MaxIdentifierLength);
         var offerKey = ReadIdentifier(element, GamePlayerOrderCatalogFields.OfferKey, MaxOfferKeyLength);
         var productType = ReadIdentifier(element, GamePlayerOrderCatalogFields.ProductType, MaxIdentifierLength);
         var priceTierId = element.TryGetProperty(GamePlayerOrderCatalogFields.PriceTierIdentifier, out var tier) && tier.ValueKind == JsonValueKind.String ? tier.GetString() ?? string.Empty : string.Empty;
-        if (!element.TryGetProperty(GamePlayerOrderCatalogFields.AmountMinor, out var amountElement) || !amountElement.TryGetInt64(out var amountMinor) || amountMinor <= 0) throw new GamePlayerOrderCatalogException("目录条目金额必须是正整数分：" + productId);
+        if (!element.TryGetProperty(GamePlayerOrderCatalogFields.AmountMinor, out var amountElement) || !amountElement.TryGetInt64(out var amountMinor) || amountMinor <= 0)
+        {
+            throw new GamePlayerOrderCatalogException("目录条目金额必须是正整数分：" + productId);
+        }
 
         var currency = element.TryGetProperty(GamePlayerOrderCatalogFields.Currency, out var currencyElement) ? currencyElement.GetString() ?? string.Empty : catalogCurrency;
-        if (currency != catalogCurrency) throw new GamePlayerOrderCatalogException("目录条目币种必须与目录一致：" + productId);
+        if (currency != catalogCurrency)
+        {
+            throw new GamePlayerOrderCatalogException("目录条目币种必须与目录一致：" + productId);
+        }
 
         var channels = ReadStringArray(element, GamePlayerOrderCatalogFields.Channels);
-        if (channels.Count == 0) throw new GamePlayerOrderCatalogException("目录条目必须声明渠道：" + productId);
+        if (channels.Count == 0)
+        {
+            throw new GamePlayerOrderCatalogException("目录条目必须声明渠道：" + productId);
+        }
 
         var repeatable = ReadBoolean(element, GamePlayerOrderCatalogFields.Repeatable);
         var oncePerSeason = ReadBoolean(element, GamePlayerOrderCatalogFields.OncePerSeason);
         var seasonRequired = ReadBoolean(element, GamePlayerOrderCatalogFields.SeasonRequired);
         var selectionKeys = ReadStringArray(element, GamePlayerOrderCatalogFields.SelectionKeys);
-        if (selectionKeys.Distinct(StringComparer.Ordinal).Count() != selectionKeys.Count) throw new GamePlayerOrderCatalogException("目录条目选择键重复：" + productId);
+        if (selectionKeys.Distinct(StringComparer.Ordinal).Count() != selectionKeys.Count)
+        {
+            throw new GamePlayerOrderCatalogException("目录条目选择键重复：" + productId);
+        }
 
         var exclusivityGroup = element.TryGetProperty(GamePlayerOrderCatalogFields.ExclusivityGroup, out var group) && group.ValueKind == JsonValueKind.String ? group.GetString() : null;
-        if (oncePerSeason && string.IsNullOrEmpty(exclusivityGroup)) throw new GamePlayerOrderCatalogException("按期一次的条目必须声明互斥组：" + productId);
+        if (oncePerSeason && string.IsNullOrEmpty(exclusivityGroup))
+        {
+            throw new GamePlayerOrderCatalogException("按期一次的条目必须声明互斥组：" + productId);
+        }
 
         var status = ReadIdentifier(element, GamePlayerOrderCatalogFields.Status, MaxIdentifierLength);
-        if (!SaleStatuses.Contains(status)) throw new GamePlayerOrderCatalogException("目录条目状态非法：" + status);
+        if (!SaleStatuses.Contains(status))
+        {
+            throw new GamePlayerOrderCatalogException("目录条目状态非法：" + status);
+        }
 
-        if (!element.TryGetProperty(GamePlayerOrderCatalogFields.GrantSpec, out var grantSpec) || grantSpec.ValueKind != JsonValueKind.Object) throw new GamePlayerOrderCatalogException("目录条目缺少发放规格：" + productId);
+        if (!element.TryGetProperty(GamePlayerOrderCatalogFields.GrantSpec, out var grantSpec) || grantSpec.ValueKind != JsonValueKind.Object)
+        {
+            throw new GamePlayerOrderCatalogException("目录条目缺少发放规格：" + productId);
+        }
 
         var grantSpecJson = GamePlayerOrderCanonicalJson.Canonicalize(grantSpec);
         return new GamePlayerOrderCatalogItem
@@ -222,26 +270,41 @@ public sealed class GamePlayerOrderCatalogDocument
 
     private static string ReadIdentifier(JsonElement element, string name, int maxLength)
     {
-        if (!element.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.String) throw new GamePlayerOrderCatalogException("目录缺少字段：" + name);
+        if (!element.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.String)
+        {
+            throw new GamePlayerOrderCatalogException("目录缺少字段：" + name);
+        }
 
         var text = value.GetString() ?? string.Empty;
-        if (text.Length == 0 || text.Length > maxLength || text.Any(char.IsControl)) throw new GamePlayerOrderCatalogException("目录字段长度或字符非法：" + name);
+        if (text.Length == 0 || text.Length > maxLength || text.Any(char.IsControl))
+        {
+            throw new GamePlayerOrderCatalogException("目录字段长度或字符非法：" + name);
+        }
 
         return text;
     }
 
     private static bool ReadBoolean(JsonElement element, string name)
     {
-        if (!element.TryGetProperty(name, out var value) || (value.ValueKind != JsonValueKind.True && value.ValueKind != JsonValueKind.False)) throw new GamePlayerOrderCatalogException("目录缺少布尔字段：" + name);
+        if (!element.TryGetProperty(name, out var value) || (value.ValueKind != JsonValueKind.True && value.ValueKind != JsonValueKind.False))
+        {
+            throw new GamePlayerOrderCatalogException("目录缺少布尔字段：" + name);
+        }
 
         return value.ValueKind == JsonValueKind.True;
     }
 
     private static List<string> ReadStringArray(JsonElement element, string name)
     {
-        if (!element.TryGetProperty(name, out var value)) return new List<string>();
+        if (!element.TryGetProperty(name, out var value))
+        {
+            return new List<string>();
+        }
 
-        if (value.ValueKind != JsonValueKind.Array) throw new GamePlayerOrderCatalogException("目录字段必须是数组：" + name);
+        if (value.ValueKind != JsonValueKind.Array)
+        {
+            throw new GamePlayerOrderCatalogException("目录字段必须是数组：" + name);
+        }
 
         return value.EnumerateArray().Select(item => item.ValueKind == JsonValueKind.String ? item.GetString() ?? string.Empty : string.Empty).ToList();
     }

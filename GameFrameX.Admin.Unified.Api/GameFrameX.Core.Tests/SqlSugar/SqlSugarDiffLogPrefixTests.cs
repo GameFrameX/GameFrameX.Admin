@@ -236,9 +236,15 @@ public class SqlSugarDiffLogPrefixTests : IDisposable
 
     private void DumpSql(List<string> capturedSqls, List<string> diffLogSqls)
     {
-        foreach (var sql in capturedSqls) _output.WriteLine("[SQL] " + sql);
+        foreach (var sql in capturedSqls)
+        {
+            _output.WriteLine("[SQL] " + sql);
+        }
 
-        foreach (var sql in diffLogSqls) _output.WriteLine("[DiffLogEvent.Sql] " + sql);
+        foreach (var sql in diffLogSqls)
+        {
+            _output.WriteLine("[DiffLogEvent.Sql] " + sql);
+        }
     }
 
     private static void CleanupRows(SqlSugarScopeProvider db)
@@ -250,13 +256,18 @@ public class SqlSugarDiffLogPrefixTests : IDisposable
     public void Dispose()
     {
         foreach (var dbFile in _dbFiles)
+        {
             try
             {
-                if (File.Exists(dbFile)) File.Delete(dbFile);
+                if (File.Exists(dbFile))
+                {
+                    File.Delete(dbFile);
+                }
             }
             catch (IOException)
             {
                 // SqlSugarScope 释放竞态下偶发文件占用，临时文件留在系统临时目录无害
             }
+        }
     }
 }

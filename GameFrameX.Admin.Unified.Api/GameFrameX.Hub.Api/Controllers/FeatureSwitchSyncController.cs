@@ -46,7 +46,10 @@ public class FeatureSwitchSyncController : BaseController
     {
         if (!HttpContext.Items.TryGetValue(Core.Middleware.ApplicationRuntimeResolver.VerifiedMachineApplicationItem, out var owner)
             || owner is not long applicationId || applicationId <= 0)
+        {
             throw new BadHttpRequestException("缺少可信机器应用归属", StatusCodes.Status403Forbidden);
+        }
+
         var result = await _deliveryResolver.ResolveAsync(new FeatureSwitchDeliveryQuery
         {
             ApplicationId = applicationId,
@@ -69,6 +72,7 @@ public class FeatureSwitchSyncController : BaseController
         };
 
         if (!response.Unchanged)
+        {
             response.Switches = result.Switches
                 .Select(item => new FeatureSwitchSyncItemResponse
                 {
@@ -78,6 +82,7 @@ public class FeatureSwitchSyncController : BaseController
                     EndTime = ToUnixSeconds(item.EndTime)
                 })
                 .ToList();
+        }
 
         return HttpJsonResultData<FeatureSwitchSyncResponse>.Success(response);
     }

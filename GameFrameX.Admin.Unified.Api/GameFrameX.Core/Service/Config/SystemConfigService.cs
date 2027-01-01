@@ -71,7 +71,10 @@ public class SystemConfigService
     {
         EnsureNotProtected(input.Code);
         var isExist = await _systemConfigRepository.IsAnyAsync(u => u.Name == input.Name || u.Code == input.Code);
-        if (isExist) throw BusinessError.Oh(PlatformConfigErrorCode.ParameterAlreadyExists);
+        if (isExist)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.ParameterAlreadyExists);
+        }
 
         await _systemConfigRepository.InsertAsync(input.Adapt<SystemConfigEntity>());
     }
@@ -88,7 +91,10 @@ public class SystemConfigService
         EnsureNotProtected(input.Code);
 
         var isExist = await _systemConfigRepository.IsAnyAsync(u => (u.Name == input.Name || u.Code == input.Code) && u.Id != input.Id);
-        if (isExist) throw BusinessError.Oh(PlatformConfigErrorCode.ParameterAlreadyExists);
+        if (isExist)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.ParameterAlreadyExists);
+        }
 
         var config = input.Adapt<SystemConfigEntity>();
         await _systemConfigRepository.UpdateWithOptimisticLockAsync(config);
@@ -104,12 +110,17 @@ public class SystemConfigService
     public async Task DeleteConfigAsync(DeleteConfigRequest input)
     {
         var config = await _systemConfigRepository.GetFirstAsync(u => u.Id == input.Id);
-        if (config == null) throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        if (config == null)
+        {
+            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        }
 
         EnsureNotProtected(config.Code);
 
         if (config.SysFlag == YesNoEnum.Y) // 禁止删除系统参数
+        {
             throw BusinessError.Oh(PlatformConfigErrorCode.DeleteSystemParameterForbidden);
+        }
 
         await _systemConfigRepository.DeleteAsync(config);
 
@@ -126,11 +137,16 @@ public class SystemConfigService
         foreach (var id in ids)
         {
             var config = await _systemConfigRepository.GetFirstAsync(u => u.Id == id);
-            if (config == null) continue;
+            if (config == null)
+            {
+                continue;
+            }
 
             EnsureNotProtected(config.Code);
             if (config.SysFlag == YesNoEnum.Y) // 禁止删除系统参数
+            {
                 continue;
+            }
 
             await _systemConfigRepository.DeleteAsync(config);
 
@@ -191,10 +207,16 @@ public class SystemConfigService
     /// </summary>
     public async Task SetConfigValueAsync(string code, string value)
     {
-        if (string.IsNullOrWhiteSpace(code)) return;
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            return;
+        }
 
         var config = await _systemConfigRepository.GetFirstAsync(u => u.Code == code);
-        if (config == null) throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        if (config == null)
+        {
+            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        }
 
         config.Value = value;
         await _systemConfigRepository.AsUpdateable(config).UpdateColumns(u => new { u.Value, u.UpdateTime }).ExecuteCommandAsync();
@@ -241,6 +263,9 @@ public class SystemConfigService
 
     private static void EnsureNotProtected(string? code)
     {
-        if (!string.IsNullOrWhiteSpace(code) && ProtectedConfigCodes.Contains(code)) throw BusinessError.Oh(PlatformConfigErrorCode.DedicatedPageRequired);
+        if (!string.IsNullOrWhiteSpace(code) && ProtectedConfigCodes.Contains(code))
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.DedicatedPageRequired);
+        }
     }
 }

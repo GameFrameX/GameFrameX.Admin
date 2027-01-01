@@ -8,7 +8,11 @@ public sealed class PaymentCompatibilityGuardTests
     private static CompilationUnitSyntax ReadSource(string path)
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root != null && !File.Exists(Path.Combine(root.FullName, "GameFrameX.Admin.Unified.slnx"))) root = root.Parent;
+        while (root != null && !File.Exists(Path.Combine(root.FullName, "GameFrameX.Admin.Unified.slnx")))
+        {
+            root = root.Parent;
+        }
+
         Assert.NotNull(root);
         return SyntaxFactory.ParseCompilationUnit(File.ReadAllText(Path.Combine(root.FullName, path)));
     }

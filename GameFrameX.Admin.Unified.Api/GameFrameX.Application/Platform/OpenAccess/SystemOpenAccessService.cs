@@ -52,7 +52,10 @@ public class SystemOpenAccessService
     /// <returns></returns>
     public async Task AddOpenAccessAsync(AddOpenAccessRequest input)
     {
-        if (await _systemOpenAccessRepository.AsQueryable().AnyAsync(u => u.AccessKey == input.AccessKey && u.Id != input.Id)) throw BusinessError.Oh(OpenAccessErrorCode.IdentityAlreadyExists);
+        if (await _systemOpenAccessRepository.AsQueryable().AnyAsync(u => u.AccessKey == input.AccessKey && u.Id != input.Id))
+        {
+            throw BusinessError.Oh(OpenAccessErrorCode.IdentityAlreadyExists);
+        }
 
         var openAccess = input.Adapt<SystemOpenAccessEntity>();
         // 凭证静态加密收口：AccessSecret 以 enc:sec:v1: 密文落库
@@ -67,7 +70,10 @@ public class SystemOpenAccessService
     /// <returns></returns>
     public async Task UpdateOpenAccessAsync(UpdateOpenAccessRequest input)
     {
-        if (await _systemOpenAccessRepository.AsQueryable().AnyAsync(u => u.AccessKey == input.AccessKey && u.Id != input.Id)) throw BusinessError.Oh(OpenAccessErrorCode.IdentityAlreadyExists);
+        if (await _systemOpenAccessRepository.AsQueryable().AnyAsync(u => u.AccessKey == input.AccessKey && u.Id != input.Id))
+        {
+            throw BusinessError.Oh(OpenAccessErrorCode.IdentityAlreadyExists);
+        }
 
         var openAccess = input.Adapt<SystemOpenAccessEntity>();
         // 凭证静态加密收口：幂等——存量密文行重写不换密文
@@ -85,7 +91,10 @@ public class SystemOpenAccessService
     public async Task DeleteOpenAccessAsync(DeleteOpenAccessRequest input)
     {
         var openAccess = await _systemOpenAccessRepository.GetFirstAsync(u => u.Id == input.Id);
-        if (openAccess != null) _systemCacheService.Remove(CacheConst.KeyOpenAccess + openAccess.AccessKey);
+        if (openAccess != null)
+        {
+            _systemCacheService.Remove(CacheConst.KeyOpenAccess + openAccess.AccessKey);
+        }
 
         await _systemOpenAccessRepository.DeleteAsync(u => u.Id == input.Id);
     }
@@ -112,7 +121,10 @@ public class SystemOpenAccessService
             _systemCacheService.GetOrAdd(CacheConst.KeyOpenAccess + accessKey, _ =>
             {
                 var entity = _systemOpenAccessRepository.AsQueryable().First(u => u.AccessKey == accessKey);
-                if (entity != null) entity.AccessSecret = SecretCrypto.Decrypt(entity.AccessSecret) ?? string.Empty;
+                if (entity != null)
+                {
+                    entity.AccessSecret = SecretCrypto.Decrypt(entity.AccessSecret) ?? string.Empty;
+                }
 
                 return entity;
             })
@@ -131,7 +143,10 @@ public class SystemOpenAccessService
         try
         {
             var user = mainDb.Queryable<UserEntity>().First(u => u.Id == openAccess.BindUserId);
-            if (user == null) throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
+            if (user == null)
+            {
+                throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
+            }
 
             return new BoundUser(user);
         }

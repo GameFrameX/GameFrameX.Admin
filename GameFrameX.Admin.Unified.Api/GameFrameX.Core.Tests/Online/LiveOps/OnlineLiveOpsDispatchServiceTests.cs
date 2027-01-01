@@ -291,8 +291,12 @@ public sealed class OnlineLiveOpsDispatchServiceTests : IDisposable
     private static T FillStrings<T>(T entity) where T : class
     {
         foreach (var property in typeof(T).GetProperties())
+        {
             if (property.CanWrite && property.PropertyType == typeof(string))
+            {
                 property.SetValue(entity, string.Empty);
+            }
+        }
 
         return entity;
     }

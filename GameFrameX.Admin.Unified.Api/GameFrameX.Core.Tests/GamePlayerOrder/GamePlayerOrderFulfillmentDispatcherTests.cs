@@ -684,7 +684,10 @@ internal static class FulfillmentTestSeed
             Content = content,
             GrantDigest = FulfillmentItems.CanonicalDigest(content)
         }).ExecuteCommandAsync();
-        if (!isDirect && status == GamePlayerOrderStatusEnum.NotShipped && !string.IsNullOrWhiteSpace(providerTransactionId)) await SeedConfirmedTransactionAsync(db, orderId);
+        if (!isDirect && status == GamePlayerOrderStatusEnum.NotShipped && !string.IsNullOrWhiteSpace(providerTransactionId))
+        {
+            await SeedConfirmedTransactionAsync(db, orderId);
+        }
     }
 
     /// <summary>改写订单快照：内容与摘要分别指定（摘要缺省置空），用于模拟旧快照或摘要不一致。</summary>

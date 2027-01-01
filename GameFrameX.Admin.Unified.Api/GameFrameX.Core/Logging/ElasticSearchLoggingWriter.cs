@@ -32,23 +32,38 @@ public class ElasticSearchLoggingWriter : IDatabaseLoggingWriter, IDisposable
 
     public async Task WriteAsync(IReadOnlyList<LogMessage> logMsgs, bool flush)
     {
-        if (!_loggingConfigProvider.GetSnapshot().ElasticSearch.IsEnabled) return;
+        if (!_loggingConfigProvider.GetSnapshot().ElasticSearch.IsEnabled)
+        {
+            return;
+        }
 
         foreach (var logMsg in logMsgs)
         {
             var systemOpLogEnabled = await _systemConfigService.GetConfigValueAsync<bool>(CommonConst.SysOpLog);
-            if (!systemOpLogEnabled) return;
+            if (!systemOpLogEnabled)
+            {
+                return;
+            }
 
             var jsonStr = logMsg.Context?.Get("loggingMonitor")?.ToString();
-            if (string.IsNullOrEmpty(jsonStr)) return;
+            if (string.IsNullOrEmpty(jsonStr))
+            {
+                return;
+            }
 
             // ponytail: monitor 结构随监控管线演进，按需索引读取（actionName 过滤），
             // 不整体建模；字段语义与 DatabaseLoggingWriter 读取口径保持一致。
             var loggingMonitor = JsonNode.Parse(jsonStr);
-            if (loggingMonitor == null) return;
+            if (loggingMonitor == null)
+            {
+                return;
+            }
 
             var actionName = loggingMonitor["actionName"]?.GetValue<string>();
-            if (actionName == "userInfo" || actionName == "logout") return;
+            if (actionName == "userInfo" || actionName == "logout")
+            {
+                return;
+            }
 
             await _esClient.IndexAsync(jsonStr, idx => idx.OpType(OpType.Create));
         }

@@ -30,14 +30,21 @@ public sealed class ClientApiDtoContractTests
             {
                 var action = Assert.IsType<ControllerActionDescriptor>(endpoint.Metadata.GetMetadata<ControllerActionDescriptor>());
                 foreach (var parameter in action.MethodInfo.GetParameters())
+                {
                     if (!parameter.IsDefined(typeof(FromServicesAttribute)))
+                    {
                         CheckContract(parameter.ParameterType, "Request", requests);
+                    }
+                }
 
                 CheckContract(action.MethodInfo.ReturnType, "Response", responses);
             }
         }
 
-        foreach (var response in SessionResponseTypes()) CheckContract(response, "Response", responses);
+        foreach (var response in SessionResponseTypes())
+        {
+            CheckContract(response, "Response", responses);
+        }
 
         Assert.Contains(typeof(GameAccountLoginRequest), requests);
         Assert.Contains(typeof(GameAccountLoginResponse), responses);
@@ -58,7 +65,10 @@ public sealed class ClientApiDtoContractTests
             {
                 var handle = MetadataTokens.MethodSpecificationHandle(index);
                 var method = metadata.GetMethodSpecification(handle).Method;
-                if (method.Kind != HandleKind.MethodDefinition) continue;
+                if (method.Kind != HandleKind.MethodDefinition)
+                {
+                    continue;
+                }
 
                 var definition = ClientAssembly.ManifestModule.ResolveMethod(MetadataTokens.GetToken(method))!;
                 if (definition.DeclaringType == typeof(ClientApiEnvelope))
@@ -67,8 +77,12 @@ public sealed class ClientApiDtoContractTests
                     var implementation = ClientAssembly.ManifestModule.ResolveMethod(
                         MetadataTokens.GetToken(handle), null, definition.GetGenericArguments())!;
                     foreach (var argument in implementation.GetGenericArguments())
+                    {
                         if (!argument.ContainsGenericParameters)
+                        {
                             yield return argument;
+                        }
+                    }
                 }
             }
         }
@@ -82,21 +96,36 @@ public sealed class ClientApiDtoContractTests
             return;
         }
 
-        foreach (var argument in type.GetGenericArguments()) CheckContract(argument, suffix, visited);
+        foreach (var argument in type.GetGenericArguments())
+        {
+            CheckContract(argument, suffix, visited);
+        }
 
-        if (type.Assembly != ClientAssembly || type.IsEnum || !visited.Add(type)) return;
+        if (type.Assembly != ClientAssembly || type.IsEnum || !visited.Add(type))
+        {
+            return;
+        }
 
         // Google 和 Xsolla 的原始通知字段嵌套结构沿用第三方协议。
         if (type.Namespace == "GameFrameX.Client.Api.Integrations.Payment.Dto.Google" ||
             (type.IsNested && type.Namespace == "GameFrameX.Client.Api.Integrations.Payment.Dto.Xsolla"))
+        {
             return;
+        }
 
         Assert.False(type.IsNested, type.FullName);
         Assert.Contains("Dto", type.Namespace!.Split('.'));
-        if (type != typeof(GameUserArchiveUserBranch) && type != typeof(RemoteConfigLocation)) Assert.EndsWith(suffix, type.FullName);
+        if (type != typeof(GameUserArchiveUserBranch) && type != typeof(RemoteConfigLocation))
+        {
+            Assert.EndsWith(suffix, type.FullName);
+        }
 
         foreach (var property in type.GetProperties(BindingFlags.Instance | BindingFlags.Public))
+        {
             if (property.GetCustomAttribute<JsonIgnoreAttribute>()?.Condition != JsonIgnoreCondition.Always)
+            {
                 CheckContract(property.PropertyType, suffix, visited);
+            }
+        }
     }
 }

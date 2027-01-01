@@ -28,14 +28,23 @@ public sealed class SqlSugarRepositoryChangeRepositoryGuardTests
         foreach (var directory in ProductionDirectories)
         {
             var path = Path.Combine(RepositoryRoot, directory);
-            if (!Directory.Exists(path)) continue;
+            if (!Directory.Exists(path))
+            {
+                continue;
+            }
 
             foreach (var file in Directory.EnumerateFiles(path, "*.cs", SearchOption.AllDirectories))
             {
-                if (IsBuildOutput(file)) continue;
+                if (IsBuildOutput(file))
+                {
+                    continue;
+                }
 
                 var source = StripComments(File.ReadAllText(file));
-                if (source.Contains("ChangeRepository<SqlSugarRepository<", StringComparison.Ordinal)) offenders.Add(Path.GetRelativePath(RepositoryRoot, file).Replace('\\', '/'));
+                if (source.Contains("ChangeRepository<SqlSugarRepository<", StringComparison.Ordinal))
+                {
+                    offenders.Add(Path.GetRelativePath(RepositoryRoot, file).Replace('\\', '/'));
+                }
             }
         }
 
@@ -61,7 +70,10 @@ public sealed class SqlSugarRepositoryChangeRepositoryGuardTests
     private static string GetRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent;
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
+        {
+            directory = directory.Parent;
+        }
 
         return directory?.FullName ?? throw new InvalidOperationException("Repository root not found from " + AppContext.BaseDirectory);
     }

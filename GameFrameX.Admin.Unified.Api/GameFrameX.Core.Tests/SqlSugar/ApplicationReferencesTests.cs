@@ -27,8 +27,16 @@ public sealed class ApplicationReferencesTests
             MainDatabaseInitializer.EnsureReady(config);
             using (var db = MainDatabaseInitializer.OpenMaintenanceConnection(config))
             {
-                foreach (var (name, physical, packages) in ApplicationReferences.Inventory(db)) output.WriteLine($"C425|{name}|{(physical ? "物理" : "逻辑")}|{string.Join(",", packages)}");
-                foreach (var id in new long[] { 101, 102 }) db.Insertable(new ApplicationEntity { Id = id, Name = $"App{id}", Code = $"app{id}" }).ExecuteCommand();
+                foreach (var (name, physical, packages) in ApplicationReferences.Inventory(db))
+                {
+                    output.WriteLine($"C425|{name}|{(physical ? "物理" : "逻辑")}|{string.Join(",", packages)}");
+                }
+
+                foreach (var id in new long[] { 101, 102 })
+                {
+                    db.Insertable(new ApplicationEntity { Id = id, Name = $"App{id}", Code = $"app{id}" }).ExecuteCommand();
+                }
+
                 db.Insertable(new GameAppPackageEntity
                 {
                     Id = 201, ApplicationId = 101, Name = "test", PackageName = "test",
@@ -126,7 +134,10 @@ public sealed class ApplicationReferencesTests
                     {
                         using (var reader = constraints.ExecuteReader())
                         {
-                            while (reader.Read()) output.WriteLine($"约束 {reader.GetString(0)} {reader.GetString(1)} {reader.GetString(2)}");
+                            while (reader.Read())
+                            {
+                                output.WriteLine($"约束 {reader.GetString(0)} {reader.GetString(1)} {reader.GetString(2)}");
+                            }
                         }
                     }
 

@@ -153,6 +153,7 @@ public abstract class AuthorizationPipelineTestSuite
             Fixture.EnsureAvailable();
             client.DefaultRequestHeaders.AcceptLanguage.ParseAdd(language);
             foreach (var target in new long?[] { null, 123456789, Fixture.ApplicationB })
+            {
                 using (var response = await Fixture.SendAsync(client, Fixture.PageRoute, SuperAdministrator,
                            superAdministrator: true, applicationId: target))
                 {
@@ -162,6 +163,7 @@ public abstract class AuthorizationPipelineTestSuite
                     Assert.Equal(message, body.GetProperty("message").GetString());
                     Assert.Equal(JsonValueKind.Null, body.GetProperty("data").ValueKind);
                 }
+            }
         }
     }
 
@@ -211,6 +213,7 @@ public abstract class AuthorizationPipelineTestSuite
             Fixture.EnsureAvailable();
             // 登录模式只描述会话来源，PC、APP 与无声明的旧会话均不能扩大授权。
             foreach (var loginMode in new LoginModeEnum?[] { null, LoginModeEnum.PC, LoginModeEnum.APP })
+            {
                 using (var superAdministratorWithoutGrant = await Fixture.SendAsync(client, Fixture.PageRoute, SuperAdministrator, superAdministrator: true, applicationId: Fixture.ApplicationB, loginMode: loginMode))
                 {
                     using (var memberWithAction = await Fixture.SendAsync(client, Fixture.PageRoute, Member, applicationId: Fixture.ApplicationA, loginMode: loginMode))
@@ -234,6 +237,7 @@ public abstract class AuthorizationPipelineTestSuite
                         }
                     }
                 }
+            }
         }
     }
 
@@ -321,12 +325,14 @@ public abstract class AuthorizationPipelineTestSuite
         {
             var route = "/api/applicationMember/" + action;
             foreach (var applicationId in new[] { Fixture.ApplicationA, long.MaxValue, 0L })
+            {
                 using (var response = await Fixture.SendAsync(client, route, Outsider,
                            new { applicationId, userId = Outsider, roleIds = new[] { Fixture.ReaderRole }, page = 1, pageSize = 10 },
                            applicationId: Fixture.ApplicationB))
                 {
                     Assert.Equal(await Fixture.NotFoundResponseAsync(response), await response.Content.ReadAsStringAsync());
                 }
+            }
 
             await Fixture.Database.SeedMembershipAsync(Fixture.ApplicationA, SuperAdministrator, Fixture.ReaderRole);
             try
@@ -377,7 +383,11 @@ public abstract class AuthorizationPipelineTestSuite
             async Task Change(string action, long[]? roles, bool omit, bool success)
             {
                 var payload = new Dictionary<string, object?> { ["applicationId"] = a, ["userId"] = Outsider };
-                if (!omit) payload["roleIds"] = roles;
+                if (!omit)
+                {
+                    payload["roleIds"] = roles;
+                }
+
                 using (var response = await Fixture.SendAsync(client, "/api/applicationMember/" + action, OperatorA, payload))
                 {
                     Assert.True((int)response.StatusCode < 500);
@@ -437,6 +447,7 @@ public abstract class AuthorizationPipelineTestSuite
                     Assert.Equal(new[] { "Id", "Name" }, discovered.EnumerateObject().Select(property => property.Name).OrderBy(name => name).ToArray());
                     var discoveredRoleId = discovered.GetProperty("Id").GetInt64();
                     foreach (var applicationId in new[] { Fixture.ApplicationA, Fixture.ApplicationB })
+                    {
                         using (var grant = await Fixture.SendAsync(client, "/api/ApplicationMember/Grant", OperatorA,
                                    new { applicationId, userId = Outsider, roleIds = new[] { discoveredRoleId } }))
                         {
@@ -446,6 +457,7 @@ public abstract class AuthorizationPipelineTestSuite
                                 Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
                             }
                         }
+                    }
 
                     using (var page = await Fixture.SendAsync(client, "/api/ApplicationMember/Page", OperatorA,
                                new { applicationId = Fixture.ApplicationA, page = 1, pageSize = 100 }))
@@ -505,12 +517,14 @@ public abstract class AuthorizationPipelineTestSuite
                     Assert.DoesNotContain(platform, ids);
                     await database.Db.Updateable<RoleEntity>().SetColumns(role => role.IsEnabled == false).Where(role => role.Id == template).ExecuteCommandAsync();
                     foreach (var roleId in roleIds)
+                    {
                         using (var rejected = await Fixture.SendAsync(client, "/api/ApplicationMember/Grant", OperatorA,
                                    new { applicationId = Fixture.ApplicationA, userId = Outsider, roleIds = new[] { roleId } }))
                         {
                             Assert.Equal(HttpStatusCode.Forbidden, rejected.StatusCode);
                             Assert.Equal((int)AuthErrorCode.Unauthorized, (await rejected.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetInt32());
                         }
+                    }
 
                     using (var absentAccount = await Fixture.SendAsync(client, "/api/ApplicationMember/Grant", OperatorA,
                                new { applicationId = Fixture.ApplicationA, userId = long.MaxValue, roleIds = new[] { Fixture.ReaderRole } }))
@@ -733,7 +747,10 @@ public abstract class AuthorizationPipelineTestSuite
         protected PipelineFixture(bool usePostgres = false, string databasePrefix = "gfx_test")
         {
             PostgresTestDatabase? postgres = null;
-            if (usePostgres && !PostgresTestDatabase.TryCreate(out postgres, out _unavailableReason, databasePrefix)) return;
+            if (usePostgres && !PostgresTestDatabase.TryCreate(out postgres, out _unavailableReason, databasePrefix))
+            {
+                return;
+            }
 
             _postgres = postgres;
         }
@@ -790,7 +807,10 @@ public abstract class AuthorizationPipelineTestSuite
 
         public async Task InitializeAsync()
         {
-            if (_unavailableReason.Length > 0) return;
+            if (_unavailableReason.Length > 0)
+            {
+                return;
+            }
 
             var database = new AuthorizationPipelineDatabase(_postgres);
             _database = database;
@@ -900,9 +920,15 @@ public abstract class AuthorizationPipelineTestSuite
         {
             var request = new HttpRequestMessage(method, route);
             request.Headers.Add(TestAuthenticationHandler.UserHeader, userId.ToString());
-            if (superAdministrator) request.Headers.Add(TestAuthenticationHandler.SuperAdministratorHeader, "1");
+            if (superAdministrator)
+            {
+                request.Headers.Add(TestAuthenticationHandler.SuperAdministratorHeader, "1");
+            }
 
-            if (loginMode != null) request.Headers.Add(TestAuthenticationHandler.LoginModeHeader, ((int)loginMode.Value).ToString());
+            if (loginMode != null)
+            {
+                request.Headers.Add(TestAuthenticationHandler.LoginModeHeader, ((int)loginMode.Value).ToString());
+            }
 
             AddApplicationHeader(request, applicationId);
             request.Content = JsonContent.Create(body ?? new { });
@@ -916,7 +942,10 @@ public abstract class AuthorizationPipelineTestSuite
         {
             var request = new HttpRequestMessage(HttpMethod.Post, route);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-            if (refreshToken != null) request.Headers.Add("X-Authorization", "Bearer " + refreshToken);
+            if (refreshToken != null)
+            {
+                request.Headers.Add("X-Authorization", "Bearer " + refreshToken);
+            }
 
             AddApplicationHeader(request, applicationId);
             request.Content = JsonContent.Create(new { });
@@ -1018,9 +1047,13 @@ public abstract class AuthorizationPipelineTestSuite
 
             // 宿主初始化失败时仍释放已创建的 PostgreSQL 库。
             if (_database != null)
+            {
                 _database.Dispose();
+            }
             else
+            {
                 _postgres?.Dispose();
+            }
         }
 
         private async Task RunHostedServiceAsync<TService>() where TService : IHostedService
@@ -1030,7 +1063,10 @@ public abstract class AuthorizationPipelineTestSuite
 
         private static void AddApplicationHeader(HttpRequestMessage request, long? applicationId)
         {
-            if (applicationId is > 0) request.Headers.Add(ApplicationAuthorizationService.ApplicationIdHeaderName, applicationId.Value.ToString());
+            if (applicationId is > 0)
+            {
+                request.Headers.Add(ApplicationAuthorizationService.ApplicationIdHeaderName, applicationId.Value.ToString());
+            }
         }
 
         private string ResolveProbeRoute(string actionName)

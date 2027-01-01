@@ -32,7 +32,9 @@ public static class ProjectTypeCatalog
             var assemblyName = AssemblyName.GetAssemblyName(path);
             if (!IsProjectAssemblyName(assemblyName.Name)
                 || AppDomain.CurrentDomain.GetAssemblies().Any(assembly => assembly.GetName().Name == assemblyName.Name))
+            {
                 continue;
+            }
 
             Assembly.Load(assemblyName);
         }

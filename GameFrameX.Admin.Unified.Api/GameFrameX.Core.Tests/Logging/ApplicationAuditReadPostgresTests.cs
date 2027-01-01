@@ -131,7 +131,10 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
                 Assert.NotEmpty(await export.Content.ReadAsByteArrayAsync());
                 if (export.Headers.TryGetValues(GameFrameX.Core.Export.ExportFilePersistence.ExportFileIdHeader, out var exportIds)
                     && long.TryParse(exportIds.SingleOrDefault(), out var persistedFileId))
+                {
                     await db.Deleteable<FileEntity>().Where(row => row.Id == persistedFileId).ExecuteCommandAsync();
+                }
+
                 Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, $"/api/{controller}/export", Fixture.AuditOnly, applicationId: _fixture.ApplicationA)).StatusCode);
             }
         }
@@ -236,7 +239,11 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
                 }
                 finally
                 {
-                    if (removedGrant.HasValue) await db.Insertable(new RoleMenuEntity { Id = removedGrant.Value, RoleId = _fixture.MailAuditorRole, MenuId = MailButton }).ExecuteCommandAsync();
+                    if (removedGrant.HasValue)
+                    {
+                        await db.Insertable(new RoleMenuEntity { Id = removedGrant.Value, RoleId = _fixture.MailAuditorRole, MenuId = MailButton }).ExecuteCommandAsync();
+                    }
+
                     await db.Deleteable<FileEntity>().Where(row => row.Id == fileId || row.Id == originalId).ExecuteCommandAsync();
                     await db.Deleteable<ApplicationMemberEntity>().Where(row => row.ApplicationId == app
                                                                                 && (row.UserId == second || (row.UserId == SuperAdministrator && row.RoleId == _fixture.MailAuditorRole))).ExecuteCommandAsync();
@@ -471,8 +478,12 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
             {
                 var credential = new GameFrameX.Entity.Business.Game.App.GameAppOpenAccessEntity { ApplicationId = applicationId, AccessKey = Guid.NewGuid().ToString("N"), AccessSecret = "stored-not-visible", SubjectName = applicationId == _fixture.ApplicationA ? "credential-a" : "credential-b" };
                 foreach (var property in credential.GetType().GetProperties())
+                {
                     if (property.PropertyType == typeof(string) && property.CanWrite && property.GetValue(credential) == null)
+                    {
                         property.SetValue(credential, string.Empty);
+                    }
+                }
 
                 await db.Insertable(credential).ExecuteCommandAsync();
             }

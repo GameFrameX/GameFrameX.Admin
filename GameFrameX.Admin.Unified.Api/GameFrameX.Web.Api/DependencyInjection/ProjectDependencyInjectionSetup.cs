@@ -44,7 +44,10 @@ public static class ProjectDependencyInjectionSetup
             var lifetime = ResolveLifetime(implementationType);
             AddServiceDescriptor(services, implementationType, implementationType, lifetime);
 
-            foreach (var serviceType in implementationType.GetInterfaces().Where(IsProjectServiceInterface)) AddServiceDescriptor(services, serviceType, implementationType, lifetime);
+            foreach (var serviceType in implementationType.GetInterfaces().Where(IsProjectServiceInterface))
+            {
+                AddServiceDescriptor(services, serviceType, implementationType, lifetime);
+            }
         }
 
         AddServiceDescriptor(services, typeof(IJobClusterServer), typeof(JobClusterServer), ServiceLifetime.Singleton);
@@ -91,9 +94,15 @@ public static class ProjectDependencyInjectionSetup
     private static ServiceLifetime ResolveLifetime(Type type)
     {
         var fullName = type.FullName ?? string.Empty;
-        if (SingletonTypes.Contains(fullName)) return ServiceLifetime.Singleton;
+        if (SingletonTypes.Contains(fullName))
+        {
+            return ServiceLifetime.Singleton;
+        }
 
-        if (ScopedTypes.Contains(fullName)) return ServiceLifetime.Scoped;
+        if (ScopedTypes.Contains(fullName))
+        {
+            return ServiceLifetime.Scoped;
+        }
 
         return ServiceLifetime.Transient;
     }
@@ -108,7 +117,10 @@ public static class ProjectDependencyInjectionSetup
 
     private static void AddServiceDescriptor(IServiceCollection services, Type serviceType, Type implementationType, ServiceLifetime lifetime)
     {
-        if (services.Any(descriptor => descriptor.ServiceType == serviceType && descriptor.ImplementationType == implementationType)) return;
+        if (services.Any(descriptor => descriptor.ServiceType == serviceType && descriptor.ImplementationType == implementationType))
+        {
+            return;
+        }
 
         services.Add(new ServiceDescriptor(serviceType, implementationType, lifetime));
     }

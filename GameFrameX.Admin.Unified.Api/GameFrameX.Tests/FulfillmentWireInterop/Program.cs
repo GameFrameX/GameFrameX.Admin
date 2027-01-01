@@ -10,7 +10,10 @@ using FulfillmentWireInterop;
 // `--self-check` 用内存模拟宿主跑同一套场景与断言，不访问网络。
 const string DefaultCatalogPath = "/Users/blank/Documents/UnityWorks/A/jizhanluoma/gfx-doc/dev/payment-order/changes/C58-unified-fulfillment-wire/catalog/purchase-catalog.json";
 
-if (args.Contains("--self-check")) return SelfCheck();
+if (args.Contains("--self-check"))
+{
+    return SelfCheck();
+}
 
 return await RunInteropAsync();
 

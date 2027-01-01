@@ -30,7 +30,10 @@ internal sealed class FakePurchasePaymentPayloadProvider : IPurchasePaymentPaylo
     public Task<JsonElement?> CreatePayloadAsync(PurchasePaymentOrder order, HttpClient httpClient, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref _calls);
-        if (!_available) return Task.FromResult<JsonElement?>(null);
+        if (!_available)
+        {
+            return Task.FromResult<JsonElement?>(null);
+        }
 
         return Task.FromResult<JsonElement?>(JsonSerializer.SerializeToElement(new
         {

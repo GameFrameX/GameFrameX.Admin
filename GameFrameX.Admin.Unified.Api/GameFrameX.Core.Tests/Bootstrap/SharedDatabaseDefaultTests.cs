@@ -15,7 +15,10 @@ public sealed class SharedDatabaseDefaultTests
     public void NoDatabaseOverride_UsesSharedPostgreSqlDefault(bool loadConfigurationSection)
     {
         var builder = new ConfigurationBuilder();
-        if (loadConfigurationSection) builder.AddJsonFile(Path.Combine(AppContext.BaseDirectory, "Configuration", "Database.json"));
+        if (loadConfigurationSection)
+        {
+            builder.AddJsonFile(Path.Combine(AppContext.BaseDirectory, "Configuration", "Database.json"));
+        }
 
         var configuration = builder.AddMainDatabaseFromLauncherOptions(new LauncherOptions()).Build();
         var main = HostMainDbConnectionResolver.Resolve(configuration);

@@ -49,7 +49,10 @@ public class GameAppRemoteConfigModeService : GenericCrudService<Entity.Business
             .Where(x => x.ApplicationId == applicationId)
             .Where(x => x.ModeCode == modeCode)
             .AnyAsync();
-        if (exists) throw BusinessError.Oh(PlatformConfigErrorCode.ModeDuplicate);
+        if (exists)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.ModeDuplicate);
+        }
     }
 
     /// <summary>
@@ -63,6 +66,9 @@ public class GameAppRemoteConfigModeService : GenericCrudService<Entity.Business
             .Where(x => x.ApplicationId == applicationId)
             .Where(x => x.ModeCode == modeCode && x.Id != input.Id)
             .AnyAsync();
-        if (exists) throw BusinessError.Oh(PlatformConfigErrorCode.ModeDuplicate);
+        if (exists)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.ModeDuplicate);
+        }
     }
 }

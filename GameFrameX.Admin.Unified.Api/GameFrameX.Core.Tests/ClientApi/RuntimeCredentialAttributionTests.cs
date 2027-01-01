@@ -101,9 +101,17 @@ public sealed class RuntimeCredentialAttributionTests
                         break;
                 }
 
-                if (change != "replace") await db.Updateable(key).ExecuteCommandAsync();
+                if (change != "replace")
+                {
+                    await db.Updateable(key).ExecuteCommandAsync();
+                }
+
                 await Reject(resolver, context, 403);
-                if (change == "rename") Assert.Equal(101, await resolver.RequireAsync(await Validate(db, "renamed", "secret-a")));
+                if (change == "rename")
+                {
+                    Assert.Equal(101, await resolver.RequireAsync(await Validate(db, "renamed", "secret-a")));
+                }
+
                 if (change == "duplicate")
                 {
                     Assert.Equal(SignatureKeyLookupResult.NotFound, (await new SignatureKeyResolver(db).ResolveAsync("a")).Result);
@@ -133,7 +141,11 @@ public sealed class RuntimeCredentialAttributionTests
         var context = new DefaultHttpContext();
         context.Request.Method = "POST";
         context.Request.Path = "/runtime-proof";
-        if (startup) context.SetEndpoint(new Endpoint(_ => Task.CompletedTask, new EndpointMetadataCollection(new PublicStartupEndpointAttribute()), "startup"));
+        if (startup)
+        {
+            context.SetEndpoint(new Endpoint(_ => Task.CompletedTask, new EndpointMetadataCollection(new PublicStartupEndpointAttribute()), "startup"));
+        }
+
         if (secret != null)
         {
             var ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -196,8 +208,12 @@ public sealed class RuntimeCredentialAttributionTests
         foreach (var row in rows)
         {
             foreach (var property in typeof(T).GetProperties().Where(p => p.CanWrite && p.PropertyType == typeof(string)))
+            {
                 if (property.GetValue(row) == null)
+                {
                     property.SetValue(row, "");
+                }
+            }
 
             typeof(T).GetProperty(nameof(Entity.Base.EntityBasic.IsEnabled))?.SetValue(row, true);
             typeof(T).GetProperty(nameof(Entity.Base.EntityBasic.IsDeleted))?.SetValue(row, false);

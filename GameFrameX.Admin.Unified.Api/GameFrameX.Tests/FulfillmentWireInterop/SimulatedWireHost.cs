@@ -19,12 +19,16 @@ internal sealed class SimulatedWireHost : IWireHost
     {
         if (wrongSecret)
             // 真实宿主对错误签名答 401，FulfillmentClient 把它归为传输失败。
+        {
             return Task.FromResult(new FulfillmentResponse { Error = "transport:HttpRequestException" });
+        }
 
         if (_ledger.TryGetValue(request.IdempotencyKey, out var existing))
+        {
             return Task.FromResult(SamePayload(existing.Request, request)
                 ? Receipt(existing, existing.Granted, request)
                 : Business(4110, "payload-mismatch"));
+        }
 
         // 战令没有赛季上下文 → season-missing → 账本 review，终局未授予。
         var granted = request.ProductId != 100121;
@@ -35,7 +39,10 @@ internal sealed class SimulatedWireHost : IWireHost
 
     public Task<FulfillmentResponse> QueryAsync(GamePlayerOrderQueryDeliveryRequest request)
     {
-        if (!_ledger.TryGetValue(request.IdempotencyKey, out var entry)) return Task.FromResult(new FulfillmentResponse { TransportSucceeded = true, BusinessCode = 0, Message = string.Empty });
+        if (!_ledger.TryGetValue(request.IdempotencyKey, out var entry))
+        {
+            return Task.FromResult(new FulfillmentResponse { TransportSucceeded = true, BusinessCode = 0, Message = string.Empty });
+        }
 
         return Task.FromResult(entry.Request.GrantDigest != request.GrantDigest || entry.Request.OrderId != request.OrderId
             ? Business(4110, "payload-mismatch")
@@ -44,9 +51,15 @@ internal sealed class SimulatedWireHost : IWireHost
 
     public Task<FulfillmentResponse> RevokeAsync(GamePlayerOrderRefundRequest request)
     {
-        if (!_ledger.TryGetValue(WireBodies.PurchaseKey(request.OrderId), out var purchase)) return Task.FromResult(Business(4111, "refund-no-purchase"));
+        if (!_ledger.TryGetValue(WireBodies.PurchaseKey(request.OrderId), out var purchase))
+        {
+            return Task.FromResult(Business(4111, "refund-no-purchase"));
+        }
 
-        if (purchase.Request.GrantDigest != request.GrantDigest || purchase.Request.OrderId != request.OrderId) return Task.FromResult(Business(4110, "payload-mismatch"));
+        if (purchase.Request.GrantDigest != request.GrantDigest || purchase.Request.OrderId != request.OrderId)
+        {
+            return Task.FromResult(Business(4110, "payload-mismatch"));
+        }
 
         _refunded.Add(purchase.Request.IdempotencyKey);
         return Task.FromResult(new FulfillmentResponse
@@ -66,6 +79,7 @@ internal sealed class SimulatedWireHost : IWireHost
     {
         JsonObject state;
         if (_ledger.TryGetValue(WireBodies.PurchaseKey(orderId), out var entry))
+        {
             state = new JsonObject
             {
                 ["status"] = entry.Granted ? "granted" : "review",
@@ -74,8 +88,11 @@ internal sealed class SimulatedWireHost : IWireHost
                     : new JsonArray(),
                 ["refundRequestedAt"] = _refunded.Contains(entry.Request.IdempotencyKey) ? Clock : 0
             };
+        }
         else
+        {
             state = new JsonObject { ["status"] = "missing", ["entries"] = new JsonArray(), ["refundRequestedAt"] = 0 };
+        }
 
         return Task.FromResult(state);
     }

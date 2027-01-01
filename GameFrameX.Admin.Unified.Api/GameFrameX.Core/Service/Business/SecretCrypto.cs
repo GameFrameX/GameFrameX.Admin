@@ -30,7 +30,10 @@ public static class SecretCrypto
     internal static string RequireEncryptionKey()
     {
         var key = Environment.GetEnvironmentVariable(KeyEnvironmentVariable);
-        if (string.IsNullOrWhiteSpace(key)) throw new InvalidOperationException($"请配置业务凭证加密密钥 {KeyEnvironmentVariable}。");
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            throw new InvalidOperationException($"请配置业务凭证加密密钥 {KeyEnvironmentVariable}。");
+        }
 
         return key;
     }
@@ -38,7 +41,10 @@ public static class SecretCrypto
     /// <summary>加密业务凭证，空值与已加密值保持不变。</summary>
     public static string? Encrypt(string? plainSecret)
     {
-        if (string.IsNullOrWhiteSpace(plainSecret) || IsEncrypted(plainSecret)) return plainSecret;
+        if (string.IsNullOrWhiteSpace(plainSecret) || IsEncrypted(plainSecret))
+        {
+            return plainSecret;
+        }
 
         return EncryptedPrefix + AesHelper.Encrypt(plainSecret, RequireEncryptionKey());
     }
@@ -51,10 +57,16 @@ public static class SecretCrypto
     /// <returns>可用的明文凭证</returns>
     public static string? Decrypt(string? storedSecret)
     {
-        if (string.IsNullOrWhiteSpace(storedSecret) || !IsEncrypted(storedSecret)) return storedSecret;
+        if (string.IsNullOrWhiteSpace(storedSecret) || !IsEncrypted(storedSecret))
+        {
+            return storedSecret;
+        }
 
         var key = Environment.GetEnvironmentVariable(KeyEnvironmentVariable);
-        if (string.IsNullOrWhiteSpace(key)) throw new InvalidOperationException($"业务凭证已加密（{EncryptedPrefix} 前缀），但环境变量 {KeyEnvironmentVariable} 未配置，无法解密。");
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            throw new InvalidOperationException($"业务凭证已加密（{EncryptedPrefix} 前缀），但环境变量 {KeyEnvironmentVariable} 未配置，无法解密。");
+        }
 
         try
         {
@@ -85,7 +97,10 @@ public static class SecretCrypto
     /// <returns>可用的明文凭证</returns>
     public static string? DecryptCached(string? storedSecret)
     {
-        if (string.IsNullOrWhiteSpace(storedSecret) || !IsEncrypted(storedSecret)) return storedSecret;
+        if (string.IsNullOrWhiteSpace(storedSecret) || !IsEncrypted(storedSecret))
+        {
+            return storedSecret;
+        }
 
         return DecryptCache.GetOrAdd(storedSecret, static cipher => Decrypt(cipher) ?? string.Empty);
     }

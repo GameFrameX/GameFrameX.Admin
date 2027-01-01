@@ -64,7 +64,10 @@ public sealed class AdvertisementRewardLedgerIdempotencyStore : IIdempotencyStor
     /// <inheritdoc />
     public async Task<bool> TryBeginProcessingAsync(IdempotencyRecord newRecord, CancellationToken cancellationToken = default)
     {
-        if (newRecord == null) throw new ArgumentNullException(nameof(newRecord));
+        if (newRecord == null)
+        {
+            throw new ArgumentNullException(nameof(newRecord));
+        }
 
         try
         {
@@ -77,11 +80,16 @@ public sealed class AdvertisementRewardLedgerIdempotencyStore : IIdempotencyStor
         {
             // 并发同键由唯一索引仲裁：输家重读既有行按状态判定；重读无行 = 非冲突异常，原样上抛
             var existing = await _repository.GetFirstAsync(u => u.PackageId == _ledgerTemplate.PackageId && u.IdempotencyKey == newRecord.IdempotencyKey);
-            if (existing == null) throw;
+            if (existing == null)
+            {
+                throw;
+            }
 
             if (existing.Status != AdvertisementRewardStatusEnum.Failed)
                 // Success（已发放）/ Pending（发放中）：占用中，占位失败
+            {
                 return false;
+            }
 
             // 法定覆盖：存量 Failed 允许重试复用同一行——条件更新（仅 Failed 可翻回 Pending）保证并发重试恰一
             var rows = await _repository.AsUpdateable()
@@ -102,7 +110,10 @@ public sealed class AdvertisementRewardLedgerIdempotencyStore : IIdempotencyStor
     /// <inheritdoc />
     public async Task CompleteAsync(IdempotencyCompletionRequest request, CancellationToken cancellationToken = default)
     {
-        if (request == null) throw new ArgumentNullException(nameof(request));
+        if (request == null)
+        {
+            throw new ArgumentNullException(nameof(request));
+        }
 
         // 落定成功：状态列由本类收口（失败原因一并清空）；首次响应由服务按行状态合成，无需载体
         var rows = await _repository.AsUpdateable()
@@ -110,29 +121,44 @@ public sealed class AdvertisementRewardLedgerIdempotencyStore : IIdempotencyStor
             .SetColumns(u => u.FailureReason == null)
             .Where(u => u.PackageId == _ledgerTemplate.PackageId && u.IdempotencyKey == request.Identifier.IdempotencyKey)
             .ExecuteCommandAsync();
-        if (rows == 0) throw new InvalidOperationException($"幂等记录不存在，无法落为完成：scope={request.Identifier.IdempotencyScope} key={request.Identifier.IdempotencyKey}");
+        if (rows == 0)
+        {
+            throw new InvalidOperationException($"幂等记录不存在，无法落为完成：scope={request.Identifier.IdempotencyScope} key={request.Identifier.IdempotencyKey}");
+        }
     }
 
     /// <inheritdoc />
     public async Task FailAsync(IdempotencyFailureRequest request, CancellationToken cancellationToken = default)
     {
-        if (request == null) throw new ArgumentNullException(nameof(request));
+        if (request == null)
+        {
+            throw new ArgumentNullException(nameof(request));
+        }
 
         // 落定失败：只翻状态列；失败原因（业务事实）由服务先行写入账本行
         var rows = await _repository.AsUpdateable()
             .SetColumns(u => u.Status == AdvertisementRewardStatusEnum.Failed)
             .Where(u => u.PackageId == _ledgerTemplate.PackageId && u.IdempotencyKey == request.Identifier.IdempotencyKey)
             .ExecuteCommandAsync();
-        if (rows == 0) throw new InvalidOperationException($"幂等记录不存在，无法落为失败：scope={request.Identifier.IdempotencyScope} key={request.Identifier.IdempotencyKey}");
+        if (rows == 0)
+        {
+            throw new InvalidOperationException($"幂等记录不存在，无法落为失败：scope={request.Identifier.IdempotencyScope} key={request.Identifier.IdempotencyKey}");
+        }
     }
 
     /// <inheritdoc />
     public async Task<IdempotencyRecord?> TryGetRecordAsync(IdempotencyRecordIdentifier identifier, CancellationToken cancellationToken = default)
     {
-        if (identifier == null) throw new ArgumentNullException(nameof(identifier));
+        if (identifier == null)
+        {
+            throw new ArgumentNullException(nameof(identifier));
+        }
 
         var entity = await _repository.GetFirstAsync(u => u.PackageId == _ledgerTemplate.PackageId && u.IdempotencyKey == identifier.IdempotencyKey);
-        if (entity == null) return null;
+        if (entity == null)
+        {
+            return null;
+        }
 
         return new IdempotencyRecord(
             identifier.IdempotencyScope,

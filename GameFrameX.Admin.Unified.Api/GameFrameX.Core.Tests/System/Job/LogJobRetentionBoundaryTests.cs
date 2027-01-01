@@ -39,7 +39,9 @@ public sealed class LogJobRetentionBoundaryTests : IDisposable
                      new LogOperationEntity { Id = 505, CreatedTime = cutoff - 100 },
                      new LogDiffEntity { Id = 506, CreatedTime = cutoff - 100 }
                  })
+        {
             _database.MainDb.InsertableByObject(entity).ExecuteCommand();
+        }
 
         // SqlSugarEntityConfig 的插入钩子会把 CreatedTime 填成当前时刻；超期场景用显式 UPDATE 回填
         //（LogJob 只按 CreatedTime 判超期；UPDATE 不触发插入钩子）。

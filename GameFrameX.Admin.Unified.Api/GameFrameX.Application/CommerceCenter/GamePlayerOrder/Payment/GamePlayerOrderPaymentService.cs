@@ -107,7 +107,11 @@ public sealed class GamePlayerOrderPaymentService
                     ? null
                     : await _database.Queryable<GamePlayerOrderEntity>().Where(row => row.Id == repeated.OrderId && row.ApplicationId == applicationId).FirstAsync();
                 var matches = repeatedOrder != null && Matches(repeatedOrder, environment, fact);
-                if (matches && fact.ReceiptReplay) matches = repeatedOrder!.Status.IsPaid() && repeatedOrder.ProviderTransactionId == fact.ProviderTransactionId;
+                if (matches && fact.ReceiptReplay)
+                {
+                    matches = repeatedOrder!.Status.IsPaid() && repeatedOrder.ProviderTransactionId == fact.ProviderTransactionId;
+                }
+
                 if (matches && fact.Report is { } report)
                 {
                     var existing = repeatedOrder!;
@@ -125,7 +129,9 @@ public sealed class GamePlayerOrderPaymentService
                 await _database.Ado.CommitTranAsync();
                 if (!matches)
                     // 同一渠道交易已绑定的订单不再与本次事实一致（例如属于另一张订单）：不能按重复通知处理。
+                {
                     return new GamePlayerOrderPaymentOutcome { Result = ChannelTransactionResult.Conflict, Order = repeatedOrder };
+                }
 
                 return new GamePlayerOrderPaymentOutcome
                 {
@@ -147,7 +153,9 @@ public sealed class GamePlayerOrderPaymentService
             {
                 if (rejection == GamePlayerOrderPaymentRejectionReasons.CurrencyMissing)
                     // 订单币种为空：不认领、不写流水，只留一条待人工账本行转核查，原因码 currency-missing。
+                {
                     await _intents.InsertPurchaseReviewAsync(order, FulfillmentReasons.CurrencyMissing, fact.RawPayloadJson, now);
+                }
 
                 await _database.Ado.CommitTranAsync();
                 return Reject(rejection, order, fact);
@@ -169,11 +177,22 @@ public sealed class GamePlayerOrderPaymentService
                 return new GamePlayerOrderPaymentOutcome { Result = ChannelTransactionResult.Conflict, Order = order };
             }
 
-            if (fact.PaidAt <= 0 && order.ObservedChannelTransactionId == fact.ProviderTransactionId && order.ObservedChannelPaidAt > 0) fact = fact with { PaidAt = order.ObservedChannelPaidAt.Value };
+            if (fact.PaidAt <= 0 && order.ObservedChannelTransactionId == fact.ProviderTransactionId && order.ObservedChannelPaidAt > 0)
+            {
+                fact = fact with { PaidAt = order.ObservedChannelPaidAt.Value };
+            }
 
             var claim = _database.Updateable<GamePlayerOrderEntity>();
-            if (fact.ReceiptAccount != null) claim = claim.Where(row => row.IsDirectPurchase == false && row.AccountId == fact.ReceiptAccount && row.Status == GamePlayerOrderStatusEnum.Unpaid);
-            if (fact.RequiredConfigVersion != null) claim = claim.Where(row => row.PaymentConfigVersionId == fact.RequiredConfigVersion && row.Status == GamePlayerOrderStatusEnum.Unpaid);
+            if (fact.ReceiptAccount != null)
+            {
+                claim = claim.Where(row => row.IsDirectPurchase == false && row.AccountId == fact.ReceiptAccount && row.Status == GamePlayerOrderStatusEnum.Unpaid);
+            }
+
+            if (fact.RequiredConfigVersion != null)
+            {
+                claim = claim.Where(row => row.PaymentConfigVersionId == fact.RequiredConfigVersion && row.Status == GamePlayerOrderStatusEnum.Unpaid);
+            }
+
             var affected = await claim
                 .SetColumns(row => new GamePlayerOrderEntity
                 {
@@ -224,7 +243,11 @@ public sealed class GamePlayerOrderPaymentService
         }
         catch
         {
-            if (_database.Ado.Transaction != null) await _database.Ado.RollbackTranAsync();
+            if (_database.Ado.Transaction != null)
+            {
+                await _database.Ado.RollbackTranAsync();
+            }
+
             throw;
         }
     }
@@ -241,19 +264,56 @@ public sealed class GamePlayerOrderPaymentService
     {
         if ((fact.ReceiptAccount != null && (order.IsDirectPurchase || order.AccountId != fact.ReceiptAccount)) ||
             (fact.RequiredConfigVersion != null && order.PaymentConfigVersionId != fact.RequiredConfigVersion))
+        {
             return GamePlayerOrderPaymentRejectionReasons.PackageMismatch;
-        if (order.IsDeleted == true || order.Environment != environment || !string.Equals(order.PayChannel, fact.Channel, StringComparison.Ordinal)) return GamePlayerOrderPaymentRejectionReasons.ChannelMismatch;
+        }
+
+        if (order.IsDeleted == true || order.Environment != environment || !string.Equals(order.PayChannel, fact.Channel, StringComparison.Ordinal))
+        {
+            return GamePlayerOrderPaymentRejectionReasons.ChannelMismatch;
+        }
+
         if ((fact.SourcePackageId is { } packageId && order.SourcePackageId != packageId) ||
             (fact.EffectivePackageId is { } effective && order.EffectivePackageId != effective))
+        {
             return GamePlayerOrderPaymentRejectionReasons.PackageMismatch;
-        if (!string.Equals(order.OrderId, fact.OutTradeNo, StringComparison.Ordinal)) return GamePlayerOrderPaymentRejectionReasons.ChannelMismatch;
-        if (!string.Equals(order.MerchantScope ?? string.Empty, fact.MerchantScope ?? string.Empty, StringComparison.Ordinal)) return GamePlayerOrderPaymentRejectionReasons.PackageMismatch;
-        if (string.IsNullOrWhiteSpace(order.Currency)) return GamePlayerOrderPaymentRejectionReasons.CurrencyMissing;
+        }
 
-        if (!string.Equals(order.Currency, fact.Currency, StringComparison.Ordinal)) return GamePlayerOrderPaymentRejectionReasons.CurrencyMismatch;
-        if (order.Amount != fact.AmountMinor) return GamePlayerOrderPaymentRejectionReasons.AmountMismatch;
-        if (fact.ProductId != null && order.ProductId != fact.ProductId) return GamePlayerOrderPaymentRejectionReasons.ProductMismatch;
-        if (fact.PayerDigest != null && order.ChannelPayerDigest != fact.PayerDigest) return GamePlayerOrderPaymentRejectionReasons.PayerMismatch;
+        if (!string.Equals(order.OrderId, fact.OutTradeNo, StringComparison.Ordinal))
+        {
+            return GamePlayerOrderPaymentRejectionReasons.ChannelMismatch;
+        }
+
+        if (!string.Equals(order.MerchantScope ?? string.Empty, fact.MerchantScope ?? string.Empty, StringComparison.Ordinal))
+        {
+            return GamePlayerOrderPaymentRejectionReasons.PackageMismatch;
+        }
+
+        if (string.IsNullOrWhiteSpace(order.Currency))
+        {
+            return GamePlayerOrderPaymentRejectionReasons.CurrencyMissing;
+        }
+
+        if (!string.Equals(order.Currency, fact.Currency, StringComparison.Ordinal))
+        {
+            return GamePlayerOrderPaymentRejectionReasons.CurrencyMismatch;
+        }
+
+        if (order.Amount != fact.AmountMinor)
+        {
+            return GamePlayerOrderPaymentRejectionReasons.AmountMismatch;
+        }
+
+        if (fact.ProductId != null && order.ProductId != fact.ProductId)
+        {
+            return GamePlayerOrderPaymentRejectionReasons.ProductMismatch;
+        }
+
+        if (fact.PayerDigest != null && order.ChannelPayerDigest != fact.PayerDigest)
+        {
+            return GamePlayerOrderPaymentRejectionReasons.PayerMismatch;
+        }
+
         return null;
     }
 
@@ -296,7 +356,10 @@ public sealed class GamePlayerOrderPaymentService
         var byTransaction = await _database.Queryable<GamePlayerOrderEntity>()
             .Where(row => row.ApplicationId == applicationId && row.Environment == environment && row.PayChannel == fact.Channel && row.MerchantScope == fact.MerchantScope && row.ProviderTransactionId == fact.ProviderTransactionId)
             .FirstAsync();
-        if (byTransaction != null) return byTransaction;
+        if (byTransaction != null)
+        {
+            return byTransaction;
+        }
 
         return await _database.Queryable<GamePlayerOrderEntity>()
             .WhereIF(!string.IsNullOrEmpty(fact.MerchantScope), row => row.MerchantScope == fact.MerchantScope)

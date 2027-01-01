@@ -34,8 +34,12 @@ public class UserService : BaseSystemService
     internal static void NormalizeNewUser(UserEntity user)
     {
         foreach (var property in typeof(UserEntity).GetProperties().Where(u => u.PropertyType == typeof(string) && u.CanWrite))
+        {
             if (property.GetValue(user) == null)
+            {
                 property.SetValue(user, string.Empty);
+            }
+        }
     }
 
     /// <summary>
@@ -63,7 +67,10 @@ public class UserService : BaseSystemService
     public async Task<long> AddUserAsync(AddUserRequest input)
     {
         var isExist = await _userRepository.AsQueryable().Filter(null, true).AnyAsync(u => u.Account == input.Account);
-        if (isExist) throw BusinessError.Oh(SystemUserErrorCode.AccountAlreadyExists);
+        if (isExist)
+        {
+            throw BusinessError.Oh(SystemUserErrorCode.AccountAlreadyExists);
+        }
 
         var password = await _systemConfigService.GetConfigValueAsync<string>(CommonConst.SysPassword);
 
@@ -84,7 +91,10 @@ public class UserService : BaseSystemService
     /// <returns></returns>
     public async Task UpdateUserAsync(UpdateUserRequest input)
     {
-        if (await _userRepository.AsQueryable().Filter(null, true).AnyAsync(u => u.Account == input.Account && u.Id != input.Id)) throw BusinessError.Oh(SystemUserErrorCode.AccountAlreadyExists);
+        if (await _userRepository.AsQueryable().Filter(null, true).AnyAsync(u => u.Account == input.Account && u.Id != input.Id))
+        {
+            throw BusinessError.Oh(SystemUserErrorCode.AccountAlreadyExists);
+        }
 
         await _userRepository.AsUpdateable(input.Adapt<UserEntity>()).IgnoreColumns(true)
             .IgnoreColumns(u => new { u.Password, u.IsEnabled }).ExecuteCommandAsync();
@@ -121,11 +131,20 @@ public class UserService : BaseSystemService
             // 关键逻辑：读取账号主行快照，软删前按快照版本确认账号未被并发修改。成员授予同样在提交前确认账号快照：
             // 删除先提交则授予冲突重试后复查失败，授予先提交则删除在此冲突重试后清理新授予的成员关系。
             var user = await RowVersionGuard.ReadAsync<UserEntity>(database, input.Id) ?? throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
-            if (user.IsDeleted == true) throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
+            if (user.IsDeleted == true)
+            {
+                throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
+            }
 
-            if (user.AccountType == AccountTypeEnum.SuperAdmin) throw BusinessError.Oh(SystemUserErrorCode.DeleteSuperAdminForbidden);
+            if (user.AccountType == AccountTypeEnum.SuperAdmin)
+            {
+                throw BusinessError.Oh(SystemUserErrorCode.DeleteSuperAdminForbidden);
+            }
 
-            if (user.Id == CurrentUserContext.UserId) throw BusinessError.Oh(SystemUserErrorCode.DeleteSelfForbidden);
+            if (user.Id == CurrentUserContext.UserId)
+            {
+                throw BusinessError.Oh(SystemUserErrorCode.DeleteSelfForbidden);
+            }
 
             // 关键逻辑：删除前先取出全部有效成员授权（含已停用角色对应的行），逐应用留痕依赖这份快照。
             var memberships = await database.Queryable<ApplicationMemberEntity>()
@@ -153,7 +172,10 @@ public class UserService : BaseSystemService
             var operatorRealName = CurrentUserContext.RealName;
             await SharedAccountAuditRecorder.RecordAccountDeletedAsync(database, operatorId, operatorAccount, operatorRealName, user.Id, user.Account);
 
-            foreach (var applicationGroup in memberships.GroupBy(member => member.ApplicationId).OrderBy(group => group.Key)) await SharedAccountAuditRecorder.RecordMembershipRevokedAsync(database, operatorId, operatorAccount, operatorRealName, applicationGroup.Key, user.Id, user.Account, applicationGroup.Select(member => member.RoleId).ToList());
+            foreach (var applicationGroup in memberships.GroupBy(member => member.ApplicationId).OrderBy(group => group.Key))
+            {
+                await SharedAccountAuditRecorder.RecordMembershipRevokedAsync(database, operatorId, operatorAccount, operatorRealName, applicationGroup.Key, user.Id, user.Account, applicationGroup.Select(member => member.RoleId).ToList());
+            }
         });
     }
 
@@ -197,7 +219,10 @@ public class UserService : BaseSystemService
     {
         var user = await _userRepository.AsQueryable().ClearFilter<ISafeEnabledFilter>()
             .FirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
-        if (user.AccountType == AccountTypeEnum.SuperAdmin) throw BusinessError.Oh(SystemUserErrorCode.ModifySuperAdminStatusForbidden);
+        if (user.AccountType == AccountTypeEnum.SuperAdmin)
+        {
+            throw BusinessError.Oh(SystemUserErrorCode.ModifySuperAdminStatusForbidden);
+        }
 
         user.IsEnabled = input.IsEnabled;
         return await _userRepository.AsUpdateable(user).UpdateColumns(u => new { u.IsEnabled }).ExecuteCommandAsync();
@@ -226,15 +251,22 @@ public class UserService : BaseSystemService
     public async Task<int> ChangePwdAsync(ChangePwdRequest input)
     {
         var user = await _userRepository.GetFirstAsync(u => u.Id == CurrentUserContext.UserId) ?? throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
-        if (!CryptogramUtility.VerifyPassword(input.PasswordOld, user.Password)) throw BusinessError.Oh(SystemUserErrorCode.OldPasswordMismatch);
+        if (!CryptogramUtility.VerifyPassword(input.PasswordOld, user.Password))
+        {
+            throw BusinessError.Oh(SystemUserErrorCode.OldPasswordMismatch);
+        }
 
         // 验证密码强度
         if (CryptogramUtility.StrongPassword)
+        {
             user.Password = Regex.IsMatch(input.PasswordNew, CryptogramUtility.PasswordStrengthValidation)
                 ? CryptogramUtility.HashPassword(input.PasswordNew)
                 : throw BusinessError.Oh(SystemUserErrorCode.PasswordPolicyViolation);
+        }
         else
+        {
             user.Password = CryptogramUtility.HashPassword(input.PasswordNew);
+        }
 
         return await _userRepository.AsUpdateable(user).UpdateColumns(u => u.Password).ExecuteCommandAsync();
     }

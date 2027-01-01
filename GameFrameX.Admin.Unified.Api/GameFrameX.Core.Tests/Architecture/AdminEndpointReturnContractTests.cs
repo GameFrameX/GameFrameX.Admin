@@ -201,14 +201,26 @@ public sealed class AdminEndpointReturnContractTests
     {
         var payloads = new List<Type>();
         var payload = UnwrapTask(returnType);
-        if (typeof(IActionResult).IsAssignableFrom(payload) || typeof(IResult).IsAssignableFrom(payload)) return payloads;
+        if (typeof(IActionResult).IsAssignableFrom(payload) || typeof(IResult).IsAssignableFrom(payload))
+        {
+            return payloads;
+        }
 
-        if (IsDatabaseEntity(payload)) payloads.Add(payload);
+        if (IsDatabaseEntity(payload))
+        {
+            payloads.Add(payload);
+        }
 
         if (payload.IsGenericType)
+        {
             foreach (var argument in payload.GetGenericArguments())
+            {
                 if (IsDatabaseEntity(argument))
+                {
                     payloads.Add(argument);
+                }
+            }
+        }
 
         return payloads;
     }
@@ -228,8 +240,12 @@ public sealed class AdminEndpointReturnContractTests
     private static bool IsSensitivePropertyName(string propertyName)
     {
         foreach (var token in SensitiveNameTokens)
+        {
             if (propertyName.Contains(token, StringComparison.OrdinalIgnoreCase))
+            {
                 return true;
+            }
+        }
 
         return false;
     }
@@ -239,7 +255,10 @@ public sealed class AdminEndpointReturnContractTests
         var current = type.BaseType;
         while (current != null)
         {
-            if (current.IsGenericType && current.GetGenericTypeDefinition() == genericDefinition) return current;
+            if (current.IsGenericType && current.GetGenericTypeDefinition() == genericDefinition)
+            {
+                return current;
+            }
 
             current = current.BaseType;
         }
@@ -268,21 +287,36 @@ public sealed class AdminEndpointReturnContractTests
 
     private static bool IsExcluded(MethodInfo method)
     {
-        if (method.GetCustomAttributes(true).OfType<NonActionAttribute>().Any()) return true;
+        if (method.GetCustomAttributes(true).OfType<NonActionAttribute>().Any())
+        {
+            return true;
+        }
 
-        if (method.GetCustomAttributes(true).OfType<NonUnifyAttribute>().Any()) return true;
+        if (method.GetCustomAttributes(true).OfType<NonUnifyAttribute>().Any())
+        {
+            return true;
+        }
 
         var declaringType = method.DeclaringType;
-        if (declaringType != null && declaringType.GetCustomAttributes(true).OfType<NonUnifyAttribute>().Any()) return true;
+        if (declaringType != null && declaringType.GetCustomAttributes(true).OfType<NonUnifyAttribute>().Any())
+        {
+            return true;
+        }
 
         return ExcludedEndpoints.Contains($"{declaringType?.FullName}.{method.Name}");
     }
 
     private static Type UnwrapTask(Type returnType)
     {
-        if (returnType == typeof(Task) || returnType == typeof(void)) return typeof(void);
+        if (returnType == typeof(Task) || returnType == typeof(void))
+        {
+            return typeof(void);
+        }
 
-        if (returnType.IsGenericType && returnType.GetGenericTypeDefinition() == typeof(Task<>)) return returnType.GetGenericArguments()[0];
+        if (returnType.IsGenericType && returnType.GetGenericTypeDefinition() == typeof(Task<>))
+        {
+            return returnType.GetGenericArguments()[0];
+        }
 
         return returnType;
     }

@@ -31,17 +31,50 @@ public sealed class PaymentPackageScopeTests
             source.PackageKind = PackageKindEnum.Derived;
             source.ParentPackageId = parent.Id;
             source.PlatformInheritanceMode = InheritanceModeEnum.Inherit;
-            if (scenario == "foreign") parent.ApplicationId = fixture.SeedApplication(220, "other-application").Id;
-            if (scenario == "multi-level") parent.ParentPackageId = fixture.SeedPackage(102, "ancestor").Id;
-            if (scenario == "parent-off") parent.PlatformInheritanceMode = InheritanceModeEnum.Disable;
-            if (scenario == "parent-deleted") parent.IsDeleted = true;
-            if (scenario == "parent-disabled") parent.IsEnabled = false;
-            if (scenario == "disabled") source.PlatformInheritanceMode = InheritanceModeEnum.Disable;
-            if (scenario is "own-off" or "own-missing") source.PlatformInheritanceMode = InheritanceModeEnum.Override;
+            if (scenario == "foreign")
+            {
+                parent.ApplicationId = fixture.SeedApplication(220, "other-application").Id;
+            }
+
+            if (scenario == "multi-level")
+            {
+                parent.ParentPackageId = fixture.SeedPackage(102, "ancestor").Id;
+            }
+
+            if (scenario == "parent-off")
+            {
+                parent.PlatformInheritanceMode = InheritanceModeEnum.Disable;
+            }
+
+            if (scenario == "parent-deleted")
+            {
+                parent.IsDeleted = true;
+            }
+
+            if (scenario == "parent-disabled")
+            {
+                parent.IsEnabled = false;
+            }
+
+            if (scenario == "disabled")
+            {
+                source.PlatformInheritanceMode = InheritanceModeEnum.Disable;
+            }
+
+            if (scenario is "own-off" or "own-missing")
+            {
+                source.PlatformInheritanceMode = InheritanceModeEnum.Override;
+            }
+
             db.Updateable(parent).ExecuteCommand();
             // 跨应用父链无法落库，直接把尚未持久化的候选对象交给解析器检查。
-            if (scenario != "foreign") db.Updateable(source).ExecuteCommand();
+            if (scenario != "foreign")
+            {
+                db.Updateable(source).ExecuteCommand();
+            }
+
             if (scenario is "other-channel" or "disabled" or "own-off")
+            {
                 db.Insertable(new GamePaymentConfigEntity
                 {
                     Id = 401, ApplicationId = source.ApplicationId, PackageId = source.Id,
@@ -49,6 +82,7 @@ public sealed class PaymentPackageScopeTests
                     IsSandbox = scenario == "other-channel", IsEnabled = scenario == "disabled",
                     IsDeleted = false, ConfigJson = "{}", Remark = ""
                 }).ExecuteCommand();
+            }
 
             var effective = GamePlayerOrderPaymentPackage.ResolveEffectivePackage(db, source, out var reason);
             if (scenario is "missing" or "own-missing" or "own-off")

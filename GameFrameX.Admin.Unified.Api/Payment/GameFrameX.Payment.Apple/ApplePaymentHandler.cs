@@ -65,11 +65,20 @@ public class ApplePaymentHandler : IPaymentChannelHandler
             ArgumentNullException.ThrowIfNull(httpClient);
             ArgumentNullException.ThrowIfNull(optionSetting);
 
-            if (optionSetting is not ApplePaymentOptionSetting applePayOptionSetting) return PaymentChannelVerifyReceiptResponse.Fail("Apple支付配置类型错误");
+            if (optionSetting is not ApplePaymentOptionSetting applePayOptionSetting)
+            {
+                return PaymentChannelVerifyReceiptResponse.Fail("Apple支付配置类型错误");
+            }
 
-            if (transactionData is not AppleTransactionData appleTransactionData) return PaymentChannelVerifyReceiptResponse.Fail("Apple交易数据类型错误");
+            if (transactionData is not AppleTransactionData appleTransactionData)
+            {
+                return PaymentChannelVerifyReceiptResponse.Fail("Apple交易数据类型错误");
+            }
 
-            if (string.IsNullOrWhiteSpace(appleTransactionData.TransactionId)) return PaymentChannelVerifyReceiptResponse.Fail("交易ID不能为空");
+            if (string.IsNullOrWhiteSpace(appleTransactionData.TransactionId))
+            {
+                return PaymentChannelVerifyReceiptResponse.Fail("交易ID不能为空");
+            }
 
             return await VerifyViaServerApiAsync(entity, appleTransactionData, httpClient, applePayOptionSetting);
         }
@@ -83,7 +92,10 @@ public class ApplePaymentHandler : IPaymentChannelHandler
     {
         // fail-closed：Server API 所需配置任一缺失即失败
         var missingConfig = GetMissingServerApiConfig(applePayOptionSetting);
-        if (missingConfig.Length > 0) return PaymentChannelVerifyReceiptResponse.Fail("Apple Server API v2 配置缺失，禁止降级旧路径: " + missingConfig);
+        if (missingConfig.Length > 0)
+        {
+            return PaymentChannelVerifyReceiptResponse.Fail("Apple Server API v2 配置缺失，禁止降级旧路径: " + missingConfig);
+        }
 
         AppStoreServerApiClient apiClient;
         try
@@ -111,7 +123,10 @@ public class ApplePaymentHandler : IPaymentChannelHandler
             return PaymentChannelVerifyReceiptResponse.Fail($"Apple Server API 查询交易失败: transactionId={appleTransactionData.TransactionId}, httpStatus={ex.HttpStatusCode}, apiError={ex.ApiError}, {ex.ErrorMessage}");
         }
 
-        if (transactionInfoResponse == null || string.IsNullOrWhiteSpace(transactionInfoResponse.SignedTransactionInfo)) return PaymentChannelVerifyReceiptResponse.Fail($"Apple Server API 未返回签名交易信息: transactionId={appleTransactionData.TransactionId}");
+        if (transactionInfoResponse == null || string.IsNullOrWhiteSpace(transactionInfoResponse.SignedTransactionInfo))
+        {
+            return PaymentChannelVerifyReceiptResponse.Fail($"Apple Server API 未返回签名交易信息: transactionId={appleTransactionData.TransactionId}");
+        }
 
         // 验签依赖配置的 Apple Root CA；验签或解码失败直接返回失败，不回退旧路径
         string transactionPayloadJson;
@@ -126,30 +141,48 @@ public class ApplePaymentHandler : IPaymentChannelHandler
             return PaymentChannelVerifyReceiptResponse.Fail($"Apple JWS 交易验签失败: {ex.Message}");
         }
 
-        if (payload == null || string.IsNullOrWhiteSpace(payload.TransactionId)) return PaymentChannelVerifyReceiptResponse.Fail("Apple JWS 交易信息解码为空");
+        if (payload == null || string.IsNullOrWhiteSpace(payload.TransactionId))
+        {
+            return PaymentChannelVerifyReceiptResponse.Fail("Apple JWS 交易信息解码为空");
+        }
 
-        if (!string.Equals(payload.TransactionId, appleTransactionData.TransactionId, StringComparison.OrdinalIgnoreCase)) return PaymentChannelVerifyReceiptResponse.Fail($"交易ID不匹配，期望: {appleTransactionData.TransactionId}, 实际: {payload.TransactionId}");
+        if (!string.Equals(payload.TransactionId, appleTransactionData.TransactionId, StringComparison.OrdinalIgnoreCase))
+        {
+            return PaymentChannelVerifyReceiptResponse.Fail($"交易ID不匹配，期望: {appleTransactionData.TransactionId}, 实际: {payload.TransactionId}");
+        }
 
-        if (!string.Equals(payload.BundleId, applePayOptionSetting.ApplePaymentBundleId, StringComparison.OrdinalIgnoreCase)) return PaymentChannelVerifyReceiptResponse.Fail($"Bundle ID不匹配，期望: {applePayOptionSetting.ApplePaymentBundleId}, 实际: {payload.BundleId}");
+        if (!string.Equals(payload.BundleId, applePayOptionSetting.ApplePaymentBundleId, StringComparison.OrdinalIgnoreCase))
+        {
+            return PaymentChannelVerifyReceiptResponse.Fail($"Bundle ID不匹配，期望: {applePayOptionSetting.ApplePaymentBundleId}, 实际: {payload.BundleId}");
+        }
 
         var expectedProductId = !string.IsNullOrWhiteSpace(appleTransactionData.ExpectedProductId)
             ? appleTransactionData.ExpectedProductId
             : entity.ProductId;
         if (!string.IsNullOrWhiteSpace(expectedProductId) &&
             !string.Equals(payload.ProductId, expectedProductId, StringComparison.OrdinalIgnoreCase))
+        {
             return PaymentChannelVerifyReceiptResponse.Fail($"产品ID不匹配，期望: {expectedProductId}, 实际: {payload.ProductId}");
+        }
 
         if (!string.IsNullOrWhiteSpace(appleTransactionData.UserId) &&
             !string.Equals(entity.PlayerId, appleTransactionData.UserId, StringComparison.OrdinalIgnoreCase))
+        {
             return PaymentChannelVerifyReceiptResponse.Fail($"用户不匹配，期望: {entity.PlayerId}, 实际: {appleTransactionData.UserId}");
+        }
 
         if (!string.IsNullOrWhiteSpace(appleTransactionData.OrderId) &&
             !string.Equals(entity.OrderId, appleTransactionData.OrderId, StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(entity.Id.ToString(), appleTransactionData.OrderId, StringComparison.OrdinalIgnoreCase))
+        {
             return PaymentChannelVerifyReceiptResponse.Fail($"订单不匹配，期望: {entity.OrderId}, 实际: {appleTransactionData.OrderId}");
+        }
 
         var isSandboxTransaction = payload.Environment == ApplePayEnvironment.Sandbox;
-        if (entity.IsSandbox != isSandboxTransaction) return PaymentChannelVerifyReceiptResponse.Fail($"交易环境不匹配，订单沙盒: {entity.IsSandbox}, 交易沙盒: {isSandboxTransaction}");
+        if (entity.IsSandbox != isSandboxTransaction)
+        {
+            return PaymentChannelVerifyReceiptResponse.Fail($"交易环境不匹配，订单沙盒: {entity.IsSandbox}, 交易沙盒: {isSandboxTransaction}");
+        }
 
         // 幂等键与收据路径同取 Apple 交易号
         var verificationResult = new AppleVerifyReceiptResponse
@@ -207,15 +240,30 @@ public class ApplePaymentHandler : IPaymentChannelHandler
     private static string GetMissingServerApiConfig(ApplePaymentOptionSetting setting)
     {
         var missing = new List<string>();
-        if (string.IsNullOrWhiteSpace(setting.ApplePaymentPrivateKey)) missing.Add("私钥内容(ApplePaymentPrivateKey)");
+        if (string.IsNullOrWhiteSpace(setting.ApplePaymentPrivateKey))
+        {
+            missing.Add("私钥内容(ApplePaymentPrivateKey)");
+        }
 
-        if (string.IsNullOrWhiteSpace(setting.ApplePaymentApiKeyId)) missing.Add("API密钥ID(ApplePaymentApiKeyId)");
+        if (string.IsNullOrWhiteSpace(setting.ApplePaymentApiKeyId))
+        {
+            missing.Add("API密钥ID(ApplePaymentApiKeyId)");
+        }
 
-        if (string.IsNullOrWhiteSpace(setting.ApplePaymentIssuerId)) missing.Add("发行商ID(ApplePaymentIssuerId)");
+        if (string.IsNullOrWhiteSpace(setting.ApplePaymentIssuerId))
+        {
+            missing.Add("发行商ID(ApplePaymentIssuerId)");
+        }
 
-        if (string.IsNullOrWhiteSpace(setting.ApplePaymentRootCertificate)) missing.Add("Root CA证书(ApplePaymentRootCertificate)");
+        if (string.IsNullOrWhiteSpace(setting.ApplePaymentRootCertificate))
+        {
+            missing.Add("Root CA证书(ApplePaymentRootCertificate)");
+        }
 
-        if (string.IsNullOrWhiteSpace(setting.ApplePaymentBundleId)) missing.Add("应用BundleID(ApplePaymentBundleId)");
+        if (string.IsNullOrWhiteSpace(setting.ApplePaymentBundleId))
+        {
+            missing.Add("应用BundleID(ApplePaymentBundleId)");
+        }
 
         return string.Join(", ", missing);
     }
@@ -230,7 +278,10 @@ public class ApplePaymentHandler : IPaymentChannelHandler
     /// <returns>换算后的日期时间；值为 null 或不大于 0 时为 <see cref="DateTime.MinValue"/> / The converted date and time; <see cref="DateTime.MinValue"/> when the value is null or not greater than 0</returns>
     private static DateTime FromUnixTimeMilliseconds(long? milliseconds)
     {
-        if (milliseconds == null || milliseconds.Value <= 0) return DateTime.MinValue;
+        if (milliseconds == null || milliseconds.Value <= 0)
+        {
+            return DateTime.MinValue;
+        }
 
         return DateTimeOffset.FromUnixTimeMilliseconds(milliseconds.Value).DateTime;
     }

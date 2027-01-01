@@ -12,8 +12,16 @@ public static class GameMailDeliveryClaim
     /// <summary>仅持久化草稿且快照版本未变化时抢占；不得置于可回滚发送权的外层事务中调用。</summary>
     public static async Task<bool> TryClaimAsync(ISqlSugarClient database, GameMailEntity mail, Func<Task>? validateInstruction = null)
     {
-        if (database.Ado.Transaction != null) throw new InvalidOperationException("发送权必须在独立提交后才能调用游戏服。");
-        if (validateInstruction == null) return await ClaimDraftAsync(database, mail);
+        if (database.Ado.Transaction != null)
+        {
+            throw new InvalidOperationException("发送权必须在独立提交后才能调用游戏服。");
+        }
+
+        if (validateInstruction == null)
+        {
+            return await ClaimDraftAsync(database, mail);
+        }
+
         // 校验期间登记的指令行快照在提交前以版本条件确认；指令被并发改写时回滚重试，由重新校验的结果决定是否认领。
         return await SqlSugarTransactionRunner.ExecuteMainAsync(database, async () =>
         {
@@ -46,6 +54,9 @@ public static class GameMailDeliveryClaim
             .Where(row => row.Id == mail.Id && row.ApplicationId == mail.ApplicationId && row.IsDeleted == false
                           && row.Status == GameMailStatus.Sending && row.RowVersion == claimedVersion)
             .ExecuteCommandAsync();
-        if (rows != 1) throw new InvalidOperationException("邮件发送结果未能落定，请核对游戏服记录；禁止重复发送。");
+        if (rows != 1)
+        {
+            throw new InvalidOperationException("邮件发送结果未能落定，请核对游戏服记录；禁止重复发送。");
+        }
     }
 }

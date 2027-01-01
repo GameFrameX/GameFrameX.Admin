@@ -21,13 +21,18 @@ internal static class CatalogReader
         var items = catalog?["items"] as JsonArray ?? throw new ScenarioFailure($"catalog '{path}' has no items array");
         JsonObject? matched = null;
         foreach (var node in items)
+        {
             if (node is JsonObject item && item["productId"]?.GetValue<string>() == productId)
             {
                 matched = item;
                 break;
             }
+        }
 
-        if (matched == null || matched["status"]?.GetValue<string>() != "onSale") throw new ScenarioFailure($"catalog '{path}' has no onSale item with productId {productId}");
+        if (matched == null || matched["status"]?.GetValue<string>() != "onSale")
+        {
+            throw new ScenarioFailure($"catalog '{path}' has no onSale item with productId {productId}");
+        }
 
         return new CatalogProduct(matched["amountMinor"]!.GetValue<long>(), matched["grantSpec"]!.ToJsonString());
     }

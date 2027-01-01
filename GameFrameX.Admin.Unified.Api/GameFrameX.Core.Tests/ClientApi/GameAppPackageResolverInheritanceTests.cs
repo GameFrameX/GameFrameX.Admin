@@ -160,8 +160,12 @@ public sealed class GameAppPackageResolverInheritanceTests : IDisposable
     public void Dispose()
     {
         foreach (var dbPath in _dbPaths)
+        {
             if (File.Exists(dbPath))
+            {
                 File.Delete(dbPath);
+            }
+        }
     }
 
     private sealed class ResolverFixture
@@ -193,13 +197,25 @@ public sealed class GameAppPackageResolverInheritanceTests : IDisposable
         public void UpdatePackage(long id, string? packageName = null, long? parentPackageId = null, InheritanceModeEnum? mode = null, long updateTime = 0)
         {
             var existing = _mainDb.Queryable<GameAppPackageEntity>().First(p => p.Id == id);
-            if (existing == null) return;
+            if (existing == null)
+            {
+                return;
+            }
 
-            if (packageName != null) existing.PackageName = packageName;
+            if (packageName != null)
+            {
+                existing.PackageName = packageName;
+            }
 
-            if (parentPackageId.HasValue) existing.ParentPackageId = parentPackageId;
+            if (parentPackageId.HasValue)
+            {
+                existing.ParentPackageId = parentPackageId;
+            }
 
-            if (mode.HasValue) existing.PlatformInheritanceMode = mode.Value;
+            if (mode.HasValue)
+            {
+                existing.PlatformInheritanceMode = mode.Value;
+            }
 
             existing.UpdateTime = updateTime;
             _mainDb.Updateable(existing).ExecuteCommand();

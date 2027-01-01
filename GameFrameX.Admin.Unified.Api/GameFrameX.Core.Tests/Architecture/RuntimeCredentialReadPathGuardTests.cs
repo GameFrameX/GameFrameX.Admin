@@ -63,7 +63,10 @@ public sealed partial class RuntimeCredentialReadPathGuardTests
 
             var source = File.ReadAllText(fullPath);
             var occurrences = CountOccurrences(source, marker);
-            if (occurrences < minOccurrences) violations.Add($"{relativePath} 解密收口标记 {marker} 出现 {occurrences} 次，要求 ≥ {minOccurrences}（凭证读取必须经解密收口）");
+            if (occurrences < minOccurrences)
+            {
+                violations.Add($"{relativePath} 解密收口标记 {marker} 出现 {occurrences} 次，要求 ≥ {minOccurrences}（凭证读取必须经解密收口）");
+            }
         }
 
         Assert.True(violations.Count == 0, "凭证读取路径存在未解密读取点：\n" + string.Join("\n", violations));
@@ -80,8 +83,12 @@ public sealed partial class RuntimeCredentialReadPathGuardTests
             var source = File.ReadAllText(Path.Combine(repositoryRoot, relativePath));
             foreach (Match statement in LogOrThrowStatementRegex().Matches(source))
             foreach (var fieldName in SensitiveFieldNames)
+            {
                 if (statement.Groups[1].Value.Contains(fieldName, StringComparison.Ordinal))
+                {
                     violations.Add($"{relativePath} 日志/异常语句携带敏感字段 {fieldName}：{statement.Value}");
+                }
+            }
         }
 
         Assert.True(violations.Count == 0, "解密后的敏感凭证泄漏进日志/异常语句：\n" + string.Join("\n", violations));
@@ -103,7 +110,10 @@ public sealed partial class RuntimeCredentialReadPathGuardTests
     private static string GetRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent;
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
+        {
+            directory = directory.Parent;
+        }
 
         return directory?.FullName ?? throw new InvalidOperationException("Repository root not found from " + AppContext.BaseDirectory);
     }

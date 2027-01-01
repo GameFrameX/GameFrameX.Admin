@@ -105,7 +105,10 @@ public sealed class BusinessPageSearchKeyRemovalGuardTests
                 .Where(u => !u.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
                 .Select(u => new FileInfo(u))
                 .ToArray();
-            if (candidates.Length == 1) return candidates[0];
+            if (candidates.Length == 1)
+            {
+                return candidates[0];
+            }
 
             directory = directory.Parent;
         }
@@ -117,13 +120,20 @@ public sealed class BusinessPageSearchKeyRemovalGuardTests
     private static string ExtractMethodBody(string source, string methodName)
     {
         var signatureIndex = source.IndexOf(methodName, StringComparison.Ordinal);
-        if (signatureIndex < 0) return string.Empty;
+        if (signatureIndex < 0)
+        {
+            return string.Empty;
+        }
 
         var openIndex = source.IndexOf('{', signatureIndex);
-        if (openIndex < 0) return string.Empty;
+        if (openIndex < 0)
+        {
+            return string.Empty;
+        }
 
         var depth = 0;
         for (var i = openIndex; i < source.Length; i++)
+        {
             if (source[i] == '{')
             {
                 depth++;
@@ -133,9 +143,13 @@ public sealed class BusinessPageSearchKeyRemovalGuardTests
                 if (source[i] == '}')
                 {
                     depth--;
-                    if (depth == 0) return source.Substring(openIndex, i - openIndex + 1);
+                    if (depth == 0)
+                    {
+                        return source.Substring(openIndex, i - openIndex + 1);
+                    }
                 }
             }
+        }
 
         return string.Empty;
     }

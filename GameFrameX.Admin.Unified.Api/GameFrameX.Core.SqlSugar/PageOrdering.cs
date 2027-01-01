@@ -60,7 +60,10 @@ public static class PageOrdering
     private static Dictionary<string, PropertyInfo> CreateIndex(Type type)
     {
         var index = new Dictionary<string, PropertyInfo>(StringComparer.OrdinalIgnoreCase);
-        foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance)) index.TryAdd(property.Name, property);
+        foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+        {
+            index.TryAdd(property.Name, property);
+        }
 
         return index;
     }

@@ -310,11 +310,16 @@ public sealed class ClientIdentityAttributionPostgresTests
                         Assert.Equal(user.Id, identityA.UserId);
                         Assert.Equal(a.Id, identityA.ApplicationId);
                         var concurrent = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Send(client, "Login", payload, "b")));
-                        foreach (var response in concurrent) Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                        foreach (var response in concurrent)
+                        {
+                            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                        }
+
                         var tokenB = await Token(concurrent[0]);
                         Assert.Equal(user.Id, (await issuer.ValidateAsync(tokenB)).UserId);
                         Assert.Equal(b.Id, (await issuer.ValidateAsync(tokenB)).ApplicationId);
                         foreach (var application in new[] { "a", "b" })
+                        {
                             using (var emailLogin = await Send(client, "Login", new { userName = user.Email, password = "test-password" }, application))
                             {
                                 Assert.Equal(HttpStatusCode.OK, emailLogin.StatusCode);
@@ -322,6 +327,7 @@ public sealed class ClientIdentityAttributionPostgresTests
                                 Assert.Equal(user.Id, emailIdentity.UserId);
                                 Assert.Equal(application == "a" ? a.Id : b.Id, emailIdentity.ApplicationId);
                             }
+                        }
 
                         Assert.Equal(2, await database.Queryable<GameAppPlayerProfileEntity>().ClearFilter().CountAsync(x => x.UserId == user.Id));
                         Assert.Equal(1, await database.Queryable<GameUserEntity>().CountAsync());
@@ -366,7 +372,11 @@ public sealed class ClientIdentityAttributionPostgresTests
                                             IsDeleted = true, Status = (int)GameUserStatus.Banned, DeleteTime = 12345, DeletedId = 777, DeletedName = "operator"
                                         }).Where(x => x.Id == profile.Id).ExecuteCommandAsync();
                                         var stopped = JsonSerializer.Serialize(await database.Queryable<GameAppPlayerProfileEntity>().ClearFilter().InSingleAsync(profile.Id));
-                                        foreach (var response in await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Send(client, "Login", payload, "a")))) Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+                                        foreach (var response in await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Send(client, "Login", payload, "a"))))
+                                        {
+                                            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+                                        }
+
                                         Assert.Equal(HttpStatusCode.OK, (await Send(client, "Login", payload, "b")).StatusCode);
                                         Assert.Equal(stopped, JsonSerializer.Serialize(await database.Queryable<GameAppPlayerProfileEntity>().ClearFilter().InSingleAsync(profile.Id)));
                                         Assert.Equal(before, JsonSerializer.Serialize(await database.Queryable<GameUserEntity>().InSingleAsync(user.Id)));
@@ -391,10 +401,12 @@ public sealed class ClientIdentityAttributionPostgresTests
                                                      "BindQQ", "BindWeChat", "EmailReset", "Get", "LogOff", "ReActive", "Unbind", "UnbindAppleGameUser",
                                                      "UnbindFacebookGameUser", "UnbindGoogleGameUser", "UnbindQQGameUser", "UnbindWeChatGameUser"
                                                  })
+                                        {
                                             using (var denied = await Send(client, action, impersonation, "b", tokenB))
                                             {
                                                 Assert.True(denied.StatusCode == HttpStatusCode.Forbidden, action + ": " + await denied.Content.ReadAsStringAsync());
                                             }
+                                        }
 
                                         Assert.Equal(foreignBefore, JsonSerializer.Serialize(await database.Queryable<GameUserEntity>().InSingleAsync(foreign.Id)));
                                         Assert.Equal(HttpStatusCode.Forbidden, (await Send(client, "BindWeChat", new { userId = foreign.Id, weChatId = "attacker" }, "b", tokenB)).StatusCode);
@@ -564,14 +576,19 @@ public sealed class ClientIdentityAttributionPostgresTests
                             var responses = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => Send(client, action, request, "a")));
                             var successes = 0;
                             foreach (var response in responses)
+                            {
                                 using (response)
                                 {
                                     Assert.Equal(HttpStatusCode.OK, response.StatusCode);
                                     using (var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync()))
                                     {
-                                        if (document.RootElement.GetProperty("code").GetInt32() == 0) successes++;
+                                        if (document.RootElement.GetProperty("code").GetInt32() == 0)
+                                        {
+                                            successes++;
+                                        }
                                     }
                                 }
+                            }
 
                             Assert.Equal(1, successes);
                         }
@@ -695,10 +712,22 @@ public sealed class ClientIdentityAttributionPostgresTests
             var signature = CanonicalRequestBuilder.HmacSha256(Encoding.UTF8.GetBytes("test-signature-" + (application ?? "b")), message);
             // 退役签名不能建立应用归属。
             var header = $"v2;{kid};{ts};{nonce};{Convert.ToBase64String(signature)}";
-            if (application == null) header = $"v1;{ts};{nonce};{Convert.ToBase64String(signature)}";
+            if (application == null)
+            {
+                header = $"v1;{ts};{nonce};{Convert.ToBase64String(signature)}";
+            }
+
             request.Headers.Add("Signature", header);
-            if (application == null) request.Headers.Add("ApplicationId", "1");
-            if (token != null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            if (application == null)
+            {
+                request.Headers.Add("ApplicationId", "1");
+            }
+
+            if (token != null)
+            {
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            }
+
             return await client.SendAsync(request);
         }
     }
@@ -720,15 +749,22 @@ public sealed class ClientIdentityAttributionPostgresTests
     private static T Fill<T>(T entity) where T : EntityBase
     {
         foreach (var property in typeof(T).GetProperties().Where(x => x.PropertyType == typeof(string) && x.CanWrite && !OrderPackageFixture.IsNullableString(x)))
+        {
             if (property.GetValue(entity) == null)
+            {
                 property.SetValue(entity, string.Empty);
+            }
+        }
 
         foreach (var entry in new[] { new { Name = "IsDeleted", Initial = false }, new { Name = "IsEnabled", Initial = true } })
         {
             var name = entry.Name;
             var initial = entry.Initial;
             var flag = typeof(T).GetProperty(name);
-            if (flag?.CanWrite == true && flag.GetValue(entity) == null) flag.SetValue(entity, initial);
+            if (flag?.CanWrite == true && flag.GetValue(entity) == null)
+            {
+                flag.SetValue(entity, initial);
+            }
         }
 
         return entity;

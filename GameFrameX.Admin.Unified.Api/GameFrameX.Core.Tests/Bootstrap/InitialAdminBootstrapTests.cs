@@ -247,8 +247,12 @@ public sealed class InitialAdminBootstrapTests : IDisposable
     public void Dispose()
     {
         foreach (var dbPath in _dbPaths)
+        {
             if (File.Exists(dbPath))
+            {
                 File.Delete(dbPath);
+            }
+        }
     }
 
     /// <summary>

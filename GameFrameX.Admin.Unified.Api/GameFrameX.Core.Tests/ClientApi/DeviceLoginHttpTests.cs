@@ -44,8 +44,12 @@ public sealed class DeviceLoginHttpTests
                  })
         foreach (var value in new[] { "known", "unknown", "", " " })
         foreach (var session in new[] { false, true })
+        {
             if (value != "known" || !session)
+            {
                 yield return new object[] { endpoint[0], endpoint[1], value, session };
+            }
+        }
     }
 
     [Theory]
@@ -59,9 +63,12 @@ public sealed class DeviceLoginHttpTests
                 using (var client = server.CreateClient())
                 {
                     if (value.Length == 0)
+                    {
                         await db.MainDb.Updateable<GameUserEntity>().SetColumns(x => new GameUserEntity
                                 { DeviceId = "", WeChatId = "", QqId = "", FacebookId = "", GoogleId = "", AppleId = "" })
                             .Where(x => x.Id == 3001).ExecuteCommandAsync();
+                    }
+
                     var user = await db.MainDb.Queryable<GameUserEntity>().InSingleAsync(3001);
                     var bearer = session ? "Bearer " + (await ClientApiGameUserDeviceLoginEndpointTests.IssueActiveSourceAsync(db, user)).Token : "";
                     var before = await ClientApiGameUserDeviceLoginEndpointTests.Snapshot(db);
@@ -92,11 +99,13 @@ public sealed class DeviceLoginHttpTests
                     Assert.Equal(2, await db.MainDb.Queryable<SessionKeyEntity>().CountAsync());
                     var before = await ClientApiGameUserDeviceLoginEndpointTests.Snapshot(db);
                     foreach (var rejected in new[] { "Bearer " + foreignToken.Token, "Bearer invalid" })
+                    {
                         using (var response = await Send(client, db.TestApplication.Id, "DeviceLogin", "deviceId", "known", rejected))
                         {
                             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
                             Assert.Equal(before, await ClientApiGameUserDeviceLoginEndpointTests.Snapshot(db));
                         }
+                    }
 
                     using (var success = await Send(client, db.TestApplication.Id, "DeviceLogin", "deviceId", "known", bearer))
                     {
@@ -129,6 +138,7 @@ public sealed class DeviceLoginHttpTests
             database.SeedUser(3002, "player", "valid-password", email: "player@example.test");
             var application = database.TestApplication.Id;
             foreach (var identifier in new[] { "player", "player@example.test" })
+            {
                 using (var response = await Send(client, application, "password", identifier, "valid-password", ""))
                 {
                     var content = await response.Content.ReadAsStringAsync();
@@ -144,14 +154,17 @@ public sealed class DeviceLoginHttpTests
                         }
                     }
                 }
+            }
 
             Assert.Equal(1, await database.MainDb.Queryable<GameLoginIdentityEntity>().CountAsync());
             var before = await ClientApiGameUserDeviceLoginEndpointTests.Snapshot(database);
             foreach (var identifier in new[] { "player", "missing", "player@example.test" })
+            {
                 using (var response = await Send(client, application, "password", identifier, "wrong-password", ""))
                 {
                     Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
                 }
+            }
 
             Assert.Equal(before, await ClientApiGameUserDeviceLoginEndpointTests.Snapshot(database));
         }
@@ -258,7 +271,11 @@ public sealed class DeviceLoginHttpTests
             {
                 using (var response = await SendSignedAsync(client, application, "/api/GameAccount/" + action, JsonSerializer.Serialize(input)))
                 {
-                    if (!success && response.StatusCode == HttpStatusCode.BadRequest) return default;
+                    if (!success && response.StatusCode == HttpStatusCode.BadRequest)
+                    {
+                        return default;
+                    }
+
                     Assert.Equal(HttpStatusCode.OK, response.StatusCode);
                     using (var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync()))
                     {
@@ -311,7 +328,11 @@ public sealed class DeviceLoginHttpTests
             database.SeedEmailCode(353, "reset@example.test", "123456");
             await database.MainDb.Updateable<GameUserEmailEntity>().SetColumns(row => row.TemplateId == "145227")
                 .Where(row => row.Id == 353).ExecuteCommandAsync();
-            foreach (var address in new[] { "expired@example.test", "foreign@example.test", "reset@example.test" }) await Post("RegisterByEmail", Registration(address, "123456"), false);
+            foreach (var address in new[] { "expired@example.test", "foreign@example.test", "reset@example.test" })
+            {
+                await Post("RegisterByEmail", Registration(address, "123456"), false);
+            }
+
             Assert.Equal(3, await database.MainDb.Queryable<GameUserEntity>().CountAsync());
             Assert.Equal(1, sender.SendCount);
         }
@@ -321,7 +342,11 @@ public sealed class DeviceLoginHttpTests
     {
         db.InitBusinessTables(typeof(GameUserEmailEntity), typeof(SessionKeyEntity), typeof(GameLoginIdentityEntity));
         db.InitBusinessTables(typeof(GameAppPackageEntity));
-        if (!db.MainDb.Queryable<GameAppPackageEntity>().Any(x => x.Id == CommerceTestContext.PackageId)) db.SeedPackage(CommerceTestContext.PackageId, "identity.fixture");
+        if (!db.MainDb.Queryable<GameAppPackageEntity>().Any(x => x.Id == CommerceTestContext.PackageId))
+        {
+            db.SeedPackage(CommerceTestContext.PackageId, "identity.fixture");
+        }
+
         db.SeedUser(3001, "existing", deviceId: "known");
         var controller = new GameAccountController(db.Repository<GameUserEntity>(),
             new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy("unit-test-signing-key", 60)),
@@ -376,7 +401,11 @@ public sealed class DeviceLoginHttpTests
                 _ => new { Kind = action[..^5].ToLowerInvariant(), Identifier = value, AccessToken = bearer.Length > 7 ? bearer[7..] : "" }
             }
         });
-        if (action == "SendRegister") body = JsonSerializer.Serialize(new { Email = field, Language = value });
+        if (action == "SendRegister")
+        {
+            body = JsonSerializer.Serialize(new { Email = field, Language = value });
+        }
+
         return await SendSignedAsync(client, applicationId, path, body, bearer);
     }
 
@@ -391,7 +420,11 @@ public sealed class DeviceLoginHttpTests
         using (var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new StringContent(body, Encoding.UTF8, "application/json") })
         {
             request.Headers.TryAddWithoutValidation("Signature", $"v2;{kid};{timestamp};{nonce};{signature}");
-            if (bearer.Length > 0) request.Headers.TryAddWithoutValidation("Authorization", bearer);
+            if (bearer.Length > 0)
+            {
+                request.Headers.TryAddWithoutValidation("Authorization", bearer);
+            }
+
             return await client.SendAsync(request);
         }
     }

@@ -82,12 +82,18 @@ internal sealed class AuthTestHost : IDisposable
     public async Task SeedSuperAdminAsync(string account, string password, bool? isEnabled = null, bool passwordConfigured = true)
     {
         var user = BuildUser<SystemUserEntity>(1, account, password, AccountTypeEnum.SuperAdmin);
-        if (isEnabled.HasValue) user.IsEnabled = isEnabled.Value;
+        if (isEnabled.HasValue)
+        {
+            user.IsEnabled = isEnabled.Value;
+        }
 
         // PasswordConfigured 是严格 bool：CLR 默认 false=「未配置」，须双向显式赋值，
         // 不能依赖 nullable 时代「默认 null=已配置」的隐式语义
         user.PasswordConfigured = passwordConfigured;
-        if (!passwordConfigured) user.Password = string.Empty;
+        if (!passwordConfigured)
+        {
+            user.Password = string.Empty;
+        }
 
         var mainDb = _client.GetConnectionScope(MainConfigId);
         await mainDb.Insertable(user).ExecuteCommandAsync();

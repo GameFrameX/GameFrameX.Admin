@@ -80,7 +80,10 @@ public sealed class ThirdPartyContractNamingGuardTests
             var code = sourceFile.Code;
             foreach (var name in PropertyDeclarationRegex.Matches(code).Select(match => match.Groups["name"].Value))
             {
-                if (!name.Contains('_', StringComparison.Ordinal)) continue;
+                if (!name.Contains('_', StringComparison.Ordinal))
+                {
+                    continue;
+                }
 
                 actual.Add(relativePath + "|" + name);
             }
@@ -100,7 +103,10 @@ public sealed class ThirdPartyContractNamingGuardTests
             foreach (var match in PropertyDeclarationRegex.Matches(code))
             {
                 var name = ((Match)match).Groups["name"].Value;
-                if (name.Contains('_', StringComparison.Ordinal)) continue;
+                if (name.Contains('_', StringComparison.Ordinal))
+                {
+                    continue;
+                }
 
                 actual.Add(relativePath + "|" + name);
             }
@@ -117,11 +123,18 @@ public sealed class ThirdPartyContractNamingGuardTests
         {
             var relativePath = sourceFile.RelativePath;
             var code = sourceFile.Code;
-            if (relativePath.StartsWith(AppleModelsDirectory + "/", StringComparison.Ordinal)) continue;
+            if (relativePath.StartsWith(AppleModelsDirectory + "/", StringComparison.Ordinal))
+            {
+                continue;
+            }
 
             foreach (var name in EnumMemberRegex.Matches(code).Select(match => match.Groups["name"].Value))
+            {
                 if (name.Length > 1 && name.All(character => char.IsUpper(character) || char.IsDigit(character) || character == '_') && name.Contains('_', StringComparison.Ordinal))
+                {
                     actual.Add(relativePath + "|" + name);
+                }
+            }
         }
 
         AssertNoNewAndStale(actual, "R3: SCREAMING_SNAKE 枚举成员仅允许 Apple AppStoreServer Models 镜像目录（" + AppleModelsDirectory + "），其余域新增即违规。");
@@ -135,11 +148,18 @@ public sealed class ThirdPartyContractNamingGuardTests
         {
             var relativePath = sourceFile.RelativePath;
             var code = sourceFile.Code;
-            if (relativePath == WechatReturnCodeEnumFile) continue;
+            if (relativePath == WechatReturnCodeEnumFile)
+            {
+                continue;
+            }
 
             foreach (var name in EnumMemberRegex.Matches(code).Select(match => match.Groups["name"].Value))
+            {
                 if (name.Any(char.IsLetter) && name.Any(character => character >= '一' && character <= '鿿'))
+                {
                     actual.Add(relativePath + "|" + name);
+                }
+            }
         }
 
         AssertNoNewAndStale(actual, "R4: 中文枚举成员仅允许 WechatReturnCodeEnum（Senparc 移植，" + WechatReturnCodeEnumFile + "）。");
@@ -162,7 +182,10 @@ public sealed class ThirdPartyContractNamingGuardTests
             foreach (var name in PropertyDeclarationRegex.Matches(code).Select(match => match.Groups["name"].Value))
             {
                 var exemptionKey = relativePath + "|" + name;
-                if (SnakeCaseExemptions.Contains(exemptionKey)) continue;
+                if (SnakeCaseExemptions.Contains(exemptionKey))
+                {
+                    continue;
+                }
 
                 failures.Add($"镜像类属性回潮为小写命名：{relativePath}|{name}");
             }
@@ -189,7 +212,10 @@ public sealed class ThirdPartyContractNamingGuardTests
         foreach (var file in Directory.EnumerateFiles(RepositoryRoot, "*.cs", SearchOption.AllDirectories))
         {
             var relativePath = Path.GetRelativePath(RepositoryRoot, file).Replace(Path.DirectorySeparatorChar, '/');
-            if (IsBuildOutputPath(relativePath)) continue;
+            if (IsBuildOutputPath(relativePath))
+            {
+                continue;
+            }
 
             yield return new SourceFile(relativePath, StripComments(File.ReadAllText(file)));
         }
@@ -215,7 +241,10 @@ public sealed class ThirdPartyContractNamingGuardTests
     private static string GetRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent;
+        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
+        {
+            directory = directory.Parent;
+        }
 
         return directory?.FullName ?? throw new DirectoryNotFoundException("Could not find GameFrameX.Admin.Unified.slnx.");
     }

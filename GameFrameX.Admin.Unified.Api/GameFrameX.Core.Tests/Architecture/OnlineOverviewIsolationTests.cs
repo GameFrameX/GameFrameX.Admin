@@ -73,15 +73,26 @@ public sealed class OnlineOverviewIsolationTests
         {
             var parameterType = pending.Dequeue();
             var elementType = parameterType.IsArray ? parameterType.GetElementType()! : parameterType;
-            if (elementType.IsGenericType) elementType = elementType.GetGenericArguments()[0];
+            if (elementType.IsGenericType)
+            {
+                elementType = elementType.GetGenericArguments()[0];
+            }
 
-            if (!closure.Add(elementType)) continue;
+            if (!closure.Add(elementType))
+            {
+                continue;
+            }
 
-            if (elementType.Assembly != typeof(GameFrameX.Application.GmCenter.Console.OnlineOverviewQueryService).Assembly) continue;
+            if (elementType.Assembly != typeof(GameFrameX.Application.GmCenter.Console.OnlineOverviewQueryService).Assembly)
+            {
+                continue;
+            }
 
             foreach (var constructor in elementType.GetConstructors())
             foreach (var parameter in constructor.GetParameters())
+            {
                 pending.Enqueue(parameter.ParameterType);
+            }
         }
 
         var offenders = new List<string>();
@@ -93,7 +104,10 @@ public sealed class OnlineOverviewIsolationTests
             }
 
             var sourceFile = LocateTypeSourceFile(closedType);
-            if (sourceFile == null) continue;
+            if (sourceFile == null)
+            {
+                continue;
+            }
 
             offenders.AddRange(ScanFileForTokens(sourceFile, AdministratorConnectionTokens, closedType.Name));
         }
@@ -121,7 +135,10 @@ public sealed class OnlineOverviewIsolationTests
             "OnlineControlledCommandKind 必须严格为 CancelTicket/EndAbnormalMatch/SuspendResumePlayer/MatchIsolation 四值" +
             "（复用矩阵：踢下线/封禁/禁言/发放/撤销资产由 C350/C340 既有端点承载，不得并入本枚举），实际:" + string.Join(",", actualNames));
 
-        foreach (var pair in expected) Assert.Equal(pair.Value, Convert.ToInt32(global::System.Enum.Parse(enumType, pair.Key.ToString())));
+        foreach (var pair in expected)
+        {
+            Assert.Equal(pair.Value, Convert.ToInt32(global::System.Enum.Parse(enumType, pair.Key.ToString())));
+        }
     }
 
     [Fact]
@@ -152,7 +169,10 @@ public sealed class OnlineOverviewIsolationTests
     private static List<string> ScanFilesForTokens(IEnumerable<string> files, string[] tokens)
     {
         var offenders = new List<string>();
-        foreach (var file in files) offenders.AddRange(ScanFileForTokens(file, tokens, null));
+        foreach (var file in files)
+        {
+            offenders.AddRange(ScanFileForTokens(file, tokens, null));
+        }
 
         return offenders;
     }
@@ -162,11 +182,13 @@ public sealed class OnlineOverviewIsolationTests
         var offenders = new List<string>();
         var source = File.ReadAllText(file);
         foreach (var token in tokens)
+        {
             if (source.Contains(token, StringComparison.Ordinal))
             {
                 var location = typeName ?? Path.GetRelativePath(RepositoryRoot, file);
                 offenders.Add($"{location} → {token}");
             }
+        }
 
         return offenders;
     }
@@ -177,7 +199,10 @@ public sealed class OnlineOverviewIsolationTests
     /// </summary>
     private static string? LocateTypeSourceFile(Type type)
     {
-        if (type.IsInterface || type.IsEnum || type.IsPrimitive || type == typeof(string) || type == typeof(object)) return null;
+        if (type.IsInterface || type.IsEnum || type.IsPrimitive || type == typeof(string) || type == typeof(object))
+        {
+            return null;
+        }
 
         var candidates = Directory.EnumerateFiles(ApplicationGameSourceDirectory, type.Name + ".cs", SearchOption.AllDirectories).ToList();
         return candidates.Count == 1 ? candidates[0] : null;
@@ -186,7 +211,10 @@ public sealed class OnlineOverviewIsolationTests
     private static string GetRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent!;
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
+        {
+            directory = directory.Parent!;
+        }
 
         return directory?.FullName ?? throw new InvalidOperationException("Repository root not found from " + AppContext.BaseDirectory);
     }

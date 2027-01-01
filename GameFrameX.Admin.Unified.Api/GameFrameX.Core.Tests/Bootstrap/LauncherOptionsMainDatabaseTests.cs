@@ -112,13 +112,19 @@ public class LauncherOptionsMainDatabaseTests
         var original = values.Keys.Select(Environment.GetEnvironmentVariable).ToList();
         try
         {
-            foreach (var pair in values) Environment.SetEnvironmentVariable(pair.Key, pair.Value);
+            foreach (var pair in values)
+            {
+                Environment.SetEnvironmentVariable(pair.Key, pair.Value);
+            }
 
             action();
         }
         finally
         {
-            foreach (var (key, value) in values.Keys.Zip(original)) Environment.SetEnvironmentVariable(key, value);
+            foreach (var (key, value) in values.Keys.Zip(original))
+            {
+                Environment.SetEnvironmentVariable(key, value);
+            }
         }
     }
 }

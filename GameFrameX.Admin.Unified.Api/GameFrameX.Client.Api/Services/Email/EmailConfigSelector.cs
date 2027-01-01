@@ -15,7 +15,11 @@ public static class EmailConfigSelector
         long applicationId, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(database);
-        if (applicationId <= 0) throw new InvalidOperationException("邮件配置缺少可信应用归属");
+        if (applicationId <= 0)
+        {
+            throw new InvalidOperationException("邮件配置缺少可信应用归属");
+        }
+
         var purposes = purpose > 0 ? new[] { purpose, 0 } : new[] { 0 };
         foreach (var candidate in purposes)
         {
@@ -25,7 +29,10 @@ public static class EmailConfigSelector
                 .OrderByDescending(c => c.UpdateTime)
                 .OrderByDescending(c => c.Id)
                 .FirstAsync(cancellationToken);
-            if (entity != null) return entity;
+            if (entity != null)
+            {
+                return entity;
+            }
         }
 
         return null;

@@ -36,7 +36,10 @@ public sealed class AdminEndpointParameterShapeContractTests
         {
             var method = action.MethodInfo;
             var violation = DescribeParameterShapeViolation(method.GetParameters());
-            if (violation != null) actual.Add(GetDeclaringTypeName(method) + "." + method.Name + " —— " + violation);
+            if (violation != null)
+            {
+                actual.Add(GetDeclaringTypeName(method) + "." + method.Name + " —— " + violation);
+            }
         }
 
         AssertNoNewAndNoStale(actual, ParameterShapeLegacy);
@@ -45,22 +48,43 @@ public sealed class AdminEndpointParameterShapeContractTests
     /// <summary>返回违规描述；合规返回 null。规则见类头注释。</summary>
     private static string? DescribeParameterShapeViolation(ParameterInfo[] parameters)
     {
-        if (parameters.Length == 0) return null;
+        if (parameters.Length == 0)
+        {
+            return null;
+        }
 
-        if (parameters.Length >= 2) return "散参数/混合绑定（参数数 " + parameters.Length + "，须收敛为单一 Request 对象）";
+        if (parameters.Length >= 2)
+        {
+            return "散参数/混合绑定（参数数 " + parameters.Length + "，须收敛为单一 Request 对象）";
+        }
 
         var parameterType = parameters[0].ParameterType;
 
-        if (IsDynamicShape(parameterType)) return "动态参数（object/dynamic/ExpandoObject 零容忍）";
+        if (IsDynamicShape(parameterType))
+        {
+            return "动态参数（object/dynamic/ExpandoObject 零容忍）";
+        }
 
-        if (IsFileUploadShape(parameterType)) return null;
+        if (IsFileUploadShape(parameterType))
+        {
+            return null;
+        }
 
-        if (IsSimpleType(parameterType)) return null;
+        if (IsSimpleType(parameterType))
+        {
+            return null;
+        }
 
         var typeName = GetShapeTypeName(parameterType);
-        if (typeName.EndsWith("Entity", StringComparison.Ordinal)) return "Entity 直传入参（系统字段进入请求契约，越权攻击面；须拆 Request DTO）";
+        if (typeName.EndsWith("Entity", StringComparison.Ordinal))
+        {
+            return "Entity 直传入参（系统字段进入请求契约，越权攻击面；须拆 Request DTO）";
+        }
 
-        if (typeName.EndsWith("Request", StringComparison.Ordinal) || typeName.EndsWith("Input", StringComparison.Ordinal)) return null;
+        if (typeName.EndsWith("Request", StringComparison.Ordinal) || typeName.EndsWith("Input", StringComparison.Ordinal))
+        {
+            return null;
+        }
 
         return "入参非对象化 Request DTO（" + typeName + " 不符合 *Request/*Input 命名约定）";
     }
@@ -74,12 +98,21 @@ public sealed class AdminEndpointParameterShapeContractTests
 
     private static bool IsFileUploadShape(Type type)
     {
-        if (typeof(IFormFile).IsAssignableFrom(type)) return true;
+        if (typeof(IFormFile).IsAssignableFrom(type))
+        {
+            return true;
+        }
 
-        if (!type.IsGenericType) return false;
+        if (!type.IsGenericType)
+        {
+            return false;
+        }
 
         var definition = type.GetGenericTypeDefinition();
-        if (definition != typeof(List<>) && definition != typeof(IList<>) && definition != typeof(IEnumerable<>) && definition != typeof(ICollection<>)) return false;
+        if (definition != typeof(List<>) && definition != typeof(IList<>) && definition != typeof(IEnumerable<>) && definition != typeof(ICollection<>))
+        {
+            return false;
+        }
 
         return typeof(IFormFile).IsAssignableFrom(type.GetGenericArguments()[0]);
     }
@@ -109,7 +142,10 @@ public sealed class AdminEndpointParameterShapeContractTests
     private static string GetDeclaringTypeName(MethodInfo method)
     {
         var declaringType = method.DeclaringType!;
-        if (declaringType.IsGenericType) return declaringType.GetGenericTypeDefinition().Name;
+        if (declaringType.IsGenericType)
+        {
+            return declaringType.GetGenericTypeDefinition().Name;
+        }
 
         return declaringType.Name;
     }

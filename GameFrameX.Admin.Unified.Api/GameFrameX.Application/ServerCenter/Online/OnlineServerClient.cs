@@ -68,7 +68,10 @@ public sealed class OnlineServerClient : IOnlineServerClient
             ? await _gameAreaRepository.AsQueryable().Filter(null, true)
                 .Where(area => area.IsDeleted == false).FirstAsync(area => area.Id == scope.ServerId)
             : await _gameAreaRepository.GetFirstAsync(u => u.Id == scope.ServerId);
-        if (gameArea == null) throw BusinessError.Oh(OnlineErrorCode.ServerScopeDenied);
+        if (gameArea == null)
+        {
+            throw BusinessError.Oh(OnlineErrorCode.ServerScopeDenied);
+        }
 
         return _endpointResolver.Resolve(gameArea, action);
     }
@@ -81,16 +84,27 @@ public sealed class OnlineServerClient : IOnlineServerClient
     private static TResponse Unwrap<TResponse>(string content, string url) where TResponse : class
     {
         var envelope = content.ToHttpJsonResult<OnlineApiResponse<TResponse>>();
-        if (!envelope.IsSuccess) throw new InvalidOperationException($"调用 Online 管理接口失败（{url}）：{envelope.Message}");
+        if (!envelope.IsSuccess)
+        {
+            throw new InvalidOperationException($"调用 Online 管理接口失败（{url}）：{envelope.Message}");
+        }
 
         var response = envelope.Data;
-        if (response == null) throw new InvalidOperationException($"Online 管理接口响应体为空或不可解析（{url}）");
+        if (response == null)
+        {
+            throw new InvalidOperationException($"Online 管理接口响应体为空或不可解析（{url}）");
+        }
 
         if (response.Code != 0)
             // Online 非 0 协议码 → 3xx 镜像段按段级映射抛 BusinessError。
+        {
             throw BusinessError.Oh(MapToMirrorCode(response.Code));
+        }
 
-        if (response.Data == null) throw new InvalidOperationException($"Online 管理接口成功响应缺少 Data 载荷（{url}）");
+        if (response.Data == null)
+        {
+            throw new InvalidOperationException($"Online 管理接口成功响应缺少 Data 载荷（{url}）");
+        }
 
         return response.Data;
     }
@@ -112,15 +126,20 @@ public sealed class OnlineServerClient : IOnlineServerClient
         };
         var payload = JsonElement.Parse(JsonHelper.SerializeToUtf8Bytes(request, JsonSerializerOptions.Default));
         if (payload.ValueKind == JsonValueKind.Object)
+        {
             foreach (var property in payload.EnumerateObject())
             {
                 var allowed = dispatchKey == null
                     ? BusinessPayloadKeys.Contains(property.Name) && !property.Name.Equals("ServerId", StringComparison.OrdinalIgnoreCase)
                     : property.NameEquals(dispatchKey) || property.NameEquals("Reason");
-                if (!allowed) continue;
+                if (!allowed)
+                {
+                    continue;
+                }
 
                 merged[property.Name] = property.Value;
             }
+        }
 
         merged["ServerId"] = scope.ServerId;
         return merged;
@@ -133,21 +152,45 @@ public sealed class OnlineServerClient : IOnlineServerClient
     /// </summary>
     private static OnlineErrorCode MapToMirrorCode(int onlineCode)
     {
-        if (onlineCode >= 1000 && onlineCode < 2000) return OnlineErrorCode.InternalError;
+        if (onlineCode >= 1000 && onlineCode < 2000)
+        {
+            return OnlineErrorCode.InternalError;
+        }
 
-        if (onlineCode >= 2000 && onlineCode < 3000) return OnlineErrorCode.SessionInvalid;
+        if (onlineCode >= 2000 && onlineCode < 3000)
+        {
+            return OnlineErrorCode.SessionInvalid;
+        }
 
-        if (onlineCode >= 3000 && onlineCode < 4000) return OnlineErrorCode.ScopeDenied;
+        if (onlineCode >= 3000 && onlineCode < 4000)
+        {
+            return OnlineErrorCode.ScopeDenied;
+        }
 
-        if (onlineCode >= 4000 && onlineCode < 5000) return OnlineErrorCode.ParameterInvalid;
+        if (onlineCode >= 4000 && onlineCode < 5000)
+        {
+            return OnlineErrorCode.ParameterInvalid;
+        }
 
-        if (onlineCode >= 5000 && onlineCode < 6000) return OnlineErrorCode.StateOperationForbidden;
+        if (onlineCode >= 5000 && onlineCode < 6000)
+        {
+            return OnlineErrorCode.StateOperationForbidden;
+        }
 
-        if (onlineCode >= 6000 && onlineCode < 7000) return OnlineErrorCode.DuplicateRequest;
+        if (onlineCode >= 6000 && onlineCode < 7000)
+        {
+            return OnlineErrorCode.DuplicateRequest;
+        }
 
-        if (onlineCode >= 7000 && onlineCode < 8000) return OnlineErrorCode.RateLimitExceeded;
+        if (onlineCode >= 7000 && onlineCode < 8000)
+        {
+            return OnlineErrorCode.RateLimitExceeded;
+        }
 
-        if (onlineCode >= 8000 && onlineCode < 9000) return OnlineErrorCode.ServiceBusy;
+        if (onlineCode >= 8000 && onlineCode < 9000)
+        {
+            return OnlineErrorCode.ServiceBusy;
+        }
 
         return OnlineErrorCode.InternalError;
     }

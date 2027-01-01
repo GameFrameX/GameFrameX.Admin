@@ -65,6 +65,7 @@ public class GameFeatureSwitchController : BaseController
         };
 
         if (!response.Unchanged)
+        {
             response.Switches = result.Switches
                 .Select(item => new FeatureSwitchItemResponse
                 {
@@ -74,6 +75,7 @@ public class GameFeatureSwitchController : BaseController
                     EndTime = ToUnixSeconds(item.EndTime)
                 })
                 .ToList();
+        }
 
         return HttpJsonResultData<FeatureSwitchResponse>.Success(response);
     }
@@ -88,7 +90,10 @@ public class GameFeatureSwitchController : BaseController
     {
         var values = new List<string> { packageName };
         var masterName = _packageResolver.Resolve(packageName, applicationId);
-        if (!string.IsNullOrWhiteSpace(masterName) && !string.Equals(masterName, packageName, StringComparison.Ordinal)) values.Add(masterName);
+        if (!string.IsNullOrWhiteSpace(masterName) && !string.Equals(masterName, packageName, StringComparison.Ordinal))
+        {
+            values.Add(masterName);
+        }
 
         return values.Distinct(StringComparer.Ordinal).ToArray();
     }

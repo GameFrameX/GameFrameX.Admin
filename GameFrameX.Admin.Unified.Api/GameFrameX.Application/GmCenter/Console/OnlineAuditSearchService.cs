@@ -95,15 +95,25 @@ public class OnlineAuditSearchService
 
     private static SearchCursor? ResolveCursor(string? cursor)
     {
-        if (string.IsNullOrWhiteSpace(cursor)) return null;
+        if (string.IsNullOrWhiteSpace(cursor))
+        {
+            return null;
+        }
+
         var parts = cursor.Split(':', 2);
-        if (!long.TryParse(parts[0], out var time) || (parts.Length == 2 && parts[1].Length == 0)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        if (!long.TryParse(parts[0], out var time) || (parts.Length == 2 && parts[1].Length == 0))
+        {
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
+
         if (parts.Length == 2)
         {
             var key = parts[1];
             if (key.Length < 2 || !"ABCD".Contains(key[0])
                                || (key[0] != 'B' && (key.Length != 21 || !long.TryParse(key.AsSpan(1), out var id) || id.ToString("D20") != key[1..])))
+            {
                 throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+            }
         }
 
         return new SearchCursor(time, parts.Length == 2 ? parts[1] : null);
@@ -157,7 +167,9 @@ public class OnlineAuditSearchService
     {
         if (!input.ServerId.HasValue)
             // 作用域未锚定：本地两来源仍全量检索，本来源静默跳过（非错误）。
+        {
             return new List<OnlineAuditSearchEntryResponse>();
+        }
 
         var scope = await _scopeContextFactory.CreateAsync(input.ServerId.Value, "audit-search");
         var mapped = new List<OnlineAuditSearchEntryResponse>();
@@ -180,20 +192,33 @@ public class OnlineAuditSearchService
             foreach (var entry in data.Items.Select(OnlineAuditSourceMap.FromOnlineAuditEvent))
             {
                 entry.ServerId = input.ServerId;
-                if (IsAfter(entry, cursor) && MatchesFilters(entry, input)) mapped.Add(entry);
+                if (IsAfter(entry, cursor) && MatchesFilters(entry, input))
+                {
+                    mapped.Add(entry);
+                }
             }
 
             mapped = mapped.OrderByDescending(entry => entry.OccurredAt).ThenBy(entry => entry.SortKey, StringComparer.Ordinal)
                 .DistinctBy(entry => entry.SortKey).Take(input.PageSize + 1).ToList();
-            if (!data.HasMore) break;
+            if (!data.HasMore)
+            {
+                break;
+            }
+
             if (data.DescendingTime && data.Items.Count > 0)
             {
                 var window = local.Concat(mapped).OrderByDescending(entry => entry.OccurredAt).Take(input.PageSize + 1).ToList();
-                if (window.Count > input.PageSize && data.Items[^1].OccurredAt < window[^1].OccurredAt) break;
+                if (window.Count > input.PageSize && data.Items[^1].OccurredAt < window[^1].OccurredAt)
+                {
+                    break;
+                }
             }
 
             remoteCursor = data.NextCursor;
-            if (string.IsNullOrEmpty(remoteCursor) || !visited.Add(remoteCursor)) throw new InvalidDataException("在线审计来源返回无效游标");
+            if (string.IsNullOrEmpty(remoteCursor) || !visited.Add(remoteCursor))
+            {
+                throw new InvalidDataException("在线审计来源返回无效游标");
+            }
         } while (true);
 
         return mapped;
@@ -205,10 +230,16 @@ public class OnlineAuditSearchService
     /// </summary>
     private static long? ResolveOnlineWindowEnd(long? endTime, long? cursorSeconds)
     {
-        if (!cursorSeconds.HasValue) return endTime;
+        if (!cursorSeconds.HasValue)
+        {
+            return endTime;
+        }
 
         var cursorTime = cursorSeconds.Value;
-        if (!endTime.HasValue) return cursorTime;
+        if (!endTime.HasValue)
+        {
+            return cursorTime;
+        }
 
         return Math.Min(endTime.Value, cursorTime);
     }
@@ -266,7 +297,11 @@ public class OnlineAuditSearchService
         {
             var rows = await batch.Take(size).ToListAsync();
             matches.AddRange(rows.Select(map).Where(entry => IsAfter(entry, cursor) && MatchesFilters(entry, input)));
-            if (rows.Count < size) break;
+            if (rows.Count < size)
+            {
+                break;
+            }
+
             var last = map(rows[^1]);
             batch = after(query.Clone(), last.OccurredAt, long.Parse(last.SortKey[1..]));
         }
@@ -280,13 +315,25 @@ public class OnlineAuditSearchService
     /// </summary>
     private static bool MatchesFilters(OnlineAuditSearchEntryResponse entry, PageOnlineAuditSearchRequest input)
     {
-        if (!string.IsNullOrWhiteSpace(input.Operator) && !entry.OperatorIdentifier.Contains(input.Operator, StringComparison.OrdinalIgnoreCase)) return false;
+        if (!string.IsNullOrWhiteSpace(input.Operator) && !entry.OperatorIdentifier.Contains(input.Operator, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
 
-        if (!string.IsNullOrWhiteSpace(input.TargetPlayerId) && !string.Equals(entry.TargetPlayerIdentifier, input.TargetPlayerId, StringComparison.Ordinal)) return false;
+        if (!string.IsNullOrWhiteSpace(input.TargetPlayerId) && !string.Equals(entry.TargetPlayerIdentifier, input.TargetPlayerId, StringComparison.Ordinal))
+        {
+            return false;
+        }
 
-        if (input.ServerId.HasValue && entry.ServerId != input.ServerId.Value) return false;
+        if (input.ServerId.HasValue && entry.ServerId != input.ServerId.Value)
+        {
+            return false;
+        }
 
-        if (!string.IsNullOrWhiteSpace(input.CommandKind) && !entry.CommandType.Contains(input.CommandKind, StringComparison.OrdinalIgnoreCase)) return false;
+        if (!string.IsNullOrWhiteSpace(input.CommandKind) && !entry.CommandType.Contains(input.CommandKind, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
 
         return true;
     }

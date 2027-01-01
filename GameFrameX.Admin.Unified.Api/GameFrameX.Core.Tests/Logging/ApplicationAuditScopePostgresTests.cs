@@ -54,7 +54,11 @@ public sealed class ApplicationAuditScopePostgresTests
                 context.Items["AuthorizedSourceModule"] = "applicationMember";
             }
 
-            if (scope == "Global") context.Items["AuthorizedPlatformAction"] = true;
+            if (scope == "Global")
+            {
+                context.Items["AuthorizedPlatformAction"] = true;
+            }
+
             var method = typeof(ApplicationMemberService).GetMethod(nameof(ApplicationMemberService.PageAsync))!;
             await fixture.CaptureAsync(context, method, () => Task.FromResult<object?>(new { Password = "private-password", Value = "scoped-data" }), failure, visit ? "logout" : "page");
             var db = fixture.Host.Db;
@@ -66,9 +70,13 @@ public sealed class ApplicationAuditScopePostgresTests
             else
             {
                 if (visit)
+                {
                     row = Assert.Single(await db.Queryable<SystemLogVisitEntity>().ToListAsync());
+                }
                 else
+                {
                     row = scope == "Application" ? Assert.Single(await db.Queryable<LogOperationEntity>().ToListAsync()) : Assert.Single(await db.Queryable<SystemLogOperationEntity>().ToListAsync());
+                }
             }
 
             Assert.Equal(scope, row.EventScope);
@@ -163,7 +171,11 @@ public sealed class ApplicationAuditScopePostgresTests
         using (var fixture = new Fixture())
         {
             var context = fixture.Context();
-            if (methodName == nameof(SystemAuthService.LoginAsync)) context.User = new ClaimsPrincipal(new ClaimsIdentity());
+            if (methodName == nameof(SystemAuthService.LoginAsync))
+            {
+                context.User = new ClaimsPrincipal(new ClaimsIdentity());
+            }
+
             await fixture.CaptureAsync(context, typeof(SystemAuthService).GetMethod(methodName)!, () => Task.FromResult<object?>(new { Account = "login-account" }), route: methodName == nameof(SystemAuthService.Logout) ? "logout" : "login", input: new { Account = "login-account" });
             if (methodName == nameof(SystemAuthService.Logout))
             {
@@ -239,7 +251,11 @@ public sealed class ApplicationAuditScopePostgresTests
                 var result = new ActionExecutedContext(actionContext, new List<IFilterMetadata>(), this);
                 try
                 {
-                    if (failure) throw new InvalidOperationException("probe-failure");
+                    if (failure)
+                    {
+                        throw new InvalidOperationException("probe-failure");
+                    }
+
                     result.Result = new ObjectResult(await action());
                 }
                 catch (Exception exception)

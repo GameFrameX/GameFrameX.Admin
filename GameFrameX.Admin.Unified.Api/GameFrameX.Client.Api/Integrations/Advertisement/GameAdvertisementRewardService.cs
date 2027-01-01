@@ -82,7 +82,10 @@ public sealed class GameAdvertisementRewardService
     private Task<AdvertisementRewardReceiveResult> ReceiveAsync(string providerCanonical)
     {
         var handler = _advertisementCallbackFactory.GetHandler(providerCanonical);
-        if (handler == null) return Task.FromResult(Fail(CodeGeneral, $"不支持的平台: {providerCanonical}", null));
+        if (handler == null)
+        {
+            return Task.FromResult(Fail(CodeGeneral, $"不支持的平台: {providerCanonical}", null));
+        }
 
         return ReceiveAsyncCore(providerCanonical, handler.Verify, handler.ResolvePlayerAsync);
     }
@@ -96,10 +99,16 @@ public sealed class GameAdvertisementRewardService
     {
         // 1. 取配置
         var advertisementOptions = await _optionsProvider.GetAdvertisementCallbackOptionsAsync();
-        if (advertisementOptions == null || string.IsNullOrWhiteSpace(advertisementOptions.ConfigJson)) return Fail(CodeGeneral, "未配置广告回调验签", null);
+        if (advertisementOptions == null || string.IsNullOrWhiteSpace(advertisementOptions.ConfigJson))
+        {
+            return Fail(CodeGeneral, "未配置广告回调验签", null);
+        }
 
         var query = _httpContextAccessor.HttpContext?.Request?.Query;
-        if (query == null) return Fail(CodeGeneral, "缺少请求上下文", null);
+        if (query == null)
+        {
+            return Fail(CodeGeneral, "缺少请求上下文", null);
+        }
 
         // 2 + 3. 解析 Option + schema 取参 + 验签
         OptionVerification verification;
@@ -116,9 +125,14 @@ public sealed class GameAdvertisementRewardService
         var payload = verification.Payload;
         if (!payload.IsValid)
             // 验签失败 fail closed：不查角色、不写账本、不发奖
+        {
             return Fail(CodeSignatureFailed, "签名验证失败", null);
+        }
 
-        if (string.IsNullOrWhiteSpace(payload.TransactionId)) return Fail(CodeSignatureFailed, "签名验证失败", null);
+        if (string.IsNullOrWhiteSpace(payload.TransactionId))
+        {
+            return Fail(CodeSignatureFailed, "签名验证失败", null);
+        }
 
         // 先验证角色与分包归属，再占位或回放，避免跨应用回调污染账本。
         PlayerResolution? resolution;
@@ -136,13 +150,24 @@ public sealed class GameAdvertisementRewardService
         var package = await CommerceOwnership.CallbackPackageAsync(database, context);
         if (package == null || package.Id != advertisementOptions.PackageId || resolution?.Player == null
             || resolution.Player.UserId != resolution.UserId)
+        {
             return Fail(CodeGeneral, "角色或区服不存在", null);
+        }
+
         var area = await _areaRepository.AsQueryable().Filter(null, true).FirstAsync(x => x.Id == resolution.Player.AreaId && x.IsDeleted == false && x.ApplicationId == package.ApplicationId);
-        if (area == null) return Fail(CodeGeneral, "角色或区服不存在", null);
+        if (area == null)
+        {
+            return Fail(CodeGeneral, "角色或区服不存在", null);
+        }
+
         var normalizedProvider = ClientApiOptionsProvider.NormalizeAdvertisementProvider(providerCanonical);
         var idempotencyKey = $"adreward:{package.Id}:{normalizedProvider}:{payload.TransactionId}";
         var previous = await _rewardRepository.GetFirstAsync(x => x.PackageId == package.Id && x.IdempotencyKey == idempotencyKey);
-        if (previous != null && (previous.PackageId != package.Id || previous.AreaId != area.Id || previous.PlayerId != resolution.Player.Id.ToString() || previous.UserId != resolution.UserId)) return Fail(CodeGeneral, "回调归属不一致", null);
+        if (previous != null && (previous.PackageId != package.Id || previous.AreaId != area.Id || previous.PlayerId != resolution.Player.Id.ToString() || previous.UserId != resolution.UserId))
+        {
+            return Fail(CodeGeneral, "回调归属不一致", null);
+        }
+
         var ledgerTemplate = BuildLedger(providerCanonical, package.Id, idempotencyKey, payload, resolution, TimerHelper.UnixTimeSeconds());
         var store = new AdvertisementRewardLedgerIdempotencyStore(_rewardRepository, ledgerTemplate);
         var coordinator = new IdempotencyCoordinator(store, SystemClock.Instance, AdvertisementRewardLedgerIdempotencyStore.CreateCoordinatorOptions());
@@ -150,11 +175,15 @@ public sealed class GameAdvertisementRewardService
         var decision = await coordinator.BeginAsync(new IdempotencyBeginRequest(AdvertisementRewardLedgerIdempotencyStore.IdempotencyScope, idempotencyKey, AdvertisementRewardLedgerIdempotencyStore.RequestDigest));
         if (decision.DecisionKind == IdempotencyDecisionKind.Replay)
             // 已核验本次归属与首次账本一致，只回放结果，不重复发奖。
+        {
             return new AdvertisementRewardReceiveResult(true, CodeGeneral, "奖励已发放", idempotencyKey, AdvertisementRewardStatusEnum.Success);
+        }
 
         if (decision.DecisionKind == IdempotencyDecisionKind.Busy)
             // 并发占位未落定（Pending 等待超时）：稍后重试
+        {
             return new AdvertisementRewardReceiveResult(false, CodeGeneral, "奖励发放处理中", idempotencyKey, AdvertisementRewardStatusEnum.Pending);
+        }
 
 
         // 7. 发放
@@ -173,14 +202,21 @@ public sealed class GameAdvertisementRewardService
                     PlayerId = resolution.Player.Id,
                     IsTest = payload.IsSandbox
                 };
-                if (payload.AdvertisementPackageId.HasValue) request.AdPackageId = payload.AdvertisementPackageId.Value;
+                if (payload.AdvertisementPackageId.HasValue)
+                {
+                    request.AdPackageId = payload.AdvertisementPackageId.Value;
+                }
 
                 var httpResponse = await _httpClient.PostJsonToStringAsync(GameServerEndpointUrlBuilder.Build(area, GameServerEndpointKindEnum.Fulfillment, "req_player_send_advertisement_item"), request);
                 var resultData = httpResponse.ToHttpJsonResult<GameAdWebHookController.PlayerSendAdvertisementItemResponse>();
                 if (resultData.IsSuccess)
+                {
                     dispatchSuccess = true;
+                }
                 else
+                {
                     failureReason = resultData.Message;
+                }
             }
         }
         catch (Exception ex)
@@ -243,7 +279,10 @@ public sealed class GameAdvertisementRewardService
 
     private static string Truncate(string value, int maxLength)
     {
-        if (string.IsNullOrEmpty(value)) return value;
+        if (string.IsNullOrEmpty(value))
+        {
+            return value;
+        }
 
         return value.Length <= maxLength ? value : value.Substring(0, maxLength);
     }

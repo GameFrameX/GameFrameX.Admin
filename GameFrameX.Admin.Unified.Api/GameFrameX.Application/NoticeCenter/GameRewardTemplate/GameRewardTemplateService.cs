@@ -77,10 +77,17 @@ public class GameRewardTemplateService
     {
         var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameRewardTemplate/copySnapshot");
         var entity = await Repository.GetFirstAsync(u => u.Id == input.Id && u.ApplicationId == applicationId && u.IsDeleted == false);
-        if (entity == null) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (entity == null)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
+
         await GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context, entity, applicationId);
 
-        if (entity.IsEnabled == false) throw BusinessError.Oh(MailCampaignErrorCode.TemplateDisabled);
+        if (entity.IsEnabled == false)
+        {
+            throw BusinessError.Oh(MailCampaignErrorCode.TemplateDisabled);
+        }
 
         ValidateRewardItemsJson(entity.RewardItemsJson);
         return new GameRewardTemplateSnapshotResponse
@@ -115,7 +122,10 @@ public class GameRewardTemplateService
 
     private static void ValidateRewardItemsJson(string rewardItemsJson)
     {
-        if (string.IsNullOrWhiteSpace(rewardItemsJson)) throw BusinessError.Oh(MailCampaignErrorCode.RewardsRequired);
+        if (string.IsNullOrWhiteSpace(rewardItemsJson))
+        {
+            throw BusinessError.Oh(MailCampaignErrorCode.RewardsRequired);
+        }
 
         List<GamePropItem> items;
         try
@@ -127,19 +137,34 @@ public class GameRewardTemplateService
             throw new BusinessException(MailCampaignErrorCode.RewardsInvalid, innerException: exception);
         }
 
-        if (items == null || items.Count == 0) throw BusinessError.Oh(MailCampaignErrorCode.RewardsRequired);
+        if (items == null || items.Count == 0)
+        {
+            throw BusinessError.Oh(MailCampaignErrorCode.RewardsRequired);
+        }
 
-        if (items.Any(u => u.Count <= 0)) throw BusinessError.Oh(MailCampaignErrorCode.RewardQuantityInvalid);
+        if (items.Any(u => u.Count <= 0))
+        {
+            throw BusinessError.Oh(MailCampaignErrorCode.RewardQuantityInvalid);
+        }
 
-        if (items.Any(u => u.Id <= 0 && u.ItemId <= 0)) throw BusinessError.Oh(MailCampaignErrorCode.RewardItemRequired);
+        if (items.Any(u => u.Id <= 0 && u.ItemId <= 0))
+        {
+            throw BusinessError.Oh(MailCampaignErrorCode.RewardItemRequired);
+        }
     }
 
     private async Task ValidateGroupAsync(long groupId)
     {
-        if (groupId <= 0) throw BusinessError.Oh(MailCampaignErrorCode.TemplateGroupRequired);
+        if (groupId <= 0)
+        {
+            throw BusinessError.Oh(MailCampaignErrorCode.TemplateGroupRequired);
+        }
 
         var group = await _groupRepository.GetFirstAsync(u => u.Id == groupId && u.IsEnabled != false);
-        if (group == null) throw BusinessError.Oh(MailCampaignErrorCode.TemplateGroupUnavailable);
+        if (group == null)
+        {
+            throw BusinessError.Oh(MailCampaignErrorCode.TemplateGroupUnavailable);
+        }
     }
 }
 #pragma warning restore CS8602, CS8604, CS8629

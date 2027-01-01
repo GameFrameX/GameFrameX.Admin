@@ -31,12 +31,19 @@ public static class ElasticSearchSetup
 
     private static List<Uri> ResolveServerUris(PlatformLoggingElasticSearchSettings elasticSettings)
     {
-        if (!elasticSettings.IsEnabled || elasticSettings.ServerUris == null || elasticSettings.ServerUris.Count == 0) return new List<Uri> { FallbackUri };
+        if (!elasticSettings.IsEnabled || elasticSettings.ServerUris == null || elasticSettings.ServerUris.Count == 0)
+        {
+            return new List<Uri> { FallbackUri };
+        }
 
         var uris = new List<Uri>(elasticSettings.ServerUris.Count);
         foreach (var raw in elasticSettings.ServerUris)
+        {
             if (Uri.TryCreate(raw, UriKind.Absolute, out var uri))
+            {
                 uris.Add(uri);
+            }
+        }
 
         return uris.Count == 0 ? new List<Uri> { FallbackUri } : uris;
     }

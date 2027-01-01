@@ -18,7 +18,10 @@ public static class ChannelTransactionRecorder
     public static async Task<bool> HasConfirmedAsync(ISqlSugarClient database, GamePlayerOrderEntity order)
     {
         var transactionId = TransactionIdOf(order);
-        if (string.IsNullOrEmpty(transactionId)) return false;
+        if (string.IsNullOrEmpty(transactionId))
+        {
+            return false;
+        }
 
         var currency = order.Currency ?? string.Empty;
         return await database.Queryable<GamePlayerOrderChannelTransactionEntity>().AnyAsync(row =>

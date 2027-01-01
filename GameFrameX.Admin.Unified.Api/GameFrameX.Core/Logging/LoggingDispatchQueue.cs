@@ -28,14 +28,19 @@ internal sealed class LoggingDispatchQueue : ILoggingDispatchQueue
 
         if (!_channel.Writer.TryWrite(message))
             // 通道已关闭（宿主停机）：条目立即终结，防止排空等待永久挂起
+        {
             NotifyMessageProcessed();
+        }
     }
 
     public Task WaitDrainedAsync(CancellationToken cancellationToken = default)
     {
         lock (_drainGate)
         {
-            if (_pendingCount == 0) return Task.CompletedTask;
+            if (_pendingCount == 0)
+            {
+                return Task.CompletedTask;
+            }
 
             _drainedSignal ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             return _drainedSignal.Task.WaitAsync(cancellationToken);

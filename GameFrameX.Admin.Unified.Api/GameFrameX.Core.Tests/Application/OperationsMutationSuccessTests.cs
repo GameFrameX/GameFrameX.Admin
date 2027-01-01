@@ -88,8 +88,12 @@ public sealed class OperationsMutationSuccessTests : IClassFixture<OperationsMut
         var body = typeof(T).GetProperties().Where(p => p.CanRead && p.CanWrite)
             .ToDictionary(p => p.Name, p => p.GetValue(entity), StringComparer.OrdinalIgnoreCase);
         foreach (var key in body.Keys.ToArray())
+        {
             if (typeof(T).GetProperty(key)!.PropertyType == typeof(string) && body[key] == null)
+            {
                 body[key] = string.Empty;
+            }
+        }
 
         body[nameof(GameGoodsEntity.ApplicationId)] = _host.B;
         using (var add = await _host.Post($"api/{group}/add", ApplicationTestHost.Member, _host.A, body))
@@ -102,16 +106,36 @@ public sealed class OperationsMutationSuccessTests : IClassFixture<OperationsMut
             Assert.Equal(_host.A, typeof(T).GetProperty(GameFrameX.Core.SqlSugar.ApplicationOwnedEntities.ApplicationIdentifierMember)!.GetValue(stored));
             body[nameof(stored.Id)] = id;
             body[nameof(stored.RowVersion)] = stored.RowVersion;
-            if (body.ContainsKey(nameof(GameGoodsEntity.Description))) body[nameof(GameGoodsEntity.Description)] = "updated-ops";
-            if (body.ContainsKey(nameof(GameAnnouncementEntity.Content))) body[nameof(GameAnnouncementEntity.Content)] = "updated-content";
-            if (body.ContainsKey(nameof(GameCommodityEntity.Number))) body[nameof(GameCommodityEntity.Number)] = 2;
+            if (body.ContainsKey(nameof(GameGoodsEntity.Description)))
+            {
+                body[nameof(GameGoodsEntity.Description)] = "updated-ops";
+            }
+
+            if (body.ContainsKey(nameof(GameAnnouncementEntity.Content)))
+            {
+                body[nameof(GameAnnouncementEntity.Content)] = "updated-content";
+            }
+
+            if (body.ContainsKey(nameof(GameCommodityEntity.Number)))
+            {
+                body[nameof(GameCommodityEntity.Number)] = 2;
+            }
+
             using (var update = await _host.Post($"api/{group}/update", ApplicationTestHost.Member, _host.A, body))
             {
                 await Success(update);
                 stored = await _host.Db.Queryable<T>().InSingleAsync(id);
                 Assert.Equal(_host.A, typeof(T).GetProperty(GameFrameX.Core.SqlSugar.ApplicationOwnedEntities.ApplicationIdentifierMember)!.GetValue(stored));
-                if (body.ContainsKey(nameof(GameGoodsEntity.Description))) Assert.Equal("updated-ops", typeof(T).GetProperty(nameof(GameGoodsEntity.Description))!.GetValue(stored));
-                if (body.ContainsKey(nameof(GameAnnouncementEntity.Content))) Assert.Equal("updated-content", typeof(T).GetProperty(nameof(GameAnnouncementEntity.Content))!.GetValue(stored));
+                if (body.ContainsKey(nameof(GameGoodsEntity.Description)))
+                {
+                    Assert.Equal("updated-ops", typeof(T).GetProperty(nameof(GameGoodsEntity.Description))!.GetValue(stored));
+                }
+
+                if (body.ContainsKey(nameof(GameAnnouncementEntity.Content)))
+                {
+                    Assert.Equal("updated-content", typeof(T).GetProperty(nameof(GameAnnouncementEntity.Content))!.GetValue(stored));
+                }
+
                 using (var foreignDelete = await _host.Post($"api/{group}/delete", ApplicationTestHost.OperatorA, _host.B, new { id }))
                 {
                     Assert.Equal(HttpStatusCode.NotFound, foreignDelete.StatusCode);

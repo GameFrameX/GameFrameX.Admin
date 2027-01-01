@@ -162,13 +162,19 @@ public class HostMainDbConnectionResolverTests
         var originalValues = values.ToDictionary(item => item.Key, item => Environment.GetEnvironmentVariable(item.Key));
         try
         {
-            foreach (var (key, value) in values) Environment.SetEnvironmentVariable(key, value);
+            foreach (var (key, value) in values)
+            {
+                Environment.SetEnvironmentVariable(key, value);
+            }
 
             action();
         }
         finally
         {
-            foreach (var (key, value) in originalValues) Environment.SetEnvironmentVariable(key, value);
+            foreach (var (key, value) in originalValues)
+            {
+                Environment.SetEnvironmentVariable(key, value);
+            }
         }
     }
 }

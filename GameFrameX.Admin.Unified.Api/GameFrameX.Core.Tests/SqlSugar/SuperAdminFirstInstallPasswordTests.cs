@@ -167,8 +167,12 @@ public class SuperAdminFirstInstallPasswordTests : IDisposable
     public void Dispose()
     {
         foreach (var dbPath in _dbPaths)
+        {
             if (File.Exists(dbPath))
+            {
                 File.Delete(dbPath);
+            }
+        }
     }
 
     private SqlSugarScope CreateScope(params string[] configIds)
@@ -231,9 +235,13 @@ public class SuperAdminFirstInstallPasswordTests : IDisposable
         public void Dispose()
         {
             if (_hadValue)
+            {
                 Environment.SetEnvironmentVariable(_name, _originalValue);
+            }
             else
+            {
                 Environment.SetEnvironmentVariable(_name, null);
+            }
         }
     }
 }

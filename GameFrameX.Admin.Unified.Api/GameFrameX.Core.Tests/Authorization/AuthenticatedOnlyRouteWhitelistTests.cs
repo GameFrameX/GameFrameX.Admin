@@ -45,12 +45,16 @@ public sealed class AuthenticatedOnlyRouteWhitelistTests
         {
             if (file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                 || file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            {
                 continue;
+            }
 
             var source = File.ReadAllText(file);
             if (source.Contains("AuthenticatedOnlyRoute", StringComparison.Ordinal)
                 || source.Contains("global_authenticated_only_route", StringComparison.Ordinal))
+            {
                 offenders.Add(Path.GetFileName(file));
+            }
         }
 
         Assert.True(offenders.Count == 0,
@@ -63,7 +67,10 @@ public sealed class AuthenticatedOnlyRouteWhitelistTests
         while (directory != null)
         {
             var candidate = Path.Combine(directory.FullName, projectName, subDirectory);
-            if (Directory.Exists(candidate)) return candidate;
+            if (Directory.Exists(candidate))
+            {
+                return candidate;
+            }
 
             directory = directory.Parent;
         }

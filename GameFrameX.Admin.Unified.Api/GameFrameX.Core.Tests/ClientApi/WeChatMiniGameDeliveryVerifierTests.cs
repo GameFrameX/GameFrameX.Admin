@@ -70,7 +70,10 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
     public void VerifyPush_SafeMode_MissingMessageSignatureOrEncodingKey_Fails(bool configuredKey, bool withSignature)
     {
         var options = WeChatMiniGameDeliveryTests.Options();
-        if (configuredKey) options.MessagePushEncodingAesKey = NewEncodingAesKey();
+        if (configuredKey)
+        {
+            options.MessagePushEncodingAesKey = NewEncodingAesKey();
+        }
 
         var cipherText = EncryptPushMessage(NewEncodingAesKey(), MiniGameApplicationIdentifier, "{}").CipherText;
         var messageSignature = withSignature ? WeChatMiniGameSignature.ComputePushSignature(options.MessagePushToken, Timestamp, Nonce, cipherText) : string.Empty;
@@ -354,9 +357,20 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
             var push = WeChatMiniGameDeliveryTests.BuildDeliveryPush(order, false, false);
             var body = push.Body;
             var signature = push.Signature;
-            if (scenario == "safe-mode-required") options.MessagePushEncodingAesKey = NewEncodingAesKey();
-            if (scenario == "plaintext-signature-tampered") signature = FlipLastCharacter(signature);
-            if (scenario == "malformed-json") body = "not-json";
+            if (scenario == "safe-mode-required")
+            {
+                options.MessagePushEncodingAesKey = NewEncodingAesKey();
+            }
+
+            if (scenario == "plaintext-signature-tampered")
+            {
+                signature = FlipLastCharacter(signature);
+            }
+
+            if (scenario == "malformed-json")
+            {
+                body = "not-json";
+            }
 
             var reply = await NotifyAsync(Controller(db, options), body, "?timestamp=" + push.Timestamp + "&nonce=" + push.Nonce + "&signature=" + signature);
 
@@ -457,7 +471,10 @@ public sealed class WeChatMiniGameDeliveryVerifierTests
         var random = new byte[16];
         RandomNumberGenerator.Fill(random);
         var length = BitConverter.GetBytes(message.Length);
-        if (BitConverter.IsLittleEndian) Array.Reverse(length);
+        if (BitConverter.IsLittleEndian)
+        {
+            Array.Reverse(length);
+        }
 
         var plain = random.Concat(length).Concat(Encoding.UTF8.GetBytes(message)).Concat(Encoding.UTF8.GetBytes(applicationIdentifier)).ToArray();
         var padding = (byte)(32 - plain.Length % 32);

@@ -15,14 +15,20 @@ public static partial class TypeExtension
     {
         // 检查接口类型
         var isTheRawGenericType = type.GetInterfaces().Any(IsTheRawGenericType);
-        if (isTheRawGenericType) return true;
+        if (isTheRawGenericType)
+        {
+            return true;
+        }
 
         // 检查类型
         var currentType = type;
         while (currentType != null && currentType != typeof(object))
         {
             isTheRawGenericType = IsTheRawGenericType(currentType);
-            if (isTheRawGenericType) return true;
+            if (isTheRawGenericType)
+            {
+                return true;
+            }
 
             currentType = currentType.BaseType;
         }

@@ -134,6 +134,7 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                     Assert.Equal(HttpStatusCode.NotFound, absentDetail.StatusCode);
                     var absentJson = await absentDetail.Content.ReadFromJsonAsync<JsonElement>();
                     foreach (var targetId in new[] { foreignSent.Id, brokenAreaMail.Id })
+                    {
                         using (var hidden = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameMail/detail?id={targetId}", readerUser, applicationId: a))
                         {
                             Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
@@ -145,16 +146,19 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                             Assert.Equal(absentJson.GetProperty("code").GetRawText(), json.GetProperty("code").GetRawText());
                             Assert.Equal(absentJson.GetProperty("message").GetString(), json.GetProperty("message").GetString());
                         }
+                    }
 
                     // 3) 运营邮件活动详情同样保持列表与详情一致。
                     using (var ownCampResp = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameMailCampaign/detail?id={ownCampaign.Id}", readerUser, applicationId: a))
                     {
                         Assert.Equal(HttpStatusCode.OK, ownCampResp.StatusCode);
                         foreach (var targetId in new[] { foreignCampaign.Id, brokenCampaign.Id })
+                        {
                             using (var hidden = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameMailCampaign/detail?id={targetId}", readerUser, applicationId: a))
                             {
                                 Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
                             }
+                        }
 
                         // 4) 明确区分缺动作权限（403）与无应用授权（404）。
                         using (var noAction = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameMail/detail?id={ownSent.Id}", pageOnlyUser, applicationId: a))
@@ -252,6 +256,7 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                     Assert.Equal(HttpStatusCode.NotFound, absentDetail.StatusCode);
                     var absentJson = await absentDetail.Content.ReadFromJsonAsync<JsonElement>();
                     foreach (var hiddenId in new[] { orderA.Id, brokenOrder.Id })
+                    {
                         using (var hidden = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gamePlayerOrder/detail?id={hiddenId}", orderReader, applicationId: b))
                         {
                             Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
@@ -262,16 +267,19 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                             Assert.Equal(absentJson.GetProperty("code").GetRawText(), json.GetProperty("code").GetRawText());
                             Assert.Equal(absentJson.GetProperty("message").GetString(), json.GetProperty("message").GetString());
                         }
+                    }
 
                     // 2) 发货账本详情同样校验应用归属与有效区服。
                     using (var ownLedger = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gamePlayerOrderFulfillment/detail?id={ledgerB.Id}", orderReader, applicationId: b))
                     {
                         Assert.Equal(HttpStatusCode.OK, ownLedger.StatusCode);
                         foreach (var hiddenId in new[] { ledgerA.Id, brokenLedgerB.Id })
+                        {
                             using (var hidden = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gamePlayerOrderFulfillment/detail?id={hiddenId}", orderReader, applicationId: b))
                             {
                                 Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
                             }
+                        }
 
                         // 3) 订单只读角色不能触发发信、导出、手工发货、汇总或越权授权。
                         Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, "api/gameMail/send", orderReader, new { id = 1L }, applicationId: b)).StatusCode);
@@ -450,7 +458,9 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                                              $"/Upload/LegacyExport/{legacyUnknown.Id}.xlsx",
                                              $"/Upload/LegacyExport/20250101_orphan_orders_{marker}.xlsx"
                                          })
+                                {
                                     Assert.Equal(HttpStatusCode.NotFound, (await staticClient.GetAsync(staticUrl)).StatusCode);
+                                }
 
                                 // 4) 仅撤销导出权限（保留 page/detail/send）：旧会话重取新导出文件与旧导出文件均 403，发货仍 200 且落账。
                                 await db.Deleteable<RoleMenuEntity>().Where(rm => rm.RoleId == operatorRole && rm.MenuId == exportMenuId).ExecuteCommandAsync();
@@ -496,10 +506,16 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                 }
                 finally
                 {
-                    if (createdFileIds.Count > 0) await db.Deleteable<FileEntity>().Where(row => createdFileIds.Contains(row.Id)).ExecuteCommandAsync();
+                    if (createdFileIds.Count > 0)
+                    {
+                        await db.Deleteable<FileEntity>().Where(row => createdFileIds.Contains(row.Id)).ExecuteCommandAsync();
+                    }
 
                     await staticApp.StopAsync();
-                    if (Directory.Exists(webRoot)) Directory.Delete(webRoot, true);
+                    if (Directory.Exists(webRoot))
+                    {
+                        Directory.Delete(webRoot, true);
+                    }
                 }
             }
         }
@@ -528,10 +544,17 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                 var builder = new StringBuilder();
                 foreach (var entry in archive.Entries)
                 {
-                    if (!entry.FullName.EndsWith(".xml", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!entry.FullName.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
                     if (!entry.FullName.StartsWith("xl/worksheets/", StringComparison.OrdinalIgnoreCase)
                         && !string.Equals(entry.FullName, "xl/sharedStrings.xml", StringComparison.OrdinalIgnoreCase))
+                    {
                         continue;
+                    }
+
                     using (var reader = new StreamReader(entry.Open(), Encoding.UTF8))
                     {
                         builder.AppendLine(reader.ReadToEnd());
@@ -578,10 +601,18 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
     private async Task<T> InsertAsync<T>(T row) where T : class, new()
     {
         foreach (var property in typeof(T).GetProperties().Where(p => p.CanWrite && p.PropertyType == typeof(string)))
+        {
             if (property.GetValue(row) == null && !OrderPackageFixture.IsNullableString(property))
+            {
                 property.SetValue(row, string.Empty);
+            }
+        }
 
-        if (row is GamePlayerOrderEntity order) await OrderPackageFixture.BindAsync(_fixture.Database.Db, order);
+        if (row is GamePlayerOrderEntity order)
+        {
+            await OrderPackageFixture.BindAsync(_fixture.Database.Db, order);
+        }
+
         await _fixture.Database.Db.Insertable(row).ExecuteCommandAsync();
         return row;
     }

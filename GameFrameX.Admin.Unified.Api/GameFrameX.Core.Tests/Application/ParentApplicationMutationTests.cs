@@ -37,7 +37,9 @@ public sealed class ParentApplicationMutationTests
                 typeof(GamePenaltyAppealEntity), typeof(GameRedeemCodeEntity), typeof(GameRedeemCodeUseRecordEntity), typeof(GameAppPlayerProfileEntity));
             foreach (var controller in new[] { "gamePlayer", "gamePenaltyAppeal", "gameRedeemCodeUseRecord" })
             foreach (var action in new[] { "add", "update", "delete" })
+            {
                 await Database.BindEndpointAsync("POST", $"api/{controller}/{action}".ToLowerInvariant(), AuthorizationPipelineDatabase.MailButton);
+            }
 
             await ReloadEndpointCatalogAsync();
         }
@@ -128,6 +130,7 @@ public sealed class ParentApplicationMutationTests
             using (var client = fixture.CreateClient())
             {
                 foreach (var pair in new[] { new { ApplicationId = fixture.ApplicationA, a.Area.Id }, new { ApplicationId = fixture.ApplicationB, b.Area.Id } })
+                {
                     using (var response = await fixture.SendAsync(client, "api/gamePlayer/add", AuthorizationPipelineDatabase.OperatorA,
                                new { AreaId = pair.Id, UserId = 77, Name = "created-player", Description = "created", PlayerId = "77" }, applicationId: pair.ApplicationId))
                     {
@@ -137,14 +140,17 @@ public sealed class ParentApplicationMutationTests
                         Assert.Equal(pair.Id, row.AreaId);
                         Assert.Equal("created-player", row.Name);
                     }
+                }
 
                 var before = await db.Queryable<GamePlayerEntity>().CountAsync();
                 foreach (var areaId in new[] { b.Area.Id, long.MaxValue })
+                {
                     using (var denied = await fixture.SendAsync(client, "api/gamePlayer/add", AuthorizationPipelineDatabase.Member,
                                new { AreaId = areaId, UserId = 77, Name = "rejected-player", Description = "rejected", PlayerId = "77" }, applicationId: fixture.ApplicationA))
                     {
                         Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
                     }
+                }
 
                 Assert.Equal(before, await db.Queryable<GamePlayerEntity>().CountAsync());
             }
@@ -318,8 +324,12 @@ public sealed class ParentApplicationMutationTests
     private static async Task<T> InsertAsync<T>(ISqlSugarClient db, T entity) where T : class, new()
     {
         foreach (var property in typeof(T).GetProperties().Where(p => p.PropertyType == typeof(string) && p.CanWrite))
+        {
             if (property.GetValue(entity) == null)
+            {
                 property.SetValue(entity, string.Empty);
+            }
+        }
 
         await db.Insertable(entity).ExecuteCommandAsync();
         return entity;

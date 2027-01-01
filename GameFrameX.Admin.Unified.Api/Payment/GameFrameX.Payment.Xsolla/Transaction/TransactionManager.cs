@@ -141,7 +141,10 @@ public class TransactionManager
     /// <returns>交易为 <c>null</c> 或状态不是成功状态时返回 <c>false</c>，否则返回 <c>true</c> / <c>false</c> when the transaction is <c>null</c> or its status is not a success status; otherwise <c>true</c></returns>
     public static bool IsTransactionSuccessful(XsollaTransaction transaction)
     {
-        if (transaction == null) return false;
+        if (transaction == null)
+        {
+            return false;
+        }
 
         // Xsolla的成功状态通常为 "done" 或 "paid"
         return transaction.Status.Equals("done", StringComparison.OrdinalIgnoreCase) ||
@@ -158,7 +161,10 @@ public class TransactionManager
     /// <returns>交易为 <c>null</c> 或状态不是最终状态时返回 <c>false</c>，否则返回 <c>true</c> / <c>false</c> when the transaction is <c>null</c> or its status is not a final status; otherwise <c>true</c></returns>
     public static bool IsTransactionCompleted(XsollaTransaction transaction)
     {
-        if (transaction == null) return false;
+        if (transaction == null)
+        {
+            return false;
+        }
 
         var completedStatuses = new[] { "done", "paid", "canceled", "rejected", "refunded" };
         return completedStatuses.Contains(transaction.Status.ToLowerInvariant());

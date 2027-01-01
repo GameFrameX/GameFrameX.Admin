@@ -12,13 +12,22 @@ public static class ApiEndpointIdentity
     /// </summary>
     public static string NormalizeRoutePath(string? raw)
     {
-        if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return string.Empty;
+        }
 
         var p = raw.Trim().Trim('/');
-        if (p.StartsWith("api/", StringComparison.OrdinalIgnoreCase)) p = p.Substring(4);
+        if (p.StartsWith("api/", StringComparison.OrdinalIgnoreCase))
+        {
+            p = p.Substring(4);
+        }
 
         p = p.Trim('/');
-        if (string.IsNullOrEmpty(p)) return string.Empty;
+        if (string.IsNullOrEmpty(p))
+        {
+            return string.Empty;
+        }
 
         return "api/" + p.ToLowerInvariant();
     }
@@ -51,7 +60,10 @@ public static class ApiEndpointIdentity
     /// </summary>
     public static string RouteNameToRoutePath(string? routeName)
     {
-        if (string.IsNullOrWhiteSpace(routeName)) return string.Empty;
+        if (string.IsNullOrWhiteSpace(routeName))
+        {
+            return string.Empty;
+        }
 
         var asPath = routeName.Replace(":", "/");
         return NormalizeRoutePath("api/" + asPath);

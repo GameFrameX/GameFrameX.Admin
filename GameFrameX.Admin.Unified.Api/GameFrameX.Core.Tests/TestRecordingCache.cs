@@ -49,7 +49,10 @@ internal sealed class TestRecordingCache : ICache
 
     public T GetOrAdd<T>(string key, Func<string, T> callback, int expire = -1)
     {
-        if (_values.TryGetValue(key, out var value)) return (T)value;
+        if (_values.TryGetValue(key, out var value))
+        {
+            return (T)value;
+        }
 
         var added = callback(key);
         _values[key] = added!;

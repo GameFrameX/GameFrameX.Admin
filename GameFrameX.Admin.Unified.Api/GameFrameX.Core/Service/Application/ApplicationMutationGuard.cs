@@ -33,24 +33,42 @@ public static class ApplicationMutationGuard
         var httpContext = background ? null : new HttpContextAccessor().HttpContext;
         if (httpContext != null)
         {
-            if (httpContext.User.Identity?.IsAuthenticated != true) throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+            if (httpContext.User.Identity?.IsAuthenticated != true)
+            {
+                throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+            }
+
             var requested = ApplicationAuthorizationService.ReadRequestedApplicationId(httpContext.Request);
-            if (applicationId.HasValue) RequireSameApplication(applicationId.Value, requested);
+            if (applicationId.HasValue)
+            {
+                RequireSameApplication(applicationId.Value, requested);
+            }
+
             applicationId = requested;
             long.TryParse(httpContext.User.FindFirst(ClaimConst.UserId)?.Value, out var currentUserId);
             userId = currentUserId;
         }
 
-        if (applicationId is not > 0 || userId is not > 0) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (applicationId is not > 0 || userId is not > 0)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
 
         // 延迟执行与 HTTP 共用主体状态判定，删除或停用账号后不会继续派发。
-        if (httpContext == null && !await AuthenticatedSubjectValidator.IsActiveAsync(database, userId.Value)) throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        if (httpContext == null && !await AuthenticatedSubjectValidator.IsActiveAsync(database, userId.Value))
+        {
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        }
 
         var path = ApiEndpointIdentity.NormalizeRoutePath(route);
         var endpoint = await database.Queryable<GlobalApiEndpointEntity>().ClearFilter()
             .Where(item => item.HttpMethod == "POST" && item.RoutePath == path && item.IsEnabled == true && item.IsOrphan == false)
             .FirstAsync();
-        if (endpoint == null || endpoint.IsPublic || endpoint.IsPlatformScoped) throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        if (endpoint == null || endpoint.IsPublic || endpoint.IsPlatformScoped)
+        {
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        }
+
         var bindings = await database.Queryable<GlobalMenuEndpointEntity>()
             .Where(item => item.EndpointId == endpoint.Id && item.IsDeleted == false).Select(item => item.MenuId).ToListAsync();
         var entry = new EndpointPermissionEntry
@@ -58,8 +76,16 @@ public static class ApplicationMutationGuard
             EndpointId = endpoint.Id, HttpMethod = "POST", RoutePath = path, BoundMenuIds = bindings.ToHashSet()
         };
         var decision = await new ApplicationAuthorizationService(database).AuthorizeEndpointAsync(userId.Value, false, entry, applicationId);
-        if (decision == ApplicationEndpointDecision.ApplicationNotFound) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        if (decision != ApplicationEndpointDecision.Allowed) throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        if (decision == ApplicationEndpointDecision.ApplicationNotFound)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
+
+        if (decision != ApplicationEndpointDecision.Allowed)
+        {
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        }
+
         if (httpContext != null)
         {
             httpContext.Items[AuthorizedApplicationKey] = applicationId.Value;
@@ -75,6 +101,9 @@ public static class ApplicationMutationGuard
     /// <param name="actualApplicationId">持久化对象或关联记录的实际归属；空值视为未知。</param>
     public static void RequireSameApplication(long applicationId, long? actualApplicationId)
     {
-        if (applicationId <= 0 || actualApplicationId != applicationId) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (applicationId <= 0 || actualApplicationId != applicationId)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
     }
 }

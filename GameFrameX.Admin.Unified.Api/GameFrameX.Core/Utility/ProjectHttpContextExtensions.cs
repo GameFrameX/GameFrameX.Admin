@@ -22,7 +22,10 @@ public static class ProjectHttpContextExtensions
     {
         ArgumentNullException.ThrowIfNull(httpContext);
         var address = httpContext.Connection.RemoteIpAddress;
-        if (address == null) return string.Empty;
+        if (address == null)
+        {
+            return string.Empty;
+        }
 
         return address.IsIPv4MappedToIPv6 ? address.MapToIPv4().ToString() : address.ToString();
     }

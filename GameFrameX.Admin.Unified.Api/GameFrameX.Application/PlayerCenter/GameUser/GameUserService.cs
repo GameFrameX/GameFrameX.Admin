@@ -43,7 +43,11 @@ public class GameUserService : GenericCrudSelectService<GameUserEntity, AddGameU
         var applicationId = context == null
             ? null
             : Core.Service.Application.ApplicationAuthorizationService.ReadRequestedApplicationId(context.Request);
-        if (applicationId is not > 0) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (applicationId is not > 0)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
+
         var target = applicationId.Value;
         return Repository.AsQueryable().Where(user => user.IsDeleted == false)
             .Where(user => SqlFunc.Subqueryable<GameAppPlayerProfileEntity>()
@@ -121,7 +125,10 @@ public class GameUserService : GenericCrudSelectService<GameUserEntity, AddGameU
             .SetColumns(profile => profile.DeletedId == actorId)
             .SetColumns(profile => profile.DeletedName == actorName)
             .Where(profile => profile.ApplicationId == applicationId && profile.UserId == input.Id && profile.IsDeleted == false).ExecuteCommandAsync();
-        if (count != 1) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (count != 1)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
     }
 
     /// <summary>仅更新当前应用未停用的档案状态；重复停用、缺档案与其他应用统一为 404。</summary>
@@ -131,7 +138,10 @@ public class GameUserService : GenericCrudSelectService<GameUserEntity, AddGameU
         var count = await Repository.Context.Updateable<GameAppPlayerProfileEntity>()
             .SetColumns(profile => profile.Status == status)
             .Where(profile => profile.ApplicationId == applicationId && profile.UserId == userId && profile.IsDeleted == false).ExecuteCommandAsync();
-        if (count == 0) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (count == 0)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
     }
 }
 #pragma warning restore CS8602, CS8604, CS8629

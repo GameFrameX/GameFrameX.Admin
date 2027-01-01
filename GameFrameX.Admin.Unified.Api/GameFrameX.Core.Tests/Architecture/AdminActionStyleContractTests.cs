@@ -73,7 +73,10 @@ public sealed class AdminActionStyleContractTests
         foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
         {
             var template = GetHttpTemplate(method);
-            if (template is not null && template.StartsWith("/", StringComparison.Ordinal)) actual.Add(type.Name + "." + method.Name);
+            if (template is not null && template.StartsWith("/", StringComparison.Ordinal))
+            {
+                actual.Add(type.Name + "." + method.Name);
+            }
         }
 
         AssertNoNewAndNoStale("S2", actual, AbsoluteTemplateLegacy,
@@ -104,8 +107,12 @@ public sealed class AdminActionStyleContractTests
     {
         var actual = new HashSet<string>(StringComparer.Ordinal);
         foreach (var type in EnumerateAdminControllerTypes())
+        {
             if (type.IsDefined(typeof(AllowAnonymousAttribute), false))
+            {
                 actual.Add(type.Name);
+            }
+        }
 
         AssertNoNewAndNoStale("S4", actual, ClassLevelAllowAnonymousLegacy,
             "控制器禁止类级 [AllowAnonymous]（类级特性使全部 action 含写操作匿名可达）；公开端点一律 action 级标注 + 目录 IsPublic 登记。C258 落地后例外清单必须清零。");
@@ -118,9 +125,15 @@ public sealed class AdminActionStyleContractTests
         foreach (var type in EnumerateAdminControllerTypes())
         foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
         {
-            if (method.IsSpecialName || method.IsDefined(typeof(NonActionAttribute), false)) continue;
+            if (method.IsSpecialName || method.IsDefined(typeof(NonActionAttribute), false))
+            {
+                continue;
+            }
 
-            if (!method.IsDefined(typeof(DisplayNameAttribute), true)) actual.Add(type.Name + "." + method.Name);
+            if (!method.IsDefined(typeof(DisplayNameAttribute), true))
+            {
+                actual.Add(type.Name + "." + method.Name);
+            }
         }
 
         AssertNoNewAndNoStale("S5", actual, DisplayNameLegacy,
@@ -135,7 +148,10 @@ public sealed class AdminActionStyleContractTests
         {
             var source = File.ReadAllText(file);
             var count = BareChineseErrorRegex.Matches(StripComments(source)).Count;
-            if (count > 0) actual[ToRelative(file)] = count;
+            if (count > 0)
+            {
+                actual[ToRelative(file)] = count;
+            }
         }
 
         Assert.Empty(actual);
@@ -168,7 +184,10 @@ public sealed class AdminActionStyleContractTests
     private static string? GetHttpTemplate(MethodInfo method)
     {
         var attribute = method.GetCustomAttribute<HttpMethodAttribute>(true);
-        if (attribute is null) return null;
+        if (attribute is null)
+        {
+            return null;
+        }
 
         return string.IsNullOrWhiteSpace(attribute.Template) ? null : attribute.Template.Trim();
     }
@@ -183,11 +202,17 @@ public sealed class AdminActionStyleContractTests
         foreach (var directory in AdminServiceDirectories)
         {
             var path = Path.Combine(RepositoryRoot, directory);
-            if (!Directory.Exists(path)) continue;
+            if (!Directory.Exists(path))
+            {
+                continue;
+            }
 
             foreach (var file in Directory.EnumerateFiles(path, "*.cs", SearchOption.AllDirectories))
             {
-                if (IsBuildOutput(file)) continue;
+                if (IsBuildOutput(file))
+                {
+                    continue;
+                }
 
                 yield return file;
             }
@@ -228,7 +253,10 @@ public sealed class AdminActionStyleContractTests
     private static string GetRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent;
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
+        {
+            directory = directory.Parent;
+        }
 
         return directory?.FullName ?? throw new InvalidOperationException("Repository root not found from " + AppContext.BaseDirectory);
     }

@@ -12,8 +12,15 @@ public partial class GameAccountController
     {
         var userId = CurrentPlayer.UserId;
         var account = await PRepository.GetFirstAsync(user => user.Id == userId);
-        if (account == null) return BindingError(AccountErrorCode.AccountNotFound);
-        if (await PRepository.AsQueryable().Where(matches).AnyAsync(user => user.Id != userId)) return BindingError(conflict);
+        if (account == null)
+        {
+            return BindingError(AccountErrorCode.AccountNotFound);
+        }
+
+        if (await PRepository.AsQueryable().Where(matches).AnyAsync(user => user.Id != userId))
+        {
+            return BindingError(conflict);
+        }
 
         bind(account);
         var affected = await PRepository.UpdateColumnsWithOptimisticLockAsync(account, columns);
@@ -50,11 +57,21 @@ public partial class GameAccountController
     {
         var userId = CurrentPlayer.UserId;
         var account = await PRepository.GetFirstAsync(user => user.Id == userId);
-        if (account == null) return BindingError(AccountErrorCode.AccountNotFound);
-        if (string.IsNullOrEmpty(binding(account))) return BindingError(missing);
+        if (account == null)
+        {
+            return BindingError(AccountErrorCode.AccountNotFound);
+        }
+
+        if (string.IsNullOrEmpty(binding(account)))
+        {
+            return BindingError(missing);
+        }
+
         if (!string.IsNullOrEmpty(password) &&
             (passwordHash == null || !_gameUserPasswordService.Verify(password, passwordHash(account))))
+        {
             return BindingError(AccountErrorCode.AccountOrPasswordError);
+        }
 
         // 绑定列在数据库中允许为空，解绑时必须显式写入 NULL。
         clear(account);
@@ -69,7 +86,10 @@ public partial class GameAccountController
 
     private static HttpJsonResultData<GameAccountDetailResponse> BindingResult(GameUserEntity account, int affected)
     {
-        if (affected <= 0) return HttpJsonResultData<GameAccountDetailResponse>.Error(SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
+        if (affected <= 0)
+        {
+            return HttpJsonResultData<GameAccountDetailResponse>.Error(SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
+        }
 
         var output = account.Adapt<GameAccountDetailResponse>();
         output.CreatedTime = account.CreatedTime;

@@ -85,9 +85,14 @@ public sealed class GamePlayerOrderCreateTests
             await GamePlayerOrderTestContext.SeedAsync(db);
             var policy = await db.MainDb.Queryable<GamePlayerOrderPolicyEntity>().SingleAsync();
             if (missingStart)
+            {
                 policy.SeasonStartAt = null;
+            }
             else
+            {
                 policy.SeasonEndAt = null;
+            }
+
             await db.MainDb.Updateable(policy).ExecuteCommandAsync();
             var controller = GamePlayerOrderTestContext.CreateController(db, clock: new MutableTimeProvider(1_800_000_000));
             var reply = ClientApiResultReader.Read(await controller.Create(GamePlayerOrderTestContext.Create(db.TestApplication.Id)));
@@ -106,9 +111,14 @@ public sealed class GamePlayerOrderCreateTests
             await GamePlayerOrderTestContext.SeedAsync(db);
             var policy = await db.MainDb.Queryable<GamePlayerOrderPolicyEntity>().SingleAsync();
             if (season == "future")
+            {
                 policy.SeasonStartAt = 1_800_000_001;
+            }
             else
+            {
                 policy.SeasonEndAt = 1_800_000_000;
+            }
+
             await db.MainDb.Updateable(policy).ExecuteCommandAsync();
             var controller = GamePlayerOrderTestContext.CreateController(db, clock: new MutableTimeProvider(1_800_000_000));
             var reply = ClientApiResultReader.Read(await controller.Create(GamePlayerOrderTestContext.Create(db.TestApplication.Id)));

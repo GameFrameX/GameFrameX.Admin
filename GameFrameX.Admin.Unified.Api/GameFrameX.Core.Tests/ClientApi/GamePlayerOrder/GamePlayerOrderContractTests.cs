@@ -451,7 +451,9 @@ public sealed class GamePlayerOrderContractTests
                              "ux_game_player_order_qualification", "ux_game_player_order_provider_transaction",
                              "ux_game_player_order_channel_transaction", "ux_purchase_wechat_payer", "ux_purchase_wechat_owner", "ux_purchase_nonce_digest"
                          })
+                {
                     Assert.True(db.MainDb.Ado.GetInt($"SELECT count(*) FROM pg_index WHERE indexrelid = to_regclass('{index}') AND indisvalid AND indisunique") == 1, index);
+                }
             }
         }
     }
@@ -574,12 +576,14 @@ public sealed class GamePlayerOrderContractTests
                 using (ExecutionContext.SuppressFlow())
                 {
                     for (var i = 0; i < 12; i++)
+                    {
                         tasks.Add(Task.Run(async () =>
                         {
                             var accessor = new HttpContextAccessor { HttpContext = request };
                             var guard = new GamePlayerOrderSignatureResolver(null!, accessor, db.MainDb, null!, null!);
                             return await guard.ClaimAsync("synthetic-duplicate", expires);
                         }));
+                    }
                 }
 
                 var results = await Task.WhenAll(tasks);

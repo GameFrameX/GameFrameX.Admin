@@ -287,7 +287,10 @@ public sealed class WeChatMiniGameDeliveryTests
         });
         var eventName = "minigame_game_pay_goods_deliver_notify";
         var payEventSig = WeChatMiniGameSignature.ComputePayEventSig(AppKey, eventName, payload);
-        if (tamperEventSig) payEventSig = payEventSig.Substring(0, payEventSig.Length - 1) + (payEventSig.EndsWith("0", StringComparison.Ordinal) ? "1" : "0");
+        if (tamperEventSig)
+        {
+            payEventSig = payEventSig.Substring(0, payEventSig.Length - 1) + (payEventSig.EndsWith("0", StringComparison.Ordinal) ? "1" : "0");
+        }
 
         var body = JsonSerializer.Serialize(new
         {
@@ -301,7 +304,10 @@ public sealed class WeChatMiniGameDeliveryTests
         var timestamp = "1800000000";
         var nonce = "nonce-1";
         var signature = WeChatMiniGameSignature.ComputePushSignature(PushToken, timestamp, nonce, null);
-        if (tamperPushSignature) signature = signature.Substring(0, signature.Length - 1) + (signature.EndsWith("0", StringComparison.Ordinal) ? "1" : "0");
+        if (tamperPushSignature)
+        {
+            signature = signature.Substring(0, signature.Length - 1) + (signature.EndsWith("0", StringComparison.Ordinal) ? "1" : "0");
+        }
 
         return new Push(body, timestamp, nonce, signature);
     }
@@ -358,9 +364,14 @@ public sealed class WeChatMiniGameDeliveryTests
             controller.ControllerContext = new ControllerContext { HttpContext = http };
             var result = await controller.NotifyGoodsDelivery(7001);
             if (valid)
+            {
                 Assert.Equal("fixture-echo", Assert.IsType<ContentResult>(result).Content);
+            }
             else
+            {
                 Assert.Equal(403, Assert.IsType<StatusCodeResult>(result).StatusCode);
+            }
+
             Assert.Empty(await db.MainDb.Queryable<GamePlayerOrderEntity>().ToListAsync());
         }
     }

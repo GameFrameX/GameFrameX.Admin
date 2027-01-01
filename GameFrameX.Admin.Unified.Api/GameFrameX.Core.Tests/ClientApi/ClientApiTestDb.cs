@@ -50,7 +50,11 @@ internal sealed class ClientApiTestDb : IDisposable
 
     private static SqlSugar.PostgresTestDatabase CreateDatabase()
     {
-        if (!SqlSugar.PostgresTestDatabase.TryCreate(out var postgres, out var unavailable, "gfx_c108")) throw new InvalidOperationException("PostgreSQL 测试库不可用：" + unavailable);
+        if (!SqlSugar.PostgresTestDatabase.TryCreate(out var postgres, out var unavailable, "gfx_c108"))
+        {
+            throw new InvalidOperationException("PostgreSQL 测试库不可用：" + unavailable);
+        }
+
         return postgres!;
     }
 
@@ -94,7 +98,11 @@ internal sealed class ClientApiTestDb : IDisposable
 
     private long RequireApplication(long applicationId)
     {
-        if (applicationId <= 0 || !MainDb.Queryable<ApplicationEntity>().Any(x => x.Id == applicationId)) throw new InvalidOperationException($"Seed application {applicationId} before its business objects.");
+        if (applicationId <= 0 || !MainDb.Queryable<ApplicationEntity>().Any(x => x.Id == applicationId))
+        {
+            throw new InvalidOperationException($"Seed application {applicationId} before its business objects.");
+        }
+
         return applicationId;
     }
 
@@ -121,7 +129,10 @@ internal sealed class ClientApiTestDb : IDisposable
     public DefaultHttpContext CreateHttpContext(long? packageId = null)
     {
         var context = new DefaultHttpContext();
-        if (packageId.HasValue) context.Items[PaymentOptionSettingProvider.PackageIdKey] = packageId.Value;
+        if (packageId.HasValue)
+        {
+            context.Items[PaymentOptionSettingProvider.PackageIdKey] = packageId.Value;
+        }
 
         return context;
     }
@@ -155,7 +166,10 @@ internal sealed class ClientApiTestDb : IDisposable
         InitBusinessTables(typeof(GameAppPackageEntity));
         // 幂等：同一测试库内重复播种同一分包不冲突，返回既有行。
         var existing = MainDb.Queryable<GameAppPackageEntity>().First(x => x.Id == packageId);
-        if (existing != null) return existing;
+        if (existing != null)
+        {
+            return existing;
+        }
 
         var entity = WithSelect(new GameAppPackageEntity
         {
@@ -570,7 +584,11 @@ internal sealed class ClientApiTestDb : IDisposable
             .Where(x => x.PackageName == packageName)
             .WhereIF(applicationId.HasValue, x => x.ApplicationId == applicationId.Value)
             .ToList();
-        if (packages.Count != 1) throw new InvalidOperationException($"Seed exactly one package '{packageName}' before its configuration.");
+        if (packages.Count != 1)
+        {
+            throw new InvalidOperationException($"Seed exactly one package '{packageName}' before its configuration.");
+        }
+
         return RequireApplication(packages[0].ApplicationId);
     }
 

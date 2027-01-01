@@ -57,7 +57,11 @@ public sealed class DefaultPackagePostgresTests
                     {
                         ReadServiceTestAuthorization.Insert(db, new ApplicationEntity { Id = b, Name = "B", Code = "B" });
                         db.CodeFirst.InitTables<GameAppPackageEntity>();
-                        for (var id = 1; id <= 4; id++) ReadServiceTestAuthorization.Insert(db, new GameAppPackageEntity { Id = id, ApplicationId = id == 4 ? b : a, IsDefault = id is 1 or 4 });
+                        for (var id = 1; id <= 4; id++)
+                        {
+                            ReadServiceTestAuthorization.Insert(db, new GameAppPackageEntity { Id = id, ApplicationId = id == 4 ? b : a, IsDefault = id is 1 or 4 });
+                        }
+
                         MainDatabaseInitializer.InstallIntegrityConstraints(db);
 
                         async Task Switch(ISqlSugarClient connection, long id)

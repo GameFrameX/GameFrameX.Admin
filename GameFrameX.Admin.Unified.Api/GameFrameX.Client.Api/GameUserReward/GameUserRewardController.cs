@@ -35,12 +35,14 @@ public class GameUserRewardController : BaseController
         var entities = await _rewardRepository.GetListAsync(x => x.ApplicationId == applicationId && x.UserId == request.UserId && request.RewardKeys.Contains(x.RewardKey));
         var response = new GameUserRewardListResponse();
         foreach (var entity in entities)
+        {
             response.Rewards.Add(new GameUserRewardResponse
             {
                 Key = entity.RewardKey,
                 Content = entity.Content,
                 Status = entity.Status
             });
+        }
 
         return HttpJsonResultData<GameUserRewardListResponse>.Success(response);
     }
@@ -78,7 +80,10 @@ public class GameUserRewardController : BaseController
             {
                 // 并发首次领取只能复用同应用的唯一记录，不能覆盖已获胜的 token。
                 entity = await _rewardRepository.GetFirstAsync(x => x.ApplicationId == applicationId && x.UserId == request.UserId && x.RewardKey == request.Key);
-                if (entity == null) throw;
+                if (entity == null)
+                {
+                    throw;
+                }
             }
         }
 
@@ -95,7 +100,11 @@ public class GameUserRewardController : BaseController
             .SetColumns(x => new GameUserRewardEntity { Status = 1, LastToken = request.Token, ReceivedAt = receivedAt })
             .Where(x => x.Id == entity.Id && x.ApplicationId == applicationId && x.Status == 0)
             .ExecuteCommandAsync();
-        if (updated > 0) return HttpJsonResultData<GameUserRewardReceiveResponse>.Success(new GameUserRewardReceiveResponse { Rcode = 0 });
+        if (updated > 0)
+        {
+            return HttpJsonResultData<GameUserRewardReceiveResponse>.Success(new GameUserRewardReceiveResponse { Rcode = 0 });
+        }
+
         var received = await _rewardRepository.GetFirstAsync(x => x.Id == entity.Id && x.ApplicationId == applicationId);
         return HttpJsonResultData<GameUserRewardReceiveResponse>.Success(new GameUserRewardReceiveResponse { Rcode = received?.LastToken == request.Token ? 0 : 1 });
     }

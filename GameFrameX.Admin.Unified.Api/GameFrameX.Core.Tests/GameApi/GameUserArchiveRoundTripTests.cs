@@ -34,7 +34,10 @@ public sealed class GameUserArchiveRoundTripTests
             var data = ClientApiResultReader.Data(downloadRoot);
             Assert.Equal(newSyncTime, data.GetProperty("SyncTime").GetInt64());
 
-            foreach (var pair in BuildBranchData()) AssertBranchEqual(pair.Key, data.GetProperty(pair.Key), pair.Value);
+            foreach (var pair in BuildBranchData())
+            {
+                AssertBranchEqual(pair.Key, data.GetProperty(pair.Key), pair.Value);
+            }
 
             Assert.Equal(string.Empty, data.GetProperty("Slot").GetString());
             Assert.Equal(string.Empty, data.GetProperty("AdStatus").GetString());
@@ -288,6 +291,9 @@ public sealed class GameUserArchiveRoundTripTests
     {
         Assert.True(actual.ValueKind == JsonValueKind.Array, $"分表 {branchName} 下行必须是数组");
         Assert.Equal(expected.Count, actual.GetArrayLength());
-        for (var i = 0; i < expected.Count; i++) Assert.Equal(expected[i], actual[i].GetString());
+        for (var i = 0; i < expected.Count; i++)
+        {
+            Assert.Equal(expected[i], actual[i].GetString());
+        }
     }
 }

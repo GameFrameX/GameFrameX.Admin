@@ -42,9 +42,11 @@ public sealed class HostBootstrapContractTests
         var source = ReadHostProgram(relativeProgramFile);
 
         foreach (var marker in BootstrapBoilerplateMarkers)
+        {
             Assert.False(source.Contains(marker, StringComparison.Ordinal),
                 $"{relativeProgramFile} 出现启动样板标记 \"{marker}\"：C261 已将启动样板收敛至 GameFrameX.Core/Bootstrap，" +
                 $"host Program.cs 只保留 host 特有装配，请改用共享扩展而非内联副本。");
+        }
     }
 
     [Theory]
@@ -130,7 +132,10 @@ public sealed class HostBootstrapContractTests
     private static string GetRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent;
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
+        {
+            directory = directory.Parent;
+        }
 
         return directory?.FullName ?? throw new InvalidOperationException("Repository root not found from " + AppContext.BaseDirectory);
     }

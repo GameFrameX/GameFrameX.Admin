@@ -298,8 +298,10 @@ public sealed class GamePlayerOrderListPendingTests
     {
         var ids = new List<string>();
         for (var index = 1; index <= count; index++)
+        {
             ids.Add(GamePlayerOrderTestContext.OrderIdOf(await controller.Create(
                 GamePlayerOrderTestContext.Create(db.TestApplication.Id, "100001"))));
+        }
 
         return ids;
     }

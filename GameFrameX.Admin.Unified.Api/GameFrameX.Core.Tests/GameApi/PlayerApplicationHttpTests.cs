@@ -137,7 +137,11 @@ public sealed class PlayerApplicationHttpTests
         using (var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new StringContent(body, Encoding.UTF8, "application/json") })
         {
             request.Headers.TryAddWithoutValidation("Signature", $"v2;{kid};{timestamp};{nonce};{signature}");
-            if (bearer.Length > 0) request.Headers.TryAddWithoutValidation("Authorization", bearer);
+            if (bearer.Length > 0)
+            {
+                request.Headers.TryAddWithoutValidation("Authorization", bearer);
+            }
+
             return await client.SendAsync(request);
         }
     }

@@ -23,9 +23,15 @@ internal sealed class MonitorLoggingJsonTypeInfoResolver : IJsonTypeInfoResolver
     {
         var typeInfo = _defaultResolver.GetTypeInfo(type, options);
         if (typeInfo?.Kind == JsonTypeInfoKind.Object)
+        {
             foreach (var property in typeInfo.Properties)
+            {
                 if (_ignorePropertyNames.Contains(property.Name) || IgnoreTypeMatches(property.PropertyType))
+                {
                     property.ShouldSerialize = static (_, _) => false;
+                }
+            }
+        }
 
         return typeInfo;
     }
@@ -33,8 +39,12 @@ internal sealed class MonitorLoggingJsonTypeInfoResolver : IJsonTypeInfoResolver
     private bool IgnoreTypeMatches(Type propertyType)
     {
         foreach (var ignoreType in _ignorePropertyTypes)
+        {
             if (ignoreType.IsAssignableFrom(propertyType))
+            {
                 return true;
+            }
+        }
 
         return false;
     }

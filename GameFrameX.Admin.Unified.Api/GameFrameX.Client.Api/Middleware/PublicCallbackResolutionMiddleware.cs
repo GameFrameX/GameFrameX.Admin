@@ -42,7 +42,10 @@ public sealed class PublicCallbackResolutionMiddleware
         }
 
         context.Items[PublicCallbackRouteContext.ItemKey] = routeContext;
-        if (routeContext.PackageId.HasValue) context.Items[PaymentOptionSettingProvider.PackageIdKey] = routeContext.PackageId.Value;
+        if (routeContext.PackageId.HasValue)
+        {
+            context.Items[PaymentOptionSettingProvider.PackageIdKey] = routeContext.PackageId.Value;
+        }
 
         await _next(context);
     }

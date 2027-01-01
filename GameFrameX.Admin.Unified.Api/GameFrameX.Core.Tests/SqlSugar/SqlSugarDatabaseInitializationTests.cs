@@ -92,7 +92,10 @@ public class SqlSugarDatabaseInitializationTests : IDisposable
             Assert.Empty(database.Queryable<ApplicationMemberEntity>().ToList());
             foreach (var entityType in types.Where(type => type.IsDefined(typeof(SugarTable), false)
                                                            && type.GetProperty(ApplicationOwnedEntities.ApplicationIdentifierMember) != null))
+            {
                 Assert.False(database.Queryable(TableName(database, entityType), "business").Any(), entityType.Name);
+            }
+
             var menus = database.Queryable<GlobalMenuEntity>().OrderBy(row => row.Id).ToList();
             Assert.NotEmpty(menus);
             var configs = database.Queryable<SystemConfigEntity>().OrderBy(row => row.Id).ToList();
@@ -105,7 +108,10 @@ public class SqlSugarDatabaseInitializationTests : IDisposable
             Assert.Empty(database.Queryable<ApplicationEntity>().ToList());
             foreach (var entityType in types.Where(type => type.IsDefined(typeof(SugarTable), false)
                                                            && type.GetProperty(ApplicationOwnedEntities.ApplicationIdentifierMember) != null))
+            {
                 Assert.False(database.Queryable(TableName(database, entityType), "business").Any(), entityType.Name);
+            }
+
             Assert.Equal(menus.Select(row => row.Id), database.Queryable<GlobalMenuEntity>().OrderBy(row => row.Id).Select(row => row.Id).ToList());
             var actualConfigs = database.Queryable<SystemConfigEntity>().Filter(null, true).OrderBy(row => row.Id).ToList();
             Assert.Equal(configs.Select(row => row.Id), actualConfigs.Select(row => row.Id));
@@ -136,8 +142,12 @@ public class SqlSugarDatabaseInitializationTests : IDisposable
             Assert.Empty(database.Queryable<UserEntity>().ToList());
             var existing = new UserEntity { Id = 5001, Account = "existing-operator", Password = "existing-hash" };
             foreach (var property in typeof(UserEntity).GetProperties().Where(property => property.PropertyType == typeof(string) && property.CanWrite))
+            {
                 if (property.GetValue(existing) == null)
+                {
                     property.SetValue(existing, string.Empty);
+                }
+            }
 
             database.Insertable(existing).ExecuteCommand();
             SqlSugarSetup.InitDatabase(scope, config, types);

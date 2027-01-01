@@ -99,7 +99,10 @@ public static class MenuSeedCatalog
         var dbDefinitions = dbMenus.Select(dbMenu =>
         {
             string? parentKey = null;
-            if (dbMenu.Pid != 0) parentKey = idToKey[dbMenu.Pid];
+            if (dbMenu.Pid != 0)
+            {
+                parentKey = idToKey[dbMenu.Pid];
+            }
 
             return new MenuSeedDefinition(
                 dbMenu.Key!,
@@ -134,14 +137,20 @@ public static class MenuSeedCatalog
 
     private static void ValidateDbMenus(IReadOnlyList<GlobalMenuEntity> dbMenus)
     {
-        if (dbMenus.Count == 0) throw new InvalidOperationException("global_menu 菜单基线为空。请先执行受控菜单迁移，再启动 Admin Host。");
+        if (dbMenus.Count == 0)
+        {
+            throw new InvalidOperationException("global_menu 菜单基线为空。请先执行受控菜单迁移，再启动 Admin Host。");
+        }
 
         var missingKeyIds = dbMenus
             .Where(u => string.IsNullOrWhiteSpace(u.Key))
             .Select(u => u.Id)
             .Take(10)
             .ToArray();
-        if (missingKeyIds.Length > 0) throw new InvalidOperationException($"global_menu 存在缺少 Key 的有效菜单: {string.Join(", ", missingKeyIds)}。");
+        if (missingKeyIds.Length > 0)
+        {
+            throw new InvalidOperationException($"global_menu 存在缺少 Key 的有效菜单: {string.Join(", ", missingKeyIds)}。");
+        }
 
         var duplicateKey = dbMenus.GroupBy(u => u.Key!, StringComparer.Ordinal)
             .FirstOrDefault(u => u.Count() > 1);
@@ -164,7 +173,10 @@ public static class MenuSeedCatalog
 
         var ids = dbMenus.Select(u => u.Id).ToHashSet();
         var missingParent = dbMenus.FirstOrDefault(u => u.Pid != 0 && !ids.Contains(u.Pid));
-        if (missingParent != null) throw new InvalidOperationException($"global_menu 父级不存在: Key={missingParent.Key}, Pid={missingParent.Pid}。");
+        if (missingParent != null)
+        {
+            throw new InvalidOperationException($"global_menu 父级不存在: Key={missingParent.Key}, Pid={missingParent.Pid}。");
+        }
 
 
         EnsureNoCycles(dbMenus);
@@ -179,7 +191,10 @@ public static class MenuSeedCatalog
             var current = menu;
             while (current.Pid != 0)
             {
-                if (!seen.Add(current.Id)) throw new InvalidOperationException($"global_menu 父子关系存在环: Key={menu.Key}。");
+                if (!seen.Add(current.Id))
+                {
+                    throw new InvalidOperationException($"global_menu 父子关系存在环: Key={menu.Key}。");
+                }
 
                 current = byId[current.Pid];
             }
@@ -203,9 +218,15 @@ public static class MenuSeedCatalog
         var guard = 0;
         while (!string.IsNullOrEmpty(current) && guard++ < 100)
         {
-            if (superAdminOnlyKeys.Contains(current)) return true;
+            if (superAdminOnlyKeys.Contains(current))
+            {
+                return true;
+            }
 
-            if (!definitionsByKey.TryGetValue(current, out var definition) || definition.ParentKey == null) return false;
+            if (!definitionsByKey.TryGetValue(current, out var definition) || definition.ParentKey == null)
+            {
+                return false;
+            }
 
             current = definition.ParentKey;
         }

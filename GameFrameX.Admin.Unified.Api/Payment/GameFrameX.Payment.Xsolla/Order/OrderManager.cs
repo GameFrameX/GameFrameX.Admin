@@ -314,7 +314,10 @@ public class OrderManager : IOrderManager
         var postData = new StringContent(orderParamsCreate.ToString(), Encoding.UTF8, "application/json");
         var request = await httpClient.PostAsync("https://store.xsolla.com/api/v3/project/" + xsollaPayOptionSetting.XsollaPaymentProjectId + "/admin/payment/token", postData);
         var response = await request.Content.ReadAsStringAsync();
-        if (request.IsSuccessStatusCode) return ParseCreateResponse(response);
+        if (request.IsSuccessStatusCode)
+        {
+            return ParseCreateResponse(response);
+        }
 
         throw new Exception(response);
     }

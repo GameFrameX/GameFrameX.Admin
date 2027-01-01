@@ -60,15 +60,24 @@ public sealed class GameSessionLogin
 
     internal async Task<IResult> LoginAsync(HttpContext context, GameAccountLoginRequest request)
     {
-        if (request.Purpose == null) return await AuthenticateAsync(context, request, null);
+        if (request.Purpose == null)
+        {
+            return await AuthenticateAsync(context, request, null);
+        }
 
         // 订单签名票据只能经机器签名入口申请。普通游戏登录不能获得签名密钥。
         if (request.Purpose != "player-order" || request.Provider != WeChatMiniGameLoginProvider.ProviderName ||
             request.Channel != WeChatMiniGameLoginProvider.ProviderName ||
             context.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem] is not VerifiedSignatureKey { IsPlayerSession: false })
+        {
             return ClientApiEnvelope.Forbidden();
+        }
 
-        if (request.Credential.ValueKind != JsonValueKind.Object || request.Credential.GetRawText().Length > 16384) return ClientApiEnvelope.BadRequest();
+        if (request.Credential.ValueKind != JsonValueKind.Object || request.Credential.GetRawText().Length > 16384)
+        {
+            return ClientApiEnvelope.BadRequest();
+        }
+
         GamePlayerOrderAuthorizeRequest? credential;
         try
         {
@@ -80,7 +89,11 @@ public sealed class GameSessionLogin
             return ClientApiEnvelope.BadRequest();
         }
 
-        if (credential == null) return ClientApiEnvelope.BadRequest();
+        if (credential == null)
+        {
+            return ClientApiEnvelope.BadRequest();
+        }
+
         var authorization = context.RequestServices.GetRequiredService<GamePlayerOrderAuthorizationService>();
         return ClientApiEnvelope.Json(await authorization.AuthorizeAsync(context, request.PackageId, credential));
     }
@@ -89,7 +102,11 @@ public sealed class GameSessionLogin
         Func<GameLoginIdentityEntity, string, Task<IResult>> action)
     {
         var header = context.Request.Headers.Authorization.ToString();
-        if (!header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)) return Task.FromResult(ClientApiEnvelope.Unauthorized());
+        if (!header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        {
+            return Task.FromResult(ClientApiEnvelope.Unauthorized());
+        }
+
         return AuthenticateAsync(context, new GameAccountLoginRequest
         {
             PackageId = packageId,
@@ -108,7 +125,9 @@ public sealed class GameSessionLogin
         {
             if (request.PackageId <= 0 || !ApplicationLoginSettings.ValidName(request.Channel) || !ApplicationLoginSettings.ValidName(request.Provider) ||
                 request.Credential.ValueKind != JsonValueKind.Object || request.Credential.GetRawText().Length > 16384)
+            {
                 return ClientApiEnvelope.BadRequest();
+            }
 
             var package = request.PackageId;
             var channel = request.Channel;
@@ -151,17 +170,26 @@ public sealed class GameSessionLogin
             if (ownerSettings == null || application <= 0 || !grants.Any(grant => grant.StartsWith(channel + ":", StringComparison.Ordinal)) ||
                 !providers.TryGetValue(request.Provider, out var adapter) ||
                 (action == null && !Allowed(request.Provider)))
+            {
                 return ClientApiEnvelope.Forbidden();
+            }
 
             if (request.Provider is PasswordLoginProvider.ProviderName or BindingLoginProvider.ProviderName || context.Items.ContainsKey(ApplicationRuntimeResolver.VerifiedSignatureKeyItem))
+            {
                 if (context.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem] is not VerifiedSignatureKey { IsPlayerSession: false } ||
                     await new ApplicationRuntimeResolver(database).RequireAsync(context, package) != application)
+                {
                     return ClientApiEnvelope.Forbidden();
+                }
+            }
 
             context.Items[ApplicationRuntimeResolver.VerifiedMachineApplicationItem] = application;
             await new ApplicationRuntimeResolver(database).RequireAsync(context, package);
             var proof = await Resolve(adapter).VerifyAsync(application, package, request.Credential, context.RequestAborted);
-            if (proof == null) return request.Provider == BindingLoginProvider.ProviderName ? ClientApiEnvelope.Forbidden() : ClientApiEnvelope.Unauthorized();
+            if (proof == null)
+            {
+                return request.Provider == BindingLoginProvider.ProviderName ? ClientApiEnvelope.Forbidden() : ClientApiEnvelope.Unauthorized();
+            }
 
             var principal = proof.Session;
             var source = request.Provider;
@@ -172,7 +200,10 @@ public sealed class GameSessionLogin
                 source = parts.Length == 3 ? parts[2] : string.Empty;
                 if (!ApplicationLoginSettings.ValidName(source) || source == SessionLoginProvider.ProviderName || !Allowed(source) ||
                     !providers.TryGetValue(source, out var original))
+                {
                     return ClientApiEnvelope.Unauthorized();
+                }
+
                 platform = Resolve(original).GetPlatformId(application, package);
             }
 
@@ -189,34 +220,69 @@ public sealed class GameSessionLogin
             if (principal != null)
             {
                 var subject = principal.Provider![ProviderPrefix.Length..];
-                if (!principal.SessionKeyId!.StartsWith(SessionBinding(subject) + ".", StringComparison.Ordinal)) return ClientApiEnvelope.Unauthorized();
+                if (!principal.SessionKeyId!.StartsWith(SessionBinding(subject) + ".", StringComparison.Ordinal))
+                {
+                    return ClientApiEnvelope.Unauthorized();
+                }
+
                 binding = await FindAsync(subject);
-                if (binding == null || binding.UserId != principal.UserId) return ClientApiEnvelope.Unauthorized();
+                if (binding == null || binding.UserId != principal.UserId)
+                {
+                    return ClientApiEnvelope.Unauthorized();
+                }
             }
             else
             {
-                if (string.IsNullOrWhiteSpace(proof.Subject)) return ClientApiEnvelope.Unauthorized();
+                if (string.IsNullOrWhiteSpace(proof.Subject))
+                {
+                    return ClientApiEnvelope.Unauthorized();
+                }
+
                 var digest = Digest(prefix + proof.Subject);
-                if (proof.DeviceMarker.Length != 0) digest = proof.DeviceMarker + digest[2..];
+                if (proof.DeviceMarker.Length != 0)
+                {
+                    digest = proof.DeviceMarker + digest[2..];
+                }
+
                 binding = await FindAsync(digest) ?? await CreateAsync(application, package, digest, proof.PayerDigest, platform, proof.ExistingUserId);
                 if (binding == null || binding.PayerDigest != proof.PayerDigest ||
                     (proof.ExistingUserId.HasValue && binding.UserId != proof.ExistingUserId.Value))
+                {
                     return ClientApiEnvelope.Unauthorized();
+                }
             }
 
             if (binding == null || binding.ApplicationId != application || binding.PackageId != package ||
                 binding.IsEnabled != true || binding.IsDeleted != false || binding.UserId <= 0 ||
                 source == WeChatMiniGameLoginProvider.ProviderName != !string.IsNullOrEmpty(binding.PayerDigest))
+            {
                 return ClientApiEnvelope.Unauthorized();
+            }
+
             var owner = await PaymentOwnerAsync(application, binding.PayerDigest, platform);
-            if (owner != null && owner != binding.UserId) return ClientApiEnvelope.Unauthorized();
+            if (owner != null && owner != binding.UserId)
+            {
+                return ClientApiEnvelope.Unauthorized();
+            }
 
             var signed = source is PasswordLoginProvider.ProviderName or BindingLoginProvider.ProviderName;
-            if (!signed || principal?.IsExpired == true) await profiles.EnsureAsync(application, binding.UserId);
+            if (!signed || principal?.IsExpired == true)
+            {
+                await profiles.EnsureAsync(application, binding.UserId);
+            }
+
             var user = await database.Queryable<GameUserEntity>().SingleAsync(row => row.Id == binding.UserId);
-            if (user == null || user.Status != GameUserStatus.Active) return ClientApiEnvelope.Unauthorized();
+            if (user == null || user.Status != GameUserStatus.Active)
+            {
+                return ClientApiEnvelope.Unauthorized();
+            }
+
             // 仅在验签、用途、归属和当前账号状态均通过后返回可恢复的过期标识。
-            if (principal?.IsExpired == true) return ClientApiEnvelope.Rejected(StatusCodes.Status401Unauthorized, AuthErrorCode.TokenExpired);
+            if (principal?.IsExpired == true)
+            {
+                return ClientApiEnvelope.Rejected(StatusCodes.Status401Unauthorized, AuthErrorCode.TokenExpired);
+            }
+
             var previous = proof.SourceSession;
             if (signed && principal != null)
             {
@@ -225,16 +291,31 @@ public sealed class GameSessionLogin
                                                                                      row.PackageId == package && row.Kid == principal.SessionKeyId && row.IsEnabled == true &&
                                                                                      row.IsDeleted == false && (row.NotBeforeTime == null || row.NotBeforeTime <= now) &&
                                                                                      (row.ExpireTime == null || row.ExpireTime > now)).FirstAsync();
-                if (previous == null) return ClientApiEnvelope.Unauthorized();
+                if (previous == null)
+                {
+                    return ClientApiEnvelope.Unauthorized();
+                }
             }
 
             async Task<IResult> IssueAsync()
             {
-                if (signed) await profiles.EnsureAsync(application, binding.UserId);
-                if (action != null) return await action(binding, scope);
+                if (signed)
+                {
+                    await profiles.EnsureAsync(application, binding.UserId);
+                }
+
+                if (action != null)
+                {
+                    return await action(binding, scope);
+                }
+
                 var sessionKey = SessionBinding(binding.SubjectDigest) + "." + Guid.NewGuid().ToString("N") + "." + source;
                 var access = await tokens.IssueAsync(user, ProviderPrefix + binding.SubjectDigest, application, sessionKey, package);
-                if (proof.SavePaymentSessionAsync != null) await proof.SavePaymentSessionAsync(user.Id, access.ExpireTime, context.RequestAborted);
+                if (proof.SavePaymentSessionAsync != null)
+                {
+                    await proof.SavePaymentSessionAsync(user.Id, access.ExpireTime, context.RequestAborted);
+                }
+
                 var session = signed
                     ? await context.RequestServices.GetRequiredService<ClientApiSessionKeyIssuer>()
                         .IssueAsync(access.ExpireTime, application, sessionKey, package)
@@ -250,10 +331,18 @@ public sealed class GameSessionLogin
                 });
             }
 
-            if (!signed || action != null) return await IssueAsync();
+            if (!signed || action != null)
+            {
+                return await IssueAsync();
+            }
+
             return await CommitAccountAsync(database, async () =>
             {
-                if (previous != null) ParentSnapshots.Track(previous);
+                if (previous != null)
+                {
+                    ParentSnapshots.Track(previous);
+                }
+
                 return await IssueAsync();
             });
         }
@@ -276,9 +365,14 @@ public sealed class GameSessionLogin
             {
                 if (claimsIdentifier)
                     // 用户名与绑定邮箱跨列共享名称，串行化检查与写入，避免两个请求同时占用。
+                {
                     await database.Ado.BeginTranAsync(System.Data.IsolationLevel.Serializable);
+                }
                 else
+                {
                     await database.Ado.BeginTranAsync();
+                }
+
                 var committing = false;
                 try
                 {
@@ -311,11 +405,23 @@ public sealed class GameSessionLogin
 
     private async Task<long?> PaymentOwnerAsync(long application, string payer, string? applicationName)
     {
-        if (string.IsNullOrEmpty(payer)) return null;
+        if (string.IsNullOrEmpty(payer))
+        {
+            return null;
+        }
+
         var payment = await database.Queryable<GameWeChatMiniGameBindingEntity>().ClearFilter()
             .SingleAsync(row => row.ApplicationId == application && row.PayerDigest == payer);
-        if (payment == null) return null;
-        if (payment.IsEnabled != true || payment.IsDeleted != false || payment.WeChatApplicationId != applicationName) throw new BadHttpRequestException("支付身份冲突", 403);
+        if (payment == null)
+        {
+            return null;
+        }
+
+        if (payment.IsEnabled != true || payment.IsDeleted != false || payment.WeChatApplicationId != applicationName)
+        {
+            throw new BadHttpRequestException("支付身份冲突", 403);
+        }
+
         return payment.UserId;
     }
 
@@ -339,14 +445,22 @@ public sealed class GameSessionLogin
                 ApplicationId = application, PackageId = package, SubjectDigest = digest, UserId = owner.Value,
                 PayerDigest = payer, IsEnabled = true, IsDeleted = false
             };
-            if (await database.Insertable(identity).ExecuteCommandAsync() != 1) throw new InvalidOperationException();
+            if (await database.Insertable(identity).ExecuteCommandAsync() != 1)
+            {
+                throw new InvalidOperationException();
+            }
+
             await database.Ado.CommitTranAsync();
             return identity;
         }
         catch (Exception failure)
         {
             await database.Ado.RollbackTranAsync();
-            if (!GamePlayerOrderStorage.IsUniqueViolation(failure)) throw;
+            if (!GamePlayerOrderStorage.IsUniqueViolation(failure))
+            {
+                throw;
+            }
+
             return await FindAsync(digest);
         }
     }

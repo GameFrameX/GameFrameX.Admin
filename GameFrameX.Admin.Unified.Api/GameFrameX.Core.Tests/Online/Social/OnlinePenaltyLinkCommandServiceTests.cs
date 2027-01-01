@@ -308,7 +308,10 @@ public sealed class OnlinePenaltyLinkCommandServiceTests : IDisposable
         public Task<TResponse> PostAsync<TResponse>(string action, object request, OnlineScopeContext scope) where TResponse : class
         {
             Calls.Add(new OnlineCall(action, request, scope.ServerId));
-            if (_failures.TryGetValue(action, out var failure)) throw failure;
+            if (_failures.TryGetValue(action, out var failure))
+            {
+                throw failure;
+            }
 
             var payload = new OnlineLinkCommandAckResponse { TokenRevokedConfirmed = true };
             return Task.FromResult((TResponse)(object)payload);
@@ -331,6 +334,9 @@ public sealed class OnlinePenaltyLinkCommandServiceTests : IDisposable
     {
         _authorization.Dispose();
         _scopeOwner.Dispose();
-        if (File.Exists(_dbPath)) File.Delete(_dbPath);
+        if (File.Exists(_dbPath))
+        {
+            File.Delete(_dbPath);
+        }
     }
 }

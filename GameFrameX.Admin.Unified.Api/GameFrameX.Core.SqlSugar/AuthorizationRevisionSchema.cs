@@ -32,18 +32,33 @@ public static class AuthorizationRevisionSchema
     /// <summary>账号表只监听授权列。重复安装保持代次不变。</summary>
     public static bool Install(ISqlSugarClient db)
     {
-        if (db.CurrentConnectionConfig.DbType != DbType.PostgreSQL) return false;
+        if (db.CurrentConnectionConfig.DbType != DbType.PostgreSQL)
+        {
+            return false;
+        }
+
         // 表由实体建表维护（幂等），初始行由实体写入维护；函数按实体映射的物理表名重建。
         db.CodeFirst.InitTables(typeof(SystemAuthorizationRevisionEntity));
         var table = db.EntityMaintenance.GetEntityInfoNoCache(typeof(SystemAuthorizationRevisionEntity)).DbTableName;
         db.Ado.ExecuteCommand(string.Format(FunctionSql, Q(db, table)));
         var changed = !db.Queryable<SystemAuthorizationRevisionEntity>().Filter(null, true).Any(row => row.Id == 1);
-        if (changed) db.Insertable(new SystemAuthorizationRevisionEntity { Id = 1, Revision = 1 }).ExecuteCommand();
+        if (changed)
+        {
+            db.Insertable(new SystemAuthorizationRevisionEntity { Id = 1, Revision = 1 }).ExecuteCommand();
+        }
 
         foreach (var target in Tables)
         {
-            if (!db.DbMaintenance.IsAnyTable(target, false)) continue;
-            if (HasTrigger(db, target)) continue;
+            if (!db.DbMaintenance.IsAnyTable(target, false))
+            {
+                continue;
+            }
+
+            if (HasTrigger(db, target))
+            {
+                continue;
+            }
+
             var update = target is "user_entity" or "system_user_entity"
                 ? "UPDATE OF is_deleted, is_enabled, account_type"
                 : "UPDATE";

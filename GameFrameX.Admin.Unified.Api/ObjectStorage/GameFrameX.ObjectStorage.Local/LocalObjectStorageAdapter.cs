@@ -19,10 +19,16 @@ public class LocalObjectStorageAdapter : IObjectStorageAdapter
     private static string ResolveWebRootPath()
     {
         var root = WebHostEnvironment?.WebRootPath;
-        if (!string.IsNullOrWhiteSpace(root)) return root;
+        if (!string.IsNullOrWhiteSpace(root))
+        {
+            return root;
+        }
 
         var contentRoot = WebHostEnvironment?.ContentRootPath;
-        if (!string.IsNullOrWhiteSpace(contentRoot)) return Path.Combine(contentRoot, "wwwroot");
+        if (!string.IsNullOrWhiteSpace(contentRoot))
+        {
+            return Path.Combine(contentRoot, "wwwroot");
+        }
 
         return AppContext.BaseDirectory;
     }
@@ -35,7 +41,10 @@ public class LocalObjectStorageAdapter : IObjectStorageAdapter
         var fullRoot = Path.GetFullPath(root);
         var rootWithSep = fullRoot.EndsWith(Path.DirectorySeparatorChar) ? fullRoot : fullRoot + Path.DirectorySeparatorChar;
         var full = Path.GetFullPath(Path.Combine(fullRoot, relative));
-        if (!full.StartsWith(rootWithSep, StringComparison.Ordinal)) throw new InvalidOperationException("对象键逃逸受控根目录，拒绝访问：" + objectKey);
+        if (!full.StartsWith(rootWithSep, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("对象键逃逸受控根目录，拒绝访问：" + objectKey);
+        }
 
         return full;
     }
@@ -45,7 +54,10 @@ public class LocalObjectStorageAdapter : IObjectStorageAdapter
     {
         var path = ResolvePhysicalPath(objectKey);
         var dir = Path.GetDirectoryName(path);
-        if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
+        if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+        {
+            Directory.CreateDirectory(dir);
+        }
 
         using (var fs = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None))
         {
@@ -57,7 +69,10 @@ public class LocalObjectStorageAdapter : IObjectStorageAdapter
     public Task<Stream> OpenReadAsync(ObjectStorageAdapterContext context, string objectKey, CancellationToken cancellationToken = default)
     {
         var path = ResolvePhysicalPath(objectKey);
-        if (!File.Exists(path)) throw new FileNotFoundException("本地对象不存在：" + objectKey, path);
+        if (!File.Exists(path))
+        {
+            throw new FileNotFoundException("本地对象不存在：" + objectKey, path);
+        }
 
         return Task.FromResult<Stream>(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read));
     }
@@ -66,7 +81,10 @@ public class LocalObjectStorageAdapter : IObjectStorageAdapter
     public Task DeleteAsync(ObjectStorageAdapterContext context, string objectKey, CancellationToken cancellationToken = default)
     {
         var path = ResolvePhysicalPath(objectKey);
-        if (File.Exists(path)) File.Delete(path);
+        if (File.Exists(path))
+        {
+            File.Delete(path);
+        }
 
         return Task.CompletedTask;
     }

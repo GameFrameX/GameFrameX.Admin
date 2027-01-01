@@ -98,7 +98,10 @@ public class ComputerUtilityGetIpFromOnlineTests
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref _callCount);
-            if (_throwOnSend) return Task.FromException<HttpResponseMessage>(new HttpRequestException("simulated transport failure"));
+            if (_throwOnSend)
+            {
+                return Task.FromException<HttpResponseMessage>(new HttpRequestException("simulated transport failure"));
+            }
 
             return Task.FromResult(new HttpResponseMessage
             {

@@ -74,7 +74,9 @@ public class GameAppAssetPackageVersionService : GenericCrudService<Entity.Busin
         await AssetPackageScopeValidator.ValidateAsync(assetPackageName, _assetPackageRepository.AsQueryable().Where(u => u.ApplicationId == applicationId));
         if (deviceGroupId > 0 && !await Repository.Context.Queryable<GameFrameX.Entity.Business.Device.GameAppDeviceGroupEntity>()
                 .AnyAsync(group => group.Id == deviceGroupId && group.ApplicationId == applicationId && group.IsDeleted == false))
+        {
             throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
     }
 
     /// <summary>
@@ -84,14 +86,20 @@ public class GameAppAssetPackageVersionService : GenericCrudService<Entity.Busin
     public async Task<List<BaseSelectPageResponse>> SelectAsync(PageGameAppAssetPackageVersionSelectRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameAppAssetPackageVersion/select");
-        if (input.AppPackageId is null or <= 0) return new List<BaseSelectPageResponse>();
+        if (input.AppPackageId is null or <= 0)
+        {
+            return new List<BaseSelectPageResponse>();
+        }
 
         var package = await _packageRepository.AsQueryable()
             .Where(u => u.ApplicationId == applicationId && u.IsDeleted == false)
             .Where(u => u.Id == input.AppPackageId.Value)
             .Select(u => new { u.Id, u.PackageName })
             .FirstAsync();
-        if (package == null) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (package == null)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
 
         var searchKey = input.SearchKey?.Trim() ?? string.Empty;
         var versions = await Repository.AsQueryable()
@@ -116,7 +124,10 @@ public class GameAppAssetPackageVersionService : GenericCrudService<Entity.Busin
         foreach (var item in versions)
         {
             var version = item.ResourceVersion?.Trim() ?? string.Empty;
-            if (version.Length == 0 || !seen.Add(version)) continue;
+            if (version.Length == 0 || !seen.Add(version))
+            {
+                continue;
+            }
 
             list.Add(new BaseSelectPageResponse
             {
@@ -140,7 +151,10 @@ public class GameAppAssetPackageVersionService : GenericCrudService<Entity.Busin
         var exists = await PackageVersionQuery.Assets(Repository.AsQueryable().ClearFilter(), applicationId,
                 normalizedPackage, normalizedAppVersion, normalizedLanguage, normalizedAssetPackageName)
             .AnyAsync(u => u.Channel == normalizedChannel && u.Platform == normalizedPlatform);
-        if (exists) throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
+        if (exists)
+        {
+            throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
+        }
     }
 
     /// <summary>
@@ -165,7 +179,10 @@ public class GameAppAssetPackageVersionService : GenericCrudService<Entity.Busin
     {
         var after = context.CurrentEntity;
         var before = context.OriginalEntity!;
-        if (input.ResourceVersion == before.ResourceVersion) return;
+        if (input.ResourceVersion == before.ResourceVersion)
+        {
+            return;
+        }
 
         var entity = new Entity.Business.Game.Release.GameAppAssetPackageVersionHistoryEntity();
         entity.CreatedTime = after.CreatedTime;
@@ -189,19 +206,32 @@ public class GameAppAssetPackageVersionService : GenericCrudService<Entity.Busin
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppAssetPackageVersion/return");
         var gameAppAssetPackageVersion = await Repository.GetByIdAsync(input.Id);
         ApplicationMutationGuard.RequireSameApplication(applicationId, gameAppAssetPackageVersion?.ApplicationId);
-        if (gameAppAssetPackageVersion == null) return;
+        if (gameAppAssetPackageVersion == null)
+        {
+            return;
+        }
 
         //查询资源包
         var repositoryAssetPackageVersionHistory = await RepositoryAssetPackageVersionHistory.GetByIdAsync(input.ResourceVersionHistoryId);
-        if (repositoryAssetPackageVersionHistory == null || repositoryAssetPackageVersionHistory.VersionId != input.Id) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        if (string.IsNullOrWhiteSpace(repositoryAssetPackageVersionHistory.OldVersion)) return;
+        if (repositoryAssetPackageVersionHistory == null || repositoryAssetPackageVersionHistory.VersionId != input.Id)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
+
+        if (string.IsNullOrWhiteSpace(repositoryAssetPackageVersionHistory.OldVersion))
+        {
+            return;
+        }
 
         var version = gameAppAssetPackageVersion.ResourceVersion;
         gameAppAssetPackageVersion.ResourceVersion = repositoryAssetPackageVersionHistory.OldVersion;
         gameAppAssetPackageVersion.RowVersion = input.RowVersion;
 
         var result = await Repository.Context.UpdateWithOptimisticLockAsync(gameAppAssetPackageVersion);
-        if (result == 0) return;
+        if (result == 0)
+        {
+            return;
+        }
 
         var entity = new Entity.Business.Game.Release.GameAppAssetPackageVersionHistoryEntity();
         entity.VersionId = input.Id;

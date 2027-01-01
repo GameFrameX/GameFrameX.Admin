@@ -35,11 +35,18 @@ internal static class MiniGameCredentialSchema
         {
             var fields = Build().Fields.ToDictionary(f => f.Key, StringComparer.OrdinalIgnoreCase);
             foreach (var property in doc.RootElement.EnumerateObject())
+            {
                 if (!fields.Remove(property.Name, out var field) ||
                     (field.Type == "bool" ? property.Value.ValueKind is not (JsonValueKind.True or JsonValueKind.False) : property.Value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(property.Value.GetString())))
+                {
                     throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+                }
+            }
 
-            if (fields.Values.Any(f => f.Required)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+            if (fields.Values.Any(f => f.Required))
+            {
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+            }
         }
     }
 }

@@ -123,7 +123,10 @@ public static class FulfillmentReasons
                     : Disposition.ReconcileOnly;
             default:
                 var reason = ledger.FailureReason ?? string.Empty;
-                if (RedeliverableReviewReasons.Contains(reason) && HasOnlyUnsentAttempts(ledger)) return Disposition.Redeliverable;
+                if (RedeliverableReviewReasons.Contains(reason) && HasOnlyUnsentAttempts(ledger))
+                {
+                    return Disposition.Redeliverable;
+                }
 
                 return BlockedReviewReasons.Contains(reason) ? Disposition.Blocked : Disposition.ReconcileOnly;
         }

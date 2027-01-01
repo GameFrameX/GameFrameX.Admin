@@ -108,16 +108,19 @@ internal static class GamePlayerOrderTestContext
         var content = catalogVersion == CatalogVersion ? CatalogContent : CatalogContent.Replace(CatalogVersion, catalogVersion);
         await new GamePlayerOrderCatalogPublisher(db.MainDb).PublishAsync(applicationId ?? db.TestApplication.Id, content);
         if (!enabled)
+        {
             db.MainDb.Updateable<GamePlayerOrderCatalogEntity>()
                 .SetColumns(row => row.Status == GamePlayerOrderCatalogStatus.Disabled)
                 .Where(row => row.ApplicationId == (applicationId ?? db.TestApplication.Id) && row.CatalogVersion == catalogVersion)
                 .ExecuteCommand();
+        }
     }
 
     internal static void SeedPaymentVersions(ClientApiTestDb db, long applicationId, long packageId)
     {
         if (db.MainDb.CurrentConnectionConfig.DbType == global::SqlSugar.DbType.PostgreSQL &&
             !db.MainDb.Queryable<GamePaymentConfigVersionEntity>().Any(v => v.Id == 801))
+        {
             foreach (var id in new long[] { 801, 802 })
             {
                 var config = new GamePaymentConfigEntity
@@ -136,6 +139,7 @@ internal static class GamePlayerOrderTestContext
                 db.MainDb.Updateable<GamePaymentConfigEntity>().SetColumns(c => c.CurrentVersionId == id)
                     .Where(c => c.Id == config.Id).ExecuteCommand();
             }
+        }
     }
 
     internal static GamePlayerOrderController CreateController(

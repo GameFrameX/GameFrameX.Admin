@@ -76,10 +76,18 @@ public class GameMailService
     /// <summary>写入或发信前整批校验收件人与道具归属；未知或跨应用目标统一拒绝，不截取可发送子集。</summary>
     private async Task ValidateTargetsAsync(GameMailBaseRequest input, long applicationId)
     {
-        if (!long.TryParse(input.AreaId, out var areaId)) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (!long.TryParse(input.AreaId, out var areaId))
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
+
         var area = await _gameAreaEntityRepository.GetFirstAsync(u => u.Id == areaId && u.IsDeleted == false)
                    ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-        if (area.ApplicationId <= 0) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (area.ApplicationId <= 0)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
+
         Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, area.ApplicationId);
 
         if (!input.IsAllPost)
@@ -88,7 +96,10 @@ public class GameMailService
             var count = await Repository.AsSugarClient().Queryable<GamePlayerEntity>()
                 .Where(player => player.AreaId == area.Id && player.IsDeleted == false && playerIds.Contains(player.Id.ToString()))
                 .CountAsync();
-            if (count != playerIds.Count) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            if (count != playerIds.Count)
+            {
+                throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            }
         }
 
         if (!input.AttachmentsJson.IsNullOrEmpty())
@@ -103,15 +114,20 @@ public class GameMailService
                     .Where(m => goodsIds.Contains(m.Id) && m.ApplicationId == area.ApplicationId && m.IsDeleted == false)
                     .ToListAsync())
                 .ToDictionary(m => m.Id);
-            if (goodsDict.Count != goodsIds.Count) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            if (goodsDict.Count != goodsIds.Count)
+            {
+                throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            }
 
             var newList = new List<GamePropItem>();
             foreach (var attachmentItem in list)
+            {
                 if (goodsDict.TryGetValue(attachmentItem.Id, out var gameGoodsEntity))
                 {
                     attachmentItem.ItemId = gameGoodsEntity.ConfigId;
                     newList.Add(attachmentItem);
                 }
+            }
 
             input.AttachmentsJson = JsonHelper.Serialize(newList, JsonSerializerOptionsProvider.Embedded);
         }
@@ -124,7 +140,11 @@ public class GameMailService
     {
         var applicationId = context.RequiredApplicationId;
         var existing = context.OriginalEntity!;
-        if (existing.Status != GameMailStatus.Draft) throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
+        if (existing.Status != GameMailStatus.Draft)
+        {
+            throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
+        }
+
         await ValidateTargetsAsync(input, applicationId);
     }
 
@@ -145,7 +165,10 @@ public class GameMailService
         var validation = entity.Adapt<AddGameMailEntityRequest>();
         await ValidateTargetsAsync(validation, applicationId);
         entity.AttachmentsJson = validation.AttachmentsJson;
-        if (entity.Status != GameMailStatus.Draft) throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
+        if (entity.Status != GameMailStatus.Draft)
+        {
+            throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
+        }
 
         List<long> playerIdArray;
 
@@ -178,10 +201,17 @@ public class GameMailService
             // 发送邮件
             var items = JsonHelper.Deserialize<List<GamePropItem>>(entity.AttachmentsJson);
             reqPostMailRequest.Items = items;
-            foreach (var gamePropItemEntity in reqPostMailRequest.Items) gamePropItemEntity.Id = gamePropItemEntity.ItemId;
+            foreach (var gamePropItemEntity in reqPostMailRequest.Items)
+            {
+                gamePropItemEntity.Id = gamePropItemEntity.ItemId;
+            }
         }
 
-        if (!await GameMailDeliveryClaim.TryClaimAsync(Repository.Context, entity)) throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
+        if (!await GameMailDeliveryClaim.TryClaimAsync(Repository.Context, entity))
+        {
+            throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
+        }
+
         var content = await _httpClientFactory.PostJsonToStringAsync(GameServerEndpointUrlBuilder.Build(gameAreaEntity, GameServerEndpointKindEnum.Fulfillment, "post_mail"), reqPostMailRequest);
         var resultData = content.ToHttpJsonResult<PostMailResponse>();
         if (resultData.IsSuccess)

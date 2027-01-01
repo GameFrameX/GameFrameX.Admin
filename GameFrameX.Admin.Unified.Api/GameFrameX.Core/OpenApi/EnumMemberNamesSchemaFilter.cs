@@ -23,7 +23,10 @@ public sealed class EnumMemberNamesSchemaFilter : ISchemaFilter
 
     public void Apply(IOpenApiSchema schema, SchemaFilterContext context)
     {
-        if (schema.Enum == null || schema.Enum.Count == 0 || context.Type is not { IsEnum: true }) return;
+        if (schema.Enum == null || schema.Enum.Count == 0 || context.Type is not { IsEnum: true })
+        {
+            return;
+        }
 
         // 按数值建成员索引（别名成员同值取先声明者，与 XmlDocs 的 member id 顺序一致）
         var membersByValue = new Dictionary<long, MemberInfo>();
@@ -33,11 +36,17 @@ public sealed class EnumMemberNamesSchemaFilter : ISchemaFilter
             if (!membersByValue.ContainsKey(numeric))
             {
                 var field = context.Type.GetField(System.Enum.GetName(context.Type, value!)!);
-                if (field != null) membersByValue[numeric] = field;
+                if (field != null)
+                {
+                    membersByValue[numeric] = field;
+                }
             }
         }
 
-        if (membersByValue.Count == 0) return;
+        if (membersByValue.Count == 0)
+        {
+            return;
+        }
 
         var names = new JsonArray();
         var descriptions = new JsonArray();
@@ -45,11 +54,15 @@ public sealed class EnumMemberNamesSchemaFilter : ISchemaFilter
         {
             if (enumValue is not JsonValue jsonValue || !jsonValue.TryGetValue<long>(out var numeric))
                 // 非整数枚举（字符串枚举等）不在本过滤器职责内
+            {
                 return;
+            }
 
             if (!membersByValue.TryGetValue(numeric, out var field))
                 // schema 里出现 CLR 枚举没有的数值（理论不可达）：整组扩展不产出，避免 names 与 enum 错位
+            {
                 return;
+            }
 
             names.Add(field.Name);
             var description = field.GetCustomAttribute<DescriptionAttribute>()?.Description;
@@ -57,9 +70,15 @@ public sealed class EnumMemberNamesSchemaFilter : ISchemaFilter
         }
 
         // v2 里部分 schema（引用壳/内联生成路径）Extensions 可能为 null，且接口属性只读——只在具体类型上兜底
-        if (schema.Extensions == null && schema is OpenApiSchema mutableSchema) mutableSchema.Extensions = new Dictionary<string, IOpenApiExtension>();
+        if (schema.Extensions == null && schema is OpenApiSchema mutableSchema)
+        {
+            mutableSchema.Extensions = new Dictionary<string, IOpenApiExtension>();
+        }
 
-        if (schema.Extensions == null) return;
+        if (schema.Extensions == null)
+        {
+            return;
+        }
 
         schema.Extensions.Remove(EnumVarNamesExtension);
         schema.Extensions.Remove(EnumDescriptionsExtension);

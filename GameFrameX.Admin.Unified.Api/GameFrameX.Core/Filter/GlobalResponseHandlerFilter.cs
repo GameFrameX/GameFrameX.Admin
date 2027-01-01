@@ -26,15 +26,22 @@ public class GlobalResponseHandlerFilter : IActionFilter
     /// <param name="context"></param>
     public void OnActionExecuted(ActionExecutedContext context)
     {
-        if (context.ActionDescriptor.EndpointMetadata.OfType<SuppressMonitorAttribute>().Any()) return;
+        if (context.ActionDescriptor.EndpointMetadata.OfType<SuppressMonitorAttribute>().Any())
+        {
+            return;
+        }
 
         if (context.Result is ObjectResult objectResult)
         {
             var controllerActionDescriptor = (ControllerActionDescriptor)context.ActionDescriptor;
             if (LogOptions.Default.IsConsole)
+            {
                 LogHelper.InfoConsole($"resp ==> {controllerActionDescriptor.ControllerName}/{controllerActionDescriptor.ActionName} {context.ActionDescriptor.Id}: {context.HttpContext.Response.StatusCode} {JsonHelper.Serialize(objectResult.Value)}");
+            }
             else
+            {
                 LogHelper.Info($"resp ==> StatusCode : {context.HttpContext.Response.StatusCode} => {JsonHelper.Serialize(objectResult.Value)}");
+            }
         }
     }
 

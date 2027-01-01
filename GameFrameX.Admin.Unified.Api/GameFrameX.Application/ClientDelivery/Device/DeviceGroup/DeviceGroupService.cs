@@ -103,7 +103,10 @@ public class DeviceGroupService : GenericCrudSelectService<GameAppDeviceGroupEnt
     public async Task<DeviceGroupResponse> GetDetailAsync(BaseIdRequest input)
     {
         var deviceGroup = await Repository.GetByIdAsync(input.Id);
-        if (deviceGroup == null) return new DeviceGroupResponse();
+        if (deviceGroup == null)
+        {
+            return new DeviceGroupResponse();
+        }
 
         //查询分组关联设备
         var devices = await Repository.AsSugarClient().Queryable<GameAppDeviceGroupRelationEntity>()
@@ -157,14 +160,20 @@ public class DeviceGroupService : GenericCrudSelectService<GameAppDeviceGroupEnt
     /// </summary>
     private async Task EnsureDevicesExistAsync(List<long>? deviceIds, long applicationId)
     {
-        if (deviceIds == null || deviceIds.Count == 0) return;
+        if (deviceIds == null || deviceIds.Count == 0)
+        {
+            return;
+        }
 
         foreach (var id in deviceIds.Distinct().OrderBy(id => id))
         {
             var device = await ParentApplicationMutation.RequireRowAsync<GameAppDeviceEntity>(Repository.Context, id);
             ParentSnapshots.Track(device);
             ApplicationMutationGuard.RequireSameApplication(applicationId, device.ApplicationId);
-            if (device.IsEnabled == false) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            if (device.IsEnabled == false)
+            {
+                throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            }
         }
     }
 }

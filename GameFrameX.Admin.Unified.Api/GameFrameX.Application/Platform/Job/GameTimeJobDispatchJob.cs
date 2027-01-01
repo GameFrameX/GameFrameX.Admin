@@ -57,7 +57,10 @@ public class GameTimeJobDispatchJob : IJob
     public async Task ExecuteAsync(JobExecutingContext context, CancellationToken stoppingToken)
     {
         // 引擎侧 Concurrent=false 已保证不重叠；信号量兜底手动执行（任务调度页 RunJob）与扫描并发的边界。
-        if (!await ExecuteLock.WaitAsync(0, stoppingToken)) return;
+        if (!await ExecuteLock.WaitAsync(0, stoppingToken))
+        {
+            return;
+        }
 
         try
         {
@@ -80,7 +83,10 @@ public class GameTimeJobDispatchJob : IJob
         }
 
         var dueTasks = ReconcileTracking(rows, Clock());
-        if (dueTasks.Count == 0) return;
+        if (dueTasks.Count == 0)
+        {
+            return;
+        }
 
         // 每个并行作业须获得独立的 SqlSugar 异步连接，避免继承扫描线程正在使用的 provider。
         Task[] executions;
@@ -114,8 +120,10 @@ public class GameTimeJobDispatchJob : IJob
                 tracked.Fingerprint = fingerprint;
                 tracked.NextRun = GetNextOccurrence(row.Cron, now);
                 if (tracked.NextRun == null)
+                {
                     _logger.LogWarning("定时任务 {Description}（Id={RowId}）的 Cron 表达式无效：{Cron}，跳过该行",
                         row.Description, row.Id, row.Cron);
+                }
             }
 
             if (tracked.NextRun != null && tracked.NextRun <= now)
@@ -127,7 +135,10 @@ public class GameTimeJobDispatchJob : IJob
 
         var liveRowIds = new HashSet<long>(rows.Select(row => row.Id));
         var staleRowIds = TrackedTasks.Keys.Where(rowId => !liveRowIds.Contains(rowId)).ToList();
-        foreach (var staleRowId in staleRowIds) TrackedTasks.TryRemove(staleRowId, out _);
+        foreach (var staleRowId in staleRowIds)
+        {
+            TrackedTasks.TryRemove(staleRowId, out _);
+        }
 
         return dueTasks;
     }
@@ -168,7 +179,10 @@ public class GameTimeJobDispatchJob : IJob
                     }
 
                     var innerTask = await job.ExecuteAsync(cancellationToken);
-                    if (innerTask != null) await innerTask;
+                    if (innerTask != null)
+                    {
+                        await innerTask;
+                    }
 
                     if (row.IsOnce && row.Id > 0)
                     {
@@ -229,12 +243,22 @@ public class GameTimeJobDispatchJob : IJob
                                                                                                  && item.ApplicationId == instruction.ApplicationId && item.IsDeleted == false && item.IsEnabled == true);
         if (row == null || row.InstructionVersion != instruction.InstructionVersion || row.MailId != instruction.MailId
             || (row.SubmittedBy ?? 0) != instruction.UserId || row.InstructionVersion is not > 0)
+        {
             throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
+        }
+
         var system = row.Source == "System" && row.SubmittedBy == null && !(row.CreatedId > 0);
-        if (system && row.MailId > 0 && (row.UpdateCount > 0 || row.UpdateTime > 0 || row.UpdatedId > 0)) throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
+        if (system && row.MailId > 0 && (row.UpdateCount > 0 || row.UpdateTime > 0 || row.UpdatedId > 0))
+        {
+            throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
+        }
+
         if (system)
         {
-            if (!await database.Queryable<ApplicationEntity>().AnyAsync(app => app.Id == row.ApplicationId && app.IsEnabled == true && app.IsDeleted == false)) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            if (!await database.Queryable<ApplicationEntity>().AnyAsync(app => app.Id == row.ApplicationId && app.IsEnabled == true && app.IsDeleted == false))
+            {
+                throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            }
         }
         else
         {
@@ -245,7 +269,10 @@ public class GameTimeJobDispatchJob : IJob
         {
             var mail = await database.Queryable<GameMailEntity>().FirstAsync(item => item.Id == row.MailId && item.IsDeleted == false);
             ApplicationMutationGuard.RequireSameApplication(row.ApplicationId, mail?.ApplicationId);
-            if (!system) await ApplicationMutationGuard.RequireAsync(database, "api/gameMail/send", row.ApplicationId, instruction.UserId);
+            if (!system)
+            {
+                await ApplicationMutationGuard.RequireAsync(database, "api/gameMail/send", row.ApplicationId, instruction.UserId);
+            }
         }
 
         return row.ApplicationId;

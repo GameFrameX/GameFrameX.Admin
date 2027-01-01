@@ -23,17 +23,25 @@ public sealed class AdMobAdvertisementCallbackHandler : AdvertisementCallbackHan
     public OptionVerification Verify(AdvertisementCallbackOptions advertisementOptions, IQueryCollection query)
     {
         var option = DeserializeOption<GoogleAdMobAdvertisementCallbackOption>(advertisementOptions);
-        if (option == null || string.IsNullOrWhiteSpace(option.verificationKeys)) return OptionVerification.Invalid(option);
+        if (option == null || string.IsNullOrWhiteSpace(option.verificationKeys))
+        {
+            return OptionVerification.Invalid(option);
+        }
 
         var signature = QueryValue(query, option.signatureParam);
         var keyId = QueryValue(query, option.keyIdParam);
-        if (string.IsNullOrWhiteSpace(signature) || string.IsNullOrWhiteSpace(keyId)) return OptionVerification.Invalid(option);
+        if (string.IsNullOrWhiteSpace(signature) || string.IsNullOrWhiteSpace(keyId))
+        {
+            return OptionVerification.Invalid(option);
+        }
 
         // 复用 Provider 已解析的 key_id → base64 key 映射
         if (advertisementOptions.AdMobKeys == null || advertisementOptions.AdMobKeys.Count == 0 ||
             !advertisementOptions.AdMobKeys.TryGetValue(keyId, out var verificationKey) ||
             string.IsNullOrWhiteSpace(verificationKey))
+        {
             return OptionVerification.Invalid(option);
+        }
 
         var queryParams = query
             .Where(p => p.Key != option.signatureParam && p.Key != option.keyIdParam)
@@ -56,29 +64,43 @@ public sealed class AdMobAdvertisementCallbackHandler : AdvertisementCallbackHan
         // C267：HMAC 计算收口到 CanonicalRequestBuilder（全仓唯一实现；签名串格式不变，仍为 AdMob 协议）
         var expectedBytes = CanonicalRequestBuilder.HmacSha256(keyBytes, stringToSign);
 
-        if (!CryptographicOperations.FixedTimeEquals(actualBytes, expectedBytes)) return OptionVerification.Invalid(option);
+        if (!CryptographicOperations.FixedTimeEquals(actualBytes, expectedBytes))
+        {
+            return OptionVerification.Invalid(option);
+        }
 
         var transactionId = QueryValue(query, option.transactionIdParam);
-        if (string.IsNullOrWhiteSpace(transactionId)) return OptionVerification.Invalid(option);
+        if (string.IsNullOrWhiteSpace(transactionId))
+        {
+            return OptionVerification.Invalid(option);
+        }
 
         var isSandBox = false;
         long? advertisementPackageId = null;
         var customDataJson = QueryValue(query, option.customDataParam);
         if (!string.IsNullOrWhiteSpace(customDataJson))
+        {
             try
             {
                 var custom = JsonHelper.Deserialize<AdMobCallbackCustomDataRequest>(customDataJson);
                 if (custom != null)
                 {
-                    if (bool.TryParse(custom.IsSandbox, out var sandbox)) isSandBox = sandbox;
+                    if (bool.TryParse(custom.IsSandbox, out var sandbox))
+                    {
+                        isSandBox = sandbox;
+                    }
 
-                    if (!string.IsNullOrEmpty(custom.SlotId) && long.TryParse(custom.SlotId, out var slotId)) advertisementPackageId = slotId;
+                    if (!string.IsNullOrEmpty(custom.SlotId) && long.TryParse(custom.SlotId, out var slotId))
+                    {
+                        advertisementPackageId = slotId;
+                    }
                 }
             }
             catch (Exception ex)
             {
                 LogHelper.Warning($"AdMob custom_data 解析失败: {ex.Message}");
             }
+        }
 
         return OptionVerification.Valid(option, new VerifiedPayload
         {
@@ -95,10 +117,16 @@ public sealed class AdMobAdvertisementCallbackHandler : AdvertisementCallbackHan
     public async Task<PlayerResolution?> ResolvePlayerAsync(object option, IQueryCollection query)
     {
         var typed = option as GoogleAdMobAdvertisementCallbackOption;
-        if (typed == null) return null;
+        if (typed == null)
+        {
+            return null;
+        }
 
         var customDataJson = QueryValue(query, typed.customDataParam);
-        if (string.IsNullOrWhiteSpace(customDataJson)) return null;
+        if (string.IsNullOrWhiteSpace(customDataJson))
+        {
+            return null;
+        }
 
         AdMobCallbackCustomDataRequest custom;
         try
@@ -110,10 +138,16 @@ public sealed class AdMobAdvertisementCallbackHandler : AdvertisementCallbackHan
             return null;
         }
 
-        if (custom == null || !long.TryParse(custom.PlayerId, out var playerId)) return null;
+        if (custom == null || !long.TryParse(custom.PlayerId, out var playerId))
+        {
+            return null;
+        }
 
         var player = await PlayerRepository.GetByIdAsync(playerId);
-        if (player == null) return null;
+        if (player == null)
+        {
+            return null;
+        }
 
         long userId = 0;
         long.TryParse(custom.UserId, out userId);

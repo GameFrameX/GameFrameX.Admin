@@ -51,7 +51,10 @@ public sealed class ClientApiOptionsProvider : IClientApiOptionsProvider
     public async Task<AdvertisementCallbackOptions> GetAdvertisementCallbackOptionsAsync()
     {
         var entity = await PickAdvertisementCallbackConfigAsync();
-        if (entity == null) return null;
+        if (entity == null)
+        {
+            return null;
+        }
 
         // ：广告回调读取边界解密——ConfigJson 字段级（自带密文→明文进程缓存）。
         // ConfigValues / ConfigJson 一律携带明文，消费方（奖励服务 / WebHook 验签）不感知密文形态。
@@ -59,7 +62,10 @@ public sealed class ClientApiOptionsProvider : IClientApiOptionsProvider
         var configValues = ParseConfigValues(decryptedConfigJson);
         // ConfigJson 是验签材料唯一来源：AdMob 必填 verificationKeys，其余平台必填 signingSecret，缺失即 fail-closed。
         var requiredKey = NormalizeAdvertisementProvider(entity.Provider) == "admob" ? "verificationKeys" : "signingSecret";
-        if (string.IsNullOrWhiteSpace(GetConfigValue(configValues, requiredKey))) throw new InvalidOperationException($"广告回调配置缺少必填验签材料 {requiredKey}（Provider={entity.Provider}），ConfigJson 必须包含该字段");
+        if (string.IsNullOrWhiteSpace(GetConfigValue(configValues, requiredKey)))
+        {
+            throw new InvalidOperationException($"广告回调配置缺少必填验签材料 {requiredKey}（Provider={entity.Provider}），ConfigJson 必须包含该字段");
+        }
 
         var signingSecret = GetConfigValue(configValues, "signingSecret");
         var verificationKeys = GetConfigValue(configValues, "verificationKeys");
@@ -84,11 +90,17 @@ public sealed class ClientApiOptionsProvider : IClientApiOptionsProvider
         var db = _database;
         var provider = ResolvePublicCallbackProvider(_httpContextAccessor.HttpContext);
         var packageId = ResolvePublicCallbackPackageId(_httpContextAccessor.HttpContext);
-        if (!packageId.HasValue) return null;
+        if (!packageId.HasValue)
+        {
+            return null;
+        }
 
         // R5 精确命中要求「分包 + provider + 启用」三要素齐备：provider 缺失时不得退化为该分包唯一配置的兜底选取，
         // 直接拒绝（fail closed），避免请求上下文异常时误用其他 provider 的验签材料。
-        if (string.IsNullOrWhiteSpace(provider)) return null;
+        if (string.IsNullOrWhiteSpace(provider))
+        {
+            return null;
+        }
 
         var candidates = await db.Queryable<AdvertisementCallbackConfigEntity>()
             .Where(c => c.IsEnabled == true && c.PackageId == packageId.Value)
@@ -157,7 +169,10 @@ public sealed class ClientApiOptionsProvider : IClientApiOptionsProvider
                 var package = await _database.Queryable<Entity.Business.Game.App.GameAppPackageEntity>()
                     .FirstAsync(x => x.Id == route.PackageId && x.IsEnabled == true && x.IsDeleted == false);
                 applicationId = package?.ApplicationId ?? 0;
-                if (applicationId <= 0) throw new BadHttpRequestException("分包归属不可判定", 404);
+                if (applicationId <= 0)
+                {
+                    throw new BadHttpRequestException("分包归属不可判定", 404);
+                }
             }
             else
             {
@@ -211,7 +226,10 @@ public sealed class ClientApiOptionsProvider : IClientApiOptionsProvider
     internal static IReadOnlyDictionary<string, string> ParseAdMobKeys(string raw)
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (string.IsNullOrWhiteSpace(raw)) return result;
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return result;
+        }
 
         foreach (var pair in raw.Split(',', StringSplitOptions.RemoveEmptyEntries))
         {
@@ -220,7 +238,10 @@ public sealed class ClientApiOptionsProvider : IClientApiOptionsProvider
             {
                 var key = parts[0].Trim();
                 var val = parts[1].Trim();
-                if (key.Length > 0 && val.Length > 0) result[key] = val;
+                if (key.Length > 0 && val.Length > 0)
+                {
+                    result[key] = val;
+                }
             }
         }
 
@@ -230,18 +251,26 @@ public sealed class ClientApiOptionsProvider : IClientApiOptionsProvider
     private static IReadOnlyDictionary<string, string> ParseConfigValues(string? raw)
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (string.IsNullOrWhiteSpace(raw)) return result;
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return result;
+        }
 
         try
         {
             using (var document = JsonDocument.Parse(raw))
             {
-                if (document.RootElement.ValueKind != JsonValueKind.Object) return result;
+                if (document.RootElement.ValueKind != JsonValueKind.Object)
+                {
+                    return result;
+                }
 
                 foreach (var property in document.RootElement.EnumerateObject())
+                {
                     result[property.Name] = property.Value.ValueKind == JsonValueKind.String
                         ? property.Value.GetString() ?? string.Empty
                         : property.Value.ToString();
+                }
             }
         }
         catch (JsonException)

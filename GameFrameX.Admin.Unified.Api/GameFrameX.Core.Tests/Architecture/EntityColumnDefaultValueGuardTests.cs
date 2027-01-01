@@ -80,13 +80,23 @@ public sealed class EntityColumnDefaultValueGuardTests
 
             foreach (var type in assembly.GetTypes())
             {
-                if (!type.IsClass || type.IsAbstract) continue;
+                if (!type.IsClass || type.IsAbstract)
+                {
+                    continue;
+                }
 
-                if (type.GetCustomAttribute(typeof(global::SqlSugar.SugarTable), false) == null) continue;
+                if (type.GetCustomAttribute(typeof(global::SqlSugar.SugarTable), false) == null)
+                {
+                    continue;
+                }
 
                 foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+                {
                     if (IsViolation(type, property))
+                    {
                         violations.Add(assemblyName + "|" + type.FullName + "|" + property.Name);
+                    }
+                }
             }
         }
 
@@ -96,27 +106,47 @@ public sealed class EntityColumnDefaultValueGuardTests
     private static bool IsViolation(Type entityType, PropertyInfo property)
     {
         // Foundation 基类审计列（Id/CreatedTime/...）属外部包，不在治理范围（同 NamingAbbreviationGuardTests 口径）
-        if (property.DeclaringType == null || property.DeclaringType.Assembly != entityType.Assembly) return false;
+        if (property.DeclaringType == null || property.DeclaringType.Assembly != entityType.Assembly)
+        {
+            return false;
+        }
 
         var propertyType = property.PropertyType;
 
         // 仅值类型（bool/int/long/enum/Guid/DateTime/...）；Nullable<T> 与引用类型不在本守护范围
-        if (!propertyType.IsValueType || propertyType.IsGenericType) return false;
+        if (!propertyType.IsValueType || propertyType.IsGenericType)
+        {
+            return false;
+        }
 
         var sugarColumn = property.GetCustomAttribute(typeof(global::SqlSugar.SugarColumn), false) as global::SqlSugar.SugarColumn;
         if (sugarColumn == null)
             // 无 SugarColumn 特性的值类型属性同样映射为 NOT NULL 列（如基类审计列），纳入守护
+        {
             return property.GetCustomAttribute(typeof(global::SqlSugar.Navigate), false) == null;
+        }
 
-        if (sugarColumn.IsNullable) return false;
+        if (sugarColumn.IsNullable)
+        {
+            return false;
+        }
 
-        if (!string.IsNullOrEmpty(sugarColumn.DefaultValue)) return false;
+        if (!string.IsNullOrEmpty(sugarColumn.DefaultValue))
+        {
+            return false;
+        }
 
-        if (sugarColumn.IsPrimaryKey || sugarColumn.IsIdentity || sugarColumn.IsIgnore) return false;
+        if (sugarColumn.IsPrimaryKey || sugarColumn.IsIdentity || sugarColumn.IsIgnore)
+        {
+            return false;
+        }
+
         // 微信绑定的两个归属值只能来自已验证身份，新装库另设正值约束。
         if (entityType == typeof(GameWeChatMiniGameBindingEntity) && propertyType == typeof(long)
                                                                   && property.Name is nameof(GameWeChatMiniGameBindingEntity.ApplicationId) or nameof(GameWeChatMiniGameBindingEntity.UserId))
+        {
             return false;
+        }
 
         // 仅允许应用归属清单内的必填标识；其他字段仍执行默认值政策。
         if (property.PropertyType == typeof(long)
@@ -124,7 +154,9 @@ public sealed class EntityColumnDefaultValueGuardTests
                  && ((ApplicationOwnedEntities.DirectEntityTypes.Contains(entityType) && !ApplicationOwnedEntities.AuditEntityTypes.Contains(entityType))
                      || entityType == typeof(ApplicationMemberEntity) || entityType == typeof(GameAppPlayerProfileEntity)))
                 || (entityType == typeof(GameAppPlayerProfileEntity) && property.Name == nameof(GameAppPlayerProfileEntity.UserId))))
+        {
             return false;
+        }
 
         return true;
     }

@@ -46,7 +46,10 @@ public class GameAppRemoteConfigKeyService : GenericCrudService<Entity.Business.
             .Where(x => x.ApplicationId == applicationId)
             .Where(x => x.KeyName == keyName)
             .AnyAsync();
-        if (exists) throw BusinessError.Oh(PlatformConfigErrorCode.ConfigurationKeyDuplicate);
+        if (exists)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.ConfigurationKeyDuplicate);
+        }
     }
 
     /// <summary>
@@ -61,23 +64,38 @@ public class GameAppRemoteConfigKeyService : GenericCrudService<Entity.Business.
 
         var current = context.OriginalEntity!;
 
-        if (!string.Equals(current.KeyName, input.KeyName, StringComparison.Ordinal)) throw BusinessError.Oh(PlatformConfigErrorCode.MetadataKeyImmutable);
+        if (!string.Equals(current.KeyName, input.KeyName, StringComparison.Ordinal))
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.MetadataKeyImmutable);
+        }
 
-        if (!string.Equals(current.ValueType, input.ValueType, StringComparison.OrdinalIgnoreCase)) throw BusinessError.Oh(PlatformConfigErrorCode.MetadataTypeImmutable);
+        if (!string.Equals(current.ValueType, input.ValueType, StringComparison.OrdinalIgnoreCase))
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.MetadataTypeImmutable);
+        }
 
         var exists = await Repository.AsQueryable().ClearFilter().Where(x => x.IsDeleted == false)
             .Where(x => x.ApplicationId == applicationId)
             .Where(x => x.KeyName == keyName && x.Id != input.Id)
             .AnyAsync();
-        if (exists) throw BusinessError.Oh(PlatformConfigErrorCode.ConfigurationKeyDuplicate);
+        if (exists)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.ConfigurationKeyDuplicate);
+        }
     }
 
     private static string NormalizeValueType(string? valueType)
     {
         var normalized = valueType?.Trim().ToLowerInvariant();
-        if (string.IsNullOrEmpty(normalized)) normalized = "string";
+        if (string.IsNullOrEmpty(normalized))
+        {
+            normalized = "string";
+        }
 
-        if (!AllowedValueTypes.Contains(normalized)) throw BusinessError.Oh(PlatformConfigErrorCode.ValueTypeUnsupported);
+        if (!AllowedValueTypes.Contains(normalized))
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.ValueTypeUnsupported);
+        }
 
         return normalized;
     }

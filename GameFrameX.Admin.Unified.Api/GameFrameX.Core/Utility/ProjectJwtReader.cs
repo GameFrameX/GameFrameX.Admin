@@ -12,7 +12,10 @@ public static class ProjectJwtReader
     /// </summary>
     public static JwtSecurityToken? ReadJwtToken(string? token)
     {
-        if (string.IsNullOrWhiteSpace(token)) return null;
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return null;
+        }
 
         const string bearerPrefix = "Bearer ";
         var normalizedToken = token.StartsWith(bearerPrefix, StringComparison.OrdinalIgnoreCase)

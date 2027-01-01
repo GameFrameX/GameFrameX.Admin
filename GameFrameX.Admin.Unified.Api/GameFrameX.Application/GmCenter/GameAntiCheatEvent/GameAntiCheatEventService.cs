@@ -77,7 +77,10 @@ public sealed class GameAntiCheatEventService
     {
         var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAntiCheatEvent/submit");
         var idempotencyKey = input.IdempotencyKey?.Trim() ?? string.Empty;
-        if (idempotencyKey.Length == 0) throw BusinessError.Oh(CommonErrorCode.IdempotencyKeyRequired);
+        if (idempotencyKey.Length == 0)
+        {
+            throw BusinessError.Oh(CommonErrorCode.IdempotencyKeyRequired);
+        }
 
         var entity = input.Adapt<GameAntiCheatEventEntity>();
         entity.ApplicationId = applicationId;
@@ -115,12 +118,21 @@ public sealed class GameAntiCheatEventService
     public async Task ReviewAsync(UpdateGameAntiCheatEventReviewRequest input)
     {
         var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAntiCheatEvent/review");
-        if (!ValidReviewTargets.Contains(input.ManualReviewState)) throw BusinessError.Oh(OnlineModerationErrorCode.ReviewStatusInvalid);
+        if (!ValidReviewTargets.Contains(input.ManualReviewState))
+        {
+            throw BusinessError.Oh(OnlineModerationErrorCode.ReviewStatusInvalid);
+        }
 
         var entity = await Repository.GetFirstAsync(u => u.Id == input.Id && u.ApplicationId == applicationId && u.IsDeleted == false);
-        if (entity == null) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (entity == null)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
 
-        if (entity.ManualReviewState != ManualReviewStateEnum.Pending) throw BusinessError.Oh(OnlineModerationErrorCode.EventReviewed);
+        if (entity.ManualReviewState != ManualReviewStateEnum.Pending)
+        {
+            throw BusinessError.Oh(OnlineModerationErrorCode.EventReviewed);
+        }
 
         entity.RowVersion = input.RowVersion;
         entity.ManualReviewState = input.ManualReviewState;
@@ -149,7 +161,10 @@ public sealed class GameAntiCheatEventService
     private static long? TryGetCurrentUserId()
     {
         var userId = new HttpContextAccessor().HttpContext?.User?.FindFirst(ClaimConst.UserId)?.Value;
-        if (long.TryParse(userId, out var parsedUserId)) return parsedUserId;
+        if (long.TryParse(userId, out var parsedUserId))
+        {
+            return parsedUserId;
+        }
 
         return null;
     }

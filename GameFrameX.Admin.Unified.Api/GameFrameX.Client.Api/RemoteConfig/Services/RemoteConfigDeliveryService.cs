@@ -33,7 +33,11 @@ public sealed class RemoteConfigDeliveryService
     public async Task<GameAppRemoteConfigEntity?> MatchAsync(RemoteConfigDeliveryRequest request)
     {
         var applicationId = _resolver.ResolveApplicationId(request.PackageName);
-        if (!applicationId.HasValue) return null;
+        if (!applicationId.HasValue)
+        {
+            return null;
+        }
+
         var packageNames = BuildPackageCandidates(request.PackageName, applicationId.Value);
         var candidates = await _repository.AsQueryable()
             .Where(x => x.ApplicationId == applicationId.Value)
@@ -52,7 +56,10 @@ public sealed class RemoteConfigDeliveryService
     {
         var values = new List<string> { packageName };
         var masterName = _resolver.Resolve(packageName, applicationId);
-        if (!string.IsNullOrWhiteSpace(masterName) && !string.Equals(masterName, packageName, StringComparison.Ordinal)) values.Add(masterName);
+        if (!string.IsNullOrWhiteSpace(masterName) && !string.Equals(masterName, packageName, StringComparison.Ordinal))
+        {
+            values.Add(masterName);
+        }
 
         return values.Distinct(StringComparer.Ordinal).ToArray();
     }
@@ -60,15 +67,30 @@ public sealed class RemoteConfigDeliveryService
     private static int CalculateScore(GameAppRemoteConfigEntity item, RemoteConfigDeliveryRequest request, string[] packageNames)
     {
         var score = 0;
-        if (item.Platform == request.Platform) score += 32;
+        if (item.Platform == request.Platform)
+        {
+            score += 32;
+        }
 
-        if (packageNames.Contains(item.Package)) score += 16;
+        if (packageNames.Contains(item.Package))
+        {
+            score += 16;
+        }
 
-        if (item.AppVersion == request.AppVersion) score += 8;
+        if (item.AppVersion == request.AppVersion)
+        {
+            score += 8;
+        }
 
-        if (item.Language == request.Language) score += 4;
+        if (item.Language == request.Language)
+        {
+            score += 4;
+        }
 
-        if (item.Channel == request.Channel) score += 2;
+        if (item.Channel == request.Channel)
+        {
+            score += 2;
+        }
 
         return score;
     }

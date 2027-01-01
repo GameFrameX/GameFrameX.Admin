@@ -58,10 +58,12 @@ public sealed class GamePlayerOrderRefundService
                 .Where(row => row.Id == refund.Id && row.Status == GamePlayerOrderFulfillmentStatusEnum.Pending)
                 .ExecuteCommandAsync();
             if (current.IsDirectPurchase && current.Status is GamePlayerOrderStatusEnum.NotShipped or GamePlayerOrderStatusEnum.Shipped)
+            {
                 await _db.Updateable<GamePlayerOrderEntity>()
                     .SetColumns(row => row.Status == GamePlayerOrderStatusEnum.InitiateRefund)
                     .Where(row => row.Id == current.Id && (row.Status == GamePlayerOrderStatusEnum.NotShipped || row.Status == GamePlayerOrderStatusEnum.Shipped))
                     .ExecuteCommandAsync();
+            }
 
             return refund;
         }, OptimisticRetry.IsVersionConflict);
@@ -82,7 +84,10 @@ public sealed class GamePlayerOrderRefundService
                 var now = _clock.GetUtcNow().ToUnixTimeSeconds();
                 var order = await ReadOrderAsync(orderId);
                 var refund = await ReadRefundAsync(order.ApplicationId, order.Id);
-                if (refund == null) throw new InvalidOperationException("退款意图不存在，请先登记退款");
+                if (refund == null)
+                {
+                    throw new InvalidOperationException("退款意图不存在，请先登记退款");
+                }
 
                 await RowVersionGuard.ConfirmUnchangedAsync(_db, order);
                 await RowVersionGuard.ConfirmUnchangedAsync(_db, refund);
@@ -177,7 +182,11 @@ public sealed class GamePlayerOrderRefundService
             }
         }, OptimisticRetry.IsVersionConflict);
 
-        if (outcome.Result != null) return outcome.Result;
+        if (outcome.Result != null)
+        {
+            return outcome.Result;
+        }
+
         return await _dispatcher.DispatchAsync(outcome.RefundId, GamePlayerOrderFulfillmentDispatcher.InlineWorker, cancellationToken);
     }
 

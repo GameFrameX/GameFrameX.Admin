@@ -30,7 +30,11 @@ public class GamePlayerOrderService : GenericUpdateDeleteService<GamePlayerOrder
     public async Task<IActionResult> ExportAsync(DataExportRequest<GamePlayerOrderPageRequest> input)
     {
         var applicationId = await Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gamePlayerOrder/export");
-        if (!await GmCenter.OperationsReadAuthorization.CanReadAsync(Repository.Context, applicationId, "api/gamePlayerOrder/page")) throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        if (!await GmCenter.OperationsReadAuthorization.CanReadAsync(Repository.Context, applicationId, "api/gamePlayerOrder/page"))
+        {
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        }
+
         return await ExportCoreAsync(input.Query, input.Columns, input.Range, "玩家订单");
     }
 
@@ -39,7 +43,11 @@ public class GamePlayerOrderService : GenericUpdateDeleteService<GamePlayerOrder
     {
         var applicationId = context.RequiredApplicationId;
         var entity = context.CurrentEntity;
-        if (context.OriginalEntity!.IsDirectPurchase) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        if (context.OriginalEntity!.IsDirectPurchase)
+        {
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
+
         input.Adapt(entity);
         entity.ApplicationId = applicationId;
         await GmCenter.OperationsApplicationReferences.OrderAsync(Repository.Context, entity, applicationId);
@@ -190,7 +198,10 @@ public class GamePlayerOrderService : GenericUpdateDeleteService<GamePlayerOrder
         }
 
         var result = await _dispatcher.DispatchAsync(ledger.Id, GamePlayerOrderFulfillmentDispatcher.InlineWorker);
-        if (result.Outcome is FulfillmentOutcome.Review or FulfillmentOutcome.Busy or FulfillmentOutcome.NotDue or FulfillmentOutcome.Rejected) throw BusinessError.Oh(GamePlayerOrderOperationErrorCode.OperationFailed);
+        if (result.Outcome is FulfillmentOutcome.Review or FulfillmentOutcome.Busy or FulfillmentOutcome.NotDue or FulfillmentOutcome.Rejected)
+        {
+            throw BusinessError.Oh(GamePlayerOrderOperationErrorCode.OperationFailed);
+        }
     }
 
     private class AggregateRow

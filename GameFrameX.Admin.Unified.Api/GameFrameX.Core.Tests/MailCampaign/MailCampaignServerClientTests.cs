@@ -257,7 +257,10 @@ public class MailCampaignServerClientTests
             LastRequestMethod = request.Method.Method;
 
             var body = string.Empty;
-            if (request.Content != null) body = request.Content.ReadAsStringAsync(cancellationToken).GetAwaiter().GetResult();
+            if (request.Content != null)
+            {
+                body = request.Content.ReadAsStringAsync(cancellationToken).GetAwaiter().GetResult();
+            }
 
             LastRequestBodyJson = string.IsNullOrWhiteSpace(body)
                 ? new Dictionary<string, object?>()

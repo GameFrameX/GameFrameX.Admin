@@ -53,7 +53,11 @@ public sealed class FeatureSwitchSyncControllerTests : IDisposable
         mainDb = provider;
         var controller = new FeatureSwitchSyncController(new FeatureSwitchDeliveryResolver(repository));
         var context = new DefaultHttpContext();
-        if (includeContext) context.Items[ApplicationRuntimeResolver.VerifiedMachineApplicationItem] = 110L;
+        if (includeContext)
+        {
+            context.Items[ApplicationRuntimeResolver.VerifiedMachineApplicationItem] = 110L;
+        }
+
         controller.ControllerContext = new ControllerContext { HttpContext = context };
         return controller;
     }
@@ -235,8 +239,12 @@ public sealed class FeatureSwitchSyncControllerTests : IDisposable
     {
         _mainDb.Dispose();
         foreach (var path in new[] { _mainDbPath, _dbPath })
+        {
             if (File.Exists(path))
+            {
                 File.Delete(path);
+            }
+        }
 
         GC.SuppressFinalize(this);
     }

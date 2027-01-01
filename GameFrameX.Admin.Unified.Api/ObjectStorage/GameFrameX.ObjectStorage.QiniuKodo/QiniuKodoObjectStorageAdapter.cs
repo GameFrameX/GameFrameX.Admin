@@ -93,7 +93,10 @@ public class QiniuKodoObjectStorageAdapter : IObjectStorageAdapter
                 {
                     MimeType = string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType
                 });
-            if (result.Code != 200) throw new InvalidOperationException("七牛 Kodo 上传失败：" + result.Code + " " + result.Text);
+            if (result.Code != 200)
+            {
+                throw new InvalidOperationException("七牛 Kodo 上传失败：" + result.Code + " " + result.Text);
+            }
         }, cancellationToken);
     }
 
@@ -106,14 +109,20 @@ public class QiniuKodoObjectStorageAdapter : IObjectStorageAdapter
         {
             cancellationToken.ThrowIfCancellationRequested();
             var baseUrl = PublicBaseUrl(context);
-            if (string.IsNullOrEmpty(baseUrl)) throw new InvalidOperationException("七牛 Kodo 未配置绑定域名，无法读取");
+            if (string.IsNullOrEmpty(baseUrl))
+            {
+                throw new InvalidOperationException("七牛 Kodo 未配置绑定域名，无法读取");
+            }
 
             var url = DownloadManager.CreatePublishUrl(baseUrl, Key(objectKey));
             var tempFile = Path.Combine(Path.GetTempPath(), "gfx-objectstorage-" + Guid.NewGuid().ToString("N"));
             var result = DownloadManager.Download(url, tempFile);
             if (result.Code != 200)
             {
-                if (File.Exists(tempFile)) File.Delete(tempFile);
+                if (File.Exists(tempFile))
+                {
+                    File.Delete(tempFile);
+                }
 
                 throw new InvalidOperationException("七牛 Kodo 读取失败：" + result.Code + " " + result.Text);
             }
@@ -132,7 +141,10 @@ public class QiniuKodoObjectStorageAdapter : IObjectStorageAdapter
             cancellationToken.ThrowIfCancellationRequested();
             var opt = Option(context);
             var result = CreateBucketManager(opt).Delete(Bucket(context), Key(objectKey));
-            if (result.Code != 200 && result.Code != 612) throw new InvalidOperationException("七牛 Kodo 删除失败：" + result.Code + " " + result.Text);
+            if (result.Code != 200 && result.Code != 612)
+            {
+                throw new InvalidOperationException("七牛 Kodo 删除失败：" + result.Code + " " + result.Text);
+            }
         }, cancellationToken);
     }
 

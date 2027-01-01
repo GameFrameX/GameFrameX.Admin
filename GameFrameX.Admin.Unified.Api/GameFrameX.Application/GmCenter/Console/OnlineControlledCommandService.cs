@@ -112,9 +112,15 @@ public class OnlineControlledCommandService
     /// </summary>
     private static void ValidateReasonAndReviewer(string reason, string reviewerOperatorId)
     {
-        if (string.IsNullOrWhiteSpace(reason)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
 
-        if (string.IsNullOrWhiteSpace(reviewerOperatorId)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        if (string.IsNullOrWhiteSpace(reviewerOperatorId))
+        {
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
     }
 
     /// <summary>
@@ -131,7 +137,10 @@ public class OnlineControlledCommandService
         {
             case OnlineControlledCommandKind.CancelTicket:
             {
-                if (string.IsNullOrWhiteSpace(input.TicketId)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+                if (string.IsNullOrWhiteSpace(input.TicketId))
+                {
+                    throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+                }
 
                 RejectUnexpectedDirection(input.Direction, input.Command);
                 RejectUnexpectedTargets(input, false, true, true);
@@ -140,7 +149,10 @@ public class OnlineControlledCommandService
 
             case OnlineControlledCommandKind.EndAbnormalMatch:
             {
-                if (string.IsNullOrWhiteSpace(input.MatchId)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+                if (string.IsNullOrWhiteSpace(input.MatchId))
+                {
+                    throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+                }
 
                 RejectUnexpectedDirection(input.Direction, input.Command);
                 RejectUnexpectedTargets(input, true, false, true);
@@ -150,11 +162,16 @@ public class OnlineControlledCommandService
             case OnlineControlledCommandKind.SuspendResumePlayer:
             case OnlineControlledCommandKind.MatchIsolation:
             {
-                if (string.IsNullOrWhiteSpace(input.PlayerId)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+                if (string.IsNullOrWhiteSpace(input.PlayerId))
+                {
+                    throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+                }
 
                 if (!input.Direction.HasValue)
                     // 开关型命令必须携带方向：同一目标「暂停」与「恢复」是两次独立命令意图。
+                {
                     throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+                }
 
                 RejectUnexpectedTargets(input, true, true, false);
                 var action = input.Command == OnlineControlledCommandKind.SuspendResumePlayer ? SuspendResumePlayerAction : MatchIsolationAction;
@@ -174,7 +191,10 @@ public class OnlineControlledCommandService
     /// </summary>
     private static void RejectUnexpectedDirection(ControlledCommandDirection? direction, OnlineControlledCommandKind command)
     {
-        if (direction.HasValue) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        if (direction.HasValue)
+        {
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
     }
 
     /// <summary>
@@ -182,11 +202,20 @@ public class OnlineControlledCommandService
     /// </summary>
     private static void RejectUnexpectedTargets(OnlineControlledCommandRequest input, bool expectTicketId, bool expectMatchId, bool expectPlayerId)
     {
-        if (expectTicketId && !string.IsNullOrWhiteSpace(input.TicketId)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        if (expectTicketId && !string.IsNullOrWhiteSpace(input.TicketId))
+        {
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
 
-        if (expectMatchId && !string.IsNullOrWhiteSpace(input.MatchId)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        if (expectMatchId && !string.IsNullOrWhiteSpace(input.MatchId))
+        {
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
 
-        if (expectPlayerId && !string.IsNullOrWhiteSpace(input.PlayerId)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        if (expectPlayerId && !string.IsNullOrWhiteSpace(input.PlayerId))
+        {
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
     }
 
     /// <summary>

@@ -28,7 +28,10 @@ public sealed class GamePlayerOrderFulfillmentIntentService
     {
         RequirePurchasable(order);
         var existing = await FindPurchaseAsync(order.ApplicationId, order.Id);
-        if (existing != null) return existing;
+        if (existing != null)
+        {
+            return existing;
+        }
 
         var created = await BuildAsync(order, GamePlayerOrderFulfillmentTypeEnum.Purchase, FulfillmentKeys.Purchase(order.ApplicationId, order.OrderId), operatorId, Now());
         try
@@ -48,7 +51,10 @@ public sealed class GamePlayerOrderFulfillmentIntentService
     public async Task<GamePlayerOrderFulfillmentEntity> InsertPurchaseIntentAsync(GamePlayerOrderEntity order, long operatorId, long now)
     {
         RequirePurchasable(order);
-        if (await FindPurchaseAsync(order.ApplicationId, order.Id) != null) throw new InvalidOperationException("订单已有采购发放意图");
+        if (await FindPurchaseAsync(order.ApplicationId, order.Id) != null)
+        {
+            throw new InvalidOperationException("订单已有采购发放意图");
+        }
 
         var created = await BuildAsync(order, GamePlayerOrderFulfillmentTypeEnum.Purchase, FulfillmentKeys.Purchase(order.ApplicationId, order.OrderId), operatorId, now);
         await _db.Insertable(created).ExecuteCommandAsync();
@@ -65,7 +71,10 @@ public sealed class GamePlayerOrderFulfillmentIntentService
         var existing = await FindPurchaseAsync(order.ApplicationId, order.Id);
         if (existing != null)
         {
-            if (existing.Status == GamePlayerOrderFulfillmentStatusEnum.Review && existing.FailureReason == reason) return existing;
+            if (existing.Status == GamePlayerOrderFulfillmentStatusEnum.Review && existing.FailureReason == reason)
+            {
+                return existing;
+            }
 
             throw new InvalidOperationException("订单已有采购发放账本行，不能再登记核查行");
         }
@@ -84,11 +93,18 @@ public sealed class GamePlayerOrderFulfillmentIntentService
     {
         RequirePublicOrderId(order);
         var existing = await FindRefundAsync(order.ApplicationId, order.Id);
-        if (existing != null) return existing;
+        if (existing != null)
+        {
+            return existing;
+        }
 
         var created = await BuildAsync(order, GamePlayerOrderFulfillmentTypeEnum.Refund, FulfillmentKeys.Refund(order.ApplicationId, order.OrderId), operatorId, Now());
         // 商品编号不可转换时保留稳定原因码 invalid-product-id（待人工），退款说明不覆盖它。
-        if (created.FailureReason != FulfillmentReasons.InvalidProductId) created.FailureReason = reason;
+        if (created.FailureReason != FulfillmentReasons.InvalidProductId)
+        {
+            created.FailureReason = reason;
+        }
+
         try
         {
             await _db.Insertable(created).ExecuteCommandAsync();
@@ -106,29 +122,47 @@ public sealed class GamePlayerOrderFulfillmentIntentService
     /// </summary>
     public async Task RequireCompensableAsync(GamePlayerOrderEntity order)
     {
-        if (!order.Status.IsPaid() || order.Status is GamePlayerOrderStatusEnum.InitiateRefund or GamePlayerOrderStatusEnum.RefundAgreement or GamePlayerOrderStatusEnum.Refunded) throw new FulfillmentException("order-not-compensable", "当前订单不允许补偿发放");
+        if (!order.Status.IsPaid() || order.Status is GamePlayerOrderStatusEnum.InitiateRefund or GamePlayerOrderStatusEnum.RefundAgreement or GamePlayerOrderStatusEnum.Refunded)
+        {
+            throw new FulfillmentException("order-not-compensable", "当前订单不允许补偿发放");
+        }
 
         var activeCompensation = await _db.Queryable<GamePlayerOrderFulfillmentEntity>().AnyAsync(row =>
             row.ApplicationId == order.ApplicationId && row.OrderId == order.Id && row.Type == GamePlayerOrderFulfillmentTypeEnum.Compensate
             && (row.Status == GamePlayerOrderFulfillmentStatusEnum.Pending || row.Status == GamePlayerOrderFulfillmentStatusEnum.InFlight
                                                                            || row.Status == GamePlayerOrderFulfillmentStatusEnum.AwaitingReceipt));
-        if (activeCompensation) throw new FulfillmentException("compensation-in-progress", "已有补偿发放尚待核对或入账");
+        if (activeCompensation)
+        {
+            throw new FulfillmentException("compensation-in-progress", "已有补偿发放尚待核对或入账");
+        }
 
-        if (await FindRefundAsync(order.ApplicationId, order.Id) != null) throw new FulfillmentException("refund-present", "已有退款意图的订单不能补偿发放");
+        if (await FindRefundAsync(order.ApplicationId, order.Id) != null)
+        {
+            throw new FulfillmentException("refund-present", "已有退款意图的订单不能补偿发放");
+        }
 
         var purchase = await FindPurchaseAsync(order.ApplicationId, order.Id);
         if (purchase != null)
         {
-            if (purchase.Status is GamePlayerOrderFulfillmentStatusEnum.Pending or GamePlayerOrderFulfillmentStatusEnum.InFlight or GamePlayerOrderFulfillmentStatusEnum.AwaitingReceipt) throw new FulfillmentException("purchase-in-progress", "采购发放尚待核对或入账");
+            if (purchase.Status is GamePlayerOrderFulfillmentStatusEnum.Pending or GamePlayerOrderFulfillmentStatusEnum.InFlight or GamePlayerOrderFulfillmentStatusEnum.AwaitingReceipt)
+            {
+                throw new FulfillmentException("purchase-in-progress", "采购发放尚待核对或入账");
+            }
 
-            if (purchase.Status == GamePlayerOrderFulfillmentStatusEnum.Review) throw new FulfillmentException("purchase-review", "采购发放待人工处理，请先补发或处理原意图");
+            if (purchase.Status == GamePlayerOrderFulfillmentStatusEnum.Review)
+            {
+                throw new FulfillmentException("purchase-review", "采购发放待人工处理，请先补发或处理原意图");
+            }
         }
     }
 
     /// <summary>人工补偿：每次都是独立意图，新键新行，不跨次去重。</summary>
     public async Task<GamePlayerOrderFulfillmentEntity> CreateCompensateIntentAsync(GamePlayerOrderEntity order, long operatorId)
     {
-        if (operatorId <= 0) throw new FulfillmentException("operator-required", "人工补偿必须指定操作人");
+        if (operatorId <= 0)
+        {
+            throw new FulfillmentException("operator-required", "人工补偿必须指定操作人");
+        }
 
         await RequireCompensableAsync(order);
         var created = await BuildAsync(order, GamePlayerOrderFulfillmentTypeEnum.Compensate, FulfillmentKeys.Compensate(order.ApplicationId, order.OrderId, operatorId), operatorId, Now());
@@ -202,7 +236,10 @@ public sealed class GamePlayerOrderFulfillmentIntentService
 
     private static void RequirePublicOrderId(GamePlayerOrderEntity order)
     {
-        if (string.IsNullOrWhiteSpace(order.OrderId)) throw new FulfillmentException("public-order-id-missing", "订单缺少公开单号");
+        if (string.IsNullOrWhiteSpace(order.OrderId))
+        {
+            throw new FulfillmentException("public-order-id-missing", "订单缺少公开单号");
+        }
     }
 
     /// <summary>

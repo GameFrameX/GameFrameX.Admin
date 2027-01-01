@@ -68,11 +68,14 @@ public sealed class AuthorizationPipelinePostgresTests : AuthorizationPipelineTe
         var role = await database.SeedRoleAsync("tag-page", RoleUsageEnum.ApplicationTemplate, false, StableSeedId.Menu("gameDockerEntity:page"));
         await database.SeedMembershipAsync(Fixture.ApplicationA, user, role);
         foreach (var application in new[] { Fixture.ApplicationA, Fixture.ApplicationB })
+        {
             await database.Db.Insertable(new GameFrameX.Entity.Business.Game.GameDockerTagEntity
             {
                 Id = application, ApplicationId = application, Name = "selection-" + application,
                 Description = "fixture", ServerVersion = "local", IsEnabled = true, IsDeleted = false
             }).ExecuteCommandAsync();
+        }
+
         using (var client = Fixture.CreateClient())
         {
             const string select = "/api/GameDockerTag/Select";
@@ -151,7 +154,11 @@ public sealed class AuthorizationPipelinePostgresTests : AuthorizationPipelineTe
                 for (var scenario = 0; scenario <= 5; scenario++)
                 {
                     var user = account + scenario;
-                    if (scenario != 0) await database.SeedSuperAdministratorAsync(user, "administrator-" + user);
+                    if (scenario != 0)
+                    {
+                        await database.SeedSuperAdministratorAsync(user, "administrator-" + user);
+                    }
+
                     if (scenario == 2 || scenario == 3)
                     {
                         var other = scenario == 2 ? "list" : actions[(index + 1) % actions.Length];
@@ -165,7 +172,11 @@ public sealed class AuthorizationPipelinePostgresTests : AuthorizationPipelineTe
                         await database.SeedMembershipAsync(Fixture.ApplicationA, user, application);
                     }
 
-                    if (scenario == 5) await database.GrantPlatformRoleAsync(user, exact);
+                    if (scenario == 5)
+                    {
+                        await database.GrantPlatformRoleAsync(user, exact);
+                    }
+
                     var allowed = scenario == 5;
                     using (var buttons = await Fixture.SendAsync(client, HttpMethod.Get, "/api/GlobalMenu/OwnButtonPermList", user,
                                superAdministrator: scenario != 0, applicationId: Fixture.ApplicationA))
@@ -196,6 +207,7 @@ public sealed class AuthorizationPipelinePostgresTests : AuthorizationPipelineTe
                             $"{action} scenario {scenario} status {result.StatusCode}");
                         Assert.Equal(states[allowed ? index + 1 : index], State());
                         if (allowed && action == "addTable")
+                        {
                             using (var duplicate = await Fixture.SendAsync(client, route, user, bodies[index], true, Fixture.ApplicationA))
                             {
                                 Assert.Equal(HttpStatusCode.BadRequest, duplicate.StatusCode);
@@ -206,10 +218,13 @@ public sealed class AuthorizationPipelinePostgresTests : AuthorizationPipelineTe
 
                                 Assert.Equal(states[1], State());
                             }
+                        }
 
                         if (allowed && action == "updateColumn")
+                        {
                             Assert.Equal("permission", database.Db.Ado.GetString(
                                 "select col_description('system_permission_renamed'::regclass, attnum) from pg_attribute where attrelid = 'system_permission_renamed'::regclass and attname = 'replacement'"));
+                        }
                     }
                 }
             }

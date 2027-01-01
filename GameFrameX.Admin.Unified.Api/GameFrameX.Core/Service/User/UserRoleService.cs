@@ -41,7 +41,10 @@ public class UserRoleService
                 .Where(role => roleIdList.Contains(role.Id) && role.Usage == RoleUsageEnum.Platform)
                 .Select(role => role.Id)
                 .ToListAsync();
-            if (platformRoleIds.Count != roleIdList.Count) throw BusinessError.Oh(AuthErrorCode.Unauthorized);
+            if (platformRoleIds.Count != roleIdList.Count)
+            {
+                throw BusinessError.Oh(AuthErrorCode.Unauthorized);
+            }
         }
 
         await _transactionRunner.ExecuteAsync(async () =>

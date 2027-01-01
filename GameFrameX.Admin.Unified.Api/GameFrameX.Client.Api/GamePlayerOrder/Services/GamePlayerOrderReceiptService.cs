@@ -25,7 +25,10 @@ public sealed class GamePlayerOrderReceiptService
     {
         if (string.IsNullOrWhiteSpace(orderId) ||
             await database.Queryable<GamePlayerOrderPolicyEntity>().AnyAsync(policy => policy.ApplicationId == applicationId))
+        {
             return null;
+        }
+
         var account = userId.ToString(CultureInfo.InvariantCulture);
         var orders = await database.Queryable<GamePlayerOrderEntity>()
             .Where(row => !row.IsDirectPurchase && row.ApplicationId == applicationId && row.SourcePackageId == packageId &&
@@ -41,7 +44,10 @@ public sealed class GamePlayerOrderReceiptService
         var channel = request.PayChannel.ToString(CultureInfo.InvariantCulture);
         if (order == null || request.PayChannel <= 0 || order.PayChannel != channel ||
             (!string.IsNullOrEmpty(request.ProductId) && order.ProductId != request.ProductId))
+        {
             return false;
+        }
+
         var outcome = await new GamePlayerOrderPaymentService(database, clock).ConfirmPaidAsync(applicationId, order.Environment,
             ReceiptFact(order, order.ProviderTransactionId ?? string.Empty) with
             {
@@ -62,7 +68,10 @@ public sealed class GamePlayerOrderReceiptService
 
     internal async Task<bool> RecordReceiptAsync(GamePlayerOrderEntity order, GamePayVerifyResponse verification)
     {
-        if (verification.State != GamePayVerifyState.Succeeded || string.IsNullOrWhiteSpace(verification.ProductId)) return false;
+        if (verification.State != GamePayVerifyState.Succeeded || string.IsNullOrWhiteSpace(verification.ProductId))
+        {
+            return false;
+        }
 
         var outcome = await new GamePlayerOrderPaymentService(database, clock).ConfirmPaidAsync(order.ApplicationId, order.Environment,
             ReceiptFact(order, verification.ProviderTransactionId) with

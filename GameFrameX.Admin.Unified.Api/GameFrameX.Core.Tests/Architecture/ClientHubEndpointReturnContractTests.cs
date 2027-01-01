@@ -83,12 +83,17 @@ public sealed class ClientHubEndpointReturnContractTests
     /// </summary>
     private static bool IsForbiddenEnvelope(Type returnType)
     {
-        if (returnType == typeof(HttpJsonResultData<string>) || returnType == typeof(HttpJsonResultData<object>)) return true;
+        if (returnType == typeof(HttpJsonResultData<string>) || returnType == typeof(HttpJsonResultData<object>))
+        {
+            return true;
+        }
 
         if (returnType.IsGenericType
             && returnType.GetGenericTypeDefinition() == typeof(HttpJsonResultData<>)
             && returnType.GetGenericArguments()[0] == typeof(object))
+        {
             return true;
+        }
 
         // 裸 HttpJsonResultData（若存在非泛型形态）按类型名兜底，不引入对可能不存在类型的编译依赖
         return returnType.Name == "HttpJsonResultData" && !returnType.IsGenericType;
@@ -101,9 +106,15 @@ public sealed class ClientHubEndpointReturnContractTests
 
     private static Type UnwrapTask(Type returnType)
     {
-        if (returnType == typeof(Task) || returnType == typeof(void)) return typeof(void);
+        if (returnType == typeof(Task) || returnType == typeof(void))
+        {
+            return typeof(void);
+        }
 
-        if (returnType.IsGenericType && returnType.GetGenericTypeDefinition() == typeof(Task<>)) return returnType.GetGenericArguments()[0];
+        if (returnType.IsGenericType && returnType.GetGenericTypeDefinition() == typeof(Task<>))
+        {
+            return returnType.GetGenericArguments()[0];
+        }
 
         return returnType;
     }

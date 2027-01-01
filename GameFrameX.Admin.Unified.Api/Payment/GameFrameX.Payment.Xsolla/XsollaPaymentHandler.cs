@@ -45,7 +45,10 @@ public sealed class XsollaPaymentHandler : IPaymentChannelHandler
             ArgumentNullException.ThrowIfNull(optionSetting);
             var xsollaPayOptionSetting = (XsollaPayOptionSetting)optionSetting;
             var validationError = ValidateSettings(xsollaPayOptionSetting);
-            if (!string.IsNullOrEmpty(validationError)) return PaymentChannelCreateOrderResponse.Fail(validationError);
+            if (!string.IsNullOrEmpty(validationError))
+            {
+                return PaymentChannelCreateOrderResponse.Fail(validationError);
+            }
 
             // 环境从已绑定的订单快照读取。
             var gamePlayerOrder = entity;
@@ -109,7 +112,10 @@ public sealed class XsollaPaymentHandler : IPaymentChannelHandler
 
             var xsollaPayOptionSetting = (XsollaPayOptionSetting)optionSetting;
             var validationError = ValidateSettings(xsollaPayOptionSetting);
-            if (!string.IsNullOrEmpty(validationError)) return PaymentChannelVerifyReceiptResponse.Fail(validationError);
+            if (!string.IsNullOrEmpty(validationError))
+            {
+                return PaymentChannelVerifyReceiptResponse.Fail(validationError);
+            }
 
             var xsollaTransactionData = (XsollaTransactionData)transactionData;
 
@@ -127,29 +133,51 @@ public sealed class XsollaPaymentHandler : IPaymentChannelHandler
 
             // 如果根据外部ID没找到，且有交易ID，则根据交易ID查询
             if (transaction == null && !string.IsNullOrEmpty(xsollaTransactionData.TransactionId))
+            {
                 if (long.TryParse(xsollaTransactionData.TransactionId, out var transactionId))
+                {
                     transaction = await transactionManager.GetTransactionByIdAsync(httpClient, transactionId, xsollaPayOptionSetting, xsollaTransactionData.IsSandbox);
+                }
+            }
 
-            if (transaction == null) return PaymentChannelVerifyReceiptResponse.Fail("未找到对应的交易记录");
+            if (transaction == null)
+            {
+                return PaymentChannelVerifyReceiptResponse.Fail("未找到对应的交易记录");
+            }
 
             // 依次校验状态、金额、币种、用户与商品编号；除状态外只校验入参中提供了的字段。
-            if (!TransactionManager.IsTransactionSuccessful(transaction)) return PaymentChannelVerifyReceiptResponse.Fail($"交易状态无效: {transaction.Status}");
+            if (!TransactionManager.IsTransactionSuccessful(transaction))
+            {
+                return PaymentChannelVerifyReceiptResponse.Fail($"交易状态无效: {transaction.Status}");
+            }
 
             // 验证交易金额（如果提供了金额信息）
-            if (xsollaTransactionData.Amount > 0 && Math.Abs(transaction.Amount.Amount - xsollaTransactionData.Amount) > 0.01m) return PaymentChannelVerifyReceiptResponse.Fail($"交易金额不匹配，期望: {xsollaTransactionData.Amount}, 实际: {transaction.Amount.Amount}");
+            if (xsollaTransactionData.Amount > 0 && Math.Abs(transaction.Amount.Amount - xsollaTransactionData.Amount) > 0.01m)
+            {
+                return PaymentChannelVerifyReceiptResponse.Fail($"交易金额不匹配，期望: {xsollaTransactionData.Amount}, 实际: {transaction.Amount.Amount}");
+            }
 
             // 验证货币类型（如果提供了货币信息）
-            if (!string.IsNullOrEmpty(xsollaTransactionData.Currency) && !transaction.Amount.Currency.Equals(xsollaTransactionData.Currency, StringComparison.OrdinalIgnoreCase)) return PaymentChannelVerifyReceiptResponse.Fail($"货币类型不匹配，期望: {xsollaTransactionData.Currency}, 实际: {transaction.Amount.Currency}");
+            if (!string.IsNullOrEmpty(xsollaTransactionData.Currency) && !transaction.Amount.Currency.Equals(xsollaTransactionData.Currency, StringComparison.OrdinalIgnoreCase))
+            {
+                return PaymentChannelVerifyReceiptResponse.Fail($"货币类型不匹配，期望: {xsollaTransactionData.Currency}, 实际: {transaction.Amount.Currency}");
+            }
 
             // 验证用户ID（如果提供了用户ID）
-            if (!string.IsNullOrEmpty(xsollaTransactionData.UserId) && !transaction.User.Id.Equals(xsollaTransactionData.UserId, StringComparison.OrdinalIgnoreCase)) return PaymentChannelVerifyReceiptResponse.Fail($"用户ID不匹配，期望: {xsollaTransactionData.UserId}, 实际: {transaction.User.Id}");
+            if (!string.IsNullOrEmpty(xsollaTransactionData.UserId) && !transaction.User.Id.Equals(xsollaTransactionData.UserId, StringComparison.OrdinalIgnoreCase))
+            {
+                return PaymentChannelVerifyReceiptResponse.Fail($"用户ID不匹配，期望: {xsollaTransactionData.UserId}, 实际: {transaction.User.Id}");
+            }
 
             // 验证商品编号（如果提供了）：内部商品编号与 Xsolla 交易商品的外部字段 sku 在此边界比较。
             if (!string.IsNullOrEmpty(xsollaTransactionData.ProductId))
             {
                 var hasMatchingProduct = transaction.Purchase.Items.Any(item => item.Sku.Equals(xsollaTransactionData.ProductId, StringComparison.OrdinalIgnoreCase));
 
-                if (!hasMatchingProduct) return PaymentChannelVerifyReceiptResponse.Fail($"商品编号不匹配: {xsollaTransactionData.ProductId}");
+                if (!hasMatchingProduct)
+                {
+                    return PaymentChannelVerifyReceiptResponse.Fail($"商品编号不匹配: {xsollaTransactionData.ProductId}");
+                }
             }
 
             // OrderId 与幂等键均取 Xsolla 交易 ID，同一笔交易重复验票会落到同一个键。
@@ -194,13 +222,25 @@ public sealed class XsollaPaymentHandler : IPaymentChannelHandler
 
     private static string ValidateSettings(XsollaPayOptionSetting settings)
     {
-        if (settings.XsollaPaymentMerchantId <= 0) return "Xsolla商户ID未配置";
+        if (settings.XsollaPaymentMerchantId <= 0)
+        {
+            return "Xsolla商户ID未配置";
+        }
 
-        if (settings.XsollaPaymentProjectId <= 0) return "Xsolla项目ID未配置";
+        if (settings.XsollaPaymentProjectId <= 0)
+        {
+            return "Xsolla项目ID未配置";
+        }
 
-        if (string.IsNullOrWhiteSpace(settings.XsollaPaymentApiKey)) return "Xsolla API密钥未配置";
+        if (string.IsNullOrWhiteSpace(settings.XsollaPaymentApiKey))
+        {
+            return "Xsolla API密钥未配置";
+        }
 
-        if (string.IsNullOrWhiteSpace(settings.XsollaPaymentWebHookSecretKey)) return "Xsolla WebHook密钥未配置";
+        if (string.IsNullOrWhiteSpace(settings.XsollaPaymentWebHookSecretKey))
+        {
+            return "Xsolla WebHook密钥未配置";
+        }
 
         return string.Empty;
     }

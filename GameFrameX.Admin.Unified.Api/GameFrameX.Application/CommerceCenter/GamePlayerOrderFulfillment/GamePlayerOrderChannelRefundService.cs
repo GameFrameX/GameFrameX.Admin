@@ -41,14 +41,23 @@ public class GamePlayerOrderChannelRefundService
         var channel = NormalizeChannel(order.PayChannel);
         var refundManager = RequireRefundManager(channel);
 
-        if (!refundManager.SupportsProactiveRefund) throw BusinessError.Oh(PaymentErrorCode.RefundNotSupported);
+        if (!refundManager.SupportsProactiveRefund)
+        {
+            throw BusinessError.Oh(PaymentErrorCode.RefundNotSupported);
+        }
 
         var optionSetting = ResolveOptionSetting(channel, order);
-        if (optionSetting == null) throw BusinessError.Oh(PaymentErrorCode.RefundConfigMissing);
+        if (optionSetting == null)
+        {
+            throw BusinessError.Oh(PaymentErrorCode.RefundConfigMissing);
+        }
 
         var context = BuildContext(channel, order, reason);
         var result = await refundManager.RefundAsync(context, optionSetting, _httpClientFactory.CreateClient());
-        if (!result.IsSuccess) throw BusinessError.Oh(PaymentErrorCode.RefundChannelFailed);
+        if (!result.IsSuccess)
+        {
+            throw BusinessError.Oh(PaymentErrorCode.RefundChannelFailed);
+        }
     }
 
     /// <summary>
@@ -60,7 +69,10 @@ public class GamePlayerOrderChannelRefundService
         var refundManager = RequireRefundManager(channel);
 
         var optionSetting = ResolveOptionSetting(channel, order);
-        if (optionSetting == null) throw BusinessError.Oh(PaymentErrorCode.RefundConfigMissing);
+        if (optionSetting == null)
+        {
+            throw BusinessError.Oh(PaymentErrorCode.RefundConfigMissing);
+        }
 
         var context = BuildContext(channel, order, string.Empty);
         return await refundManager.QueryRefundAsync(context, optionSetting, _httpClientFactory.CreateClient());
@@ -69,7 +81,11 @@ public class GamePlayerOrderChannelRefundService
     /// <summary>已接入支付但没有退款适配器的渠道，先于订单配置返回能力不足。</summary>
     private IRefundManager RequireRefundManager(string channel)
     {
-        if (_refundManagers.TryGetValue(channel, out var manager)) return manager;
+        if (_refundManagers.TryGetValue(channel, out var manager))
+        {
+            return manager;
+        }
+
         // 渠道注册表按已加载程序集建立。微信没有管理器，能力判定不应依赖主机加载顺序。
         var code = channel == "wechat" || PaymentChannelRegistry.TryGet(channel, out _)
             ? PaymentErrorCode.RefundNotSupported
@@ -94,19 +110,33 @@ public class GamePlayerOrderChannelRefundService
     private IPaymentOptionSetting? ResolveOptionSetting(string channel, GamePlayerOrderEntity order)
     {
         var isSandbox = order.IsSandbox ?? false;
-        if (order.PaymentConfigVersionId is not > 0 || order.IsSandbox == null) return null;
+        if (order.PaymentConfigVersionId is not > 0 || order.IsSandbox == null)
+        {
+            return null;
+        }
+
         var best = _db.Queryable<GamePaymentConfigVersionEntity>().First(u => u.Id == order.PaymentConfigVersionId &&
                                                                               u.ApplicationId == order.ApplicationId && u.PackageId == order.EffectivePackageId && u.RevokedTime == null && u.IsDeleted == false &&
                                                                               u.PayChannel == channel && u.IsSandbox == isSandbox);
-        if (best == null) return null;
+        if (best == null)
+        {
+            return null;
+        }
 
         var optionType = PaymentChannelRegistry.GetOptionType(channel);
-        if (optionType == null) return null;
+        if (optionType == null)
+        {
+            return null;
+        }
 
         try
         {
             var plain = PaymentConfigCrypto.DecryptConfigJson(channel, best.ConfigJson);
-            if (PaymentVersions.Fingerprint(channel, plain) != best.MerchantFingerprint) return null;
+            if (PaymentVersions.Fingerprint(channel, plain) != best.MerchantFingerprint)
+            {
+                return null;
+            }
+
             return JsonHelper.Deserialize(plain, optionType, JsonSerializerOptionsProvider.PlainCaseInsensitive) as IPaymentOptionSetting;
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException or System.Security.Cryptography.CryptographicException)

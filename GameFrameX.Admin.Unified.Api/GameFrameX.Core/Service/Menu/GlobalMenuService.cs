@@ -52,8 +52,16 @@ public class GlobalMenuService
     public async Task<List<MenuResponse>> GetLoginMenuTreeAsync(RoleUsageEnum? roleUsage = null)
     {
         var menuIds = await GetEffectiveMenuIdListAsync();
-        if (roleUsage.HasValue) menuIds = await new MenuActionScopeService(_sqlSugarClient).FilterRoleMenuIdsAsync(roleUsage.Value, menuIds);
-        if (menuIds.Count == 0) return new List<MenuResponse>();
+        if (roleUsage.HasValue)
+        {
+            menuIds = await new MenuActionScopeService(_sqlSugarClient).FilterRoleMenuIdsAsync(roleUsage.Value, menuIds);
+        }
+
+        if (menuIds.Count == 0)
+        {
+            return new List<MenuResponse>();
+        }
+
         var menuTree = await _systemMenuRepository.AsQueryable()
             .Where(menu => menu.IsEnabled == true && menu.IsDeleted == false && menuIds.Contains(menu.Id))
             .WhereIF(!roleUsage.HasValue, menu => menu.Type != MenuTypeEnum.Button)
@@ -73,12 +81,14 @@ public class GlobalMenuService
 
         // 有筛选条件时返回list列表（防止构造不出树）
         if (!string.IsNullOrWhiteSpace(input.Title) || input.Type is > 0)
+        {
             return (await _systemMenuRepository.AsQueryable()
                 .Where(u => u.IsDeleted == false)
                 .WhereIF(!string.IsNullOrWhiteSpace(input.Title), u => u.Title.Contains(input.Title))
                 .WhereIF(input.Type is > 0, u => u.Type == input.Type)
                 .WhereIF(menuIdList.Count > 1, u => menuIdList.Contains(u.Id))
                 .OrderBy(u => u.OrderNo).ToListAsync()).Adapt<List<GlobalMenuResponse>>();
+        }
 
         var menuTree = _currentUserContext.SuperAdmin
             ? await _systemMenuRepository.AsQueryable()
@@ -101,11 +111,18 @@ public class GlobalMenuService
         var isExist = input.Type != MenuTypeEnum.Button
             ? await _systemMenuRepository.IsAnyAsync(u => u.Title == input.Title)
             : await _systemMenuRepository.IsAnyAsync(u => u.Key == input.Key);
-        if (isExist) throw BusinessError.Oh(RoleMenuErrorCode.MenuAlreadyExists);
+        if (isExist)
+        {
+            throw BusinessError.Oh(RoleMenuErrorCode.MenuAlreadyExists);
+        }
 
         if (!string.IsNullOrWhiteSpace(input.Name))
+        {
             if (await _systemMenuRepository.IsAnyAsync(u => u.Name == input.Name))
+            {
                 throw BusinessError.Oh(RoleMenuErrorCode.RouteNameDuplicate);
+            }
+        }
 
         // 校验菜单参数
         var systemMenu = input.Adapt<GlobalMenuEntity>();
@@ -118,9 +135,11 @@ public class GlobalMenuService
         // 管理端新增允许 Key 为空，但启动校验 ValidateDbMenus 要求有效菜单必须带 Key，
         // 缺失会让服务重启直接失败。按 seed 惯例兜底生成：目录/菜单 route:{Name}，按钮 manual:{Permission|Title}
         if (string.IsNullOrWhiteSpace(systemMenu.Key))
+        {
             systemMenu.Key = systemMenu.Type == MenuTypeEnum.Button
                 ? $"manual:{(string.IsNullOrWhiteSpace(systemMenu.Permission) ? systemMenu.Title : systemMenu.Permission)}"
                 : $"route:{systemMenu.Name}";
+        }
 
         await _systemMenuRepository.InsertAsync(systemMenu);
 
@@ -135,12 +154,18 @@ public class GlobalMenuService
     /// <returns></returns>
     public async Task UpdateMenuAsync(UpdateMenuRequest input)
     {
-        if (input.Id == input.Pid) throw BusinessError.Oh(RoleMenuErrorCode.NodeEqualsParentForbidden);
+        if (input.Id == input.Pid)
+        {
+            throw BusinessError.Oh(RoleMenuErrorCode.NodeEqualsParentForbidden);
+        }
 
         var isExist = input.Type != MenuTypeEnum.Button
             ? await _systemMenuRepository.IsAnyAsync(u => u.Title == input.Title && u.Type == input.Type && u.Id != input.Id)
             : await _systemMenuRepository.IsAnyAsync(u => u.Key == input.Key && u.Type == input.Type && u.Id != input.Id);
-        if (isExist) throw BusinessError.Oh(RoleMenuErrorCode.MenuAlreadyExists);
+        if (isExist)
+        {
+            throw BusinessError.Oh(RoleMenuErrorCode.MenuAlreadyExists);
+        }
 
         // 校验菜单参数
         var systemMenu = input.Adapt<GlobalMenuEntity>();
@@ -200,7 +225,10 @@ public class GlobalMenuService
             menu.IsAffix = false;
             menu.IsIframe = false;
 
-            if (string.IsNullOrEmpty(permission)) throw BusinessError.Oh(RoleMenuErrorCode.PermissionCodeEmpty);
+            if (string.IsNullOrEmpty(permission))
+            {
+                throw BusinessError.Oh(RoleMenuErrorCode.PermissionCodeEmpty);
+            }
         }
         else
         {
@@ -238,7 +266,10 @@ public class GlobalMenuService
     public async Task<Dictionary<string, EndpointPermissionEntry>> GetEndpointPermissionMapAsync()
     {
         var map = _systemCacheService.Get<Dictionary<string, EndpointPermissionEntry>>(CacheConst.KeyEndpointByRoute);
-        if (map != null && map.Count > 0) return map;
+        if (map != null && map.Count > 0)
+        {
+            return map;
+        }
 
         map = await BuildEndpointPermissionMapAsync();
         _systemCacheService.Set(CacheConst.KeyEndpointByRoute, map);
@@ -293,7 +324,11 @@ public class GlobalMenuService
     /// <summary>按正式端点绑定和当前有效角色计算权限，平台身份不传导至应用。</summary>
     private async Task<List<long>> GetEffectiveMenuIdListAsync()
     {
-        if (_currentUserContext.UserId <= 0) return new List<long>();
+        if (_currentUserContext.UserId <= 0)
+        {
+            return new List<long>();
+        }
+
         var menus = await _systemMenuRepository.AsQueryable()
             .Where(menu => menu.IsEnabled == true && menu.IsDeleted == false).ToListAsync();
         var byId = menus.ToDictionary(menu => menu.Id);
@@ -308,7 +343,10 @@ public class GlobalMenuService
         {
             // 混合绑定不推断成任何一侧的合法动作，避免平台按钮意外携带应用权。
             var platform = endpointById[group.First().EndpointId].IsPlatformScoped;
-            if (group.All(binding => endpointById[binding.EndpointId].IsPlatformScoped == platform)) (platform ? platformButtons : applicationButtons).Add(group.Key);
+            if (group.All(binding => endpointById[binding.EndpointId].IsPlatformScoped == platform))
+            {
+                (platform ? platformButtons : applicationButtons).Add(group.Key);
+            }
         }
 
         var platformRoles = await new SqlSugarRepository<UserRoleEntity>(_sqlSugarClient).AsQueryable()
@@ -322,8 +360,12 @@ public class GlobalMenuService
         var effective = platformButtons.Where(id => _currentUserContext.SuperAdmin || platformGrantSet.Contains(id)).ToHashSet();
         if (_currentUserContext.SuperAdmin)
             // 超管专属的平台开发工具与文档外链页（无绑定按钮或自动按钮 Pid=0）仍归平台级可见，不涉及任何应用业务数据。
+        {
             foreach (var key in new[] { "route:systemDatabase", "route:systemBackendGuide", "route:systemSqlSugar" })
+            {
                 effective.Add(StableSeedId.Menu(key));
+            }
+        }
 
         var request = _serviceProvider.GetService<IHttpContextAccessor>()?.HttpContext?.Request;
         var applicationId = request == null ? null : Application.ApplicationAuthorizationService.ReadRequestedApplicationId(request);
@@ -338,9 +380,16 @@ public class GlobalMenuService
             if (roles.Any(role => role.IsApplicationAdministrator))
             {
                 effective.UnionWith(applicationButtons);
-                if (effective.Contains(StableSeedId.Menu("gamePaymentConfigEntity:page"))) effective.Add(copyCallback);
+                if (effective.Contains(StableSeedId.Menu("gamePaymentConfigEntity:page")))
+                {
+                    effective.Add(copyCallback);
+                }
+
                 effective.Add(StableSeedId.Menu("route:applicationMembers"));
-                foreach (var action in new[] { "page", "grantableRoles", "grant", "revoke" }) effective.Add(StableSeedId.Menu("applicationMember:" + action));
+                foreach (var action in new[] { "page", "grantableRoles", "grant", "revoke" })
+                {
+                    effective.Add(StableSeedId.Menu("applicationMember:" + action));
+                }
             }
             else
             {
@@ -348,20 +397,34 @@ public class GlobalMenuService
                 var grants = await new SqlSugarRepository<RoleMenuEntity>(_sqlSugarClient).AsQueryable()
                     .Where(binding => roleIds.Contains(binding.RoleId)).Select(binding => binding.MenuId).ToListAsync();
                 effective.UnionWith(grants.Where(applicationButtons.Contains));
-                if (grants.Contains(copyCallback) && effective.Contains(StableSeedId.Menu("gamePaymentConfigEntity:page"))) effective.Add(copyCallback);
+                if (grants.Contains(copyCallback) && effective.Contains(StableSeedId.Menu("gamePaymentConfigEntity:page")))
+                {
+                    effective.Add(copyCallback);
+                }
             }
         }
 
         // 处罚生效状态是同一处罚分页的第二种视图，沿用该应用的处罚读取授权。
-        if (effective.Contains(StableSeedId.Menu("gamePenalty:page"))) effective.Add(StableSeedId.Menu("route:penaltyEnforcement"));
-        if (effective.Contains(StableSeedId.Menu("onlinePlayerTimeline:execute"))) effective.Add(StableSeedId.Menu("route:controlledOperation"));
+        if (effective.Contains(StableSeedId.Menu("gamePenalty:page")))
+        {
+            effective.Add(StableSeedId.Menu("route:penaltyEnforcement"));
+        }
+
+        if (effective.Contains(StableSeedId.Menu("onlinePlayerTimeline:execute")))
+        {
+            effective.Add(StableSeedId.Menu("route:controlledOperation"));
+        }
+
         effective.Add(StableSeedId.Menu("route:systemUserCenter"));
         effective.Add(StableSeedId.Menu("route:applicationManagement"));
         // 只沿已授权动作向上补导航；绝不由页面向下继承其他按钮或端点。
         foreach (var id in effective.ToArray())
         {
             var current = id;
-            while (byId.TryGetValue(current, out var menu) && menu.Pid != 0 && effective.Add(menu.Pid)) current = menu.Pid;
+            while (byId.TryGetValue(current, out var menu) && menu.Pid != 0 && effective.Add(menu.Pid))
+            {
+                current = menu.Pid;
+            }
         }
 
         // 审计查看、导出、清空独立：只有实际查看权才显示入口。
@@ -370,10 +433,17 @@ public class GlobalMenuService
             var prefixes = scope == "applicationAudit"
                 ? new[] { "systemLogOp", "systemLogEx", "systemLogVis", "systemLogDiff" }
                 : new[] { "globalLogOperation", "globalLogException", "globalLogVisit", "globalLogDiff" };
-            if (!prefixes.Any(prefix => effective.Contains(StableSeedId.Menu(prefix + ":page")))) effective.Remove(StableSeedId.Menu("route:" + scope));
+            if (!prefixes.Any(prefix => effective.Contains(StableSeedId.Menu(prefix + ":page"))))
+            {
+                effective.Remove(StableSeedId.Menu("route:" + scope));
+            }
         }
 
-        if (!effective.Contains(StableSeedId.Menu("route:applicationAudit")) && !effective.Contains(StableSeedId.Menu("route:globalAudit"))) effective.Remove(StableSeedId.Menu("route:audit"));
+        if (!effective.Contains(StableSeedId.Menu("route:applicationAudit")) && !effective.Contains(StableSeedId.Menu("route:globalAudit")))
+        {
+            effective.Remove(StableSeedId.Menu("route:audit"));
+        }
+
         // 六个数据库写动作不接受超管隐式全选、应用角色或其他端点的授权。
         var restricted = menus.Where(menu => DatabaseMutationPermission.IsRestricted(menu.Id, menu.Key)).ToList();
         var explicitGrants = new HashSet<long>();
@@ -390,13 +460,17 @@ public class GlobalMenuService
         }
 
         foreach (var menu in restricted)
+        {
             if (!explicitGrants.Contains(menu.Id)
                 || !platformButtons.Contains(menu.Id) || menu.Type != MenuTypeEnum.Button
                 || menu.Key == null || menu.Id != StableSeedId.Menu(menu.Key)
                 || !bindings.Any(binding => binding.MenuId == menu.Id
                                             && binding.IsEnabled != false && endpointById.TryGetValue(binding.EndpointId, out var endpoint)
                                             && endpoint.HttpMethod == "POST" && DatabaseMutationPermission.ForRoute(endpoint.RoutePath) == menu.Key))
+            {
                 effective.Remove(menu.Id);
+            }
+        }
 
         return effective.Where(id => byId.ContainsKey(id) && (_currentUserContext.SuperAdmin
                                                               || !MenuSeedCatalog.SuperAdminOnlySubtreeMenuIds.Contains(id)

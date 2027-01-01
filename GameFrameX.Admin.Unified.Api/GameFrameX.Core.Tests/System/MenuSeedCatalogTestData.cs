@@ -28,7 +28,10 @@ internal static class MenuSeedCatalogTestData
         }
         finally
         {
-            if (File.Exists(dbPath)) File.Delete(dbPath);
+            if (File.Exists(dbPath))
+            {
+                File.Delete(dbPath);
+            }
         }
     }
 

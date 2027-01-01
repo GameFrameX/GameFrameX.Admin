@@ -34,12 +34,14 @@ public static class WebComponent
         // 设置接口超时时间和上传大小
         var hostBuilder = builder.Configuration.Get<WebHostBuilder>();
         if (hostBuilder != null)
+        {
             hostBuilder.ConfigureKestrel(u =>
             {
                 u.Limits.KeepAliveTimeout = TimeSpan.FromMinutes(30);
                 u.Limits.RequestHeadersTimeout = TimeSpan.FromMinutes(30);
                 u.Limits.MaxRequestBodySize = null;
             });
+        }
 
         // 打印监听端口
         var urls = builder.WebHost.GetSetting("urls") ?? "http://*:20802";
@@ -63,11 +65,18 @@ public static class WebComponent
         foreach (var root in roots.Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             var path = Path.Combine(root, directory);
-            if (!Directory.Exists(path)) continue;
+            if (!Directory.Exists(path))
+            {
+                continue;
+            }
 
             foreach (var file in Directory.EnumerateFiles(path, "*.json", SearchOption.TopDirectoryOnly).OrderBy(u => u, StringComparer.OrdinalIgnoreCase))
+            {
                 if (loadedFiles.Add(Path.GetFullPath(file)))
+                {
                     builder.Configuration.AddJsonFile(file, false, true);
+                }
+            }
         }
     }
 }

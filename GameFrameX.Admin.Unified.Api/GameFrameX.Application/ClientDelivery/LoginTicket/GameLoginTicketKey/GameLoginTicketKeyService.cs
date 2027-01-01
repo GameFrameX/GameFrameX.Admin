@@ -47,7 +47,10 @@ public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameLoginTicketKey/detail", "GET");
         var entity = await Repository.AsQueryable().FirstAsync(u => u.Id == input.Id && u.ApplicationId == applicationId && u.IsDeleted == false);
-        if (entity == null) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (entity == null)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
 
         return entity.Adapt<GameLoginTicketKeyResponse>();
     }
@@ -62,9 +65,15 @@ public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameLoginTicketKey/rotate");
         var now = TimerHelper.UnixTimeSeconds();
         var oldKeyExpireTime = input.OldKeyExpireTime ?? now + OldKeyDefaultExpireSeconds;
-        if (oldKeyExpireTime <= now) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        if (oldKeyExpireTime <= now)
+        {
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
 
-        if (oldKeyExpireTime > now + OldKeyMaxExpireSeconds) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        if (oldKeyExpireTime > now + OldKeyMaxExpireSeconds)
+        {
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
 
         using (var rsa = RSA.Create(2048))
         {
@@ -110,7 +119,10 @@ public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
             .OrderByDescending(e => e.CreatedTime)
             .OrderByDescending(e => e.Id)
             .FirstAsync();
-        if (oldKey == null) return;
+        if (oldKey == null)
+        {
+            return;
+        }
 
         oldKey.RotatedTime = now;
         oldKey.ExpireTime = oldKeyExpireTime;
@@ -149,7 +161,10 @@ public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
         var entity = await Repository.AsQueryable().ClearFilter()
             .FirstAsync(e => e.Id == id && e.ApplicationId == applicationId && e.IsDeleted == false);
         ApplicationMutationGuard.RequireSameApplication(applicationId, entity?.ApplicationId);
-        if (entity == null) throw BusinessError.Oh(PlatformConfigErrorCode.SigningKeyMissing);
+        if (entity == null)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.SigningKeyMissing);
+        }
 
         entity.IsEnabled = enabled;
         await Repository.AsUpdateable(entity).UpdateColumns(e => new { e.IsEnabled }).ExecuteCommandAsync();

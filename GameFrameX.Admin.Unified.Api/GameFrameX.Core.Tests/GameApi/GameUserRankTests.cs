@@ -44,7 +44,10 @@ public sealed class GameUserRankTests
                 var score = row.GetProperty("Score").GetInt64();
                 Assert.True(score <= previousScore);
                 previousScore = score;
-                if (row.GetProperty("UserId").GetInt64() == 5001) own = row;
+                if (row.GetProperty("UserId").GetInt64() == 5001)
+                {
+                    own = row;
+                }
             }
 
             // 本人四展示字段落库 + Score=Token
@@ -99,7 +102,10 @@ public sealed class GameUserRankTests
         using (var db = new ClientApiTestDb())
         {
             var repository = CreateRankRepository(db);
-            for (var i = 0; i < GameUserRankController.GroupCapacity; i++) await repository.InsertAsync(MakeEntity(db, 2, "g_seed", "multi", 202, 90000 + i, 300));
+            for (var i = 0; i < GameUserRankController.GroupCapacity; i++)
+            {
+                await repository.InsertAsync(MakeEntity(db, 2, "g_seed", "multi", 202, 90000 + i, 300));
+            }
 
             var controller = CreateController(db, 5201);
 

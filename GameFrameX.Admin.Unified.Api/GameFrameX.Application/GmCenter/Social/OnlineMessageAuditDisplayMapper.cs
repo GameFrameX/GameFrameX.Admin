@@ -65,7 +65,10 @@ public static class OnlineMessageAuditDisplayMapper
     /// </summary>
     private static string KeepAround(string value, int keepPrefix, int keepSuffix)
     {
-        if (value.Length <= keepPrefix + keepSuffix) return new string('*', value.Length);
+        if (value.Length <= keepPrefix + keepSuffix)
+        {
+            return new string('*', value.Length);
+        }
 
         return value[..keepPrefix] + new string('*', value.Length - keepPrefix - keepSuffix) + value[^keepSuffix..];
     }
@@ -77,7 +80,10 @@ public static class OnlineMessageAuditDisplayMapper
     {
         var value = match.Value;
         var atIndex = value.IndexOf('@');
-        if (atIndex <= 1) return value;
+        if (atIndex <= 1)
+        {
+            return value;
+        }
 
         return value[0] + "***" + value[atIndex..];
     }

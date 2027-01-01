@@ -11,7 +11,10 @@ internal static class AuditActorVisibility
 {
     internal static Expression<Func<TLog, bool>> For<TLog>(ISqlSugarClient database, CurrentUserContext actor) where TLog : EntityBase, new()
     {
-        if (actor.SuperAdmin) return row => true;
+        if (actor.SuperAdmin)
+        {
+            return row => true;
+        }
 
         // 包含软删账号，防止账号退场后旧日志重新对普通运营可见。
         var administrators = database.Queryable<SystemUserEntity>()

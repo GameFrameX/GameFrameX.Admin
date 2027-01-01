@@ -26,7 +26,11 @@ public sealed class ApplicationReadOwnershipTests
             var second = await Insert(db, new GameAreaEntity { ApplicationId = 101, Name = "same-name" });
             var other = await Insert(db, new GameAreaEntity { ApplicationId = 202, Name = "same-name" });
             var visible = await Insert(db, new GameAreaMergePlanEntity { TargetServerId = first.Id, SourceServerIds = second.Id.ToString() });
-            foreach (var sources in new[] { $"{second.Id},{other.Id}", $"{second.Id},999999", $"{second.Id},", "", $"{second.Id},{second.Id}" }) await Insert(db, new GameAreaMergePlanEntity { TargetServerId = first.Id, SourceServerIds = sources });
+            foreach (var sources in new[] { $"{second.Id},{other.Id}", $"{second.Id},999999", $"{second.Id},", "", $"{second.Id},{second.Id}" })
+            {
+                await Insert(db, new GameAreaMergePlanEntity { TargetServerId = first.Id, SourceServerIds = sources });
+            }
+
             await Insert(db, new GameAreaMergePlanEntity { TargetServerId = other.Id, SourceServerIds = second.Id.ToString() });
             var query = ApplicationReadQuery.Apply(db.Queryable<GameAreaMergePlanEntity>(), 101);
             Assert.Equal(1, await query.Clone().CountAsync());
@@ -67,7 +71,11 @@ public sealed class ApplicationReadOwnershipTests
             var other = await Insert(db, new GameAreaEntity { ApplicationId = 202 });
             var deleted = await Insert(db, new GameAreaEntity { ApplicationId = 101, IsDeleted = true });
             var visible = await Insert(db, new GamePlayerEntity { AreaId = own.Id });
-            foreach (var areaId in new[] { other.Id, deleted.Id, 999999L }) await Insert(db, new GamePlayerEntity { AreaId = areaId });
+            foreach (var areaId in new[] { other.Id, deleted.Id, 999999L })
+            {
+                await Insert(db, new GamePlayerEntity { AreaId = areaId });
+            }
+
             Assert.Equal(new[] { visible.Id }, await ApplicationReadQuery.Apply(db.Queryable<GamePlayerEntity>(), 101).Select(row => row.Id).ToArrayAsync());
         }
     }
@@ -128,16 +136,23 @@ public sealed class ApplicationReadOwnershipTests
     {
         var database = new AuthorizationPipelineDatabase(PostgresTestDatabase.CreateRequired());
         foreach (var id in new long[] { 101, 202 })
+        {
             database.Db.Insertable(new ApplicationEntity
                 { Id = id, Name = $"ownership-{id}", Code = $"ownership-{id}" }).ExecuteCommand();
+        }
+
         return database;
     }
 
     private static async Task<T> Insert<T>(ISqlSugarClient db, T row) where T : EntityBase, new()
     {
         foreach (var property in typeof(T).GetProperties().Where(property => property.PropertyType == typeof(string) && property.CanWrite))
+        {
             if (property.GetValue(row) == null)
+            {
                 property.SetValue(row, string.Empty);
+            }
+        }
 
         return await db.Insertable(row).ExecuteReturnEntityAsync();
     }

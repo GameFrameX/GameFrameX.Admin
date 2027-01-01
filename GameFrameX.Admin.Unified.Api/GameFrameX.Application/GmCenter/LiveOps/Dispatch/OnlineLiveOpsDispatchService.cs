@@ -116,12 +116,20 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService
         await OperationsApplicationReferences.AreaAsync(_mailCampaignRepository.Context, input.ServerId, applicationId);
         if (input.SegmentId is > 0 && !await _mailCampaignRepository.Context.Queryable<GameOnlinePlayerSegmentEntity>()
                 .AnyAsync(u => u.Id == input.SegmentId && u.ApplicationId == applicationId && u.IsDeleted == false))
+        {
             throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
+
         if (!Enum.IsDefined(typeof(LiveOpsSourceKind), input.Source))
             // 枚举值越界（如伪造 99）：ASP.NET 绑定不拒绝未知数值，入口显式拦截，杜绝落到 default 分支被静默路由。
+        {
             throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
 
-        if (string.IsNullOrWhiteSpace(input.Reason)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        if (string.IsNullOrWhiteSpace(input.Reason))
+        {
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
 
         string channel;
         OnlineLiveOpsResponse? ack = null;
@@ -172,9 +180,15 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService
                                ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
                 Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, campaign.ApplicationId);
 
-                if (campaign.PublishStatus != MailCampaignPublishStatus.Published) throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
+                if (campaign.PublishStatus != MailCampaignPublishStatus.Published)
+                {
+                    throw BusinessError.Oh(MailCampaignErrorCode.StateOperationForbidden);
+                }
 
-                if (input.ServerId != campaign.AreaId) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+                if (input.ServerId != campaign.AreaId)
+                {
+                    throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+                }
 
                 merged = true;
                 confirmVersion = campaign.PublishVersion > 0 ? campaign.PublishVersion.ToString() : null;
@@ -278,7 +292,10 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService
     public async Task EnsureSourceExistsAsync(LiveOpsSourceKind source, long businessKey)
     {
         var applicationId = await RequireCurrentApplicationAsync();
-        if (!Enum.IsDefined(typeof(LiveOpsSourceKind), source)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        if (!Enum.IsDefined(typeof(LiveOpsSourceKind), source))
+        {
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
 
         switch (source)
         {
@@ -336,7 +353,11 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService
     private Task<long> RequireCurrentApplicationAsync()
     {
         var route = new HttpContextAccessor().HttpContext?.Request.Path.Value;
-        if (string.IsNullOrWhiteSpace(route)) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (string.IsNullOrWhiteSpace(route))
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
+
         return Core.Service.Application.ApplicationMutationGuard.RequireAsync(_mailCampaignRepository.Context, route);
     }
 
@@ -347,7 +368,9 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService
         await OperationsApplicationReferences.AreaAsync(_mailCampaignRepository.Context, rollout.ServerId, applicationId);
         if (!await _mailCampaignRepository.Context.Queryable<GameOnlinePlayerSegmentEntity>()
                 .AnyAsync(u => u.Id == rollout.SegmentId && u.ApplicationId == applicationId && u.IsDeleted == false))
+        {
             throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
     }
 
     /// <summary>

@@ -75,10 +75,17 @@ public abstract class GenericCrudSelectService<TEntity, TAddRequest, TUpdateRequ
     {
         var applicationId = context.ApplicationId;
         var query = Repository.AsQueryable();
-        if (HasDirectApplicationOwnership && applicationId.HasValue) query = query.Where(ApplicationCondition(applicationId.Value));
+        if (HasDirectApplicationOwnership && applicationId.HasValue)
+        {
+            query = query.Where(ApplicationCondition(applicationId.Value));
+        }
+
         var exists = excludeId.HasValue
             ? await query.AnyAsync(x => x.Name == name && x.Id != excludeId.Value)
             : await query.AnyAsync(x => x.Name == name);
-        if (exists) throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
+        if (exists)
+        {
+            throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
+        }
     }
 }

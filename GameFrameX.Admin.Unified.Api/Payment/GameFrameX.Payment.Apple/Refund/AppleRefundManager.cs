@@ -80,9 +80,15 @@ public sealed class AppleRefundManager : IRefundManager
         ArgumentNullException.ThrowIfNull(optionSetting);
         ArgumentNullException.ThrowIfNull(context);
 
-        if (optionSetting is not ApplePaymentOptionSetting settings) return PaymentChannelRefundQueryResponse.Fail("Apple 退款查询配置类型错误");
+        if (optionSetting is not ApplePaymentOptionSetting settings)
+        {
+            return PaymentChannelRefundQueryResponse.Fail("Apple 退款查询配置类型错误");
+        }
 
-        if (string.IsNullOrWhiteSpace(context.TransactionId)) return PaymentChannelRefundQueryResponse.Fail("Apple 退款查询失败：交易号（originalTransactionId）为空");
+        if (string.IsNullOrWhiteSpace(context.TransactionId))
+        {
+            return PaymentChannelRefundQueryResponse.Fail("Apple 退款查询失败：交易号（originalTransactionId）为空");
+        }
 
         var apiClient = CreateApiClient(settings, context.IsSandbox, httpClient);
 
@@ -119,9 +125,15 @@ public sealed class AppleRefundManager : IRefundManager
         ArgumentNullException.ThrowIfNull(optionSetting);
         ArgumentNullException.ThrowIfNull(context);
 
-        if (optionSetting is not ApplePaymentOptionSetting settings) return PaymentChannelRefundResponse.Fail("Apple 消费信息上报配置类型错误");
+        if (optionSetting is not ApplePaymentOptionSetting settings)
+        {
+            return PaymentChannelRefundResponse.Fail("Apple 消费信息上报配置类型错误");
+        }
 
-        if (string.IsNullOrWhiteSpace(context.TransactionId)) return PaymentChannelRefundResponse.Fail("Apple 消费信息上报失败：交易号为空");
+        if (string.IsNullOrWhiteSpace(context.TransactionId))
+        {
+            return PaymentChannelRefundResponse.Fail("Apple 消费信息上报失败：交易号为空");
+        }
 
         var apiClient = CreateApiClient(settings, context.IsSandbox, httpClient);
         var consumptionRequest = new ConsumptionRequest
@@ -135,7 +147,10 @@ public sealed class AppleRefundManager : IRefundManager
         try
         {
             var accepted = await apiClient.SendConsumptionInformation(context.TransactionId, consumptionRequest);
-            if (!accepted) return PaymentChannelRefundResponse.Fail($"Apple 消费信息上报未确认成功：transactionId={context.TransactionId}");
+            if (!accepted)
+            {
+                return PaymentChannelRefundResponse.Fail($"Apple 消费信息上报未确认成功：transactionId={context.TransactionId}");
+            }
 
             return PaymentChannelRefundResponse.Success(context.TransactionId, $"transactionId={context.TransactionId}, consumptionReported");
         }

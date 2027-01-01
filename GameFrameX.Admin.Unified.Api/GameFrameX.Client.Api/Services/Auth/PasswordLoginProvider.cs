@@ -57,7 +57,11 @@ public sealed class PasswordLoginProvider
 
         // 同一账号可以同时使用相同用户名和邮箱，两份密码仍各自有效。
         var valid = Verify(username ? account?.Password : null) | Verify(email ? account?.EmailPassword : null);
-        if (!valid || account == null || account.Status != GameUserStatus.Active) return null;
+        if (!valid || account == null || account.Status != GameUserStatus.Active)
+        {
+            return null;
+        }
+
         return new GameLoginProof { Subject = account.Id.ToString(CultureInfo.InvariantCulture), ExistingUserId = account.Id };
     }
 }

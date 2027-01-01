@@ -25,22 +25,33 @@ public sealed class ControllerRegistrationTests
     public void HttpHandlers_AreDiscoveredThroughControllers()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent;
+        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
+        {
+            directory = directory.Parent;
+        }
 
         Assert.NotNull(directory);
         var violations = new List<string>();
         foreach (var file in directory.EnumerateFiles("*.cs", SearchOption.AllDirectories))
         {
             var relative = Path.GetRelativePath(directory.FullName, file.FullName).Replace('\\', '/');
-            if (relative.Split('/').Any(part => part is "bin" or "obj" or ".sonarqube")) continue;
+            if (relative.Split('/').Any(part => part is "bin" or "obj" or ".sonarqube"))
+            {
+                continue;
+            }
 
             var source = File.ReadAllText(file.FullName);
             if (!source.Contains("Map", StringComparison.Ordinal) && !source.Contains("RouteEndpoint", StringComparison.Ordinal)
                                                                   && !source.Contains("Run", StringComparison.Ordinal) && !source.Contains("Request.Path", StringComparison.Ordinal))
+            {
                 continue;
+            }
 
             var healthTest = relative == "GameFrameX.Core.Tests/Integration/ClientApiTestHostTests.cs";
-            foreach (var line in FindRegistrations(source, healthTest)) violations.Add($"{relative}:{line}");
+            foreach (var line in FindRegistrations(source, healthTest))
+            {
+                violations.Add($"{relative}:{line}");
+            }
         }
 
         Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
@@ -85,12 +96,17 @@ public sealed class ControllerRegistrationTests
                 // 单元测试给 HttpContext 注入路由元数据，未向宿主注册请求处理器。
                 if (creation.Parent?.Parent?.Parent is InvocationExpressionSyntax assignment &&
                     assignment.Expression is MemberAccessExpressionSyntax member && member.Name.Identifier.ValueText == "SetEndpoint")
+                {
                     continue;
+                }
 
                 yield return creation.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
             }
 
-            if (node is not InvocationExpressionSyntax invocation) continue;
+            if (node is not InvocationExpressionSyntax invocation)
+            {
+                continue;
+            }
 
             var method = invocation.Expression switch
             {
@@ -100,27 +116,39 @@ public sealed class ControllerRegistrationTests
                 _ => string.Empty
             };
             var first = invocation.ArgumentList.Arguments.FirstOrDefault()?.Expression;
-            if (method == "MapGet" && healthTest && first is LiteralExpressionSyntax literal && literal.Token.ValueText == "/health") continue;
+            if (method == "MapGet" && healthTest && first is LiteralExpressionSyntax literal && literal.Token.ValueText == "/health")
+            {
+                continue;
+            }
 
             // 对象映射的首参是目标属性选择器，路由的首参是路径或端点构建器。
-            if (method == "Map" && first is LambdaExpressionSyntax) continue;
+            if (method == "Map" && first is LambdaExpressionSyntax)
+            {
+                continue;
+            }
 
             // 分支中的终止处理器同样能发布 HTTP 接口。保留应用启动、后台任务与异常处理分支。
             if (method == "Run" && first != null && (invocation.Expression is not SimpleNameSyntax || staticRun) &&
                 !(invocation.Expression is MemberAccessExpressionSyntax target && target.Expression.GetLastToken().ValueText == "Task") &&
                 !invocation.Ancestors().OfType<InvocationExpressionSyntax>().Any(parent =>
                     parent.Expression is MemberAccessExpressionSyntax outer && outer.Name.Identifier.ValueText == "UseExceptionHandler"))
+            {
                 yield return invocation.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
+            }
 
             if (method is "Use" or "UseWhen" && invocation.DescendantNodes().OfType<MemberAccessExpressionSyntax>()
                     .Any(access => access.Name.Identifier.ValueText == "Path" && access.Expression.GetLastToken().ValueText == "Request") &&
                 invocation.DescendantNodes().OfType<SimpleNameSyntax>().Any(name =>
                     name.Identifier.ValueText is "WriteAsync" or "WriteAsJsonAsync" or "SendFileAsync" or "ExecuteAsync"))
+            {
                 yield return invocation.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
+            }
 
             if (method is "Map" or "MapGet" or "MapPost" or "MapPut" or "MapPatch" or "MapDelete" or "MapMethods"
                 or "MapHead" or "MapOptions" or "MapTrace" or "MapConnect" or "MapGroup" or "MapFallback" or "MapWhen")
+            {
                 yield return invocation.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
+            }
         }
     }
 
@@ -136,7 +164,10 @@ public sealed class ControllerRegistrationTests
         var probes = new HashSet<string> { "/health", "/health/live", "/health/ready" };
         foreach (var endpoint in endpoints)
         {
-            if (endpoint.DisplayName == "Health checks" && probes.Remove(endpoint.RoutePattern.RawText!)) continue;
+            if (endpoint.DisplayName == "Health checks" && probes.Remove(endpoint.RoutePattern.RawText!))
+            {
+                continue;
+            }
 
             if (endpoint.Metadata.GetMetadata<HubMetadata>() is { } hub)
             {
@@ -185,11 +216,17 @@ public sealed class ControllerRegistrationTests
         await using (var host = builder.Build())
         {
             if (anchor == typeof(GameWebShopOrderController))
+            {
                 Web.Api.Startup.ConfigureEndpoints(host);
+            }
             else if (anchor == typeof(PackageBuildReportController))
+            {
                 GameFrameX.Hub.Api.Program.ConfigureEndpoints(host);
+            }
             else
+            {
                 Client.Api.Program.ConfigureEndpoints(host);
+            }
 
             await host.StartAsync();
             return host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().ToArray();

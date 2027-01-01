@@ -46,13 +46,21 @@ public sealed class GamePlayerOrderCreationService
     {
         if (intent.ApplicationId != caller.ApplicationId || intent.AccountId != caller.UserId ||
             intent.PlayerId != caller.PlayerId || intent.AreaId != caller.AreaId)
+        {
             throw new GamePlayerOrderException(GamePlayerOrderErrorCode.ScopeMismatch);
+        }
 
         var policy = await new GamePlayerOrderPolicyService(database).FindEffectivePolicyAsync(caller.ApplicationId, caller.AreaId);
-        if (policy == null || !policy.IsContractEnabled) throw new GamePlayerOrderException(GamePlayerOrderErrorCode.NotConfigured);
+        if (policy == null || !policy.IsContractEnabled)
+        {
+            throw new GamePlayerOrderException(GamePlayerOrderErrorCode.NotConfigured);
+        }
 
         var item = await new GamePlayerOrderCatalogService(database).ResolveItemAsync(policy, intent);
-        if (caller.WeChatPayerDigest != null && expectedPrice != item.AmountMinor) throw new GamePlayerOrderException(GamePlayerOrderErrorCode.InvalidRequest);
+        if (caller.WeChatPayerDigest != null && expectedPrice != item.AmountMinor)
+        {
+            throw new GamePlayerOrderException(GamePlayerOrderErrorCode.InvalidRequest);
+        }
 
         string? qualificationKey = null;
         await database.Ado.BeginTranAsync();
@@ -70,15 +78,25 @@ public sealed class GamePlayerOrderCreationService
             }
 
             var effective = GamePlayerOrderPaymentPackage.ResolveEffectivePackage(database, source, out var reason);
-            if (effective == null) throw new GamePlayerOrderException(PaymentErrorCode.PaymentInheritRejected, reason);
+            if (effective == null)
+            {
+                throw new GamePlayerOrderException(PaymentErrorCode.PaymentInheritRejected, reason);
+            }
+
             var scope = caller.WithEnvironment(player.IsSandbox == true ? GamePlayerOrderEnvironment.Sandbox : GamePlayerOrderEnvironment.Release);
-            if (caller.WeChatPayerDigest != null && (player.IsEnabled != true || caller.ExpectedEnvironment != scope.Environment)) throw new GamePlayerOrderException(GamePlayerOrderErrorCode.ScopeMismatch);
+            if (caller.WeChatPayerDigest != null && (player.IsEnabled != true || caller.ExpectedEnvironment != scope.Environment))
+            {
+                throw new GamePlayerOrderException(GamePlayerOrderErrorCode.ScopeMismatch);
+            }
+
             var seasonId = item.SeasonRequired ? policy.BattlePassSeason : null;
             var now = clock.GetUtcNow().ToUnixTimeSeconds();
             if (item.SeasonRequired && (string.IsNullOrWhiteSpace(seasonId) || seasonId.Any(char.IsControl) || seasonId.Length > 128 ||
                                         policy.SeasonStartAt is not > 0 || policy.SeasonEndAt is not > 0 ||
                                         now < policy.SeasonStartAt || now >= policy.SeasonEndAt || item.ProductId is not ("100121" or "100122")))
+            {
                 throw new GamePlayerOrderException(GamePlayerOrderErrorCode.OfferUnavailable);
+            }
 
             qualificationKey = item.OncePerSeason
                 ? GamePlayerOrderCanonicalJson.Sha256Hex(JsonHelper.Serialize(new[]
@@ -106,15 +124,21 @@ public sealed class GamePlayerOrderCreationService
             }
 
             var expiresAt = now + Math.Max(60, policy.OrderPayableSeconds);
-            if (item.SeasonRequired && policy.SeasonEndAt is long seasonEnd) expiresAt = Math.Min(expiresAt, seasonEnd);
+            if (item.SeasonRequired && policy.SeasonEndAt is long seasonEnd)
+            {
+                expiresAt = Math.Min(expiresAt, seasonEnd);
+            }
 
             var payment = intent.Channel == "wechatminigame"
                 ? miniGame.FindPayment(scope.ApplicationId, scope.SourcePackageId, scope.Environment)
                 : null;
             if (intent.Channel == "wechatminigame" && (payment == null || payment.RequirePurchaseEnvelope ||
                                                        payment.VersionId <= 0 || payment.EffectivePackageId != effective.Id))
+            {
                 throw new GamePlayerOrderException(PaymentErrorCode.PaymentConfigMissing,
                     GamePlayerOrderPaymentPackage.MissingReason(database, source, intent.Channel, player.IsSandbox == true));
+            }
+
             var publicOrderId = NewPublicOrderId(now);
             var order = await InsertOrderRowAsync(new GamePlayerOrderEntity
             {
@@ -163,7 +187,11 @@ public sealed class GamePlayerOrderCreationService
         catch (Exception exception) when (GamePlayerOrderStorage.IsUniqueViolation(exception))
         {
             await database.Ado.RollbackTranAsync();
-            if (qualificationKey != null && await database.Queryable<GamePlayerOrderEntity>().AnyAsync(row => row.QualificationKey == qualificationKey)) throw new GamePlayerOrderException(GamePlayerOrderErrorCode.OfferUnavailable);
+            if (qualificationKey != null && await database.Queryable<GamePlayerOrderEntity>().AnyAsync(row => row.QualificationKey == qualificationKey))
+            {
+                throw new GamePlayerOrderException(GamePlayerOrderErrorCode.OfferUnavailable);
+            }
+
             throw;
         }
         catch
@@ -192,7 +220,10 @@ public sealed class GamePlayerOrderCreationService
     {
         return await SqlSugarTransactionRunner.ExecuteMainAsync(database, async () =>
         {
-            if (!long.TryParse(draft.PlayerId, out var playerId) || !long.TryParse(draft.AccountId, out var accountId)) throw new GamePlayerOrderException(GamePlayerOrderErrorCode.ScopeMismatch);
+            if (!long.TryParse(draft.PlayerId, out var playerId) || !long.TryParse(draft.AccountId, out var accountId))
+            {
+                throw new GamePlayerOrderException(GamePlayerOrderErrorCode.ScopeMismatch);
+            }
 
             var (_, player) = await RequireOrderScopeAsync(draft.ApplicationId, draft.SourcePackageId, playerId, accountId, draft.AreaId);
             draft.Content = await ResolveGoodsSnapshotAsync(draft, playerId, goodsRewards);
@@ -207,8 +238,16 @@ public sealed class GamePlayerOrderCreationService
         long applicationId, long sourcePackageId, long playerId, long userId, long areaId)
     {
         var source = await database.Queryable<GameAppPackageEntity>().FirstAsync(p => p.Id == sourcePackageId && p.ApplicationId == applicationId);
-        if (!GamePlayerOrderPaymentPackage.PackageMatchesScope(source)) throw new GamePlayerOrderException(PaymentErrorCode.PackageIdentityRequired);
-        if (source.PlatformInheritanceMode == InheritanceModeEnum.Disable) throw new GamePlayerOrderException(PaymentErrorCode.PaymentConfigMissing, "分包已关闭支付");
+        if (!GamePlayerOrderPaymentPackage.PackageMatchesScope(source))
+        {
+            throw new GamePlayerOrderException(PaymentErrorCode.PackageIdentityRequired);
+        }
+
+        if (source.PlatformInheritanceMode == InheritanceModeEnum.Disable)
+        {
+            throw new GamePlayerOrderException(PaymentErrorCode.PaymentConfigMissing, "分包已关闭支付");
+        }
+
         GamePlayerEntity? player;
         try
         {
@@ -221,9 +260,21 @@ public sealed class GamePlayerOrderCreationService
             throw new GamePlayerOrderException(PaymentErrorCode.PaymentEnvironmentMismatch, "角色环境不可判定");
         }
 
-        if (player == null) throw new GamePlayerOrderException(PaymentErrorCode.PaymentEnvironmentMismatch, "角色环境不可判定");
-        if (player.AreaId != areaId) throw new GamePlayerOrderException(GamePlayerOrderErrorCode.ScopeMismatch);
-        if (!await ApplicationResourceQuery.ContainsAreaAsync(database, applicationId, areaId)) throw new GamePlayerOrderException(GamePlayerOrderErrorCode.ScopeMismatch);
+        if (player == null)
+        {
+            throw new GamePlayerOrderException(PaymentErrorCode.PaymentEnvironmentMismatch, "角色环境不可判定");
+        }
+
+        if (player.AreaId != areaId)
+        {
+            throw new GamePlayerOrderException(GamePlayerOrderErrorCode.ScopeMismatch);
+        }
+
+        if (!await ApplicationResourceQuery.ContainsAreaAsync(database, applicationId, areaId))
+        {
+            throw new GamePlayerOrderException(GamePlayerOrderErrorCode.ScopeMismatch);
+        }
+
         return (source, player);
     }
 
@@ -233,13 +284,19 @@ public sealed class GamePlayerOrderCreationService
     /// </summary>
     private async Task<string> ResolveGoodsSnapshotAsync(GamePlayerOrderEntity draft, long playerId, IReadOnlyList<PropertyItemResponse> goodsRewards)
     {
-        if (goodsRewards.Count == 0) throw new GamePlayerOrderException(GamePlayerOrderErrorCode.InvalidRequest);
+        if (goodsRewards.Count == 0)
+        {
+            throw new GamePlayerOrderException(GamePlayerOrderErrorCode.InvalidRequest);
+        }
 
         var goodsIds = goodsRewards.Select(item => item.Id).Distinct().ToArray();
         var goods = await database.Queryable<GameGoodsEntity>()
             .Where(item => goodsIds.Contains(item.Id) && item.ApplicationId == draft.ApplicationId && item.IsDeleted == false)
             .ToListAsync();
-        if (goods.Count != goodsIds.Length || goods.Any(item => item.ConfigId <= 0) || goodsRewards.Any(item => item.Id <= 0 || item.Count <= 0)) throw new GamePlayerOrderException(GamePlayerOrderErrorCode.InvalidRequest);
+        if (goods.Count != goodsIds.Length || goods.Any(item => item.ConfigId <= 0) || goodsRewards.Any(item => item.Id <= 0 || item.Count <= 0))
+        {
+            throw new GamePlayerOrderException(GamePlayerOrderErrorCode.InvalidRequest);
+        }
 
         var configIdOf = goods.ToDictionary(item => item.Id, item => item.ConfigId);
         return JsonHelper.Serialize(new GamePlayerOrderRewardSnapshot
@@ -273,7 +330,10 @@ public sealed class GamePlayerOrderCreationService
         var sameSeason = await GamePlayerOrderQueryService.ScopeQuery(database, scope)
             .Where(order => order.ExclusivityGroup == item.ExclusivityGroup && order.SeasonId == seasonId)
             .AnyAsync(order => order.Status != GamePlayerOrderStatusEnum.Voided);
-        if (sameSeason) throw new GamePlayerOrderException(GamePlayerOrderErrorCode.OfferUnavailable);
+        if (sameSeason)
+        {
+            throw new GamePlayerOrderException(GamePlayerOrderErrorCode.OfferUnavailable);
+        }
     }
 
     private static string NewPublicOrderId(long now)
@@ -281,7 +341,10 @@ public sealed class GamePlayerOrderCreationService
         var builder = new System.Text.StringBuilder(PublicOrderIdPrefix.Length + 6 + PublicOrderIdRandomLength);
         builder.Append(PublicOrderIdPrefix);
         builder.Append(DateTimeOffset.FromUnixTimeSeconds(now).ToString("yyMMdd", CultureInfo.InvariantCulture));
-        for (var index = 0; index < PublicOrderIdRandomLength; index++) builder.Append(PublicOrderIdAlphabet[RandomNumberGenerator.GetInt32(PublicOrderIdAlphabet.Length)]);
+        for (var index = 0; index < PublicOrderIdRandomLength; index++)
+        {
+            builder.Append(PublicOrderIdAlphabet[RandomNumberGenerator.GetInt32(PublicOrderIdAlphabet.Length)]);
+        }
 
         return builder.ToString();
     }

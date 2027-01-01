@@ -181,7 +181,11 @@ public sealed class ApplicationMembershipPostgreSqlTests
                 {
                     session.SignIn(actor, $"operator-{actor}", actor == ApplicationTestHost.SuperAdministrator);
                     var pid = await session.Db.Ado.GetIntAsync("SELECT pg_backend_pid()");
-                    if (barrier != null) Assert.True(barrier.SignalAndWait(TimeSpan.FromSeconds(10)));
+                    if (barrier != null)
+                    {
+                        Assert.True(barrier.SignalAndWait(TimeSpan.FromSeconds(10)));
+                    }
+
                     var error = await Record.ExceptionAsync(() => operation(session));
                     Assert.Equal(pid, await session.Db.Ado.GetIntAsync("SELECT pg_backend_pid()"));
                     return new RequestResult(pid, error);

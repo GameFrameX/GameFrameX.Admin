@@ -83,7 +83,10 @@ public class RoleMenuService
     /// </summary>
     private async Task<List<long>> ExcludeSuperAdminOnlyMenusAsync(List<long> menuIdList)
     {
-        if (menuIdList == null || menuIdList.Count == 0) return menuIdList ?? new List<long>();
+        if (menuIdList == null || menuIdList.Count == 0)
+        {
+            return menuIdList ?? new List<long>();
+        }
 
         var reservedMenuIds = await GetSuperAdminOnlyMenuIdsAsync();
         var readableMenuIds = MenuSeedCatalog.AdminReadableSuperAdminOnlyMenuIds;

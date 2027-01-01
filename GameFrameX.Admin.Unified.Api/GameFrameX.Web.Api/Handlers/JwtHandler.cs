@@ -54,9 +54,13 @@ public class JwtHandler : AuthorizationHandler<AdminJwtRequirement>
             var refreshTokenExpire = await systemConfigService.GetRefreshTokenExpireAsync();
 
             if (await platformJwtTokenService.AutoRefreshTokenAsync(context, httpContext, tokenExpire, refreshTokenExpire) && await CheckAuthorizeAsync(httpContext))
+            {
                 context.Succeed(requirement);
+            }
             else
+            {
                 context.Fail(); // 授权失败
+            }
         }
     }
 
@@ -88,18 +92,29 @@ public class JwtHandler : AuthorizationHandler<AdminJwtRequirement>
 
         // SignalR Hub 连接（WebSocket 握手）不属于 MVC 端点目录，下方的端点目录查询会一律 403；
         // 连接建立按「仅登录」放行（主体有效性已在上方校验），hub 方法级授权由 Hub 内部治理。
-        if (httpContext.Request.Path.StartsWithSegments("/hubs")) return true;
+        if (httpContext.Request.Path.StartsWithSegments("/hubs"))
+        {
+            return true;
+        }
 
         var endpointKey = ApiEndpointIdentity.FromRequestEndpointKey(httpContext.Request.Method, httpContext.Request.Path.Value, GetEndpointRouteTemplate(httpContext));
-        if (string.IsNullOrEmpty(endpointKey)) return false;
+        if (string.IsNullOrEmpty(endpointKey))
+        {
+            return false;
+        }
 
         var systemMenuService = httpContext.RequestServices.GetRequiredService<GlobalMenuService>();
         var map = await systemMenuService.GetEndpointPermissionMapAsync();
         if (map == null || map.Count == 0 || !map.TryGetValue(endpointKey, out var entry))
             // 未知端点（未登记或目录未就绪）：fail closed。超管仅在下方的平台级判定放行，未知端点对超管同样拒绝。
+        {
             return false;
+        }
 
-        if (!entry.IsPublic && httpContext.User.Identity?.IsAuthenticated != true) return false;
+        if (!entry.IsPublic && httpContext.User.Identity?.IsAuthenticated != true)
+        {
+            return false;
+        }
 
         var databaseAction = DatabaseMutationPermission.ForRoute(entry.RoutePath);
         if (databaseAction != null)
@@ -108,15 +123,24 @@ public class JwtHandler : AuthorizationHandler<AdminJwtRequirement>
             if (!isSuperAdmin || !entry.IsPlatformScoped || entry.IsPublic || entry.IsAuthenticatedOnly
                 || !HttpMethods.IsPost(httpContext.Request.Method) || !entry.BoundMenuIds.Contains(requiredMenu)
                 || !(await systemMenuService.GetOwnMenuIdListAsync()).Contains(requiredMenu))
+            {
                 return false;
+            }
+
             httpContext.Items[ApplicationMutationGuard.PlatformActionKey] = true;
             return true;
         }
 
         // 混合资源仍保留应用动作绑定；真实对象加载后由服务在副作用前选择平台、应用或个人所有者校验。
-        if (httpContext.GetEndpoint()?.Metadata.GetMetadata<MixedScopedAttribute>() != null) return true;
+        if (httpContext.GetEndpoint()?.Metadata.GetMetadata<MixedScopedAttribute>() != null)
+        {
+            return true;
+        }
 
-        if (entry.IsPublic || entry.IsAuthenticatedOnly) return true;
+        if (entry.IsPublic || entry.IsAuthenticatedOnly)
+        {
+            return true;
+        }
 
         if (!entry.IsPlatformScoped)
         {
@@ -145,7 +169,10 @@ public class JwtHandler : AuthorizationHandler<AdminJwtRequirement>
         if (!isSuperAdmin)
         {
             var ownMenuIds = await systemMenuService.GetOwnMenuIdListAsync();
-            if (!EndpointAuthorize.HasAnyBoundMenu(entry.BoundMenuIds, ownMenuIds)) return false;
+            if (!EndpointAuthorize.HasAnyBoundMenu(entry.BoundMenuIds, ownMenuIds))
+            {
+                return false;
+            }
         }
 
         httpContext.Items[ApplicationMutationGuard.PlatformActionKey] = true;

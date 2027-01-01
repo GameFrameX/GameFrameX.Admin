@@ -44,11 +44,17 @@ public partial class GamePlayerOrderController
             return HttpJsonResultData<GamePlayerOrderQueryResponse>.Error(GamePlayerOrderErrorCode.OrderNotFound, ErrorLocalizer.Localize(GamePlayerOrderErrorCode.OrderNotFound));
         }
 
-        if (caller == null) return HttpJsonResultData<GamePlayerOrderQueryResponse>.Error(PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
+        if (caller == null)
+        {
+            return HttpJsonResultData<GamePlayerOrderQueryResponse>.Error(PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
+        }
 
 
         var order = await service.FindVisibleAsync(caller.WithEnvironment(string.Empty), request.OrderId);
-        if (order == null) return HttpJsonResultData<GamePlayerOrderQueryResponse>.Error(GamePlayerOrderErrorCode.OrderNotFound, ErrorLocalizer.Localize(GamePlayerOrderErrorCode.OrderNotFound));
+        if (order == null)
+        {
+            return HttpJsonResultData<GamePlayerOrderQueryResponse>.Error(GamePlayerOrderErrorCode.OrderNotFound, ErrorLocalizer.Localize(GamePlayerOrderErrorCode.OrderNotFound));
+        }
 
         return HttpJsonResultData<GamePlayerOrderQueryResponse>.Success(ToSnapshot<GamePlayerOrderQueryResponse>(order));
     }
@@ -72,7 +78,10 @@ public partial class GamePlayerOrderController
         var limit = request.Limit ?? _contractOptions.DefaultPageLimit;
         try
         {
-            if (limit <= 0 || limit > _contractOptions.MaxPageLimit) throw new GamePlayerOrderException(GamePlayerOrderErrorCode.InvalidRequest);
+            if (limit <= 0 || limit > _contractOptions.MaxPageLimit)
+            {
+                throw new GamePlayerOrderException(GamePlayerOrderErrorCode.InvalidRequest);
+            }
 
             caller = await GamePlayerOrderScopeResolver.RequireAsync(this, database,
                 GamePlayerOrderScopeResolver.ReadCanonicalId(request.PlayerId), GamePlayerOrderScopeResolver.ReadCanonicalId(request.AreaId), request.PackageId);
@@ -82,7 +91,10 @@ public partial class GamePlayerOrderController
             return HttpJsonResultData<GamePlayerOrderListPendingResponse>.Error(exception.Code, ErrorLocalizer.Localize(exception.Code));
         }
 
-        if (caller == null) return HttpJsonResultData<GamePlayerOrderListPendingResponse>.Error(PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
+        if (caller == null)
+        {
+            return HttpJsonResultData<GamePlayerOrderListPendingResponse>.Error(PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
+        }
 
 
         try

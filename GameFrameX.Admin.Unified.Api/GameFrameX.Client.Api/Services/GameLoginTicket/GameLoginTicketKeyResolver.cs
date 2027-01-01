@@ -38,7 +38,10 @@ public sealed class GameLoginTicketKeyResolver : IGameLoginTicketKeyResolver
             }
         }
 
-        if (keys.Count == 0) throw new InvalidOperationException("Game login ticket signing key is not configured.");
+        if (keys.Count == 0)
+        {
+            throw new InvalidOperationException("Game login ticket signing key is not configured.");
+        }
 
         // ：签发读取边界解密（起库内为密文；无前缀明文直通兼容存量行；
         // 进程级密文缓存兜底，避免每次签发 PBKDF2 派生）
@@ -50,7 +53,10 @@ public sealed class GameLoginTicketKeyResolver : IGameLoginTicketKeyResolver
     {
         var now = TimerHelper.UnixTimeSeconds();
         var keys = await GetActiveKeyEntitiesAsync(now);
-        if (keys.Count == 0) return Array.Empty<GameLoginTicketPublicKey>();
+        if (keys.Count == 0)
+        {
+            return Array.Empty<GameLoginTicketPublicKey>();
+        }
 
         return keys.Select(key => new GameLoginTicketPublicKey(key.Kid, key.Algorithm, key.PublicKeyPem, key.NotBeforeTime, key.ExpireTime)).ToList();
     }

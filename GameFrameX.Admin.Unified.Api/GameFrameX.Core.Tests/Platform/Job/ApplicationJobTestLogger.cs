@@ -20,6 +20,9 @@ internal sealed class ApplicationJobTestLogger<T> : ILogger<T>
 
     public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
     {
-        if (exception != null) Errors.Enqueue(exception);
+        if (exception != null)
+        {
+            Errors.Enqueue(exception);
+        }
     }
 }

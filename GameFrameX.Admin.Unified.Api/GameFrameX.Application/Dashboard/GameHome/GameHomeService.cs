@@ -88,7 +88,10 @@ public class GameHomeService
             }
             else
             {
-                if (row.ServerStatus == GameServerStatus.Maintenance) areaMaintenanceCount += row.Count;
+                if (row.ServerStatus == GameServerStatus.Maintenance)
+                {
+                    areaMaintenanceCount += row.Count;
+                }
             }
         }
 
@@ -158,7 +161,10 @@ public class GameHomeService
     private ISqlSugarClient ResolveDb(string operationName)
     {
         var mainDb = _dbConnectionProvider;
-        if (mainDb == null) throw BusinessError.Oh(GameHomeErrorCode.DbUnavailable);
+        if (mainDb == null)
+        {
+            throw BusinessError.Oh(GameHomeErrorCode.DbUnavailable);
+        }
 
         return mainDb;
     }

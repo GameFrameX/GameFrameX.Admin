@@ -18,7 +18,11 @@ public sealed class OptimisticConcurrencyTests : IDisposable
 
     public OptimisticConcurrencyTests()
     {
-        if (!PostgresTestDatabase.TryCreate(out var database, out var reason, "optimistic_concurrency")) throw new InvalidOperationException(reason);
+        if (!PostgresTestDatabase.TryCreate(out var database, out var reason, "optimistic_concurrency"))
+        {
+            throw new InvalidOperationException(reason);
+        }
+
         _database = database!;
         var config = _database.BuildDbConfig("main", false);
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);

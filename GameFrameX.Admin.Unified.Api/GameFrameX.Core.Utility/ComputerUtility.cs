@@ -35,9 +35,13 @@ public static class ComputerUtility
         List<DiskInfo> diskInfos = new();
 
         if (IsUnix())
+        {
             diskInfos.AddRange(GetUnixDiskInfos());
+        }
         else
+        {
             diskInfos.AddRange(GetDriveInfoDiskInfos());
+        }
 
         return diskInfos;
     }
@@ -58,14 +62,23 @@ public static class ComputerUtility
     /// <returns>外网 IP 文本；不可用时返回“未知”。</returns>
     public static async Task<string> GetIpFromOnlineAsync(HttpClient httpClient)
     {
-        if (httpClient == null) throw new ArgumentNullException(nameof(httpClient));
+        if (httpClient == null)
+        {
+            throw new ArgumentNullException(nameof(httpClient));
+        }
 
-        if (IsRemoteIpCacheFresh(out var cachedIp)) return cachedIp;
+        if (IsRemoteIpCacheFresh(out var cachedIp))
+        {
+            return cachedIp;
+        }
 
         await _remoteIpLock.WaitAsync();
         try
         {
-            if (IsRemoteIpCacheFresh(out cachedIp)) return cachedIp;
+            if (IsRemoteIpCacheFresh(out cachedIp))
+            {
+                return cachedIp;
+            }
 
             try
             {
@@ -140,7 +153,10 @@ public static class ComputerUtility
         {
             var output = ShellUtil.Cmd("wmic", "OS get LastBootUpTime/Value");
             var outputArr = output.Split('=', (char)StringSplitOptions.RemoveEmptyEntries);
-            if (outputArr.Length == 2) runTime = DateTimeUtility.FormatTime((DateTime.Now - outputArr[1].Split('.')[0].ParseToDateTime()).TotalMilliseconds.ToString().Split('.')[0].ParseToLong());
+            if (outputArr.Length == 2)
+            {
+                runTime = DateTimeUtility.FormatTime((DateTime.Now - outputArr[1].Split('.')[0].ParseToDateTime()).TotalMilliseconds.ToString().Split('.')[0].ParseToLong());
+            }
         }
 
         return runTime;
@@ -148,7 +164,10 @@ public static class ComputerUtility
 
     private static string FormatGb(double megabytes)
     {
-        if (megabytes <= 0) return "0GB";
+        if (megabytes <= 0)
+        {
+            return "0GB";
+        }
 
         return Math.Round(megabytes / 1024, 2).ToString(CultureInfo.InvariantCulture) + "GB";
     }
@@ -175,15 +194,23 @@ public static class ComputerUtility
         foreach (var item in disks)
         {
             var disk = item.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (disk.Length < 7 || ignoredTypes.Contains(disk[1])) continue;
+            if (disk.Length < 7 || ignoredTypes.Contains(disk[1]))
+            {
+                continue;
+            }
 
             var mountPoint = disk[6];
-            if (!seenMounts.Add(mountPoint)) continue;
+            if (!seenMounts.Add(mountPoint))
+            {
+                continue;
+            }
 
             if (!long.TryParse(disk[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var totalMb) ||
                 !long.TryParse(disk[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out var usedMb) ||
                 !long.TryParse(disk[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out var freeMb))
+            {
                 continue;
+            }
 
             diskInfos.Add(new DiskInfo
             {
@@ -203,7 +230,10 @@ public static class ComputerUtility
     {
         foreach (var item in DriveInfo.GetDrives().Where(u => u.IsReady))
         {
-            if (item.DriveType == DriveType.CDRom || item.TotalSize <= 0) continue;
+            if (item.DriveType == DriveType.CDRom || item.TotalSize <= 0)
+            {
+                continue;
+            }
 
             var totalSize = item.TotalSize / 1024 / 1024 / 1024;
             var availableFreeSpace = item.AvailableFreeSpace / 1024 / 1024 / 1024;
@@ -227,7 +257,10 @@ public static class ComputerUtility
 
     private static decimal ParsePercent(string percent, long totalMb, long usedMb)
     {
-        if (decimal.TryParse(percent.Replace("%", ""), NumberStyles.Any, CultureInfo.InvariantCulture, out var parsed)) return parsed;
+        if (decimal.TryParse(percent.Replace("%", ""), NumberStyles.Any, CultureInfo.InvariantCulture, out var parsed))
+        {
+            return parsed;
+        }
 
         return totalMb <= 0 ? 0 : decimal.Ceiling(usedMb / (decimal)totalMb * 100);
     }

@@ -19,7 +19,10 @@ public static class SystemEmailProviderSelector
         int purpose,
         CancellationToken cancellationToken = default)
     {
-        if (db == null) throw new ArgumentNullException(nameof(db));
+        if (db == null)
+        {
+            throw new ArgumentNullException(nameof(db));
+        }
 
         var exact = await db.Queryable<SystemEmailProviderEntity>()
             .Where(c => c.IsEnabled == true && c.Purpose == purpose)
@@ -27,9 +30,15 @@ public static class SystemEmailProviderSelector
             .OrderByDescending(c => c.UpdateTime)
             .OrderByDescending(c => c.Id)
             .FirstAsync(cancellationToken);
-        if (exact != null) return exact;
+        if (exact != null)
+        {
+            return exact;
+        }
 
-        if (purpose == 0) return null;
+        if (purpose == 0)
+        {
+            return null;
+        }
 
         return await db.Queryable<SystemEmailProviderEntity>()
             .Where(c => c.IsEnabled == true && c.Purpose == 0)

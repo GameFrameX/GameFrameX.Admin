@@ -34,9 +34,15 @@ public class GameReportService
     {
         var applicationId = await OperationsApplicationReferences.ValidateAsync(Repository.Context,
             input.Adapt<GameReportEntity>(), "api/gameReport/add");
-        if (string.IsNullOrWhiteSpace(input.TargetId)) throw BusinessError.Oh(OnlineModerationErrorCode.ReportTargetRequired);
+        if (string.IsNullOrWhiteSpace(input.TargetId))
+        {
+            throw BusinessError.Oh(OnlineModerationErrorCode.ReportTargetRequired);
+        }
 
-        if (string.IsNullOrWhiteSpace(input.EvidenceJson)) throw BusinessError.Oh(OnlineModerationErrorCode.EvidenceRequired);
+        if (string.IsNullOrWhiteSpace(input.EvidenceJson))
+        {
+            throw BusinessError.Oh(OnlineModerationErrorCode.EvidenceRequired);
+        }
 
         var entity = input.Adapt<GameReportEntity>();
         entity.ApplicationId = applicationId;
@@ -74,12 +80,21 @@ public class GameReportService
     {
         var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameReport/linkPenalty");
         var report = await Repository.GetFirstAsync(r => r.Id == input.Id && r.ApplicationId == applicationId && r.IsDeleted == false);
-        if (report == null) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (report == null)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
 
-        if (report.Status != ReportStatusEnum.Confirmed) throw BusinessError.Oh(OnlineModerationErrorCode.ReportUnconfirmed);
+        if (report.Status != ReportStatusEnum.Confirmed)
+        {
+            throw BusinessError.Oh(OnlineModerationErrorCode.ReportUnconfirmed);
+        }
 
         var penalty = await _penaltyRepository.GetFirstAsync(p => p.Id == input.PenaltyId && p.ApplicationId == applicationId && p.IsDeleted == false);
-        if (penalty == null) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (penalty == null)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
 
         report.ResultPenaltyId = input.PenaltyId;
         report.HandlerId = _currentUserContext.UserId;

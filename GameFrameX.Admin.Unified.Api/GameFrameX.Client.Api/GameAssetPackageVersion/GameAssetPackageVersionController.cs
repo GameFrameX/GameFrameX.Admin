@@ -42,7 +42,10 @@ public class GameAssetPackageVersionController : BaseController<GameAppAssetPack
         // 2 轮（原始包名 + 母包包名）× 6 级 Fallback，全部由 matcher 承担
         var gameResourceVersion = await _matcher.MatchAsync(request);
 
-        if (gameResourceVersion == null) return HttpJsonResultData<AssetPackageVersionResponse>.Error(CommonErrorCode.NotFound, ErrorLocalizer.Localize(CommonErrorCode.NotFound));
+        if (gameResourceVersion == null)
+        {
+            return HttpJsonResultData<AssetPackageVersionResponse>.Error(CommonErrorCode.NotFound, ErrorLocalizer.Localize(CommonErrorCode.NotFound));
+        }
 
         var response = new AssetPackageVersionResponse();
         response.Language = gameResourceVersion.Language;
@@ -71,10 +74,16 @@ public class GameAssetPackageVersionController : BaseController<GameAppAssetPack
     {
         // 设备标识全局可重复，只有验签后的应用内组合键用于幂等登记。
         var applicationId = await new ApplicationRuntimeResolver(PRepository.AsSugarClient()).RequireAsync(HttpContext);
-        if (request.DeviceUniqueIdentifier.IsNullOrEmpty()) return HttpJsonResultData<DeviceRegisterResponse>.Error(ProtocolErrorCode.DeviceIdentifierRequired, ErrorLocalizer.Localize(ProtocolErrorCode.DeviceIdentifierRequired));
+        if (request.DeviceUniqueIdentifier.IsNullOrEmpty())
+        {
+            return HttpJsonResultData<DeviceRegisterResponse>.Error(ProtocolErrorCode.DeviceIdentifierRequired, ErrorLocalizer.Localize(ProtocolErrorCode.DeviceIdentifierRequired));
+        }
 
         var hasExist = await _deviceUniqueIdentifier.GetAsync(m => m.ApplicationId == applicationId && m.DeviceUniqueIdentifier == request.DeviceUniqueIdentifier);
-        if (!hasExist.IsNull()) return HttpJsonResultData<DeviceRegisterResponse>.Success(new DeviceRegisterResponse { DeviceId = hasExist.Id });
+        if (!hasExist.IsNull())
+        {
+            return HttpJsonResultData<DeviceRegisterResponse>.Success(new DeviceRegisterResponse { DeviceId = hasExist.Id });
+        }
 
         var deviceUniqueIdentifier = new GameAppDeviceEntity
         {

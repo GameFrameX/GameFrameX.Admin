@@ -53,7 +53,10 @@ internal static class Program
         // 主库连接启动参数（--DbType/--ConnectionString 与 DBTYPE/CONNECTIONSTRING 环境变量，命令行优先）以最高优先级进入配置管线
         builder.Configuration.AddMainDatabaseFromLauncherOptions(launcherOptions, args);
 
-        if (builder.Environment.IsDevelopment()) launcherOptions.IsConsole = true;
+        if (builder.Environment.IsDevelopment())
+        {
+            launcherOptions.IsConsole = true;
+        }
 
         // 共享启动装配：日志 / 雪花 / CORS / MVC / HealthChecks / Swagger 收敛至 Core Bootstrap
         builder.UseHostBootstrapLogging(launcherOptions);
@@ -148,7 +151,10 @@ internal static class Program
 
         // Swagger 注册与暴露统一用配置开关（与 Web.Api 一致）：开发环境默认开，生产/Docker 用 Swagger:Enabled（环境变量 Swagger__Enabled）开启。
         var enableSwagger = builder.Environment.IsHostSwaggerEnabled(builder.Configuration);
-        if (enableSwagger) builder.Services.AddHostSwaggerGen();
+        if (enableSwagger)
+        {
+            builder.Services.AddHostSwaggerGen();
+        }
 
         var app = builder.Build();
 
@@ -157,7 +163,10 @@ internal static class Program
         var applicationLifetime = app.Services.GetRequiredService<IHostApplicationLifetime>();
         applicationLifetime.ApplicationStopped.Register(() => CrashExitWatchdog.Arm("GameFrameX.Client.Api host 已停止"));
 
-        if (enableSwagger) app.UseHostSwaggerUi();
+        if (enableSwagger)
+        {
+            app.UseHostSwaggerUi();
+        }
 
         // 设置跨域
         app.UseHostCors();
@@ -189,6 +198,7 @@ internal static class Program
             using (var timer = new PeriodicTimer(TimeSpan.FromSeconds(30)))
             {
                 while (await timer.WaitForNextTickAsync())
+                {
                     try
                     {
                         await packageResolver.CheckAndRefreshAsync();
@@ -197,6 +207,7 @@ internal static class Program
                     {
                         /* 静默失败，下次重试 */
                     }
+                }
             }
         });
 

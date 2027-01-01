@@ -78,7 +78,11 @@ public sealed class LegacyScopeResidualGuardTests
             .Where(path =>
             {
                 var relative = Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '/');
-                if (IsGeneratedScannerInput(relative, tracked)) return false;
+                if (IsGeneratedScannerInput(relative, tracked))
+                {
+                    return false;
+                }
+
                 return relative.StartsWith("GameFrameX.Admin.Unified.Api/", StringComparison.Ordinal)
                        || relative.StartsWith("GameFrameX.Admin.Unified.Vue/src/", StringComparison.Ordinal)
                        || relative.Equals("GameFrameX.Admin.Unified.Vue/openapi.json", StringComparison.Ordinal)

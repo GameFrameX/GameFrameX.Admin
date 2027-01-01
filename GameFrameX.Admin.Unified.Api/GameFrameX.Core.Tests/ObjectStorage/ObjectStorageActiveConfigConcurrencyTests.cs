@@ -112,7 +112,11 @@ public class ObjectStorageActiveConfigConcurrencyTests : IDisposable
     public void Dispose()
     {
         foreach (var path in _dbPaths)
+        {
             if (File.Exists(path))
+            {
                 File.Delete(path);
+            }
+        }
     }
 }

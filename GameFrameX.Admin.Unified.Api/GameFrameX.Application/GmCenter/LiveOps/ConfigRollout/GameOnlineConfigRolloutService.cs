@@ -128,14 +128,25 @@ public class GameOnlineConfigRolloutService
                                                               && u.ConfigKey == configKey
                                                               && u.ConfigVersion == input.TargetVersion && u.IsDeleted == false
                                                               && SqlFunc.Subqueryable<GameAreaEntity>().Where(area => area.Id == u.ServerId && area.ApplicationId == applicationId && area.IsDeleted == false).Any());
-            if (target == null) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            if (target == null)
+            {
+                throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+            }
+
             target = await ParentApplicationMutation.RequireRowAsync<GameOnlineConfigRolloutEntity>(_repository.Context, target.Id);
             ParentSnapshots.Track(target);
             await ParentApplicationMutation.ValidateAsync(_repository.Context, target, applicationId);
             if (target.ConfigKind != input.ConfigKind || target.ConfigKey != configKey
                                                       || target.ConfigVersion != input.TargetVersion)
+            {
                 throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-            if (target.Status == OnlineConfigRolloutStatus.Dispatching) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+            }
+
+            if (target.Status == OnlineConfigRolloutStatus.Dispatching)
+            {
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+            }
+
             await EnsureSegmentSyncedAsync(target.SegmentId, applicationId);
 
             var entity = new GameOnlineConfigRolloutEntity
@@ -174,7 +185,10 @@ public class GameOnlineConfigRolloutService
     /// </summary>
     private static void EnsurePublishPercent(int percent)
     {
-        if (percent < OnlineRolloutSemanticMap.PublishPercentMin || percent > OnlineRolloutSemanticMap.PublishPercentMax) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        if (percent < OnlineRolloutSemanticMap.PublishPercentMin || percent > OnlineRolloutSemanticMap.PublishPercentMax)
+        {
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
     }
 
     /// <summary>
@@ -182,9 +196,15 @@ public class GameOnlineConfigRolloutService
     /// </summary>
     private async Task EnsureConfigSourceAsync(OnlineConfigRolloutKind kind, string configKey)
     {
-        if (!Enum.IsDefined(typeof(OnlineConfigRolloutKind), kind)) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        if (!Enum.IsDefined(typeof(OnlineConfigRolloutKind), kind))
+        {
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
 
-        if (!long.TryParse(configKey.Trim(), out var businessKey) || businessKey <= 0) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        if (!long.TryParse(configKey.Trim(), out var businessKey) || businessKey <= 0)
+        {
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
 
         await _dispatchService.EnsureSourceExistsAsync(MapToLiveOpsSource(kind), businessKey);
     }
@@ -198,7 +218,10 @@ public class GameOnlineConfigRolloutService
         ParentSnapshots.Track(segment);
         Core.Service.Application.ApplicationMutationGuard.RequireSameApplication(applicationId, segment.ApplicationId);
 
-        if (segment.SyncStatus != OnlinePlayerSegmentSyncStatus.Synced) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        if (segment.SyncStatus != OnlinePlayerSegmentSyncStatus.Synced)
+        {
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
 
         return segment;
     }
@@ -223,7 +246,10 @@ public class GameOnlineConfigRolloutService
             await ParentApplicationMutation.ValidateAsync(_repository.Context, entity, operation.ApplicationId);
             if (entity.RowVersion != original.RowVersion || entity.ServerId != original.ServerId || entity.SegmentId != original.SegmentId
                 || entity.ConfigKind != original.ConfigKind || entity.ConfigKey != original.ConfigKey || entity.Status != OnlineConfigRolloutStatus.Dispatching)
+            {
                 throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+            }
+
             await RequireSourceAsync(entity.ConfigKind, entity.ConfigKey, operation.ApplicationId);
             var previous = await RequirePublishedAsync(entity, operation.ApplicationId, false);
             foreach (var row in previous)
@@ -257,8 +283,15 @@ public class GameOnlineConfigRolloutService
             await ParentApplicationMutation.ValidateAsync(_repository.Context, row, applicationId);
             if (row.ConfigKind != entity.ConfigKind || row.ConfigKey != entity.ConfigKey || row.ServerId != entity.ServerId
                 || row.Status != OnlineConfigRolloutStatus.Published)
+            {
                 throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
-            if (track) ParentSnapshots.Track(row);
+            }
+
+            if (track)
+            {
+                ParentSnapshots.Track(row);
+            }
+
             rows[index] = row;
         }
 
@@ -268,7 +301,11 @@ public class GameOnlineConfigRolloutService
     /// <summary>读取来源实体快照并核验应用，快照登记到当前事务；来源行在提交前的版本确认同时串行化同一配置的版本分配。</summary>
     private async Task RequireSourceAsync(OnlineConfigRolloutKind kind, string key, long applicationId)
     {
-        if (!long.TryParse(key, out var id) || id <= 0) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        if (!long.TryParse(key, out var id) || id <= 0)
+        {
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
+
         long actual;
         switch (kind)
         {
@@ -302,7 +339,11 @@ public class GameOnlineConfigRolloutService
     /// <summary>持久化操作必须独立提交，避免外层回滚抹掉远端已执行的事实。版本冲突时回滚后重试；提交前以版本条件确认本次依赖的父行与来源快照未被并发修改。</summary>
     private async Task<T> InTransactionAsync<T>(Func<Task<T>> action)
     {
-        if (_repository.Context.Ado.Transaction != null) throw new InvalidOperationException("Rollout dispatch requires an independently committed operation.");
+        if (_repository.Context.Ado.Transaction != null)
+        {
+            throw new InvalidOperationException("Rollout dispatch requires an independently committed operation.");
+        }
+
         return await SqlSugarTransactionRunner.ExecuteMainAsync(_repository.Context, action, OptimisticRetry.IsVersionConflict);
     }
 
@@ -344,7 +385,10 @@ public class GameOnlineConfigRolloutService
     private string GetCurrentOperator()
     {
         var realName = _currentUserContext.RealName;
-        if (!string.IsNullOrWhiteSpace(realName)) return realName;
+        if (!string.IsNullOrWhiteSpace(realName))
+        {
+            return realName;
+        }
 
         return _currentUserContext.Account ?? $"user_{_currentUserContext.UserId}";
     }

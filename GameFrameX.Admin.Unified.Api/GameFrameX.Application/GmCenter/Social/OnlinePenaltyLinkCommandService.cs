@@ -84,16 +84,28 @@ public class OnlinePenaltyLinkCommandService
                     ?? throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
         var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(_penaltyRepository.Context, route);
         var penalty = await _penaltyRepository.GetFirstAsync(u => u.Id == penaltyId && u.ApplicationId == applicationId && u.IsDeleted == false);
-        if (penalty == null) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (penalty == null)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
 
-        if (penalty.Status != PenaltyStatusEnum.Active) throw BusinessError.Oh(OnlineModerationErrorCode.PenaltyNotActive);
+        if (penalty.Status != PenaltyStatusEnum.Active)
+        {
+            throw BusinessError.Oh(OnlineModerationErrorCode.PenaltyNotActive);
+        }
 
         if (penalty.ActionType == PenaltyActionTypeEnum.RestrictTrade || penalty.ActionType == PenaltyActionTypeEnum.RestrictMatch)
             // 限制交易 / 限制匹配是纯落账动作（不阻断登录，也无 Online 运行时对应物），对其发联动命令会产生「已同步」错觉。
+        {
             throw BusinessError.Oh(OnlineModerationErrorCode.PenaltyActionNotLinkable);
+        }
 
         var serverIds = await ResolveLinkTargetServerIdsAsync(penalty);
-        foreach (var serverId in serverIds) await OperationsApplicationReferences.AreaAsync(_penaltyRepository.Context, serverId, applicationId);
+        foreach (var serverId in serverIds)
+        {
+            await OperationsApplicationReferences.AreaAsync(_penaltyRepository.Context, serverId, applicationId);
+        }
+
         var results = new List<OnlinePenaltyLinkResultResponse>();
         foreach (var serverId in serverIds)
         {
@@ -115,13 +127,19 @@ public class OnlinePenaltyLinkCommandService
     /// </summary>
     private async Task<List<long>> ResolveLinkTargetServerIdsAsync(GamePenaltyEntity penalty)
     {
-        if (penalty.AreaId.HasValue) return new List<long> { penalty.AreaId.Value };
+        if (penalty.AreaId.HasValue)
+        {
+            return new List<long> { penalty.AreaId.Value };
+        }
 
         var serverIds = await _gameAreaRepository.AsQueryable()
             .Where(u => u.ApplicationId == penalty.ApplicationId && u.IsDeleted == false)
             .Select(u => u.Id)
             .ToListAsync();
-        if (serverIds.Count == 0) throw BusinessError.Oh(OnlineModerationErrorCode.PenaltyLinkTargetMissing);
+        if (serverIds.Count == 0)
+        {
+            throw BusinessError.Oh(OnlineModerationErrorCode.PenaltyLinkTargetMissing);
+        }
 
         return serverIds;
     }

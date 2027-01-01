@@ -41,7 +41,9 @@ public abstract class KeyRingService<TEntity, TResponse, TReveal>
             .ToPagedListAsync(input.Page, input.PageSize);
         foreach (var item in page.Items)
             // 按列投影后清除密文，禁止从查询接口返回凭据。
+        {
             item.Secret = SensitiveFieldMask.MaskValue;
+        }
 
         return page;
     }
@@ -59,7 +61,10 @@ public abstract class KeyRingService<TEntity, TResponse, TReveal>
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, $"{_route}/rotate");
         var now = TimerHelper.UnixTimeSeconds();
-        if (oldKeyExpireTime.HasValue && oldKeyExpireTime.Value <= now) throw BusinessError.Oh(PlatformConfigErrorCode.PreviousKeyExpiryInvalid);
+        if (oldKeyExpireTime.HasValue && oldKeyExpireTime.Value <= now)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.PreviousKeyExpiryInvalid);
+        }
 
         var issued = await IssueAsync(applicationId, now, now, null, remark ?? "Admin 手动轮换生成");
         await MarkOldKeyRotatedAsync(applicationId, issued.Id, now, oldKeyExpireTime);
@@ -79,7 +84,10 @@ public abstract class KeyRingService<TEntity, TResponse, TReveal>
             IsEnabled = true,
             Remark = remark
         };
-        if (!await Repository.InsertAsync(entity)) throw new InvalidOperationException($"{_keyName}写入失败");
+        if (!await Repository.InsertAsync(entity))
+        {
+            throw new InvalidOperationException($"{_keyName}写入失败");
+        }
 
         return new TReveal
         {
@@ -95,12 +103,18 @@ public abstract class KeyRingService<TEntity, TResponse, TReveal>
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, $"{_route}/renew");
         var now = TimerHelper.UnixTimeSeconds();
-        if (expiration.HasValue && expiration.Value <= now) throw BusinessError.Oh(PlatformConfigErrorCode.RenewalExpiryInvalid);
+        if (expiration.HasValue && expiration.Value <= now)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.RenewalExpiryInvalid);
+        }
 
         var entity = await Repository.AsQueryable().ClearFilter()
             .FirstAsync(e => e.Id == id && e.ApplicationId == applicationId && e.IsDeleted == false);
         ApplicationMutationGuard.RequireSameApplication(applicationId, entity?.ApplicationId);
-        if (entity == null) throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        if (entity == null)
+        {
+            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        }
 
         entity.ExpireTime = expiration;
         await Repository.AsUpdateable(entity).UpdateColumns(e => new { e.ExpireTime }).ExecuteCommandAsync();
@@ -120,10 +134,16 @@ public abstract class KeyRingService<TEntity, TResponse, TReveal>
             .OrderByDescending(e => e.CreatedTime)
             .OrderByDescending(e => e.Id)
             .FirstAsync();
-        if (oldKey == null) return;
+        if (oldKey == null)
+        {
+            return;
+        }
 
         oldKey.RotatedTime = now;
-        if (oldKeyExpireTime.HasValue) oldKey.ExpireTime = oldKeyExpireTime.Value;
+        if (oldKeyExpireTime.HasValue)
+        {
+            oldKey.ExpireTime = oldKeyExpireTime.Value;
+        }
 
         await Repository.AsUpdateable(oldKey).UpdateColumns(e => new { e.RotatedTime, e.ExpireTime }).ExecuteCommandAsync();
     }
@@ -135,7 +155,10 @@ public abstract class KeyRingService<TEntity, TResponse, TReveal>
         var entity = await Repository.AsQueryable().ClearFilter()
             .FirstAsync(e => e.Id == id && e.ApplicationId == applicationId && e.IsDeleted == false);
         ApplicationMutationGuard.RequireSameApplication(applicationId, entity?.ApplicationId);
-        if (entity == null) throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        if (entity == null)
+        {
+            throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
+        }
 
         entity.IsEnabled = enabled;
         await Repository.AsUpdateable(entity).UpdateColumns(e => new { e.IsEnabled }).ExecuteCommandAsync();
@@ -146,8 +169,14 @@ public abstract class KeyRingService<TEntity, TResponse, TReveal>
     /// </summary>
     private static void ValidateLease(long notBefore, long? expireTime, long now)
     {
-        if (expireTime.HasValue && expireTime.Value <= now) throw BusinessError.Oh(PlatformConfigErrorCode.KeyExpiryInvalid);
+        if (expireTime.HasValue && expireTime.Value <= now)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.KeyExpiryInvalid);
+        }
 
-        if (expireTime.HasValue && expireTime.Value <= notBefore) throw BusinessError.Oh(PlatformConfigErrorCode.KeyExpiryBeforeActivation);
+        if (expireTime.HasValue && expireTime.Value <= notBefore)
+        {
+            throw BusinessError.Oh(PlatformConfigErrorCode.KeyExpiryBeforeActivation);
+        }
     }
 }

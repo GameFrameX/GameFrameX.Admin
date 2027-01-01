@@ -41,7 +41,10 @@ internal static class OnlineAssetTestSupport
         public Task<TResponse> PostAsync<TResponse>(string action, object request, OnlineScopeContext scope) where TResponse : class
         {
             Calls.Add(new OnlineCall(action, request, scope.ServerId));
-            if (_failures.TryGetValue(action, out var failure)) throw failure;
+            if (_failures.TryGetValue(action, out var failure))
+            {
+                throw failure;
+            }
 
             return Task.FromResult((TResponse)Payload);
         }
@@ -99,6 +102,9 @@ internal static class OnlineAssetTestSupport
     {
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         await db.Insertable(NewArea(Area1001, now)).ExecuteCommandAsync();
-        if (secondArea) await db.Insertable(NewArea(Area1002, now)).ExecuteCommandAsync();
+        if (secondArea)
+        {
+            await db.Insertable(NewArea(Area1002, now)).ExecuteCommandAsync();
+        }
     }
 }

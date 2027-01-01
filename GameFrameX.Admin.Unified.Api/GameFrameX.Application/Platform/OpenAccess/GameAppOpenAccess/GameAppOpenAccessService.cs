@@ -180,7 +180,10 @@ public class GameAppOpenAccessService
         var existing = await GetCredentialAsync(input.Id);
         ApplicationMutationGuard.RequireSameApplication(applicationId, existing.ApplicationId);
 
-        if (existing.RevokedTime != null) throw BusinessError.Oh(OpenAccessErrorCode.CredentialRevokedEnableForbidden);
+        if (existing.RevokedTime != null)
+        {
+            throw BusinessError.Oh(OpenAccessErrorCode.CredentialRevokedEnableForbidden);
+        }
 
         existing.IsEnabled = true;
         existing.RowVersion = input.RowVersion;
@@ -261,7 +264,10 @@ public class GameAppOpenAccessService
     /// <returns>解析后的 scope 列表。</returns>
     public static List<string> EnsureValidScopes(string scopesJson)
     {
-        if (string.IsNullOrWhiteSpace(scopesJson)) throw BusinessError.Oh(OpenAccessErrorCode.ScopesEmptyOrInvalid);
+        if (string.IsNullOrWhiteSpace(scopesJson))
+        {
+            throw BusinessError.Oh(OpenAccessErrorCode.ScopesEmptyOrInvalid);
+        }
 
         List<string> scopes;
         try
@@ -273,7 +279,10 @@ public class GameAppOpenAccessService
             throw BusinessError.Oh(OpenAccessErrorCode.ScopesEmptyOrInvalid);
         }
 
-        if (scopes.Count == 0 || scopes.Any(string.IsNullOrWhiteSpace)) throw BusinessError.Oh(OpenAccessErrorCode.ScopesEmptyOrInvalid);
+        if (scopes.Count == 0 || scopes.Any(string.IsNullOrWhiteSpace))
+        {
+            throw BusinessError.Oh(OpenAccessErrorCode.ScopesEmptyOrInvalid);
+        }
 
         return scopes;
     }
@@ -295,7 +304,10 @@ public class GameAppOpenAccessService
     private async Task EnsureBindUserExistsAsync(long bindUserId)
     {
         var exists = await _userRepository.AsQueryable().AnyAsync(u => u.Id == bindUserId);
-        if (!exists) throw BusinessError.Oh(OpenAccessErrorCode.BoundUserNotFoundOrNotOwned);
+        if (!exists)
+        {
+            throw BusinessError.Oh(OpenAccessErrorCode.BoundUserNotFoundOrNotOwned);
+        }
     }
 
     /// <summary>
@@ -306,7 +318,10 @@ public class GameAppOpenAccessService
     private async Task<GameAppOpenAccessEntity> GetCredentialAsync(long id)
     {
         var entity = await _repository.AsQueryable().ClearFilter().Where(u => u.IsDeleted == false).FirstAsync(u => u.Id == id);
-        if (entity == null) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (entity == null)
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
 
         return entity;
     }

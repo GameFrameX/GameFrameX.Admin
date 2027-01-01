@@ -50,7 +50,10 @@ public class SystemUserSeedData : ISqlSugarEntitySeedData<SystemUserEntity>, ISe
     /// <param name="insertedRowCount">本次实际插入的行数。</param>
     public void OnSeedRowsInserted(int insertedRowCount)
     {
-        if (insertedRowCount <= 0) return;
+        if (insertedRowCount <= 0)
+        {
+            return;
+        }
 
         Console.WriteLine("====================================================");
         Console.WriteLine("【首次安装】平台超级管理员初始账号：superadmin");

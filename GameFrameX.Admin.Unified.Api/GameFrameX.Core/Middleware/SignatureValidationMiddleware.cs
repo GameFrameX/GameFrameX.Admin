@@ -90,17 +90,25 @@ public sealed class SignatureValidationMiddleware
     private static async Task<SignatureRejection?> TryValidateAsync(HttpContext context, SignatureValidationOptions options, ICache cache, ISignatureKeyResolver keyResolver)
     {
         var headerValue = context.Request.Headers[ColaSignatureHeader].FirstOrDefault();
-        if (string.IsNullOrEmpty(headerValue)) return new SignatureRejection(TransportErrorCode.SignatureInvalid, "缺少签名头");
+        if (string.IsNullOrEmpty(headerValue))
+        {
+            return new SignatureRejection(TransportErrorCode.SignatureInvalid, "缺少签名头");
+        }
 
         var parts = headerValue.Split(';');
         if (parts.Length != 5 || parts[0] != "v2" || string.IsNullOrWhiteSpace(parts[1]) ||
             !long.TryParse(parts[2], out var ts) || !ulong.TryParse(parts[3], out var mid))
+        {
             return new SignatureRejection(TransportErrorCode.SignatureInvalid, "签名头格式非法");
+        }
 
         var keyId = parts[1];
 
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        if (ts < now - options.TimestampToleranceSeconds || ts > now + options.TimestampToleranceSeconds) return new SignatureRejection(TransportErrorCode.SignatureInvalid, "签名时间戳超出容忍窗口");
+        if (ts < now - options.TimestampToleranceSeconds || ts > now + options.TimestampToleranceSeconds)
+        {
+            return new SignatureRejection(TransportErrorCode.SignatureInvalid, "签名时间戳超出容忍窗口");
+        }
 
         // 字节级读取 body（EnableBuffering 后回卷，供下游 MVC 重新绑定）
         context.Request.EnableBuffering();
@@ -129,12 +137,21 @@ public sealed class SignatureValidationMiddleware
         var canonicalQuery = CanonicalRequestBuilder.CanonicalQuery(context.Request.Query);
 
         var lookup = await keyResolver.ResolveAsync(keyId);
-        if (lookup.Result == SignatureKeyLookupResult.NotFound) return new SignatureRejection(TransportErrorCode.SigningKeyUnknown, "签名 keyId 未知");
+        if (lookup.Result == SignatureKeyLookupResult.NotFound)
+        {
+            return new SignatureRejection(TransportErrorCode.SigningKeyUnknown, "签名 keyId 未知");
+        }
 
-        if (lookup.Result != SignatureKeyLookupResult.Active || lookup.Secret == null) return new SignatureRejection(TransportErrorCode.SigningKeyInactive, "签名密钥已禁用或租约未生效/已到期");
+        if (lookup.Result != SignatureKeyLookupResult.Active || lookup.Secret == null)
+        {
+            return new SignatureRejection(TransportErrorCode.SigningKeyInactive, "签名密钥已禁用或租约未生效/已到期");
+        }
 
         var v2Message = CanonicalRequestBuilder.BuildV2Message(method, path, canonicalQuery, keyId, ts, mid.ToString(), bodyBytes);
-        if (!VerifyHmac(Encoding.UTF8.GetBytes(lookup.Secret), v2Message, provided)) return new SignatureRejection(TransportErrorCode.SignatureInvalid, "签名不匹配");
+        if (!VerifyHmac(Encoding.UTF8.GetBytes(lookup.Secret), v2Message, provided))
+        {
+            return new SignatureRejection(TransportErrorCode.SignatureInvalid, "签名不匹配");
+        }
 
         var replayKey = "sig:mid:v2:" + keyId + ":" + mid.ToString();
         var claim = keyResolver is IPurchaseRequestReplayGuard purchaseGuard
@@ -146,7 +163,11 @@ public sealed class SignatureValidationMiddleware
             false => new SignatureRejection(TransportErrorCode.SignatureInvalid, "消息 ID 已使用"),
             null => RegisterReplayGuard(cache, replayKey, options, TransportErrorCode.SignatureInvalid)
         };
-        if (rejection == null) context.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem] = new VerifiedSignatureKey(lookup.KeyId, lookup.ApplicationId, lookup.Kid) { IsPlayerSession = lookup.IsPlayerSession };
+        if (rejection == null)
+        {
+            context.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem] = new VerifiedSignatureKey(lookup.KeyId, lookup.ApplicationId, lookup.Kid) { IsPlayerSession = lookup.IsPlayerSession };
+        }
+
         return rejection;
     }
 
@@ -159,7 +180,10 @@ public sealed class SignatureValidationMiddleware
     /// </summary>
     private static SignatureRejection? RegisterReplayGuard(ICache cache, string replayKey, SignatureValidationOptions options, TransportErrorCode rejectedCode)
     {
-        if (cache.ContainsKey(replayKey)) return new SignatureRejection(rejectedCode, "消息 ID 已使用（疑似重放）");
+        if (cache.ContainsKey(replayKey))
+        {
+            return new SignatureRejection(rejectedCode, "消息 ID 已使用（疑似重放）");
+        }
 
         cache.Set(replayKey, true, TimeSpan.FromSeconds(options.ReplayTtlSeconds));
         return null;

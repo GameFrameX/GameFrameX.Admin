@@ -22,7 +22,10 @@ public class GameGoodsService
         await GmCenter.OperationsApplicationReferences.ValidateAsync(Repository.Context,
             input.Adapt<GameGoodsEntity>(), context.RequiredApplicationId);
         var exists = await Repository.IsAnyAsync(u => u.ConfigId == input.ConfigId && u.ApplicationId == applicationId);
-        if (exists) throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
+        if (exists)
+        {
+            throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
+        }
     }
 
     /// <summary>

@@ -41,9 +41,13 @@ public sealed class PackageBuildReportSingleMainTests
             Assert.Equal(1, database.MainDb.Queryable<GameAppAssetPackageVersionEntity>().Count());
             Assert.Equal(1, database.MainDb.Queryable<GameAppReleaseVersionEntity>().Count());
             if (reportType == "asset")
+            {
                 Assert.Equal("new-resource", database.MainDb.Queryable<GameAppAssetPackageVersionEntity>().First().ResourceVersion);
+            }
             else
+            {
                 Assert.Equal(request.DownloadUrl, database.MainDb.Queryable<GameAppReleaseVersionEntity>().First().DownloadUrl);
+            }
         }
     }
 

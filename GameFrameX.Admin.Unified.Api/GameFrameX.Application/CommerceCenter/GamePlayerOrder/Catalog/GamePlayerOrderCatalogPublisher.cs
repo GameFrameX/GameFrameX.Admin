@@ -46,7 +46,10 @@ public sealed class GamePlayerOrderCatalogPublisher
                 .FirstAsync();
             if (existing != null)
             {
-                if (existing.Digest != document.Digest) throw new GamePlayerOrderCatalogException("目录版本 " + document.CatalogVersion + " 已发布且内容不同，已发布版本不可变更");
+                if (existing.Digest != document.Digest)
+                {
+                    throw new GamePlayerOrderCatalogException("目录版本 " + document.CatalogVersion + " 已发布且内容不同，已发布版本不可变更");
+                }
 
                 return existing.Digest;
             }

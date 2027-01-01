@@ -39,9 +39,14 @@ public sealed class PaymentConfigVersionTests
                     var result = await db.MainDb.Ado.UseTranAsync(async () =>
                     {
                         if (config.CurrentVersionId == null)
+                        {
                             await db.MainDb.Insertable(config).ExecuteCommandAsync();
+                        }
                         else
+                        {
                             await db.MainDb.Updateable(config).ExecuteCommandAsync();
+                        }
+
                         await PaymentVersions.PublishAsync(db.MainDb, config, json);
                     });
                     Assert.True(result.IsSuccess, result.ErrorMessage);

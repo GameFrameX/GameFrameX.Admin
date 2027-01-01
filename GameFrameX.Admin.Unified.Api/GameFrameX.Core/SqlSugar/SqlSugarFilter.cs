@@ -45,12 +45,18 @@ public static class SqlSugarFilter
         var maxDataScope = (int)DataScopeEnum.All;
 
         var userId = HttpContextAccessor?.HttpContext?.User.FindFirst(ClaimConst.UserId)?.Value;
-        if (string.IsNullOrWhiteSpace(userId)) return maxDataScope;
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return maxDataScope;
+        }
 
         // 获取用户最大数据范围。缓存未命中时不能用 int 默认值 0 覆盖 All，
         // 否则 All 权限用户会继续进入机构过滤器并触发递归初始化。
         var systemCacheService = HttpContextAccessor?.HttpContext?.RequestServices.GetService<SystemCacheService>();
-        if (systemCacheService == null) return maxDataScope;
+        if (systemCacheService == null)
+        {
+            return maxDataScope;
+        }
 
         var cachedDataScope = systemCacheService.Get<int>(CacheConst.KeyRoleMaxDataScope + userId);
         if (cachedDataScope > 0)
@@ -65,13 +71,19 @@ public static class SqlSugarFilter
                 .Where((userRole, role) => userRole.UserId == currentUserId)
                 .Select((userRole, role) => role.DataScope)
                 .ToList();
-            if (roleList.Count > 0) maxDataScope = roleList.Min(u => NormalizeDataScope((int)u));
+            if (roleList.Count > 0)
+            {
+                maxDataScope = roleList.Min(u => NormalizeDataScope((int)u));
+            }
 
             systemCacheService.Set(CacheConst.KeyRoleMaxDataScope + userId, maxDataScope);
         }
 
         // 组织机制退场后，部门及自定义范围收紧为本人；只有明确 All 才可读取全部。
-        if (maxDataScope == (int)DataScopeEnum.All) return maxDataScope;
+        if (maxDataScope == (int)DataScopeEnum.All)
+        {
+            return maxDataScope;
+        }
 
         // 配置用户数据范围缓存
         var cacheKey = $"db:{db.CurrentConnectionConfig.ConfigId}:dataScope:{userId}";
@@ -82,7 +94,10 @@ public static class SqlSugarFilter
             // 获取业务实体数据表
             var entityTypes = EffectiveTypes.Where(u => !u.IsInterface && !u.IsAbstract && u.IsClass
                                                         && u.IsSubclassOf(typeof(EntityBasicData)));
-            if (!entityTypes.Any()) return maxDataScope;
+            if (!entityTypes.Any())
+            {
+                return maxDataScope;
+            }
 
             dataScopeFilter = new ConcurrentDictionary<Type, LambdaExpression>();
             foreach (var entityType in entityTypes)
@@ -99,7 +114,10 @@ public static class SqlSugarFilter
         }
         else
         {
-            foreach (var filter in dataScopeFilter) db.QueryFilter.AddTableFilter(filter.Key, filter.Value);
+            foreach (var filter in dataScopeFilter)
+            {
+                db.QueryFilter.AddTableFilter(filter.Key, filter.Value);
+            }
         }
 
         return maxDataScope;

@@ -56,19 +56,31 @@ public sealed class PlatformJwtTokenService : IPlatformJwtTokenService
     {
         if (context.User.Identity?.IsAuthenticated == true)
         {
-            if (RefreshTokenClaims.All(k => context.User.Claims.Any(c => c.Type == k))) return false;
+            if (RefreshTokenClaims.All(k => context.User.Claims.Any(c => c.Type == k)))
+            {
+                return false;
+            }
 
             return await ValidateTokenVersionAsync(context.User);
         }
 
-        if (httpContext.GetEndpoint()?.Metadata?.GetMetadata<AllowAnonymousAttribute>() != null) return true;
+        if (httpContext.GetEndpoint()?.Metadata?.GetMetadata<AllowAnonymousAttribute>() != null)
+        {
+            return true;
+        }
 
         var accessToken = GetJwtBearerToken(httpContext, "Authorization");
         var refreshToken = GetJwtBearerToken(httpContext, "X-Authorization");
-        if (string.IsNullOrWhiteSpace(accessToken) || string.IsNullOrWhiteSpace(refreshToken)) return false;
+        if (string.IsNullOrWhiteSpace(accessToken) || string.IsNullOrWhiteSpace(refreshToken))
+        {
+            return false;
+        }
 
         var newAccessToken = await ExchangeAsync(accessToken, refreshToken, expiredMinutes);
-        if (string.IsNullOrWhiteSpace(newAccessToken)) return false;
+        if (string.IsNullOrWhiteSpace(newAccessToken))
+        {
+            return false;
+        }
 
         var token = new JsonWebTokenHandler().ReadJsonWebToken(newAccessToken);
         var identity = new ClaimsIdentity("AuthenticationTypes.Federation");
@@ -89,7 +101,10 @@ public sealed class PlatformJwtTokenService : IPlatformJwtTokenService
     public async Task<bool> ValidateTokenVersionAsync(ClaimsPrincipal principal)
     {
         var claimValue = principal.FindFirst(PlatformJwtConfigConstants.TokenVersionClaim)?.Value;
-        if (!long.TryParse(claimValue, out var tokenVersion)) return false;
+        if (!long.TryParse(claimValue, out var tokenVersion))
+        {
+            return false;
+        }
 
         var settings = await _runtimeProvider.GetRequiredSettingsAsync();
         return tokenVersion == settings.TokenVersion;
@@ -102,41 +117,73 @@ public sealed class PlatformJwtTokenService : IPlatformJwtTokenService
         var handler = new JsonWebTokenHandler();
 
         var expiredTokenResult = await handler.ValidateTokenAsync(expiredToken, validationParameters);
-        if (expiredTokenResult.IsValid) return null;
+        if (expiredTokenResult.IsValid)
+        {
+            return null;
+        }
 
         var refreshTokenResult = await handler.ValidateTokenAsync(refreshToken, validationParameters);
-        if (!refreshTokenResult.IsValid || refreshTokenResult.SecurityToken is not JsonWebToken refreshJsonWebToken) return null;
+        if (!refreshTokenResult.IsValid || refreshTokenResult.SecurityToken is not JsonWebToken refreshJsonWebToken)
+        {
+            return null;
+        }
 
-        if (!TryGetTokenVersion(refreshJsonWebToken.Claims, out var refreshTokenVersion) || refreshTokenVersion != settings.TokenVersion) return null;
+        if (!TryGetTokenVersion(refreshJsonWebToken.Claims, out var refreshTokenVersion) || refreshTokenVersion != settings.TokenVersion)
+        {
+            return null;
+        }
 
         var accessParts = expiredToken.Split('.', StringSplitOptions.RemoveEmptyEntries);
-        if (accessParts.Length != 3) return null;
+        if (accessParts.Length != 3)
+        {
+            return null;
+        }
 
         if (refreshJsonWebToken.GetPayloadValue<string>("f") != accessParts[0] ||
             refreshJsonWebToken.GetPayloadValue<string>("e") != accessParts[2])
+        {
             return null;
+        }
 
         var start = refreshJsonWebToken.GetPayloadValue<int>("s");
         var length = refreshJsonWebToken.GetPayloadValue<int>("l");
-        if (start < 0 || length <= 0 || accessParts[1].Length < start + length) return null;
+        if (start < 0 || length <= 0 || accessParts[1].Length < start + length)
+        {
+            return null;
+        }
 
-        if (accessParts[1].Substring(start, length) != refreshJsonWebToken.GetPayloadValue<string>("k")) return null;
+        if (accessParts[1].Substring(start, length) != refreshJsonWebToken.GetPayloadValue<string>("k"))
+        {
+            return null;
+        }
 
         var securityToken = new JwtSecurityTokenHandler().ReadJwtToken(expiredToken);
         var payload = securityToken.Payload.ToDictionary(u => u.Key, u => u.Value);
-        foreach (var key in DateTypeClaimTypes) payload.Remove(key);
+        foreach (var key in DateTypeClaimTypes)
+        {
+            payload.Remove(key);
+        }
 
-        if (!TryGetTokenVersion(securityToken.Claims, out var accessTokenVersion) || accessTokenVersion != settings.TokenVersion) return null;
+        if (!TryGetTokenVersion(securityToken.Claims, out var accessTokenVersion) || accessTokenVersion != settings.TokenVersion)
+        {
+            return null;
+        }
 
         return await CreateAccessTokenAsync(payload, expiredMinutes);
     }
 
     private static string GenerateRefreshToken(PlatformJwtSettings settings, string accessToken, int expiredMinutes)
     {
-        if (string.IsNullOrWhiteSpace(accessToken)) throw BusinessError.Oh(AuthErrorCode.AccessTokenRequired);
+        if (string.IsNullOrWhiteSpace(accessToken))
+        {
+            throw BusinessError.Oh(AuthErrorCode.AccessTokenRequired);
+        }
 
         var parts = accessToken.Split('.', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length != 3 || parts.Any(string.IsNullOrWhiteSpace) || parts[1].Length < 27) throw BusinessError.Oh(AuthErrorCode.TokenInvalid);
+        if (parts.Length != 3 || parts.Any(string.IsNullOrWhiteSpace) || parts[1].Length < 27)
+        {
+            throw BusinessError.Oh(AuthErrorCode.TokenInvalid);
+        }
 
         var start = RandomNumberGenerator.GetInt32(10, parts[1].Length / 2 + 2);
         var length = RandomNumberGenerator.GetInt32(3, 13);

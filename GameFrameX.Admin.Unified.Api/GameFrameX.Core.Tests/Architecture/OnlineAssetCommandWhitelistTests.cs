@@ -48,8 +48,12 @@ public sealed class OnlineAssetCommandWhitelistTests
         {
             var source = File.ReadAllText(file);
             foreach (var token in DataPlaneTokens)
+            {
                 if (source.Contains(token, StringComparison.Ordinal))
+                {
                     offenders.Add($"{Path.GetRelativePath(RepositoryRoot, file)} → {token}");
+                }
+            }
         }
 
         Assert.True(offenders.Count == 0,
@@ -65,12 +69,19 @@ public sealed class OnlineAssetCommandWhitelistTests
 
         foreach (var file in Directory.EnumerateFiles(ApplicationGameSourceDirectory, "*.cs", SearchOption.AllDirectories))
         {
-            if (string.Equals(file, allowedFile, StringComparison.Ordinal)) continue;
+            if (string.Equals(file, allowedFile, StringComparison.Ordinal))
+            {
+                continue;
+            }
 
             var source = File.ReadAllText(file);
             foreach (var token in CommandActionTokens)
+            {
                 if (source.Contains(token, StringComparison.Ordinal))
+                {
                     offenders.Add($"{Path.GetRelativePath(RepositoryRoot, file)} → {token}");
+                }
+            }
         }
 
         Assert.True(offenders.Count == 0,
@@ -88,9 +99,15 @@ public sealed class OnlineAssetCommandWhitelistTests
             var allowedFile = Path.Combine(RepositoryRoot, pair.RelativeFile.Replace('/', Path.DirectorySeparatorChar));
             foreach (var file in Directory.EnumerateFiles(ApplicationGameSourceDirectory, "*.cs", SearchOption.AllDirectories))
             {
-                if (string.Equals(file, allowedFile, StringComparison.Ordinal)) continue;
+                if (string.Equals(file, allowedFile, StringComparison.Ordinal))
+                {
+                    continue;
+                }
 
-                if (File.ReadAllText(file).Contains(pair.Action, StringComparison.Ordinal)) offenders.Add($"{Path.GetRelativePath(RepositoryRoot, file)} → {pair.Action}");
+                if (File.ReadAllText(file).Contains(pair.Action, StringComparison.Ordinal))
+                {
+                    offenders.Add($"{Path.GetRelativePath(RepositoryRoot, file)} → {pair.Action}");
+                }
             }
         }
 
@@ -102,7 +119,10 @@ public sealed class OnlineAssetCommandWhitelistTests
     private static string GetRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx"))) directory = directory.Parent!;
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "GameFrameX.Admin.Unified.slnx")))
+        {
+            directory = directory.Parent!;
+        }
 
         return directory?.FullName ?? throw new InvalidOperationException("Repository root not found from " + AppContext.BaseDirectory);
     }

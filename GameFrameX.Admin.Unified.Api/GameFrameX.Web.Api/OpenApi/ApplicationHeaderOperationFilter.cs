@@ -14,10 +14,15 @@ public sealed class ApplicationHeaderOperationFilter : IOperationFilter
     {
         if (context.ApiDescription.ActionDescriptor is not ControllerActionDescriptor action
             || context.ApiDescription.RelativePath?.StartsWith("api/", StringComparison.OrdinalIgnoreCase) != true)
+        {
             return;
+        }
 
         var requirement = AdminApiEndpointMetadata.GetAuthorization(action).ApplicationHeader;
-        if (requirement == ApplicationHeaderRequirement.None) return;
+        if (requirement == ApplicationHeaderRequirement.None)
+        {
+            return;
+        }
 
         operation.Parameters ??= new List<IOpenApiParameter>();
         operation.Parameters.Add(new OpenApiParameter

@@ -34,18 +34,31 @@ public sealed class ClientApiOrderCreateTests
             context.Request.Headers.Remove("Authorization");
             var request = GamePlayerOrderTestContext.Create(database.TestApplication.Id);
             if (scenario == "deletedAccount")
+            {
                 await database.MainDb.Updateable<GameUserEntity>().SetColumns(user => user.IsDeleted == true)
                     .Where(user => user.Id == GamePlayerOrderTestContext.UserId).ExecuteCommandAsync();
-            if (scenario == "foreignAccount") request.AccountId = "1002";
-            if (scenario == "foreignPackage") request.PackageId = 999999;
+            }
+
+            if (scenario == "foreignAccount")
+            {
+                request.AccountId = "1002";
+            }
+
+            if (scenario == "foreignPackage")
+            {
+                request.PackageId = 999999;
+            }
 
             JsonElement result;
             if (scenario is "session" or "unsigned")
             {
                 context.Items.Remove(ApplicationRuntimeResolver.VerifiedSignatureKeyItem);
                 if (scenario == "session")
+                {
                     context.Items[ApplicationRuntimeResolver.VerifiedSignatureKeyItem] =
                         new VerifiedSignatureKey(1, request.AppId, "u2-session-test") { IsPlayerSession = true };
+                }
+
                 result = ClientApiResultReader.Read(await controller.Create(request));
             }
             else
@@ -81,8 +94,16 @@ public sealed class ClientApiOrderCreateTests
         var payload = JsonSerializer.SerializeToNode(request)!.AsObject();
         var message = CanonicalRequestBuilder.BuildV2Message("POST", context.Request.Path.Value!, "", key.Kid, timestamp, "1", JsonSerializer.SerializeToUtf8Bytes(payload));
         var signature = Convert.ToBase64String(CanonicalRequestBuilder.HmacSha256(Encoding.UTF8.GetBytes(key.Secret), message));
-        if (scenario != "missing") context.Request.Headers[SignatureValidationMiddleware.ColaSignatureHeader] = $"v2;{key.Kid};{timestamp};1;{signature}";
-        if (scenario == "tampered") payload[nameof(request.ProductId)] = "tampered";
+        if (scenario != "missing")
+        {
+            context.Request.Headers[SignatureValidationMiddleware.ColaSignatureHeader] = $"v2;{key.Kid};{timestamp};1;{signature}";
+        }
+
+        if (scenario == "tampered")
+        {
+            payload[nameof(request.ProductId)] = "tampered";
+        }
+
         JsonElement response = default;
         var middleware = new SignatureValidationMiddleware(async current =>
         {

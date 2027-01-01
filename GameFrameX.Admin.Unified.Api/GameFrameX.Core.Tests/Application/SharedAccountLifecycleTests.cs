@@ -107,9 +107,13 @@ public sealed class SharedAccountLifecycleTests
                 Assert.Equal(3, (await session.MembershipsAsync(seeded.UserId)).Count);
                 Assert.Equal(new[] { seeded.PlatformRole }, await session.UserRoleBindingsAsync(seeded.UserId));
                 if (applicationAudit)
+                {
                     Assert.Empty(await session.GlobalAuditAsync(seeded.Account));
+                }
                 else
+                {
                     Assert.Empty(await session.ApplicationAuditAsync(seeded.Account));
+                }
             }
         }
     }

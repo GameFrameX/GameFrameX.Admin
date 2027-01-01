@@ -70,6 +70,9 @@ public sealed class GlobalCacheService
 
     private static void RequireKey(string key)
     {
-        if (string.IsNullOrEmpty(key) || !key.StartsWith(NamespacePrefix, StringComparison.Ordinal)) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        if (string.IsNullOrEmpty(key) || !key.StartsWith(NamespacePrefix, StringComparison.Ordinal))
+        {
+            throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
+        }
     }
 }

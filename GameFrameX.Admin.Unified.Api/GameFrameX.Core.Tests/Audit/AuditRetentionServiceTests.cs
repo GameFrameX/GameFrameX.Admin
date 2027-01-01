@@ -59,7 +59,10 @@ public sealed class AuditRetentionServiceTests : IDisposable
             var database = scope.GetConnectionScope(SqlSugarConst.MainConfigId);
             InitTables(database);
             var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            for (var index = 1; index <= 3; index++) database.Insertable(new SystemLogVisitEntity { Id = 100 + index, Account = $"old-{index}", CreatedTime = now - 2 * SecondsPerDay }).ExecuteCommand();
+            for (var index = 1; index <= 3; index++)
+            {
+                database.Insertable(new SystemLogVisitEntity { Id = 100 + index, Account = $"old-{index}", CreatedTime = now - 2 * SecondsPerDay }).ExecuteCommand();
+            }
 
             var options = CreateOptions(1, 180, 0, 2);
             var result = await CreateService(scope, options).ExecuteAsync(CancellationToken.None);
@@ -215,6 +218,7 @@ public sealed class AuditRetentionServiceTests : IDisposable
     public void Dispose()
     {
         foreach (var dbPath in _dbPaths)
+        {
             try
             {
                 File.Delete(dbPath);
@@ -222,5 +226,6 @@ public sealed class AuditRetentionServiceTests : IDisposable
             catch (IOException)
             {
             }
+        }
     }
 }

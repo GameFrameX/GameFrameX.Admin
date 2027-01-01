@@ -236,7 +236,10 @@ public sealed class GameOnlinePlayerSegmentServiceTests : IDisposable
 
         public Task<OnlinePlayerSegmentSyncResponse> SyncSegmentToOnlineAsync(GameOnlinePlayerSegmentEntity segment, long serverId, string reason)
         {
-            if (FailNextSync) throw BusinessError.Oh(OnlineErrorCode.StateOperationForbidden);
+            if (FailNextSync)
+            {
+                throw BusinessError.Oh(OnlineErrorCode.StateOperationForbidden);
+            }
 
             return Task.FromResult(new OnlinePlayerSegmentSyncResponse
             {
@@ -264,6 +267,9 @@ public sealed class GameOnlinePlayerSegmentServiceTests : IDisposable
     {
         _authorization.Dispose();
         _scopeOwner.Dispose();
-        if (File.Exists(_dbPath)) File.Delete(_dbPath);
+        if (File.Exists(_dbPath))
+        {
+            File.Delete(_dbPath);
+        }
     }
 }

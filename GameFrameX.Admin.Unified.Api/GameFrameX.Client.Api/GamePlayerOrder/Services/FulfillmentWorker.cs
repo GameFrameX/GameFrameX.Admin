@@ -47,6 +47,7 @@ public sealed class FulfillmentWorker : BackgroundService
             var nextReconciliation = DateTimeOffset.MinValue;
             var backlogReported = false;
             while (!stoppingToken.IsCancellationRequested && await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
+            {
                 try
                 {
                     await using (var scope = _scopeFactory.CreateAsyncScope())
@@ -59,7 +60,10 @@ public sealed class FulfillmentWorker : BackgroundService
                             nextReconciliation = now.AddMinutes(1);
                             var reconciliation = scope.ServiceProvider.GetRequiredService<GamePlayerOrderFulfillmentReconciliationService>();
                             var repaired = await reconciliation.RepairMissingIntentsAsync();
-                            if (repaired > 0) _logger.LogError("支付已确认但缺少发货账本行，本轮补建 {RepairedCount} 条", repaired);
+                            if (repaired > 0)
+                            {
+                                _logger.LogError("支付已确认但缺少发货账本行，本轮补建 {RepairedCount} 条", repaired);
+                            }
 
                             var overdue = await reconciliation.CountOverdueAsync(300);
                             var backlog = overdue > 0;
@@ -69,7 +73,10 @@ public sealed class FulfillmentWorker : BackgroundService
                             }
                             else
                             {
-                                if (!backlog && backlogReported) _logger.LogInformation("超过五分钟未落定的发货账本已清空");
+                                if (!backlog && backlogReported)
+                                {
+                                    _logger.LogInformation("超过五分钟未落定的发货账本已清空");
+                                }
                             }
 
                             backlogReported = backlog;
@@ -85,6 +92,7 @@ public sealed class FulfillmentWorker : BackgroundService
                     // 单轮失败不影响后续轮次；日志只含异常类型，不含订单或玩家标识。
                     _logger.LogWarning("发货投递轮次失败：{ExceptionType}", exception.GetType().Name);
                 }
+            }
         }
     }
 }

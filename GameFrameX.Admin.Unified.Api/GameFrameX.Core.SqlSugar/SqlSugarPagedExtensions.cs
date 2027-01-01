@@ -115,7 +115,10 @@ public static class SqlSugarPagedExtensions
 
     private static (List<T> Items, string? NextCursor) BuildCursorPage<T>(List<T> rows, int pageSize, Func<T, T, string> encodeCursor)
     {
-        if (rows.Count <= pageSize) return (rows, null);
+        if (rows.Count <= pageSize)
+        {
+            return (rows, null);
+        }
 
         var cursor = encodeCursor(rows[pageSize - 1], rows[pageSize]);
         rows.RemoveAt(pageSize);
@@ -125,14 +128,26 @@ public static class SqlSugarPagedExtensions
     /// <summary>校验分页参数并返回从零开始的偏移量。</summary>
     public static int GetPageOffset(int pageIndex, int pageSize)
     {
-        if (pageIndex < 1) throw new ArgumentOutOfRangeException(nameof(pageIndex), pageIndex, "Page index must be greater than or equal to 1.");
+        if (pageIndex < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pageIndex), pageIndex, "Page index must be greater than or equal to 1.");
+        }
 
-        if (pageSize < 1) throw new ArgumentOutOfRangeException(nameof(pageSize), pageSize, "Page size must be greater than 0.");
+        if (pageSize < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pageSize), pageSize, "Page size must be greater than 0.");
+        }
 
-        if (pageSize > MaxPageSize) throw new ArgumentOutOfRangeException(nameof(pageSize), pageSize, $"Page size must be less than or equal to {MaxPageSize}.");
+        if (pageSize > MaxPageSize)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pageSize), pageSize, $"Page size must be less than or equal to {MaxPageSize}.");
+        }
 
         var offset = (long)(pageIndex - 1) * pageSize;
-        if (offset > int.MaxValue) throw new ArgumentOutOfRangeException(nameof(pageIndex), pageIndex, "Page offset exceeds the supported range.");
+        if (offset > int.MaxValue)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pageIndex), pageIndex, "Page offset exceeds the supported range.");
+        }
 
         return (int)offset;
     }

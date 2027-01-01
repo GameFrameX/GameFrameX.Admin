@@ -85,7 +85,10 @@ public sealed class OnlineUserHubAuthorizationTests
         using (var fixture = await HubTestFixture.CreateAsync(postgres))
         {
             var platformHub = fixture.CreateHub(CreatePrincipal(PlatformSenderUserId, AccountTypeEnum.SystemAdmin));
-            foreach (var pushCase in RealPushCases) await InvokePushAsync(platformHub, pushCase.Name, CreateMessage());
+            foreach (var pushCase in RealPushCases)
+            {
+                await InvokePushAsync(platformHub, pushCase.Name, CreateMessage());
+            }
 
             Assert.Equal(4, fixture.HubSpy.Deliveries.Count);
             Assert.Equal(new[] { "Client:conn-target", "All", "AllExcept:conn-target", "Clients:conn-target" },
@@ -94,7 +97,10 @@ public sealed class OnlineUserHubAuthorizationTests
             fixture.HubSpy.Deliveries.Clear();
 
             var superAdminHub = fixture.CreateHub(CreatePrincipal(ActiveSuperAdminId, AccountTypeEnum.SuperAdmin));
-            foreach (var pushCase in RealPushCases) await InvokePushAsync(superAdminHub, pushCase.Name, CreateMessage());
+            foreach (var pushCase in RealPushCases)
+            {
+                await InvokePushAsync(superAdminHub, pushCase.Name, CreateMessage());
+            }
 
             Assert.Equal(4, fixture.HubSpy.Deliveries.Count);
         }
@@ -265,10 +271,13 @@ public sealed class OnlineUserHubAuthorizationTests
                     IsOrphan = false, IsEnabled = true, IsDeleted = false
                 }).ExecuteCommandAsync();
                 foreach (var endpointId in new[] { applicationEndpointId, RealPushCases[0].EndpointId })
+                {
                     await database.Db.Insertable(new GlobalMenuEndpointEntity
                     {
                         MenuId = mixedMenuId, EndpointId = endpointId, IsEnabled = true, IsDeleted = false
                     }).ExecuteCommandAsync();
+                }
+
                 var mixedRole = await database.SeedRoleAsync("HUB-MIXED", RoleUsageEnum.Platform, false, mixedMenuId);
                 await database.GrantPlatformRoleAsync(MixedButtonUserId, mixedRole);
 

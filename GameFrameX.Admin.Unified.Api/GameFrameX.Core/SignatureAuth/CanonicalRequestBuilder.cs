@@ -40,15 +40,24 @@ public static class CanonicalRequestBuilder
     /// <returns>canonical query 串（无 "?" 前缀）；空集合返回空串。</returns>
     public static string CanonicalQuery(IQueryCollection query)
     {
-        if (query == null || query.Count == 0) return string.Empty;
+        if (query == null || query.Count == 0)
+        {
+            return string.Empty;
+        }
 
         var pairs = new List<EncodedQueryPair>();
         foreach (var item in query)
         {
-            if (string.Equals(item.Key, SignatureSpec.SignatureHeader, StringComparison.Ordinal)) continue;
+            if (string.Equals(item.Key, SignatureSpec.SignatureHeader, StringComparison.Ordinal))
+            {
+                continue;
+            }
 
             var encodedKey = PercentEncode(item.Key);
-            foreach (var value in item.Value) pairs.Add(new EncodedQueryPair(encodedKey, encodedKey + "=" + PercentEncode(value ?? string.Empty)));
+            foreach (var value in item.Value)
+            {
+                pairs.Add(new EncodedQueryPair(encodedKey, encodedKey + "=" + PercentEncode(value ?? string.Empty)));
+            }
         }
 
         // Enumerable.OrderBy 为稳定排序：同 key 的重复 value 保留出现顺序
