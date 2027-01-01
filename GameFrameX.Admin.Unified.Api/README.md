@@ -845,8 +845,8 @@ The frontend's TypeScript API client is generated from `openapi.json` + `pnpm ge
 
 | Item | Value | Source |
 |---|---|---|
-| Admin Swagger document name | `web.api` | `GameFrameX.Web.Core/ApiRouting/AdminOpenApiGroups.cs` |
-| Admin Swagger JSON | `http://<host>:20802/swagger/web.api/swagger.json` | `AdminOpenApiGroups.WebGroup.RouteTemplate` |
+| Admin Swagger document name | `web.api` | `GameFrameX.Web.Api/Startup.cs` |
+| Admin Swagger JSON | `http://<host>:20802/swagger/web.api/swagger.json` | `Startup.WebDocument.RouteTemplate` |
 | Client API Swagger JSON | `http://<host>:20808/swagger/client.api/swagger.json` | `GameFrameX.Client.Api/Program.cs` |
 | Hub API Swagger JSON | `http://<host>:20806/swagger/v1/swagger.json` | `GameFrameX.Hub.Api/Program.cs` (`SwaggerDoc("v1", ...)`) |
 | **Default switch** (same for all three) | On automatically in Development; elsewhere requires `Swagger:Enabled=true` (env var `Swagger__Enabled=true`) | Each `Program.cs` / `Startup.cs` |

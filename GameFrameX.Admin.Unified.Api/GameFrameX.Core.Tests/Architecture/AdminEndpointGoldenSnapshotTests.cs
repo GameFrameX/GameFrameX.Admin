@@ -62,7 +62,7 @@ public sealed class AdminEndpointGoldenSnapshotTests
         using (var host = BuildHost())
         {
             var document = host.Services.GetRequiredService<Swashbuckle.AspNetCore.Swagger.ISwaggerProvider>()
-                .GetSwagger(AdminOpenApiGroups.Web);
+                .GetSwagger(Web.Api.Startup.WebDocument.Name);
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var path in document.Paths)
             {

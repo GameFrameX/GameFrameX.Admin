@@ -33,9 +33,8 @@ public sealed class AdminApiMetadataTests
     public void OpenApiGroups_AreProjectOwned()
     {
         // Web.Api 自己的 OpenApi 文档收敛为单个 web.api；三个 Api 项目各自独立 Swagger、互不聚合，
-        // 故 AdminOpenApiGroups 只描述 Web.Api 自身，不应出现 Hub/Client。
-        Assert.Equal("web.api", AdminOpenApiGroups.WebGroup.Name);
-        Assert.Equal("swagger/web.api/swagger.json", AdminOpenApiGroups.WebGroup.RouteTemplate);
+        Assert.Equal("web.api", Web.Api.Startup.WebDocument.Name);
+        Assert.Equal("swagger/web.api/swagger.json", Web.Api.Startup.WebDocument.RouteTemplate);
     }
 
     [Fact]

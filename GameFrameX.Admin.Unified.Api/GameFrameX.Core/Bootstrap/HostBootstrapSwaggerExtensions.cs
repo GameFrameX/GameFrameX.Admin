@@ -1,3 +1,4 @@
+using Swashbuckle.AspNetCore.SwaggerGen;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Hosting;
@@ -6,9 +7,7 @@ using Microsoft.OpenApi;
 namespace GameFrameX.Core.Bootstrap;
 
 /// <summary>
-/// 三 host（Client / Hub / Game）共享的 Swagger 启动装配扩展。
-/// <para>收敛各 Program.cs 内联的 <c>AddSwaggerService</c> 私有方法与 enableSwagger 判断。
-/// Admin host 的 Swagger 语义不同（单文档 + AdminResultOperationFilter 包装），不适用本扩展。</para>
+/// 三个宿主共享基础文档配置，各自追加专属过滤器。
 /// </summary>
 public static class HostBootstrapSwaggerExtensions
 {
@@ -27,20 +26,25 @@ public static class HostBootstrapSwaggerExtensions
     /// 注册 Swagger 生成器：文档标题取入口程序集名，递归收录 XML 注释，按相对路径排序 action。
     /// </summary>
     /// <param name="services">服务集合。</param>
-    public static IServiceCollection AddHostSwaggerGen(this IServiceCollection services)
+    public static IServiceCollection AddHostSwaggerGen(this IServiceCollection services,
+        HostSwaggerDocument? document = null, Action<SwaggerGenOptions>? configure = null)
     {
         services.AddEndpointsApiExplorer();
         services.AddSwaggerGen(swaggerGenOptions =>
         {
-            var title = Assembly.GetEntryAssembly()?.GetName().Name ?? "GameFrameX";
+            document ??= new HostSwaggerDocument("v1");
             swaggerGenOptions.SchemaFilter<ResponseEnvelopeSchemaFilter>();
-            swaggerGenOptions.SwaggerDoc("v1", new OpenApiInfo { Title = title, Version = "v1" });
+            swaggerGenOptions.SwaggerDoc(document.Name, new OpenApiInfo { Title = document.Title, Version = "v1" });
 
             var directoryInfo = new DirectoryInfo(AppContext.BaseDirectory);
             var fileList = directoryInfo.GetFiles("*.xml", SearchOption.AllDirectories);
-            foreach (var fileInfo in fileList) swaggerGenOptions.IncludeXmlComments(fileInfo.FullName, true);
+            foreach (var fileInfo in fileList)
+            {
+                swaggerGenOptions.IncludeXmlComments(fileInfo.FullName, true);
+            }
 
             swaggerGenOptions.OrderActionsBy(s => s.RelativePath);
+            configure?.Invoke(swaggerGenOptions);
         });
         return services;
     }

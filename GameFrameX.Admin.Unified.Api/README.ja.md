@@ -845,8 +845,8 @@ cd .. && docker compose up --build # 統一オーケストレーションはリ�
 
 | 項目 | 値 | 出所 |
 |---|---|---|
-| Admin Swagger ドキュメント名 | `web.api` | `GameFrameX.Web.Core/ApiRouting/AdminOpenApiGroups.cs` |
-| Admin Swagger JSON | `http://<host>:20802/swagger/web.api/swagger.json` | `AdminOpenApiGroups.WebGroup.RouteTemplate` |
+| Admin Swagger ドキュメント名 | `web.api` | `GameFrameX.Web.Api/Startup.cs` |
+| Admin Swagger JSON | `http://<host>:20802/swagger/web.api/swagger.json` | `Startup.WebDocument.RouteTemplate` |
 | Client API Swagger JSON | `http://<host>:20808/swagger/client.api/swagger.json` | `GameFrameX.Client.Api/Program.cs` |
 | Hub API Swagger JSON | `http://<host>:20806/swagger/v1/swagger.json` | `GameFrameX.Hub.Api/Program.cs`（`SwaggerDoc("v1", ...)`） |
 | **デフォルトスイッチ**（3 者共通） | 開発環境では自動 ON。他の環境では `Swagger:Enabled=true`（環境変数 `Swagger__Enabled=true`）が必須 | 各 `Program.cs` / `Startup.cs` |

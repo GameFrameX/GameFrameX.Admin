@@ -906,8 +906,8 @@ cd .. && docker compose up --build # 统一编排位于仓库根（含前端共 
 
 | 项 | 值 | 出处 |
 |---|---|---|
-| Admin Swagger 文档名 | `web.api` | `GameFrameX.Web.Core/ApiRouting/AdminOpenApiGroups.cs` |
-| Admin Swagger JSON | `http://<host>:20802/swagger/web.api/swagger.json` | `AdminOpenApiGroups.WebGroup.RouteTemplate` |
+| Admin Swagger 文档名 | `web.api` | `GameFrameX.Web.Api/Startup.cs` |
+| Admin Swagger JSON | `http://<host>:20802/swagger/web.api/swagger.json` | `Startup.WebDocument.RouteTemplate` |
 | Client API Swagger JSON | `http://<host>:20808/swagger/client.api/swagger.json` | `GameFrameX.Client.Api/Program.cs` |
 | Hub API Swagger JSON | `http://<host>:20806/swagger/v1/swagger.json` | `GameFrameX.Hub.Api/Program.cs`（`SwaggerDoc("v1", ...)`） |
 | **默认开关**（三者一致） | 开发环境自动开；其他环境必须 `Swagger:Enabled=true`（环境变量 `Swagger__Enabled=true`） | 各自 `Program.cs` / `Startup.cs` |

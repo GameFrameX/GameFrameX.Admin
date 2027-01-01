@@ -43,7 +43,6 @@ using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.OpenApi;
 using GameFrameX.ObjectStorage.Local;
 using GameFrameX.Core.Serialization;
 
@@ -328,7 +327,7 @@ public class Startup
             app.UseSwaggerUI(options =>
             {
                 options.RoutePrefix = "swagger";
-                options.SwaggerEndpoint("/" + AdminOpenApiGroups.WebGroup.RouteTemplate, AdminOpenApiGroups.WebGroup.Title);
+                options.SwaggerEndpoint("/" + WebDocument.RouteTemplate, WebDocument.Title);
             });
         }
 
@@ -364,26 +363,18 @@ public class Startup
         }
     }
 
+    internal static HostSwaggerDocument WebDocument { get; } = new("web.api");
+
     internal static void AddAdminSwagger(IServiceCollection services)
     {
-        services.AddEndpointsApiExplorer();
-        services.AddSwaggerGen(options =>
+        services.AddHostSwaggerGen(WebDocument, options =>
         {
-            // 收敛为单个 web.api 文档：不再按业务模块拆 SwaggerDoc，模块分类改由 Swagger Tag（左侧菜单）承担。
-            options.SwaggerDoc(AdminOpenApiGroups.Web, new OpenApiInfo { Title = AdminOpenApiGroups.WebGroup.Title, Version = "v1" });
-            options.DocInclusionPredicate((documentName, apiDescription) => string.Equals(documentName, AdminOpenApiGroups.Web, StringComparison.OrdinalIgnoreCase));
-
-            var directoryInfo = new DirectoryInfo(AppContext.BaseDirectory);
-            foreach (var fileInfo in directoryInfo.GetFiles("*.xml", SearchOption.AllDirectories)) options.IncludeXmlComments(fileInfo.FullName, true);
-
-            options.OrderActionsBy(apiDescription => apiDescription.RelativePath);
-            // 让 schema 反映 AdminResultFilter 的运行时包装（AdminResult<T>），并补全 operationId。
-            // 否则 schema 只反映方法签名返回类型 T，与实际 {code,result,...} 响应脱节，前端按 openapi 生成的客户端类型错误。
+            options.DocInclusionPredicate((documentName, _) =>
+                string.Equals(documentName, WebDocument.Name, StringComparison.OrdinalIgnoreCase));
             options.OperationFilter<ApplicationHeaderOperationFilter>();
             options.OperationFilter<AdminResultOperationFilter>();
             // 让 schema 与 JsonSerializerOptionsProvider 的 long→string 运行时契约一致：
             // Id 结尾的 long 响应实际输出字符串，schema 同步声明 string，防止前端生成 number 类型诱导精度回转。
-            options.SchemaFilter<ResponseEnvelopeSchemaFilter>();
             options.SchemaFilter<LongIdentifierStringSchemaFilter>();
             // 为整数枚举 schema 补 x-enum-varnames / x-enum-descriptions：swagger-typescript-api 依赖它生成
             // 命名枚举成员（否则退化为 Value1/Value2，前端无法按语义引用）。
