@@ -119,7 +119,7 @@ async function openSettings() {
   const item = result?.items?.find(row => String(row.id) === id);
   if (!item || id !== store.selectedApplicationId) return;
   const identifiers = new Set(item.weChatLoginSources ?? []);
-  if (auth('gamePaymentConfigEntity:page') || auth('gamePaymentConfig:page')) {
+  if (auth('gamePaymentConfigEntity:page')) {
     for (let page = 1; ; page++) {
       const result = await gamePaymentConfigPagePost({ page, pageSize: MAX_PAGE_SIZE, payChannel: 'wechatminigame' });
       const rows = result.data.data?.items ?? [];

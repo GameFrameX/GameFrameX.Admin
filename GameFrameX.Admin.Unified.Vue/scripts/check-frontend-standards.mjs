@@ -162,7 +162,8 @@ function readInitializerValue(block, propertyName) {
 
 function parseGlobalMenuSeedDefinitions(content) {
     const definitions = []
-    const pattern = /new(?:\s+GlobalMenu)?\s*\(\)\s*\{([\s\S]*?)\n\s*\},/g
+    // C# 集合的末项可以省略尾逗号。
+    const pattern = /new(?:\s+GlobalMenu)?\s*\(\)\s*\{([\s\S]*?)\n\s*\}(?=\s*[,}\]])/g
 
     for (const match of content.matchAll(pattern)) {
         const block = match[1]
@@ -841,6 +842,8 @@ function selfTest() {
     const parsedGlobalMenu = parseGlobalMenuSeedDefinitions(globalMenuSample)
     assert(parsedGlobalMenu.length === 1, 'global menu seed parser should find one definition')
     assert(parsedGlobalMenu[0].component === '/y/index', 'global menu seed parser should read component')
+    const menuCollection = parseGlobalMenuSeedDefinitions('new GlobalMenuEntity[] {\n' + globalMenuSample + '\nnew() {\n Key = "application:save",\n Type = MenuTypeEnum.Button,\n}\n};')
+    assert(menuCollection.length === 2 && menuCollection[1].key === 'application:save', 'final button without trailing comma should be included')
     assert(splitArgs('"a,b", null, Flag.A | Flag.B').length === 3, 'splitArgs should ignore commas inside strings')
     assert(changedSourceFiles().every((file) => file.startsWith(ROOT)), 'changed source files should be absolute paths')
     assert(isQueryOperationName('pageGameEntity'), 'page operation should be treated as a query')

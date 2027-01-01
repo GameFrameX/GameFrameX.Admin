@@ -20,6 +20,7 @@ applicationMember:grant
 applicationMember:grantableRoles
 applicationMember:page
 applicationMember:revoke
+application:updateLoginSettings
 channelDefinition:add
 channelDefinition:available
 channelDefinition:delete
