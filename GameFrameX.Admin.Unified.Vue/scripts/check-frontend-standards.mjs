@@ -372,6 +372,13 @@ function checkRoutes() {
         const component = definition.component
         if (!component || component === 'Layout') continue
         if (!definition.type.includes('MenuTypeEnum.Menu') && !definition.type.includes('MenuTypeEnum.Dir')) continue
+        if (component.startsWith('/')) {
+            const scope = component.split('/')[1]
+            const prefix = scope === 'application' ? '/application/:applicationId/' : '/platform/'
+            if (!['application', 'platform'].includes(scope) || !definition.path?.startsWith(prefix)) {
+                failures.push(`${definition.key}: 路由 ${definition.path} 与组件作用域 ${component} 不匹配`)
+            }
+        }
         const matches = matchComponent(component, modules)
         if (matches.length !== 1) {
             const allowReason = allowlist[definition.key]
@@ -858,10 +865,10 @@ function selfTest() {
     // replace this with the same resolver used by src/router/backEnd.ts.
     const matches = matchComponent('/x/index', [{ keys: new Set(['x/index']), rel: 'src/views/x/index.vue' }])
     assert(matches.length === 1, 'component matcher should match normalized view paths')
-    assert(globToRegex('src/views/pages/**').test('src/views/pages/workflow/index.vue'), 'glob ** should match nested path')
-    assert(!globToRegex('src/views/pages/**').test('src/views/system/user/index.vue'), 'glob should not match unrelated dir')
-    assert(isI18nTextPathExcluded('src/views/pages/workflow/index.vue'), 'demo pages path should be excluded by allowlist')
-    assert(!isI18nTextPathExcluded('src/views/system/user/index.vue'), 'business page should not be excluded')
+    assert(globToRegex('src/views/application/pages/**').test('src/views/application/pages/workflow/index.vue'), 'glob ** should match nested path')
+    assert(!globToRegex('src/views/application/pages/**').test('src/views/platform/system/user/index.vue'), 'glob should not match unrelated dir')
+    assert(isI18nTextPathExcluded('src/views/application/pages/workflow/index.vue'), 'demo pages path should be excluded by allowlist')
+    assert(!isI18nTextPathExcluded('src/views/platform/system/user/index.vue'), 'business page should not be excluded')
     const frozenList = extractFrozenMultiWordFiles()
     assert(Array.isArray(frozenList) && frozenList.length > 100, 'frozen multi-word list should be extracted from eslint.config.mjs')
     assert(frozenList.every((path) => path.startsWith('src/') && path.endsWith('.vue')), 'frozen entries should be src-relative .vue paths')
@@ -871,24 +878,23 @@ function selfTest() {
     //  守卫：views 顶层白名单 + 静态路由文件首段（先红后绿构造样本）
     // c406-keep: retired audience segment remains a negative whitelist assertion.
     assert(viewsTopLevelViolation('tenant') !== null, 'retired audience segment should fail views whitelist')
-    assert(viewsTopLevelViolation('system') === null, 'flat system directory should pass views whitelist')
+    assert(viewsTopLevelViolation('platform') === null, 'platform directory should pass views whitelist')
     assert(viewsTopLevelViolation('unknownCenter') !== null, 'unknown directory should violate views whitelist')
-    assert(staticRouteScopeViolation('dashboard/home/index.vue') === null, 'flat dashboard page should pass')
-    assert(staticRouteScopeViolation('gmCenter/onlineDashboard/index.vue') === null, 'flat operations page should pass')
+    assert(staticRouteScopeViolation('application/dashboard/home/index.vue') === null, 'application dashboard page should pass')
+    assert(staticRouteScopeViolation('application/gmCenter/onlineDashboard/index.vue') === null, 'application operations page should pass')
     assert(staticRouteScopeViolation('app/appCenter/appWorkspace/index.vue') !== null, 'retired app directory should violate')
     assert(staticRouteScopeViolation('appCenter/appEntry/index.vue') !== null, 'unknown first segment should violate')
     assert(staticRouteScopeViolation('appHome/AppHomeBoard.vue') !== null, 'retired app home directory should violate')
-    assert(staticRouteScopeViolation('platform/global/platformJwtConfig/index.vue') !== null, 'platform directory outside whitelist should violate')
-    assert(staticRouteScopeViolation('login/index.vue') === null, 'shared login page should pass')
+    assert(staticRouteScopeViolation('system/global/platformJwtConfig/index.vue') !== null, 'unscoped system directory should violate')
+    assert(staticRouteScopeViolation('public/login/index.vue') === null, 'shared login page should pass')
     assert(staticRouteScopeViolation('global/platform/index.vue') !== null, 'unknown global directory should violate')
     console.log('[self-test] pass')
     return true
 }
 
 // ── views 受众三段布局守护──────────────────────────────────
-// 仅接纳九个运营中心与登录、错误页，旧受众目录拒绝。
-const OPERATION_CENTER_DIRECTORIES = ['dashboard', 'serverCenter', 'noticeCenter', 'gmCenter', 'playerCenter', 'commerceCenter', 'clientDelivery', 'audit', 'system']
-const VIEWS_TOP_LEVEL_ALLOWED = new Set(['login', 'error', ...OPERATION_CENTER_DIRECTORIES])
+// 顶层目录仅接纳公共、平台和应用三个作用域。
+const VIEWS_TOP_LEVEL_ALLOWED = new Set(['public', 'platform', 'application'])
 
 function viewsTopLevelViolation(name) {
     if (VIEWS_TOP_LEVEL_ALLOWED.has(name)) return null
@@ -912,7 +918,7 @@ function checkViewsLayout() {
 // ── 静态路由文件首段一致性守护────────────────────
 // route.ts 中静态路由的 component 文件路径首段必须属于当前运营中心或共享目录。
 const STATIC_ROUTE_SCOPE_FILES = ['src/router/route.ts']
-const SHARED_ROUTE_FIRST_SEGMENTS = new Set(['login', 'error', ...OPERATION_CENTER_DIRECTORIES])
+const SHARED_ROUTE_FIRST_SEGMENTS = VIEWS_TOP_LEVEL_ALLOWED
 
 function staticRouteScopeViolation(viewPath) {
     const firstSegment = viewPath.split('/')[0]

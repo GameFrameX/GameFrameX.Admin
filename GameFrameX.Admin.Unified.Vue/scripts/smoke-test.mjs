@@ -83,7 +83,7 @@ let routes = await page.evaluate(() => {
   const router = app?.config?.globalProperties?.$router;
   if (!router) return [];
   return router.getRoutes()
-    .filter((r) => r.path && !r.path.includes(':') && !['/', '/login', '/dashboard/home'].includes(r.path))
+    .filter((r) => r.path && !r.path.includes(':') && !['/', '/login'].includes(r.path) && !/^\/application\/\d+\/dashboard\/home$/.test(r.path))
     .map((r) => '#' + r.path);
 });
 if (!routes.length) console.log('router 0，localStorage keys:', await page.evaluate(() => Object.keys(localStorage)));

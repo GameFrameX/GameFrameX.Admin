@@ -5,23 +5,23 @@
   "utils/authFunction.ts": [
     "x:update"
   ],
-  "views/clientDelivery/gameAdvertisementRewardEntity/index.vue": [
+  "views/application/clientDelivery/gameAdvertisementRewardEntity/index.vue": [
     "gameAdvertisementReward:export"
   ],
-  "views/system/platformLoggingConfig/index.vue": [
+  "views/platform/system/platformLoggingConfig/index.vue": [
     "platformLoggingConfig:update"
   ],
-  "views/system/platformPasswordPolicyConfig/index.vue": [
+  "views/platform/system/platformPasswordPolicyConfig/index.vue": [
     "platformPasswordPolicyConfig:update"
   ],
-  "views/system/config/index.vue": [
+  "views/platform/system/config/index.vue": [
     "systemConfig:batchDelete"
   ],
-  "views/system/database/index.vue": [
+  "views/platform/system/database/index.vue": [
     "systemDatabase:updatetable",
     "systemDatabase:deletetable"
   ],
-  "views/system/dict/index.vue": [
+  "views/platform/system/dict/index.vue": [
     "systemDictType:update",
     "systemDictType:page",
     "systemDictType:delete"
