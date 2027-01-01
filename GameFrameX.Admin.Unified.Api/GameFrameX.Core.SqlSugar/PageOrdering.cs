@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Linq.Expressions;
 using System.Reflection;
+using GameFrameX.Foundation.Orm.Entity;
 using SqlSugar;
 
 namespace GameFrameX.Core.SqlSugar;
@@ -17,10 +18,10 @@ namespace GameFrameX.Core.SqlSugar;
 public static class PageOrdering
 {
     /// <summary>通用默认排序字段：创建时间。</summary>
-    public const string DefaultSortField = "CreatedTime";
+    public const string DefaultSortField = nameof(EntityBase.CreatedTime);
 
     /// <summary>次序键：主排序字段同值时按主键降序。创建时间是时间戳，同一时刻写入的记录没有它则跨页顺序不稳定。</summary>
-    public const string TieBreakerField = "Id";
+    public const string TieBreakerField = nameof(EntityBase.Id);
 
     private static readonly ConcurrentDictionary<Type, Dictionary<string, PropertyInfo>> OutputProperties = new();
 
