@@ -62,8 +62,8 @@ import Message from 'primevue/message'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { platformPasswordPolicyConfigDetailPost, platformPasswordPolicyConfigUpdatePost } from '../../../../api/platformPasswordPolicyConfig'
 import type {PlatformPasswordPolicyConfigUpdateRequest} from '../../../../api/platformPasswordPolicyConfig/types'
-import {formatUnix} from '../../../../utils/formatTime.ts'
-import {showError, showSuccess} from '../../../../utils/message.ts'
+import {formatUnix} from '../../../../utils/formatTime'
+import {showError, showSuccess} from '../../../../utils/message'
 
 const loading = ref(false)
 const saving = ref(false)

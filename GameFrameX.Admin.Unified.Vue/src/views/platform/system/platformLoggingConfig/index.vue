@@ -142,8 +142,8 @@ import Textarea from 'primevue/textarea'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { platformLoggingConfigDetailPost, platformLoggingConfigUpdatePost } from '../../../../api/platformLoggingConfig'
 import type {PlatformLoggingConfigUpdateRequest} from '../../../../api/platformLoggingConfig/types'
-import {formatUnix} from '../../../../utils/formatTime.ts'
-import {showError, showSuccess} from '../../../../utils/message.ts'
+import {formatUnix} from '../../../../utils/formatTime'
+import {showError, showSuccess} from '../../../../utils/message'
 
 const loading = ref(false)
 const saving = ref(false)

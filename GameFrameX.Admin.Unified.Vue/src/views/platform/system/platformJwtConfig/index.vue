@@ -93,8 +93,8 @@ import Message from 'primevue/message'
 import Password from 'primevue/password'
 import Tag from 'primevue/tag'
 import { platformJwtConfigDetailPost, platformJwtConfigUpdatePost } from '../../../../api/platformJwtConfig'
-import {clearTokens} from '../../../../utils/request.ts'
-import {showConfirm, showSuccess} from '../../../../utils/message.ts'
+import {clearTokens} from '../../../../utils/request'
+import {showConfirm, showSuccess} from '../../../../utils/message'
 
 const router = useRouter()
 const loading = ref(false)

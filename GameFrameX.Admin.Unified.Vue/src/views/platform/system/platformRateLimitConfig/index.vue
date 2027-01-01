@@ -72,7 +72,7 @@ import Message from 'primevue/message'
 import Tag from 'primevue/tag'
 import ToggleSwitch from 'primevue/toggleswitch'
 import {platformRateLimitConfigDetailPost, platformRateLimitConfigUpdatePost} from '../../../../api/platformRateLimitConfig';
-import {showError, showSuccess} from '../../../../utils/message.ts'
+import {showError, showSuccess} from '../../../../utils/message'
 
 const loading = ref(false)
 const saving = ref(false)
