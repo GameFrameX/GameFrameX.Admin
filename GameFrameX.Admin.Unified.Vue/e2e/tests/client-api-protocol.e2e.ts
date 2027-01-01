@@ -59,7 +59,7 @@ test('Client.Api 旧作用域头被忽略', async ({ page }) => {
   await page.goto('/');
   await expectOverview(page);
   await navigateByMenu(page, 'Client API 策略', 'C 端交付');
-  await expect(page).toHaveURL(/#\/clientDelivery\/clientApiPolicyEntity/);
+  await expect(page).toHaveURL(/#\/application\/\d+\/clientDelivery\/clientApiPolicyEntity/);
   await expect(page.locator('.p-datatable')).toBeVisible();
   expect(policyPageRequested, '真实菜单页面应读取改名后的 Client.Api 策略接口').toBe(true);
 

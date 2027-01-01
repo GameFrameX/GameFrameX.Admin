@@ -190,8 +190,8 @@ export function menuRoot(page: Page, title: string) {
 }
 
 export async function expectOverview(page: Page): Promise<void> {
-  if (!/#\/dashboard\/home(?:[/?]|$)/.test(page.url())) await navigateByMenu(page, '运营首页', '总览');
-  await expect(page).toHaveURL(/#\/dashboard\/home(?:[/?]|$)/);
+  if (!/#\/application\/\d+\/dashboard\/home(?:[/?]|$)/.test(page.url())) await navigateByMenu(page, '运营首页', '总览');
+  await expect(page).toHaveURL(/#\/application\/\d+\/dashboard\/home(?:[/?]|$)/);
   await expect(page.getByRole('tab', {name: /^运营首页/})).toBeVisible();
   await expect(menuRoot(page, '总览')).toBeVisible();
 }
@@ -210,8 +210,8 @@ export async function logoutByMenu(page: Page): Promise<void> {
 }
 
 // C400 单实例账号直接登录；身份与菜单必须由真实表单登录建立。
-export async function signIn(page: Page, account: string, password: string, landing: 'menu' | 'application' = 'menu'): Promise<string> {
-  await page.goto('/#/login');
+export async function signIn(page: Page, account: string, password: string, landing: 'menu' | 'application' = 'menu', address = '/#/login'): Promise<string> {
+  await page.goto(address);
   await page.locator('#login-account').fill(account);
   await page.locator('#login-password').fill(password);
   const pending = waitForApiResponse(page, 'SystemAuth/Login');
@@ -230,6 +230,12 @@ function applicationSelector(page: Page) {
 }
 
 // 仅通过正式顶栏选择；调用者明确要求业务入口，登录本身不产生应用授权。
+export function currentApplicationRoot(page: Page): string {
+  const root = new URL(page.url()).hash.match(/^#(\/application\/\d+)\//)?.[1];
+  if (!root) throw new Error('当前地址缺少应用上下文');
+  return '/#' + root;
+}
+
 export async function selectTestApplication(page: Page, name = process.env.E2E_APPLICATION_NAME, applicationId?: string): Promise<void> {
   if (!name) throw new Error('E2E_APPLICATION_NAME 必须指定显式授权的回归应用');
   const selector = applicationSelector(page);
@@ -250,7 +256,7 @@ export async function selectTestApplication(page: Page, name = process.env.E2E_A
 export async function navigateApplicationAudit(page: Page, kind: string): Promise<void> {
   await navigateByMenu(page, '应用审计', '审计');
   await page.getByRole('group', { name: '日志类型', exact: true }).getByRole('button', { name: kind, exact: true }).click();
-  await expect(page).toHaveURL(/#\/audit\/application(?:[/?]|$)/);
+  await expect(page).toHaveURL(/#\/application\/\d+\/audit\/application(?:[/?]|$)/);
 }
 
 export async function openPlatformJobs(page: Page): Promise<void> {

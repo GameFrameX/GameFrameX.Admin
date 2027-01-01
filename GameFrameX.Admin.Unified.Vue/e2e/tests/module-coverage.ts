@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
 import { pageServerSelector, selectServerOption } from './server-selection';
-import { navigateByMenu, shot, sleep } from './helpers';
+import { navigateByMenu, shot, sleep, selectTestApplication } from './helpers';
 
 // —— 分模块覆盖扫描共用骨架（2026-10-20 套件重组；同日补动作层：搜索规则/详情/编辑回显/删除取消/下拉）——
 // 每个模块（侧边栏根面板）一个用例（modules/*.e2e.ts），本文件提供共用能力：
@@ -912,6 +912,8 @@ export async function sweepGroup(
       reports.push(skippedReport);
       continue;
     }
+    // 系统和审计分组跨平台及应用两种范围；从平台页回到本轮应用后继续核对原始清单。
+    if (page.url().includes('#/platform/') && process.env.E2E_APPLICATION_NAME) await selectTestApplication(page);
     reports.push(await sweepLeaf(page, leaf, issues, { actions, rootGroup: groupName }));
   }
 

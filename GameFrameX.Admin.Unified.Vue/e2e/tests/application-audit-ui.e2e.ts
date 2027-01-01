@@ -21,7 +21,7 @@ async function switchAuditApplication(page: Page) {
     response.request().headers()['x-application-id'] === required('B'));
   await selectTestApplication(page, 'Audit UI B', required('B'));
   expect((await loaded).status()).toBe(200);
-  await expect(page).toHaveURL(address);
+  await expect(page).toHaveURL(address.replace('/' + required('A') + '/', '/' + required('B') + '/'));
 }
 
 async function auditPage(page: Page, scope: 'application' | 'global') {
@@ -112,7 +112,7 @@ test('应用只读：仅应用菜单与查看动作，无导出清空及全局�
   await expect(page.getByRole('button', { name: '导出', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '清空', exact: true })).toHaveCount(0);
   await shot(page, 'application-read-only');
-  await page.goto('/#/audit/global');
+  await page.goto('/#/platform/audit/global');
   await expect(page.locator('.audit-page .p-datatable-tbody')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText('AUDITUI-PLATFORM-sensitive');
   await page.goto('/#/audit/logOperation');
@@ -137,7 +137,7 @@ test('均无查看权限：隐藏空审计父菜单，历史链接无数据', as
   const menus = await renderedMenuLeaves(page);
   expect(menus).not.toContain('应用审计');
   expect(menus).not.toContain('全局审计');
-  await page.goto('/#/audit/application');
+  await page.goto('/#/application/' + required('A') + '/audit/application');
   await expect(page.locator('.audit-page .p-datatable-tbody')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText('AUDITUI-A-visible');
   await shot(page, 'no-audit-permissions');

@@ -35,7 +35,7 @@ test.describe('单 shell 双向菜单边界', () => {
       expect(groups.find(group => group.group === '系统')?.leaves.sort()).toEqual([...SYSTEM_LEAVES_SUPERADMIN].sort());
       // 超管可进业务运营页（审计域只读页，无需区服选择）。
       await navigateApplicationAudit(page, '访问日志');
-      await expect(page).not.toHaveURL(/#\/dashboard/);
+      await expect(page).not.toHaveURL(/#\/application\/\d+\/dashboard/);
       await shot(page, 'boundary-superadmin-business-page');
     } finally {
       await page.context().close();

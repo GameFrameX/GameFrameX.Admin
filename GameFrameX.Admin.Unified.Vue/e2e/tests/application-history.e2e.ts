@@ -3,7 +3,7 @@ import { expect, type Page, type Request } from '@playwright/test';
 import { test, type CreateAnonymousPage } from './anonymous';
 import { writeFileSync } from 'node:fs';
 import { navigateByMenu, shot, signIn, selectTestApplication } from './helpers';
-import { restoreServerPreference } from './server-selection';
+import { openServerAddress } from './server-selection';
 import { readField } from './admin-stack';
 
 const application = (page: Page) => page.getByRole('combobox', { name: '选择应用', exact: true });
@@ -54,7 +54,7 @@ function observeMembershipRequest() {
   });
 }
 
-async function openWithServerPreference(page: Page, app: string, name: string, login?: () => Promise<string>) {
+async function openWithServerAddress(page: Page, app: string, name: string, login?: () => Promise<string>) {
   // 默认应用会在登录过程中加载区服，不能等登录结束才开始监听。
   const applicationId = login ? process.env.E2E_OPERATIONS_APPLICATION_ID : undefined;
   const listing = waitForApiResponse(page, 'GameArea/Page', 'POST',
@@ -68,8 +68,8 @@ async function openWithServerPreference(page: Page, app: string, name: string, l
   const area = areas.find(item => readField(item, 'name') === name);
   expect(area).toBeTruthy();
   const id = String(readField(area, 'id'));
-  const key = await restoreServerPreference(page, id, response.request().headers()['x-application-id']);
-  return { key, id };
+  await openServerAddress(page, id, response.request().headers()['x-application-id']);
+  return { id };
 }
 
 async function verifyMember(createAnonymousPage: CreateAnonymousPage, scenario: string, userId: string, withdraw: boolean, events: object[]) {
@@ -137,7 +137,7 @@ for (const scenario of scenarios) {
     const membership = latch();
     const oldResponseSettled = latch();
     try {
-      const preference = await openWithServerPreference(page, 'operations-edge-A', 'Operations A2',
+      const preference = await openWithServerAddress(page, 'operations-edge-A', 'Operations A2',
         () => signIn(page, 'history_' + scenario, process.env[prefix + '_PASSWORD']!));
       if (scenario === 'back') await navigateByMenu(page, '模板分类', '内容运营');
       await navigateByMenu(page, '玩家订单', '商业化');
@@ -169,7 +169,7 @@ for (const scenario of scenarios) {
       await snapshot(page, 'authorized-order-detail');
       if (['back', 'forward', 'allowed', 'failure'].includes(scenario)) {
         const trend = waitForApiResponse(page, 'GameHome/OnlineTrend');
-        await page.evaluate(() => { window.location.hash = '/dashboard/home'; });
+        await page.evaluate(() => { location.hash = location.hash.replace(/(\/application\/\d+)\/[^?]+/, '$1/dashboard/home'); });
         await trend;
         await page.waitForLoadState('networkidle');
         await expect(page.locator('.home-kpi').first()).toBeVisible();
@@ -197,7 +197,7 @@ for (const scenario of scenarios) {
       if (historyStep) await target.evaluate(() => { window.armHistoryFrames = true; });
       const navigation = scenario === 'tab' ? target.goto(saved) : scenario === 'reload' ? target.reload()
         : scenario === 'forward' ? target.goForward() : scenario === 'navigate'
-          ? target.evaluate(() => { window.location.hash = '/dashboard/home'; }) : target.goBack();
+          ? target.evaluate(() => { location.hash = location.hash.replace(/(\/application\/\d+)\/[^?]+/, '$1/dashboard/home'); }) : target.goBack();
       await checked.promise;
       try {
         const atRequest = await target.evaluate(() => window.historyMembershipProbe);
@@ -229,7 +229,7 @@ for (const scenario of scenarios) {
       if (scenario === 'allowed' || scenario === 'failure') {
         await expect(rows).toHaveCount(2);
         await expect(target.getByRole('dialog')).toHaveCount(0);
-        expect(await target.evaluate(key => JSON.parse(localStorage.getItem(key)!), preference.key)).toBe(preference.id);
+        await expect(target).toHaveURL(new RegExp('serverId=' + preference.id));
         if (scenario === 'allowed') {
           // 管理员核对成员、有权后退和下一次前进使用相同的回环 IP。
           await new Promise(resolve => setTimeout(resolve, 1100));
@@ -276,12 +276,12 @@ for (const scenario of scenarios) {
           await expect(target.locator('body')).not.toContainText(oldContent);
           await snapshot(target, 'old-response-released');
         }
-        expect(await target.evaluate(key => localStorage.getItem(key), preference.key)).toBeNull();
-        const bPreference = await openWithServerPreference(target, 'operations-edge-B', 'Operations B1');
+        await expect(target).not.toHaveURL(/serverId=/);
+        const bPreference = await openWithServerAddress(target, 'operations-edge-B', 'Operations B1');
         await navigateByMenu(target, '玩家订单', '商业化');
         await expect(target.getByRole('row').filter({ hasText: 'operations-order-hidden' })).toBeVisible();
         await expect(target.locator('body')).not.toContainText(oldContent);
-        expect(await target.evaluate(key => JSON.parse(localStorage.getItem(key)!), bPreference.key)).toBe(bPreference.id);
+        await expect(target).toHaveURL(new RegExp('serverId=' + bPreference.id));
         if (scenario === 'tab') {
           const finished = page.waitForEvent('requestfinished', { predicate: req => req.url().includes('/api/GamePlayerOrder/Summary') });
           delayed.release();
@@ -292,24 +292,20 @@ for (const scenario of scenarios) {
           await expect(target.locator('body')).not.toContainText(oldContent);
           await snapshot(target, 'new-tab-after-original-response');
           const recheck = waitForApiResponse(page, 'Application/MyList');
-          await page.evaluate(() => { location.hash = '/dashboard/home'; });
+          await page.evaluate(() => { location.hash = location.hash.replace(/(\/application\/\d+)\/[^?]+/, '$1/dashboard/home'); });
           expect((await recheck).ok()).toBe(true);
-          await expect(page).toHaveURL(/#\/application-context$/);
+          await expect(page).toHaveURL(/#\/platform\/application\/context$/);
           await expect(page.locator('body')).not.toContainText(oldContent);
           await snapshot(page, 'original-tab-after-navigation');
         }
       }
       await snapshot(target, 'final');
       if (scenario === 'back') {
-        // B 的订单页之前是选择页，再前一项来自 A 的模板分类；同一账号在 B 也有该菜单。
-        await target.goBack();
-        await expect(target).toHaveURL(/#\/application-context$/);
         const rechecked = waitForApiResponse(target, 'Application/MyList');
         await target.goBack();
         expect((await rechecked).ok()).toBe(true);
-        await expect(target).toHaveURL(/#\/application-context$/);
         await expect(application(target)).toContainText('operations-edge-B');
-        await expect(target.locator('body')).not.toContainText(/operations-A-marker|operations-B-marker/);
+        await expect(target.locator('body')).not.toContainText('operations-A-marker');
         await snapshot(target, 'old-entry-after-B');
       }
       for (const path of ['/api/Application/MyList', '/api/GlobalMenu/OwnButtonPermList', '/api/GlobalMenu/LoginMenuTree']) {

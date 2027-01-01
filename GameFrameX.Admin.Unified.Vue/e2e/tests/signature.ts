@@ -8,7 +8,7 @@ export async function verifySignatureUpload(page: Page, uploadedLabel: string, r
   await userMenuButton(page).click();
   const profile = waitForApiResponse(page, 'User/BaseInfo', 'GET');
   await page.locator('.p-menu-overlay').getByText('个人中心', { exact: true }).click();
-  await expect(page).toHaveURL(/#\/system\/userCenter/);
+  await expect(page).toHaveURL(/#\/platform\/system\/userCenter/);
   await expectApiSuccess(await profile);
 
   const upload = waitForApiResponse(page, 'File/UploadSignature', 'POST', undefined, 30_000);

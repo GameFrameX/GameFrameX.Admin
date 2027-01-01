@@ -4,7 +4,7 @@ import { readField } from './admin-stack';
 import { pageServerSelector, selectServerOption } from './server-selection';
 import { createHmac, createHash } from 'node:crypto';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { ADMIN_ROOTS, ADMIN_STATE, expectOverview, navigateByMenu, navigateApplicationAudit, shot, signIn, logoutByMenu, selectTestApplication } from './helpers';
+import { ADMIN_ROOTS, ADMIN_STATE, expectOverview, navigateByMenu, navigateApplicationAudit, shot, signIn, logoutByMenu, selectTestApplication, currentApplicationRoot } from './helpers';
 import { renderedMenuGroups } from './module-coverage';
 
 //  / 集成轮专项断言（第 1 轮 a–g + 第 2 轮 h/i/j）。
@@ -44,16 +44,16 @@ anonymousTest('a 登录表单无租户字段且双身份表单登录', async ({ 
 
 // —— (c) 改名后的 8 个页面经真实菜单打开、请求改名后的接口、表格渲染 ——
 const RENAMED_PAGES = [
-  { leaf: '广告回调验签', root: 'C 端交付', urlPart: /#\/clientDelivery\/advertisementCallbackConfigEntity/, api: '/api/AdvertisementCallbackConfig/Page' },
-  { leaf: '传输签名密钥', root: 'C 端交付', urlPart: /#\/clientDelivery\/appSignatureKeyEntity/, api: '/api/AppSignatureKey/Page' },
-  { leaf: '渠道定义', root: 'C 端交付', urlPart: /#\/clientDelivery\/channelDefinition/, api: '/api/ChannelDefinition/Page' },
-  { leaf: 'Client API 策略', root: 'C 端交付', urlPart: /#\/clientDelivery\/clientApiPolicyEntity/, api: '/api/ClientApiPolicy/Page' },
-  { leaf: '登录票据密钥', root: 'C 端交付', urlPart: /#\/clientDelivery\/gameLoginTicketKeyEntity/, api: '/api/GameLoginTicketKey/Page' },
-  { leaf: '会话密钥', root: 'C 端交付', urlPart: /#\/clientDelivery\/sessionKeyEntity/, api: '/api/SessionKey/Page' },
-  { leaf: '对象存储配置', root: '系统', urlPart: /#\/system\/objectStorageConfigEntity/, api: '/api/ObjectStorageConfig/Page' },
+  { leaf: '广告回调验签', root: 'C 端交付', urlPart: /#\/application\/\d+\/clientDelivery\/advertisementCallbackConfigEntity/, api: '/api/AdvertisementCallbackConfig/Page' },
+  { leaf: '传输签名密钥', root: 'C 端交付', urlPart: /#\/application\/\d+\/clientDelivery\/appSignatureKeyEntity/, api: '/api/AppSignatureKey/Page' },
+  { leaf: '渠道定义', root: 'C 端交付', urlPart: /#\/application\/\d+\/clientDelivery\/channelDefinition/, api: '/api/ChannelDefinition/Page' },
+  { leaf: 'Client API 策略', root: 'C 端交付', urlPart: /#\/application\/\d+\/clientDelivery\/clientApiPolicyEntity/, api: '/api/ClientApiPolicy/Page' },
+  { leaf: '登录票据密钥', root: 'C 端交付', urlPart: /#\/application\/\d+\/clientDelivery\/gameLoginTicketKeyEntity/, api: '/api/GameLoginTicketKey/Page' },
+  { leaf: '会话密钥', root: 'C 端交付', urlPart: /#\/application\/\d+\/clientDelivery\/sessionKeyEntity/, api: '/api/SessionKey/Page' },
+  { leaf: '对象存储配置', root: '系统', urlPart: /#\/platform\/system\/objectStorageConfigEntity/, api: '/api/ObjectStorageConfig/Page' },
 ] as const;
 // 广告奖励账本为设计内隐藏页（种子 IsHide=true，与玩家订单履约同款先例，侧边栏不露出）——URL 直达验证
-const HIDDEN_RENAMED_PAGE = { urlPart: /#\/clientDelivery\/gameAdvertisementRewardEntity/, api: '/api/GameAdvertisementReward/Page' };
+const HIDDEN_RENAMED_PAGE = { urlPart: /#\/application\/\d+\/clientDelivery\/gameAdvertisementRewardEntity/, api: '/api/GameAdvertisementReward/Page' };
 
 test('c 改名页面经真实菜单请求改名接口并渲染表格', async ({ page }) => {
   // 所有路由拦截在导航前注册：SPA hash 导航与页面挂载时序不定，后注册可能漏掉首个请求
@@ -77,6 +77,7 @@ test('c 改名页面经真实菜单请求改名接口并渲染表格', async ({ 
 
   await page.goto('/');
   await expectOverview(page);
+  const applicationRoot = currentApplicationRoot(page);
   for (const item of RENAMED_PAGES) {
     try {
       await navigateByMenu(page, item.leaf, item.root);
@@ -93,7 +94,7 @@ test('c 改名页面经真实菜单请求改名接口并渲染表格', async ({ 
   }
 
   // 隐藏页（广告奖励账本，设计内 IsHide）经 URL 直达：同样请求改名接口并渲染表格
-  await page.goto('/#/clientDelivery/gameAdvertisementRewardEntity');
+  await page.goto(applicationRoot + '/clientDelivery/gameAdvertisementRewardEntity');
   await expect(page).toHaveURL(HIDDEN_RENAMED_PAGE.urlPart);
   await expect(page.locator('.p-datatable')).toBeVisible();
   await expect.poll(() => apiHits.get(HIDDEN_RENAMED_PAGE.api) === true, { timeout: 15_000 })
@@ -168,7 +169,7 @@ test('e 日志审计页无 TenantId 列且有数据行', async ({ page }) => {
   await expectOverview(page);
   for (const leaf of LOG_PAGES) {
     await navigateApplicationAudit(page, leaf);
-    await expect(page).toHaveURL(/#\/audit\//);
+    await expect(page).toHaveURL(/#\/application\/\d+\/audit\//);
     await expect(page.locator('.p-datatable')).toBeVisible();
     const headers = await page.locator('.p-datatable-thead th').allTextContents();
     expect(headers.filter(header => /tenant/i.test(header)), `${leaf} 不得有 TenantId 列`).toHaveLength(0);
@@ -240,7 +241,7 @@ paymentTest('f 支付配置回调地址为应用和分包固定路径', async ({
   }
   const loaded = waitForApiResponse(page, 'GamePaymentConfig/Page', 'POST', response => response.ok());
   await navigateByMenu(page, '支付配置', 'C 端交付');
-  await expect(page).toHaveURL(/#\/clientDelivery\/gamePaymentConfigEntity/);
+  await expect(page).toHaveURL(/#\/application\/\d+\/clientDelivery\/gamePaymentConfigEntity/);
   await expect(page.locator('.p-datatable')).toBeVisible();
   await loaded;
   await page.locator('.payment-scope-pkg').click();

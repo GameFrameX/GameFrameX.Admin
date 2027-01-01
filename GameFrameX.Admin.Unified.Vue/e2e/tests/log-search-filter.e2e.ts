@@ -18,7 +18,7 @@ test('操作日志搜索关键词随查询请求发出', async ({ page }) => {
   await page.goto('/');
   await expectOverview(page);
   await navigateApplicationAudit(page, '操作日志');
-  await expect(page).toHaveURL(/#\/audit\//);
+  await expect(page).toHaveURL(/#\/application\/\d+\/audit\//);
   await expect(page.locator('.p-datatable-tbody')).toContainText('admin', { timeout: 20_000 });
 
   // 清空捕获（页面加载已触发过一次分页），再由回车触发带关键词的查询

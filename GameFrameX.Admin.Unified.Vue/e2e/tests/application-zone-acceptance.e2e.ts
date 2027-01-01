@@ -61,7 +61,7 @@ for (const kind of ['ZERO', 'PLATFORM'] as const) {
       await shot(page, 'platform-account-management-without-application-grants');
     }
     // 仅越权旧链接测试允许直达；正常业务导航始终通过真实菜单。
-    await page.goto('/#/serverCenter/gameAreaEntity');
+    await page.goto('/#/application/' + setting('E2E_ZONES_A') + '/serverCenter/gameAreaEntity');
     await expect(page.locator('.gameAreaEntity-container')).toHaveCount(0);
     await shot(page, `${kind.toLowerCase()}-old-area-link-denied`);
   });

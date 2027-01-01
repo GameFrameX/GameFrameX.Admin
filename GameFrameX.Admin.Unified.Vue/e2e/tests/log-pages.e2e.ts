@@ -30,7 +30,7 @@ test.describe('日志页面渲染', () => {
       await page.goto('/');
       await expectOverview(page);
       await navigateApplicationAudit(page, c.menuItem);
-      await expect(page).toHaveURL(/#\/audit\//);
+      await expect(page).toHaveURL(/#\/application\/\d+\/audit\//);
 
       // 表体出现账号名 = 分页 API 响应已被应用处理并渲染（仅成功才有数据行）
       await expect(page.locator('.p-datatable-tbody')).toContainText('admin', { timeout: 20_000 });

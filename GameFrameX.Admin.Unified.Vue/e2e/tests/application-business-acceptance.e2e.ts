@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 import { expect, type APIResponse, type Page, type Response } from '@playwright/test';
 import { test, type CreateAnonymousPage } from './anonymous';
 import { readField } from './admin-stack';
-import { navigateByMenu, renderedMenuLeaves, shot, signIn, selectTestApplication } from './helpers';
+import { navigateByMenu, renderedMenuLeaves, shot, signIn, selectTestApplication, currentApplicationRoot } from './helpers';
 
 test.setTimeout(90_000);
 
@@ -816,7 +816,7 @@ test('账本导出仅包含当前应用的授权列并保留长标识', async ({
         await page.getByRole('link', { name: '玩家订单履约', exact: true }).click();
       } else {
         // 广告奖励账本是隐藏路由，无侧栏菜单。
-        await page.goto('/#/clientDelivery/gameAdvertisementRewardEntity');
+        await page.goto(currentApplicationRoot(page) + '/clientDelivery/gameAdvertisementRewardEntity');
       }
       await success(await listed);
       await expect(page.getByRole('row').filter({ hasText: marker + 'B' })).toBeVisible();

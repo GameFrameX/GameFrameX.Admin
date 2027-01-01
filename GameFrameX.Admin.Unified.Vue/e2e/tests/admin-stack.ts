@@ -127,6 +127,7 @@ export async function findAccountId(page: Page, account: string): Promise<string
 }
 
 export async function grantTestApplicationAdministrator(page: Page, userId: string, account: string): Promise<void> {
+  await selectTestApplication(page);
   await navigateByMenu(page, '应用成员', '系统');
   const pendingRoles = waitForApiResponse(page, 'ApplicationMember/GrantableRoles');
   await page.getByRole('button', { name: '授予角色', exact: true }).first().click();
@@ -148,8 +149,6 @@ export async function grantTestApplicationAdministrator(page: Page, userId: stri
   expect((await response.json()).code).toBe(0);
   expect(response.request().postDataJSON().userId).toBe(userId);
   await expect(dialog).toBeHidden();
-  await selectTestApplication(page);
-  await navigateByMenu(page, '应用成员', '系统');
   // 精确匹配账号单元格：superadmin 等包含 admin 的账号名不得被误命中。
   await expect(page.getByRole('row').filter({ has: page.getByRole('cell', { name: account, exact: true }) })).toBeVisible();
   await shot(page, 'explicit-application-member-grant');

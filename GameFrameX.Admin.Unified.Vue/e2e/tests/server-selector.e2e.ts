@@ -2,12 +2,12 @@ import { waitForApiResponse } from './api-response';
 import { test, expect, type Route } from '@playwright/test';
 import { ADMIN_STATE, SUPERADMIN_STATE, expectOverview, navigateByMenu, shot } from './helpers';
 import { installApiRecorder, readApiRecords, apiAnomalies } from './module-coverage';
-import { pageServerSelector, restoreServerPreference, selectServerOption } from './server-selection';
+import { pageServerSelector, openServerAddress, selectServerOption } from './server-selection';
 import { readField } from './admin-stack';
 
 // 区服选项来自真实页面发出的 GameArea/Page；只 mock 在线业务响应，避免依赖游戏服在线状态。
 // mock 不发请求也不改变 serverId，记录器与 DOM 指标共同验证页面实际使用的上下文。
-test('既有区服偏好、页内切换隔离与刷新持久化', async ({ page }) => {
+test('区服地址、菜单继承与刷新后恢复', async ({ page }) => {
   const servers = new Map<string, string>();
   let applicationId = '';
   page.on('response', response => {
@@ -46,7 +46,7 @@ test('既有区服偏好、页内切换隔离与刷新持久化', async ({ page 
   const [first, second] = [...servers.entries()];
   expect(first[1]).not.toBe(second[1]);
   expect(applicationId).toBeTruthy();
-  const preference = await restoreServerPreference(page, first[0], applicationId);
+  await openServerAddress(page, first[0], applicationId);
   await expect(page.locator('.layout-topbar .server-selector')).toHaveCount(0);
   await navigateByMenu(page, '在线总览', '在线运维');
 
@@ -69,24 +69,24 @@ test('既有区服偏好、页内切换隔离与刷新持久化', async ({ page 
   await selectServerOption(page, localSelector, second[1]);
   await expectServerPayload('/OnlineOverviewQuery/Snapshot', second[0], recordCount);
   await expect(page.locator('[data-metric="onlinePlayerCount"]')).toHaveText('102');
-  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!), preference)).toBe(first[0]);
+  await expect(page).toHaveURL(new RegExp('serverId=' + second[0] + '$'));
   await shot(page, 'server-local-override');
 
   const beforeOtherPage = (await readApiRecords(page)).length;
   await navigateByMenu(page, '资产流水', '在线运维');
-  await expectServerPayload('/OnlineAssetLedgerQuery/Page', first[0], beforeOtherPage);
-  await expect(pageServerSelector(page).getByRole('combobox')).toContainText(first[1]);
+  await expectServerPayload('/OnlineAssetLedgerQuery/Page', second[0], beforeOtherPage);
+  await expect(pageServerSelector(page).getByRole('combobox')).toContainText(second[1]);
   expect(apiAnomalies(await readApiRecords(page))).toEqual([]);
   await shot(page, 'server-other-page-inherits-global');
   const beforeOverride = (await readApiRecords(page)).length;
-  await selectServerOption(page, pageServerSelector(page), second[1]);
-  await expectServerPayload('/OnlineAssetLedgerQuery/Page', second[0], beforeOverride);
+  await selectServerOption(page, pageServerSelector(page), first[1]);
+  await expectServerPayload('/OnlineAssetLedgerQuery/Page', first[0], beforeOverride);
 
   await page.reload();
   await expect(pageServerSelector(page).getByRole('combobox')).toContainText(first[1]);
   await expectServerPayload('/OnlineAssetLedgerQuery/Page', first[0]);
   expect(apiAnomalies(await readApiRecords(page))).toEqual([]);
-  // 新文档内的局部覆盖退场；返回在线总览也继承持久化的全局服。
+  // 刷新与同应用菜单跳转保留 URL 中已经校验的区服。
   await navigateByMenu(page, '在线总览', '在线运维');
   await expectServerPayload('/OnlineOverviewQuery/Snapshot', first[0]);
   await expect(page.locator('[data-metric="onlinePlayerCount"]')).toHaveText('101');
@@ -101,11 +101,13 @@ test('既有区服偏好、页内切换隔离与刷新持久化', async ({ page 
   await expect.poll(() => Boolean(delayedRoute)).toBe(true);
   await selectServerOption(page, refreshedLocalSelector, second[1]);
   await expect(page.locator('[data-metric="onlinePlayerCount"]')).toHaveText('102');
-  const oldResponse = waitForApiResponse(page, 'OnlineOverviewQuery/Snapshot', 'POST',
-    response => String(response.request().postDataJSON()?.serverId) === first[0]);
+  // 路由切换可能已取消旧请求，直接跟踪被拦截的请求，避免错过取消事件。
+  const oldRequest = delayedRoute!.request();
   await delayedRoute!.fulfill({ json: { code: 0, data: { onlinePlayerCount: 999, sessionCount: 0,
     matchCount: 0, reconnectRate: 0, queueSummaries: [], serverTime: 1793808000 } } });
-  await (await oldResponse).finished();
+  const oldResponse = await oldRequest.response();
+  if (oldResponse) await oldResponse.finished();
+  else expect(oldRequest.failure()).toBeTruthy();
   await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   await expect(page.locator('[data-metric="onlinePlayerCount"]')).toHaveText('102');
   await shot(page, 'server-delayed-response-does-not-overwrite');

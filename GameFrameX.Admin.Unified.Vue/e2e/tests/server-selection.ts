@@ -17,19 +17,17 @@ export async function selectServerOption(page: Page, selector: Locator, name?: s
   return selectedName;
 }
 
-// 模拟上线前已保存的偏好，刷新后由产品重新按账号、应用和授权区服校验。
-export async function restoreServerPreference(page: Page, serverId: string, applicationId: string): Promise<string> {
-  const key = await page.evaluate(({ serverId, applicationId }) => {
-    const keys = Object.keys(localStorage).filter(key =>
-      key.includes(':selectedApplication:') && JSON.parse(localStorage.getItem(key)!) === applicationId);
-    if (keys.length !== 1) throw new Error('需要唯一的当前测试账号和应用');
-    const key = keys[0].replace(':selectedApplication:', ':selectedServerId:') + ':' + applicationId;
-    localStorage.setItem(key, JSON.stringify(serverId));
-    return key;
-  }, { serverId, applicationId });
+// 将已授权的区服写入当前应用地址，刷新后由路由守卫再次验证。
+export async function openServerAddress(page: Page, serverId: string, applicationId: string): Promise<void> {
+  const address = new URL(page.url());
+  const route = new URL(address.hash.slice(1), address.origin);
+  expect(route.pathname.startsWith('/application/' + applicationId + '/')).toBe(true);
+  route.searchParams.set('serverId', serverId);
+  address.hash = route.pathname + route.search;
+  await page.goto(address.href);
   const authorized = waitForApiResponse(page, 'GameArea/Page', 'POST',
     response => response.request().headers()['x-application-id'] === applicationId);
   await page.reload();
   expect((await (await authorized).json()).code).toBe(0);
-  return key;
+  await expect(page).toHaveURL(address.href);
 }

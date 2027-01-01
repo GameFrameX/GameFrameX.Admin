@@ -11,7 +11,7 @@ test('应用邮件分类读取：真实菜单仅渲染当前应用两条记录�
   const api = process.env.E2E_ADMIN_API_URL!;
   expect(new URL(api).hostname).toBe('127.0.0.1');
   const token = await signIn(page, process.env.E2E_SUPERADMIN_ACCOUNT!, process.env.E2E_SUPERADMIN_PASSWORD!, 'application');
-  await expect(page).toHaveURL(/#\/application-context/);
+  await expect(page).toHaveURL(/#\/platform\/application\/context/);
   await expect(page.getByRole('status').getByText('暂无已授权应用', { exact: true })).toBeVisible();
   const suffix = Date.now().toString(36);
   const post = async (route: string, data: unknown, applicationId?: number) => {
