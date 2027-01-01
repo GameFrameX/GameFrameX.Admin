@@ -328,7 +328,7 @@ Vite 시작 시 이 값들을 `public/config/config.js`의 `window.__env__`에 �
 
 ### 로그인과 메뉴 등록
 
-브라우저에서 로그인 페이지 확인 → 계정 입력 → 프런트엔드가 `/api/systemAuth/login` 전송 → 백엔드 검증 + JWT 발급 → 프런트엔드가 token을 `localStorage`에 저장 → `/dashboard/home`으로 이동.
+브라우저에서 로그인 페이지 확인 → 계정 입력 → 프런트엔드가 `/api/systemAuth/login` 전송 → 백엔드 검증 + JWT 발급 → 프런트엔드가 token을 `localStorage`에 저장 → `/application/:applicationId/dashboard/home`으로 이동.
 
 라우트 가드 `router.beforeEach`（`src/router/index.ts`）가 "아직 메뉴가 없다"고 판단하면 두 인터페이스를 병렬로 가져옵니다:
 
@@ -456,7 +456,7 @@ export const pageX = (params: PageParams) =>
 ### 1. 파일 생성
 
 ```
-src/views/system/demo/
+src/views/platform/system/demo/
 ├── index.vue          # 목록 페이지
 └── component/
     └── editDemo.vue   # 추가/수정 다이얼로그
@@ -464,7 +464,7 @@ src/views/system/demo/
 
 ### 2. 목록 페이지 작성
 
-`src/views/system/demo/index.vue`의 핵심 구조 (전체 스타일은 생략):
+`src/views/platform/system/demo/index.vue`의 핵심 구조 (전체 스타일은 생략):
 
 ```vue
 <template>
@@ -545,7 +545,7 @@ onMounted(handleQuery)
 
 ### 3. 다이얼로그 작성
 
-`src/views/system/demo/component/editDemo.vue`:
+`src/views/platform/system/demo/component/editDemo.vue`:
 
 ```vue
 <template>
@@ -603,9 +603,9 @@ src/i18n/pages/system/demo/
 코드는 끝났지만 아직 페이지가 보이지 않습니다——메뉴는 백엔드가 관리합니다. 백엔드 담당자에게 알려주세요:
 
 ```
-path:        /system/demo
+path:        /platform/system/demo
 name:        systemDemo
-component:   /system/demo/index       ← src/views/ 내 경로와 일치해야 함
+component:   /platform/system/demo/index       ← src/views/ 내 경로와 일치해야 함
 title:       通知公告
 titleCode:   system.demo.title        ← zh-cn.ts에 존재해야 함
 parent:      /system
@@ -634,7 +634,7 @@ git push
 
 | 분류 | 스타일 | 예시 |
 |---|---|---|
-| 뷰 디렉터리 / 파일 | kebab-case | `src/views/system/user/index.vue` |
+| 뷰 디렉터리 / 파일 | kebab-case | `src/views/platform/system/user/index.vue` |
 | API 모듈 디렉터리 | camelCase (백엔드 swagger tag) | `src/api/systemUser/` |
 | Pinia store 파일 | camelCase | `themeConfig.ts` |
 | Composables 파일 | `useXxx` | `useEditDialog.ts` |

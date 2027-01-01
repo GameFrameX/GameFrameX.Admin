@@ -327,7 +327,7 @@ Vite 啟動時會把這些值寫入 `public/config/config.js` 的 `window.__env_
 
 ### 登入與選單註冊
 
-打開瀏覽器看到登入頁 → 輸入帳號 → 前端發 `/api/systemAuth/login` → 後端校驗 + 簽發 JWT → 前端把 token 存 `localStorage` → 跳到 `/dashboard/home`。
+打開瀏覽器看到登入頁 → 輸入帳號 → 前端發 `/api/systemAuth/login` → 後端校驗 + 簽發 JWT → 前端把 token 存 `localStorage` → 跳到 `/application/:applicationId/dashboard/home`。
 
 路由守衛 `router.beforeEach`（`src/router/index.ts`）發現「我還沒有選單」，並行拉兩個介面：
 
@@ -455,7 +455,7 @@ export const pageX = (params: PageParams) =>
 ### 1. 建檔案
 
 ```
-src/views/system/demo/
+src/views/platform/system/demo/
 ├── index.vue # 列表頁
 └── component/
     └── editDemo.vue # 新增/編輯彈窗
@@ -463,7 +463,7 @@ src/views/system/demo/
 
 ### 2. 寫列表頁
 
-`src/views/system/demo/index.vue` 的核心結構（不展示完整樣式）：
+`src/views/platform/system/demo/index.vue` 的核心結構（不展示完整樣式）：
 
 ```vue
 <template>
@@ -544,7 +544,7 @@ onMounted(handleQuery)
 
 ### 3. 寫彈窗
 
-`src/views/system/demo/component/editDemo.vue`：
+`src/views/platform/system/demo/component/editDemo.vue`：
 
 ```vue
 <template>
@@ -602,9 +602,9 @@ src/i18n/pages/system/demo/
 程式碼寫完了但你還看不到頁面——選單是後端管的。告訴後端同學：
 
 ```
-path: /system/demo
+path: /platform/system/demo
 name: systemDemo
-component: /system/demo/index ← 要和 src/views/ 裡路徑一致
+component: /platform/system/demo/index ← 要和 src/views/ 裡路徑一致
 title: 通知公告
 titleCode: system.demo.title ← 要在 zh-cn.ts 裡存在
 parent: /system
@@ -633,7 +633,7 @@ git push
 
 | 類別 | 風格 | 示例 |
 |---|---|---|
-| 視圖目錄 / 檔案 | kebab-case | `src/views/system/user/index.vue` |
+| 視圖目錄 / 檔案 | kebab-case | `src/views/platform/system/user/index.vue` |
 | API 模組目錄 | camelCase（後端 swagger tag） | `src/api/systemUser/` |
 | Pinia store 檔案 | camelCase | `themeConfig.ts` |
 | Composables 檔案 | `useXxx` | `useEditDialog.ts` |

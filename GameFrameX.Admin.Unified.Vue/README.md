@@ -329,7 +329,7 @@ At startup Vite writes these values into `window.__env__` in `public/config/conf
 
 ### Login and menu registration
 
-Open the browser, see the login page → enter credentials → the frontend calls `/api/systemAuth/login` → the backend validates and issues a JWT → the frontend stores the token in `localStorage` → redirects to `/dashboard/home`.
+Open the browser, see the login page → enter credentials → the frontend calls `/api/systemAuth/login` → the backend validates and issues a JWT → the frontend stores the token in `localStorage` → redirects to `/application/:applicationId/dashboard/home`.
 
 The route guard `router.beforeEach` (`src/router/index.ts`) notices "I have no menus yet" and fetches two endpoints in parallel:
 
@@ -457,7 +457,7 @@ Follow along; once done you will have mastered 80% of the daily work. Let's add 
 ### 1. Create the files
 
 ```
-src/views/system/demo/
+src/views/platform/system/demo/
 ├── index.vue          # List page
 └── component/
     └── editDemo.vue   # Add/edit dialog
@@ -465,7 +465,7 @@ src/views/system/demo/
 
 ### 2. Write the list page
 
-The core structure of `src/views/system/demo/index.vue` (full styles omitted):
+The core structure of `src/views/platform/system/demo/index.vue` (full styles omitted):
 
 ```vue
 <template>
@@ -546,7 +546,7 @@ onMounted(handleQuery)
 
 ### 3. Write the dialog
 
-`src/views/system/demo/component/editDemo.vue`:
+`src/views/platform/system/demo/component/editDemo.vue`:
 
 ```vue
 <template>
@@ -604,9 +604,9 @@ If any one is missing, `pnpm run lint:i18n` fails.
 The code is done but you still can't see the page — menus belong to the backend. Tell your backend colleague:
 
 ```
-path:        /system/demo
+path:        /platform/system/demo
 name:        systemDemo
-component:   /system/demo/index       ← must match the path under src/views/
+component:   /platform/system/demo/index       ← must match the path under src/views/
 title:       通知公告
 titleCode:   system.demo.title        ← must exist in zh-cn.ts
 parent:      /system
@@ -635,7 +635,7 @@ If `pnpm run quality` fails, fix per the errors: missing i18n keys → add trans
 
 | Category | Style | Example |
 |---|---|---|
-| View directories / files | kebab-case | `src/views/system/user/index.vue` |
+| View directories / files | kebab-case | `src/views/platform/system/user/index.vue` |
 | API module directories | camelCase (backend swagger tag) | `src/api/systemUser/` |
 | Pinia store files | camelCase | `themeConfig.ts` |
 | Composables files | `useXxx` | `useEditDialog.ts` |

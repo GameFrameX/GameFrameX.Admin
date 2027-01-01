@@ -86,7 +86,7 @@ motion:
 
 - **文档层级**：
   - 本文件（源码仓根目录 `DESIGN.md`）是 **GameFrameX Admin 全控制台** 的视觉、布局、组件、交互与 AI 验收统一规范，由 `gfx-doc` 变更 `C417` 登记维护。
-  - `GameFrameX.Admin.Unified.Vue/DESIGN.md`（配套 `GameFrameX.Admin.Unified.Vue/PRODUCT.md`）为 **登录门面子契约**，仅规范 `GameFrameX.Admin.Unified.Vue/src/views/login/` 的「纸面剧作卡」特化视觉装置（三张图纸插画、四角注册标记、盖章动效），在令牌、对比度与无障碍纪律上与本文件一致。
+  - `GameFrameX.Admin.Unified.Vue/DESIGN.md`（配套 `GameFrameX.Admin.Unified.Vue/PRODUCT.md`）为 **登录门面子契约**，仅规范 `GameFrameX.Admin.Unified.Vue/src/views/public/login/` 的「纸面剧作卡」特化视觉装置（三张图纸插画、四角注册标记、盖章动效），在令牌、对比度与无障碍纪律上与本文件一致。
 - **跨仓与无软链双向定位（可移植约定，不写死临时工作区路径）**：
   - **环境 1 · 无 `gfx-doc` 软链的主工作区检出（如新克隆；或从前端子目录 `GameFrameX.Admin.Unified.Vue/` 出发）**：
     - 定位本仓根规范：`REPO_ROOT="$(git rev-parse --show-toplevel)"` → `"$REPO_ROOT/DESIGN.md"`（登录门面子契约：`"${REPO_ROOT}/GameFrameX.Admin.Unified.Vue/DESIGN.md"`）；
@@ -124,7 +124,7 @@ motion:
   - **1 级（上游基座）**：`@primevue/themes/aura` + `primeflex/primeflex.css` + `primeicons/primeicons.css`；
   - **2 级（品牌预设层）**：`GameFrameX.Admin.Unified.Vue/src/main.ts` 的 `definePreset(Aura, { semantic: { primary: brandPrimaryPalette } })` 与 `darkModeSelector: '.dark'`；
   - **3 级（项目全局本地扩展层）**：`GameFrameX.Admin.Unified.Vue/src/theme/`（`brand.ts` 11 阶色板、`colors.ts` Canvas 图表色、`breakpoints.scss` 3 档断点、`z-index.scss` 6 档刻度、`primevue-overrides.scss` 全局排版/`.font-mono`/`.tabular-nums`/`.grid-cols-2|4`/`.p-toast` 窄屏限宽/`prefers-reduced-motion`、`common/transition.scss`、`mixins/index.scss`）；
-  - **4 级（壳层、共享组件与特化页本地扩展层）**：`GameFrameX.Admin.Unified.Vue/src/layout/splitter/`（制图纸工作台 `--desk-paper`/`--desk-grid`）、`GameFrameX.Admin.Unified.Vue/src/components/*`（`CrudDataTable`/`BaseEditDialog`/`FieldGroup`/`FieldHelp`/`AppConfirmDialog`/`ServerSelector`）及登录门面特化层 `GameFrameX.Admin.Unified.Vue/src/views/login/`。
+  - **4 级（壳层、共享组件与特化页本地扩展层）**：`GameFrameX.Admin.Unified.Vue/src/layout/splitter/`（制图纸工作台 `--desk-paper`/`--desk-grid`）、`GameFrameX.Admin.Unified.Vue/src/components/*`（`CrudDataTable`/`BaseEditDialog`/`FieldGroup`/`FieldHelp`/`AppConfirmDialog`/`ServerSelector`）及登录门面特化层 `GameFrameX.Admin.Unified.Vue/src/views/public/login/`。
 - **反馈与确认的本地扩展**：Ant Design 原始规范定义「提示 / 过程 / 结果」**3 级**反馈模型；本项目针对游戏运营高危操作（封禁/停服/发奖/合服），在 §7.2 本地扩展为 **L1–L4 四级反馈体系**，并在 §11.3 配套 **L1–L4 四级危险操作确认矩阵**。
 
 ### 3) 原始参考资料核对与原创转化边界
@@ -158,7 +158,7 @@ motion:
   - 导航、顶栏、分割线主动降噪，把视觉焦点留给数据表、状态异常与高风险确认信息；
   - 品牌蓝 `#03538F`（色阶 `500`）只承担主动作（Primary CTA）、当前焦点与主数据系列，不铺大面积高饱和彩底；
   - 动效极度克制，仅用于状态切换确认（如侧栏 250ms 折叠、按钮按压），拒绝纯装饰动画。
-- **门面与后台的视觉边界**：登录页（`GameFrameX.Admin.Unified.Vue/src/views/login/`）的三张 schematic 图纸插画、四角注册标记、滑块盖章压印属于 `GameFrameX.Admin.Unified.Vue/DESIGN.md` 定义的门面叙事装置；后台业务页只复用同一套 `--p-*` 令牌、发丝线、等宽数据与对比度纪律，不把图纸插画与盖章动画铺进普通业务页。
+- **门面与后台的视觉边界**：登录页（`GameFrameX.Admin.Unified.Vue/src/views/public/login/`）的三张 schematic 图纸插画、四角注册标记、滑块盖章压印属于 `GameFrameX.Admin.Unified.Vue/DESIGN.md` 定义的门面叙事装置；后台业务页只复用同一套 `--p-*` 令牌、发丝线、等宽数据与对比度纪律，不把图纸插画与盖章动画铺进普通业务页。
 
 ---
 
@@ -379,7 +379,7 @@ motion:
 ## 8. 表格数据
 
 ### 8.1 标准数据表契约与默认值划分（真源：`GameFrameX.Admin.Unified.Vue/src/components/crud-data-table/`）
-- 普通列表页统一采用 `CrudDataTable`（`GameFrameX.Admin.Unified.Vue/src/components/crud-data-table/index.vue`）+ `useCrudTable`（`GameFrameX.Admin.Unified.Vue/src/composables/useCrudTable.ts`）+ 声明式 `:columns="CrudColumnConfig[]"`（树形列表如 `GameFrameX.Admin.Unified.Vue/src/views/system/menu/index.vue` 必须使用 PrimeVue `TreeTable`）。
+- 普通列表页统一采用 `CrudDataTable`（`GameFrameX.Admin.Unified.Vue/src/components/crud-data-table/index.vue`）+ `useCrudTable`（`GameFrameX.Admin.Unified.Vue/src/composables/useCrudTable.ts`）+ 声明式 `:columns="CrudColumnConfig[]"`（树形列表如 `GameFrameX.Admin.Unified.Vue/src/views/platform/system/menu/index.vue` 必须使用 PrimeVue `TreeTable`）。
 - `CrudColumnConfig`（`GameFrameX.Admin.Unified.Vue/src/components/crud-data-table/types.ts` L40–78）锁定 **10 项字段集**：`field`、`header`、`width?`、`align?`、`numeric?`、`frozen?`、`sortable?`、`sensitive?`、`bodyKey?`、`responsivePriority?`（与 `gfx-doc/dev/frontend-admin/spec.md` 一致，不可私自扩字段）。
 - **组件默认值 vs 页面级规范要求（清晰区分）**：
   - **组件默认已内置**（`crud-data-table/index.vue` L44）：内部 `<DataTable>` 仅默认开启 `scrollable`、`resizableColumns`、`columnResizeMode="expand"`；
@@ -420,11 +420,11 @@ motion:
 
 | 载体 | 适用场景 | 宽度、默认值与交互契约 | 仓库典型示例（完整相对路径） |
 |---|---|---|---|
-| `BaseEditDialog`（模态 `Dialog`） | 标准 CRUD 新增/编辑（≤15 字段或分组可控） | 默认宽 `min(720px, calc(100vw - 32px))`；**默认 `scrollable: false`**（长表单须显式传 `scrollable`，按 `scrollMaxHeight: '65vh'` 限高滚动）、`draggable: true`；内置 `useEditDialog` + `:loading="submitting"` 防重 + `useRequiredFields`；**`views` 禁止直接调 `useEditDialog`** | `GameFrameX.Admin.Unified.Vue/src/views/playerCenter/gameUserEntity/component/EditDialog.vue`、`GameFrameX.Admin.Unified.Vue/src/views/serverCenter/gameAreaEntity/component/EditDialog.vue` |
-| `BaseActionDialog` | 发布、撤回、重试、审核、吊销等单次业务动作 | 默认宽 480px，传入数值 `width` 后统一限制在视口宽度减 32px 以内。默认禁止遮罩关闭，提交期间锁定确认、取消、关闭按钮和 Esc | `GameFrameX.Admin.Unified.Vue/src/views/commerceCenter/gamePlayerOrderFulfillment/component/ActionDialog.vue` |
-| 独立 `Dialog` | 只读详情、一次性密钥展示、需要专用步骤的复杂流程 | 宽度使用 `min(Npx, calc(100vw - 32px))`，危险操作仍须遵守分级确认规则 | `GameFrameX.Admin.Unified.Vue/src/views/clientDelivery/gameAppOpenAccess/component/SecretDialog.vue` |
-| 右侧 `Drawer` | 只读长详情/Diff 对比、需对照主列表的边查边处置面板、文件预览、集群状态 | 右侧滑出，桌面宽 `40vw–60vw`（窄屏自适应全宽），不打断原列表筛选上下文 | `GameFrameX.Admin.Unified.Vue/src/views/audit/logDiff/component/DetailDrawer.vue`、`GameFrameX.Admin.Unified.Vue/src/views/gmCenter/reportCase/component/HandleDrawer.vue`、`GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/gameMailEntity/component/InfoDrawer.vue` |
-| 独立页面 / 向导页 | 多步骤极高危流程（创建→Dry-Run→双人复核→执行）、大型系统配置单页 | 独立路由菜单或明确步骤状态机，提供刷新恢复与执行报告留痕 | `GameFrameX.Admin.Unified.Vue/src/views/serverCenter/gameAreaMerge/index.vue`、`GameFrameX.Admin.Unified.Vue/src/views/serverCenter/gameAreaProvision/index.vue`、`GameFrameX.Admin.Unified.Vue/src/views/system/platformLoggingConfig/index.vue` |
+| `BaseEditDialog`（模态 `Dialog`） | 标准 CRUD 新增/编辑（≤15 字段或分组可控） | 默认宽 `min(720px, calc(100vw - 32px))`；**默认 `scrollable: false`**（长表单须显式传 `scrollable`，按 `scrollMaxHeight: '65vh'` 限高滚动）、`draggable: true`；内置 `useEditDialog` + `:loading="submitting"` 防重 + `useRequiredFields`；**`views` 禁止直接调 `useEditDialog`** | `GameFrameX.Admin.Unified.Vue/src/views/application/playerCenter/gameUserEntity/component/EditDialog.vue`、`GameFrameX.Admin.Unified.Vue/src/views/application/serverCenter/gameAreaEntity/component/EditDialog.vue` |
+| `BaseActionDialog` | 发布、撤回、重试、审核、吊销等单次业务动作 | 默认宽 480px，传入数值 `width` 后统一限制在视口宽度减 32px 以内。默认禁止遮罩关闭，提交期间锁定确认、取消、关闭按钮和 Esc | `GameFrameX.Admin.Unified.Vue/src/views/application/commerceCenter/gamePlayerOrderFulfillment/component/ActionDialog.vue` |
+| 独立 `Dialog` | 只读详情、一次性密钥展示、需要专用步骤的复杂流程 | 宽度使用 `min(Npx, calc(100vw - 32px))`，危险操作仍须遵守分级确认规则 | `GameFrameX.Admin.Unified.Vue/src/views/application/clientDelivery/gameAppOpenAccess/component/SecretDialog.vue` |
+| 右侧 `Drawer` | 只读长详情/Diff 对比、需对照主列表的边查边处置面板、文件预览、集群状态 | 右侧滑出，桌面宽 `40vw–60vw`（窄屏自适应全宽），不打断原列表筛选上下文 | `GameFrameX.Admin.Unified.Vue/src/views/application/audit/logDiff/component/DetailDrawer.vue`、`GameFrameX.Admin.Unified.Vue/src/views/application/gmCenter/reportCase/component/HandleDrawer.vue`、`GameFrameX.Admin.Unified.Vue/src/views/application/noticeCenter/mail/gameMailEntity/component/InfoDrawer.vue` |
+| 独立页面 / 向导页 | 多步骤极高危流程（创建→Dry-Run→双人复核→执行）、大型系统配置单页 | 独立路由菜单或明确步骤状态机，提供刷新恢复与执行报告留痕 | `GameFrameX.Admin.Unified.Vue/src/views/application/serverCenter/gameAreaMerge/index.vue`、`GameFrameX.Admin.Unified.Vue/src/views/application/serverCenter/gameAreaProvision/index.vue`、`GameFrameX.Admin.Unified.Vue/src/views/platform/system/platformLoggingConfig/index.vue` |
 
 **动作弹窗契约**
 
@@ -457,24 +457,24 @@ motion:
 ### 模板 1：标准 CRUD 列表页（最高频）
 - **结构**：顶部 `Card`（`SearchForm`） + `8px` 间距 + 主 `Card`（`CrudDataTable` 声明式 `:columns` + 显式 `showGridlines stripedRows` + `v-block-loading` + 分页） + `BaseEditDialog`。
 - **关键契约**：`authPrefix` 贯通搜索新增、导出、行内操作；编辑权限固定 `${authPrefix}:update`；删除走 `useCrudTable.onDelete`（自带行名拼接与 `type: 'danger'` + `onAccept` 防连点）。
-- **参考源码**：`GameFrameX.Admin.Unified.Vue/src/views/commerceCenter/webShop/index.vue`、`GameFrameX.Admin.Unified.Vue/src/views/clientDelivery/gameAppOpenAccess/index.vue`。
+- **参考源码**：`GameFrameX.Admin.Unified.Vue/src/views/application/commerceCenter/webShop/index.vue`、`GameFrameX.Admin.Unified.Vue/src/views/application/clientDelivery/gameAppOpenAccess/index.vue`。
 
 ### 模板 2：指标汇总 + 明细列表页
 - **结构**：顶部 `SearchForm` 卡 + 指标汇总卡（显式 `display: grid` + 响应式 `.grid-cols-4`/`.grid-cols-2` + `.tabular-nums` + 独立加载与失败占位 `—`） + 明细 `CrudDataTable` 卡。
 - **关键契约**：汇总请求与列表查询共享过滤条件，刷新时同步更新；汇总失败不得静默显示 `0` 误导为无流水，须显示 `—` 与可重试错误提示。
-- **参考源码**：`GameFrameX.Admin.Unified.Vue/src/views/dashboard/home/index.vue`（概览卡基准）、`GameFrameX.Admin.Unified.Vue/src/views/commerceCenter/gamePlayerOrder/index.vue`（汇总+明细结构，存量待按本规范补齐显式 grid、加载/错误态与 `numeric: true`）。
+- **参考源码**：`GameFrameX.Admin.Unified.Vue/src/views/application/dashboard/home/index.vue`（概览卡基准）、`GameFrameX.Admin.Unified.Vue/src/views/application/commerceCenter/gamePlayerOrder/index.vue`（汇总+明细结构，存量待按本规范补齐显式 grid、加载/错误态与 `numeric: true`）。
 
 ### 模板 3：高风险运营账本与处置页
 - **结构**：`SearchForm` + `CrudDataTable`（状态机门禁 `visible` 函数严格限定每行可执行动作） + 只读 `DetailDialog`/`Drawer` + 危险动作 `BaseActionDialog`（含影响对象回显、`<Message severity="warn|error">` 不可逆提示、操作原因必填与 `:loading` 防连点）。
-- **参考源码**：`GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/index.vue`、`GameFrameX.Admin.Unified.Vue/src/views/playerCenter/gamePenaltyEntity/index.vue`、`GameFrameX.Admin.Unified.Vue/src/views/gmCenter/reportCase/index.vue`。
+- **参考源码**：`GameFrameX.Admin.Unified.Vue/src/views/application/noticeCenter/mail/mailCampaignEntity/index.vue`、`GameFrameX.Admin.Unified.Vue/src/views/application/playerCenter/gamePenaltyEntity/index.vue`、`GameFrameX.Admin.Unified.Vue/src/views/application/gmCenter/reportCase/index.vue`。
 
 ### 模板 4：多步骤高危运维向导页
 - **结构**：页头说明与主操作按钮 + 计划列表 + 状态驱动向导弹窗/面板（创建计划 → Dry-Run 影响明细表 → 审批人/复核人双人分离 → 备份标识与显式勾选确认 → 执行与失败可恢复重试）。
-- **参考源码**：`GameFrameX.Admin.Unified.Vue/src/views/serverCenter/gameAreaMerge/index.vue`、`GameFrameX.Admin.Unified.Vue/src/views/serverCenter/gameAreaProvision/index.vue`。
+- **参考源码**：`GameFrameX.Admin.Unified.Vue/src/views/application/serverCenter/gameAreaMerge/index.vue`、`GameFrameX.Admin.Unified.Vue/src/views/application/serverCenter/gameAreaProvision/index.vue`。
 
 ### 模板 5：受控配置页与树形结构页
-- **受控配置页**：按功能分组展示受控表单（禁裸 JSON 替代受控字段），敏感凭据掩码展示「已配置 N 条」且留空不覆盖原值，保存按钮受 `v-auth` 控制（参考：`GameFrameX.Admin.Unified.Vue/src/views/system/platformLoggingConfig/index.vue`、`GameFrameX.Admin.Unified.Vue/src/views/system/platformPasswordPolicyConfig/index.vue`）。
-- **树形列表页**：后端返回嵌套 `children` 时使用 PrimeVue `TreeTable`（禁止强塞 `CrudDataTable`），默认展开可折叠，插槽读 `node.data`，时间列用 `formatUnix`（参考：`GameFrameX.Admin.Unified.Vue/src/views/system/menu/index.vue`）。
+- **受控配置页**：按功能分组展示受控表单（禁裸 JSON 替代受控字段），敏感凭据掩码展示「已配置 N 条」且留空不覆盖原值，保存按钮受 `v-auth` 控制（参考：`GameFrameX.Admin.Unified.Vue/src/views/platform/system/platformLoggingConfig/index.vue`、`GameFrameX.Admin.Unified.Vue/src/views/platform/system/platformPasswordPolicyConfig/index.vue`）。
+- **树形列表页**：后端返回嵌套 `children` 时使用 PrimeVue `TreeTable`（禁止强塞 `CrudDataTable`），默认展开可折叠，插槽读 `node.data`，时间列用 `formatUnix`（参考：`GameFrameX.Admin.Unified.Vue/src/views/platform/system/menu/index.vue`）。
 
 ---
 
@@ -503,7 +503,7 @@ motion:
 ### 11.4 资金、道具与密钥安全交互
 - **奖励/道具载荷**：所有 `itemsJson` / `attachmentsJson` / `rewardItemsJson` 必须经 `GameFrameX.Admin.Unified.Vue/src/components/reward-items-editor/rewardItems.ts` 归一化与序列化（读取转 camelCase，落库维持跨端 PascalCase），雪花 ID / ItemId 字符串原值透传，禁止 `Number()` 转换。
 - **金额与单位**：金额列和确认弹窗必须明确单位（分/元）及币种，必要时同时标注格式化数值，防止「100 分误看成 100 元」导致错发或误赔。
-- **一次性密钥**：机器凭证 `AccessSecret` 等密钥仅在签发/轮换响应时经独立 `GameFrameX.Admin.Unified.Vue/src/views/clientDelivery/gameAppOpenAccess/component/SecretDialog.vue` 一次性明文展示（提供一键复制与「关闭后不可再查」警示）；列表、详情与导出中永久禁止输出明文。
+- **一次性密钥**：机器凭证 `AccessSecret` 等密钥仅在签发/轮换响应时经独立 `GameFrameX.Admin.Unified.Vue/src/views/application/clientDelivery/gameAppOpenAccess/component/SecretDialog.vue` 一次性明文展示（提供一键复制与「关闭后不可再查」警示）；列表、详情与导出中永久禁止输出明文。
 - **时间精确性**：运营审计、订单支付、活动生效、封禁到期等业务时间一律显示 24 小时制绝对时间（`YYYY-MM-DD HH:MM:SS`），不得仅用「刚刚/2 小时前」模糊展示。
 
 ---
@@ -512,7 +512,7 @@ motion:
 
 - **技术选型**：图表统一使用 ECharts `6.1.0`（复杂统计/趋势/分布）或 PrimeVue `Chart`（基于 `chart.js@4.5.1` 的轻量图）；禁止引入 AntV / ApexCharts / Highcharts 等额外图表库。
 - **配色规范**：必须从 `GameFrameX.Admin.Unified.Vue/src/theme/colors.ts` 读取色板——第一数据系列固定为 `BRAND_BLUE`（`#03538f`，即 `CHART_SERIES_COLORS[0]`），多系列按 `CHART_SERIES_COLORS` 顺序取色；坐标轴文字与网格线按 `themeConfig.isIsDark` 切换 `CHART_AXIS_COLORS.light` / `CHART_AXIS_COLORS.dark`。
-- **生命周期与暗色重绘**（参照 `GameFrameX.Admin.Unified.Vue/src/views/dashboard/home/components/HomeTrendChart.vue`）：
+- **生命周期与暗色重绘**（参照 `GameFrameX.Admin.Unified.Vue/src/views/application/dashboard/home/components/HomeTrendChart.vue`）：
   - 初始化传 `echarts.init(el, isDark ? 'dark' : '')` 且 `backgroundColor: 'transparent'`，融入纸面卡片；
   - `watch(() => themeConfig.value.isIsDark)` 触发释放与重绘；
   - 使用 `ResizeObserver` 监听容器宽高变化调用 `chart?.resize()`；
@@ -651,12 +651,12 @@ pnpm run test:e2e tests/<目标用例>.e2e.ts
 
 > 以下 4 类示例直接锚定 GameFrameX Admin 真实运营高频场景，清晰区分「仓库当前已实现」「本规范起新建/改造强制新增要求」与「可复现验收方法」。
 
-### 示例 A：玩家查询与编辑（参考 `GameFrameX.Admin.Unified.Vue/src/views/playerCenter/gameUserEntity/index.vue` 与 `GameFrameX.Admin.Unified.Vue/src/views/playerCenter/gameUserEntity/component/EditDialog.vue`）
+### 示例 A：玩家查询与编辑（参考 `GameFrameX.Admin.Unified.Vue/src/views/application/playerCenter/gameUserEntity/index.vue` 与 `GameFrameX.Admin.Unified.Vue/src/views/application/playerCenter/gameUserEntity/component/EditDialog.vue`）
 
 #### 已实现
 - **真实菜单与路由**：后端种子 `GameFrameX.Admin.Unified.Api/GameFrameX.Application/SeedData/System/GlobalMenuSeedData.Player.cs`（L35–36、L82–92）与前端 i18n `GameFrameX.Admin.Unified.Vue/src/i18n/pages/menu/zh-cn.ts`（L59、L65）定义的菜单路径为 **「玩家 → 游戏用户」**（`Path: /playerCenter/gameUserEntity`，`Component: /playerCenter/gameUserEntity/index`）。
 - 列表页已复用 `SearchForm`（显式 `:defaultSearchKey="false"`，常用筛选 `id`/`userName`，高级筛选 `status`/`name`）+ `CrudDataTable`（声明式 `:columns`、`v-block-loading="loading"`、显式 `showGridlines stripedRows`、`authPrefix="gameUserEntity"`、`showIdColumn`）+ `useCrudTable` + `usePrimeTablePage`，分页调用 `POST /api/gameUser/page`（`GameFrameX.Admin.Unified.Vue/src/api/gameUser/index.ts` L149–156）。
-- **编辑弹窗挂载现状**：`GameFrameX.Admin.Unified.Vue/src/views/playerCenter/gameUserEntity/index.vue` L32 已挂载 `<editDialog>`（对应 `GameFrameX.Admin.Unified.Vue/src/views/playerCenter/gameUserEntity/component/EditDialog.vue`，复用 `BaseEditDialog`、`TextField`、`FormLabel`、`FormField`、`FieldHelp`、`Select filter`、`<Message severity="error">`），但**列表页当前未向 `CrudDataTable` 传入 `:actions="{ edit }"`（无触发编辑的界面入口）**，且 `GameFrameX.Admin.Unified.Vue/src/views/playerCenter/gameUserEntity/component/EditDialog.vue` L2 当前将 `:addApi` 与 `:updateApi` 均指向 `gameUserUpdatePost`。
+- **编辑弹窗挂载现状**：`GameFrameX.Admin.Unified.Vue/src/views/application/playerCenter/gameUserEntity/index.vue` L32 已挂载 `<editDialog>`（对应 `GameFrameX.Admin.Unified.Vue/src/views/application/playerCenter/gameUserEntity/component/EditDialog.vue`，复用 `BaseEditDialog`、`TextField`、`FormLabel`、`FormField`、`FieldHelp`、`Select filter`、`<Message severity="error">`），但**列表页当前未向 `CrudDataTable` 传入 `:actions="{ edit }"`（无触发编辑的界面入口）**，且 `GameFrameX.Admin.Unified.Vue/src/views/application/playerCenter/gameUserEntity/component/EditDialog.vue` L2 当前将 `:addApi` 与 `:updateApi` 均指向 `gameUserUpdatePost`。
 - **现有权限种子现状**：`GlobalMenuSeedData.Player.cs`（L194–355）与 `GameFrameX.Admin.Unified.Vue/scripts/permission-keys.txt`（L253–259）当前仅包含 `gameUserEntity:{add,addByMail,ban,detail,page,selectString,unseal}`，**尚未登记 `gameUserEntity:update`**；封禁/解封行内动作已通过 `customActions` 绑定 `auth: 'ban'` / `'unseal'` 及行级状态 `visible` 门禁。
 
 #### 新增要求
@@ -664,14 +664,14 @@ pnpm run test:e2e tests/<目标用例>.e2e.ts
   1. **新增权限键**：按项目 `<entityName>:<operation>` 约定且编辑固定后缀 `:update`，新增权限键 **`gameUserEntity:update`**（禁止 `:edit`）；
   2. **后端按钮种子登记**：在 `GameFrameX.Admin.Unified.Api/GameFrameX.Application/SeedData/System/GlobalMenuSeedData.Player.cs` 下 `Pid = StableSeedId.Menu("route:gameUserEntity")` 新增 `MenuTypeEnum.Button` 种子行，`Key = "gameUserEntity:update"`、`Permission = MenuSeedRouteName.Of<GameUserService>(nameof(GameUserService.UpdateAsync))`；
   3. **角色授权分配**：确保目标管理员角色（如默认 `sys_admin` 或自定义运营角色）获授 `gameUserEntity:update` 权限，并同步更新 `GameFrameX.Admin.Unified.Vue/scripts/permission-keys.txt` 通过 `pnpm run check:permissions`；
-  4. **前端接入编辑入口**：列表页通过 `CrudDataTable` `:actions="{ edit }"` 接入编辑动作，`GameFrameX.Admin.Unified.Vue/src/views/playerCenter/gameUserEntity/component/EditDialog.vue` 区分新增（如走 `MailDialog` 或独立 `addApi`）与编辑（`updateApi: gameUserUpdatePost`，保留 `rowVersion` 乐观锁透传），`FieldHelp` 通过 `v-slot="{ descriptionId }"` 绑定控件 `:aria-describedby="descriptionId"`。
+  4. **前端接入编辑入口**：列表页通过 `CrudDataTable` `:actions="{ edit }"` 接入编辑动作，`GameFrameX.Admin.Unified.Vue/src/views/application/playerCenter/gameUserEntity/component/EditDialog.vue` 区分新增（如走 `MailDialog` 或独立 `addApi`）与编辑（`updateApi: gameUserUpdatePost`，保留 `rowVersion` 乐观锁透传），`FieldHelp` 通过 `v-slot="{ descriptionId }"` 绑定控件 `:aria-describedby="descriptionId"`。
 - **状态语义分级**：玩家状态列 `Tag` 必须按状态映射 `severity`（正常=`success`、封禁=`danger`、异常/冻结=`warn`），禁止所有状态同为默认主色蓝。
 - **危险封禁/解封升级为 L2 确认**：封禁按钮使用 `severity: 'danger'` 与 `fa-solid fa-lock` 图标（解封用 `fa-solid fa-lock-open` + `warn`）；`showConfirm` 必须传入 `{ type: 'danger', onAccept: () => ... }`，且确认文案必须带出目标玩家账号与 UID（如「确认封禁玩家【account / UID】？」），防止误封相邻行。
 - **数字/时间与移动端分级**：`createdTime` 启用 `.tabular-nums`；次要列（如创建时间、备注）标 `responsivePriority: 2`；枚举字典在 `onMounted` 加载一次，不随每次分页查询重复拉取。
 - **筛选无结果区分**：有筛选条件查询返回 0 条时，提示「未找到匹配的玩家」并提供一键重置筛选操作。
 
 #### 对应验收方法
-1. **权限与静态前置核查**：核验后端 `GameFrameX.Admin.Unified.Api/GameFrameX.Application/SeedData/System/GlobalMenuSeedData.Player.cs` 已存在 `gameUserEntity:update` 种子并已授予测试角色、`GameFrameX.Admin.Unified.Vue/scripts/permission-keys.txt` 已同步；检查 `SearchForm` 含 `:defaultSearchKey="false"`、`Select` 含 `filter`、`GameFrameX.Admin.Unified.Vue/src/views/playerCenter/gameUserEntity/component/EditDialog.vue` 走 `BaseEditDialog` 且 `showConfirm` 含 `{ type: 'danger', onAccept }`；运行 `pnpm run quality`。
+1. **权限与静态前置核查**：核验后端 `GameFrameX.Admin.Unified.Api/GameFrameX.Application/SeedData/System/GlobalMenuSeedData.Player.cs` 已存在 `gameUserEntity:update` 种子并已授予测试角色、`GameFrameX.Admin.Unified.Vue/scripts/permission-keys.txt` 已同步；检查 `SearchForm` 含 `:defaultSearchKey="false"`、`Select` 含 `filter`、`GameFrameX.Admin.Unified.Vue/src/views/application/playerCenter/gameUserEntity/component/EditDialog.vue` 走 `BaseEditDialog` 且 `showConfirm` 含 `{ type: 'danger', onAccept }`；运行 `pnpm run quality`。
 2. **真浏览器 e2e 验收**：真实登录 → 渲染侧边栏真实点击进入 **「玩家 → 游戏用户」** → 输入 UID/账号查询并断言 `POST /api/gameUser/page` 请求体与表格渲染 → 断言正常/封禁行 `Tag` severity 类名不同 → 有 `gameUserEntity:update` 权限账号点击编辑弹窗，清空必填昵称点确定断言被拦截且弹窗保持、无写请求，合法修改提交断言回显与列表刷新 → 无 `gameUserEntity:update` 权限账号验证列表不渲染编辑按钮且直调 `/api/gameUser/update` 返回 403/拒绝 → 点击封禁断言弹出 `danger` 确认框含目标玩家标识，取消后行状态不变，确认后按钮 loading 防重并完成状态切换 → 切换 `.dark` 截 `shot()` 核验对比度。
 
 ---
@@ -679,22 +679,22 @@ pnpm run test:e2e tests/<目标用例>.e2e.ts
 ### 示例 B：批量危险操作权限与范围确认（拆分为「平台全局配置」与「区服广播/运营批量下发」两类场景）
 
 #### 已实现
-- **权限控制的两层真实实现（以 `GameFrameX.Admin.Unified.Vue/src/views/system/config/index.vue` 为例，严禁混为一谈）**：
-  - **按钮层（DOM 隐藏）**：`GameFrameX.Admin.Unified.Vue/src/views/system/config/index.vue` L16–17 对批量删除按钮同时使用 `v-if="state.selectlist.length > 0"`（选中数条件）和 `v-auth="'systemConfig:batchDelete'"` 指令；`v-auth`（`GameFrameX.Admin.Unified.Vue/src/directive/authDirective.ts` L26–48）在无权限时设置 **`el.style.display = 'none'`** 隐藏节点（SuperAdmin 短路返回 `true`）。
-  - **多选列层（条件挂载）**：`GameFrameX.Admin.Unified.Vue/src/views/system/config/index.vue` L47、L92 使用计算属性 `canBatchDelete = computed(() => auth('systemConfig:batchDelete'))` 配合 `v-if="canBatchDelete"`；`auth()`（`GameFrameX.Admin.Unified.Vue/src/utils/authFunction.ts` L17–20）返回布尔值决定 `<Column selectionMode="multiple">` 是否挂载到 DOM。
-  - 搜索/重置/翻页时 `GameFrameX.Admin.Unified.Vue/src/views/system/config/index.vue` L135/L147/L152/L198 已主动清空 `state.selectlist`；批删弹窗 L192 已传 `{ type: 'danger' }`。
+- **权限控制的两层真实实现（以 `GameFrameX.Admin.Unified.Vue/src/views/platform/system/config/index.vue` 为例，严禁混为一谈）**：
+  - **按钮层（DOM 隐藏）**：`GameFrameX.Admin.Unified.Vue/src/views/platform/system/config/index.vue` L16–17 对批量删除按钮同时使用 `v-if="state.selectlist.length > 0"`（选中数条件）和 `v-auth="'systemConfig:batchDelete'"` 指令；`v-auth`（`GameFrameX.Admin.Unified.Vue/src/directive/authDirective.ts` L26–48）在无权限时设置 **`el.style.display = 'none'`** 隐藏节点（SuperAdmin 短路返回 `true`）。
+  - **多选列层（条件挂载）**：`GameFrameX.Admin.Unified.Vue/src/views/platform/system/config/index.vue` L47、L92 使用计算属性 `canBatchDelete = computed(() => auth('systemConfig:batchDelete'))` 配合 `v-if="canBatchDelete"`；`auth()`（`GameFrameX.Admin.Unified.Vue/src/utils/authFunction.ts` L17–20）返回布尔值决定 `<Column selectionMode="multiple">` 是否挂载到 DOM。
+  - 搜索/重置/翻页时 `GameFrameX.Admin.Unified.Vue/src/views/platform/system/config/index.vue` L135/L147/L152/L198 已主动清空 `state.selectlist`；批删弹窗 L192 已传 `{ type: 'danger' }`。
 - **批删权限的历史豁免与后端真实契约（平台全局配置）**：
   - `GameFrameX.Admin.Unified.Api/GameFrameX.Application/SeedData/System/GlobalMenuSeedData.Platform.cs`（L419–528）对 `route:systemConfig` 仅种入 `page/update/add/delete` 四个按钮（均 `SuperAdminOnly = true`），**并无 `systemConfig:batchDelete` 按钮种子**；该权限键目前登记于 `GameFrameX.Admin.Unified.Vue/scripts/permission-keys-ignored.json` L18 与 `GameFrameX.Admin.Unified.Vue/scripts/frontend-standards-allowlist.json` `permissions["systemConfig:batchDelete"]` 历史豁免中——**历史豁免仅放行静态门禁，不证明普通角色具备批删授权**。
   - 后端 `GameFrameX.Admin.Unified.Api/GameFrameX.Core/Service/Config/SystemConfigService.cs`（L16 `[PlatformScoped]`，登记于 `GameFrameX.Admin.Unified.Api/GameFrameX.Core.Tests/Architecture/PlatformScopedEndpoints.baseline.txt` L61）的 `BatchDeleteConfigAsync(List<long> ids)`（L153–173）**仅接收 ID 列表、返回 `Task`**（无逐条结果返回体；循环内遇不存在记录或 `SysFlag == YesNoEnum.Y` 会 `continue` 静默跳过，遇受保护配置码抛异常中断）。
 - **运营邮件广播状态机、动作权限与受众四字段现状**：
-  - **生命周期状态枚举（已实现）**：`GameFrameX.Admin.Unified.Api/GameFrameX.Entity/Game/Mail/MailCampaignPublishStatus.cs`（L18–33）与前端镜像 `GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/constants.ts`（L22–27）定义为 `Draft = 0`、`Published = 1`、`Revoked = 2`、`Failed = 3`。
+  - **生命周期状态枚举（已实现）**：`GameFrameX.Admin.Unified.Api/GameFrameX.Entity/Game/Mail/MailCampaignPublishStatus.cs`（L18–33）与前端镜像 `GameFrameX.Admin.Unified.Vue/src/views/application/noticeCenter/mail/mailCampaignEntity/constants.ts`（L22–27）定义为 `Draft = 0`、`Published = 1`、`Revoked = 2`、`Failed = 3`。
   - **发布侧状态条件、编辑按钮三层差异与后端鉴权顺序（已实现 vs 存量差距）**：
-    - `GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/index.vue` L109 定义 `canEdit(status)` 为 `Draft` 或 `Failed`，页面配置将其用于内置 `delete`（L171，另加 `row.isDelete !== true`）与 `customActions` 中的 `preview`（L180）、`publish`（L188），同时在 L170 声明了 `edit: { onClick: openEdit, visible: (row: any) => canEdit(row.publishStatus) }`；
-    - **编辑按钮显隐三层区分（严禁将页面声明误作已生效限制）**：① 规格目标（`gfx-doc/dev/frontend-admin/spec.md` L319）期望 `edit`/`delete` 仅 `Draft`/`Failed` 可见；② 页面 `GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/index.vue` L170 声明了 `edit.visible`；③ **共享表格实际实现**（`GameFrameX.Admin.Unified.Vue/src/components/crud-data-table/index.vue` L169–172、L343–350 规范化为 `resolvedActions.edit`，但模板 **L99–107 内置编辑按钮仅检查 `v-if="resolvedActions.edit"` 与 `v-auth="`${authPrefix}:update`"`，并未调用 `resolvedActions.edit.visible(data)`**；仅 **L109 删除按钮**与 **L118 `customActions`** 才执行行级 `visible(data)`）。故静态代码下，具备 `mailCampaign:update` 时不可断言 `Published`/`Revoked` 行编辑按钮不可见，该差异登记为**存量差距**（不在 C417 改共享组件）；
+    - `GameFrameX.Admin.Unified.Vue/src/views/application/noticeCenter/mail/mailCampaignEntity/index.vue` L109 定义 `canEdit(status)` 为 `Draft` 或 `Failed`，页面配置将其用于内置 `delete`（L171，另加 `row.isDelete !== true`）与 `customActions` 中的 `preview`（L180）、`publish`（L188），同时在 L170 声明了 `edit: { onClick: openEdit, visible: (row: any) => canEdit(row.publishStatus) }`；
+    - **编辑按钮显隐三层区分（严禁将页面声明误作已生效限制）**：① 规格目标（`gfx-doc/dev/frontend-admin/spec.md` L319）期望 `edit`/`delete` 仅 `Draft`/`Failed` 可见；② 页面 `GameFrameX.Admin.Unified.Vue/src/views/application/noticeCenter/mail/mailCampaignEntity/index.vue` L170 声明了 `edit.visible`；③ **共享表格实际实现**（`GameFrameX.Admin.Unified.Vue/src/components/crud-data-table/index.vue` L169–172、L343–350 规范化为 `resolvedActions.edit`，但模板 **L99–107 内置编辑按钮仅检查 `v-if="resolvedActions.edit"` 与 `v-auth="`${authPrefix}:update`"`，并未调用 `resolvedActions.edit.visible(data)`**；仅 **L109 删除按钮**与 **L118 `customActions`** 才执行行级 `visible(data)`）。故静态代码下，具备 `mailCampaign:update` 时不可断言 `Published`/`Revoked` 行编辑按钮不可见，该差异登记为**存量差距**（不在 C417 改共享组件）；
     - **后端鉴权先于控制器与服务层状态守卫**：`GameFrameX.Admin.Unified.Api/GameFrameX.Web.Api/Startup.cs`（L332–333 `UseAuthentication()`/`UseAuthorization()` 先于 L362 `MapControllers()`）、`GameFrameX.Admin.Unified.Api/GameFrameX.Web.Api/Handlers/JwtHandler.cs`（L115–142、L148–154）、`GameFrameX.Admin.Unified.Api/GameFrameX.Web.Api/Handlers/PlatformJwtAuthenticationSetup.cs`（L73–83）与 `GameFrameX.Admin.Unified.Api/GameFrameX.Core/Service/Application/ApplicationAuthorizationService.cs`（L128–153）先校验应用访问权与动作权限（无应用访问权由 `WriteNotFoundAsync` 返回 HTTP `404` 按目标不存在；目标应用可访问但缺动作权限经 `OnForbidden` 返回 HTTP `403` / `AuthErrorCode.Unauthorized`）；**仅当应用访问权与对应动作权限均通过、且目标记录存在时**才进入 `GameFrameX.Admin.Unified.Api/GameFrameX.Application/NoticeCenter/GameMailCampaign/GameMailCampaignService.cs`：`PublishAsync`（L150–156）对非 `Draft`/`Failed` 抛 `MailCampaignErrorCode.AlreadyPublishedOrRevoked`（`31400001`，`GameFrameX.Admin.Unified.Api/GameFrameX.Core/Enum/Errors/MailCampaignErrorCode.cs` L12），`OnUpdatingAsync`（L84–95）独立校验记录存在且状态为 `Draft`/`Failed` 否则抛 `31400001`（服务端更新兜底，不据此推断越权写入）。
-  - **撤回侧状态条件与权限键（已实现，与 `canEdit` 互斥）**：`GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/index.vue` L196 规定 `revoke` **仅在 `row.publishStatus === MailCampaignPublishStatus.Published` 时可见**；`detail`（L199–202）全状态可见；`Revoked` 行发布与撤回均不可见。后端 `GameMailCampaignService.cs` `RevokeAsync`（L220–226）仅放行 `Published`，否则抛 `MailCampaignErrorCode.StateOperationForbidden`（`31400005`，`MailCampaignErrorCode.cs` L36）。
+  - **撤回侧状态条件与权限键（已实现，与 `canEdit` 互斥）**：`GameFrameX.Admin.Unified.Vue/src/views/application/noticeCenter/mail/mailCampaignEntity/index.vue` L196 规定 `revoke` **仅在 `row.publishStatus === MailCampaignPublishStatus.Published` 时可见**；`detail`（L199–202）全状态可见；`Revoked` 行发布与撤回均不可见。后端 `GameMailCampaignService.cs` `RevokeAsync`（L220–226）仅放行 `Published`，否则抛 `MailCampaignErrorCode.StateOperationForbidden`（`31400005`，`MailCampaignErrorCode.cs` L36）。
   - **动作权限渲染与后端种子（已实现）**：本页 `authPrefix="mailCampaign"`（L21），`GameFrameX.Admin.Unified.Vue/src/components/crud-data-table/index.vue` 为内置编辑/删除渲染 `v-auth="`${authPrefix}:update`"`（L103）与 `:delete`（L111），为 `customActions` 渲染 `v-auth="`${authPrefix}:${action.auth}`"`（L116–121），即发布受 **`mailCampaign:publish`** 控制、撤回受 **`mailCampaign:revoke`** 控制（其余 `mailCampaign:preview`、`mailCampaign:detail`、`mailCampaign:update`、`mailCampaign:delete`）；权限键见 `GameFrameX.Admin.Unified.Vue/scripts/permission-keys.txt` L277–285，种子见 `GameFrameX.Admin.Unified.Api/GameFrameX.Application/SeedData/System/GlobalMenuSeedData.Content.cs`（`mailCampaign:preview` L839–864、`mailCampaign:publish` L867–892、`mailCampaign:revoke` L895–920，均为 `SuperAdminOnly = false`、`AllowAdminWhenSuperAdminOnly = false`，属普通管理员可见业务按钮）。
-  - **受众四字段采集、预览/发布同源与弹窗确认**：`GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/component/EditDialog.vue`（L140–167 收集区服/渠道/最低/最高等级，L312–313 经 `parseIdsToArray` 序列化 `serverIdsJson`/`channelIdsJson`）；`GameFrameX.Admin.Unified.Api/GameFrameX.Application/ServerCenter/Mail/PublishMailCampaignRequest.cs`（L40–50）定义 `ServerIds`（空表示不限）、`ChannelIds`（空表示不限）、`MinLevel`（0 表示不限）、`MaxLevel`（0 表示不限）；`GameMailCampaignService.cs` 的 `BuildPreviewRequest`（L318–333，四字段 L326–329）与 `BuildPublishRequest`（L335–353，四字段 L346–349）同源传入该四字段。实体 `AreaId`（`GameFrameX.Admin.Unified.Api/GameFrameX.Entity/Business/Game/GameMailCampaignEntity.cs` L27）经 `ResolveAreaAsync`（L132/L158/L228 调用，实现于 L284–293）**仅解析目标游戏服管理地址 `GameAreaEntity.HttpManageUrl`**（用于调用 Server 预览/发布/撤回接口；当前分支 `GameFrameX.Admin.Unified.Api/GameFrameX.Entity/Business/Game/GameAreaEntity.cs` 未挂 `ApplicationId` 字段，`ResolveAreaAsync` 不解析应用归属）；目标应用归属与授权边界以 `gfx-doc/decisions/2026-12-12-application-access-isolation.md` 为准（多应用授权隔离态由当前授权应用上下文与后端应用授权校验确定，单游戏部署下即当前部署应用）。现状 `GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/component/PublishConfirmDialog.vue` 展示名称、邮件类型、发布状态、`serverCampaignId` 与预估命中数。发布弹窗通过 `CampaignScopeConfirmation.vue` 展示四字段受众条件并要求勾选确认；`GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/component/RevokeDialog.vue` 复用相同范围确认并展示不可逆提示；`GameFrameX.Admin.Unified.Vue/src/views/serverCenter/gameAreaMerge/index.vue` 已实现 Dry-Run 报告 + 双人复核 + 备份勾选确认。
+  - **受众四字段采集、预览/发布同源与弹窗确认**：`GameFrameX.Admin.Unified.Vue/src/views/application/noticeCenter/mail/mailCampaignEntity/component/EditDialog.vue`（L140–167 收集区服/渠道/最低/最高等级，L312–313 经 `parseIdsToArray` 序列化 `serverIdsJson`/`channelIdsJson`）；`GameFrameX.Admin.Unified.Api/GameFrameX.Application/ServerCenter/Mail/PublishMailCampaignRequest.cs`（L40–50）定义 `ServerIds`（空表示不限）、`ChannelIds`（空表示不限）、`MinLevel`（0 表示不限）、`MaxLevel`（0 表示不限）；`GameMailCampaignService.cs` 的 `BuildPreviewRequest`（L318–333，四字段 L326–329）与 `BuildPublishRequest`（L335–353，四字段 L346–349）同源传入该四字段。实体 `AreaId`（`GameFrameX.Admin.Unified.Api/GameFrameX.Entity/Business/Game/GameMailCampaignEntity.cs` L27）经 `ResolveAreaAsync`（L132/L158/L228 调用，实现于 L284–293）**仅解析目标游戏服管理地址 `GameAreaEntity.HttpManageUrl`**（用于调用 Server 预览/发布/撤回接口；当前分支 `GameFrameX.Admin.Unified.Api/GameFrameX.Entity/Business/Game/GameAreaEntity.cs` 未挂 `ApplicationId` 字段，`ResolveAreaAsync` 不解析应用归属）；目标应用归属与授权边界以 `gfx-doc/decisions/2026-12-12-application-access-isolation.md` 为准（多应用授权隔离态由当前授权应用上下文与后端应用授权校验确定，单游戏部署下即当前部署应用）。现状 `GameFrameX.Admin.Unified.Vue/src/views/application/noticeCenter/mail/mailCampaignEntity/component/PublishConfirmDialog.vue` 展示名称、邮件类型、发布状态、`serverCampaignId` 与预估命中数。发布弹窗通过 `CampaignScopeConfirmation.vue` 展示四字段受众条件并要求勾选确认；`GameFrameX.Admin.Unified.Vue/src/views/application/noticeCenter/mail/mailCampaignEntity/component/RevokeDialog.vue` 复用相同范围确认并展示不可逆提示；`GameFrameX.Admin.Unified.Vue/src/views/application/serverCenter/gameAreaMerge/index.vue` 已实现 Dry-Run 报告 + 双人复核 + 备份勾选确认。
 
 #### 新增要求
 将两类风险与作用域截然不同的批量/广播场景**分开规范**，并明确前端筛选与后端应用授权的职责边界：
@@ -702,14 +702,14 @@ pnpm run test:e2e tests/<目标用例>.e2e.ts
 1. **职责边界（后端授权 vs 前端筛选）**：
    - 前端 `ServerSelector` 与页内过滤条件**仅用于缩小视图与查询筛选**，不提供安全边界；
    - 平台级接口受 `[PlatformScoped]` / `SuperAdminOnly` 保护，业务级批量/广播接口在多应用隔离下由后端 `ApplicationAuthorizationService` 按 `X-Application-Id` 与应用成员角色直查库校验，越应用或撤权请求一律由服务端拒绝。
-2. **场景 B1 · 平台全局配置批量删除（参考 `GameFrameX.Admin.Unified.Vue/src/views/system/config/index.vue`）**：
+2. **场景 B1 · 平台全局配置批量删除（参考 `GameFrameX.Admin.Unified.Vue/src/views/platform/system/config/index.vue`）**：
    - **权限闭环前提**：若开放给非 SuperAdmin 角色，必须先在 `GlobalMenuSeedData.Platform.cs` 补齐 `systemConfig:batchDelete` 按钮种子并移出历史豁免清单，再显式授给目标角色；
    - **上下文批量栏（吸收 IBM Carbon 规范）**：选中 ≥1 行后，在表格顶部工具栏显现批量操作栏，显示「已选 N 项」、批删按钮（`severity="danger"`）与「清空选择」按钮；批量态弱化单行删除按钮；
    - **L3 平台全局范围确认弹窗**：`:dismissableMask="false"`，显式标注 **「平台全局配置（非单区服范围）」**、影响条数与前 3–5 条配置项名称/Code 摘要，明确提示内置系统参数（`SysFlag = Y`）将被跳过、受保护配置码会中止删除，并加二次强确认（勾选或输入条数）+ 确认键 `:loading`；
    - **真实响应 vs 未来逐条回执契约**：
      - **当前后端契约（返回 `Task`）**：前端不得虚构逐条成功/失败明细；请求完成后清空选集并全量重载列表，同时以提示说明「已提交批量删除，内置系统参数未删除项将在刷新后的列表中保留」；
      - **未来后端扩展逐条回执协议 / 验收模拟部分失败**：当批量接口返回 `{ succeededIds, failedItems: [{ id, reason }] }`（或验收阶段通过 Playwright 路由桩模拟部分失败响应）时，必须以结果面板或粘滞错误提示展示成功数、失败数与逐条失败原因（支持复制排查），并将已成功项移出选集。
-3. **场景 B2 · 区服广播 / 运营批量下发（运营邮件广播发布与撤回，参考 `GameFrameX.Admin.Unified.Vue/src/views/noticeCenter/mail/mailCampaignEntity/index.vue`、未来批量封禁/发奖）**：
+3. **场景 B2 · 区服广播 / 运营批量下发（运营邮件广播发布与撤回，参考 `GameFrameX.Admin.Unified.Vue/src/views/application/noticeCenter/mail/mailCampaignEntity/index.vue`、未来批量封禁/发奖）**：
    - **L3 影响范围确认弹窗与预览摘要**：`:dismissableMask="false"`，使用 PrimeVue `<Message severity="warn|error" :closable="false">`（严禁 `bg-yellow-50`/`bg-orange-50` 亮色硬编码块），必须按预览与发布同源的四个受众字段（`ServerIds` / `ChannelIds` / `MinLevel` / `MaxLevel`，对应 `PublishMailCampaignRequest.cs` L40–50 与 `GameMailCampaignService.cs` `BuildPreviewRequest` L326–329、`BuildPublishRequest` L346–349）**逐项生成一致的受众条件摘要**（区服、渠道、等级各自写明「不限」或具体值），同步展示目标应用归属（多应用授权隔离态下由当前授权应用上下文与服务端应用归属确定并显式展示应用名/ID；单游戏部署态明示当前部署应用名与目标区服配置）、附件/奖励清单与预估命中人数（`Preview`）；**严禁仅凭 `ServerIds` 为空推断或提示全量玩家**。
    - **广播受众范围文案规则与边界对照（新增要求，静态预期；预览摘要与发布确认必须一致）**：
      - **反例（空区服 ≠ 全量）**：`ServerIds=[]`、`ChannelIds=[7]`、`MinLevel=20`、`MaxLevel=0` → 必须展示 **「不限区服；仅渠道 7；最低 20 级」**，**禁止出现「全量玩家」**；
@@ -753,11 +753,11 @@ pnpm run test:e2e tests/<目标用例>.e2e.ts
 
 ---
 
-### 示例 C：加载 / 空态 / 异常态（参考 `GameFrameX.Admin.Unified.Vue/src/components/crud-data-table/index.vue`、`GameFrameX.Admin.Unified.Vue/src/views/dashboard/home/components/ServerHealthCard.vue`、`GameFrameX.Admin.Unified.Vue/src/utils/http/shared.ts`）
+### 示例 C：加载 / 空态 / 异常态（参考 `GameFrameX.Admin.Unified.Vue/src/components/crud-data-table/index.vue`、`GameFrameX.Admin.Unified.Vue/src/views/application/dashboard/home/components/ServerHealthCard.vue`、`GameFrameX.Admin.Unified.Vue/src/utils/http/shared.ts`）
 
 #### 已实现
 - 局部刷新加载：`CrudDataTable` 配合 `v-block-loading="loading"` 实现表格区域遮罩（`z-index: var(--z-index-block)`，已适配 `.dark`），不阻塞顶栏与侧边栏导航；按钮写操作通过 `:loading` 展示局部加载。
-- 摘要卡三态示范：`GameFrameX.Admin.Unified.Vue/src/views/dashboard/home/components/ServerHealthCard.vue`（L5–10）已显式拆分 `loadFailed`（`role="alert"`）、`loading || !loaded`（`role="status"`）、`servers.length === 0`（`role="status"`）与正常态，并保留刷新重试按钮；`GameFrameX.Admin.Unified.Vue/src/views/dashboard/home/components/BusinessOverview.vue`（L50）在未加载或失败时指标显示 `—` 而非 `0`。
+- 摘要卡三态示范：`GameFrameX.Admin.Unified.Vue/src/views/application/dashboard/home/components/ServerHealthCard.vue`（L5–10）已显式拆分 `loadFailed`（`role="alert"`）、`loading || !loaded`（`role="status"`）、`servers.length === 0`（`role="status"`）与正常态，并保留刷新重试按钮；`GameFrameX.Admin.Unified.Vue/src/views/application/dashboard/home/components/BusinessOverview.vue`（L50）在未加载或失败时指标显示 `—` 而非 `0`。
 - 全局接口错误拦截：`GameFrameX.Admin.Unified.Vue/src/utils/http/shared.ts` 已自动处理 `code === 401` 清 token 跳登录、业务错误码 `errors.codes.<code>` 5 语本地化 Toast。
 
 #### 新增要求
@@ -781,13 +781,13 @@ pnpm run test:e2e tests/<目标用例>.e2e.ts
 
 ---
 
-### 示例 D：数字与 ID 对齐（参考 `GameFrameX.Admin.Unified.Vue/src/views/commerceCenter/webShop/index.vue`、`GameFrameX.Admin.Unified.Vue/src/views/commerceCenter/webShopOrder/index.vue`、`GameFrameX.Admin.Unified.Vue/src/components/crud-data-table/index.vue`、`GameFrameX.Admin.Unified.Vue/src/theme/primevue-overrides.scss`）
+### 示例 D：数字与 ID 对齐（参考 `GameFrameX.Admin.Unified.Vue/src/views/application/commerceCenter/webShop/index.vue`、`GameFrameX.Admin.Unified.Vue/src/views/application/commerceCenter/webShopOrder/index.vue`、`GameFrameX.Admin.Unified.Vue/src/components/crud-data-table/index.vue`、`GameFrameX.Admin.Unified.Vue/src/theme/primevue-overrides.scss`）
 
 #### 已实现
 - 全局工具类 `.tabular-nums`（`font-variant-numeric: tabular-nums`）与 `.font-mono` 已定义于 `GameFrameX.Admin.Unified.Vue/src/theme/primevue-overrides.scss`（L39–41、L69–71）。
 - `CrudColumnConfig.numeric?: boolean` 已内置于 `GameFrameX.Admin.Unified.Vue/src/components/crud-data-table/index.vue`（L63–68）：当 `col.numeric === true` 时，同时向表头与单元格注入 `:headerStyle/:bodyStyle="{ textAlign: col.align ?? 'right' }"`，并**仅向数据单元格 `td` 注入 `:bodyClass="'tabular-nums'"`**。
 - 内置主键首列 `showIdColumn`（L45–52）固定 `:headerStyle/:bodyStyle="{ textAlign: 'center' }"`。
-- 已示范落地页面：`GameFrameX.Admin.Unified.Vue/src/views/commerceCenter/webShop/index.vue`（L95–99，`price`/`realPrice`/`weight`/`sales`）、`GameFrameX.Admin.Unified.Vue/src/views/commerceCenter/webShopOrder/index.vue`（L89–92，`orderId`/`gameShopId`/`roleId`/`areaId`）及 `GameFrameX.Admin.Unified.Vue/src/views/dashboard/home/` 全部 KPI 与时间读数。
+- 已示范落地页面：`GameFrameX.Admin.Unified.Vue/src/views/application/commerceCenter/webShop/index.vue`（L95–99，`price`/`realPrice`/`weight`/`sales`）、`GameFrameX.Admin.Unified.Vue/src/views/application/commerceCenter/webShopOrder/index.vue`（L89–92，`orderId`/`gameShopId`/`roleId`/`areaId`）及 `GameFrameX.Admin.Unified.Vue/src/views/application/dashboard/home/` 全部 KPI 与时间读数。
 
 #### 新增要求
 全项目（本文件与 `gfx-doc/dev/frontend-admin/spec.md` 统一唯一口径）按以下 5 类语义执行：
@@ -800,7 +800,7 @@ pnpm run test:e2e tests/<目标用例>.e2e.ts
 | **纯数字业务 ID（`roleId`/`accountId`/`areaId`/`gameShopId`/`templateId`/`serverCampaignId` 等）** | `numeric: true`（必填） | 均为 **右对齐**（内置 `showIdColumn` 主键首列维持 **居中**） | `.tabular-nums`（自动）；需要与字母混排或长雪花 ID 高辨识时可叠加 `.font-mono` | 严禁千分位逗号、严禁 `Number()` 截断雪花长 ID，如 `1894520192837` |
 | **混合字符串编号（第三方订单号、PlanId、AccessKey）与绝对时间** | 混合编号可选 `align: 'left'`；时间列 `bodyKey` + `formatUnix` | 均为 **左对齐**（表头与单元格一致） | 混合编号用 `.font-mono`；时间列用 `.tabular-nums` | 混合编号原值透传如 `ORD-20261213-A9F2`；绝对时间固定 24 小时补零 `2026-12-13 09:05:08`，空值显 `—` |
 
-- **手写子表与摘要卡同步适用**：非 `CrudDataTable` 场景（如 `GameFrameX.Admin.Unified.Vue/src/views/commerceCenter/gamePlayerOrder/index.vue` 内的渠道/状态统计子表 `DataTable`、首页 KPI 卡）必须显式为 `<Column>` 加 `:headerStyle/:bodyStyle="{ textAlign: 'right' }"` 及 `bodyClass="tabular-nums"`（不可写无效的 `:align`）。
+- **手写子表与摘要卡同步适用**：非 `CrudDataTable` 场景（如 `GameFrameX.Admin.Unified.Vue/src/views/application/commerceCenter/gamePlayerOrder/index.vue` 内的渠道/状态统计子表 `DataTable`、首页 KPI 卡）必须显式为 `<Column>` 加 `:headerStyle/:bodyStyle="{ textAlign: 'right' }"` 及 `bodyClass="tabular-nums"`（不可写无效的 `:align`）。
 
 #### 对应验收方法
 1. **静态核查**：检查所有金额、数量、人数、百分比、权重、排序号与声明式纯数字业务 ID 列是否声明 `numeric: true`；检查混合编号是否套用 `.font-mono`、时间列是否套用 `.tabular-nums`；检查手写 `<Column>` 是否使用 `:headerStyle/:bodyStyle` 而非无效的 `:align`。

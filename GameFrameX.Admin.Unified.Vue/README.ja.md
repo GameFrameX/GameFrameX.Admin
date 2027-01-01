@@ -328,7 +328,7 @@ Vite 起動時にこれらの値が `public/config/config.js` の `window.__env_
 
 ### ログインとメニュー登録
 
-ブラウザでログインページを開く → アカウントを入力 → フロントエンドが `/api/systemAuth/login` を送信 → バックエンドが検証 + JWT 発行 → フロントエンドが token を `localStorage` に保存 → `/dashboard/home` へ遷移。
+ブラウザでログインページを開く → アカウントを入力 → フロントエンドが `/api/systemAuth/login` を送信 → バックエンドが検証 + JWT 発行 → フロントエンドが token を `localStorage` に保存 → `/application/:applicationId/dashboard/home` へ遷移。
 
 ルートガード `router.beforeEach`（`src/router/index.ts`）が「まだメニューがない」と判定すると、2 つの API を並行で取得します：
 
@@ -456,7 +456,7 @@ export const pageX = (params: PageParams) =>
 ### 1. ファイルを作成
 
 ```
-src/views/system/demo/
+src/views/platform/system/demo/
 ├── index.vue # リストページ
 └── component/
     └── editDemo.vue # 追加/編集ダイアログ
@@ -464,7 +464,7 @@ src/views/system/demo/
 
 ### 2. リストページを書く
 
-`src/views/system/demo/index.vue` の核心構造（完全なスタイルは省略）：
+`src/views/platform/system/demo/index.vue` の核心構造（完全なスタイルは省略）：
 
 ```vue
 <template>
@@ -545,7 +545,7 @@ onMounted(handleQuery)
 
 ### 3. ダイアログを書く
 
-`src/views/system/demo/component/editDemo.vue`：
+`src/views/platform/system/demo/component/editDemo.vue`：
 
 ```vue
 <template>
@@ -603,9 +603,9 @@ src/i18n/pages/system/demo/
 コードは書き終わってもまだページは見えません——メニューはバックエンドが管理しています。バックエンド担当者に伝えること：
 
 ```
-path: /system/demo
+path: /platform/system/demo
 name: systemDemo
-component: /system/demo/index ← src/views/ のパスと一致させること
+component: /platform/system/demo/index ← src/views/ のパスと一致させること
 title: 通知公告
 titleCode: system.demo.title ← zh-cn.ts に存在させること
 parent: /system
@@ -634,7 +634,7 @@ git push
 
 | 分類 | スタイル | 例 |
 |---|---|---|
-| ビューディレクトリ / ファイル | kebab-case | `src/views/system/user/index.vue` |
+| ビューディレクトリ / ファイル | kebab-case | `src/views/platform/system/user/index.vue` |
 | API モジュールディレクトリ | camelCase（バックエンド swagger tag） | `src/api/systemUser/` |
 | Pinia store ファイル | camelCase | `themeConfig.ts` |
 | Composables ファイル | `useXxx` | `useEditDialog.ts` |
