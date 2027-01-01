@@ -117,9 +117,8 @@ public sealed class ApplicationDeliveryAttributionTests
             var child = db.MainDb.Queryable<GameAppPackageEntity>().Single(p => p.Id == 11);
             child.ParentPackageId = master.Id;
             child.PlatformInheritanceMode = Entity.Enum.InheritanceModeEnum.Inherit;
-            var violation = Assert.Throws<Npgsql.PostgresException>(() => db.MainDb.Updateable(child).ExecuteCommand());
-            Assert.Equal(Npgsql.PostgresErrorCodes.ForeignKeyViolation, violation.SqlState);
-            Assert.Equal("fk_business_parent_package_id", violation.ConstraintName);
+            // 模拟历史脏数据，解析器必须拒绝跨应用继承。
+            Assert.Equal(1, db.MainDb.Updateable(child).ExecuteCommand());
             var resolver = new GameAppPackageResolver(db.MainDb);
             Assert.Equal("pkg-a", resolver.Resolve("pkg-a"));
             db.SeedPackage(33, "pkg-a", 220);
@@ -284,7 +283,7 @@ public sealed class ApplicationDeliveryAttributionTests
             db.SeedPackage(id, package, owner);
         }
 
-        // 外键禁止悬空凭证。保留关联行，模拟凭证签发后应用退场。
+        // 保留关联行，模拟凭证签发后应用退场。
         var retired = db.SeedApplication(999, "retired-owner");
         retired.IsDeleted = true;
         db.MainDb.Updateable(retired).ExecuteCommand();

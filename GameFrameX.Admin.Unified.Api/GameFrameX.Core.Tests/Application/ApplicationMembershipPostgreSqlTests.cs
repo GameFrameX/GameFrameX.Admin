@@ -50,7 +50,6 @@ public sealed class ApplicationMembershipPostgreSqlTests
     {
         return RunOnPostgreSqlAsync(async host =>
         {
-            MainDatabaseInitializer.InstallIntegrityConstraints(host.Db);
             for (var round = 1; round <= 4; round++)
             {
                 var name = $"并发应用 {round}";

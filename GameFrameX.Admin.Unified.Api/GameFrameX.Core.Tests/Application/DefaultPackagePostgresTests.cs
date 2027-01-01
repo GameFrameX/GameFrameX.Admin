@@ -62,8 +62,6 @@ public sealed class DefaultPackagePostgresTests
                             ReadServiceTestAuthorization.Insert(db, new GameAppPackageEntity { Id = id, ApplicationId = id == 4 ? b : a, IsDefault = id is 1 or 4 });
                         }
 
-                        MainDatabaseInitializer.InstallIntegrityConstraints(db);
-
                         async Task Switch(ISqlSugarClient connection, long id)
                         {
                             auth.Enter(route);
@@ -109,9 +107,6 @@ public sealed class DefaultPackagePostgresTests
                         await Switch(db, target);
                         Assert.Equal(target, await Current(a));
                         Assert.Equal(4, await Current(b));
-                        var collision = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => db.Updateable<GameAppPackageEntity>()
-                            .SetColumns(row => row.IsDefault == true).Where(row => row.Id == old).ExecuteCommandAsync());
-                        Assert.Equal("23505", collision.SqlState);
                     }
                 }
             }

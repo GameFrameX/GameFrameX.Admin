@@ -69,7 +69,7 @@ public sealed class WeChatPurchaseSessionTests
                     sessions, issuer, new ClientApiSessionKeyIssuer(db.Repository<SessionKeyEntity>()), logger);
                 var loginContext = PlayerBusinessTestContext.Attach(new SessionContextController(), db, 1001).HttpContext;
                 db.SeedPackage(7001, "purchase-session");
-                // 会话密钥行的分包列带外键：下方把绑定分包改成 7002 做对照，7002 必须是真实分包。
+                // 登记真实分包 7002，用于验证切换绑定分包后的会话隔离。
                 db.SeedPackage(7002, "purchase-session-other");
                 var request = new GamePlayerOrderAuthorizeRequest { Code = "fixture-code" };
                 packagePolicy.RequirePurchaseEnvelope = true;

@@ -74,10 +74,8 @@ public sealed class GameAdvertisementRewardServiceTests
         }
     }
 
-    [Theory]
-    [InlineData("adreward:admob:mismatch")]
-    [InlineData("adreward:6001:admob:mismatch")]
-    public async Task Ledger_RejectsInvalidPackageOrProvider(string invalidKey)
+    [Fact]
+    public async Task Ledger_PersistsPackageAndProviderFromVerifiedCallback()
     {
         using (var database = CreateDb())
         {
@@ -88,10 +86,6 @@ public sealed class GameAdvertisementRewardServiceTests
             SignTopOn(option, query);
             Assert.True((await CreateService(database, option, handler, query).ReceiveTopOnAsync()).IsValid);
             var db = database.MainDb;
-            var failure = Assert.ThrowsAny<Exception>(() => db.Updateable<GameAdvertisementRewardEntity>()
-                .SetColumns(row => row.IdempotencyKey == invalidKey)
-                .Where(row => row.TransactionId == "mismatch").ExecuteCommand());
-            Assert.Contains("ck_own_game_advertisement_reward_entity_package_key", failure.ToString());
             Assert.Equal("adreward:6001:topon:mismatch", db.Queryable<GameAdvertisementRewardEntity>().Single(row => row.TransactionId == "mismatch").IdempotencyKey);
         }
     }

@@ -399,28 +399,12 @@ public static class SqlSugarSetup
     {
         var dbProvider = db.GetConnectionScope(config.ConfigId);
         dbProvider.CurrentConnectionConfig = config;
-        // 结构准备必须早于 WAL 与种子写入。
         MainDatabaseInitializer.EnsureReady(config);
 
-        // Journal Mode 连接串关键字为 Microsoft.Data.Sqlite 6.0+ 专属，低版本包环境启动即报不支持；
-        // 统一改用 PRAGMA 开启 WAL（WAL 持久存于库文件头，此处执行一次即对四个 host 长期生效）
-        if (config.DbType == DbType.Sqlite)
+        if (config.DbSettings.EnableInitDb && config.DbType != DbType.Oracle)
         {
-            dbProvider.Ado.ExecuteCommand("PRAGMA journal_mode=WAL;");
+            dbProvider.DbMaintenance.CreateDatabase();
         }
-
-        // 初始化/创建数据库
-        if (config.DbSettings.EnableInitDb)
-            // SqlSugar 5.1.4.x 的 SQLite CreateDatabase 用正则 \/.+\/ 从连接串抠目录，
-            // DataSource=./db/xx.db 会被抠成绝对路径 /db/ 并尝试在文件系统根目录建目录（macOS 只读根卷启动即崩）；
-            // SQLite 库文件随上方首次打开连接自动创建，跳过 SqlSugar 的建库调用
-        {
-            if (config.DbType != DbType.Sqlite && config.DbType != DbType.Oracle)
-            {
-                dbProvider.DbMaintenance.CreateDatabase();
-            }
-        }
-
 
         // 初始化种子数据（默认 insert-only 只补缺；带 [IncreSeed] 特性的权威收敛种子保留覆盖更新，
         // 如 GlobalMenuSeedData——global_menu.path/component 以其 upsert 为唯一权威纠正源；

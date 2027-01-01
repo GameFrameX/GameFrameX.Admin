@@ -398,7 +398,7 @@ public sealed class OwnerOpsParentMutationTests
     private static async Task<PaidShopOrder> InsertPaidShopOrder(ISqlSugarClient db, long application, AreaAndPlayer parents, GameWebShopEntity shop, string reason = "not-sent-exhausted")
     {
         var publicId = "shop-" + Guid.NewGuid().ToString("N");
-        // PostgreSQL 上订单的分包列有正数 CHECK 与 (application_id, 分包) 组合外键：按应用登记一张真实分包。
+        // 按应用登记真实分包，覆盖订单归属校验。
         var package = await Package(db, application);
         var order = await InsertOrder(db, new GamePlayerOrderEntity
         {

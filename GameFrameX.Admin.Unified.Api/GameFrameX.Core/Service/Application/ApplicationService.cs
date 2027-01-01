@@ -67,12 +67,6 @@ public class ApplicationService : BaseSystemService
                     throw BusinessError.Oh(AuthErrorCode.Unauthorized);
                 }
 
-                // 关键逻辑：应用与管理员成员关系同事务写入，任一步失败整体回滚，不留孤立应用。
-                if (await _applications.AsQueryable().AnyAsync(item => item.Code == code || (item.Name == name && item.IsDeleted == false)))
-                {
-                    throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
-                }
-
                 var administratorRoleId = await _roles.AsQueryable()
                     .Where(role => role.Code == CommonConst.ApplicationAdministratorRole)
                     .Select(role => (long?)role.Id)
@@ -85,6 +79,12 @@ public class ApplicationService : BaseSystemService
                                      || template.Usage != Entity.Enum.RoleUsageEnum.ApplicationTemplate || !template.IsApplicationAdministrator)
                 {
                     throw new InvalidOperationException("内置应用管理员角色模板缺失，无法创建应用。");
+                }
+
+                // 在读取共享模板版本后查重。并发创建者提交时会推进模板版本，使另一事务重试并重新查重。
+                if (await _applications.AsQueryable().AnyAsync(item => item.Code == code || (item.Name == name && item.IsDeleted == false)))
+                {
+                    throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
                 }
 
                 var application = await _applications.AsInsertable(new ApplicationEntity
