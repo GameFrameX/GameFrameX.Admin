@@ -682,7 +682,6 @@ export default {
                 paymentUnverified: 'No confirmed channel transaction (resendable)',
                 targetInvalid: 'Player or area invalid (resendable)',
                 grantSpecInvalid: 'Order content is not a reward snapshot (resendable)',
-                grantSpecUnverified: 'Snapshot digest unverified, item id semantics unknown (resendable)',
                 orderNotPaid: 'Order unpaid (resendable)',
                 refundStateChanged: 'Order no longer shipped (resendable)',
                 invalidProductId: 'Order product id is not a canonical positive integer and cannot be converted to the game-server protocol ProductId (resendable)',

@@ -682,7 +682,6 @@ export default {
                 paymentUnverified: '缺少已确认的渠道流水（可重发）',
                 targetInvalid: '角色或区服无效（可重发）',
                 grantSpecInvalid: '订单内容不是奖励快照（可重发）',
-                grantSpecUnverified: '订单快照摘要未验证，道具标识语义不明（可重发）',
                 orderNotPaid: '订单未支付（可重发）',
                 refundStateChanged: '订单已不在已发货状态（可重发）',
                 invalidProductId: '订单商品编号不是规范正整数，无法转换为游戏服协议的 ProductId（可重发）',

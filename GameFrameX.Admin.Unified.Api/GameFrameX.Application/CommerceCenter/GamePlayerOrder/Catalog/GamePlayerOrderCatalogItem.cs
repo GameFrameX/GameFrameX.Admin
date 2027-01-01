@@ -125,14 +125,6 @@ public sealed class GamePlayerOrderCatalogItem
     public string GrantSpecJson { get; init; } = string.Empty;
 
     /// <summary>
-    /// 发放规格的 SHA-256 十六进制摘要。
-    /// </summary>
-    /// <remarks>
-    /// Hex SHA-256 digest of the grant specification.
-    /// </remarks>
-    public string GrantDigest { get; init; } = string.Empty;
-
-    /// <summary>
     /// 渠道标识是否在该条目允许范围内（忽略大小写）。
     /// </summary>
     /// <remarks>

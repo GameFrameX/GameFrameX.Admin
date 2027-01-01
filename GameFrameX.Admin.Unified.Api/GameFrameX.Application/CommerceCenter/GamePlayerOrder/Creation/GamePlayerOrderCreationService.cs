@@ -1,7 +1,6 @@
 using GameFrameX.Foundation.Logger;
 using GameFrameX.Core.Service.Application;
 using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Dto;
-using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 using GameFrameX.Entity.Business.Game.App;
 using GameFrameX.Foundation.Json;
 using System.Globalization;
@@ -205,7 +204,7 @@ public sealed class GamePlayerOrderCreationService
     /// <summary>
     /// 统一建单核心（非目录来源，如网页商城）：校验来源分包属于订单应用且启用、角色属于订单账号与区服且未删除，
     /// 补齐角色注册时间，并在同一事务内写入订单行。目录建单与本方法共用 <see cref="InsertOrderRowAsync"/>，订单行只有一个写入点，
-    /// 奖励快照与摘要也只在该写入点产生。并发两次建单各自写入一张订单（公开单号由调用方生成且应用内唯一），不会重复插单或串归属。
+    /// 订单按建单时确定的奖励快照落库。并发两次建单各自写入一张订单（公开单号由调用方生成且应用内唯一），不会重复插单或串归属。
     /// </summary>
     /// <param name="draft">调用方已填充业务字段的订单行（应用、分包、区服、角色、账号、金额、支付渠道、币种、商品编号 ProductId）。
     /// 商品编号是业务唯一编号（十进制字符串），由调用方按实际履约映射的商品号写入；忽略调用方的 Content。</param>
@@ -317,12 +316,10 @@ public sealed class GamePlayerOrderCreationService
 
     /// <summary>
     /// 订单行的唯一写入点：目录建单与统一建单核心都经此落库，返回带主键的订单。
-    /// 奖励快照的来源证明只在这里产生：摘要一律由本方法对将要写入的 Content 计算规范摘要，调用方给的摘要作废。
     /// </summary>
-    private async Task<GamePlayerOrderEntity> InsertOrderRowAsync(GamePlayerOrderEntity order)
+    private Task<GamePlayerOrderEntity> InsertOrderRowAsync(GamePlayerOrderEntity order)
     {
-        order.GrantDigest = string.IsNullOrWhiteSpace(order.Content) ? string.Empty : FulfillmentItems.CanonicalDigest(order.Content);
-        return await database.Insertable(order).ExecuteReturnEntityAsync();
+        return database.Insertable(order).ExecuteReturnEntityAsync();
     }
 
     private async Task RequireNoInFlightExclusiveAsync(GamePlayerOrderScope scope, GamePlayerOrderCatalogItem item, string? seasonId)

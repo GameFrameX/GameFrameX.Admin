@@ -141,13 +141,12 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
     [Fact]
     public async Task DeliverAsync_TypedGrantSpecWithoutRewards_DeliversEmptyItemsWithGrantSpecAndTransactionFields()
     {
-        await FulfillmentTestSeed.SeedAsync(_db, OrderId);
         var content = JsonHelper.Serialize(new GamePlayerOrderRewardSnapshot
         {
             PlayerId = PlayerId, ProductId = "30001", Amount = 100, IsNeedPay = true, GrantKind = FulfillmentItems.TypedGrantKind,
             RewardsItem = new List<PropertyItemResponse>()
         });
-        await FulfillmentTestSeed.RewriteContentAsync(_db, OrderId, content, FulfillmentItems.CanonicalDigest(content));
+        await FulfillmentTestSeed.SeedAsync(_db, OrderId, content: content);
 
         var result = await _dispatcher.DeliverAsync(OrderId);
 
@@ -164,13 +163,12 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
     [Fact]
     public async Task DeliverAsync_EmptyRewardsWithoutTypedKind_ReviewsGrantSpecInvalid()
     {
-        await FulfillmentTestSeed.SeedAsync(_db, OrderId);
         var content = JsonHelper.Serialize(new GamePlayerOrderRewardSnapshot
         {
             PlayerId = PlayerId, ProductId = "30001", Amount = 100, IsNeedPay = true,
             RewardsItem = new List<PropertyItemResponse>()
         });
-        await FulfillmentTestSeed.RewriteContentAsync(_db, OrderId, content, FulfillmentItems.CanonicalDigest(content));
+        await FulfillmentTestSeed.SeedAsync(_db, OrderId, content: content);
 
         var result = await _dispatcher.DeliverAsync(OrderId);
 
@@ -317,7 +315,6 @@ public sealed class GamePlayerOrderFulfillmentDispatcherTests : IDisposable
     [InlineData("payment-unverified")]
     [InlineData("target-invalid")]
     [InlineData("grant-spec-invalid")]
-    [InlineData("grant-spec-unverified")]
     [InlineData("not-sent-exhausted")]
     public async Task RetryManuallyAsync_OnRedeliverableReviewReasons_RetriesOriginalIntentAfterCauseFixed(string reason)
     {
@@ -647,7 +644,7 @@ internal static class FulfillmentTestSeed
 
     public static async Task SeedAsync(ISqlSugarClient db, long orderId, GamePlayerOrderStatusEnum status = GamePlayerOrderStatusEnum.NotShipped, long playerId = 20001,
         long playerUserId = 1, string orderAccountId = "1", long areaId = 10001, string providerTransactionId = "txn-7001",
-        bool isSandbox = false, bool isDirect = false, long? orderAreaId = null)
+        bool isSandbox = false, bool isDirect = false, long? orderAreaId = null, string? content = null)
     {
         var applicationId = ReadServiceTestAuthorization.ApplicationId;
         var now = DateTimeOffset.UnixEpoch.ToUnixTimeSeconds() + 1_800_000_000;
@@ -668,7 +665,7 @@ internal static class FulfillmentTestSeed
             Gender = false, AvatarFrame = 0, AllRecharge = 0, OnlineTime = 0
         }).ExecuteCommandAsync();
 
-        var content = JsonHelper.Serialize(new GamePlayerOrderRewardSnapshot
+        content ??= JsonHelper.Serialize(new GamePlayerOrderRewardSnapshot
         {
             PlayerId = playerId, ProductId = "30001", Amount = 100, IsNeedPay = true,
             RewardsItem = new List<PropertyItemResponse> { new() { Id = 1, ItemId = 1, Count = 10 } }
@@ -681,28 +678,13 @@ internal static class FulfillmentTestSeed
             Channel = "channel", PayChannel = "google", Platform = "android", IsSandbox = isSandbox, IsDirectPurchase = isDirect, AdventureSuffix = string.Empty,
             PlayerRegisterTime = now, AppleTransactionId = string.Empty, AppleOriginalTransactionId = string.Empty, AppleReceiptEnvironment = string.Empty, AppleVerifiedTime = now,
             ProviderTransactionId = providerTransactionId, PaidAt = now, Currency = "CNY",
-            Content = content,
-            GrantDigest = FulfillmentItems.CanonicalDigest(content)
+            Content = content
         }).ExecuteCommandAsync();
         if (!isDirect && status == GamePlayerOrderStatusEnum.NotShipped && !string.IsNullOrWhiteSpace(providerTransactionId))
         {
             await SeedConfirmedTransactionAsync(db, orderId);
         }
     }
-
-    /// <summary>改写订单快照：内容与摘要分别指定（摘要缺省置空），用于模拟旧快照或摘要不一致。</summary>
-    public static async Task RewriteContentAsync(ISqlSugarClient db, long orderId, string content, string grantDigest = "")
-    {
-        await db.Updateable<GamePlayerOrderEntity>().SetColumns(row => new GamePlayerOrderEntity { Content = content, GrantDigest = grantDigest })
-            .Where(row => row.Id == orderId).ExecuteCommandAsync();
-    }
-
-    /// <summary>已验证奖励快照原文（与 <see cref="SeedAsync"/> 缺省角色一致），配合 <see cref="RewriteContentAsync"/> 把订单改回可发放内容。</summary>
-    public static string Content { get; } = JsonHelper.Serialize(new GamePlayerOrderRewardSnapshot
-    {
-        PlayerId = 20001, ProductId = "30001", Amount = 100, IsNeedPay = true,
-        RewardsItem = new List<PropertyItemResponse> { new() { Id = 1, ItemId = 1, Count = 10 } }
-    });
 
     /// <summary>直连订单的已确认渠道流水（正常由支付确认事务写入）。</summary>
     public static async Task SeedConfirmedTransactionAsync(ISqlSugarClient db, long orderId)

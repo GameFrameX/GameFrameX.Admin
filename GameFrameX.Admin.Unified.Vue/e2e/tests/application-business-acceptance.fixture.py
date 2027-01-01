@@ -16,7 +16,7 @@ import urllib.error
 import urllib.request
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'e2e'))
-from business_fixture_data import legacy_order_export, seed_reconciliation, seed_webshop, seed_webshop_unknown, snapshot_content, snapshot_digest, webshop_notify_url, write_reconciliation_receipt
+from business_fixture_data import legacy_order_export, seed_reconciliation, seed_webshop, seed_webshop_unknown, snapshot_content, webshop_notify_url, write_reconciliation_receipt
 
 def lower(value):
     return {key[0].lower() + key[1:]: item for key, item in value.items()}
@@ -329,7 +329,7 @@ def run():
                 if os.environ.get('E2E_BUSINESS_CLIENT_API') == '1':
                     continue
                 insert(db, 'game_app_package_entity', {'id': 941500801 + index, 'application_id': application, 'name': label, 'package_name': 'business.base.' + label, 'is_enabled': True, 'is_deleted': False})
-                insert(db, 'game_player_order_entity', {'source_package_id': 941500801 + index, 'effective_package_id': 941500801 + index, 'currency': 'CNY', ** {'id': 941500401 + index, 'application_id': application, 'area_id': area, 'player_id': str(player), 'account_id': str(941500201 + index), 'order_id': 'Business order ' + label, 'amount': 100 + index, 'status': 2, 'content': snapshot_content(), 'grant_digest': snapshot_digest(snapshot_content()), 'product_id': str(941500501 + index), 'pay_channel': 'acceptance', 'provider_transaction_id': 'business-' + label, 'is_sandbox': 1, 'is_deleted': 0, 'created_time': int(time.time())}})
+                insert(db, 'game_player_order_entity', {'source_package_id': 941500801 + index, 'effective_package_id': 941500801 + index, 'currency': 'CNY', ** {'id': 941500401 + index, 'application_id': application, 'area_id': area, 'player_id': str(player), 'account_id': str(941500201 + index), 'order_id': 'Business order ' + label, 'amount': 100 + index, 'status': 2, 'content': snapshot_content(), 'product_id': str(941500501 + index), 'pay_channel': 'acceptance', 'provider_transaction_id': 'business-' + label, 'is_sandbox': 1, 'is_deleted': 0, 'created_time': int(time.time())}})
             insert(db, 'game_mail_entity', {'id': 941500304, 'application_id': int(config['applications']['A']), 'area_id': 941500001, 'title': 'Business followup mail', 'body': 'Valid followup', 'status': 0, 'player_id_list_json': '["941500101"]', 'is_all_post': 0, 'expiration_time': int(time.time()) + 86400, 'is_deleted': 0, 'attachments_json': '[]'})
             # A 的持久化草稿引用 B 角色，验证发送前归属检查及零副作用。
             insert(db, 'game_mail_entity', {'id': 941500303, 'application_id': int(config['applications']['A']), 'area_id': 941500001, 'title': 'Business cross recipient', 'body': 'Must reject', 'status': 0, 'player_id_list_json': '["941500102"]', 'is_all_post': 0, 'is_deleted': 0, 'attachments_json': '[]'})

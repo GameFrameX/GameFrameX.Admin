@@ -682,7 +682,6 @@ export default {
                 paymentUnverified: '確認済みのチャネル取引なし（再送可能）',
                 targetInvalid: 'ロールまたは区画が無効（再送可能）',
                 grantSpecInvalid: '注文内容が報酬スナップショットではない（再送可能）',
-                grantSpecUnverified: 'スナップショット摘要未検証、アイテム ID の意味不明（再送可能）',
                 orderNotPaid: '注文未支払い（再送可能）',
                 refundStateChanged: '注文が発送済み状態でない（再送可能）',
                 invalidProductId: '注文の商品番号が規範的な正の整数でなく、ゲームサーバープロトコルの ProductId に変換できません（再送可能）',

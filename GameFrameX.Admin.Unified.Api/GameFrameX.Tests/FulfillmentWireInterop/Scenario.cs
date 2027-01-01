@@ -52,7 +52,7 @@ internal static class Scenario
                 Check.Equal((int?)PayloadMismatchCode, response.BusinessCode, "BusinessCode");
                 Check.Equal("payload-mismatch", response.Message, "Message");
                 Check.That(response.Receipt == null, "Receipt must be null on business failure");
-                Check.Equal(FulfillmentVerdict.Rejected, WireBodies.Classify(response, request.IdempotencyKey, order1, FulfillmentOperation.Grant, request.GrantDigest), "Classify(Grant)");
+                Check.Equal(FulfillmentVerdict.Retry, WireBodies.Classify(response, request.IdempotencyKey, order1, FulfillmentOperation.Grant, request.GrantDigest), "Classify(Grant)");
                 return $"code={response.BusinessCode} message={response.Message}";
             }),
             new("query", async () =>
@@ -95,7 +95,7 @@ internal static class Scenario
                 var response = await host.GrantAsync(request);
                 var receipt = RequireTransport(response);
                 Check.That(receipt != null && !receipt.Granted && receipt.Final, Describe("final not-granted receipt", response));
-                Check.Equal(FulfillmentVerdict.Rejected, WireBodies.Classify(response, request.IdempotencyKey, orderPass, FulfillmentOperation.Grant, request.GrantDigest), "Classify(Grant)");
+                Check.Equal(FulfillmentVerdict.Negative, WireBodies.Classify(response, request.IdempotencyKey, orderPass, FulfillmentOperation.Grant, request.GrantDigest), "Classify(Grant)");
                 var state = await host.FixtureStateAsync(orderPass);
                 Check.Equal("review", state["status"]?.GetValue<string>(), "fixture status");
                 Check.Equal(0, (state["entries"] as JsonArray)?.Count ?? 0, "fixture entries");
@@ -107,7 +107,7 @@ internal static class Scenario
                 var response = await host.RevokeAsync(request);
                 var receipt = RequireTransport(response);
                 Check.That(receipt != null && !receipt.Granted && receipt.Final, Describe("final not-granted receipt", response));
-                Check.Equal(FulfillmentVerdict.Rejected, WireBodies.Classify(response, request.IdempotencyKey, order1, FulfillmentOperation.Revoke, request.GrantDigest), "Classify(Revoke)");
+                Check.Equal(FulfillmentVerdict.Negative, WireBodies.Classify(response, request.IdempotencyKey, order1, FulfillmentOperation.Revoke, request.GrantDigest), "Classify(Revoke)");
                 var state = await host.FixtureStateAsync(order1);
                 Check.Equal(1800000900L, state["refundRequestedAt"]?.GetValue<long>(), "fixture refundRequestedAt");
                 return $"receiptId={receipt!.ReceiptId} message={response.Message}";

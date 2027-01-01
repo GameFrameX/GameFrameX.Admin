@@ -74,11 +74,10 @@ internal static class WebShopTestContext
         return controller;
     }
 
-    /// <summary>Buy 同口径的预创建订单：Content 是奖励快照，道具 Id 为游戏侧 ConfigId，币种 CNY，摘要与 Buy 同口径计算。</summary>
+    /// <summary>Buy 同口径的预创建订单：Content 是奖励快照，道具 Id 为游戏侧 ConfigId，币种 CNY。</summary>
     public static async Task<GamePlayerOrderEntity> SeedUnpaidOrderAsync(ClientApiTestDb db, GamePlayerOrderStatusEnum status = GamePlayerOrderStatusEnum.Unpaid, string orderId = "800000000000001",
-        string playerId = "3001", long areaId = 2001, string accountId = "1001", bool isSandbox = false, bool verified = true, string currency = Currency)
+        string playerId = "3001", long areaId = 2001, string accountId = "1001", bool isSandbox = false, string currency = Currency, string? content = null)
     {
-        var content = SnapshotJson();
         var order = new GamePlayerOrderEntity
         {
             ApplicationId = db.TestApplication.Id,
@@ -92,8 +91,7 @@ internal static class WebShopTestContext
             Amount = 650,
             Status = status,
             IsSandbox = isSandbox ? true : null,
-            Content = content,
-            GrantDigest = verified ? FulfillmentItems.CanonicalDigest(content) : string.Empty,
+            Content = content ?? SnapshotJson(),
             Currency = currency,
             Channel = "聚支付平台",
             PayChannel = "网页支付",

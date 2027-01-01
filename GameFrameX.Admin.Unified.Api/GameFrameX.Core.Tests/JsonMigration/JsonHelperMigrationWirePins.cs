@@ -293,7 +293,6 @@ internal static class JsonHelperMigrationWirePins
         var document = GamePlayerOrderCatalogDocument.Parse(catalog);
         values["catalog.digest"] = document.Digest;
         values["catalog.grantSpecJson"] = document.Items[0].GrantSpecJson;
-        values["catalog.grantDigest"] = document.Items[0].GrantDigest;
 
         var isContentTypeAllowed = typeof(FileService).GetMethod("IsContentTypeAllowed", PrivateStatic)!;
         values["fileService.contentTypes"] = string.Join("|", new[]

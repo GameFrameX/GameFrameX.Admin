@@ -61,7 +61,8 @@ async function selectBusinessApplication(page: Page, application: 'A' | 'B', ide
       expect(process.env.E2E_BUSINESS_PRIVATE, '必须运行同前缀 fixture 创建独占栈，禁止复用现有服务').toBeTruthy();
       const account = identity === 'owner' ? process.env.E2E_BUSINESS_OWNER : process.env.E2E_BUSINESS_ACCOUNT;
       const password = identity === 'owner' ? process.env.E2E_BUSINESS_OWNER_PASSWORD : process.env.E2E_BUSINESS_PASSWORD;
-      await signIn(page, account!, password!, 'application');
+      // 从应用选择页进入，避免把应用 A 的邮件路径带到仅授权订单的应用 B。
+      await signIn(page, account!, password!, 'application', '/#/login?redirect=/platform/application/context');
     }
     await selectTestApplication(page, `Business ${application}`);
     expect(permissions.length, '本次登录或切换必须加载应用按钮权限').toBeGreaterThan(0);
@@ -580,19 +581,19 @@ test('WebShop 订单进账本并发货：真实回调后账本出现网页支付
     const replayed = snapshot();
     expect(replayed.fulfillments.filter(row => row.order_id === 941500406)).toHaveLength(1);
     expect(grants(replayed)).toBe(grants(settled));
-    // 已验签的同分包其他渠道、非整分回调均不得认领。旧快照只记录付款和待核查行。
+    // 已验签的同分包其他渠道、非整分回调均不得认领。奖励数量无效时只记录付款和待核查行。
     for (const scenario of ['channel', 'fractional']) {
       const rejection = JSON.parse(control('reject-webshop', scenario));
       expect(rejection.code).not.toBe(0);
       expect(rejection.transactions).toBe(0);
     }
-    expect(JSON.parse(control('reject-webshop', 'legacy'))).toMatchObject({ code: 0, transactions: 1 });
+    expect(JSON.parse(control('reject-webshop', 'invalid-rewards'))).toMatchObject({ code: 0, transactions: 1 });
     const rejected = snapshot();
     for (const orderId of [941500421, 941500422]) {
       expect(rejected.orders.find(row => row.id === orderId)?.status).toBe(1);
       expect(rejected.fulfillments.filter(row => row.order_id === orderId)).toHaveLength(0);
     }
-    expect(rejected.fulfillments.find(row => row.order_id === 941500423)).toMatchObject({ status: 8, failure_reason: 'grant-spec-unverified' });
+    expect(rejected.fulfillments.find(row => row.order_id === 941500423)).toMatchObject({ status: 8, failure_reason: 'grant-spec-invalid' });
     expect(grants(rejected)).toBe(grants(settled));
     // ② 未发送重试耗尽的待人工行（not-sent-exhausted，可重投）：账本页可见，页面「重发」复位原意图并恰好发放一次。
     control('seed-webshop-review');
@@ -601,8 +602,8 @@ test('WebShop 订单进账本并发货：真实回调后账本出现网页支付
     const listed = response(page, 'GamePlayerOrderFulfillment/Page');
     await page.getByRole('link', { name: '玩家订单履约', exact: true }).click();
     await success(await listed);
-    await expect(page.getByRole('row').filter({ hasText: '941500423' })).toContainText('订单快照摘要未验证');
-    await shot(page, 'webshop-legacy-snapshot-review');
+    await expect(page.getByRole('row').filter({ hasText: '941500423' })).toContainText('订单内容不是奖励快照');
+    await shot(page, 'webshop-invalid-rewards-review');
     const settledRow = page.getByRole('row').filter({ hasText: '941500406' });
     await expect(settledRow).toContainText('网页支付');
     await expect(settledRow).toContainText('发放成功');

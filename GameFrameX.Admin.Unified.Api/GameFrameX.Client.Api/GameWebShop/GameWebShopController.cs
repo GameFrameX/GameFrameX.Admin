@@ -21,7 +21,7 @@ using GameFrameX.Client.Api.GamePlayerOrder.Services;
 namespace GameFrameX.Client.Api.GameWebShop;
 
 /// <summary>
-/// 网页商城：商品查询、下单与支付回调。下单经统一建单核心（<see cref="GamePlayerOrderCreationService.CreateOrderAsync"/>）预创建订单并写入快照摘要；
+/// 网页商城：商品查询、下单与支付回调。下单经统一建单核心（<see cref="GamePlayerOrderCreationService.CreateOrderAsync"/>）预创建订单并写入奖励快照；
 /// 回调只保留渠道差异（MD5 验签、TRADE_SUCCESS 过滤、out_trade_no 查单），支付确认经统一支付确认事务核心
 /// （<see cref="GamePlayerOrderPaymentService.ConfirmPaidAsync"/>），发货交给统一发货账本（账本占位 + 投递器），本控制器不直接向游戏服发货。
 /// </summary>
@@ -217,7 +217,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
             postParams[WebShopPaymentFields.SignatureType] = "MD5";
             postParams[WebShopPaymentFields.Signature] = CreateMd5Sign(postParams, systemConfigParams.Sign);
 
-            // 预创建 Unpaid 订单走统一建单核心：归属由核心在事务内复核，道具 Id 由核心解析为游戏侧 ConfigId 并写规范快照与摘要；
+            // 预创建 Unpaid 订单走统一建单核心：归属由核心在事务内复核，道具 Id 由核心解析为游戏侧 ConfigId 并写入奖励快照；
             // 预创建失败则不向网关提交。
             try
             {
@@ -443,7 +443,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
 
     /// <summary>
     /// Buy 校验全部通过后经统一建单核心预创建 Unpaid 订单：快照 PlayerId/AreaId/ProductId/实付金额（分）与发货道具列表（GamePlayerOrderRewardSnapshot 形状），
-    /// 道具 Id 写游戏侧 ConfigId，并对将要原样写入 Content 的内容计算 SHA-256 作为建单方摘要（投递器据此辨识快照语义）。
+    /// 奖励快照中的道具 Id 使用游戏侧 ConfigId，发货时直接读取订单 Content。
     /// 回调按 out_trade_no 回读此单完成确认与发货，业务参数不取自回调；预创建失败抛 GamePlayerOrderException，Buy 报错且不向网关提交。
     /// </summary>
     /// <param name="input">下单参数（PlayerId/AreaId/商品 Id）。</param>
@@ -455,7 +455,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     private async Task CreatePreCreatedOrderAsync(GameWebShopBuyRequest input, GamePlayerEntity player, GameWebShopEntity shop, string outTradeNo, uint amountMinor,
         List<GameFrameX.Application.CommerceCenter.GamePlayerOrder.Dto.PropertyItemResponse> rewards)
     {
-        // 快照与摘要都由统一建单核心产生：核心按订单应用把商品主键解析为游戏侧 ConfigId，写规范快照并对规范内容计算摘要（v2: 前缀）。
+        // 统一建单核心按订单应用把商品主键解析为游戏侧 ConfigId，写入奖励快照。
         await new GamePlayerOrderCreationService(PRepository.AsSugarClient(), _clock).CreateOrderAsync(new GamePlayerOrderEntity
         {
             ApplicationId = shop.ApplicationId,

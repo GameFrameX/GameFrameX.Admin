@@ -863,7 +863,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcher
     /// <summary>意图的道具摘要：账本行道具明细规范 JSON 的 SHA-256，随发放 / 核对请求发往游戏服，回执必须回显同一摘要。</summary>
     private static string IntentDigest(GamePlayerOrderFulfillmentEntity ledger)
     {
-        return FulfillmentItems.Sha256Hex(ledger.ItemsJson ?? string.Empty);
+        return GamePlayerOrderCanonicalJson.Sha256Hex(ledger.ItemsJson ?? string.Empty);
     }
 
     private async Task<GamePlayerOrderFulfillmentEntity?> LoadAsync(long ledgerId)

@@ -20,11 +20,6 @@ def snapshot_content(item_id=1, count=1):
     return json.dumps({'RewardsItem': [{'Id': item_id, 'Count': count}]})
 
 
-def snapshot_digest(content):
-    """Builder-side digest the dispatcher verifies before delivering (SHA-256 hex of the exact content string)."""
-    return 'v2:' + hashlib.sha256(content.encode('utf-8')).hexdigest()
-
-
 def seed_reconciliation(insert_row, app):
     """Create an undecided purchase and its read-only receipt in an isolated fixture."""
     order = 941500405
@@ -32,7 +27,7 @@ def seed_reconciliation(insert_row, app):
     insert_row('game_player_order_entity', dict(id=order, application_id=app, area_id=941500002, player_id='941500102',
         source_package_id=941500802, effective_package_id=941500802, currency='CNY',
         account_id='941500202', order_id='Business reconciliation', amount=101, status=2,
-        content=content, grant_digest=snapshot_digest(content), product_id='941500502', pay_channel='acceptance',
+        content=content, product_id='941500502', pay_channel='acceptance',
         provider_transaction_id='reconciliation', is_sandbox=True, is_deleted=False, created_time=1700000000))
     # 账本行键沿用公开单号；待核对行的重试时刻为 0，人工核对可以立即按键查回执。
     key = f'purchase:{app}:Business reconciliation'
@@ -61,6 +56,13 @@ WEB_SHOP_PACKAGE = 941500901
 WEB_SHOP_SIGN = 'isolated-webshop-sign'
 
 
+def seed_confirmed_payment(insert_row, application, order, public_id, transaction):
+    insert_row('game_player_order_channel_transaction_entity', dict(
+        id=order, application_id=application, order_id=order, channel='网页支付', environment='', merchant_scope='',
+        provider_transaction_id=transaction, out_trade_no=public_id, amount_minor=100, currency='CNY',
+        paid_at=1700000000, result='confirmed', is_deleted=False))
+
+
 def seed_webshop(insert_row, app, review=False, variant=1, scenario=None):
     """Create a web-shop order in an isolated fixture: an unpaid order awaiting the gateway callback, or a paid order whose
     purchase row went to manual review after four pre-send failures (status 8, reason not-sent-exhausted: resendable).
@@ -79,16 +81,16 @@ def seed_webshop(insert_row, app, review=False, variant=1, scenario=None):
     if review and variant != 1:
         order, public_id, transaction = 941500410 + variant - 2, f'Business webshop review{suffix}', f'webshop-review-txn-{variant}'
     if scenario:
-        order = {'channel': 941500421, 'fractional': 941500422, 'legacy': 941500423}[scenario]
+        order = {'channel': 941500421, 'fractional': 941500422, 'invalid-rewards': 941500423}[scenario]
         public_id = 'Business ' + scenario
-    if scenario == 'legacy':
-        content = snapshot_content(941500777)
-    digest = hashlib.sha256(content.encode()).hexdigest() if scenario == 'legacy' else snapshot_digest(content)
+    if scenario == 'invalid-rewards':
+        content = snapshot_content(count=0)
     insert_row('game_player_order_entity', dict(id=order, application_id=app, area_id=941500002, player_id='941500102', account_id='941500202',
-        order_id=public_id, amount=100, status=status, content=content, grant_digest=digest, product_id='941500501',
+        order_id=public_id, amount=100, status=status, content=content, product_id='941500501',
         is_direct_purchase=scenario == 'channel', pay_channel='apple' if scenario == 'channel' else '网页支付', channel='聚支付平台', platform='web', source_package_id=WEB_SHOP_PACKAGE, effective_package_id=WEB_SHOP_PACKAGE,
         provider_transaction_id=transaction, currency='CNY', is_sandbox=not (review and variant == 2), is_deleted=False, created_time=1700000000))
     if review:
+        seed_confirmed_payment(insert_row, app, order, public_id, transaction)
         # 发送前失败四次后转人工（可重投）：账本页「重发」复位原意图并立即投递一次。
         insert_row('game_player_order_fulfillment_entity', dict(id=941500906 if variant == 1 else 941500910 + variant - 2, order_id=order, application_id=app, player_id='941500102', area_id=941500002,
             account_id='941500202', amount=100, type=1, status=8, idempotency_key=f'purchase:{app}:{public_id}', failure_reason='not-sent-exhausted',
@@ -106,9 +108,10 @@ def seed_webshop_unknown(insert_row, app, lost_ack, replay=False):
     content = snapshot_content()
     key = f'purchase:{app}:{public_id}'
     insert_row('game_player_order_entity', dict(id=order, application_id=app, area_id=941500002, player_id='941500102', account_id='941500202',
-        order_id=public_id, amount=100, status=2, content=content, grant_digest=snapshot_digest(content), product_id='941500501',
+        order_id=public_id, amount=100, status=2, content=content, product_id='941500501',
         pay_channel='网页支付', channel='聚支付平台', platform='web', source_package_id=WEB_SHOP_PACKAGE, effective_package_id=WEB_SHOP_PACKAGE,
         provider_transaction_id='webshop-unknown-txn' + suffix, currency='CNY', is_sandbox=True, is_deleted=False, created_time=1700000000))
+    seed_confirmed_payment(insert_row, app, order, public_id, 'webshop-unknown-txn' + suffix)
     insert_row('game_player_order_fulfillment_entity', dict(id=ledger, order_id=order, application_id=app, player_id='941500102', area_id=941500002,
         account_id='941500202', amount=100, type=1, status=8, idempotency_key=key, failure_reason='not-sent-exhausted' if replay else 'overdue',
         next_retry_at=None, attempt_count=2 if replay else 1, first_attempt_at=1699999998, last_attempt_at=1700000000,

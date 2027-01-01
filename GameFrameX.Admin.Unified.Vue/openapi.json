@@ -85538,10 +85538,6 @@
             "type": "string",
             "nullable": true
           },
-          "GrantDigest": {
-            "type": "string",
-            "nullable": true
-          },
           "MerchantScope": {
             "type": "string",
             "nullable": true

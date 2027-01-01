@@ -21,9 +21,6 @@ public static class FulfillmentReasons
     /// <summary>投递前置门失败：订单内容不是奖励快照。请求从未发往游戏服，可重投。</summary>
     public const string GrantSpecInvalid = "grant-spec-invalid";
 
-    /// <summary>投递前置门失败：订单内容摘要与建单方摘要不一致或缺失，道具标识语义未验证。请求从未发往游戏服，可重投。</summary>
-    public const string GrantSpecUnverified = "grant-spec-unverified";
-
     /// <summary>投递前置门失败：订单未支付。请求从未发往游戏服，可重投。</summary>
     public const string OrderNotPaid = "order-not-paid";
 
@@ -72,7 +69,7 @@ public static class FulfillmentReasons
     /// <summary>待人工（Review）且允许人工补发的原因：投递前置门失败与未发送重试耗尽。</summary>
     public static readonly IReadOnlySet<string> RedeliverableReviewReasons = new HashSet<string>(StringComparer.Ordinal)
     {
-        PaymentUnverified, TargetInvalid, GrantSpecInvalid, GrantSpecUnverified, OrderNotPaid, RefundStateChanged, InvalidProductId, NotSentExhausted
+        PaymentUnverified, TargetInvalid, GrantSpecInvalid, OrderNotPaid, RefundStateChanged, InvalidProductId, NotSentExhausted
     };
 
     /// <summary>待人工（Review）且结果不明、只允许核对的原因。</summary>

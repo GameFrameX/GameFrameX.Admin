@@ -20,7 +20,6 @@ public sealed class JsonHelperMigrationWirePinTests
         ["appstore.uris"] = "/inApps/v1/lookup/o-1|/inApps/v1/history/t-1",
         ["audit.retentionSummary"] = "{\"Enabled\":true,\"Tables\":[{\"LogKind\":\"\\u8BBF\\u95EE\\u65E5\\u5FD7\",\"ArchivedCount\":3,\"PurgedCount\":0}],\"ElapsedMilliseconds\":42}",
         ["catalog.digest"] = "fe9ba0062800585f517373ac7d68e2ae2ecbab55791616fca158e79c0e28f88c",
-        ["catalog.grantDigest"] = "bb3d9a25ef1b50a4780084092d50b14e509549b641a630109f7c74a6e88ad744",
         ["catalog.grantSpecJson"] = "{\"big\":9007199254740993,\"empty\":{},\"n\":1.5,\"name\":\"奖励<b>&\\\"\",\"nested\":{\"x\":[1,\"a\",null,true]}}",
         ["cursor.decode"] = "9007199254740993|7",
         ["cursor.decodeEmptyPayload"] = "False",

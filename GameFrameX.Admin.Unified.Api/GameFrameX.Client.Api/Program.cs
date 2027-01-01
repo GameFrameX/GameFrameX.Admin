@@ -190,7 +190,11 @@ internal static class Program
         // 启动时加载包映射缓存
         var packageResolver = app.Services.GetRequiredService<GameAppPackageResolver>();
         await packageResolver.InitializeAsync();
-        new DatabaseMiniGameOptions(sqlSugar).ValidateStartup();
+        // 启动校验使用独立连接，避免后台发货和支付核对继承同一个 SqlSugar 上下文。
+        using (var validationDatabase = SqlSugarClientConfig.CreateScopeForInitializedDatabase(mainDbConfig))
+        {
+            new DatabaseMiniGameOptions(validationDatabase).ValidateStartup();
+        }
 
         // 后台定时刷新包映射（每 30 秒检查一次）
         _ = Task.Run(async () =>

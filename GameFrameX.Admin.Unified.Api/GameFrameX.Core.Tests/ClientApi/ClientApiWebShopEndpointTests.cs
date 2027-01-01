@@ -414,7 +414,7 @@ public sealed class ClientApiWebShopEndpointTests
         }
     }
 
-    /// <summary>① 并发：两次 Buy 同时到达各产生恰一张订单（公开单号互不相同、归属一致、摘要与币种齐全），不重复插单。</summary>
+    /// <summary>① 并发：两次 Buy 同时到达各产生恰一张订单（公开单号互不相同、归属一致、奖励与币种齐全），不重复插单。</summary>
     [Fact]
     public async Task GameWebShop_Buy_ConcurrentRequests_CreateExactlyOneOrderEach()
     {
@@ -441,7 +441,7 @@ public sealed class ClientApiWebShopEndpointTests
                 Assert.Equal("1001", order.AccountId);
                 Assert.Equal(2001, order.AreaId);
                 Assert.Equal(WebShopTestContext.Currency, order.Currency);
-                Assert.Equal(FulfillmentItems.CanonicalDigest(order.Content), order.GrantDigest);
+                Assert.Equal(90011, Assert.Single(FulfillmentItems.Read(order)).Id);
                 Assert.Equal(GamePlayerOrderStatusEnum.Unpaid, order.Status);
                 Assert.False(order.IsDirectPurchase);
             });
@@ -545,7 +545,7 @@ public sealed class ClientApiWebShopEndpointTests
                 return new GamePlayerOrderEntity
                 {
                     ApplicationId = db.TestApplication.Id, SourcePackageId = packageId, EffectivePackageId = packageId, AreaId = areaId, OrderId = "shop-own",
-                    PlayerId = "3001", AccountId = accountId, Amount = 650, Content = content, GrantDigest = FulfillmentItems.CanonicalDigest(content),
+                    PlayerId = "3001", AccountId = accountId, Amount = 650, Content = content,
                     Currency = WebShopTestContext.Currency, PayChannel = "网页支付", Channel = "聚支付平台", Platform = "web", Status = GamePlayerOrderStatusEnum.Unpaid, AdventureSuffix = string.Empty
                 };
             }

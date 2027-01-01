@@ -62,7 +62,7 @@ public class GamePlayerOrderEntity : EntityBasic
     /// <summary>
     /// 内容
     /// </summary>
-    [SugarColumn(ColumnDescription = "内容", ColumnDataType = StaticConfig.CodeFirst_BigString)]
+    [SugarColumn(ColumnDescription = "内容", IsOnlyIgnoreUpdate = true, ColumnDataType = StaticConfig.CodeFirst_BigString)]
     public string Content { get; set; } = null!;
 
     /// <summary>
@@ -247,9 +247,6 @@ public class GamePlayerOrderEntity : EntityBasic
 
     [SugarColumn(ColumnDescription = "互斥组", Length = EntityStringLength.Length256, IsNullable = true)]
     public string? ExclusivityGroup { get; set; }
-
-    [SugarColumn(IsNullable = true, ColumnDescription = "发放摘要", Length = EntityStringLength.Length256)]
-    public string GrantDigest { get; set; } = null!;
 
     [SugarColumn(Length = EntityStringLength.Length256, DefaultValue = "")]
     public string MerchantScope { get; set; } = string.Empty;

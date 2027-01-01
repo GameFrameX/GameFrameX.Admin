@@ -105,8 +105,7 @@ public sealed class CommerceApplicationIsolationTests
         {
             var verifier = new ReceiptVerifier();
             var controller = Pay(database, database.TestApplication.Id, OwnPackage);
-            var orderId = SeedReceiptOrder(database, OwnPackage);
-            database.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(row => row.Content == string.Empty).ExecuteCommand();
+            var orderId = SeedReceiptOrder(database, OwnPackage, content: string.Empty);
             var request = new GamePlayerOrderVerifyRequest { UserId = User, PackageId = OwnPackage, OrderId = orderId };
             Assert.Equal(7, (await controller.Verify(request, verifier)).Data!.Rcode);
             Assert.Equal(7, (await controller.Verify(request, verifier)).Data!.Rcode);
@@ -418,11 +417,8 @@ public sealed class CommerceApplicationIsolationTests
                 Assert.Equal("POST", Assert.Single(creation.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods));
                 var descriptor = creation.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>()!;
                 Assert.Equal(purchase.GetType().GetMethod(nameof(purchase.Create)), descriptor.MethodInfo);
-                var retired = SignedSender(db, client, "GamePlayerOrder");
-                foreach (var action in new[] { "CreateOrder", "QueryOrder", "ListPendingOrders" })
-                {
-                    Assert.Equal(404, (await retired(action, request, applicationId, string.Empty)).Status);
-                }
+                var send = SignedSender(db, client, controllerName);
+                Assert.Equal(404, (await send("CreateOrder", request, applicationId, string.Empty)).Status);
 
                 var removed = SignedSender(db, client, "GameUserPay");
                 foreach (var action in new[] { "Create", "Verify", "Query", "Report" })
@@ -447,7 +443,6 @@ public sealed class CommerceApplicationIsolationTests
                     }
                 }
 
-                var send = SignedSender(db, client, controllerName);
                 var wrongPath = SignedSender(db, client, controllerName, "/api/GamePlayerOrder/CreateOrder");
                 Assert.Equal(401, (await wrongPath(actionName, request, applicationId, string.Empty)).Status);
                 Assert.Empty(await db.MainDb.Queryable<GamePlayerOrderEntity>().ToListAsync());
@@ -684,11 +679,11 @@ public sealed class CommerceApplicationIsolationTests
         return result;
     }
 
-    internal static string SeedReceiptOrder(ClientApiTestDb database, long packageId, int channel = 7)
+    internal static string SeedReceiptOrder(ClientApiTestDb database, long packageId, int channel = 7, string? content = null)
     {
         var own = packageId == OwnPackage;
         var order = database.SeedOrder(packageId, own ? 3001 : 3002, own ? 2001 : 2002, channel.ToString(),
-            amount: 650, productId: "9001", packageId: packageId);
+            amount: 650, productId: "9001", packageId: packageId, content: content);
         database.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(row => new GamePlayerOrderEntity { AccountId = User.ToString() })
             .Where(row => row.Id == order.Id).ExecuteCommand();
         return order.OrderId;

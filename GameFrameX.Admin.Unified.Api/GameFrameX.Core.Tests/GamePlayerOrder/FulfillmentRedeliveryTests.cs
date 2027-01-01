@@ -709,7 +709,7 @@ public sealed class FulfillmentRedeliveryTests : IDisposable
     {
         var reviewSets = FulfillmentReasons.RedeliverableReviewReasons.Concat(FulfillmentReasons.ReconcileOnlyReviewReasons).Concat(FulfillmentReasons.BlockedReviewReasons).ToList();
         Assert.Equal(reviewSets.Count, reviewSets.Distinct().Count());
-        Assert.Equal(16, reviewSets.Count);
+        Assert.Equal(15, reviewSets.Count);
         Assert.Contains(FulfillmentReasons.CurrencyMissing, FulfillmentReasons.BlockedReviewReasons);
 
         GamePlayerOrderFulfillmentEntity Row(GamePlayerOrderFulfillmentStatusEnum status, string? reason)
@@ -743,37 +743,19 @@ public sealed class FulfillmentRedeliveryTests : IDisposable
         Assert.Equal(FulfillmentReasons.Disposition.ReconcileOnly, FulfillmentReasons.Classify(Row(GamePlayerOrderFulfillmentStatusEnum.Review, null)));
     }
 
-    /// <summary>③ 快照摘要：旧快照（无摘要）与摘要不一致的内容都转 grant-spec-unverified，不发出任何道具标识；内容恢复已验证后可重发。</summary>
-    [Theory]
-    [InlineData("")]
-    [InlineData("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")]
-    public async Task UnverifiedSnapshot_ReviewsWithoutDelivery_UntilContentIsVerified(string grantDigest)
+    [Fact]
+    public async Task Delivery_UsesStoredRewardsOnceAcrossRepeatedRequests()
     {
         await FulfillmentTestSeed.SeedAsync(_db, OrderId);
-        // 旧网页商城快照：道具 Id 存的是商品主键 941500777，没有建单方摘要（或摘要对不上）。
-        var legacy = JsonHelper.Serialize(new GamePlayerOrderRewardSnapshot
-        {
-            PlayerId = PlayerId, ProductId = "941500777", Amount = 100, IsNeedPay = true,
-            RewardsItem = new List<GameFrameX.Application.CommerceCenter.GamePlayerOrder.Dto.PropertyItemResponse> { new() { Id = 941500777, Count = 1 } }
-        });
-        await FulfillmentTestSeed.RewriteContentAsync(_db, OrderId, legacy, grantDigest);
-        Assert.False(FulfillmentItems.IsVerified(await OrderAsync()));
+        var order = await OrderAsync();
+        var originalContent = order.Content;
+        order.Content = string.Empty;
+        await _db.Updateable(order).ExecuteCommandAsync();
+        Assert.Equal(originalContent, (await OrderAsync()).Content);
 
-        var result = await _dispatcher.DeliverAsync(OrderId);
-
-        Assert.Equal(FulfillmentOutcome.Review, result.Outcome);
-        var ledger = await PurchaseAsync();
-        Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Review, ledger.Status);
-        Assert.Equal(FulfillmentReasons.GrantSpecUnverified, ledger.FailureReason);
-        Assert.Equal(FulfillmentReasons.Disposition.Redeliverable, FulfillmentReasons.Classify(ledger));
-        Assert.Equal(0, _gameServer.GrantCalls);
-        Assert.Empty(_gameServer.SeenItems);
-        Assert.Equal("[]", ledger.ItemsJson);
-
-        // 内容改回已验证快照（摘要同源计算）后人工补发照常结算，道具 Id 是快照里的值。
-        await FulfillmentTestSeed.RewriteContentAsync(_db, OrderId, FulfillmentTestSeed.Content, FulfillmentItems.CanonicalDigest(FulfillmentTestSeed.Content));
-        Assert.True(FulfillmentItems.IsVerified(await OrderAsync()));
-        Assert.True((await _dispatcher.RetryManuallyAsync(ledger.Id)).IsSettled);
+        Assert.True((await _dispatcher.DeliverAsync(OrderId)).IsSettled);
+        await _dispatcher.DeliverAsync(OrderId);
+        Assert.Equal(1, _gameServer.GrantCalls);
         Assert.Equal(1, _gameServer.GrantsDelivered);
         var deliveredItems = Assert.Single(_gameServer.SeenItems);
         var deliveredItem = Assert.Single(deliveredItems);

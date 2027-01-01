@@ -513,7 +513,6 @@ public sealed class GamePlayerOrderContractTests
                     OfferKey = order.OfferKey,
                     ProductType = order.ProductType,
                     Content = order.Content,
-                    GrantDigest = order.GrantDigest,
                     PayChannel = order.PayChannel, Channel = "", SubChannel = "", Platform = "", Country = "", AdventureSuffix = "",
                     Currency = order.Currency
                 };

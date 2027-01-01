@@ -120,7 +120,7 @@ public sealed class PaymentConfigVersionTests
                 db.InitBusinessTables(typeof(GamePlayerOrderEntity));
                 var order = WeChatMiniGameDeliveryTests.NewOrder();
                 order.ApplicationId = app;
-                order.CatalogVersion = order.ProductType = order.GrantDigest = "fixture";
+                order.CatalogVersion = order.ProductType = "fixture";
                 order.Content = "{}";
                 order.ExpiresAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 300;
                 order.PaymentConfigVersionId = order.ChannelConfigRevision = original.VersionId;

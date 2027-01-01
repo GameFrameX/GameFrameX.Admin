@@ -450,11 +450,10 @@ internal sealed class ClientApiTestDb : IDisposable
         return entity;
     }
 
-    public GamePlayerOrderEntity SeedOrder(long orderId, long playerId, long areaId, string payChannel = "google", GamePlayerOrderStatusEnum status = GamePlayerOrderStatusEnum.Unpaid, decimal amount = 100m, string productId = "1", string? providerTransactionId = null, string? orderProviderId = null, bool isSandbox = false, long packageId = 6001)
+    public GamePlayerOrderEntity SeedOrder(long orderId, long playerId, long areaId, string payChannel = "google", GamePlayerOrderStatusEnum status = GamePlayerOrderStatusEnum.Unpaid, decimal amount = 100m, string productId = "1", string? providerTransactionId = null, string? orderProviderId = null, bool isSandbox = false, long packageId = 6001, string? content = null)
     {
         InitBusinessTables(typeof(GamePlayerOrderEntity));
-        // 奖励快照与建单方摘要同源计算，投递器只放行摘要一致的快照。
-        var content = JsonHelper.Serialize(new GamePlayerOrderRewardSnapshot
+        content ??= JsonHelper.Serialize(new GamePlayerOrderRewardSnapshot
         {
             PlayerId = playerId,
             ProductId = productId,
@@ -475,7 +474,6 @@ internal sealed class ClientApiTestDb : IDisposable
             PlayerId = playerId.ToString(),
             Amount = (uint)amount,
             Content = content,
-            GrantDigest = FulfillmentItems.CanonicalDigest(content),
             AreaId = areaId,
             OrderId = orderProviderId ?? $"provider-{orderId}",
             ProductId = productId,

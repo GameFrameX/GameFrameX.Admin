@@ -326,19 +326,17 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                     var areaA = await InsertAsync(new GameAreaEntity { ApplicationId = a, Name = $"exp-area-a-{marker}", HttpManageUrl = gameServerStub.Url, IsEnabled = true });
                     var areaB = await InsertAsync(new GameAreaEntity { ApplicationId = b, Name = $"exp-area-b-{marker}", HttpManageUrl = gameServerStub.Url, IsEnabled = true });
                     var playerB = await InsertAsync(new GamePlayerEntity { AreaId = areaB.Id, UserId = 9001, Name = $"player-b-{marker}", IsSandbox = true, AllRecharge = 0 });
-                    // 快照与建单方摘要同源计算：投递器只放行摘要一致的订单内容。
                     const string snapshot = "{\"RewardsItem\":[{\"Id\":1,\"Count\":1}]}";
-                    var snapshotDigest = FulfillmentItems.CanonicalDigest(snapshot);
                     await InsertAsync(new GamePlayerOrderEntity
                     {
                         ApplicationId = a, AreaId = areaA.Id, OrderId = $"EXPORT-SECRET-A-{marker}", Amount = 500,
-                        Status = GamePlayerOrderStatusEnum.NotShipped, PlayerId = "9000", AccountId = "9000", Content = snapshot, GrantDigest = snapshotDigest
+                        Status = GamePlayerOrderStatusEnum.NotShipped, PlayerId = "9000", AccountId = "9000", Content = snapshot
                     });
                     var orderB = await InsertAsync(new GamePlayerOrderEntity
                     {
                         ApplicationId = b, AreaId = areaB.Id, OrderId = $"EXPORT-VISIBLE-B-{marker}", Amount = 600,
                         Status = GamePlayerOrderStatusEnum.NotShipped, PlayerId = playerB.Id.ToString(), AccountId = "9001", IsSandbox = true,
-                        Content = snapshot, GrantDigest = snapshotDigest, ProductId = "941500501"
+                        Content = snapshot, ProductId = "941500501"
                     });
 
                     var operatorRole = await _fixture.Database.SeedRoleAsync($"order-exp-ship-{marker}", RoleUsageEnum.ApplicationTemplate, false);

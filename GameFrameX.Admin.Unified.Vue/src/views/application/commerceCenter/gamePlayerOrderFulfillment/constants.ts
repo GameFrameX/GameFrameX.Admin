@@ -45,7 +45,6 @@ export const FULFILLMENT_REASON_I18N_KEYS: Record<string, string> = {
   'payment-unverified': 'paymentUnverified',
   'target-invalid': 'targetInvalid',
   'grant-spec-invalid': 'grantSpecInvalid',
-  'grant-spec-unverified': 'grantSpecUnverified',
   'order-not-paid': 'orderNotPaid',
   'refund-state-changed': 'refundStateChanged',
   'invalid-product-id': 'invalidProductId',

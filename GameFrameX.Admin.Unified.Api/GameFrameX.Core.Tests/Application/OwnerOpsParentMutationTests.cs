@@ -260,7 +260,7 @@ public sealed class OwnerOpsParentMutationTests
                 {
                     ApplicationId = fixture.ApplicationA, SourcePackageId = (await Package(db, fixture.ApplicationA)).Id, EffectivePackageId = (await Package(db, fixture.ApplicationA)).Id,
                     AreaId = a.Area.Id, PlayerId = a.Player.Id.ToString(), AccountId = "77", OrderId = "shop-unledgred",
-                    Amount = 100, Status = GamePlayerOrderStatusEnum.NotShipped, Content = Snapshot(), GrantDigest = FulfillmentItems.CanonicalDigest(Snapshot()), PayChannel = "网页支付"
+                    Amount = 100, Status = GamePlayerOrderStatusEnum.NotShipped, Content = Snapshot(), PayChannel = "网页支付"
                 });
                 var unledgred = await Insert(db, new GameWebShopOrderEntity { AreaId = a.Area.Id, PlayerId = a.Player.Id, GameShopId = shop.Id, OrderId = "shop-unledgred" });
                 using (var client = fixture.CreateClient())
@@ -404,7 +404,7 @@ public sealed class OwnerOpsParentMutationTests
         {
             ApplicationId = application, SourcePackageId = package.Id, EffectivePackageId = package.Id,
             AreaId = parents.Area.Id, PlayerId = parents.Player.Id.ToString(), AccountId = "77", OrderId = publicId,
-            Amount = 100, Status = GamePlayerOrderStatusEnum.NotShipped, Content = Snapshot(), GrantDigest = FulfillmentItems.CanonicalDigest(Snapshot()),
+            Amount = 100, Status = GamePlayerOrderStatusEnum.NotShipped, Content = Snapshot(),
             PayChannel = "网页支付", ProviderTransactionId = "txn-" + publicId, ProductId = shop.Id.ToString(CultureInfo.InvariantCulture)
         });
         await GamePlayerOrder.FulfillmentTestSeed.SeedConfirmedTransactionAsync(db, order.Id);

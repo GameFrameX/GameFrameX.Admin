@@ -1,3 +1,4 @@
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Dto;
 using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 using GameFrameX.Entity.Business.Game;
@@ -23,9 +24,9 @@ internal sealed class WireBodies
     }
 
     /// <summary>空道具明细的意图摘要：sha256("[]")，小写十六进制。</summary>
-    public static string EmptyItemsDigest => FulfillmentItems.Sha256Hex("[]");
+    public static string EmptyItemsDigest => GamePlayerOrderCanonicalJson.Sha256Hex("[]");
 
-    public static string WrongDigest => FulfillmentItems.Sha256Hex("[1]");
+    public static string WrongDigest => GamePlayerOrderCanonicalJson.Sha256Hex("[1]");
 
     public static string PurchaseKey(string orderId)
     {

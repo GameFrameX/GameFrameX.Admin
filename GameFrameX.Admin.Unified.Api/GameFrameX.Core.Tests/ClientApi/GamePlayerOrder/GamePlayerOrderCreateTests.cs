@@ -513,7 +513,6 @@ public sealed class GamePlayerOrderCreateTests
             Assert.Equal("season-2026", gamePlayerOrder.SeasonId);
             // 订单内容是建单时冻结的奖励快照（规范化 JSON）。
             Assert.Contains("\"rewardsItem\":[{\"count\":1,\"id\":9101", gamePlayerOrder.Content);
-            Assert.Equal(GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment.FulfillmentItems.CanonicalDigest(gamePlayerOrder.Content), gamePlayerOrder.GrantDigest);
         }
     }
 

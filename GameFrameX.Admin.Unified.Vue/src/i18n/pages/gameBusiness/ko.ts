@@ -682,7 +682,6 @@ export default {
                 paymentUnverified: '확인된 채널 거래 없음(재발송 가능)',
                 targetInvalid: '역할 또는 구역이 무효(재발송 가능)',
                 grantSpecInvalid: '주문 내용이 보상 스냅샷이 아님(재발송 가능)',
-                grantSpecUnverified: '스냅샷 요약 미검증, 아이템 ID 의미 불명(재발송 가능)',
                 orderNotPaid: '주문 미결제(재발송 가능)',
                 refundStateChanged: '주문이 발송됨 상태가 아님(재발송 가능)',
                 invalidProductId: '주문 상품 번호가 규범적인 양의 정수가 아니어 게임 서버 프로토콜 ProductId로 변환할 수 없음(재발송 가능)',

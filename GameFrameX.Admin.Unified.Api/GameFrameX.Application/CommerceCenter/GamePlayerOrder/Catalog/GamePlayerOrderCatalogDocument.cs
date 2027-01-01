@@ -263,8 +263,7 @@ public sealed class GamePlayerOrderCatalogDocument
             SelectionKeys = selectionKeys,
             ExclusivityGroup = exclusivityGroup,
             Status = status,
-            GrantSpecJson = grantSpecJson,
-            GrantDigest = GamePlayerOrderCanonicalJson.Sha256Hex(grantSpecJson)
+            GrantSpecJson = grantSpecJson
         };
     }
 

@@ -419,10 +419,12 @@ public sealed class WebShopFulfillmentTests
         var fixture = await Fixture.CreateAsync();
         try
         {
-            var orderId = (await WebShopTestContext.SeedUnpaidOrderAsync(fixture.Db)).OrderId;
-            // 模拟认领方在意图占位前中断：订单已付款未发货、没有任何账本行，由对账补建
+            var purchase = await WebShopTestContext.SeedUnpaidOrderAsync(fixture.Db);
+            var orderId = purchase.OrderId;
+            // 支付流水已确认，履约账本缺失，由对账任务补建。
             await fixture.Db.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(order => new GamePlayerOrderEntity { Status = GamePlayerOrderStatusEnum.NotShipped, ProviderTransactionId = "provider-" + orderId })
                 .Where(order => order.OrderId == orderId).ExecuteCommandAsync();
+            await FulfillmentTestSeed.SeedConfirmedTransactionAsync(fixture.Db.MainDb, purchase.Id);
 
             Assert.Equal(0, await fixture.Dispatcher.DispatchDueAsync("worker"));
             Assert.Equal(1, await new GamePlayerOrderFulfillmentReconciliationService(fixture.Db.MainDb, fixture.Intents, fixture.Clock).RepairMissingIntentsAsync());
@@ -444,29 +446,20 @@ public sealed class WebShopFulfillmentTests
         }
     }
 
-    /// <summary>
-    /// ③ 旧快照：并入前预创建的订单把商品主键（如 941500777）写在 RewardsItem.Id 且没有建单方摘要。
-    /// 支付照常确认并入账，但投递器辨识不出道具标识语义，转 Review(grant-spec-unverified)，不发出任何道具标识。
-    /// </summary>
     [Theory]
-    [InlineData(true, false)]
-    [InlineData(false, false)]
-    [InlineData(true, true)]
-    [InlineData(false, true)]
-    public async Task LegacySnapshot_ReviewsGrantSpecUnverified_WithoutDelivery(bool dedup, bool matchingDigest)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task InvalidRewardCount_RecordsPaymentWithoutDelivery(bool dedup)
     {
         var fixture = await Fixture.CreateAsync(dedup);
         try
         {
-            var legacy = JsonHelper.Serialize(new GamePlayerOrderRewardSnapshot
+            var invalidSnapshot = JsonHelper.Serialize(new GamePlayerOrderRewardSnapshot
             {
                 PlayerId = 3001, ProductId = "5001", Amount = 650, IsNeedPay = true,
-                RewardsItem = new List<PropertyItemResponse> { new() { Id = 941500777, ItemId = 941500777, Count = 2 } }
+                RewardsItem = new List<PropertyItemResponse> { new() { Id = 90011, Count = 0 } }
             });
-            var orderId = (await WebShopTestContext.SeedUnpaidOrderAsync(fixture.Db, verified: false)).OrderId;
-            var digest = matchingDigest ? FulfillmentItems.Sha256Hex(legacy) : string.Empty;
-            await fixture.Db.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(order => new GamePlayerOrderEntity { Content = legacy, GrantDigest = digest })
-                .Where(order => order.OrderId == orderId).ExecuteCommandAsync();
+            var orderId = (await WebShopTestContext.SeedUnpaidOrderAsync(fixture.Db, content: invalidSnapshot)).OrderId;
 
             var callback = ClientApiResultReader.Read(await fixture.Controller.NotifyWebShop(WebShopTestContext.SignedNotify(orderId)));
 
@@ -476,7 +469,7 @@ public sealed class WebShopFulfillmentTests
             Assert.Equal("provider-" + orderId, order.ProviderTransactionId);
             var ledger = Assert.Single(await fixture.LedgersAsync());
             Assert.Equal(GamePlayerOrderFulfillmentStatusEnum.Review, ledger.Status);
-            Assert.Equal(FulfillmentReasons.GrantSpecUnverified, ledger.FailureReason);
+            Assert.Equal(FulfillmentReasons.GrantSpecInvalid, ledger.FailureReason);
             Assert.Equal("[]", ledger.ItemsJson);
             Assert.Equal(0, fixture.GameServer.GrantCalls);
             Assert.Empty(fixture.GameServer.SeenItems);

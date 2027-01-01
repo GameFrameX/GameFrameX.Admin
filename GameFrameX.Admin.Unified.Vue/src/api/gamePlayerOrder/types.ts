@@ -140,7 +140,6 @@ export interface GamePlayerOrderDetailResponse {
   paymentObservedAt?: number | null;
   selectionJson?: string | null;
   exclusivityGroup?: string | null;
-  grantDigest?: string | null;
   merchantScope?: string | null;
   channelPayerDigest?: string | null;
   /** @format int64 */
