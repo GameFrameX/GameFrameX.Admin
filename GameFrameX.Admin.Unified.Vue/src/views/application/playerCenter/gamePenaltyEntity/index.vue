@@ -46,21 +46,21 @@
 
 <script lang="ts" setup="" name="gamepenalty">
 import {ref, computed, onMounted} from 'vue'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import type { CrudAction, CrudColumnConfig } from '../../../../components/crud-data-table/types.ts'
-import SearchForm from '/@/components/search-form/index.vue'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
+import type { CrudAction, CrudColumnConfig } from '../../../../components/crud-data-table/types'
+import SearchForm from '../../../../components/search-form/index.vue'
 import Tag from 'primevue/tag'
-import { useCrudTable } from '../../../../composables/useCrudTable.ts'
+import { useCrudTable } from '../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../composables'
 
-import {formatUnix} from '../../../../utils/formatTime.ts'
-import addDialog from '/@/views/application/playerCenter/gamePenaltyEntity/component/AddDialog.vue'
-import revokeDialog from '/@/views/application/playerCenter/gamePenaltyEntity/component/RevokeDialog.vue'
-import syncOnlineResultDialog from '/@/views/application/playerCenter/gamePenaltyEntity/component/SyncOnlineResultDialog.vue'
+import {formatUnix} from '../../../../utils/formatTime'
+import addDialog from './component/AddDialog.vue'
+import revokeDialog from './component/RevokeDialog.vue'
+import syncOnlineResultDialog from './component/SyncOnlineResultDialog.vue'
 import { gamePenaltyPagePost, gamePenaltySyncOnlineRuntimePost } from '../../../../api/gamePenalty'
 import { gameAreaSelectStringPost } from '../../../../api/gameArea'
-import { showConfirm, showSuccess, showError } from '../../../../utils/message.ts'
-import {MAX_SELECT_SIZE} from '../../../../constants/pagination.ts'
+import { showConfirm, showSuccess, showError } from '../../../../utils/message'
+import {MAX_SELECT_SIZE} from '../../../../constants/pagination'
 import {
   PENALTY_TARGET_TYPE_OPTIONS,
   PENALTY_ACTION_TYPE_OPTIONS,

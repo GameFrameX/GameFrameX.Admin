@@ -43,9 +43,9 @@ import {ref, computed, onMounted} from 'vue'
 import Form from '@primevue/forms/form'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
-import {buildFormResolver} from '../../../../../utils/formResolver.ts'
-import {useRequiredFields} from '../../../../../composables/useRequiredFields.ts'
-import type {FormRules} from '../../../../../composables/types/crud.ts'
+import {buildFormResolver} from '../../../../../utils/formResolver'
+import {useRequiredFields} from '../../../../../composables/useRequiredFields'
+import type {FormRules} from '../../../../../composables/types/crud'
 import { gameUserAddByMailPost } from '../../../../../api/gameUser'
 import {systemEnumEnumDataListGet} from '../../../../../api/systemEnum';
 

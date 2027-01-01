@@ -47,15 +47,15 @@
 </template>
 
 <script lang="ts" setup="" name="gameAppFeatureSwitch">
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
 import {computed, onMounted, ref} from 'vue'
-import {useCrudTable} from '../../../../composables/useCrudTable.ts'
+import {useCrudTable} from '../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../composables'
 
-import editDialog from '/@/views/application/clientDelivery/featureSwitch/component/EditDialog.vue'
+import editDialog from './component/EditDialog.vue'
 import { gameAppFeatureSwitchPagePost, gameAppFeatureSwitchDeletePost } from '../../../../api/gameAppFeatureSwitch'
-import type {CrudColumnConfig} from '../../../../components/crud-data-table/types.ts'
-import {formatUnix} from '../../../../utils/formatTime.ts'
+import type {CrudColumnConfig} from '../../../../components/crud-data-table/types'
+import {formatUnix} from '../../../../utils/formatTime'
 
 const editDialogRef = ref()
 const editFeatureSwitchTitle = ref('')

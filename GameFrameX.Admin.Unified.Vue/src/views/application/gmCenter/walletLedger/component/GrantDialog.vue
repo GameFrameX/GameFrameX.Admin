@@ -54,7 +54,7 @@
 </template>
 
 <script lang="ts" setup name="onlineWalletLedgerGrantDialog">
-import BaseActionDialog from '/@/components/base-action-dialog/index.vue'
+import BaseActionDialog from '../../../../../components/base-action-dialog/index.vue'
 /**
  * 受限命令：人工发放弹层。
  * 经 Online Grant API 转发（绝不直写资产——vault .6 / 高危红线）。
@@ -66,7 +66,7 @@ import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import InputNumber from 'primevue/inputnumber'
 import Textarea from 'primevue/textarea'
-import { showSuccess } from '../../../../../utils/message.ts'
+import { showSuccess } from '../../../../../utils/message'
 import { onlineAssetGrantCommandGrantPost } from '../../../../../api/onlineAssetGrantCommand'
 
 const props = defineProps<{ serverId: string }>()

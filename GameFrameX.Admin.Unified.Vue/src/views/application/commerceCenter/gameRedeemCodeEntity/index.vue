@@ -46,17 +46,17 @@
 
 <script lang="ts" setup="" name="gameRedeemCodeEntity">
 import {ref, computed, onMounted} from 'vue'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import type { CrudColumnConfig } from '../../../../components/crud-data-table/types.ts'
-import { formatUnix } from '../../../../utils/formatTime.ts'
-import {useCrudTable} from '../../../../composables/useCrudTable.ts'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
+import type { CrudColumnConfig } from '../../../../components/crud-data-table/types'
+import { formatUnix } from '../../../../utils/formatTime'
+import {useCrudTable} from '../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../composables'
 
-import editDialog from '/@/views/application/commerceCenter/gameRedeemCodeEntity/component/EditDialog.vue'
+import editDialog from './component/EditDialog.vue'
 import { gameRedeemCodePagePost, gameRedeemCodeDeletePost } from '../../../../api/gameRedeemCode'
 import { gameRedeemCodeChannelSelectStringPost } from '../../../../api/gameRedeemCodeChannel'
 import { gameAreaSelectStringPost } from '../../../../api/gameArea'
-import {MAX_SELECT_SIZE} from '../../../../constants/pagination.ts'
+import {MAX_SELECT_SIZE} from '../../../../constants/pagination'
 
 const editDialogRef = ref()
 const editGameRedeemCodeEntityTitle = ref('')

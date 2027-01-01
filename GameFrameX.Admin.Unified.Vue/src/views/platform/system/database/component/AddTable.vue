@@ -113,16 +113,16 @@
 </template>
 
 <script lang="ts" setup name="systemAddTable">
-import { t } from '/@/i18n';
-import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import { t } from '../../../../../i18n';
+import type { CrudColumnConfig } from '../../../../../components/crud-data-table/types';
+import FieldHelp from '../../../../../components/form-help-text/FieldHelp.vue'
 
 import {computed, reactive, ref} from 'vue';
-import {showError} from '../../../../../utils/message.ts';
+import {showError} from '../../../../../utils/message';
 
-import CrudDataTable from '/@/components/crud-data-table/index.vue';
+import CrudDataTable from '../../../../../components/crud-data-table/index.vue';
 import {systemDatabaseAddTablePost} from '../../../../../api/systemDatabase';
-import {UpdateDbTableInput} from '../../../../../api/_shared/data-contracts.ts';
+import {UpdateDbTableInput} from '../../../../../api/_shared/data-contracts';
 import {DATA_TYPE_LIST, EditRecordRow, YES_NO_SELECT} from '../database';
 
 const yesNoOptions = computed(() =>

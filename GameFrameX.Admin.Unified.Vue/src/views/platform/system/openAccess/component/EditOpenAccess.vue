@@ -47,15 +47,15 @@
 </template>
 
 <script lang="ts" setup name="systemOpenAccessEdit">
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../components/form-help-text/FieldHelp.vue'
 
 import {reactive, ref, computed} from 'vue';
 
 import {systemOpenAccessUpdatePost, systemOpenAccessAddPost, systemOpenAccessCreateSecretPost} from '../../../../../api/systemOpenAccess';
 import {userPagePost} from '../../../../../api/user';
 import type {UserResponse} from '../../../../../api/user/types';
-import {UpdateOpenAccessInput} from '../../../../../api/_shared/data-contracts.ts';
-import {MAX_PAGE_SIZE} from '../../../../../constants/pagination.ts';
+import {UpdateOpenAccessInput} from '../../../../../api/_shared/data-contracts';
+import {MAX_PAGE_SIZE} from '../../../../../constants/pagination';
 
 const props = defineProps({
   title: String,

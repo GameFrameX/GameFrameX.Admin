@@ -55,20 +55,20 @@
 </template>
 
 <script lang="ts" setup="" name="gameAreaEntity">
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import SearchForm from '/@/components/search-form/index.vue'
-import type { CrudAction, CrudColumnConfig } from '../../../../components/crud-data-table/types.ts'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
+import SearchForm from '../../../../components/search-form/index.vue'
+import type { CrudAction, CrudColumnConfig } from '../../../../components/crud-data-table/types'
 import {ref, computed} from 'vue'
-import {showConfirm, showSuccess} from '../../../../utils/message.ts'
-import {useCrudTable} from '../../../../composables/useCrudTable.ts'
+import {showConfirm, showSuccess} from '../../../../utils/message'
+import {useCrudTable} from '../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../composables'
-import editDialog from '/@/views/application/serverCenter/gameAreaEntity/component/EditDialog.vue'
-import {isEnabled} from '../../../../utils/isEnabled.ts'
+import editDialog from './component/EditDialog.vue'
+import {isEnabled} from '../../../../utils/isEnabled'
 import { gameAreaDisableDeletePost, gameAreaOpenPost, gameAreaPagePost, gameAreaRestartPost, gameAreaStopPost } from '../../../../api/gameArea'
 
 import {systemEnumEnumDataListGet} from '../../../../api/systemEnum';
-import commonFunction from '../../../../utils/commonFunction.ts'
-import {formatUnix} from '../../../../utils/formatTime.ts'
+import commonFunction from '../../../../utils/commonFunction'
+import {formatUnix} from '../../../../utils/formatTime'
 
 const availableLanguageOptions = ref<any>([])
 const serverStatusOptions = ref<any>([])

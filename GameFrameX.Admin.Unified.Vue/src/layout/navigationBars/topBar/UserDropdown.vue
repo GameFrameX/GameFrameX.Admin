@@ -60,7 +60,7 @@ import Menu from 'primevue/menu';
 
 // 引入组件
 // eslint-disable-next-line @typescript-eslint/naming-convention -- Vue 组件占位变量（defineAsyncComponent/defineComponent 绑定），按 Vue 风格指南保持 PascalCase
-const Search = defineAsyncComponent(() => import('/@/layout/navigationBars/topBar/GlobalSearch.vue'));
+const Search = defineAsyncComponent(() => import('./GlobalSearch.vue'));
 
 // 定义变量内容
 

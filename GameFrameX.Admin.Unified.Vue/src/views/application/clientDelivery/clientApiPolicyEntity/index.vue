@@ -54,14 +54,14 @@
 <script lang="ts" setup name="clientApiPolicyEntity">
 import {computed, onMounted, ref} from 'vue'
 import Tag from 'primevue/tag'
-import SearchForm from '/@/components/search-form/index.vue'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import type {CrudAction, CrudColumnConfig} from '../../../../components/crud-data-table/types.ts'
-import {useCrudTable} from '../../../../composables/useCrudTable.ts'
+import SearchForm from '../../../../components/search-form/index.vue'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
+import type {CrudAction, CrudColumnConfig} from '../../../../components/crud-data-table/types'
+import {useCrudTable} from '../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../composables'
 
-import {formatUnix} from '../../../../utils/formatTime.ts'
-import {showConfirm, showSuccess} from '../../../../utils/message.ts'
+import {formatUnix} from '../../../../utils/formatTime'
+import {showConfirm, showSuccess} from '../../../../utils/message'
 import editDialog from './component/EditDialog.vue'
 import { clientApiPolicyPagePost, clientApiPolicyDeletePost, clientApiPolicyDetailGet, clientApiPolicyRotatePost } from '../../../../api/clientApiPolicy'
 

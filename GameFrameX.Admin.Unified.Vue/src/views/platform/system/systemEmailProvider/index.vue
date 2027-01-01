@@ -68,16 +68,16 @@
 
 <script lang="ts" setup name="systemEmailProviderEntity">
 import {computed, ref} from 'vue'
-import BaseActionDialog from '/@/components/base-action-dialog/index.vue'
+import BaseActionDialog from '../../../../components/base-action-dialog/index.vue'
 import InputText from 'primevue/inputtext'
 import Textarea from 'primevue/textarea'
-import SearchForm from '/@/components/search-form/index.vue'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import type {CrudAction, CrudColumnConfig} from '../../../../components/crud-data-table/types.ts'
-import {useCrudTable} from '../../../../composables/useCrudTable.ts'
+import SearchForm from '../../../../components/search-form/index.vue'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
+import type {CrudAction, CrudColumnConfig} from '../../../../components/crud-data-table/types'
+import {useCrudTable} from '../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../composables'
-import {showError, showSuccess} from '../../../../utils/message.ts'
-import {formatUnix} from '../../../../utils/formatTime.ts'
+import {showError, showSuccess} from '../../../../utils/message'
+import {formatUnix} from '../../../../utils/formatTime'
 import editDialog from './component/EditDialog.vue'
 import { systemEmailProviderDeletePost, systemEmailProviderDetailGet, systemEmailProviderPagePost, systemEmailProviderSendTestPost } from '../../../../api/systemEmailProvider'
 

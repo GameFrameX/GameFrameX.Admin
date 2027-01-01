@@ -52,17 +52,17 @@
 
 <script lang="ts" setup name="advertisementCallbackConfigEntity">
 import {ref, computed, onMounted} from 'vue'
-import SearchForm from '/@/components/search-form/index.vue'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import type {CrudColumnConfig} from '../../../../components/crud-data-table/types.ts'
-import {useCrudTable} from '../../../../composables/useCrudTable.ts'
+import SearchForm from '../../../../components/search-form/index.vue'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
+import type {CrudColumnConfig} from '../../../../components/crud-data-table/types'
+import {useCrudTable} from '../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../composables'
-import {formatUnix} from '../../../../utils/formatTime.ts'
+import {formatUnix} from '../../../../utils/formatTime'
 
 import editDialog from './component/EditDialog.vue'
 import { advertisementCallbackConfigPagePost, advertisementCallbackConfigDeletePost, advertisementCallbackConfigDetailGet, advertisementCallbackConfigProvidersGet } from '../../../../api/advertisementCallbackConfig'
 import {gameAppPackageSelectPost} from '../../../../api/gameAppPackage'
-import {MAX_SELECT_SIZE} from '../../../../constants/pagination.ts'
+import {MAX_SELECT_SIZE} from '../../../../constants/pagination'
 
 const editDialogRef = ref()
 const editTitle = ref('')

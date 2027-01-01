@@ -8,7 +8,7 @@ import {local} from './storage';
 
 // 引入组件
 // eslint-disable-next-line @typescript-eslint/naming-convention -- Vue 组件占位变量（defineAsyncComponent/defineComponent 绑定），按 Vue 风格指南保持 PascalCase
-const SvgIcon = defineAsyncComponent(() => import('/@/components/svg-icon/index.vue'));
+const SvgIcon = defineAsyncComponent(() => import('../components/svg-icon/index.vue'));
 
 /**
  * 导出全局注册 SvgIcon 组件

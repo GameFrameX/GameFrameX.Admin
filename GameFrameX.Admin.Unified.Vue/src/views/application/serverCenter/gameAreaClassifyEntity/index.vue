@@ -34,15 +34,15 @@
 </template>
 
 <script lang="ts" setup="" name="gameAreaClassifyEntity">
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
 import {ref, computed} from 'vue'
-import {useCrudTable} from '../../../../composables/useCrudTable.ts'
+import {useCrudTable} from '../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../composables'
 
-import editDialog from '/@/views/application/serverCenter/gameAreaClassifyEntity/component/EditDialog.vue'
+import editDialog from './component/EditDialog.vue'
 import { gameAreaClassifyPagePost, gameAreaClassifyDeletePost } from '../../../../api/gameAreaClassify'
-import {formatUnix} from '../../../../utils/formatTime.ts'
-import type {CrudColumnConfig} from '../../../../components/crud-data-table/types.ts'
+import {formatUnix} from '../../../../utils/formatTime'
+import type {CrudColumnConfig} from '../../../../components/crud-data-table/types'
 
 
 const editDialogRef = ref()

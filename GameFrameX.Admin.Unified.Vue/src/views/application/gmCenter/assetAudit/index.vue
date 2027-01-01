@@ -32,14 +32,14 @@
  * 审计只读：操作者 / 命令类型 / 作用域 / 时间 + 目标玩家，无写路径。
  */
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
-import ServerSelector from '/@/components/server-selector/ServerSelector.vue'
+import ServerSelector from '../../../../components/server-selector/ServerSelector.vue'
 import { usePageServer } from '../components/usePageServer'
 import Card from 'primevue/card'
-import SearchForm from '/@/components/search-form/index.vue'
-import OnlineCursorList from '/@/components/OnlineCursorList/index.vue'
-import { formatUnix } from '../../../../utils/formatTime.ts'
+import SearchForm from '../../../../components/search-form/index.vue'
+import OnlineCursorList from '../../../../components/OnlineCursorList/index.vue'
+import { formatUnix } from '../../../../utils/formatTime'
 import { onlineAssetAuditQueryPagePost } from '../../../../api/onlineAssetAuditQuery'
-import type { OnlineCursorListParams } from '/@/components/OnlineCursorList/types'
+import type { OnlineCursorListParams } from '../../../../components/OnlineCursorList/types'
 
 const { serverIdOverride, effectiveServerId, canQueryServer, serverStateMessage, serverSelectionVersion, beginServerRequest } = usePageServer()
 

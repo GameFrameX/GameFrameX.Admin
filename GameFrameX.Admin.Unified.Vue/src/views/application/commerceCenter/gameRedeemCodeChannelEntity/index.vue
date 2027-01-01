@@ -34,14 +34,14 @@
 
 <script lang="ts" setup="" name="gameRedeemCodeChannelEntity">
 import {ref, computed} from 'vue'
-import SearchForm from '/@/components/search-form/index.vue'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import type { CrudColumnConfig } from '../../../../components/crud-data-table/types.ts'
-import { formatUnix } from '../../../../utils/formatTime.ts'
-import {useCrudTable} from '../../../../composables/useCrudTable.ts'
+import SearchForm from '../../../../components/search-form/index.vue'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
+import type { CrudColumnConfig } from '../../../../components/crud-data-table/types'
+import { formatUnix } from '../../../../utils/formatTime'
+import {useCrudTable} from '../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../composables'
 
-import editDialog from '/@/views/application/commerceCenter/gameRedeemCodeChannelEntity/component/EditDialog.vue'
+import editDialog from './component/EditDialog.vue'
 import { gameRedeemCodeChannelPagePost, gameRedeemCodeChannelDeletePost } from '../../../../api/gameRedeemCodeChannel'
 
 

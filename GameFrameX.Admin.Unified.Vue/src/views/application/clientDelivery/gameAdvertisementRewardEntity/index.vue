@@ -58,16 +58,16 @@ import type {CrudColumnConfig} from '../../../../components/crud-data-table/type
 import {ref, computed, onMounted} from 'vue'
 import Tag from 'primevue/tag'
 import Card from 'primevue/card'
-import SearchForm from '/@/components/search-form/index.vue'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import { formatUnix } from '../../../../utils/formatTime.ts'
+import SearchForm from '../../../../components/search-form/index.vue'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
+import { formatUnix } from '../../../../utils/formatTime'
 import { gameAdvertisementRewardExportPost, gameAdvertisementRewardPagePost } from '../../../../api/gameAdvertisementReward'
 import { gameAreaSelectStringPost } from '../../../../api/gameArea'
-import {MAX_SELECT_SIZE} from '../../../../constants/pagination.ts'
-import { useCrudTable } from '../../../../composables/useCrudTable.ts'
+import {MAX_SELECT_SIZE} from '../../../../constants/pagination'
+import { useCrudTable } from '../../../../composables/useCrudTable'
 import { usePrimeTablePage } from '../../../../composables'
 
-import { t } from '../../../../i18n/index.ts'
+import { t } from '../../../../i18n/index'
 import {
   ADVERTISEMENT_REWARD_STATUS_OPTIONS,
   ADVERTISEMENT_REWARD_PROVIDER_FALLBACK_OPTIONS,

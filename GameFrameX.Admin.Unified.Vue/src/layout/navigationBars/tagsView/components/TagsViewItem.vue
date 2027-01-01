@@ -49,8 +49,8 @@
 <script setup lang="ts" name="TagsViewItem">
 // 单个 tagsView 标签项：渲染与样式自包含，交互通过 emit 上抛给容器（tagsView.vue）调度
 import {computed} from 'vue';
-import other from '/@/utils/other';
-import {locale} from '/@/i18n';
+import other from '../../../../utils/other';
+import {locale} from '../../../../i18n';
 
 const props = defineProps<{
   item: RouteItem;

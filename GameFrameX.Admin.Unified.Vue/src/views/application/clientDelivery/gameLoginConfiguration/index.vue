@@ -102,16 +102,16 @@ import Checkbox from 'primevue/checkbox'
 import MultiSelect from 'primevue/multiselect'
 import Password from 'primevue/password'
 import ToggleSwitch from 'primevue/toggleswitch'
-import {FormLabel} from '/@/components/form-label'
-import {useRequiredFields} from '/@/composables/useRequiredFields'
-import {auth} from '/@/utils/authFunction'
-import {showConfirm, showSuccess} from '/@/utils/message'
-import {useApplicationStore} from '/@/stores/application'
+import {FormLabel} from '../../../../components/form-label'
+import {useRequiredFields} from '../../../../composables/useRequiredFields'
+import {auth} from '../../../../utils/authFunction'
+import {showConfirm, showSuccess} from '../../../../utils/message'
+import {useApplicationStore} from '../../../../stores/application'
 import {
   gameLoginConfigurationListPost, gameLoginConfigurationAddPost, gameLoginConfigurationUpdatePost,
   gameLoginConfigurationDeletePost, gameLoginConfigurationUpdatePolicyPost,
-} from '/@/api/gameLoginConfiguration'
-import type {GameLoginConfigurationItemResponse, GameLoginConfigurationListResponse} from '/@/api/gameLoginConfiguration/types'
+} from '../../../../api/gameLoginConfiguration'
+import type {GameLoginConfigurationItemResponse, GameLoginConfigurationListResponse} from '../../../../api/gameLoginConfiguration/types'
 
 defineOptions({name: 'gameLoginConfiguration'})
 useRequiredFields({packageId: {required: true}, channel: {required: true}, provider: {required: true}})

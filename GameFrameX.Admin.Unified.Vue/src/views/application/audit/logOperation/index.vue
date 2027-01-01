@@ -56,20 +56,20 @@
 
 <script lang="ts" setup name="systemOpLog">
 import { computed } from 'vue';
-import { t } from '/@/i18n';
-import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
-import { formatUnix } from '/@/utils/formatTime';
-import {faFolderOpen, faTrashCan} from '../../../../utils/icons.ts';
+import { t } from '../../../../i18n';
+import type { CrudColumnConfig } from '../../../../components/crud-data-table/types';
+import { formatUnix } from '../../../../utils/formatTime';
+import {faFolderOpen, faTrashCan} from '../../../../utils/icons';
 
 import {onMounted, reactive} from 'vue';
-import {showConfirm, showSuccess} from '../../../../utils/message.ts';
-import {downloadByData, getFileName} from '../../../../utils/download.ts';
+import {showConfirm, showSuccess} from '../../../../utils/message';
+import {downloadByData, getFileName} from '../../../../utils/download';
 
 import {logOperationPagePost, logOperationClearPost, logOperationExportPost} from '../../../../api/logOperation';
-import {LogOperationFields} from '../../../../api/_shared/data-contracts.ts';
+import {LogOperationFields} from '../../../../api/_shared/data-contracts';
 
-import CrudDataTable from '/@/components/crud-data-table/index.vue';
-import SearchForm from '/@/components/search-form/index.vue';
+import CrudDataTable from '../../../../components/crud-data-table/index.vue';
+import SearchForm from '../../../../components/search-form/index.vue';
 
 const searchFields = [
   { key: 'startTime', label: t('system.log.startTime'), type: 'date', props: { showTime: true, dateFormat: 'yy-mm-dd' } },

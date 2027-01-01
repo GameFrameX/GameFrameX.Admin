@@ -35,20 +35,20 @@
 
 <script lang="ts" setup name="systemVisLog">
 import { computed } from 'vue';
-import { t } from '/@/i18n';
-import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
-import { formatUnix } from '/@/utils/formatTime';
-import {faTrashCan} from '../../../../utils/icons.ts';
+import { t } from '../../../../i18n';
+import type { CrudColumnConfig } from '../../../../components/crud-data-table/types';
+import { formatUnix } from '../../../../utils/formatTime';
+import {faTrashCan} from '../../../../utils/icons';
 
 import {onMounted, reactive, ref} from 'vue';
-import {showConfirm, showSuccess} from '../../../../utils/message.ts';
+import {showConfirm, showSuccess} from '../../../../utils/message';
 
 import {logVisitPagePost, logVisitClearPost} from '../../../../api/logVisit';
-import {LogVisitFields} from '../../../../api/_shared/data-contracts.ts';
+import {LogVisitFields} from '../../../../api/_shared/data-contracts';
 import {usePrimeTablePage} from '../../../../composables';
 
-import CrudDataTable from '/@/components/crud-data-table/index.vue';
-import SearchForm from '/@/components/search-form/index.vue';
+import CrudDataTable from '../../../../components/crud-data-table/index.vue';
+import SearchForm from '../../../../components/search-form/index.vue';
 
 const searchFields = [
   { key: 'startTime', label: t('system.log.startTime'), type: 'date', props: { showTime: true, dateFormat: 'yy-mm-dd' } },

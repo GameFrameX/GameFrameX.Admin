@@ -24,11 +24,11 @@
 </template>
 
 <script lang="ts" setup name="gamePlayerOrderFulfillmentActionDialog">
-import BaseActionDialog from '/@/components/base-action-dialog/index.vue'
+import BaseActionDialog from '../../../../../components/base-action-dialog/index.vue'
 import { ref, computed } from 'vue'
 import Textarea from 'primevue/textarea'
-import { t } from '../../../../../i18n/index.ts'
-import { showSuccess } from '../../../../../utils/message.ts'
+import { t } from '../../../../../i18n/index'
+import { showSuccess } from '../../../../../utils/message'
 import { gamePlayerOrderFulfillmentRefundPost, gamePlayerOrderFulfillmentCompensatePost, gamePlayerOrderFulfillmentResendPost } from '../../../../../api/gamePlayerOrderFulfillment'
 
 import { FULFILLMENT_TYPE_OPTIONS, FULFILLMENT_STATUS_OPTIONS } from '../constants'

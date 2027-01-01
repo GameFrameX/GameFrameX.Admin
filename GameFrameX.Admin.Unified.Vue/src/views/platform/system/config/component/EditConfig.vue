@@ -74,11 +74,11 @@
 </template>
 
 <script lang="ts" setup>
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../components/form-help-text/FieldHelp.vue'
 import { ref } from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
+import BaseEditDialog from '../../../../../components/base-edit-dialog/index.vue'
 import {TextField, TextareaField} from '../../../../../components/crud-form-fields'
 import {systemConfigAddPost, systemConfigUpdatePost} from '../../../../../api/systemConfig';
 

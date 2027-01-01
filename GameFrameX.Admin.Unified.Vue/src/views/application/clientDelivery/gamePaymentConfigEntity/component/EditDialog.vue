@@ -122,8 +122,8 @@
 </template>
 
 <script lang="ts" setup>
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
-import {providerFieldHelpKind} from '/@/components/form-help-text/fieldPurpose'
+import FieldHelp from '../../../../../components/form-help-text/FieldHelp.vue'
+import {providerFieldHelpKind} from '../../../../../components/form-help-text/fieldPurpose'
 import {onMounted, ref} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import InputText from 'primevue/inputtext'
@@ -133,9 +133,9 @@ import InputNumber from 'primevue/inputnumber'
 import ToggleSwitch from 'primevue/toggleswitch'
 import Select from 'primevue/select'
 import Message from 'primevue/message'
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
+import BaseEditDialog from '../../../../../components/base-edit-dialog/index.vue'
 import {TextareaField} from '../../../../../components/crud-form-fields'
-import {showError} from '../../../../../utils/message.ts'
+import {showError} from '../../../../../utils/message'
 import { gamePaymentConfigAddPost, gamePaymentConfigChannelsGet, gamePaymentConfigSchemaGet, gamePaymentConfigUpdatePost } from '../../../../../api/gamePaymentConfig'
 
 interface PaymentFieldOption {

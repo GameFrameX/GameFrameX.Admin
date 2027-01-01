@@ -28,11 +28,11 @@
 
 <script lang="ts" setup name="gameMailCampaignPublishDialog">
 import CampaignScopeConfirmation from './CampaignScopeConfirmation.vue'
-import BaseActionDialog from '/@/components/base-action-dialog/index.vue'
+import BaseActionDialog from '../../../../../../components/base-action-dialog/index.vue'
 import { ref } from 'vue'
 import Button from 'primevue/button'
-import { t } from '../../../../../../i18n/index.ts'
-import { showSuccess } from '../../../../../../utils/message.ts'
+import { t } from '../../../../../../i18n/index'
+import { showSuccess } from '../../../../../../utils/message'
 import { gameMailCampaignPreviewPost, gameMailCampaignPublishPost } from '../../../../../../api/gameMailCampaign'
 import {
   MAIL_CAMPAIGN_MAIL_TYPE_OPTIONS,

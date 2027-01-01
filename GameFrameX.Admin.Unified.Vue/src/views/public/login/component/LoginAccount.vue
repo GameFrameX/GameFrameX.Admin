@@ -90,8 +90,8 @@ import {systemAuthCaptchaGet, systemAuthLoginPost} from '../../../../api/systemA
 import InputText from 'primevue/inputtext';
 import Password from 'primevue/password';
 import Button from 'primevue/button';
-import LoginSlideVerify from '/@/views/public/login/component/LoginSlideVerify.vue';
-import {completeSignIn} from '/@/views/public/login/component/loginSuccess';
+import LoginSlideVerify from './LoginSlideVerify.vue';
+import {completeSignIn} from './loginSuccess';
 
 // 登录配置由卡壳（index.vue）统一拉取后下发：严格跟随服务端，前端不兜底默认开启
 const props = defineProps<{

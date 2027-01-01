@@ -52,13 +52,13 @@
 </template>
 
 <script lang="ts" setup="" name="gameAppRemoteConfig">
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
 import {computed, onMounted, ref} from 'vue'
-import {useCrudTable} from '../../../../composables/useCrudTable.ts'
+import {useCrudTable} from '../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../composables'
 
-import editDialog from '/@/views/application/clientDelivery/remoteConfig/component/EditDialog.vue'
-import contentEditDialog from '/@/views/application/clientDelivery/remoteConfig/component/ContentEditDialog.vue'
+import editDialog from './component/EditDialog.vue'
+import contentEditDialog from './component/ContentEditDialog.vue'
 import { gameAppRemoteConfigPagePost, gameAppRemoteConfigDeletePost } from '../../../../api/gameAppRemoteConfig'
 import {gameAppRemoteConfigModePagePost} from '../../../../api/gameAppRemoteConfigMode'
 import { globalLanguageSelectPost } from '../../../../api/globalLanguage'
@@ -66,11 +66,11 @@ import { channelDefinitionAvailableGet } from '../../../../api/channelDefinition
 import { globalPlatformSelectPost } from '../../../../api/globalPlatform'
 import { gameAppVersionDefinitionSelectPost } from '../../../../api/gameAppVersionDefinition'
 import { gameAppPackageListGet } from '../../../../api/gameAppPackage'
-import {MAX_PAGE_SIZE, MAX_SELECT_SIZE} from '../../../../constants/pagination.ts'
-import type {CrudAction} from '../../../../components/crud-data-table/types.ts'
-import type {CrudColumnConfig} from '../../../../components/crud-data-table/types.ts'
+import {MAX_PAGE_SIZE, MAX_SELECT_SIZE} from '../../../../constants/pagination'
+import type {CrudAction} from '../../../../components/crud-data-table/types'
+import type {CrudColumnConfig} from '../../../../components/crud-data-table/types'
 
-import { mapAvailableChannelDefinitions } from '../../../../utils/channelDefinition.ts'
+import { mapAvailableChannelDefinitions } from '../../../../utils/channelDefinition'
 
 const editDialogRef = ref()
 const contentEditDialogRef = ref()

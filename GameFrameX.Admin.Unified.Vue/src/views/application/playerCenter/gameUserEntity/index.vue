@@ -36,18 +36,18 @@
 </template>
 
 <script lang="ts" setup="" name="gameuser">
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import SearchForm from '/@/components/search-form/index.vue'
-import type { CrudAction } from '../../../../components/crud-data-table/types.ts'
-import type { CrudColumnConfig } from '../../../../components/crud-data-table/types.ts'
-import { formatUnix } from '../../../../utils/formatTime.ts'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
+import SearchForm from '../../../../components/search-form/index.vue'
+import type { CrudAction } from '../../../../components/crud-data-table/types'
+import type { CrudColumnConfig } from '../../../../components/crud-data-table/types'
+import { formatUnix } from '../../../../utils/formatTime'
 import {ref, computed} from 'vue'
-import {showConfirm, showSuccess} from '../../../../utils/message.ts'
-import mailDialog from '/@/views/application/playerCenter/gameUserEntity/component/MailDialog.vue'
+import {showConfirm, showSuccess} from '../../../../utils/message'
+import mailDialog from './component/MailDialog.vue'
 import { gameUserPagePost, gameUserBanPost, gameUserUnsealPost } from '../../../../api/gameUser'
 import {systemEnumEnumDataListGet} from '../../../../api/systemEnum';
-import commonFunction from '../../../../utils/commonFunction.ts'
-import {useCrudTable} from '../../../../composables/useCrudTable.ts'
+import commonFunction from '../../../../utils/commonFunction'
+import {useCrudTable} from '../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../composables'
 
 const availableStatusOptions = ref<any>([])

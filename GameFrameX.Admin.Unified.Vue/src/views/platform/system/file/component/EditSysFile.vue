@@ -15,10 +15,10 @@
 </template>
 
 <script lang="ts" setup name="systemEditFile">
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../components/form-help-text/FieldHelp.vue'
 
 import {ref} from 'vue'
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
+import BaseEditDialog from '../../../../../components/base-edit-dialog/index.vue'
 import {fileUpdatePost} from '../../../../../api/file';
 
 const props = defineProps({title: String, systemFileId: Number})

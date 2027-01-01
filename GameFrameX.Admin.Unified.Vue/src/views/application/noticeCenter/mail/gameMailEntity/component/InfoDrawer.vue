@@ -66,11 +66,11 @@ import {systemEnumEnumDataListGet} from '../../../../../../api/systemEnum';
 import { gameAreaSelectStringPost } from "../../../../../../api/gameArea";
 import { gameGoodsSelectStringPost } from "../../../../../../api/gameGoods";
 import { auth } from '../../../../../../utils/authFunction';
-import commonFunction from "../../../../../../utils/commonFunction.ts";
-import {formatUnix} from "../../../../../../utils/formatTime.ts";
+import commonFunction from "../../../../../../utils/commonFunction";
+import {formatUnix} from "../../../../../../utils/formatTime";
 
-import {parseRewardItems} from "../../../../../../components/reward-items-editor/rewardItems.ts";
-import {MAX_SELECT_SIZE} from '../../../../../../constants/pagination.ts';
+import {parseRewardItems} from "../../../../../../components/reward-items-editor/rewardItems";
+import {MAX_SELECT_SIZE} from '../../../../../../constants/pagination';
 const {getEnumDesc} = commonFunction();
 const mailTypeOptions = ref<any>([]);
 const getGoodsList = ref<any>([]);

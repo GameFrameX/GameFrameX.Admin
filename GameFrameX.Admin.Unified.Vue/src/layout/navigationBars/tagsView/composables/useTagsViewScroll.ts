@@ -3,8 +3,8 @@
 // 仅依赖 tagsViewList 与 state（tagsRefsIndex / sortable），不涉及右键菜单与路由状态调度。
 import {ref, nextTick, onBeforeMount, onUnmounted, onBeforeUpdate, type Ref} from 'vue';
 import Sortable from 'sortablejs';
-import other from '/@/utils/other';
-import mittBus from '/@/utils/mitt';
+import other from '../../../../utils/other';
+import mittBus from '../../../../utils/mitt';
 
 export function useTagsViewScroll(deps: { tagsViewList: Ref<RouteItem[]>; state: TagsViewState }) {
   const tagsRefs = ref<RefType>([]);

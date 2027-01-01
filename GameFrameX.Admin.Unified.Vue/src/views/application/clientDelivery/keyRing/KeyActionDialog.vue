@@ -33,9 +33,9 @@
 </template>
 
 <script setup lang="ts">
-import BaseActionDialog from '/@/components/base-action-dialog/index.vue'
+import BaseActionDialog from '../../../../components/base-action-dialog/index.vue'
 import { computed, ref } from 'vue'
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../components/form-help-text/FieldHelp.vue'
 import { t } from '../../../../i18n'
 import { keyRings, type KeyKind, type KeyRow, type KeyReveal } from './keyRing'
 

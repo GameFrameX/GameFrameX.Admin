@@ -134,7 +134,7 @@
  */
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import ServerSelector from '/@/components/server-selector/ServerSelector.vue'
+import ServerSelector from '../../../../components/server-selector/ServerSelector.vue'
 import { usePageServer } from '../components/usePageServer'
 import Card from 'primevue/card'
 import Button from 'primevue/button'
@@ -142,9 +142,9 @@ import InputText from 'primevue/inputtext'
 import Textarea from 'primevue/textarea'
 import Select from 'primevue/select'
 import Message from 'primevue/message'
-import { formatUnix } from '../../../../utils/formatTime.ts'
-import { auth } from '../../../../utils/authFunction.ts'
-import { showSuccess, showConfirm } from '../../../../utils/message.ts'
+import { formatUnix } from '../../../../utils/formatTime'
+import { auth } from '../../../../utils/authFunction'
+import { showSuccess, showConfirm } from '../../../../utils/message'
 import { onlineControlledCommandExecutePost } from '../../../../api/onlineControlledCommand'
 import type { OnlineControlledCommandAckResponse } from '../../../../api/onlineControlledCommand/types'
 import {
@@ -153,7 +153,7 @@ import {
   createControlledCommandForm,
   validateControlledCommandForm,
   buildControlledCommandRequest,
-} from './commandForm.ts'
+} from './commandForm'
 
 const route = useRoute()
 

@@ -150,17 +150,17 @@
 </template>
 
 <script lang="ts" setup name="systemEditJobTrigger">
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../components/form-help-text/FieldHelp.vue'
 
 import {reactive, computed} from 'vue';
 import type {WritableComputedRef} from 'vue';
-import {showWarning} from '../../../../../utils/message.ts';
+import {showWarning} from '../../../../../utils/message';
 
 import {
   systemJobUpdateJobTriggerPost,
   systemJobAddJobTriggerPost,
 } from '../../../../../api/systemJob';
-import {UpdateJobTriggerRequest} from '../../../../../api/_shared/data-contracts.ts';
+import {UpdateJobTriggerRequest} from '../../../../../api/_shared/data-contracts';
 
 interface MacroData {
   key: string;

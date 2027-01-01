@@ -189,8 +189,8 @@
 </template>
 
 <script lang="ts" setup name="systemUserCenter">
-import { faArrowsRotate, faCircleCheck, faPenToSquare } from '../../../../../utils/icons.ts';
-import NarrowScreenHint from '/@/components/narrow-screen-hint/index.vue';
+import { faArrowsRotate, faCircleCheck, faPenToSquare } from '../../../../../utils/icons';
+import NarrowScreenHint from '../../../../../components/narrow-screen-hint/index.vue';
 
 import {computed, onMounted, onBeforeUnmount, watch, reactive, ref} from 'vue';
 import {storeToRefs} from 'pinia';
@@ -198,20 +198,20 @@ import Form from '@primevue/forms/form'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
 import {useRequiredFields} from '../../../../../composables/useRequiredFields'
-import {buildFormResolver} from '../../../../../utils/formResolver.ts'
-import type {FormRules} from '../../../../../composables/types/crud.ts'
-import {showConfirm} from '../../../../../utils/message.ts';
-import {useUserInfoStore} from '../../../../../stores/userInfo.ts';
-import {base64ToFile} from '../../../../../utils/base64Conver.ts';
-import {resolveBackendFileUrl} from '../../../../../utils/fileUrl.ts';
-import CropperDialog from '/@/components/image-cropper/index.vue';
+import {buildFormResolver} from '../../../../../utils/formResolver'
+import type {FormRules} from '../../../../../composables/types/crud'
+import {showConfirm} from '../../../../../utils/message';
+import {useUserInfoStore} from '../../../../../stores/userInfo';
+import {base64ToFile} from '../../../../../utils/base64Conver';
+import {resolveBackendFileUrl} from '../../../../../utils/fileUrl';
+import CropperDialog from '../../../../../components/image-cropper/index.vue';
 import VueGridLayout from 'vue-grid-layout';
 
-import {clearAccessTokens} from '../../../../../utils/request.ts';
+import {clearAccessTokens} from '../../../../../utils/request';
 import {fileUploadAvatarPost, fileUploadSignaturePost} from '../../../../../api/file';
 import {loadSelfSignature} from './selfSignature';
 import {userBaseInfoGet, userBaseInfoPost, userChangePwdPost} from '../../../../../api/user';
-import {ChangePwdInput, UserEntity} from '../../../../../api/_shared/data-contracts.ts';
+import {ChangePwdInput, UserEntity} from '../../../../../api/_shared/data-contracts';
 
 import Card from 'primevue/card';
 import Button from 'primevue/button';

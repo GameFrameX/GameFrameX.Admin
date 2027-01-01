@@ -11,7 +11,7 @@
 
 <script lang="ts" setup>
 import {ref} from 'vue'
-import BaseActionDialog from '/@/components/base-action-dialog/index.vue'
+import BaseActionDialog from '../../../../../components/base-action-dialog/index.vue'
 import DatePicker from 'primevue/datepicker'
 
 const props = defineProps<{ onRotate: (payload: { expireTime: number | null }) => Promise<boolean> }>()

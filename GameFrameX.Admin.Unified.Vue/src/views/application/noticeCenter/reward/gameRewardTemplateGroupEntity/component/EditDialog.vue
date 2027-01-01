@@ -22,14 +22,14 @@
 </template>
 
 <script lang="ts" setup>
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../../components/form-help-text/FieldHelp.vue'
 import {ref} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
+import BaseEditDialog from '../../../../../../components/base-edit-dialog/index.vue'
 import {TextField} from '../../../../../../components/crud-form-fields'
 import { gameRewardTemplateGroupAddPost, gameRewardTemplateGroupUpdatePost } from '../../../../../../api/gameRewardTemplateGroup'
-import {isEnabled} from '../../../../../../utils/isEnabled.ts'
+import {isEnabled} from '../../../../../../utils/isEnabled'
 
 const props = defineProps({title: {type: String, default: ''}})
 const emit = defineEmits(['reloadTable'])

@@ -42,19 +42,19 @@
 </template>
 
 <script lang="ts" setup>
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../components/form-help-text/FieldHelp.vue'
 import {ref} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
 import Tree from 'primevue/tree';
 import type {TreeNode} from 'primevue/treenode';
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
+import BaseEditDialog from '../../../../../components/base-edit-dialog/index.vue'
 import {auth} from '../../../../../utils/authFunction';
 import {globalMenuListGet, globalMenuLoginMenuTreeGet} from '../../../../../api/globalMenu';
 import {roleAddPost, roleUpdatePost, roleOwnMenuListGet} from '../../../../../api/role';
 import type {MenuResponse} from '../../../../../api/globalMenu/types'
-import {useApplicationStore} from '/@/stores/application'
-import {isEnabled} from '../../../../../utils/isEnabled.ts'
+import {useApplicationStore} from '../../../../../stores/application'
+import {isEnabled} from '../../../../../utils/isEnabled'
 
 import InputText from 'primevue/inputtext';
 import Textarea from 'primevue/textarea';

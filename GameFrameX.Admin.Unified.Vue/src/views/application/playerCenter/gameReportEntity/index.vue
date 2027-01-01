@@ -42,16 +42,16 @@
 
 <script lang="ts" setup="" name="gamereport">
 import {ref, computed} from 'vue'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import type { CrudAction, CrudColumnConfig } from '../../../../components/crud-data-table/types.ts'
-import SearchForm from '/@/components/search-form/index.vue'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
+import type { CrudAction, CrudColumnConfig } from '../../../../components/crud-data-table/types'
+import SearchForm from '../../../../components/search-form/index.vue'
 import Tag from 'primevue/tag'
-import { useCrudTable } from '../../../../composables/useCrudTable.ts'
+import { useCrudTable } from '../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../composables'
 
-import {formatUnix} from '../../../../utils/formatTime.ts'
-import addDialog from '/@/views/application/playerCenter/gameReportEntity/component/AddDialog.vue'
-import linkPenaltyDialog from '/@/views/application/playerCenter/gameReportEntity/component/LinkPenaltyDialog.vue'
+import {formatUnix} from '../../../../utils/formatTime'
+import addDialog from './component/AddDialog.vue'
+import linkPenaltyDialog from './component/LinkPenaltyDialog.vue'
 import { gameReportPagePost } from '../../../../api/gameReport'
 import {
   REPORT_TYPE_OPTIONS,

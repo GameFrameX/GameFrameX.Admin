@@ -41,20 +41,20 @@
 </template>
 
 <script lang="ts" setup name="gameRewardTemplateEntity">
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import SearchForm from '/@/components/search-form/index.vue'
-import {formatUnix} from '../../../../../utils/formatTime.ts'
+import CrudDataTable from '../../../../../components/crud-data-table/index.vue'
+import SearchForm from '../../../../../components/search-form/index.vue'
+import {formatUnix} from '../../../../../utils/formatTime'
 import {computed, ref, onMounted} from 'vue'
-import {useCrudTable} from '../../../../../composables/useCrudTable.ts'
+import {useCrudTable} from '../../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../../composables'
 
-import {MAX_SELECT_SIZE} from '../../../../../constants/pagination.ts'
-import editDialog from '/@/views/application/noticeCenter/reward/gameRewardTemplateEntity/component/EditDialog.vue'
+import {MAX_SELECT_SIZE} from '../../../../../constants/pagination'
+import editDialog from './component/EditDialog.vue'
 import { gameRewardTemplateCopySnapshotPost, gameRewardTemplateDeletePost, gameRewardTemplatePagePost } from '../../../../../api/gameRewardTemplate'
-import {parseRewardItems} from '../../../../../components/reward-items-editor/rewardItems.ts'
+import {parseRewardItems} from '../../../../../components/reward-items-editor/rewardItems'
 import { gameRewardTemplateGroupSelectPost } from '../../../../../api/gameRewardTemplateGroup'
-import {isEnabled} from '../../../../../utils/isEnabled.ts'
-import type {CrudAction, CrudColumnConfig} from '../../../../../components/crud-data-table/types.ts'
+import {isEnabled} from '../../../../../utils/isEnabled'
+import type {CrudAction, CrudColumnConfig} from '../../../../../components/crud-data-table/types'
 
 
 const editDialogRef = ref()

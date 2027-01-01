@@ -35,16 +35,16 @@
  * 状态展示走 displayKey 映射（onlineMatch.ticketStatus.*），Admin 不复制 Ticket 状态机语义。
  */
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
-import ServerSelector from '/@/components/server-selector/ServerSelector.vue'
+import ServerSelector from '../../../../components/server-selector/ServerSelector.vue'
 import { usePageServer } from '../components/usePageServer'
 import Card from 'primevue/card'
-import SearchForm from '/@/components/search-form/index.vue'
-import OnlineCursorList from '/@/components/OnlineCursorList/index.vue'
-import { formatUnix } from '../../../../utils/formatTime.ts'
+import SearchForm from '../../../../components/search-form/index.vue'
+import OnlineCursorList from '../../../../components/OnlineCursorList/index.vue'
+import { formatUnix } from '../../../../utils/formatTime'
 import { onlineMatchTicketQueryAbnormalPagePost } from '../../../../api/onlineMatchTicketQuery'
 import { AbnormalKind } from '../../../../api/onlineMatchTicketQuery/types'
 import { te as hasKey, t as translate } from '../../../../i18n/index'
-import type { OnlineCursorListParams } from '/@/components/OnlineCursorList/types'
+import type { OnlineCursorListParams } from '../../../../components/OnlineCursorList/types'
 
 const { serverIdOverride, effectiveServerId, canQueryServer, serverStateMessage, serverSelectionVersion, beginServerRequest } = usePageServer()
 

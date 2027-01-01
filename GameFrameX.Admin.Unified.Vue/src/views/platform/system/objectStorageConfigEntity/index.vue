@@ -58,9 +58,9 @@
 </template>
 
 <script lang="ts" setup name="objectStorageConfigEntity">
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
 import type {CrudAction, CrudColumnConfig} from '../../../../components/crud-data-table/types.js'
-import SearchForm from '/@/components/search-form/index.vue'
+import SearchForm from '../../../../components/search-form/index.vue'
 import {useCrudTable} from '../../../../composables/useCrudTable.js'
 import {usePrimeTablePage} from '../../../../composables'
 import {showConfirm, showError, showSuccess} from '../../../../utils/message.js'

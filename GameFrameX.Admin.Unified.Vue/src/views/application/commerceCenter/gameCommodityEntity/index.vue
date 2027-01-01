@@ -43,15 +43,15 @@
 <script lang="ts" setup="" name="gameCommodityEntity">
 import {onMounted} from 'vue'
 import {ref, computed} from 'vue'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import type {CrudColumnConfig} from '../../../../components/crud-data-table/types.ts'
-import { useCrudTable } from '../../../../composables/useCrudTable.ts'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
+import type {CrudColumnConfig} from '../../../../components/crud-data-table/types'
+import { useCrudTable } from '../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../composables'
 
-import editDialog from '/@/views/application/commerceCenter/gameCommodityEntity/component/EditDialog.vue'
+import editDialog from './component/EditDialog.vue'
 import { gameCommodityPagePost, gameCommodityDeletePost } from '../../../../api/gameCommodity'
 import { gameGoodsCatalogueSelectPost } from '../../../../api/gameGoodsCatalogue'
-import {MAX_SELECT_SIZE} from '../../../../constants/pagination.ts'
+import {MAX_SELECT_SIZE} from '../../../../constants/pagination'
 
 
 const editDialogRef = ref()

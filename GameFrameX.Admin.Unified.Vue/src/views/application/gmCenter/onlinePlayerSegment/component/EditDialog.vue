@@ -53,7 +53,7 @@
 </template>
 
 <script lang="ts" setup name="onlinePlayerSegmentEditDialog">
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../components/form-help-text/FieldHelp.vue'
 /**
  * 玩家分群编辑弹层。
  * 条件构建器：field/op 走后端 OnlineRolloutSemanticMap 白名单（三值 × 三操作符），
@@ -65,7 +65,7 @@ import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
-import { showSuccess } from '../../../../../utils/message.ts'
+import { showSuccess } from '../../../../../utils/message'
 import { gameOnlinePlayerSegmentAddPost, gameOnlinePlayerSegmentUpdatePost } from '../../../../../api/gameOnlinePlayerSegment'
 import type { UpdateGameOnlinePlayerSegmentRequest } from '../../../../../api/gameOnlinePlayerSegment/types'
 import { ONLINE_SEGMENT_FIELD_OPTIONS, ONLINE_SEGMENT_OP_OPTIONS } from '../constants'

@@ -71,16 +71,16 @@ import {t, locale} from '../../../i18n/index';
 import other from '../../../utils/other';
 import {systemAuthLoginConfigGet} from '../../../api/systemAuth';
 import Select from 'primevue/select';
-import logoMini from '/@/assets/logo-mini.svg';
+import logoMini from '../../../assets/logo-mini.svg';
 
-import IllustTerminal from '/@/views/public/login/component/IllustTerminal.vue';
-import IllustServer from '/@/views/public/login/component/IllustServer.vue';
-import IllustDevices from '/@/views/public/login/component/IllustDevices.vue';
+import IllustTerminal from './component/IllustTerminal.vue';
+import IllustServer from './component/IllustServer.vue';
+import IllustDevices from './component/IllustDevices.vue';
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- Vue 组件占位变量（defineAsyncComponent/defineComponent 绑定），按 Vue 风格指南保持 PascalCase
-const Account = defineAsyncComponent(() => import('/@/views/public/login/component/LoginAccount.vue'));
+const Account = defineAsyncComponent(() => import('./component/LoginAccount.vue'));
 // eslint-disable-next-line @typescript-eslint/naming-convention -- 同上
-const LoginSetupPassword = defineAsyncComponent(() => import('/@/views/public/login/component/LoginSetupPassword.vue'));
+const LoginSetupPassword = defineAsyncComponent(() => import('./component/LoginSetupPassword.vue'));
 
 const storesThemeConfig = useThemeConfigStore();
 const {themeConfig} = storeToRefs(storesThemeConfig);

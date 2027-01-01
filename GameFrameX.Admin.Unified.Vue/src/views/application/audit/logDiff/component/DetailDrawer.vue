@@ -35,7 +35,7 @@
 <script lang="ts" setup name="diffDetailDrawer">
 import { computed } from 'vue';
 import Drawer from 'primevue/drawer';
-import { LogDiffFields } from '../../../../../api/_shared/data-contracts.ts';
+import { LogDiffFields } from '../../../../../api/_shared/data-contracts';
 import DiffFields from './DiffFields.vue';
 
 const props = defineProps<{

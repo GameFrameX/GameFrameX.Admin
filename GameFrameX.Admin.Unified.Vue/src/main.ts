@@ -1,6 +1,6 @@
 import {createApp} from 'vue';
 import pinia from './stores/index';
-import App from '/@/App.vue';
+import App from './App.vue';
 import router from './router';
 import {directive} from './directive/index';
 import {i18n} from './i18n/index';
@@ -14,8 +14,8 @@ import ToastService from 'primevue/toastservice';
 import ConfirmationService from 'primevue/confirmationservice';
 import 'primeflex/primeflex.css';
 import 'primeicons/primeicons.css';
-import '/@/theme/primevue-overrides.scss';
-import '/@/theme/common/transition.scss';
+import './theme/primevue-overrides.scss';
+import './theme/common/transition.scss';
 import {getPrimeVueLocale} from './utils/primevue-locale';
 import './utils/primevue-inputnumber-focus-guard';
 import {brandPrimaryPalette} from './theme/brand';

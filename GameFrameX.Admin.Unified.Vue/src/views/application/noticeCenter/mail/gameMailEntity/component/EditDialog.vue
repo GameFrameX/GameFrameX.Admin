@@ -96,12 +96,12 @@
   </BaseEditDialog>
 </template>
 <script lang="ts" setup>
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../../components/form-help-text/FieldHelp.vue'
 import {ref, computed, reactive, onMounted} from 'vue'
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
+import BaseEditDialog from '../../../../../../components/base-edit-dialog/index.vue'
 import {TextField, TextareaField} from '../../../../../../components/crud-form-fields'
-import RewardItemsEditor from '/@/components/reward-items-editor/index.vue'
-import {parseRewardItems, toRewardItemsJson} from '../../../../../../components/reward-items-editor/rewardItems.ts'
+import RewardItemsEditor from '../../../../../../components/reward-items-editor/index.vue'
+import {parseRewardItems, toRewardItemsJson} from '../../../../../../components/reward-items-editor/rewardItems'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
 import MultiSelect from 'primevue/multiselect'
@@ -110,10 +110,10 @@ import { gamePlayerPagePost } from '../../../../../../api/gamePlayer'
 import { gameMailTemplatePagePost } from '../../../../../../api/gameMailTemplate'
 import {systemEnumEnumDataListGet} from '../../../../../../api/systemEnum';
 import { gameAreaSelectStringPost } from '../../../../../../api/gameArea'
-import {extractVariablesFromAll, renderTemplate} from '../../../../../../utils/templateUtils.ts'
+import {extractVariablesFromAll, renderTemplate} from '../../../../../../utils/templateUtils'
 import { gameRewardTemplateCopySnapshotPost, gameRewardTemplateSelectPost } from '../../../../../../api/gameRewardTemplate'
 
-import {MAX_PAGE_SIZE, MAX_SELECT_SIZE} from '../../../../../../constants/pagination.ts'
+import {MAX_PAGE_SIZE, MAX_SELECT_SIZE} from '../../../../../../constants/pagination'
 
 interface ListItem {
   id: number

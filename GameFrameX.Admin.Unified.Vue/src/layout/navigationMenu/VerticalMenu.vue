@@ -67,7 +67,7 @@ import { computed, ref, onMounted, onUnmounted } from 'vue';
 import { useRoute, onBeforeRouteUpdate, RouteRecordRaw } from 'vue-router';
 import PanelMenu from 'primevue/panelmenu';
 import Popover from 'primevue/popover';
-import SvgIcon from '/@/components/svg-icon/index.vue';
+import SvgIcon from '../../components/svg-icon/index.vue';
 import { convertRoutesToMenuItems, computeExpandedKeys } from './menuConverter';
 import type { NavMenuItem } from './menuConverter';
 

@@ -14,16 +14,16 @@
   </BaseEditDialog>
 </template>
 <script lang="ts" setup>
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../../components/form-help-text/FieldHelp.vue'
 import {ref, computed} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
+import BaseEditDialog from '../../../../../../components/base-edit-dialog/index.vue'
 import {TextareaField, TextField} from '../../../../../../components/crud-form-fields'
 import { deviceGroupAddPost, deviceGroupUpdatePost } from '../../../../../../api/deviceGroup'
 import { gameAppDeviceSelectPost } from '../../../../../../api/gameAppDevice'
 
-import {MAX_SELECT_SIZE} from '../../../../../../constants/pagination.ts'
+import {MAX_SELECT_SIZE} from '../../../../../../constants/pagination'
 
 var props = defineProps({
   title: {

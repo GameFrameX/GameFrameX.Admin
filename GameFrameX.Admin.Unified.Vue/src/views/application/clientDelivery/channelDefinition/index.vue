@@ -47,14 +47,14 @@
 
 <script lang="ts" setup="" name="channelDefinition">
 import {ref, computed} from 'vue'
-import SearchForm from '/@/components/search-form/index.vue'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import {useCrudTable} from '../../../../composables/useCrudTable.ts'
+import SearchForm from '../../../../components/search-form/index.vue'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
+import {useCrudTable} from '../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../composables'
-import {createdNameColumn, descriptionColumn, nameColumn, updatedNameColumn} from '../../../../utils/crudConfig.ts'
-import editDialog from '/@/views/application/clientDelivery/channelDefinition/component/EditDialog.vue'
+import {createdNameColumn, descriptionColumn, nameColumn, updatedNameColumn} from '../../../../utils/crudConfig'
+import editDialog from './component/EditDialog.vue'
 import { channelDefinitionExportPost, channelDefinitionPagePost, channelDefinitionDeletePost } from '../../../../api/channelDefinition'
-import type {CrudColumnConfig} from '../../../../components/crud-data-table/types.ts'
+import type {CrudColumnConfig} from '../../../../components/crud-data-table/types'
 
 const editDialogRef = ref()
 const editChannelDefinitionTitle = ref('')

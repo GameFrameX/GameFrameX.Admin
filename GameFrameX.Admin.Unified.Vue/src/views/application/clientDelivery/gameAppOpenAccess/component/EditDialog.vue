@@ -49,21 +49,21 @@
 </template>
 
 <script lang="ts" setup>
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../components/form-help-text/FieldHelp.vue'
 import { ref, computed } from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
 import Select from 'primevue/select'
 import MultiSelect from 'primevue/multiselect'
 import DatePicker from 'primevue/datepicker'
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
+import BaseEditDialog from '../../../../../components/base-edit-dialog/index.vue'
 import {TextField, TextareaField} from '../../../../../components/crud-form-fields'
 import { gameAppOpenAccessAddPost, gameAppOpenAccessUpdatePost } from '../../../../../api/gameAppOpenAccess'
 import { userPagePost } from '../../../../../api/user'
 
-import { MAX_PAGE_SIZE } from '../../../../../constants/pagination.ts'
+import { MAX_PAGE_SIZE } from '../../../../../constants/pagination'
 
-import { t } from '../../../../../i18n/index.ts'
+import { t } from '../../../../../i18n/index'
 
 const props = defineProps({
   title: { type: String, default: '' },

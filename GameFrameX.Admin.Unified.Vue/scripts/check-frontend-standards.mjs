@@ -923,10 +923,12 @@ const SHARED_ROUTE_FIRST_SEGMENTS = VIEWS_TOP_LEVEL_ALLOWED
 function staticRouteScopeViolation(viewPath) {
     const firstSegment = viewPath.split('/')[0]
     if (!SHARED_ROUTE_FIRST_SEGMENTS.has(firstSegment)) {
-        return `component 文件首段 "${firstSegment}" 不在运营中心和共享白名单 [${[...SHARED_ROUTE_FIRST_SEGMENTS].join(', ')}]（/@/views/${viewPath}）`
+        return `component 文件首段 "${firstSegment}" 不在运营中心和共享白名单 [${[...SHARED_ROUTE_FIRST_SEGMENTS].join(', ')}]（src/views/${viewPath}）`
     }
     return null
 }
+
+const staticViewImportPattern = /import\(\s*['"]\.\.\/views\/([^'"]+)['"]\s*\)/
 
 function checkStaticRouteScopes() {
     const failures = []
@@ -937,10 +939,10 @@ function checkStaticRouteScopes() {
         // 每个 route 块从一行 path: 开始，到下一个 path: 行或文件尾结束；块内含其 component 与 meta
         const chunks = text.split(/\n(?=\s*path:)/)
         for (const chunk of chunks) {
-            const compMatch = chunk.match(/import\('\/@\/views\/([^']+)'\)/)
+            const compMatch = chunk.match(staticViewImportPattern)
             if (!compMatch) continue
             const viewPath = compMatch[1]
-            const label = `${relFile}: /@/views/${viewPath}`
+            const label = `${relFile}: src/views/${viewPath}`
             checked.push(label)
             const violation = staticRouteScopeViolation(viewPath)
             if (violation) failures.push(`${label} — ${violation}`)
@@ -1087,8 +1089,8 @@ function staticRouteViewImports() {
     if (!existsSync(join(SRC_ROOT, 'router'))) return refs
     for (const file of readdirSync(join(SRC_ROOT, 'router')).filter((name) => name.endsWith('.ts'))) {
         const content = readText(join(SRC_ROOT, 'router', file))
-        for (const match of content.matchAll(/import\('\/@\/(views\/[^']+)'\)/g)) {
-            refs.add(match[1])
+        for (const match of content.matchAll(new RegExp(staticViewImportPattern, 'g'))) {
+            refs.add(`views/${match[1]}`)
         }
     }
     return refs

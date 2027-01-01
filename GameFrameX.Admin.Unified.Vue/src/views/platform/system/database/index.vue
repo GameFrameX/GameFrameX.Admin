@@ -70,18 +70,18 @@
 </template>
 
 <script lang="ts" setup name="systemDatabase">
-import { t } from '/@/i18n';
-import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
+import { t } from '../../../../i18n';
+import type { CrudColumnConfig } from '../../../../components/crud-data-table/types';
 
 import {useUserInfoStore} from '../../../../stores/userInfo';
 import {computed, onMounted, reactive, ref} from 'vue';
-import {showConfirm, showSuccess, showError} from '../../../../utils/message.ts';
-import EditTable from '/@/views/platform/system/database/component/EditTable.vue';
-import EditColumn from '/@/views/platform/system/database/component/EditColumn.vue';
-import AddTable from '/@/views/platform/system/database/component/AddTable.vue';
-import AddColumn from '/@/views/platform/system/database/component/AddColumn.vue';
+import {showConfirm, showSuccess, showError} from '../../../../utils/message';
+import EditTable from './component/EditTable.vue';
+import EditColumn from './component/EditColumn.vue';
+import AddTable from './component/AddTable.vue';
+import AddColumn from './component/AddColumn.vue';
 
-import CrudDataTable from '/@/components/crud-data-table/index.vue';
+import CrudDataTable from '../../../../components/crud-data-table/index.vue';
 import {
   systemDatabaseListGet,
   systemDatabaseTableListGet,
@@ -95,7 +95,7 @@ import {
   DbColumnInput,
   DeleteDbTableInput,
   DeleteDbColumnInput
-} from '../../../../api/_shared/data-contracts.ts';
+} from '../../../../api/_shared/data-contracts';
 
 const userInfo = useUserInfoStore();
 const editTableRef = ref<InstanceType<typeof EditTable>>();

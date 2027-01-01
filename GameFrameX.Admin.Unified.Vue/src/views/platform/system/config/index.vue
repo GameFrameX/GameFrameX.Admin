@@ -61,8 +61,8 @@
 
 <script lang="ts" setup name="systemConfig">
 import {onMounted, reactive, ref, computed} from 'vue';
-import {showConfirm, showSuccess} from '../../../../utils/message.ts';
-import EditConfig from '/@/views/platform/system/config/component/EditConfig.vue';
+import {showConfirm, showSuccess} from '../../../../utils/message';
+import EditConfig from './component/EditConfig.vue';
 
 import {
   systemConfigPagePost,
@@ -70,11 +70,11 @@ import {
   systemConfigDeletePost,
   systemConfigBatchDeletePost,
 } from '../../../../api/systemConfig';
-import {auth} from '../../../../utils/authFunction.ts';
-import SearchForm from '/@/components/search-form/index.vue';
-import CrudDataTable from '/@/components/crud-data-table/index.vue';
-import {useCrudTable} from '../../../../composables/useCrudTable.ts';
-import type {CrudColumnConfig} from '../../../../components/crud-data-table/types.ts';
+import {auth} from '../../../../utils/authFunction';
+import SearchForm from '../../../../components/search-form/index.vue';
+import CrudDataTable from '../../../../components/crud-data-table/index.vue';
+import {useCrudTable} from '../../../../composables/useCrudTable';
+import type {CrudColumnConfig} from '../../../../components/crud-data-table/types';
 
 const editConfigRef = ref<InstanceType<typeof EditConfig>>();
 const searchParams = ref({

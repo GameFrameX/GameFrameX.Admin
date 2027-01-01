@@ -34,7 +34,7 @@
 <script lang="ts" setup="" name="antiCheatDetailDialog">
 import {ref} from 'vue'
 
-import {formatUnix} from '../../../../../utils/formatTime.ts'
+import {formatUnix} from '../../../../../utils/formatTime'
 import { gameAntiCheatEventDetailGet } from '../../../../../api/gameAntiCheatEvent'
 import {
     ANTI_CHEAT_PROVIDER_OPTIONS,

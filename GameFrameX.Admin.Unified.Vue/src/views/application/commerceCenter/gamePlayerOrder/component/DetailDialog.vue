@@ -96,9 +96,9 @@ import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'
 import Tag from 'primevue/tag'
 import { gamePlayerOrderDetailGet } from '../../../../../api/gamePlayerOrder'
-import { formatUnix } from '../../../../../utils/formatTime.ts'
-import commonFunction from '../../../../../utils/commonFunction.ts'
-import { parseRewardItems } from '../../../../../components/reward-items-editor/rewardItems.ts'
+import { formatUnix } from '../../../../../utils/formatTime'
+import commonFunction from '../../../../../utils/commonFunction'
+import { parseRewardItems } from '../../../../../components/reward-items-editor/rewardItems'
 
 const props = withDefaults(defineProps<{
   areaList?: any[]

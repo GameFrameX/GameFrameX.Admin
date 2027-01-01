@@ -34,14 +34,14 @@ declare module 'vue-router' {
  * 定义动态路由
  * 前端添加路由，请在顶级节点的 `children 数组` 里添加
  * @description 未开启 isRequestRoutes 为 true 时使用（前端控制路由），开启时第一个顶级 children 的路由将被替换成接口请求回来的路由数据
- * @description 各字段请查看 `/@/views/platform/system/menu/component/EditMenu.vue 下的 ruleForm`
+ * @description 各字段请查看 `src/views/platform/system/menu/component/EditMenu.vue 下的 ruleForm`
  * @returns 返回路由菜单数据
  */
 export const dynamicRoutes: Array<RouteRecordRaw> = [
     {
         path: '/',
         name: '/',
-        component: () => import('/@/layout/index.vue'),
+        component: () => import('../layout/index.vue'),
         meta: {
             isKeepAlive: true,
         },
@@ -50,7 +50,7 @@ export const dynamicRoutes: Array<RouteRecordRaw> = [
     {
         path: '/platform/system/job/dashboard',
         name: 'jobDashboard',
-        component: () => import('/@/views/platform/system/job/JobDashboard.vue'),
+        component: () => import('../views/platform/system/job/JobDashboard.vue'),
         meta: {
             title: 'message.router.jobDashboard',
             isLink: window.__env__.VITE_API_URL + '/schedule',
@@ -71,7 +71,7 @@ export const NOT_FOUND_AND_NO_POWER = [
     {
         path: '/:path(.*)*',
         name: 'notFound',
-        component: () => import('/@/views/public/error/404.vue'),
+        component: () => import('../views/public/error/404.vue'),
         meta: {
             title: 'message.staticRoutes.notFound',
             isHide: true,
@@ -80,7 +80,7 @@ export const NOT_FOUND_AND_NO_POWER = [
     {
         path: '/401',
         name: 'noPower',
-        component: () => import('/@/views/public/error/401.vue'),
+        component: () => import('../views/public/error/401.vue'),
         meta: {
             title: 'message.staticRoutes.noPower',
             isHide: true,
@@ -98,7 +98,7 @@ export const staticRoutes: Array<RouteRecordRaw> = [
     {
         path: '/login',
         name: 'login',
-        component: () => import('/@/views/public/login/index.vue'),
+        component: () => import('../views/public/login/index.vue'),
         meta: {
             title: 'message.staticRoutes.signIn',
         },

@@ -45,17 +45,17 @@
  * 数据区不落资产镜像表——查询实时透传 Online（vault .6 +）。
  */
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
-import ServerSelector from '/@/components/server-selector/ServerSelector.vue'
+import ServerSelector from '../../../../components/server-selector/ServerSelector.vue'
 import { usePageServer } from '../components/usePageServer'
 import Card from 'primevue/card'
 import Button from 'primevue/button'
-import SearchForm from '/@/components/search-form/index.vue'
-import OnlineCursorList from '/@/components/OnlineCursorList/index.vue'
-import GrantDialog from '/@/views/application/gmCenter/walletLedger/component/GrantDialog.vue'
-import RevokeDialog from '/@/views/application/gmCenter/walletLedger/component/RevokeDialog.vue'
-import { formatUnix } from '../../../../utils/formatTime.ts'
+import SearchForm from '../../../../components/search-form/index.vue'
+import OnlineCursorList from '../../../../components/OnlineCursorList/index.vue'
+import GrantDialog from './component/GrantDialog.vue'
+import RevokeDialog from './component/RevokeDialog.vue'
+import { formatUnix } from '../../../../utils/formatTime'
 import { onlineAssetLedgerQueryPagePost } from '../../../../api/onlineAssetLedgerQuery'
-import type { OnlineCursorListParams } from '/@/components/OnlineCursorList/types'
+import type { OnlineCursorListParams } from '../../../../components/OnlineCursorList/types'
 
 const { serverIdOverride, effectiveServerId, canQueryServer, serverStateMessage, serverSelectionVersion, beginServerRequest } = usePageServer()
 

@@ -85,16 +85,16 @@
 </template>
 
 <script lang="ts" setup name="gameGamePaymentConfigEntity">
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import type {CrudAction, CrudColumnConfig} from '../../../../components/crud-data-table/types.ts'
-import SearchForm from '/@/components/search-form/index.vue'
-import commonFunction from '../../../../utils/commonFunction.ts'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
+import type {CrudAction, CrudColumnConfig} from '../../../../components/crud-data-table/types'
+import SearchForm from '../../../../components/search-form/index.vue'
+import commonFunction from '../../../../utils/commonFunction'
 
 import {computed, onMounted, ref, watch} from 'vue'
-import {showConfirm, showSuccess} from '../../../../utils/message.ts'
-import {useCrudTable} from '../../../../composables/useCrudTable.ts'
+import {showConfirm, showSuccess} from '../../../../utils/message'
+import {useCrudTable} from '../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../composables'
-import {formatUnix} from '../../../../utils/formatTime.ts'
+import {formatUnix} from '../../../../utils/formatTime'
 import { gamePaymentConfigDetailGet, gamePaymentConfigPagePost, gamePaymentConfigDeletePost as deletePaymentConfigApi, gamePaymentConfigChannelsGet } from '../../../../api/gamePaymentConfig'
 import { gameAppPackageListGet } from '../../../../api/gameAppPackage'
 

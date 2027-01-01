@@ -47,15 +47,15 @@
 
 <script lang="ts" setup="" name="gameAnnouncementEntity">
 import {ref, computed, onMounted} from 'vue'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import type {CrudColumnConfig} from '../../../../../components/crud-data-table/types.ts'
-import {formatUnix} from '../../../../../utils/formatTime.ts'
-import editDialog from '/@/views/application/noticeCenter/announcement/gameAnnouncementEntity/component/EditDialog.vue'
+import CrudDataTable from '../../../../../components/crud-data-table/index.vue'
+import type {CrudColumnConfig} from '../../../../../components/crud-data-table/types'
+import {formatUnix} from '../../../../../utils/formatTime'
+import editDialog from './component/EditDialog.vue'
 import { gameAnnouncementPagePost, gameAnnouncementDeletePost } from '../../../../../api/gameAnnouncement'
 import { gameAreaSelectStringPost } from '../../../../../api/gameArea'
 import { globalLanguageSelectPost } from '../../../../../api/globalLanguage'
-import {MAX_SELECT_SIZE} from '../../../../../constants/pagination.ts'
-import { useCrudTable } from '../../../../../composables/useCrudTable.ts'
+import {MAX_SELECT_SIZE} from '../../../../../constants/pagination'
+import { useCrudTable } from '../../../../../composables/useCrudTable'
 import {usePrimeTablePage } from '../../../../../composables'
 
 const editDialogRef = ref()

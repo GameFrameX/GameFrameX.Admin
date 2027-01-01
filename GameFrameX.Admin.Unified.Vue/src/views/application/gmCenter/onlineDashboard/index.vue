@@ -97,13 +97,13 @@
  * OnlineUserHub / OnlineUserService / GameHomeOnlineCounter 数据一律不计入。
  */
 import { ref, computed, watch, onMounted } from 'vue'
-import ServerSelector from '/@/components/server-selector/ServerSelector.vue'
+import ServerSelector from '../../../../components/server-selector/ServerSelector.vue'
 import { usePageServer } from '../components/usePageServer'
 import Card from 'primevue/card'
 import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
-import SearchForm from '/@/components/search-form/index.vue'
-import { formatUnix } from '../../../../utils/formatTime.ts'
+import SearchForm from '../../../../components/search-form/index.vue'
+import { formatUnix } from '../../../../utils/formatTime'
 import { onlineOverviewQuerySnapshotPost } from '../../../../api/onlineOverviewQuery'
 import type { OnlineOverviewResponse } from '../../../../api/onlineOverviewQuery/types'
 

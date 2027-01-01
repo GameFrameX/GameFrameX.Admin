@@ -40,17 +40,17 @@
  * 展示走 displayKey 映射（onlineMatch.failureReason.*），禁止按 ReasonText 文案判断。
  */
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
-import ServerSelector from '/@/components/server-selector/ServerSelector.vue'
+import ServerSelector from '../../../../components/server-selector/ServerSelector.vue'
 import { usePageServer } from '../components/usePageServer'
 import Card from 'primevue/card'
 import Tag from 'primevue/tag'
-import SearchForm from '/@/components/search-form/index.vue'
-import OnlineCursorList from '/@/components/OnlineCursorList/index.vue'
-import { formatUnix } from '../../../../utils/formatTime.ts'
+import SearchForm from '../../../../components/search-form/index.vue'
+import OnlineCursorList from '../../../../components/OnlineCursorList/index.vue'
+import { formatUnix } from '../../../../utils/formatTime'
 import { onlineMatchTicketQueryFailurePagePost } from '../../../../api/onlineMatchTicketQuery'
 import type { OnlineMatchFailureReasonSummaryResponse } from '../../../../api/onlineMatchTicketQuery/types'
 import { te as hasKey, t as translate } from '../../../../i18n/index'
-import type { OnlineCursorListParams } from '/@/components/OnlineCursorList/types'
+import type { OnlineCursorListParams } from '../../../../components/OnlineCursorList/types'
 
 const { serverIdOverride, effectiveServerId, canQueryServer, serverStateMessage, serverSelectionVersion, beginServerRequest } = usePageServer()
 

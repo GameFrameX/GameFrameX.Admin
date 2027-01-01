@@ -47,20 +47,20 @@
 
 <script lang="ts" setup name="systemDiffLog">
 import { computed } from 'vue';
-import { t } from '/@/i18n';
-import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
-import { formatUnix } from '/@/utils/formatTime';
-import {faTrashCan} from '../../../../utils/icons.ts';
+import { t } from '../../../../i18n';
+import type { CrudColumnConfig } from '../../../../components/crud-data-table/types';
+import { formatUnix } from '../../../../utils/formatTime';
+import {faTrashCan} from '../../../../utils/icons';
 
 import {onMounted, reactive, ref} from 'vue';
-import {showConfirm, showSuccess} from '../../../../utils/message.ts';
+import {showConfirm, showSuccess} from '../../../../utils/message';
 
 import {logDiffPagePost, logDiffClearPost} from '../../../../api/logDiff';
-import {LogDiffFields} from '../../../../api/_shared/data-contracts.ts';
+import {LogDiffFields} from '../../../../api/_shared/data-contracts';
 import {usePrimeTablePage} from '../../../../composables';
 
-import CrudDataTable from '/@/components/crud-data-table/index.vue';
-import SearchForm from '/@/components/search-form/index.vue';
+import CrudDataTable from '../../../../components/crud-data-table/index.vue';
+import SearchForm from '../../../../components/search-form/index.vue';
 import DiffFields from './component/DiffFields.vue';
 import DetailDrawer from './component/DetailDrawer.vue';
 

@@ -38,8 +38,8 @@
 import { ref } from 'vue'
 import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'
-import { t } from '../../../../../i18n/index.ts'
-import { showSuccess, showError } from '../../../../../utils/message.ts'
+import { t } from '../../../../../i18n/index'
+import { showSuccess, showError } from '../../../../../utils/message'
 
 const visible = ref(false)
 const secret = ref<any>(null)

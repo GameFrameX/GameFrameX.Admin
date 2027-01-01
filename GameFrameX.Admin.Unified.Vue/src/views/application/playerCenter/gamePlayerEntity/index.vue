@@ -52,18 +52,18 @@
 
 <script lang="ts" setup="" name="gamePlayerEntity">
 import {ref, computed, onMounted} from 'vue'
-import { showConfirm, showSuccess } from '../../../../utils/message.ts'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import type { CrudAction } from '../../../../components/crud-data-table/types.ts'
-import type { CrudColumnConfig } from '../../../../components/crud-data-table/types.ts'
-import { formatUnix } from '../../../../utils/formatTime.ts'
-import { useCrudTable } from '../../../../composables/useCrudTable.ts'
+import { showConfirm, showSuccess } from '../../../../utils/message'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
+import type { CrudAction } from '../../../../components/crud-data-table/types'
+import type { CrudColumnConfig } from '../../../../components/crud-data-table/types'
+import { formatUnix } from '../../../../utils/formatTime'
+import { useCrudTable } from '../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../composables'
 
-import editDialog from '/@/views/application/playerCenter/gamePlayerEntity/component/EditDialog.vue'
+import editDialog from './component/EditDialog.vue'
 import { gamePlayerPagePost, gamePlayerSyncPost, gamePlayerUpdateToSandBoxPost, gamePlayerUpdateToUnSandBoxPost } from '../../../../api/gamePlayer'
 import { gameAreaSelectStringPost } from '../../../../api/gameArea'
-import {MAX_SELECT_SIZE} from '../../../../constants/pagination.ts'
+import {MAX_SELECT_SIZE} from '../../../../constants/pagination'
 
 const editDialogRef = ref()
 const editTitle = ref('')

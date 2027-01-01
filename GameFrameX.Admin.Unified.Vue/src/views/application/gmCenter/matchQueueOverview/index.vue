@@ -64,13 +64,13 @@
  * 不缓存为权威状态——每次轮询即拉即弃（vault .9 只读观测方）。
  */
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
-import ServerSelector from '/@/components/server-selector/ServerSelector.vue'
+import ServerSelector from '../../../../components/server-selector/ServerSelector.vue'
 import { usePageServer } from '../components/usePageServer'
 import Card from 'primevue/card'
 import Button from 'primevue/button'
 import Tag from 'primevue/tag'
-import SearchForm from '/@/components/search-form/index.vue'
-import { formatUnix } from '../../../../utils/formatTime.ts'
+import SearchForm from '../../../../components/search-form/index.vue'
+import { formatUnix } from '../../../../utils/formatTime'
 import { onlineMatchQueueQueryOverviewPost } from '../../../../api/onlineMatchQueueQuery'
 import type { OnlineMatchOverviewResponse } from '../../../../api/onlineMatchQueueQuery/types'
 import { startOnlineMatchPolling, type OnlineMatchPollingHandle } from './polling'

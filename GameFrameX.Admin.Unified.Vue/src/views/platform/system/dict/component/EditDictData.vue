@@ -78,13 +78,13 @@
 </template>
 
 <script lang="ts" setup name="systemEditDictData">
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../components/form-help-text/FieldHelp.vue'
 
 import {reactive} from 'vue';
 
 import {globalDictionaryDataUpdatePost, globalDictionaryDataAddPost} from '../../../../../api/globalDictionaryData';
 import type {UpdateDictionaryDataRequest} from '../../../../../api/globalDictionaryData/types';
-import {isEnabled} from '../../../../../utils/isEnabled.ts';
+import {isEnabled} from '../../../../../utils/isEnabled';
 
 const tagTypeOptions = [
   {label: t('system.dict.themeColor'), value: 'default', severity: undefined},

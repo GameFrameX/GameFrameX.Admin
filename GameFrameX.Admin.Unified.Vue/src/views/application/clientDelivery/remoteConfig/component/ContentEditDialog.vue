@@ -32,13 +32,13 @@
 
 <script lang="ts" setup>
 import {computed, ref} from 'vue'
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
+import BaseEditDialog from '../../../../../components/base-edit-dialog/index.vue'
 import ModeContentEditor from './ModeContentEditor.vue'
 import { gameAppRemoteConfigAddPost, gameAppRemoteConfigUpdatePost } from '../../../../../api/gameAppRemoteConfig'
 import {gameAppRemoteConfigKeyPagePost} from '../../../../../api/gameAppRemoteConfigKey'
 import {gameAppRemoteConfigModePagePost} from '../../../../../api/gameAppRemoteConfigMode'
-import {MAX_PAGE_SIZE} from '../../../../../constants/pagination.ts'
-import {showError} from '../../../../../utils/message.ts'
+import {MAX_PAGE_SIZE} from '../../../../../constants/pagination'
+import {showError} from '../../../../../utils/message'
 
 const props = defineProps({
   title: {

@@ -15,12 +15,12 @@
 </template>
 
 <script lang="ts" setup>
-import BaseActionDialog from '/@/components/base-action-dialog/index.vue'
+import BaseActionDialog from '../../../../../components/base-action-dialog/index.vue'
 import { ref, computed } from 'vue'
 import InputNumber from 'primevue/inputnumber'
-import FormLabel from '/@/components/form-label/index.vue'
+import FormLabel from '../../../../../components/form-label/index.vue'
 import { gameReportLinkPenaltyPost } from '../../../../../api/gameReport'
-import { showSuccess } from '../../../../../utils/message.ts'
+import { showSuccess } from '../../../../../utils/message'
 import { REPORT_TYPE_OPTIONS, findEnumOption } from '../constants'
 
 const emit = defineEmits(['reloadTable'])

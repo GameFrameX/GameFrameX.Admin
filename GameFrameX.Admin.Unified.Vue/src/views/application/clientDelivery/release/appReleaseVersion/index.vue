@@ -36,12 +36,12 @@
 
 <script lang="ts" setup="" name="appversion">
 import {computed, ref} from 'vue'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import type {CrudColumnConfig} from '../../../../../components/crud-data-table/types.ts'
-import {useCrudTable} from '../../../../../composables/useCrudTable.ts'
+import CrudDataTable from '../../../../../components/crud-data-table/index.vue'
+import type {CrudColumnConfig} from '../../../../../components/crud-data-table/types'
+import {useCrudTable} from '../../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../../composables'
 
-import editDialog from '/@/views/application/clientDelivery/release/appReleaseVersion/component/EditDialog.vue'
+import editDialog from './component/EditDialog.vue'
 import { gameAppReleaseVersionPagePost, gameAppReleaseVersionDeletePost } from '../../../../../api/gameAppReleaseVersion'
 
 import { globalPlatformSelectPost } from '../../../../../api/globalPlatform'
@@ -49,8 +49,8 @@ import { globalLanguageSelectPost } from '../../../../../api/globalLanguage'
 import { gameAppVersionDefinitionSelectPost } from '../../../../../api/gameAppVersionDefinition'
 import { gameAppPackageListGet } from '../../../../../api/gameAppPackage'
 import { channelDefinitionAvailableGet } from '../../../../../api/channelDefinition'
-import { mapAvailableChannelDefinitions } from '../../../../../utils/channelDefinition.ts'
-import {MAX_SELECT_SIZE} from '../../../../../constants/pagination.ts'
+import { mapAvailableChannelDefinitions } from '../../../../../utils/channelDefinition'
+import {MAX_SELECT_SIZE} from '../../../../../constants/pagination'
 
 
 const editDialogRef = ref()

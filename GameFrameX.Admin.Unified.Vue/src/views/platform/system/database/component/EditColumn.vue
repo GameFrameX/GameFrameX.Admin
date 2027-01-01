@@ -36,12 +36,12 @@
 </template>
 
 <script lang="ts" setup name="systemEditColumn">
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../components/form-help-text/FieldHelp.vue'
 
 import {reactive, ref} from 'vue';
 
 import {systemDatabaseUpdateColumnPost} from '../../../../../api/systemDatabase';
-import {UpdateDbColumnInput} from '../../../../../api/_shared/data-contracts.ts';
+import {UpdateDbColumnInput} from '../../../../../api/_shared/data-contracts';
 
 const emits = defineEmits(['queryColumn']);
 const ruleFormRef = ref();

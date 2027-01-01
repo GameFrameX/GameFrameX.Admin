@@ -25,14 +25,14 @@
 
 <script lang="ts" setup="" name="DeviceGroup">
 import {computed, onMounted, ref} from 'vue'
-import SearchForm from '/@/components/search-form/index.vue'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import type {CrudColumnConfig} from '../../../../../components/crud-data-table/types.ts'
-import {useCrudTable} from '../../../../../composables/useCrudTable.ts'
+import SearchForm from '../../../../../components/search-form/index.vue'
+import CrudDataTable from '../../../../../components/crud-data-table/index.vue'
+import type {CrudColumnConfig} from '../../../../../components/crud-data-table/types'
+import {useCrudTable} from '../../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../../composables'
 
-import {descriptionColumn, nameColumn} from '../../../../../utils/crudConfig.ts'
-import editDialog from '/@/views/application/clientDelivery/device/group/component/EditDialog.vue'
+import {descriptionColumn, nameColumn} from '../../../../../utils/crudConfig'
+import editDialog from './component/EditDialog.vue'
 import { deviceGroupPagePost, deviceGroupDeletePost } from '../../../../../api/deviceGroup'
 
 const editDialogRef = ref()

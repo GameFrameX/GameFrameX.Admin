@@ -36,14 +36,14 @@
 
 <script lang="ts" setup="" name="version">
 import {computed, ref} from 'vue'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import type {CrudColumnConfig} from '../../../../../components/crud-data-table/types.ts'
-import {useCrudTable} from '../../../../../composables/useCrudTable.ts'
+import CrudDataTable from '../../../../../components/crud-data-table/index.vue'
+import type {CrudColumnConfig} from '../../../../../components/crud-data-table/types'
+import {useCrudTable} from '../../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../../composables'
 
-import editDialog from '/@/views/application/clientDelivery/release/versionDefinition/component/EditDialog.vue'
+import editDialog from './component/EditDialog.vue'
 import { gameAppVersionDefinitionPagePost, gameAppVersionDefinitionDeletePost } from '../../../../../api/gameAppVersionDefinition'
-import {createdNameColumn, descriptionColumn, nameColumn, updatedNameColumn} from '../../../../../utils/crudConfig.ts'
+import {createdNameColumn, descriptionColumn, nameColumn, updatedNameColumn} from '../../../../../utils/crudConfig'
 
 
 const editDialogRef = ref()

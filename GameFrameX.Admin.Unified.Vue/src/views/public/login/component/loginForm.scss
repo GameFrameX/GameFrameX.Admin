@@ -2,7 +2,7 @@
 // 字段结构、label、四角注册标记聚焦、错误行、验证码行布局、提交按钮、底部提示。
 // 用 mixin 而非全局样式：两张卡面各自 scoped，共享词汇、各自持有。
 // 本文件会被组件 @use（非编译入口，additionalData 不注入），断点 mixin 需自行引入
-@use "/@/theme/breakpoints" as *;
+@use "../../../../theme/breakpoints" as *;
 
 @mixin login-form {
   .login-form {

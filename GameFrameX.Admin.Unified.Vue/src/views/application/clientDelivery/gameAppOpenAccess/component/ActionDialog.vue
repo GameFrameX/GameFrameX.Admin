@@ -26,11 +26,11 @@
 </template>
 
 <script lang="ts" setup name="gameAppOpenAccessActionDialog">
-import BaseActionDialog from '/@/components/base-action-dialog/index.vue'
+import BaseActionDialog from '../../../../../components/base-action-dialog/index.vue'
 import { ref, computed } from 'vue'
 import Textarea from 'primevue/textarea'
-import { t } from '../../../../../i18n/index.ts'
-import { showSuccess } from '../../../../../utils/message.ts'
+import { t } from '../../../../../i18n/index'
+import { showSuccess } from '../../../../../utils/message'
 import {
   gameAppOpenAccessRevokePost,
   gameAppOpenAccessEnablePost,

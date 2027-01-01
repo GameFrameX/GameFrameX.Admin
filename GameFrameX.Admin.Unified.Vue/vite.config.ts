@@ -16,7 +16,6 @@ const pathResolve = (dir: string) => {
 };
 
 const alias: Record<string, string> = {
-	'/@': pathResolve('./src/'),
 	'vue-i18n': 'vue-i18n/dist/vue-i18n.cjs.js',
 };
 
@@ -113,8 +112,8 @@ const viteConfig = defineConfig((mode: ConfigEnv) => {
 				...(JSON.parse(env.VITE_OPEN_CDN) ? { external: BUILD_CONFIG.external } : {}),
 			},
 		},
-		css: { preprocessorOptions: { css: { charset: false }, scss: { additionalData: `@use "/@/theme/z-index" as *;
-@use "/@/theme/breakpoints" as *;\n` } } },
+		css: { preprocessorOptions: { css: { charset: false }, scss: { loadPaths: [pathResolve('./src')], additionalData: `@use "theme/z-index" as *;
+@use "theme/breakpoints" as *;\n` } } },
 		define: {
 			__VUE_I18N_LEGACY_API__: JSON.stringify(false),
 			__VUE_I18N_FULL_INSTALL__: JSON.stringify(false),

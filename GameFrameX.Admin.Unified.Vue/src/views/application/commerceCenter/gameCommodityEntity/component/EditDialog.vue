@@ -17,17 +17,17 @@
 </template>
 
 <script lang="ts" setup>
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../components/form-help-text/FieldHelp.vue'
 import {ref, computed} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
 import CascadeSelect from 'primevue/cascadeselect'
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
+import BaseEditDialog from '../../../../../components/base-edit-dialog/index.vue'
 import {TextField} from '../../../../../components/crud-form-fields'
 import { gameCommodityAddPost, gameCommodityUpdatePost } from '../../../../../api/gameCommodity'
 import { gameGoodsCatalogueSelectPost } from '../../../../../api/gameGoodsCatalogue'
 
-import {MAX_SELECT_SIZE} from '../../../../../constants/pagination.ts'
+import {MAX_SELECT_SIZE} from '../../../../../constants/pagination'
 
 const props = defineProps({title: {type: String, default: ''}})
 const emit = defineEmits(['reloadTable'])

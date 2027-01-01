@@ -36,15 +36,15 @@
  * OnlineAuditSourceMap 五维统一映射后透传：source 列为数字枚举（1=管理操作 2=Online 事件 3=域命令）；本页只读，无写路径。
  */
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
-import ServerSelector from '/@/components/server-selector/ServerSelector.vue'
+import ServerSelector from '../../../../components/server-selector/ServerSelector.vue'
 import { usePageServer } from '../components/usePageServer'
 import Card from 'primevue/card'
 import Tag from 'primevue/tag'
-import SearchForm from '/@/components/search-form/index.vue'
-import OnlineCursorList from '/@/components/OnlineCursorList/index.vue'
-import { formatUnix } from '../../../../utils/formatTime.ts'
+import SearchForm from '../../../../components/search-form/index.vue'
+import OnlineCursorList from '../../../../components/OnlineCursorList/index.vue'
+import { formatUnix } from '../../../../utils/formatTime'
 import { onlineAuditSearchPagePost } from '../../../../api/onlineAuditSearch'
-import type { OnlineCursorListParams } from '/@/components/OnlineCursorList/types'
+import type { OnlineCursorListParams } from '../../../../components/OnlineCursorList/types'
 
 const { serverIdOverride, effectiveServerId, canQueryServer, serverStateMessage, serverSelectionVersion, beginServerRequest } = usePageServer()
 

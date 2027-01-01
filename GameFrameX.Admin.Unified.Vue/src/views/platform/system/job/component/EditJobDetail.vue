@@ -112,18 +112,18 @@
 </template>
 
 <script lang="ts" setup name="systemEditJobDetail">
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../components/form-help-text/FieldHelp.vue'
 
 import {reactive, ref, computed} from 'vue';
 import * as monaco from 'monaco-editor'
-import NarrowScreenHint from '/@/components/narrow-screen-hint/index.vue';
+import NarrowScreenHint from '../../../../../components/narrow-screen-hint/index.vue';
 import {jobScriptCodeTemplate} from './JobScriptCode';
 
 import {
   systemJobUpdateJobDetailPost,
   systemJobAddJobDetailPost,
 } from '../../../../../api/systemJob';
-import {JobCreateTypeEnum, UpdateJobDetailRequest} from '../../../../../api/_shared/data-contracts.ts';
+import {JobCreateTypeEnum, UpdateJobDetailRequest} from '../../../../../api/_shared/data-contracts';
 
 const httpMethodDef = {
   get: '{"Method":"GET"}',

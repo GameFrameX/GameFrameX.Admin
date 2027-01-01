@@ -52,13 +52,13 @@
  */
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import ServerSelector from '/@/components/server-selector/ServerSelector.vue'
+import ServerSelector from '../../../../components/server-selector/ServerSelector.vue'
 import { usePageServer } from '../components/usePageServer'
 import Card from 'primevue/card'
 import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
-import SearchForm from '/@/components/search-form/index.vue'
-import { formatUnix } from '../../../../utils/formatTime.ts'
+import SearchForm from '../../../../components/search-form/index.vue'
+import { formatUnix } from '../../../../utils/formatTime'
 import { onlineAssetTransactionQueryDetailGet } from '../../../../api/onlineAssetTransactionQuery'
 import type { OnlineAssetTransactionDetailResponse } from '../../../../api/onlineAssetTransactionQuery/types'
 

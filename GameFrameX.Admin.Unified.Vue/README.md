@@ -396,8 +396,8 @@ All keys automatically get the `__NEXT_NAME__:` prefix (via `Local.setKey`) to a
 Calling pattern for generated APIs:
 
 ```ts
-import { getAPI } from '/@/utils/request'
-import { SystemUser } from '/@/api/systemUser'
+import { getAPI } from './utils/request'
+import { SystemUser } from './api/systemUser'
 
 const api = getAPI(SystemUser)                       // singleton cache, repeated calls cost nothing
 const res = await api.systemUserPagePost({ page: 1, pageSize: 20 })
@@ -407,7 +407,7 @@ const user = res.data.result.items[0]                 // automatically normalize
 Calling pattern for handwritten APIs:
 
 ```ts
-import { axiosInstance } from '/@/utils/request'
+import { axiosInstance } from '../utils/request'
 
 export const pageX = (params: PageParams) =>
   axiosInstance<Result<PageResult<X>>>({
@@ -515,9 +515,9 @@ The core structure of `src/views/platform/system/demo/index.vue` (full styles om
 <script setup lang="ts" name="systemDemo">
 import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { getAPI } from '/@/utils/request'
-import { Demo as DemoApi } from '/@/api/demo'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
+import { getAPI } from '../../../../utils/request'
+import { Demo as DemoApi } from '../../../../api/demo'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
 
 const { t } = useI18n()
 const editRef = ref()
@@ -565,8 +565,8 @@ onMounted(handleQuery)
 
 <script setup lang="ts">
 import { reactive } from 'vue'
-import { getAPI } from '/@/utils/request'
-import { Demo as DemoApi } from '/@/api/demo'
+import { getAPI } from '../../../../../utils/request'
+import { Demo as DemoApi } from '../../../../../api/demo'
 
 const emit = defineEmits<{ (e: 'handleQuery'): void }>()
 const state = reactive({ isShowDialog: false, ruleForm: {} as any })
@@ -707,7 +707,7 @@ const res = await axiosInstance({ url: '/api/user/page', method: 'post', data })
 window.localStorage.setItem('themeConfig', JSON.stringify({...}))
 
 // ✅
-import { Local } from '/@/utils/storage'
+import { Local } from './utils/storage'
 Local.set('themeConfig', {...})
 
 // ❌ URL keeps the Service suffix

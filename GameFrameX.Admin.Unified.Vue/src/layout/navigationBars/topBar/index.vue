@@ -11,9 +11,9 @@
 <script setup lang="ts" name="layoutBreadcrumbIndex">
 import {computed, defineAsyncComponent} from 'vue';
 import Toolbar from 'primevue/toolbar';
-import ServerSelector from '/@/components/server-selector/ServerSelector.vue';
+import ServerSelector from '../../../components/server-selector/ServerSelector.vue';
 import {useUserInfoStore} from '../../../stores/userInfo';
-import ApplicationSelector from '/@/components/application-selector/ApplicationSelector.vue';
+import ApplicationSelector from '../../../components/application-selector/ApplicationSelector.vue';
 import {useApplicationStore} from '../../../stores/application';
 
 // 暂时隐藏顶栏选服入口；改为 true 即可按原授权条件恢复。
@@ -23,7 +23,7 @@ const application = useApplicationStore();
 const canSelectServer = computed(() => userStore.userInfos.authBtnList?.includes('gameAreaEntity:page'));
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- Vue 组件占位变量（defineAsyncComponent/defineComponent 绑定），按 Vue 风格指南保持 PascalCase
-const User = defineAsyncComponent(() => import('/@/layout/navigationBars/topBar/UserDropdown.vue'));
+const User = defineAsyncComponent(() => import('./UserDropdown.vue'));
 </script>
 
 <style scoped lang="scss">

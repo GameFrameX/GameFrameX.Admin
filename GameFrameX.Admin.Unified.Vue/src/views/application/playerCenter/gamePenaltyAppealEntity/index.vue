@@ -37,16 +37,16 @@
 
 <script lang="ts" setup="" name="gameappeal">
 import {ref, computed} from 'vue'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import type { CrudAction, CrudColumnConfig } from '../../../../components/crud-data-table/types.ts'
-import SearchForm from '/@/components/search-form/index.vue'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
+import type { CrudAction, CrudColumnConfig } from '../../../../components/crud-data-table/types'
+import SearchForm from '../../../../components/search-form/index.vue'
 import Tag from 'primevue/tag'
-import { useCrudTable } from '../../../../composables/useCrudTable.ts'
+import { useCrudTable } from '../../../../composables/useCrudTable'
 import { usePrimeTablePage } from '../../../../composables'
 
-import {formatUnix} from '../../../../utils/formatTime.ts'
-import addDialog from '/@/views/application/playerCenter/gamePenaltyAppealEntity/component/AddDialog.vue'
-import reviewDialog from '/@/views/application/playerCenter/gamePenaltyAppealEntity/component/ReviewDialog.vue'
+import {formatUnix} from '../../../../utils/formatTime'
+import addDialog from './component/AddDialog.vue'
+import reviewDialog from './component/ReviewDialog.vue'
 import { gamePenaltyAppealPagePost } from '../../../../api/gamePenaltyAppeal'
 import {
   APPEAL_STATUS_OPTIONS,

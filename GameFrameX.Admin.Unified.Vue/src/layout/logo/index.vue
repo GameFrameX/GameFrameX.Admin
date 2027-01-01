@@ -12,7 +12,7 @@
 import {computed} from 'vue';
 import {storeToRefs} from 'pinia';
 import {useThemeConfigStore} from '../../stores/themeConfig';
-import logoMini from '/@/assets/logo-mini.svg';
+import logoMini from '../../assets/logo-mini.svg';
 
 // 定义变量内容
 const storesThemeConfig = useThemeConfigStore();

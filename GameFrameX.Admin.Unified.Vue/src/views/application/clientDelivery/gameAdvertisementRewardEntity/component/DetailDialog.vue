@@ -42,7 +42,7 @@ import { ref, h, defineComponent } from 'vue'
 import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'
 import Tag from 'primevue/tag'
-import { t } from '../../../../../i18n/index.ts'
+import { t } from '../../../../../i18n/index'
 
 import { gameAdvertisementRewardDetailGet } from '../../../../../api/gameAdvertisementReward'
 import {

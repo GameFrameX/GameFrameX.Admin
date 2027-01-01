@@ -9,8 +9,8 @@
 import {onMounted, onUnmounted, ref, watch} from 'vue';
 import * as echarts from 'echarts';
 import {storeToRefs} from 'pinia';
-import {useThemeConfigStore} from '/@/stores/themeConfig';
-import {CHART_AXIS_COLORS, CHART_SERIES_COLORS} from '/@/theme/colors';
+import {useThemeConfigStore} from '../../../../../stores/themeConfig';
+import {CHART_AXIS_COLORS, CHART_SERIES_COLORS} from '../../../../../theme/colors';
 
 const props = withDefaults(defineProps<{
   data: Array<number | null>;

@@ -211,19 +211,19 @@
 </template>
 
 <script lang="ts" setup name="systemJob">
-import { t } from '/@/i18n';
-import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
+import { t } from '../../../../i18n';
+import type { CrudColumnConfig } from '../../../../components/crud-data-table/types';
 
 import {computed, onMounted, reactive, ref} from 'vue';
-import {showConfirm, showSuccess} from '../../../../utils/message.ts';
+import {showConfirm, showSuccess} from '../../../../utils/message';
 import {useRouter} from 'vue-router';
 import {useUserInfoStore} from '../../../../stores/userInfo';
 import {auth} from '../../../../utils/authFunction';
 import {globalSystemJobPagePost} from '../../../../api/globalSystemJob';
 
-import EditJobDetail from '/@/views/platform/system/job/component/EditJobDetail.vue';
-import EditJobTrigger from '/@/views/platform/system/job/component/EditJobTrigger.vue';
-import JobCluster from '/@/views/platform/system/job/component/JobCluster.vue';
+import EditJobDetail from './component/EditJobDetail.vue';
+import EditJobTrigger from './component/EditJobTrigger.vue';
+import JobCluster from './component/JobCluster.vue';
 
 import {
   systemJobPageJobDetailPost,
@@ -239,11 +239,11 @@ import {
   systemJobCancelSleepPost,
   systemJobPersistAllPost,
 } from '../../../../api/systemJob';
-import {JobCreateTypeEnum, JobResponse, SystemJobTriggerEntity} from '../../../../api/_shared/data-contracts.ts';
+import {JobCreateTypeEnum, JobResponse, SystemJobTriggerEntity} from '../../../../api/_shared/data-contracts';
 
-import CrudDataTable from '/@/components/crud-data-table/index.vue';
-import SearchForm from '/@/components/search-form/index.vue';
-import {formatUnix} from '../../../../utils/formatTime.ts'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue';
+import SearchForm from '../../../../components/search-form/index.vue';
+import {formatUnix} from '../../../../utils/formatTime'
 import {usePrimeTablePage} from '../../../../composables';
 
 const userInfo = useUserInfoStore();

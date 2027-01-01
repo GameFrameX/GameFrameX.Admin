@@ -34,7 +34,7 @@
 import { t } from '../../../../i18n'
 import type { KeyReveal } from './keyRing'
 import { ref } from 'vue'
-import { showSuccess, showWarning } from '../../../../utils/message.ts'
+import { showSuccess, showWarning } from '../../../../utils/message'
 
 defineProps<{ algorithm: string }>()
 const visible = ref(false)

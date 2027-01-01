@@ -51,13 +51,13 @@
 
 <script lang="ts" setup="" name="gameAppAssetPackageVersion">
 import {computed, ref} from 'vue'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import type { CrudAction, CrudColumnConfig } from '../../../../../components/crud-data-table/types.ts'
-import {useCrudTable} from '../../../../../composables/useCrudTable.ts'
+import CrudDataTable from '../../../../../components/crud-data-table/index.vue'
+import type { CrudAction, CrudColumnConfig } from '../../../../../components/crud-data-table/types'
+import {useCrudTable} from '../../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../../composables'
 
-import editDialog from '/@/views/application/clientDelivery/release/assetPackageVersion/component/EditDialog.vue'
-import updateHistoryDialog from '/@/views/application/clientDelivery/release/assetPackageVersion/component/UpdateHistory.vue'
+import editDialog from './component/EditDialog.vue'
+import updateHistoryDialog from './component/UpdateHistory.vue'
 import { gameAppAssetPackageVersionPagePost, gameAppAssetPackageVersionDeletePost } from '../../../../../api/gameAppAssetPackageVersion'
 import { channelDefinitionAvailableGet } from '../../../../../api/channelDefinition'
 import { globalPlatformSelectPost } from '../../../../../api/globalPlatform'
@@ -65,8 +65,8 @@ import { gameAppVersionDefinitionSelectPost } from '../../../../../api/gameAppVe
 import { gameAppPackageListGet, gameAppPackagePagePost } from '../../../../../api/gameAppPackage'
 import { globalLanguageSelectPost } from '../../../../../api/globalLanguage'
 import { gameAppAssetPackageSelectPost } from '../../../../../api/gameAppAssetPackage'
-import {MAX_PAGE_SIZE, MAX_SELECT_SIZE} from '../../../../../constants/pagination.ts'
-import { mapAvailableChannelDefinitions } from '../../../../../utils/channelDefinition.ts'
+import {MAX_PAGE_SIZE, MAX_SELECT_SIZE} from '../../../../../constants/pagination'
+import { mapAvailableChannelDefinitions } from '../../../../../utils/channelDefinition'
 
 
 const editDialogRef = ref()

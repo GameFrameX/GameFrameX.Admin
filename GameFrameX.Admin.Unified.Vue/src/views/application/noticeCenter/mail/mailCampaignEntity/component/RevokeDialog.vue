@@ -23,10 +23,10 @@
 
 <script lang="ts" setup name="gameMailCampaignRevokeDialog">
 import CampaignScopeConfirmation from './CampaignScopeConfirmation.vue'
-import BaseActionDialog from '/@/components/base-action-dialog/index.vue'
+import BaseActionDialog from '../../../../../../components/base-action-dialog/index.vue'
 import { ref } from 'vue'
-import { t } from '../../../../../../i18n/index.ts'
-import { showSuccess } from '../../../../../../utils/message.ts'
+import { t } from '../../../../../../i18n/index'
+import { showSuccess } from '../../../../../../utils/message'
 import { gameMailCampaignRevokePost } from '../../../../../../api/gameMailCampaign'
 import {
   MAIL_CAMPAIGN_PUBLISH_STATUS_OPTIONS,

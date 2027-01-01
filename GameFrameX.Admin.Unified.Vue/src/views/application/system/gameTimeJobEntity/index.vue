@@ -30,16 +30,16 @@
 </template>
 
 <script lang="ts" setup name="gameTimeJobEntity">
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import SearchForm from '/@/components/search-form/index.vue'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
+import SearchForm from '../../../../components/search-form/index.vue'
 import {ref, onMounted, computed} from 'vue'
-import {useCrudTable} from '../../../../composables/useCrudTable.ts'
+import {useCrudTable} from '../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../composables'
-import {showConfirm} from '../../../../utils/message.ts'
-import editDialog from '/@/views/application/system/gameTimeJobEntity/component/EditDialog.vue'
+import {showConfirm} from '../../../../utils/message'
+import editDialog from './component/EditDialog.vue'
 import { gameTimeJobPagePost, gameTimeJobDeletePost } from '../../../../api/gameTimeJob'
 
-import type {CrudColumnConfig} from '../../../../components/crud-data-table/types.ts'
+import type {CrudColumnConfig} from '../../../../components/crud-data-table/types'
 
 
 const editDialogRef = ref()

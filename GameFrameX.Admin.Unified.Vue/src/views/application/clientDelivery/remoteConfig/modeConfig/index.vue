@@ -38,13 +38,13 @@
 
 <script lang="ts" setup name="gameAppRemoteConfigMode">
 import {ref, computed} from 'vue'
-import SearchForm from '/@/components/search-form/index.vue'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import type {CrudColumnConfig} from '../../../../../components/crud-data-table/types.ts'
-import {useCrudTable} from '../../../../../composables/useCrudTable.ts'
-import editDialog from '/@/views/application/clientDelivery/remoteConfig/modeConfig/component/EditDialog.vue'
+import SearchForm from '../../../../../components/search-form/index.vue'
+import CrudDataTable from '../../../../../components/crud-data-table/index.vue'
+import type {CrudColumnConfig} from '../../../../../components/crud-data-table/types'
+import {useCrudTable} from '../../../../../composables/useCrudTable'
+import editDialog from './component/EditDialog.vue'
 import {gameAppRemoteConfigModePagePost, gameAppRemoteConfigModeDeletePost} from '../../../../../api/gameAppRemoteConfigMode'
-import {isEnabled} from '../../../../../utils/isEnabled.ts'
+import {isEnabled} from '../../../../../utils/isEnabled'
 
 const editDialogRef = ref()
 const editTitle = ref('')

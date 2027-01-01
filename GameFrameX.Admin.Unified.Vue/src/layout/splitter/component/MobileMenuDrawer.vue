@@ -24,9 +24,9 @@ import { useRoute } from 'vue-router'
 import { useRoutesListStore } from '../../../stores/routesList'
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- Vue 组件占位变量（defineAsyncComponent/defineComponent 绑定），按 Vue 风格指南保持 PascalCase
-const Logo = defineAsyncComponent(() => import('/@/layout/logo/index.vue'))
+const Logo = defineAsyncComponent(() => import('../../logo/index.vue'))
 // eslint-disable-next-line @typescript-eslint/naming-convention -- Vue 组件占位变量（defineAsyncComponent/defineComponent 绑定），按 Vue 风格指南保持 PascalCase
-const VerticalMenu = defineAsyncComponent(() => import('/@/layout/navigationMenu/VerticalMenu.vue'))
+const VerticalMenu = defineAsyncComponent(() => import('../../navigationMenu/VerticalMenu.vue'))
 
 const storesRoutesList = useRoutesListStore()
 const { routesList } = storeToRefs(storesRoutesList)

@@ -117,8 +117,8 @@
 </template>
 
 <script lang="ts" setup>
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
-import {providerFieldHelpKind} from '/@/components/form-help-text/fieldPurpose'
+import FieldHelp from '../../../../../components/form-help-text/FieldHelp.vue'
+import {providerFieldHelpKind} from '../../../../../components/form-help-text/fieldPurpose'
 import {onMounted, ref} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import InputText from 'primevue/inputtext'
@@ -129,14 +129,14 @@ import Textarea from 'primevue/textarea'
 import ToggleSwitch from 'primevue/toggleswitch'
 import Message from 'primevue/message'
 import Tag from 'primevue/tag'
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
+import BaseEditDialog from '../../../../../components/base-edit-dialog/index.vue'
 import {TextareaField} from '../../../../../components/crud-form-fields'
 
-import {showError} from '../../../../../utils/message.ts'
+import {showError} from '../../../../../utils/message'
 import { advertisementCallbackConfigAddPost, advertisementCallbackConfigProvidersGet, advertisementCallbackConfigSchemaGet, advertisementCallbackConfigUpdatePost } from '../../../../../api/advertisementCallbackConfig'
-import {MAX_SELECT_SIZE} from '../../../../../constants/pagination.ts'
+import {MAX_SELECT_SIZE} from '../../../../../constants/pagination'
 import {gameAppPackageSelectPost} from '../../../../../api/gameAppPackage'
-import {isEnabled} from '../../../../../utils/isEnabled.ts'
+import {isEnabled} from '../../../../../utils/isEnabled'
 
 interface AdCallbackFieldOption {
   value: string

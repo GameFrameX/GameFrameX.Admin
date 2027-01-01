@@ -33,19 +33,19 @@
 </template>
 
 <script lang="ts" setup>
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../../components/form-help-text/FieldHelp.vue'
 import {ref} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
-import RewardItemsEditor from '/@/components/reward-items-editor/index.vue'
+import BaseEditDialog from '../../../../../../components/base-edit-dialog/index.vue'
+import RewardItemsEditor from '../../../../../../components/reward-items-editor/index.vue'
 import {TextField} from '../../../../../../components/crud-form-fields'
-import {parseRewardItems, toRewardItemsJson} from '../../../../../../components/reward-items-editor/rewardItems.ts'
+import {parseRewardItems, toRewardItemsJson} from '../../../../../../components/reward-items-editor/rewardItems'
 import { gameRewardTemplateAddPost, gameRewardTemplateUpdatePost } from '../../../../../../api/gameRewardTemplate'
 import { gameRewardTemplateGroupSelectPost } from '../../../../../../api/gameRewardTemplateGroup'
-import {isEnabled} from '../../../../../../utils/isEnabled.ts'
+import {isEnabled} from '../../../../../../utils/isEnabled'
 
-import {MAX_SELECT_SIZE} from '../../../../../../constants/pagination.ts'
+import {MAX_SELECT_SIZE} from '../../../../../../constants/pagination'
 
 const props = defineProps({title: {type: String, default: ''}})
 const emit = defineEmits(['reloadTable'])

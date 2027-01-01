@@ -16,7 +16,7 @@
 
 <script lang="ts" setup>
 import {ref} from 'vue'
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
+import BaseEditDialog from '../../../../../../components/base-edit-dialog/index.vue'
 import {TextField} from '../../../../../../components/crud-form-fields'
 import { gameAppVersionDefinitionAddPost, gameAppVersionDefinitionUpdatePost } from '../../../../../../api/gameAppVersionDefinition'
 

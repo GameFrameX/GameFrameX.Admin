@@ -143,17 +143,17 @@
 </template>
 
 <script lang="ts" setup>
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../components/form-help-text/FieldHelp.vue'
 
 import {computed, ref} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
 import CascadeSelect from 'primevue/cascadeselect'
-import IconSelector from '/@/components/icon-selector/index.vue'
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
-import other from '../../../../../utils/other.ts'
+import IconSelector from '../../../../../components/icon-selector/index.vue'
+import BaseEditDialog from '../../../../../components/base-edit-dialog/index.vue'
+import other from '../../../../../utils/other'
 import {globalMenuAddPost, globalMenuUpdatePost} from '../../../../../api/globalMenu';
-import {GlobalMenuEntity} from '../../../../../api/_shared/data-contracts.ts'
+import {GlobalMenuEntity} from '../../../../../api/_shared/data-contracts'
 
 import InputText from 'primevue/inputtext';
 import Textarea from 'primevue/textarea';

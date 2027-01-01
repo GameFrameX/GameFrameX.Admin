@@ -18,9 +18,9 @@
 </template>
 
 <script lang="ts" setup>
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../components/form-help-text/FieldHelp.vue'
 import {ref} from 'vue'
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
+import BaseEditDialog from '../../../../../components/base-edit-dialog/index.vue'
 import {TextField} from '../../../../../components/crud-form-fields'
 import { gameTimeJobAddPost, gameTimeJobUpdatePost } from '../../../../../api/gameTimeJob'
 

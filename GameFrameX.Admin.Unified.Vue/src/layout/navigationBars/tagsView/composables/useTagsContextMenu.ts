@@ -3,10 +3,10 @@
 // 与容器（tagsView.vue）存在双向调用，故通过 deps 注入：setTagsViewHighlight / addTagsView / tagsViewList / getRoutePath。
 import {type Ref} from 'vue';
 import {useRouter, useRoute, type RouteLocationRaw} from 'vue-router';
-import {showWarning} from '/@/utils/message';
-import {useTagsViewRoutesStore} from '/@/stores/tagsViewRoutes';
-import {useKeepAliveNamesStore} from '/@/stores/keepAliveNames';
-import {t} from '/@/i18n/index';
+import {showWarning} from '../../../../utils/message';
+import {useTagsViewRoutesStore} from '../../../../stores/tagsViewRoutes';
+import {useKeepAliveNamesStore} from '../../../../stores/keepAliveNames';
+import {t} from '../../../../i18n/index';
 
 export interface UseTagsContextMenuDeps {
   tagsViewList: Ref<RouteItem[]>;

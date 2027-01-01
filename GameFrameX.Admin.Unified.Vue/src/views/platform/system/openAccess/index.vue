@@ -42,20 +42,20 @@
 </template>
 
 <script lang="ts" setup name="systemOpenAccess">
-import { t } from '/@/i18n';
-import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
-import { formatUnix } from '/@/utils/formatTime';
+import { t } from '../../../../i18n';
+import type { CrudColumnConfig } from '../../../../components/crud-data-table/types';
+import { formatUnix } from '../../../../utils/formatTime';
 import {computed, onMounted, reactive, ref} from 'vue';
 import {showConfirm, showSuccess} from '../../../../utils/message.ts';
-import EditOpenAccess from '/@/views/platform/system/openAccess/component/EditOpenAccess.vue';
-import HelpView from '/@/views/platform/system/openAccess/component/HelpView.vue';
+import EditOpenAccess from './component/EditOpenAccess.vue';
+import HelpView from './component/HelpView.vue';
 
 import {systemOpenAccessPagePost, systemOpenAccessDeletePost} from '../../../../api/systemOpenAccess';
 import {OpenAccessOutput} from '../../../../api/_shared/data-contracts.ts';
 import {usePrimeTablePage} from '../../../../composables';
 
-import CrudDataTable from '/@/components/crud-data-table/index.vue';
-import SearchForm from '/@/components/search-form/index.vue';
+import CrudDataTable from '../../../../components/crud-data-table/index.vue';
+import SearchForm from '../../../../components/search-form/index.vue';
 
 const editOpenAccessRef = ref<InstanceType<typeof EditOpenAccess>>();
 const helpViewRef = ref<InstanceType<typeof HelpView>>();

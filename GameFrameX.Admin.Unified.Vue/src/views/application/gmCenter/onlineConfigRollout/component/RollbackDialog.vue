@@ -40,7 +40,7 @@
 </template>
 
 <script lang="ts" setup name="onlineConfigRolloutRollbackDialog">
-import BaseActionDialog from '/@/components/base-action-dialog/index.vue'
+import BaseActionDialog from '../../../../../components/base-action-dialog/index.vue'
 /**
  * 灰度回滚弹层（高危入口）。
  * 回滚 = 版本化新下发：新行 TargetVersion 指向要恢复的历史版本（SegmentId/Percent 恢复到目标语义），
@@ -52,7 +52,7 @@ import { usePageServer } from '../../components/usePageServer'
 import InputText from 'primevue/inputtext'
 import InputNumber from 'primevue/inputnumber'
 import Textarea from 'primevue/textarea'
-import { showSuccess } from '../../../../../utils/message.ts'
+import { showSuccess } from '../../../../../utils/message'
 import { gameOnlineConfigRolloutRollbackPost } from '../../../../../api/gameOnlineConfigRollout'
 import { ONLINE_CONFIG_ROLLOUT_KIND_OPTIONS } from '../constants'
 

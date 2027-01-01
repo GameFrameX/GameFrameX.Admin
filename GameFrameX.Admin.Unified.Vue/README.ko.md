@@ -395,8 +395,8 @@ Vite 시작 시 이 값들을 `public/config/config.js`의 `window.__env__`에 �
 생성 API 호출 패러다임:
 
 ```ts
-import { getAPI } from '/@/utils/request'
-import { SystemUser } from '/@/api/systemUser'
+import { getAPI } from './utils/request'
+import { SystemUser } from './api/systemUser'
 
 const api = getAPI(SystemUser)                       // 싱글턴 캐시, 여러 번 호출해도 비용 없음
 const res = await api.systemUserPagePost({ page: 1, pageSize: 20 })
@@ -406,7 +406,7 @@ const user = res.data.result.items[0]                 // 자동 정규화된 { c
 수작성 API 호출 패러다임:
 
 ```ts
-import { axiosInstance } from '/@/utils/request'
+import { axiosInstance } from '../utils/request'
 
 export const pageX = (params: PageParams) =>
   axiosInstance<Result<PageResult<X>>>({
@@ -514,9 +514,9 @@ src/views/platform/system/demo/
 <script setup lang="ts" name="systemDemo">
 import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { getAPI } from '/@/utils/request'
-import { Demo as DemoApi } from '/@/api/demo'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
+import { getAPI } from '../../../../utils/request'
+import { Demo as DemoApi } from '../../../../api/demo'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
 
 const { t } = useI18n()
 const editRef = ref()
@@ -564,8 +564,8 @@ onMounted(handleQuery)
 
 <script setup lang="ts">
 import { reactive } from 'vue'
-import { getAPI } from '/@/utils/request'
-import { Demo as DemoApi } from '/@/api/demo'
+import { getAPI } from '../../../../../utils/request'
+import { Demo as DemoApi } from '../../../../../api/demo'
 
 const emit = defineEmits<{ (e: 'handleQuery'): void }>()
 const state = reactive({ isShowDialog: false, ruleForm: {} as any })
@@ -706,7 +706,7 @@ const res = await axiosInstance({ url: '/api/user/page', method: 'post', data })
 window.localStorage.setItem('themeConfig', JSON.stringify({...}))
 
 // ✅
-import { Local } from '/@/utils/storage'
+import { Local } from './utils/storage'
 Local.set('themeConfig', {...})
 
 // ❌ URL에 Service 접미사 포함

@@ -105,7 +105,7 @@
 </template>
 
 <script lang="ts" setup>
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../components/form-help-text/FieldHelp.vue'
 import {ref} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import InputNumber from 'primevue/inputnumber'
@@ -113,11 +113,11 @@ import Password from 'primevue/password'
 import Select from 'primevue/select'
 import ToggleSwitch from 'primevue/toggleswitch'
 import Message from 'primevue/message'
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
+import BaseEditDialog from '../../../../../components/base-edit-dialog/index.vue'
 import {TextField, TextareaField} from '../../../../../components/crud-form-fields'
-import {showError} from '../../../../../utils/message.ts'
+import {showError} from '../../../../../utils/message'
 import { systemEmailProviderAddPost, systemEmailProviderUpdatePost } from '../../../../../api/systemEmailProvider'
-import {isEnabled} from '../../../../../utils/isEnabled.ts'
+import {isEnabled} from '../../../../../utils/isEnabled'
 
 const props = defineProps({title: {type: String, default: ''}})
 const emit = defineEmits(['reloadTable'])

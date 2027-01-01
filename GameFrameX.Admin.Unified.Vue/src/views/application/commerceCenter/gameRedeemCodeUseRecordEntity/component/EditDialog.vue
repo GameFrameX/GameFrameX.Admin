@@ -13,7 +13,7 @@
 
 <script lang="ts" setup>
 import {ref} from 'vue'
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
+import BaseEditDialog from '../../../../../components/base-edit-dialog/index.vue'
 import { gameRedeemCodeUseRecordAddPost, gameRedeemCodeUseRecordUpdatePost } from '../../../../../api/gameRedeemCodeUseRecord'
 
 const props = defineProps({title: {type: String, default: ''}})

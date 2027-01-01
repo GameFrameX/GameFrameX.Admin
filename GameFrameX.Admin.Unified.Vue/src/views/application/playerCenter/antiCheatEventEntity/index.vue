@@ -51,14 +51,14 @@
 
 <script lang="ts" setup="" name="antiCheatEventEntity">
 import {ref, computed, onMounted} from 'vue'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import type {CrudAction, CrudColumnConfig} from '../../../../components/crud-data-table/types.ts'
-import {useCrudTable} from '../../../../composables/useCrudTable.ts'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
+import type {CrudAction, CrudColumnConfig} from '../../../../components/crud-data-table/types'
+import {useCrudTable} from '../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../composables'
 
-import {formatUnix} from '../../../../utils/formatTime.ts'
-import detailDialog from '/@/views/application/playerCenter/antiCheatEventEntity/component/DetailDialog.vue'
-import reviewDialog from '/@/views/application/playerCenter/antiCheatEventEntity/component/ReviewDialog.vue'
+import {formatUnix} from '../../../../utils/formatTime'
+import detailDialog from './component/DetailDialog.vue'
+import reviewDialog from './component/ReviewDialog.vue'
 import { gameAntiCheatEventPagePost } from '../../../../api/gameAntiCheatEvent'
 import {
     ANTI_CHEAT_PROVIDER_OPTIONS,

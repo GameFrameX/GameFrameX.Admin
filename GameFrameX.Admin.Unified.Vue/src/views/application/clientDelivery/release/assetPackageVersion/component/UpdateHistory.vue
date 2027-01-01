@@ -27,14 +27,14 @@
 
 <script lang="ts" setup="" name="gameAppAssetPackageVersionHistory">
 import { computed } from 'vue';
-import { t } from '/@/i18n';
-import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
-import { formatUnix } from '/@/utils/formatTime';
-import { faPenToSquare } from '../../../../../../utils/icons.ts';
+import { t } from '../../../../../../i18n';
+import type { CrudColumnConfig } from '../../../../../../components/crud-data-table/types';
+import { formatUnix } from '../../../../../../utils/formatTime';
+import { faPenToSquare } from '../../../../../../utils/icons';
 import {ref} from "vue";
-import {showConfirm, showSuccess} from '../../../../../../utils/message.ts';
-import {auth} from '../../../../../../utils/authFunction.ts';
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
+import {showConfirm, showSuccess} from '../../../../../../utils/message';
+import {auth} from '../../../../../../utils/authFunction';
+import CrudDataTable from '../../../../../../components/crud-data-table/index.vue'
 
 import { gameAppAssetPackageVersionHistoryPagePost } from '../../../../../../api/gameAppAssetPackageVersionHistory';
 import { gameAppAssetPackageVersionReturnPost } from "../../../../../../api/gameAppAssetPackageVersion";

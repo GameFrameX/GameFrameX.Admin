@@ -65,11 +65,11 @@
   </BaseEditDialog>
 </template>
 <script lang="ts" setup>
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../../components/form-help-text/FieldHelp.vue'
 import {ref, computed, onMounted} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
+import BaseEditDialog from '../../../../../../components/base-edit-dialog/index.vue'
 import {TextField, TextareaField} from '../../../../../../components/crud-form-fields'
 import { gameAppAssetPackageVersionAddPost, gameAppAssetPackageVersionSelectPost, gameAppAssetPackageVersionUpdatePost } from '../../../../../../api/gameAppAssetPackageVersion'
 import { globalLanguageSelectPost } from '../../../../../../api/globalLanguage'
@@ -79,8 +79,8 @@ import { channelDefinitionAvailableGet } from '../../../../../../api/channelDefi
 import { gameAppVersionDefinitionSelectPost } from '../../../../../../api/gameAppVersionDefinition'
 import { gameAppAssetPackageSelectPost } from '../../../../../../api/gameAppAssetPackage'
 import { deviceGroupPagePost } from '../../../../../../api/deviceGroup'
-import {MAX_PAGE_SIZE, MAX_SELECT_SIZE} from '../../../../../../constants/pagination.ts'
-import { mapAvailableChannelDefinitions } from '../../../../../../utils/channelDefinition.ts'
+import {MAX_PAGE_SIZE, MAX_SELECT_SIZE} from '../../../../../../constants/pagination'
+import { mapAvailableChannelDefinitions } from '../../../../../../utils/channelDefinition'
 
 var props = defineProps({
   title: {

@@ -28,16 +28,16 @@ import { storeToRefs } from 'pinia'
 import { useRoutesListStore } from '../../../stores/routesList'
 import { useThemeConfigStore } from '../../../stores/themeConfig'
 import { useI18n } from 'vue-i18n'
-import SvgIcon from '/@/components/svg-icon/index.vue'
+import SvgIcon from '../../../components/svg-icon/index.vue'
 import Tooltip from 'primevue/tooltip'
 
 // script-setup 下指令须以 vXxx 命名才会自动注册
 const vTooltip = Tooltip
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- Vue 组件占位变量（defineAsyncComponent/defineComponent 绑定），按 Vue 风格指南保持 PascalCase
-const Logo = defineAsyncComponent(() => import('/@/layout/logo/index.vue'))
+const Logo = defineAsyncComponent(() => import('../../logo/index.vue'))
 // eslint-disable-next-line @typescript-eslint/naming-convention -- Vue 组件占位变量（defineAsyncComponent/defineComponent 绑定），按 Vue 风格指南保持 PascalCase
-const VerticalMenu = defineAsyncComponent(() => import('/@/layout/navigationMenu/VerticalMenu.vue'))
+const VerticalMenu = defineAsyncComponent(() => import('../../navigationMenu/VerticalMenu.vue'))
 
 const storesRoutesList = useRoutesListStore()
 const storesThemeConfig = useThemeConfigStore()

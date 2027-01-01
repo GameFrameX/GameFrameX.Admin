@@ -43,7 +43,7 @@ import { reactive, ref } from 'vue'
 import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
 import Button from 'primevue/button'
-import { formatUnix } from '../../utils/formatTime.ts'
+import { formatUnix } from '../../utils/formatTime'
 import {
   createCursorPagerState,
   beginLoad,
@@ -51,7 +51,7 @@ import {
   appendPage,
   failLoad,
   buildRequestParams,
-} from './cursorPager.ts'
+} from './cursorPager'
 import type { OnlineColumnConfig, OnlineCursorRequest } from './types'
 
 /** 敏感列默认遮蔽文案（与后端脱敏显示字段口径一致）。 */

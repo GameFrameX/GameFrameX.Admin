@@ -58,16 +58,16 @@
 <script lang="ts" setup="" name="penaltyEnforcement">
 import {ref, computed, onMounted} from 'vue'
 import { useRouter} from 'vue-router'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import type {CrudAction, CrudColumnConfig} from '../../../../components/crud-data-table/types.ts'
-import {useCrudTable} from '../../../../composables/useCrudTable.ts'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
+import type {CrudAction, CrudColumnConfig} from '../../../../components/crud-data-table/types'
+import {useCrudTable} from '../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../composables'
 
-import {formatUnix} from '../../../../utils/formatTime.ts'
+import {formatUnix} from '../../../../utils/formatTime'
 import { gamePenaltyPagePost } from '../../../../api/gamePenalty'
 import { gameAreaSelectStringPost } from '../../../../api/gameArea'
-import {MAX_SELECT_SIZE} from '../../../../constants/pagination.ts'
-import {showWarning} from '../../../../utils/message.ts'
+import {MAX_SELECT_SIZE} from '../../../../constants/pagination'
+import {showWarning} from '../../../../utils/message'
 import {
     PENALTY_ACTION_TYPE_OPTIONS,
     PENALTY_STATUS_OPTIONS,

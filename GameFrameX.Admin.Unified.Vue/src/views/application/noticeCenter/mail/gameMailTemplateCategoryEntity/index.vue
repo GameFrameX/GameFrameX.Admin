@@ -38,17 +38,17 @@
 </template>
 
 <script lang="ts" setup="" name="gameMailTemplateCategoryEntity">
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import SearchForm from '/@/components/search-form/index.vue'
-import type {CrudColumnConfig} from '../../../../../components/crud-data-table/types.ts'
-import {formatUnix} from '../../../../../utils/formatTime.ts'
+import CrudDataTable from '../../../../../components/crud-data-table/index.vue'
+import SearchForm from '../../../../../components/search-form/index.vue'
+import type {CrudColumnConfig} from '../../../../../components/crud-data-table/types'
+import {formatUnix} from '../../../../../utils/formatTime'
 import {ref, computed} from 'vue'
-import {useCrudTable} from '../../../../../composables/useCrudTable.ts'
+import {useCrudTable} from '../../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../../composables'
 
-import editDialog from '/@/views/application/noticeCenter/mail/gameMailTemplateCategoryEntity/component/EditDialog.vue'
+import editDialog from './component/EditDialog.vue'
 import { gameMailTemplateCategoryPagePost, gameMailTemplateCategoryDeletePost } from '../../../../../api/gameMailTemplateCategory'
-import {isEnabled} from '../../../../../utils/isEnabled.ts'
+import {isEnabled} from '../../../../../utils/isEnabled'
 
 
 const editDialogRef = ref()

@@ -31,7 +31,7 @@
 </template>
 
 <script lang="ts" setup name="onlinePlayerSegmentSyncOnlineDialog">
-import BaseActionDialog from '/@/components/base-action-dialog/index.vue'
+import BaseActionDialog from '../../../../../components/base-action-dialog/index.vue'
 /**
  * 分群同步 Online 弹层（高危入口）。
  * 定义快照经统一下发入口（syncPlayerSegment 通道）送达 Online，Online 分配分群标识回写本行；
@@ -41,7 +41,7 @@ import { ref } from 'vue'
 import { usePageServer } from '../../components/usePageServer'
 import InputText from 'primevue/inputtext'
 import Textarea from 'primevue/textarea'
-import { showSuccess } from '../../../../../utils/message.ts'
+import { showSuccess } from '../../../../../utils/message'
 import { gameOnlinePlayerSegmentSyncOnlinePost } from '../../../../../api/gameOnlinePlayerSegment'
 
 const props = defineProps<{ serverId: string }>()

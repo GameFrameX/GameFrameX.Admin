@@ -177,17 +177,17 @@
 </template>
 
 <script lang="ts" setup>
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../../components/form-help-text/FieldHelp.vue'
 import {ref, computed} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
-import { t } from '../../../../../../i18n/index.ts'
+import BaseEditDialog from '../../../../../../components/base-edit-dialog/index.vue'
+import { t } from '../../../../../../i18n/index'
 import { gameMailCampaignAddPost, gameMailCampaignUpdatePost } from '../../../../../../api/gameMailCampaign'
 import { gameAreaSelectStringPost } from '../../../../../../api/gameArea'
-import { faMinus, faPlus } from '../../../../../../utils/icons.ts'
+import { faMinus, faPlus } from '../../../../../../utils/icons'
 
-import {MAX_SELECT_SIZE} from '../../../../../../constants/pagination.ts'
+import {MAX_SELECT_SIZE} from '../../../../../../constants/pagination'
 import {
   MAIL_CAMPAIGN_MAIL_TYPE_OPTIONS,
   MAIL_CAMPAIGN_EXPIRE_POLICY_OPTIONS,

@@ -28,9 +28,9 @@
 </template>
 
 <script lang="ts" setup="" name="antiCheatReviewDialog">
-import BaseActionDialog from '/@/components/base-action-dialog/index.vue'
+import BaseActionDialog from '../../../../../components/base-action-dialog/index.vue'
 import {ref} from 'vue'
-import {showConfirm, showSuccess} from '../../../../../utils/message.ts'
+import {showConfirm, showSuccess} from '../../../../../utils/message'
 import { gameAntiCheatEventReviewPost } from '../../../../../api/gameAntiCheatEvent'
 import {
     ANTI_CHEAT_SUGGESTED_ACTION_OPTIONS,

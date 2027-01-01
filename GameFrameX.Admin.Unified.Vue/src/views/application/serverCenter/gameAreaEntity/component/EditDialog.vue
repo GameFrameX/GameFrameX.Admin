@@ -101,12 +101,12 @@
 </template>
 
 <script lang="ts" setup>
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../components/form-help-text/FieldHelp.vue'
 import {ref, computed} from 'vue'
 import {auth} from '../../../../../utils/authFunction'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
+import BaseEditDialog from '../../../../../components/base-edit-dialog/index.vue'
 import {TextField, TextareaField} from '../../../../../components/crud-form-fields'
 import { gameAreaAddPost, gameAreaUpdatePost } from '../../../../../api/gameArea'
 import { gameAreaClassifySelectPost } from '../../../../../api/gameAreaClassify'
@@ -114,8 +114,8 @@ import {systemEnumEnumDataListGet} from '../../../../../api/systemEnum';
 import { channelDefinitionAvailableGet } from '../../../../../api/channelDefinition'
 import { globalPlatformSelectPost } from '../../../../../api/globalPlatform'
 import { gameAppPackagePagePost } from '../../../../../api/gameAppPackage'
-import {MAX_PAGE_SIZE, MAX_SELECT_SIZE} from '../../../../../constants/pagination.ts'
-import {isEnabled} from '../../../../../utils/isEnabled.ts'
+import {MAX_PAGE_SIZE, MAX_SELECT_SIZE} from '../../../../../constants/pagination'
+import {isEnabled} from '../../../../../utils/isEnabled'
 
 var props = defineProps({
   title: {

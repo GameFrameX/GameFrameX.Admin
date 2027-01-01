@@ -86,20 +86,20 @@
 </template>
 
 <script lang="ts" setup name="systemUser">
-import { t } from '/@/i18n';
-import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
-import { formatUnix } from '/@/utils/formatTime';
-import { faArrowsRotate, faEllipsisVertical, faMagnifyingGlass, faPenToSquare, faPlus } from '../../../../utils/icons.ts';
+import { t } from '../../../../i18n';
+import type { CrudColumnConfig } from '../../../../components/crud-data-table/types';
+import { formatUnix } from '../../../../utils/formatTime';
+import { faArrowsRotate, faEllipsisVertical, faMagnifyingGlass, faPenToSquare, faPlus } from '../../../../utils/icons';
 
 import {computed, onMounted, reactive, ref} from 'vue';
-import {showConfirm, showSuccess} from '../../../../utils/message.ts';
-import {auth} from '../../../../utils/authFunction.ts';
-import {resolveBackendFileUrl} from '../../../../utils/fileUrl.ts';
-import EditUser from '/@/views/platform/system/user/component/EditUser.vue';
+import {showConfirm, showSuccess} from '../../../../utils/message';
+import {auth} from '../../../../utils/authFunction';
+import {resolveBackendFileUrl} from '../../../../utils/fileUrl';
+import EditUser from './component/EditUser.vue';
 
 import {userDeletePost, userPagePost, userResetPwdPost, userSetStatusPost} from '../../../../api/user';
-import {UserEntity} from '../../../../api/_shared/data-contracts.ts';
-import {normalizeIsEnabled} from '../../../../utils/isEnabled.ts';
+import {UserEntity} from '../../../../api/_shared/data-contracts';
+import {normalizeIsEnabled} from '../../../../utils/isEnabled';
 
 import Card from 'primevue/card';
 import InputText from 'primevue/inputtext';
@@ -107,7 +107,7 @@ import Button from 'primevue/button';
 import Tag from 'primevue/tag';
 import Avatar from 'primevue/avatar';
 import ToggleSwitch from 'primevue/toggleswitch';
-import CrudDataTable from '/@/components/crud-data-table/index.vue';
+import CrudDataTable from '../../../../components/crud-data-table/index.vue';
 import Menu from 'primevue/menu';
 
 const editUserRef = ref<InstanceType<typeof EditUser>>();

@@ -7,7 +7,7 @@ const { user } = vi.hoisted(() => ({ user: { isSuperAdmin: false, userInfos: { a
 vi.mock('../../../../stores/userInfo', () => ({ useUserInfoStore: () => user }))
 vi.mock('../../../../api/systemDatabase', () => ({ systemDatabaseListGet: async () => ({ data: { data: ['main'] } }) }))
 
-vi.mock('../../../../utils/message.ts', () => ({}))
+vi.mock('../../../../utils/message', () => ({}))
 vi.mock('../../../../components/crud-data-table/index.vue', () => ({ default: { name: 'CrudDataTable' } }))
 vi.mock('./component/AddColumn.vue', () => ({ default: {} }))
 vi.mock('./component/AddTable.vue', () => ({ default: {} }))

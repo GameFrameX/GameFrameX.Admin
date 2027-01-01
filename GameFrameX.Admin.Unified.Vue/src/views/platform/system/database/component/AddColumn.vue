@@ -84,12 +84,12 @@
 </template>
 
 <script lang="ts" setup name="systemAddColumn">
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../components/form-help-text/FieldHelp.vue'
 
 import {computed, reactive, ref} from 'vue';
 
 import {systemDatabaseAddColumnPost} from '../../../../../api/systemDatabase';
-import {DbColumnInput} from '../../../../../api/_shared/data-contracts.ts';
+import {DbColumnInput} from '../../../../../api/_shared/data-contracts';
 import {DATA_TYPE_LIST, YES_NO_SELECT} from '../database';
 
 const yesNoOptions = computed(() =>

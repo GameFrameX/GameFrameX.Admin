@@ -65,7 +65,7 @@ import {systemAuthSetupSuperAdminPasswordPost} from '../../../../api/systemAuth'
 
 import Password from 'primevue/password';
 import Button from 'primevue/button';
-import {completeSignIn} from '/@/views/public/login/component/loginSuccess';
+import {completeSignIn} from './loginSuccess';
 
 const emit = defineEmits<{ (e: 'switch'): void }>();
 

@@ -33,15 +33,15 @@
 
 <script lang="ts" setup="" name="gameDockerEntity">
 import {ref, computed, onMounted} from 'vue'
-import SearchForm from '/@/components/search-form/index.vue'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import editDialog from '/@/views/application/serverCenter/gameDockerTagEntity/component/EditDialog.vue'
+import SearchForm from '../../../../components/search-form/index.vue'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
+import editDialog from './component/EditDialog.vue'
 import { gameDockerTagPagePost, gameDockerTagDeletePost } from '../../../../api/gameDockerTag'
 import {systemEnumEnumDataListGet} from '../../../../api/systemEnum';
-import {useCrudTable} from '../../../../composables/useCrudTable.ts'
+import {useCrudTable} from '../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../composables'
 
-import type {CrudColumnConfig} from '../../../../components/crud-data-table/types.ts'
+import type {CrudColumnConfig} from '../../../../components/crud-data-table/types'
 
 
 const searchFields = computed(() => [

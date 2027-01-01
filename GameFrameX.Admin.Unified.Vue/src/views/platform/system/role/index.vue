@@ -71,25 +71,25 @@
 </template>
 
 <script lang="ts" setup name="systemRole">
-import { t } from '/@/i18n';
-import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
-import { formatUnix } from '/@/utils/formatTime';
-import { faArrowsRotate, faEllipsisVertical, faMagnifyingGlass, faPenToSquare, faPlus } from '../../../../utils/icons.ts';
+import { t } from '../../../../i18n';
+import type { CrudColumnConfig } from '../../../../components/crud-data-table/types';
+import { formatUnix } from '../../../../utils/formatTime';
+import { faArrowsRotate, faEllipsisVertical, faMagnifyingGlass, faPenToSquare, faPlus } from '../../../../utils/icons';
 
 import {computed, onMounted, reactive, ref} from 'vue';
-import {showConfirm, showSuccess} from '../../../../utils/message.ts';
-import {auth} from '../../../../utils/authFunction.ts';
-import EditRole from '/@/views/platform/system/role/component/EditRole.vue';
+import {showConfirm, showSuccess} from '../../../../utils/message';
+import {auth} from '../../../../utils/authFunction';
+import EditRole from './component/EditRole.vue';
 
 import {rolePagePost, roleDeletePost} from '../../../../api/role';
-import {RoleEntity} from '../../../../api/_shared/data-contracts.ts';
-import {isEnabled} from '../../../../utils/isEnabled.ts';
+import {RoleEntity} from '../../../../api/_shared/data-contracts';
+import {isEnabled} from '../../../../utils/isEnabled';
 
 import Card from 'primevue/card';
 import InputText from 'primevue/inputtext';
 import Button from 'primevue/button';
 import Tag from 'primevue/tag';
-import CrudDataTable from '/@/components/crud-data-table/index.vue';
+import CrudDataTable from '../../../../components/crud-data-table/index.vue';
 import Menu from 'primevue/menu';
 
 const editRoleRef = ref<InstanceType<typeof EditRole>>();

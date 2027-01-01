@@ -85,9 +85,9 @@
 </template>
 <script lang="ts" setup>
 import { computed } from 'vue';
-import { t } from '/@/i18n';
-import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import { t } from '../../../../../i18n';
+import type { CrudColumnConfig } from '../../../../../components/crud-data-table/types';
+import FieldHelp from '../../../../../components/form-help-text/FieldHelp.vue'
 import {ref} from 'vue'
 import InputText from 'primevue/inputtext'
 import InputNumber from 'primevue/inputnumber'
@@ -96,14 +96,14 @@ import ToggleSwitch from 'primevue/toggleswitch'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import FormField from '@primevue/forms/formfield'
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
+import BaseEditDialog from '../../../../../components/base-edit-dialog/index.vue'
+import CrudDataTable from '../../../../../components/crud-data-table/index.vue'
 import {TextField} from '../../../../../components/crud-form-fields'
-import {faTrash} from '../../../../../utils/icons.ts'
+import {faTrash} from '../../../../../utils/icons'
 import { gameGoodsSelectStringPost } from '../../../../../api/gameGoods'
 import { gameWebShopAddPost, gameWebShopUpdatePost } from '../../../../../api/gameWebShop'
 
-import {MAX_SELECT_SIZE} from '../../../../../constants/pagination.ts'
+import {MAX_SELECT_SIZE} from '../../../../../constants/pagination'
 
 const props = defineProps({
   title: {

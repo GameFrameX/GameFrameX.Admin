@@ -79,12 +79,12 @@ import InputText from 'primevue/inputtext';
 import MultiSelect from 'primevue/multiselect';
 import Message from 'primevue/message';
 import Tag from 'primevue/tag';
-import { ApplicationMember } from '/@/api/applicationMember';
-import type { ApplicationMemberResponse, ApplicationMemberRoleResponse } from '/@/api/applicationMember/types';
-import { getAPI } from '/@/utils/request';
-import { auth } from '/@/utils/authFunction';
-import { useApplicationStore } from '/@/stores/application';
-import { showConfirm, showSuccess } from '/@/utils/message';
+import { ApplicationMember } from '../../../../api/applicationMember';
+import type { ApplicationMemberResponse, ApplicationMemberRoleResponse } from '../../../../api/applicationMember/types';
+import { getAPI } from '../../../../utils/request';
+import { auth } from '../../../../utils/authFunction';
+import { useApplicationStore } from '../../../../stores/application';
+import { showConfirm, showSuccess } from '../../../../utils/message';
 
 import { isAxiosError } from 'axios';
 defineOptions({ name: 'applicationMembers' });

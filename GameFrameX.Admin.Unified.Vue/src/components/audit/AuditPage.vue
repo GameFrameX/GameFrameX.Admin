@@ -32,25 +32,25 @@
 </template>
 
 <script setup lang="ts" name="auditPage">
-import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
-import { formatUnix } from '/@/utils/formatTime';
+import type { CrudColumnConfig } from '../crud-data-table/types';
+import { formatUnix } from '../../utils/formatTime';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import { useApplicationStore } from '/@/stores/application';
-import { useUserInfoStore } from '/@/stores/userInfo';
-import { t } from '/@/i18n';
-import SearchForm from '/@/components/search-form/index.vue';
-import CrudDataTable from '/@/components/crud-data-table/index.vue';
-import { downloadByData, getFileName } from '/@/utils/download';
-import { showConfirm, showSuccess } from '/@/utils/message';
-import { logOperationPagePost, logOperationExportPost, logOperationClearPost } from '/@/api/logOperation';
-import { logExceptionPagePost, logExceptionExportPost, logExceptionClearPost } from '/@/api/logException';
-import { logVisitPagePost, logVisitClearPost } from '/@/api/logVisit';
-import { logDiffPagePost, logDiffClearPost } from '/@/api/logDiff';
-import { globalLogOperationPagePost, globalLogOperationExportPost, globalLogOperationClearPost } from '/@/api/globalLogOperation';
-import { globalLogExceptionPagePost, globalLogExceptionExportPost, globalLogExceptionClearPost } from '/@/api/globalLogException';
-import { globalLogVisitPagePost, globalLogVisitClearPost } from '/@/api/globalLogVisit';
-import { globalLogDiffPagePost, globalLogDiffClearPost } from '/@/api/globalLogDiff';
-import type { LogDiffFields, LogOperationFields } from '/@/api/_shared/data-contracts';
+import { useApplicationStore } from '../../stores/application';
+import { useUserInfoStore } from '../../stores/userInfo';
+import { t } from '../../i18n';
+import SearchForm from '../search-form/index.vue';
+import CrudDataTable from '../crud-data-table/index.vue';
+import { downloadByData, getFileName } from '../../utils/download';
+import { showConfirm, showSuccess } from '../../utils/message';
+import { logOperationPagePost, logOperationExportPost, logOperationClearPost } from '../../api/logOperation';
+import { logExceptionPagePost, logExceptionExportPost, logExceptionClearPost } from '../../api/logException';
+import { logVisitPagePost, logVisitClearPost } from '../../api/logVisit';
+import { logDiffPagePost, logDiffClearPost } from '../../api/logDiff';
+import { globalLogOperationPagePost, globalLogOperationExportPost, globalLogOperationClearPost } from '../../api/globalLogOperation';
+import { globalLogExceptionPagePost, globalLogExceptionExportPost, globalLogExceptionClearPost } from '../../api/globalLogException';
+import { globalLogVisitPagePost, globalLogVisitClearPost } from '../../api/globalLogVisit';
+import { globalLogDiffPagePost, globalLogDiffClearPost } from '../../api/globalLogDiff';
+import type { LogDiffFields, LogOperationFields } from '../../api/_shared/data-contracts';
 
 type Kind = 'operation' | 'visit' | 'exception' | 'diff';
 type AuditRow = Partial<LogOperationFields & LogDiffFields>;

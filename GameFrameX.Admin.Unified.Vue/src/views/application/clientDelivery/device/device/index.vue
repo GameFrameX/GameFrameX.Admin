@@ -25,16 +25,16 @@
 
 <script lang="ts" setup="" name="gameAppDevice">
 import {computed, onMounted, ref} from 'vue'
-import SearchForm from '/@/components/search-form/index.vue'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import type {CrudColumnConfig} from '../../../../../components/crud-data-table/types.ts'
-import {useCrudTable} from '../../../../../composables/useCrudTable.ts'
+import SearchForm from '../../../../../components/search-form/index.vue'
+import CrudDataTable from '../../../../../components/crud-data-table/index.vue'
+import type {CrudColumnConfig} from '../../../../../components/crud-data-table/types'
+import {useCrudTable} from '../../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../../composables'
 
-import editDialog from '/@/views/application/clientDelivery/device/device/component/EditDialog.vue'
+import editDialog from './component/EditDialog.vue'
 import { gameAppDevicePagePost, gameAppDeviceDeletePost } from '../../../../../api/gameAppDevice'
 import { deviceGroupSelectPost } from '../../../../../api/deviceGroup'
-import {descriptionColumn, nameColumn} from '../../../../../utils/crudConfig.ts'
+import {descriptionColumn, nameColumn} from '../../../../../utils/crudConfig'
 
 const editDialogRef = ref()
 const editGameAppDeviceTitle = ref('')

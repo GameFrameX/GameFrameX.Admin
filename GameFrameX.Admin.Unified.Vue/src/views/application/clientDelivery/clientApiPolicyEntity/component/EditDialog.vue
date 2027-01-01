@@ -83,7 +83,7 @@
 </template>
 
 <script lang="ts" setup>
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../components/form-help-text/FieldHelp.vue'
 import {ref} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Password from 'primevue/password'
@@ -92,10 +92,10 @@ import DatePicker from 'primevue/datepicker'
 import ToggleSwitch from 'primevue/toggleswitch'
 import Textarea from 'primevue/textarea'
 import Message from 'primevue/message'
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
-import BaseEditFieldGroup from '/@/components/base-edit-dialog/FieldGroup.vue'
+import BaseEditDialog from '../../../../../components/base-edit-dialog/index.vue'
+import BaseEditFieldGroup from '../../../../../components/base-edit-dialog/FieldGroup.vue'
 import { clientApiPolicyAddPost, clientApiPolicyUpdatePost } from '../../../../../api/clientApiPolicy'
-import {showError} from '../../../../../utils/message.ts'
+import {showError} from '../../../../../utils/message'
 
 const props = defineProps({
   title: {

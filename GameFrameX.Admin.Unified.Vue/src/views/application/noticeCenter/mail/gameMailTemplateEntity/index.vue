@@ -36,19 +36,19 @@
 </template>
 
 <script lang="ts" setup="" name="gameMailTemplateEntity">
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import SearchForm from '/@/components/search-form/index.vue'
-import type {CrudColumnConfig} from '../../../../../components/crud-data-table/types.ts'
-import {formatUnix} from '../../../../../utils/formatTime.ts'
+import CrudDataTable from '../../../../../components/crud-data-table/index.vue'
+import SearchForm from '../../../../../components/search-form/index.vue'
+import type {CrudColumnConfig} from '../../../../../components/crud-data-table/types'
+import {formatUnix} from '../../../../../utils/formatTime'
 import {ref, computed, onMounted} from 'vue'
-import editDialog from '/@/views/application/noticeCenter/mail/gameMailTemplateEntity/component/EditDialog.vue'
+import editDialog from './component/EditDialog.vue'
 import { gameMailTemplatePagePost, gameMailTemplateDeletePost } from '../../../../../api/gameMailTemplate'
 import { gameMailTemplateCategorySelectPost } from '../../../../../api/gameMailTemplateCategory'
-import {useCrudTable} from '../../../../../composables/useCrudTable.ts'
+import {useCrudTable} from '../../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../../composables'
 
-import {MAX_SELECT_SIZE} from '../../../../../constants/pagination.ts'
-import {isEnabled} from '../../../../../utils/isEnabled.ts'
+import {MAX_SELECT_SIZE} from '../../../../../constants/pagination'
+import {isEnabled} from '../../../../../utils/isEnabled'
 
 
 const editDialogRef = ref()

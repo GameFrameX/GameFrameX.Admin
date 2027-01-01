@@ -51,7 +51,7 @@ import {useTagsViewScroll} from './composables/useTagsViewScroll';
 
 // 引入组件
 // eslint-disable-next-line @typescript-eslint/naming-convention -- Vue 组件占位变量（defineAsyncComponent/defineComponent 绑定），按 Vue 风格指南保持 PascalCase
-const Contextmenu = defineAsyncComponent(() => import('/@/layout/navigationBars/tagsView/ContextMenu.vue'));
+const Contextmenu = defineAsyncComponent(() => import('./ContextMenu.vue'));
 
 // 定义变量内容
 useThemeConfigStore();

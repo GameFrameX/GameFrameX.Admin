@@ -68,18 +68,18 @@
 </template>
 
 <script lang="ts" setup>
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../components/form-help-text/FieldHelp.vue'
 import {ref, onMounted} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
-import RewardItemsEditor from '/@/components/reward-items-editor/index.vue'
+import BaseEditDialog from '../../../../../components/base-edit-dialog/index.vue'
+import RewardItemsEditor from '../../../../../components/reward-items-editor/index.vue'
 import {TextField} from '../../../../../components/crud-form-fields'
-import {parseRewardItems, toRewardItemsJson} from '../../../../../components/reward-items-editor/rewardItems.ts'
+import {parseRewardItems, toRewardItemsJson} from '../../../../../components/reward-items-editor/rewardItems'
 import { gameRedeemCodeAddPost, gameRedeemCodeUpdatePost } from '../../../../../api/gameRedeemCode'
 import { gameAreaSelectStringPost } from '../../../../../api/gameArea'
 import { gameRedeemCodeChannelSelectStringPost } from '../../../../../api/gameRedeemCodeChannel'
-import {MAX_SELECT_SIZE} from '../../../../../constants/pagination.ts'
+import {MAX_SELECT_SIZE} from '../../../../../constants/pagination'
 import { gameRewardTemplateCopySnapshotPost, gameRewardTemplateSelectPost } from '../../../../../api/gameRewardTemplate'
 
 interface ListItem {

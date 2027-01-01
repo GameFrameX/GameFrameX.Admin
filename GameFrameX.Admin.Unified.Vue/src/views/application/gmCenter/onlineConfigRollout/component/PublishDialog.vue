@@ -42,7 +42,7 @@
 </template>
 
 <script lang="ts" setup name="onlineConfigRolloutPublishDialog">
-import BaseActionDialog from '/@/components/base-action-dialog/index.vue'
+import BaseActionDialog from '../../../../../components/base-action-dialog/index.vue'
 /**
  * 灰度发布弹层（高危入口）。
  * Percent 仅做 1-100 边界校验（语义边界 OnlineRolloutSemanticMap），不做桶展开/命中计算；
@@ -55,7 +55,7 @@ import InputText from 'primevue/inputtext'
 import InputNumber from 'primevue/inputnumber'
 import Select from 'primevue/select'
 import Textarea from 'primevue/textarea'
-import { showSuccess } from '../../../../../utils/message.ts'
+import { showSuccess } from '../../../../../utils/message'
 import { gameOnlineConfigRolloutPublishPost } from '../../../../../api/gameOnlineConfigRollout'
 import { gameOnlinePlayerSegmentPagePost } from '../../../../../api/gameOnlinePlayerSegment'
 import { OnlinePlayerSegmentSyncStatus } from '../../../../../api/gameOnlinePlayerSegment/types'

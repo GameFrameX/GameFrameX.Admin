@@ -55,23 +55,23 @@
 <script lang="ts" setup="" name="gameMailEntity">
 import type { EnumItem } from '../../../../../api/systemEnum/types'
 import { GameMailStatus } from '../../../../../api/_shared/data-contracts'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import SearchForm from '/@/components/search-form/index.vue'
-import type { CrudAction, CrudColumnConfig } from '../../../../../components/crud-data-table/types.ts'
-import {formatUnix} from '../../../../../utils/formatTime.ts'
+import CrudDataTable from '../../../../../components/crud-data-table/index.vue'
+import SearchForm from '../../../../../components/search-form/index.vue'
+import type { CrudAction, CrudColumnConfig } from '../../../../../components/crud-data-table/types'
+import {formatUnix} from '../../../../../utils/formatTime'
 import {ref, computed, onMounted} from 'vue'
-import {showConfirm, showSuccess} from '../../../../../utils/message.ts'
-import {useCrudTable} from '../../../../../composables/useCrudTable.ts'
+import {showConfirm, showSuccess} from '../../../../../utils/message'
+import {useCrudTable} from '../../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../../composables'
 
-import editDialog from '/@/views/application/noticeCenter/mail/gameMailEntity/component/EditDialog.vue'
-import infoDrawer from '/@/views/application/noticeCenter/mail/gameMailEntity/component/InfoDrawer.vue'
+import editDialog from './component/EditDialog.vue'
+import infoDrawer from './component/InfoDrawer.vue'
 import { gameMailPagePost, gameMailDeletePost, gameMailSendPost } from '../../../../../api/gameMail'
 import {systemEnumEnumDataListGet} from '../../../../../api/systemEnum';
-import commonFunction from '../../../../../utils/commonFunction.ts'
+import commonFunction from '../../../../../utils/commonFunction'
 import { auth } from '../../../../../utils/authFunction'
 import { gameAreaSelectStringPost } from '../../../../../api/gameArea'
-import {MAX_SELECT_SIZE} from '../../../../../constants/pagination.ts'
+import {MAX_SELECT_SIZE} from '../../../../../constants/pagination'
 
 const mailStatuses = ref<EnumItem[]>([])
 const statusOptions = computed(() => mailStatuses.value.map(option => Number(option.value) === GameMailStatus.Sending

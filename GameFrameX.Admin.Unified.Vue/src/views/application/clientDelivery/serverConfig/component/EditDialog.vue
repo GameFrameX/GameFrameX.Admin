@@ -30,14 +30,14 @@
   </BaseEditDialog>
 </template>
 <script lang="ts" setup>
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../components/form-help-text/FieldHelp.vue'
 import {ref} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
 import Textarea from 'primevue/textarea'
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
+import BaseEditDialog from '../../../../../components/base-edit-dialog/index.vue'
 import {TextField, TextareaField} from '../../../../../components/crud-form-fields'
-import {showError} from '../../../../../utils/message.ts'
+import {showError} from '../../../../../utils/message'
 import { gameAppServerConfigAddPost, gameAppServerConfigUpdatePost } from '../../../../../api/gameAppServerConfig'
 
 var props = defineProps({

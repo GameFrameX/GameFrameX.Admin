@@ -65,7 +65,7 @@ import Button from 'primevue/button'
 import Select from 'primevue/select'
 import InputNumber from 'primevue/inputnumber'
 import Textarea from 'primevue/textarea'
-import { showConfirm, showSuccess } from '../../../../../utils/message.ts'
+import { showConfirm, showSuccess } from '../../../../../utils/message'
 import { onlineReportCaseHandlePost } from '../../../../../api/onlineReportCase'
 
 const props = defineProps<{ serverId: string }>()

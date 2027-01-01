@@ -126,16 +126,16 @@
 </template>
 
 <script lang="ts" setup name="systemMenu">
-import { faArrowsRotate, faMagnifyingGlass, faPlus } from '../../../../utils/icons.ts';
+import { faArrowsRotate, faMagnifyingGlass, faPlus } from '../../../../utils/icons';
 
 import {computed, nextTick, onBeforeUnmount, onMounted, reactive, ref} from 'vue';
-import {showConfirm, showSuccess} from '../../../../utils/message.ts';
-import EditMenu from '/@/views/platform/system/menu/component/EditMenu.vue';
+import {showConfirm, showSuccess} from '../../../../utils/message';
+import EditMenu from './component/EditMenu.vue';
 
 import {globalMenuListGet, globalMenuDeletePost} from '../../../../api/globalMenu';
-import {GlobalMenuEntity} from '../../../../api/_shared/data-contracts.ts';
-import {hasAnyAuth} from '../../../../utils/authFunction.ts';
-import {isEnabled} from '../../../../utils/isEnabled.ts';
+import {GlobalMenuEntity} from '../../../../api/_shared/data-contracts';
+import {hasAnyAuth} from '../../../../utils/authFunction';
+import {isEnabled} from '../../../../utils/isEnabled';
 
 import Card from 'primevue/card';
 import InputText from 'primevue/inputtext';

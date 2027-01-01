@@ -16,13 +16,13 @@
 </template>
 
 <script lang="ts" setup>
-import BaseActionDialog from '/@/components/base-action-dialog/index.vue'
+import BaseActionDialog from '../../../../../components/base-action-dialog/index.vue'
 import { ref } from 'vue'
 import Select from 'primevue/select'
 import Textarea from 'primevue/textarea'
-import FormLabel from '/@/components/form-label/index.vue'
+import FormLabel from '../../../../../components/form-label/index.vue'
 import { gamePenaltyAppealReviewPost } from '../../../../../api/gamePenaltyAppeal'
-import { showSuccess } from '../../../../../utils/message.ts'
+import { showSuccess } from '../../../../../utils/message'
 
 const emit = defineEmits(['reloadTable'])
 

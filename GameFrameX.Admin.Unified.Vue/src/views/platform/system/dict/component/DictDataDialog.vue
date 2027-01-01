@@ -72,19 +72,19 @@
 
 <script lang="ts" setup name="systemDictData">
 import { computed } from 'vue';
-import { t } from '/@/i18n';
-import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
-import { formatUnix } from '/@/utils/formatTime';
+import { t } from '../../../../../i18n';
+import type { CrudColumnConfig } from '../../../../../components/crud-data-table/types';
+import { formatUnix } from '../../../../../utils/formatTime';
 import {reactive, ref} from 'vue';
-import {showConfirm, showSuccess} from '../../../../../utils/message.ts';
-import EditDictData from '/@/views/platform/system/dict/component/EditDictData.vue';
+import {showConfirm, showSuccess} from '../../../../../utils/message';
+import EditDictData from './EditDictData.vue';
 
 import {globalDictionaryDataPagePost, globalDictionaryDataDeletePost} from '../../../../../api/globalDictionaryData';
-import {GlobalDictionaryDataEntity} from '../../../../../api/_shared/data-contracts.ts';
-import {isEnabled} from '../../../../../utils/isEnabled.ts';
+import {GlobalDictionaryDataEntity} from '../../../../../api/_shared/data-contracts';
+import {isEnabled} from '../../../../../utils/isEnabled';
 import {usePrimeTablePage} from '../../../../../composables';
 
-import CrudDataTable from '/@/components/crud-data-table/index.vue';
+import CrudDataTable from '../../../../../components/crud-data-table/index.vue';
 
 const tagSeverityMap: Record<string, string | undefined> = {
   success: 'success',

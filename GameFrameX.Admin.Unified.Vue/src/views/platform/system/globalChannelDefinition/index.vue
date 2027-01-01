@@ -46,13 +46,13 @@
 
 <script lang="ts" setup="" name="globalChannelDefinition">
 import {ref, computed} from 'vue'
-import SearchForm from '/@/components/search-form/index.vue'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import {useCrudTable} from '../../../../composables/useCrudTable.ts'
+import SearchForm from '../../../../components/search-form/index.vue'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
+import {useCrudTable} from '../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../composables'
-import editDialog from '/@/views/platform/system/globalChannelDefinition/component/EditDialog.vue'
+import editDialog from './component/EditDialog.vue'
 import { globalChannelDefinitionPagePost, globalChannelDefinitionDeletePost } from '../../../../api/globalChannelDefinition'
-import type {CrudColumnConfig} from '../../../../components/crud-data-table/types.ts'
+import type {CrudColumnConfig} from '../../../../components/crud-data-table/types'
 
 const editDialogRef = ref()
 const editGlobalChannelDefinitionTitle = ref('')

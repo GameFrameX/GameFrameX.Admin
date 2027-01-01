@@ -103,23 +103,23 @@
 
 <script lang="ts" setup name="systemFile">
 import {auth} from '../../../../utils/authFunction'
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import SearchForm from '/@/components/search-form/index.vue'
+import FieldHelp from '../../../../components/form-help-text/FieldHelp.vue'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
+import SearchForm from '../../../../components/search-form/index.vue'
 
 import {computed, ref, watch, onBeforeUnmount} from 'vue'
-import {showSuccess, showError} from '../../../../utils/message.ts'
+import {showSuccess, showError} from '../../../../utils/message'
 import VueOfficeExcel from '@vue-office/excel'
 import VueOfficePdf from '@vue-office/pdf'
 import '@vue-office/excel/lib/index.css'
-import {useCrudTable} from '../../../../composables/useCrudTable.ts'
+import {useCrudTable} from '../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../composables'
-import EditSysFile from '/@/views/platform/system/file/component/EditSysFile.vue'
-import {downloadByData} from '../../../../utils/download.ts'
+import EditSysFile from './component/EditSysFile.vue'
+import {downloadByData} from '../../../../utils/download'
 import {filePlatformUploadFilePost, filePlatformUploadFileFromBase64Post, filePlatformUploadFilesPost, filePagePost, fileDeletePost, fileDownloadFilePost, fileUploadFilePost, fileUploadFilesPost, fileUploadFileFromBase64Post} from '../../../../api/file';
-import {FileEntity} from '../../../../api/_shared/data-contracts.ts'
-import type {CrudAction, CrudColumnConfig} from '../../../../components/crud-data-table/types.ts'
-import {formatUnix} from '../../../../utils/formatTime.ts'
+import {FileEntity} from '../../../../api/_shared/data-contracts'
+import type {CrudAction, CrudColumnConfig} from '../../../../components/crud-data-table/types'
+import {formatUnix} from '../../../../utils/formatTime'
 
 const editSysFileRef = ref<InstanceType<typeof EditSysFile>>()
 const fileInputRef = ref<HTMLInputElement>()

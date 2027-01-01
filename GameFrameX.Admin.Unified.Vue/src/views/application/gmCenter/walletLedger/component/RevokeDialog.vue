@@ -37,7 +37,7 @@
 </template>
 
 <script lang="ts" setup name="onlineWalletLedgerRevokeDialog">
-import BaseActionDialog from '/@/components/base-action-dialog/index.vue'
+import BaseActionDialog from '../../../../../components/base-action-dialog/index.vue'
 /**
  * 受限命令：撤销发放弹层。
  * 按 transactionId 定位原交易（P1-1 解释：UI 不再收 GrantItems）；
@@ -47,7 +47,7 @@ import { ref } from 'vue'
 import { usePageServer } from '../../components/usePageServer'
 import InputText from 'primevue/inputtext'
 import Textarea from 'primevue/textarea'
-import { showSuccess } from '../../../../../utils/message.ts'
+import { showSuccess } from '../../../../../utils/message'
 import { onlineAssetGrantCommandRevokePost } from '../../../../../api/onlineAssetGrantCommand'
 
 const props = defineProps<{ serverId: string }>()

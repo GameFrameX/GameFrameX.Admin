@@ -89,7 +89,7 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'get', 'clear']);
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- Vue 组件占位变量（defineAsyncComponent/defineComponent 绑定），按 Vue 风格指南保持 PascalCase
-const IconList = defineAsyncComponent(() => import('/@/components/icon-selector/IconSelectorList.vue'));
+const IconList = defineAsyncComponent(() => import('./IconSelectorList.vue'));
 
 const inputWidthRef = ref();
 const op = ref();

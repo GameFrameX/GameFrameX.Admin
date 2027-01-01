@@ -43,14 +43,14 @@
 
 <script lang="ts" setup="" name="webShop">
 import {ref, computed} from 'vue'
-import SearchForm from '/@/components/search-form/index.vue'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import type { CrudColumnConfig } from '../../../../components/crud-data-table/types.ts'
-import { formatUnix } from '../../../../utils/formatTime.ts'
-import {useCrudTable} from '../../../../composables/useCrudTable.ts'
+import SearchForm from '../../../../components/search-form/index.vue'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
+import type { CrudColumnConfig } from '../../../../components/crud-data-table/types'
+import { formatUnix } from '../../../../utils/formatTime'
+import {useCrudTable} from '../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../composables'
 
-import editDialog from '/@/views/application/commerceCenter/webShop/component/EditDialog.vue'
+import editDialog from './component/EditDialog.vue'
 import { gameWebShopPagePost, gameWebShopDeletePost } from '../../../../api/gameWebShop'
 
 

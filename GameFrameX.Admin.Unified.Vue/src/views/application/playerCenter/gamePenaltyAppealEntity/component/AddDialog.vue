@@ -26,12 +26,12 @@
 </template>
 
 <script lang="ts" setup>
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../components/form-help-text/FieldHelp.vue'
 import { ref } from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
 import InputNumber from 'primevue/inputnumber'
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
+import BaseEditDialog from '../../../../../components/base-edit-dialog/index.vue'
 import {TextareaField} from '../../../../../components/crud-form-fields'
 import { gamePenaltyAppealAddPost } from '../../../../../api/gamePenaltyAppeal'
 

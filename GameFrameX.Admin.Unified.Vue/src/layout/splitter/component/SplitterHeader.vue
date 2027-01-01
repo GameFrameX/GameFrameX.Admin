@@ -34,9 +34,9 @@ import { useI18n } from 'vue-i18n'
 const vTooltip = Tooltip
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- Vue 组件占位变量（defineAsyncComponent/defineComponent 绑定），按 Vue 风格指南保持 PascalCase
-const TopBar = defineAsyncComponent(() => import('/@/layout/navigationBars/topBar/index.vue'))
+const TopBar = defineAsyncComponent(() => import('../../navigationBars/topBar/index.vue'))
 // eslint-disable-next-line @typescript-eslint/naming-convention -- Vue 组件占位变量（defineAsyncComponent/defineComponent 绑定），按 Vue 风格指南保持 PascalCase
-const Breadcrumb = defineAsyncComponent(() => import('/@/layout/navigationBars/topBar/BreadcrumbBar.vue'))
+const Breadcrumb = defineAsyncComponent(() => import('../../navigationBars/topBar/BreadcrumbBar.vue'))
 
 const storesTagsViewRoutes = useTagsViewRoutesStore()
 const props = defineProps<{ mobile: boolean; mobileMenuOpen: boolean }>()

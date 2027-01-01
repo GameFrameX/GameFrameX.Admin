@@ -52,21 +52,21 @@
 </template>
 
 <script lang="ts" setup name="systemDict">
-import { t } from '/@/i18n';
-import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
-import { formatUnix } from '/@/utils/formatTime';
+import { t } from '../../../../i18n';
+import type { CrudColumnConfig } from '../../../../components/crud-data-table/types';
+import { formatUnix } from '../../../../utils/formatTime';
 import {computed, onMounted, reactive, ref} from 'vue';
-import {showConfirm, showSuccess} from '../../../../utils/message.ts';
-import EditDictType from '/@/views/platform/system/dict/component/EditDictType.vue';
-import DictDataDialog from '/@/views/platform/system/dict/component/DictDataDialog.vue';
+import {showConfirm, showSuccess} from '../../../../utils/message';
+import EditDictType from './component/EditDictType.vue';
+import DictDataDialog from './component/DictDataDialog.vue';
 
 import {globalDictionaryTypePagePost, globalDictionaryTypeDeletePost} from '../../../../api/globalDictionaryType';
-import {GlobalDictionaryTypeEntity} from '../../../../api/_shared/data-contracts.ts';
-import {isEnabled} from '../../../../utils/isEnabled.ts';
+import {GlobalDictionaryTypeEntity} from '../../../../api/_shared/data-contracts';
+import {isEnabled} from '../../../../utils/isEnabled';
 import {usePrimeTablePage} from '../../../../composables';
 
-import CrudDataTable from '/@/components/crud-data-table/index.vue';
-import SearchForm from '/@/components/search-form/index.vue';
+import CrudDataTable from '../../../../components/crud-data-table/index.vue';
+import SearchForm from '../../../../components/search-form/index.vue';
 
 const editDictTypeRef = ref<InstanceType<typeof EditDictType>>();
 const dictDataDialogRef = ref<InstanceType<typeof DictDataDialog>>();

@@ -111,14 +111,14 @@
  */
 import { reactive, ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import ServerSelector from '/@/components/server-selector/ServerSelector.vue'
+import ServerSelector from '../../../../components/server-selector/ServerSelector.vue'
 import { usePageServer } from '../components/usePageServer'
 import Card from 'primevue/card'
 import Button from 'primevue/button'
 import Select from 'primevue/select'
-import SearchForm from '/@/components/search-form/index.vue'
-import { formatUnix } from '../../../../utils/formatTime.ts'
-import { auth } from '../../../../utils/authFunction.ts'
+import SearchForm from '../../../../components/search-form/index.vue'
+import { formatUnix } from '../../../../utils/formatTime'
+import { auth } from '../../../../utils/authFunction'
 import { onlinePlayerTimelineQueryQueryPost } from '../../../../api/onlinePlayerTimelineQuery'
 import { OnlinePlayerTimelineEventGroup, type OnlinePlayerTimelineEntryResponse } from '../../../../api/onlinePlayerTimelineQuery/types'
 import {
@@ -128,7 +128,7 @@ import {
   appendPage,
   failLoad,
   buildRequestParams,
-} from '/@/components/OnlineCursorList/cursorPager.ts'
+} from '../../../../components/OnlineCursorList/cursorPager'
 
 // 事件分组名与线缆值派生自生成层枚举：请求侧 eventGroup 为数字枚举，
 // 响应侧 group 为 Online 原值字符串（未知值 groupLabel 兜底展示）

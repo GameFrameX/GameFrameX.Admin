@@ -67,20 +67,20 @@
 <script lang="ts" setup name="gameMailCampaignEntity">
 // authPrefix 使用菜单 Key 前缀（mailCampaign）：权限下发的是 global_menu.key
 // （GetOwnButtonPermListAsync 取 u.Key），Permission 字段是后端 API 鉴权用的另一套
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import SearchForm from '/@/components/search-form/index.vue'
-import type { CrudAction, CrudColumnConfig } from '../../../../../components/crud-data-table/types.ts'
-import {formatUnix} from '../../../../../utils/formatTime.ts'
+import CrudDataTable from '../../../../../components/crud-data-table/index.vue'
+import SearchForm from '../../../../../components/search-form/index.vue'
+import type { CrudAction, CrudColumnConfig } from '../../../../../components/crud-data-table/types'
+import {formatUnix} from '../../../../../utils/formatTime'
 import {ref, computed} from 'vue'
-import { showSuccess } from '../../../../../utils/message.ts'
-import { useCrudTable } from '../../../../../composables/useCrudTable.ts'
+import { showSuccess } from '../../../../../utils/message'
+import { useCrudTable } from '../../../../../composables/useCrudTable'
 import {usePrimeTablePage } from '../../../../../composables'
 
-import { t } from '../../../../../i18n/index.ts'
-import editDialog from '/@/views/application/noticeCenter/mail/mailCampaignEntity/component/EditDialog.vue'
-import detailDialog from '/@/views/application/noticeCenter/mail/mailCampaignEntity/component/DetailDialog.vue'
-import publishConfirmDialog from '/@/views/application/noticeCenter/mail/mailCampaignEntity/component/PublishConfirmDialog.vue'
-import revokeDialog from '/@/views/application/noticeCenter/mail/mailCampaignEntity/component/RevokeDialog.vue'
+import { t } from '../../../../../i18n/index'
+import editDialog from './component/EditDialog.vue'
+import detailDialog from './component/DetailDialog.vue'
+import publishConfirmDialog from './component/PublishConfirmDialog.vue'
+import revokeDialog from './component/RevokeDialog.vue'
 import { gameMailCampaignPagePost, gameMailCampaignDeletePost, gameMailCampaignPreviewPost } from '../../../../../api/gameMailCampaign'
 import {
   MAIL_CAMPAIGN_MAIL_TYPE_OPTIONS,

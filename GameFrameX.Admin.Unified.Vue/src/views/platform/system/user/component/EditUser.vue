@@ -130,16 +130,16 @@
 </template>
 
 <script lang="ts" setup>
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../components/form-help-text/FieldHelp.vue'
 
 import {computed, onMounted, ref} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
-import BaseEditFieldGroup from '/@/components/base-edit-dialog/FieldGroup.vue'
+import BaseEditDialog from '../../../../../components/base-edit-dialog/index.vue'
+import BaseEditFieldGroup from '../../../../../components/base-edit-dialog/FieldGroup.vue'
 import {roleListGet} from '../../../../../api/role';
 import {userAddPost, userUpdatePost, userOwnRoleListGet} from '../../../../../api/user';
-import {RoleOutput} from '../../../../../api/_shared/data-contracts.ts'
+import {RoleOutput} from '../../../../../api/_shared/data-contracts'
 
 import InputText from 'primevue/inputtext';
 import Textarea from 'primevue/textarea';

@@ -20,7 +20,7 @@
 
 <script setup lang="ts" name="iconSelectorList">
 import ScrollPanel from 'primevue/scrollpanel';
-import SvgIcon from '/@/components/svg-icon/index.vue';
+import SvgIcon from '../svg-icon/index.vue';
 
 
 const props = defineProps({

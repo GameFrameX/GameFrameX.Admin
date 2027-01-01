@@ -48,17 +48,17 @@
 </template>
 
 <script lang="ts" setup>
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../../components/form-help-text/FieldHelp.vue'
 import {ref, onMounted} from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
+import BaseEditDialog from '../../../../../../components/base-edit-dialog/index.vue'
 import {TextField, TextareaField} from '../../../../../../components/crud-form-fields'
 import { gameAnnouncementAddPost, gameAnnouncementUpdatePost } from '../../../../../../api/gameAnnouncement'
 import { gameAreaSelectStringPost } from '../../../../../../api/gameArea'
 import { globalLanguageSelectPost } from '../../../../../../api/globalLanguage'
 
-import {MAX_SELECT_SIZE} from '../../../../../../constants/pagination.ts'
+import {MAX_SELECT_SIZE} from '../../../../../../constants/pagination'
 
 const props = defineProps({
   title: {

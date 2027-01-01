@@ -28,7 +28,7 @@ import ApplicationEmpty from '../../views/platform/application/context/Applicati
 
 // 引入组件
 // eslint-disable-next-line @typescript-eslint/naming-convention -- Vue 组件占位变量（defineAsyncComponent/defineComponent 绑定），按 Vue 风格指南保持 PascalCase
-const Iframes = defineAsyncComponent(() => import('/@/layout/routerView/IframesView.vue'));
+const Iframes = defineAsyncComponent(() => import('./IframesView.vue'));
 
 // 定义变量内容
 const route = useRoute();

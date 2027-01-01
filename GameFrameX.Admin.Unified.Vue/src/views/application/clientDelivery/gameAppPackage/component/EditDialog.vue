@@ -70,21 +70,21 @@
 </template>
 
 <script lang="ts" setup>
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../components/form-help-text/FieldHelp.vue'
 import {ref} from 'vue'
-import { useApplicationStore } from '/@/stores/application'
-import { gameAreaSelectStringPost } from '/@/api/gameArea'
+import { useApplicationStore } from '../../../../../stores/application'
+import { gameAreaSelectStringPost } from '../../../../../api/gameArea'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
+import BaseEditDialog from '../../../../../components/base-edit-dialog/index.vue'
 import {TextField} from '../../../../../components/crud-form-fields'
 import {showConfirm} from '../../../../../utils/message'
 import { gameAppPackageAddPost, gameAppPackageUpdatePost, gameAppPackagePagePost } from '../../../../../api/gameAppPackage'
 import { globalPlatformSelectPost } from '../../../../../api/globalPlatform'
 import { channelDefinitionAvailableGet } from '../../../../../api/channelDefinition'
-import { MAX_PAGE_SIZE, MAX_SELECT_SIZE } from '../../../../../constants/pagination.ts'
+import { MAX_PAGE_SIZE, MAX_SELECT_SIZE } from '../../../../../constants/pagination'
 
-import { mapAvailableChannelDefinitions } from '../../../../../utils/channelDefinition.ts'
+import { mapAvailableChannelDefinitions } from '../../../../../utils/channelDefinition'
 
 const props = defineProps({
   title: { type: String, default: '' },

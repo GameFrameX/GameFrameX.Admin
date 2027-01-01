@@ -28,9 +28,9 @@
 import { computed, watch } from 'vue'
 import Checkbox from 'primevue/checkbox'
 import Message from 'primevue/message'
-import { t } from '/@/i18n'
-import { useApplicationStore } from '/@/stores/application'
-import type { GameMailCampaignResponse } from '/@/api/gameMailCampaign/types'
+import { t } from '../../../../../../i18n'
+import { useApplicationStore } from '../../../../../../stores/application'
+import type { GameMailCampaignResponse } from '../../../../../../api/gameMailCampaign/types'
 
 const props = defineProps<{ campaign: GameMailCampaignResponse }>()
 const confirmed = defineModel<boolean>({ required: true })

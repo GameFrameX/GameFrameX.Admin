@@ -60,13 +60,13 @@
 </template>
 
 <script lang="ts" setup name="systemEditDictType">
-import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
+import FieldHelp from '../../../../../components/form-help-text/FieldHelp.vue'
 import { ref } from 'vue'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
-import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
+import BaseEditDialog from '../../../../../components/base-edit-dialog/index.vue'
 import {globalDictionaryTypeAddPost, globalDictionaryTypeUpdatePost} from '../../../../../api/globalDictionaryType';
-import { isEnabled } from '../../../../../utils/isEnabled.ts'
+import { isEnabled } from '../../../../../utils/isEnabled'
 
 const props = defineProps({
   title: String,

@@ -42,14 +42,14 @@
 
 <script lang="ts" setup name="gameGameAppPackage">
 import { computed, ref } from 'vue'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import type { CrudAction, CrudColumnConfig } from '../../../../components/crud-data-table/types.ts'
-import SearchForm from '/@/components/search-form/index.vue'
-import { useCrudTable } from '../../../../composables/useCrudTable.ts'
+import CrudDataTable from '../../../../components/crud-data-table/index.vue'
+import type { CrudAction, CrudColumnConfig } from '../../../../components/crud-data-table/types'
+import SearchForm from '../../../../components/search-form/index.vue'
+import { useCrudTable } from '../../../../composables/useCrudTable'
 import {usePrimeTablePage } from '../../../../composables'
-import { showConfirm, showSuccess } from '../../../../utils/message.ts'
-import { formatUnix } from '../../../../utils/formatTime.ts'
-import { faCircleCheck, faPowerOff, faToggleOn } from '../../../../utils/icons.ts'
+import { showConfirm, showSuccess } from '../../../../utils/message'
+import { formatUnix } from '../../../../utils/formatTime'
+import { faCircleCheck, faPowerOff, faToggleOn } from '../../../../utils/icons'
 import { gameAppPackageDeletePost, gameAppPackagePagePost, gameAppPackageSetDefaultPost, gameAppPackageSetStatusPost } from '../../../../api/gameAppPackage'
 
 import editDialog from './component/EditDialog.vue'

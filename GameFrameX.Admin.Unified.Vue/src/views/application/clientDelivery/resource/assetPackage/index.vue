@@ -33,14 +33,14 @@
 
 <script lang="ts" setup="" name="gameAppAssetPackage">
 import {computed, ref} from 'vue'
-import CrudDataTable from '/@/components/crud-data-table/index.vue'
-import type {CrudColumnConfig} from '../../../../../components/crud-data-table/types.ts'
-import {useCrudTable} from '../../../../../composables/useCrudTable.ts'
+import CrudDataTable from '../../../../../components/crud-data-table/index.vue'
+import type {CrudColumnConfig} from '../../../../../components/crud-data-table/types'
+import {useCrudTable} from '../../../../../composables/useCrudTable'
 import {usePrimeTablePage} from '../../../../../composables'
 
-import editDialog from '/@/views/application/clientDelivery/resource/assetPackage/component/EditDialog.vue'
+import editDialog from './component/EditDialog.vue'
 import { gameAppAssetPackageDeletePost, gameAppAssetPackagePagePost } from '../../../../../api/gameAppAssetPackage'
-import {createdNameColumn, descriptionColumn, nameColumn, nameSearchField} from '../../../../../utils/crudConfig.ts'
+import {createdNameColumn, descriptionColumn, nameColumn, nameSearchField} from '../../../../../utils/crudConfig'
 
 const editDialogRef = ref()
 const editGameAppAssetPackageTitle = ref('')

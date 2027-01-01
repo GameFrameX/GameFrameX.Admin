@@ -2,10 +2,10 @@ import { mount } from '@vue/test-utils'
 import { expect, test, vi } from 'vitest'
 import CampaignScopeConfirmation from './CampaignScopeConfirmation.vue'
 
-vi.mock('/@/stores/application', () => ({
+vi.mock('../../../../../../stores/application', () => ({
   useApplicationStore: () => ({ selectedApplicationId: '17', applications: [{ name: '测试应用', id: '17' }] }),
 }))
-vi.mock('/@/i18n', () => ({ t: (key: string) => key.split('.').pop() }))
+vi.mock('../../../../../../i18n', () => ({ t: (key: string) => key.split('.').pop() }))
 
 function renderScope(serverIdsJson: string) {
   return mount(CampaignScopeConfirmation, {

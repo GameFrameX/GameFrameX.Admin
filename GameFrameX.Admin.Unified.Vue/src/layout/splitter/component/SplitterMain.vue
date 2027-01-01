@@ -27,11 +27,11 @@ import { useTagsViewRoutesStore } from '../../../stores/tagsViewRoutes'
 import { useThemeConfigStore } from '../../../stores/themeConfig'
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- Vue 组件占位变量（defineAsyncComponent/defineComponent 绑定），按 Vue 风格指南保持 PascalCase
-const TagsView = defineAsyncComponent(() => import('/@/layout/navigationBars/tagsView/TagsView.vue'))
+const TagsView = defineAsyncComponent(() => import('../../navigationBars/tagsView/TagsView.vue'))
 // eslint-disable-next-line @typescript-eslint/naming-convention -- Vue 组件占位变量（defineAsyncComponent/defineComponent 绑定），按 Vue 风格指南保持 PascalCase
-const ParentView = defineAsyncComponent(() => import('/@/layout/routerView/ParentView.vue'))
+const ParentView = defineAsyncComponent(() => import('../../routerView/ParentView.vue'))
 // eslint-disable-next-line @typescript-eslint/naming-convention -- Vue 组件占位变量（defineAsyncComponent/defineComponent 绑定），按 Vue 风格指南保持 PascalCase
-const Footer = defineAsyncComponent(() => import('/@/layout/footer/index.vue'))
+const Footer = defineAsyncComponent(() => import('../../footer/index.vue'))
 
 const contentScrollRef = ref<HTMLElement>()
 

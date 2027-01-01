@@ -51,10 +51,10 @@ import { ref, computed, h, defineComponent } from 'vue'
 import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'
 import Tag from 'primevue/tag'
-import { t } from '../../../../../i18n/index.ts'
+import { t } from '../../../../../i18n/index'
 
 import { gamePlayerOrderFulfillmentDetailGet } from '../../../../../api/gamePlayerOrderFulfillment'
-import {parseRewardItems} from '../../../../../components/reward-items-editor/rewardItems.ts'
+import {parseRewardItems} from '../../../../../components/reward-items-editor/rewardItems'
 import {
   FULFILLMENT_TYPE_OPTIONS,
   FULFILLMENT_STATUS_OPTIONS,

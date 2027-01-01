@@ -16,15 +16,15 @@
 
 <script lang="ts" setup name="systemJobCluster">
 import { computed } from 'vue';
-import { t } from '/@/i18n';
-import type { CrudColumnConfig } from '/@/components/crud-data-table/types';
-import { formatUnix } from '/@/utils/formatTime';
+import { t } from '../../../../../i18n';
+import type { CrudColumnConfig } from '../../../../../components/crud-data-table/types';
+import { formatUnix } from '../../../../../utils/formatTime';
 
 import {onMounted, reactive} from 'vue';
 
-import CrudDataTable from '/@/components/crud-data-table/index.vue';
+import CrudDataTable from '../../../../../components/crud-data-table/index.vue';
 import {systemJobJobClusterListGet} from '../../../../../api/systemJob';
-import {SystemJobClusterEntity} from '../../../../../api/_shared/data-contracts.ts';
+import {SystemJobClusterEntity} from '../../../../../api/_shared/data-contracts';
 
 const state = reactive({
   loading: false,
