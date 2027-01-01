@@ -18,7 +18,7 @@ public sealed class OnlineAssetMenuSeedTests
 
         Assert.Equal(MenuTypeEnum.Dir, container.Type);
         // ：在线运维是独立根目录，排序由共享契约固定。
-        Assert.Equal("/gmCenter", container.Path);
+        Assert.Equal("/application/:applicationId/gmCenter", container.Path);
         Assert.Equal(0, container.Pid);
         Assert.Equal("message.menu.gmCenter", container.TitleCode);
         Assert.Equal("在线运维", container.Title);
@@ -27,9 +27,9 @@ public sealed class OnlineAssetMenuSeedTests
     }
 
     [Theory]
-    [InlineData("route:onlineWalletLedger", "资产流水", "message.menu.onlineWalletLedger", 300, "/gmCenter/walletLedger", "/gmCenter/walletLedger/index")]
-    [InlineData("route:onlineTransactionDetail", "交易详情", "message.menu.onlineTransactionDetail", 400, "/gmCenter/transactionDetail", "/gmCenter/transactionDetail/index")]
-    [InlineData("route:onlineAssetAudit", "资产审计", "message.menu.onlineAssetAudit", 500, "/gmCenter/assetAudit", "/gmCenter/assetAudit/index")]
+    [InlineData("route:onlineWalletLedger", "资产流水", "message.menu.onlineWalletLedger", 300, "/application/:applicationId/gmCenter/walletLedger", "/application/gmCenter/walletLedger/index")]
+    [InlineData("route:onlineTransactionDetail", "交易详情", "message.menu.onlineTransactionDetail", 400, "/application/:applicationId/gmCenter/transactionDetail", "/application/gmCenter/transactionDetail/index")]
+    [InlineData("route:onlineAssetAudit", "资产审计", "message.menu.onlineAssetAudit", 500, "/application/:applicationId/gmCenter/assetAudit", "/application/gmCenter/assetAudit/index")]
     public void OnlineAssetMenus_Pages_UseOnlineOperationsPathsAndMatchLedgerSpec(
         string key, string title, string titleCode, int orderNo, string path, string component)
     {

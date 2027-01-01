@@ -18,7 +18,7 @@ public class GlobalMenuSeedFlatStructureTests
             Assert.Equal(StableSeedId.Menu(menu.Key!), menu.Id);
             Assert.Equal(0, menu.Pid);
             Assert.Equal(MenuTypeEnum.Dir, menu.Type);
-            Assert.Equal($"/{name}", menu.Path);
+            Assert.Equal(name == "audit" ? "/platform/audit" : $"/application/:applicationId/{name}", menu.Path);
             Assert.Equal($"message.menu.{name}", menu.TitleCode);
             Assert.Equal("Layout", menu.Component);
             Assert.True(menu.IsEnabled);
@@ -49,7 +49,7 @@ public class GlobalMenuSeedFlatStructureTests
     }
 
     [Fact]
-    public void FinalNavigation_UsesNineOrderedRootsAndFlatViewPrefixes()
+    public void FinalNavigation_UsesNineOrderedRootsAndScopedViewPrefixes()
     {
         var menus = GlobalMenuSeedData.BuildData();
         var expectedKeys = new[]
@@ -67,14 +67,17 @@ public class GlobalMenuSeedFlatStructureTests
         });
         var roots = topLevel.Where(menu => menu.Type != MenuTypeEnum.Button).OrderBy(menu => menu.OrderNo).ToArray();
         Assert.Equal(expectedKeys, roots.Select(menu => menu.Key));
-        Assert.Equal(prefixes.Select(prefix => $"/{prefix}"), roots.Select(menu => menu.Path));
+        Assert.Equal(prefixes.Select(prefix => prefix is "audit" or "system" ? $"/platform/{prefix}" : $"/application/:applicationId/{prefix}"), roots.Select(menu => menu.Path));
         Assert.Equal(Enumerable.Range(0, 9).Select(index => index * 100), roots.Select(menu => menu.OrderNo));
         foreach (var menu in menus.Where(menu => menu.Type != MenuTypeEnum.Button))
         {
-            Assert.Contains(menu.Path!.TrimStart('/').Split('/')[0], prefixes);
+            var segments = menu.Path!.Split('/');
+            Assert.Contains(segments[1], new[] { "platform", "application" });
+            var module = segments[1] == "application" ? segments[3] : segments[2];
+            Assert.Contains(module, prefixes);
             if (menu.Type == MenuTypeEnum.Menu && menu.Component?.StartsWith('/') == true)
             {
-                Assert.Contains(menu.Component.TrimStart('/').Split('/')[0], prefixes);
+                Assert.Equal(module, menu.Component.Split('/')[2]);
                 Assert.Equal(menu.Path.Split('/')[1], menu.Component.Split('/')[1]);
             }
         }

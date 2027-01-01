@@ -22,9 +22,9 @@ public sealed class OnlineConsoleMenuSeedTests
     }
 
     [Theory]
-    [InlineData("route:onlineDashboard", "在线总览", "message.menu.onlineDashboard", 50, "/gmCenter/onlineDashboard", "/gmCenter/onlineDashboard/index")]
-    [InlineData("route:onlinePlayerTimeline", "玩家时间线", "message.menu.onlinePlayerTimeline", 630, "/gmCenter/onlinePlayerTimeline", "/gmCenter/onlinePlayerTimeline/index")]
-    [InlineData("route:onlineAuditSearch", "统一审计检索", "message.menu.onlineAuditSearch", 640, "/gmCenter/onlineAuditSearch", "/gmCenter/onlineAuditSearch/index")]
+    [InlineData("route:onlineDashboard", "在线总览", "message.menu.onlineDashboard", 50, "/application/:applicationId/gmCenter/onlineDashboard", "/application/gmCenter/onlineDashboard/index")]
+    [InlineData("route:onlinePlayerTimeline", "玩家时间线", "message.menu.onlinePlayerTimeline", 630, "/application/:applicationId/gmCenter/onlinePlayerTimeline", "/application/gmCenter/onlinePlayerTimeline/index")]
+    [InlineData("route:onlineAuditSearch", "统一审计检索", "message.menu.onlineAuditSearch", 640, "/application/:applicationId/gmCenter/onlineAuditSearch", "/application/gmCenter/onlineAuditSearch/index")]
     public void OnlineConsoleMenus_Pages_UseOnlineOperationsPaths(
         string key, string title, string titleCode, int orderNo, string path, string component)
     {

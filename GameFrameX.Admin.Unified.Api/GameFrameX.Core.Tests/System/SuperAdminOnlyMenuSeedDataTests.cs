@@ -39,8 +39,8 @@ public class SuperAdminOnlyMenuSeedDataTests
         var captchaMenu = menus.Single(menu => menu.Name == "platformCaptchaConfig");
 
         Assert.Equal(systemMenu.Id, captchaMenu.Pid);
-        Assert.Equal("/system/platformCaptchaConfig", captchaMenu.Path);
-        Assert.Equal("/system/platformCaptchaConfig/index", captchaMenu.Component);
+        Assert.Equal("/platform/system/platformCaptchaConfig", captchaMenu.Path);
+        Assert.Equal("/platform/system/platformCaptchaConfig/index", captchaMenu.Component);
 
         var definition = MenuSeedCatalog.AllDefinitions.Single(u => u.Key == "route:platformCaptchaConfig");
         Assert.True(definition.SuperAdminOnly);
@@ -57,8 +57,8 @@ public class SuperAdminOnlyMenuSeedDataTests
         var rateLimitMenu = menus.Single(menu => menu.Name == "platformRateLimitConfig");
 
         Assert.Equal(globalConfigMenu.Id, rateLimitMenu.Pid);
-        Assert.Equal("/system/platformRateLimitConfig", rateLimitMenu.Path);
-        Assert.Equal("/system/platformRateLimitConfig/index", rateLimitMenu.Component);
+        Assert.Equal("/platform/system/platformRateLimitConfig", rateLimitMenu.Path);
+        Assert.Equal("/platform/system/platformRateLimitConfig/index", rateLimitMenu.Component);
 
         var definition = MenuSeedCatalog.AllDefinitions.Single(u => u.Key == "route:platformRateLimitConfig");
         Assert.True(definition.SuperAdminOnly);

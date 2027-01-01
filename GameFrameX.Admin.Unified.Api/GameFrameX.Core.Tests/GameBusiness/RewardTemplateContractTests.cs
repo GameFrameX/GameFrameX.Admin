@@ -60,13 +60,13 @@ public class RewardTemplateContractTests
         var templatePage = menus.Single(u => u.Key == "route:gameRewardTemplateEntity");
         var permissions = menus.Where(u => !string.IsNullOrEmpty(u.Permission)).Select(u => u.Permission!).ToHashSet(StringComparer.Ordinal);
 
-        Assert.Equal("/noticeCenter/reward", rewardRoot.Path);
+        Assert.Equal("/application/:applicationId/noticeCenter/reward", rewardRoot.Path);
         Assert.Equal(rewardRoot.Id, groupPage.Pid);
-        Assert.Equal("/noticeCenter/reward/gameRewardTemplateGroupEntity", groupPage.Path);
-        Assert.Equal("/noticeCenter/reward/gameRewardTemplateGroupEntity/index", groupPage.Component);
+        Assert.Equal("/application/:applicationId/noticeCenter/reward/gameRewardTemplateGroupEntity", groupPage.Path);
+        Assert.Equal("/application/noticeCenter/reward/gameRewardTemplateGroupEntity/index", groupPage.Component);
         Assert.Equal(rewardRoot.Id, templatePage.Pid);
-        Assert.Equal("/noticeCenter/reward/gameRewardTemplateEntity", templatePage.Path);
-        Assert.Equal("/noticeCenter/reward/gameRewardTemplateEntity/index", templatePage.Component);
+        Assert.Equal("/application/:applicationId/noticeCenter/reward/gameRewardTemplateEntity", templatePage.Path);
+        Assert.Equal("/application/noticeCenter/reward/gameRewardTemplateEntity/index", templatePage.Component);
 
         Assert.Contains("gameRewardTemplateGroup:Select", permissions);
         Assert.Contains("gameRewardTemplate:Select", permissions);
