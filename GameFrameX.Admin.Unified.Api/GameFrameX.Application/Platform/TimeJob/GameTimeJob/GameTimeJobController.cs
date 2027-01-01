@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.Platform.TimeJob.GameTimeJob;
 
-public sealed class GameTimeJobController : BaseController
+public sealed class GameTimeJobController : AdminController<GameTimeJobService>
 {
-    private readonly GameTimeJobService _service;
-
-    public GameTimeJobController(GameTimeJobService service)
+    public GameTimeJobController(GameTimeJobService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>手动任务显式写入已授权应用与发起账号，关联邮件必须同应用。</summary>

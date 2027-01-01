@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.Audit.Logging;
 
-public sealed class LogDiffController : BaseController
+public sealed class LogDiffController : AdminController<LogDiffService>
 {
-    private readonly LogDiffService _service;
-
-    public LogDiffController(LogDiffService service)
+    public LogDiffController(LogDiffService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>获取日志分页列表</summary>

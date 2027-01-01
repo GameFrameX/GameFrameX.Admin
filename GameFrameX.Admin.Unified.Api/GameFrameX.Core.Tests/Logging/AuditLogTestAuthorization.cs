@@ -1,4 +1,4 @@
-using GameFrameX.Core.Api;
+using GameFrameX.Core.Service;
 using GameFrameX.Core.Tests.Application;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Entity.Global;
@@ -40,9 +40,11 @@ internal sealed class AuditLogTestAuthorization : IDisposable
 
     public T For<T>(T service, string action) where T : class
     {
+        // 平台日志服务继承应用日志服务，调用方可能以基类类型持有实例。
+        var controllerBase = typeof(AdminController<>).MakeGenericType(service.GetType());
         var descriptor = Architecture.AdminEndpointGoldenSnapshotTests.Actions.Value.Single(candidate =>
             string.Equals(candidate.ActionName, action, StringComparison.OrdinalIgnoreCase)
-            && AdminServiceBinding.ServiceType(candidate) == service.GetType());
+            && candidate.ControllerTypeInfo.BaseType == controllerBase);
         var route = descriptor.AttributeRouteInfo!.Template!;
         if (descriptor.ControllerName.StartsWith("GlobalLog", StringComparison.Ordinal))
         {

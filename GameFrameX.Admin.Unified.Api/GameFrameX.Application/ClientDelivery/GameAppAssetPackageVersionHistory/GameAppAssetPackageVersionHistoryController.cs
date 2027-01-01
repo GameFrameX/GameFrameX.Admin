@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.ClientDelivery.GameAppAssetPackageVersionHistory;
 
-public sealed class GameAppAssetPackageVersionHistoryController : BaseController
+public sealed class GameAppAssetPackageVersionHistoryController : AdminController<GameAppAssetPackageVersionHistoryService>
 {
-    private readonly GameAppAssetPackageVersionHistoryService _service;
-
-    public GameAppAssetPackageVersionHistoryController(GameAppAssetPackageVersionHistoryService service)
+    public GameAppAssetPackageVersionHistoryController(GameAppAssetPackageVersionHistoryService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>分页查询</summary>

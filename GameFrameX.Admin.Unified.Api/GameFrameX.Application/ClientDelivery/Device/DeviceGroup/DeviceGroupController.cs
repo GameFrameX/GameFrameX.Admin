@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.ClientDelivery.Device.DeviceGroup;
 
-public sealed class DeviceGroupController : BaseController
+public sealed class DeviceGroupController : AdminController<DeviceGroupService>
 {
-    private readonly DeviceGroupService _service;
-
-    public DeviceGroupController(DeviceGroupService service)
+    public DeviceGroupController(DeviceGroupService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>增加设备码分组</summary>

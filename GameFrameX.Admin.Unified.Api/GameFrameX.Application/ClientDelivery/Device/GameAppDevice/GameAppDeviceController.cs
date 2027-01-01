@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.ClientDelivery.Device.GameAppDevice;
 
-public sealed class GameAppDeviceController : BaseController
+public sealed class GameAppDeviceController : AdminController<GameAppDeviceService>
 {
-    private readonly GameAppDeviceService _service;
-
-    public GameAppDeviceController(GameAppDeviceService service)
+    public GameAppDeviceController(GameAppDeviceService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>获取主库选择器列表。</summary>

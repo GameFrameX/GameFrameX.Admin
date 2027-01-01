@@ -9,13 +9,10 @@ using System.ComponentModel;
 namespace GameFrameX.Application.ClientDelivery.ChannelDefinition;
 
 [PlatformScoped]
-public sealed class GlobalChannelDefinitionController : BaseController
+public sealed class GlobalChannelDefinitionController : AdminController<GlobalChannelDefinitionService>
 {
-    private readonly GlobalChannelDefinitionService _service;
-
-    public GlobalChannelDefinitionController(GlobalChannelDefinitionService service)
+    public GlobalChannelDefinitionController(GlobalChannelDefinitionService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>删除渠道</summary>

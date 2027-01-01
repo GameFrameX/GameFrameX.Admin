@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.ClientDelivery.LoginTicket.GameLoginTicketKey;
 
-public sealed class GameLoginTicketKeyController : BaseController
+public sealed class GameLoginTicketKeyController : AdminController<GameLoginTicketKeyService>
 {
-    private readonly GameLoginTicketKeyService _service;
-
-    public GameLoginTicketKeyController(GameLoginTicketKeyService service)
+    public GameLoginTicketKeyController(GameLoginTicketKeyService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>分页查询签名密钥（仅公钥与元数据，私钥永不回显）。</summary>

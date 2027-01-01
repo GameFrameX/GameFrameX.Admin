@@ -10,13 +10,10 @@ using System.ComponentModel;
 namespace GameFrameX.Application.Audit.Logging;
 
 [PlatformScoped]
-public sealed class GlobalLogVisitController : BaseController
+public sealed class GlobalLogVisitController : AdminController<GlobalLogVisitService>
 {
-    private readonly GlobalLogVisitService _service;
-
-    public GlobalLogVisitController(GlobalLogVisitService service)
+    public GlobalLogVisitController(GlobalLogVisitService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>获取日志分页列表</summary>

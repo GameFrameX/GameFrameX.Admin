@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.NoticeCenter.GameRewardTemplate;
 
-public sealed class GameRewardTemplateController : BaseController
+public sealed class GameRewardTemplateController : AdminController<GameRewardTemplateService>
 {
-    private readonly GameRewardTemplateService _service;
-
-    public GameRewardTemplateController(GameRewardTemplateService service)
+    public GameRewardTemplateController(GameRewardTemplateService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>获取主库中启用的奖励模板。</summary>

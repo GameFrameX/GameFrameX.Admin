@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.Audit.Logging;
 
-public sealed class LogVisitController : BaseController
+public sealed class LogVisitController : AdminController<LogVisitService>
 {
-    private readonly LogVisitService _service;
-
-    public LogVisitController(LogVisitService service)
+    public LogVisitController(LogVisitService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>获取日志分页列表</summary>

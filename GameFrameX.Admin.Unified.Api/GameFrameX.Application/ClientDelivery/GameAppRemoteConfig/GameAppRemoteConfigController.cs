@@ -9,13 +9,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.ClientDelivery.GameAppRemoteConfig;
 
-public sealed class GameAppRemoteConfigController : BaseController
+public sealed class GameAppRemoteConfigController : AdminController<GameAppRemoteConfigService>
 {
-    private readonly GameAppRemoteConfigService _service;
-
-    public GameAppRemoteConfigController(GameAppRemoteConfigService service)
+    public GameAppRemoteConfigController(GameAppRemoteConfigService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>

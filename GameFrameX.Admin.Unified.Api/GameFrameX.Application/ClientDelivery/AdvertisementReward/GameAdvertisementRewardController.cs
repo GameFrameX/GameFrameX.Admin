@@ -10,13 +10,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.ClientDelivery.AdvertisementReward;
 
-public sealed class GameAdvertisementRewardController : BaseController
+public sealed class GameAdvertisementRewardController : AdminController<GameAdvertisementRewardService>
 {
-    private readonly GameAdvertisementRewardService _service;
-
-    public GameAdvertisementRewardController(GameAdvertisementRewardService service)
+    public GameAdvertisementRewardController(GameAdvertisementRewardService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>导出当前过滤条件下的账本列表（上限 1000 行；生成 Excel 文件）。</summary>

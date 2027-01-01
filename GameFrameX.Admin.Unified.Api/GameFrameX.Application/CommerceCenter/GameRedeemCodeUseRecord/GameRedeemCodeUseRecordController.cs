@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.CommerceCenter.GameRedeemCodeUseRecord;
 
-public sealed class GameRedeemCodeUseRecordController : BaseController
+public sealed class GameRedeemCodeUseRecordController : AdminController<GameRedeemCodeUseRecordService>
 {
-    private readonly GameRedeemCodeUseRecordService _service;
-
-    public GameRedeemCodeUseRecordController(GameRedeemCodeUseRecordService service)
+    public GameRedeemCodeUseRecordController(GameRedeemCodeUseRecordService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>获取区服下拉列表（AreaId 外键关联）</summary>

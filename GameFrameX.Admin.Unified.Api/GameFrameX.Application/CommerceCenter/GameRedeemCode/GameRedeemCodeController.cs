@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.CommerceCenter.GameRedeemCode;
 
-public sealed class GameRedeemCodeController : BaseController
+public sealed class GameRedeemCodeController : AdminController<GameRedeemCodeService>
 {
-    private readonly GameRedeemCodeService _service;
-
-    public GameRedeemCodeController(GameRedeemCodeService service)
+    public GameRedeemCodeController(GameRedeemCodeService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>新增</summary>

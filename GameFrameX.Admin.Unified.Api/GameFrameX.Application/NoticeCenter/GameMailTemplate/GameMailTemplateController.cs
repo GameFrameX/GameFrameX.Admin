@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.NoticeCenter.GameMailTemplate;
 
-public sealed class GameMailTemplateController : BaseController
+public sealed class GameMailTemplateController : AdminController<GameMailTemplateService>
 {
-    private readonly GameMailTemplateService _service;
-
-    public GameMailTemplateController(GameMailTemplateService service)
+    public GameMailTemplateController(GameMailTemplateService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>获取选择器列表</summary>

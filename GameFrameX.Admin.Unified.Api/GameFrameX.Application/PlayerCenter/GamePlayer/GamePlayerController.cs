@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.PlayerCenter.GamePlayer;
 
-public sealed class GamePlayerController : BaseController
+public sealed class GamePlayerController : AdminController<GamePlayerService>
 {
-    private readonly GamePlayerService _service;
-
-    public GamePlayerController(GamePlayerService service)
+    public GamePlayerController(GamePlayerService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>分页查询游戏角色（含 PlayerId 回填）</summary>

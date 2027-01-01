@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.ClientDelivery.Security.AppSignatureKey;
 
-public sealed class AppSignatureKeyController : BaseController
+public sealed class AppSignatureKeyController : AdminController<AppSignatureKeyService>
 {
-    private readonly AppSignatureKeyService _service;
-
-    public AppSignatureKeyController(AppSignatureKeyService service)
+    public AppSignatureKeyController(AppSignatureKeyService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>分页查询签名密钥（元数据，密钥固定脱敏 ******，明文永不回显）。</summary>

@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.PlayerCenter.GameUser;
 
-public sealed class GameUserController : BaseController
+public sealed class GameUserController : AdminController<GameUserService>
 {
-    private readonly GameUserService _service;
-
-    public GameUserController(GameUserService service)
+    public GameUserController(GameUserService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>按当前应用的有效档案读取共享身份展示字段，停用档案按不存在处理。</summary>

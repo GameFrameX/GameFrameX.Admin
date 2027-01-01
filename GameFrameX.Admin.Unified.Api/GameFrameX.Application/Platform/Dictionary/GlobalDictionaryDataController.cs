@@ -9,13 +9,10 @@ using System.ComponentModel;
 namespace GameFrameX.Application.Platform.Dictionary;
 
 [PlatformScoped]
-public sealed class GlobalDictionaryDataController : BaseController
+public sealed class GlobalDictionaryDataController : AdminController<GlobalDictionaryDataService>
 {
-    private readonly GlobalDictionaryDataService _service;
-
-    public GlobalDictionaryDataController(GlobalDictionaryDataService service)
+    public GlobalDictionaryDataController(GlobalDictionaryDataService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>获取字典值分页列表</summary>

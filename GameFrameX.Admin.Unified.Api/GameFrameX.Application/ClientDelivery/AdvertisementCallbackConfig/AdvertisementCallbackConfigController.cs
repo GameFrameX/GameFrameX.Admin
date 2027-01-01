@@ -9,13 +9,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.ClientDelivery.AdvertisementCallbackConfig;
 
-public sealed class AdvertisementCallbackConfigController : BaseController
+public sealed class AdvertisementCallbackConfigController : AdminController<AdvertisementCallbackConfigService>
 {
-    private readonly AdvertisementCallbackConfigService _service;
-
-    public AdvertisementCallbackConfigController(AdvertisementCallbackConfigService service)
+    public AdvertisementCallbackConfigController(AdvertisementCallbackConfigService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>取得当前应用已授权广告配置动作的字段描述，返回元数据前实时验证该独立入口权限。</summary>

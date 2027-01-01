@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.ServerCenter.GameDockerTag;
 
-public sealed class GameDockerTagController : BaseController
+public sealed class GameDockerTagController : AdminController<GameDockerTagService>
 {
-    private readonly GameDockerTagService _service;
-
-    public GameDockerTagController(GameDockerTagService service)
+    public GameDockerTagController(GameDockerTagService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>获取选择器列表</summary>

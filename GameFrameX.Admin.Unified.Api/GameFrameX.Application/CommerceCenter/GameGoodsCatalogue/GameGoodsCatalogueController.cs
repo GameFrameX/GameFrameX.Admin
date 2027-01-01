@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.CommerceCenter.GameGoodsCatalogue;
 
-public sealed class GameGoodsCatalogueController : BaseController
+public sealed class GameGoodsCatalogueController : AdminController<GameGoodsCatalogueService>
 {
-    private readonly GameGoodsCatalogueService _service;
-
-    public GameGoodsCatalogueController(GameGoodsCatalogueService service)
+    public GameGoodsCatalogueController(GameGoodsCatalogueService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>获取选择器列表</summary>

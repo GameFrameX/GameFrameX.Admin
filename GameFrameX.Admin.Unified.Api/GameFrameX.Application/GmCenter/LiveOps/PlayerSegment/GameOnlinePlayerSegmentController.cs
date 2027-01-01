@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.GmCenter.LiveOps.PlayerSegment;
 
-public sealed class GameOnlinePlayerSegmentController : BaseController
+public sealed class GameOnlinePlayerSegmentController : AdminController<GameOnlinePlayerSegmentService>
 {
-    private readonly GameOnlinePlayerSegmentService _service;
-
-    public GameOnlinePlayerSegmentController(GameOnlinePlayerSegmentService service)
+    public GameOnlinePlayerSegmentController(GameOnlinePlayerSegmentService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>删除：已被灰度版本行引用（任一状态）的分群不可删除——版本行是不可变审计历史，引用悬空会破坏回溯。</summary>

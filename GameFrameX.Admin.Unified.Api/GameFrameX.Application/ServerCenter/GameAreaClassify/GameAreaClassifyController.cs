@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.ServerCenter.GameAreaClassify;
 
-public sealed class GameAreaClassifyController : BaseController
+public sealed class GameAreaClassifyController : AdminController<GameAreaClassifyService>
 {
-    private readonly GameAreaClassifyService _service;
-
-    public GameAreaClassifyController(GameAreaClassifyService service)
+    public GameAreaClassifyController(GameAreaClassifyService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>获取选择器列表</summary>

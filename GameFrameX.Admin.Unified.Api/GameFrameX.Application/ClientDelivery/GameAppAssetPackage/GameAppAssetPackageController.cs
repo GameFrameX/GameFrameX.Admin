@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.ClientDelivery.GameAppAssetPackage;
 
-public sealed class GameAppAssetPackageController : BaseController
+public sealed class GameAppAssetPackageController : AdminController<GameAppAssetPackageService>
 {
-    private readonly GameAppAssetPackageService _service;
-
-    public GameAppAssetPackageController(GameAppAssetPackageService service)
+    public GameAppAssetPackageController(GameAppAssetPackageService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>获取主库中的资源包选择器列表。</summary>

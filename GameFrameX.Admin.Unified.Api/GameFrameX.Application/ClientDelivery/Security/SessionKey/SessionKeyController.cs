@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.ClientDelivery.Security.SessionKey;
 
-public sealed class SessionKeyController : BaseController
+public sealed class SessionKeyController : AdminController<SessionKeyService>
 {
-    private readonly SessionKeyService _service;
-
-    public SessionKeyController(SessionKeyService service)
+    public SessionKeyController(SessionKeyService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>分页查询会话密钥（元数据，密钥固定脱敏 ******，明文永不回显）。</summary>

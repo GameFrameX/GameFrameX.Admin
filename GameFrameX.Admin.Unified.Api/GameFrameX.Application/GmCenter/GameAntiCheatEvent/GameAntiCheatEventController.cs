@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.GmCenter.GameAntiCheatEvent;
 
-public sealed class GameAntiCheatEventController : BaseController
+public sealed class GameAntiCheatEventController : AdminController<GameAntiCheatEventService>
 {
-    private readonly GameAntiCheatEventService _service;
-
-    public GameAntiCheatEventController(GameAntiCheatEventService service)
+    public GameAntiCheatEventController(GameAntiCheatEventService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>逐次验证事件读取动作，在分页计数前限定当前应用与业务筛选条件。</summary>

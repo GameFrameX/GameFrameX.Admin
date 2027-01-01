@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.NoticeCenter.GameBannerAnnouncement;
 
-public sealed class GameBannerAnnouncementController : BaseController
+public sealed class GameBannerAnnouncementController : AdminController<GameBannerAnnouncementService>
 {
-    private readonly GameBannerAnnouncementService _service;
-
-    public GameBannerAnnouncementController(GameBannerAnnouncementService service)
+    public GameBannerAnnouncementController(GameBannerAnnouncementService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>新增</summary>

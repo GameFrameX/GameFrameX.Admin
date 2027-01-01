@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.PlayerCenter.GamePenaltyAppeal;
 
-public sealed class GamePenaltyAppealController : BaseController
+public sealed class GamePenaltyAppealController : AdminController<GamePenaltyAppealService>
 {
-    private readonly GamePenaltyAppealService _service;
-
-    public GamePenaltyAppealController(GamePenaltyAppealService service)
+    public GamePenaltyAppealController(GamePenaltyAppealService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>提交申诉：在已授权应用的处罚父链快照确认内校验生效状态和待审重复（并发新增同一处罚的申诉在提交时冲突重试，重试后复查到重复即拒绝）；Status 服务端强制为 Pending。</summary>

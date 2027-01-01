@@ -9,13 +9,10 @@ using System.ComponentModel;
 namespace GameFrameX.Application.ClientDelivery.ObjectStorageConfig;
 
 [PlatformScoped]
-public sealed class ObjectStorageConfigController : BaseController
+public sealed class ObjectStorageConfigController : AdminController<ObjectStorageConfigService>
 {
-    private readonly ObjectStorageConfigService _service;
-
-    public ObjectStorageConfigController(ObjectStorageConfigService service)
+    public ObjectStorageConfigController(ObjectStorageConfigService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>新增配置。校验 Provider 已注册、规范化 ConfigJson；若启用则在事务内停用其它配置。</summary>

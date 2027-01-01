@@ -9,13 +9,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.NoticeCenter.GameMailCampaign;
 
-public sealed class GameMailCampaignController : BaseController
+public sealed class GameMailCampaignController : AdminController<GameMailCampaignService>
 {
-    private readonly GameMailCampaignService _service;
-
-    public GameMailCampaignController(GameMailCampaignService service)
+    public GameMailCampaignController(GameMailCampaignService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>运营邮件活动详情与列表共享有效区服归属判定，跨应用、无归属或父区服已跨应用/软删的记录均按不存在返回 404。</summary>

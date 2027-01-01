@@ -9,13 +9,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.PlayerCenter.GamePenalty;
 
-public sealed class GamePenaltyController : BaseController
+public sealed class GamePenaltyController : AdminController<GamePenaltyService>
 {
-    private readonly GamePenaltyService _service;
-
-    public GamePenaltyController(GamePenaltyService service)
+    public GamePenaltyController(GamePenaltyService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>新增处罚。审计字段服务端强制。</summary>

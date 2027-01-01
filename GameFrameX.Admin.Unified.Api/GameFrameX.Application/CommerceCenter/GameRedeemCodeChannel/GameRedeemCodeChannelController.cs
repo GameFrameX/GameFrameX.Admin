@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.CommerceCenter.GameRedeemCodeChannel;
 
-public sealed class GameRedeemCodeChannelController : BaseController
+public sealed class GameRedeemCodeChannelController : AdminController<GameRedeemCodeChannelService>
 {
-    private readonly GameRedeemCodeChannelService _service;
-
-    public GameRedeemCodeChannelController(GameRedeemCodeChannelService service)
+    public GameRedeemCodeChannelController(GameRedeemCodeChannelService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>获取选择器列表</summary>

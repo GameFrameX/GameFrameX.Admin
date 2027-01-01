@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.ClientDelivery.GameAppServerConfig;
 
-public sealed class GameAppServerConfigController : BaseController
+public sealed class GameAppServerConfigController : AdminController<GameAppServerConfigService>
 {
-    private readonly GameAppServerConfigService _service;
-
-    public GameAppServerConfigController(GameAppServerConfigService service)
+    public GameAppServerConfigController(GameAppServerConfigService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>新增</summary>

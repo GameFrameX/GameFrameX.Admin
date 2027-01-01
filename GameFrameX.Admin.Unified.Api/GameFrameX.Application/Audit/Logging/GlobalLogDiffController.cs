@@ -10,13 +10,10 @@ using System.ComponentModel;
 namespace GameFrameX.Application.Audit.Logging;
 
 [PlatformScoped]
-public sealed class GlobalLogDiffController : BaseController
+public sealed class GlobalLogDiffController : AdminController<GlobalLogDiffService>
 {
-    private readonly GlobalLogDiffService _service;
-
-    public GlobalLogDiffController(GlobalLogDiffService service)
+    public GlobalLogDiffController(GlobalLogDiffService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>获取日志分页列表</summary>

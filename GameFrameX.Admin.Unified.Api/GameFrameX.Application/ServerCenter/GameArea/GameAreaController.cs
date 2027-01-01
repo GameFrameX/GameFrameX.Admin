@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.ServerCenter.GameArea;
 
-public sealed class GameAreaController : BaseController
+public sealed class GameAreaController : AdminController<GameAreaService>
 {
-    private readonly GameAreaService _service;
-
-    public GameAreaController(GameAreaService service)
+    public GameAreaController(GameAreaService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>详情：绕过全局过滤器读取（禁用区服 IsEnabled=false 会被 ISafeEnabledFilter 隐藏，详情页必须可见）。</summary>

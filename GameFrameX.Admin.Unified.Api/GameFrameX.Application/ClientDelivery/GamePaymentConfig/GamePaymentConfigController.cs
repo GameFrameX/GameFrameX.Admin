@@ -9,13 +9,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.ClientDelivery.GamePaymentConfig;
 
-public sealed class GamePaymentConfigController : BaseController
+public sealed class GamePaymentConfigController : AdminController<GamePaymentConfigService>
 {
-    private readonly GamePaymentConfigService _service;
-
-    public GamePaymentConfigController(GamePaymentConfigService service)
+    public GamePaymentConfigController(GamePaymentConfigService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>移除前复核所有版本的订单引用，和分包模式变更串行化。</summary>

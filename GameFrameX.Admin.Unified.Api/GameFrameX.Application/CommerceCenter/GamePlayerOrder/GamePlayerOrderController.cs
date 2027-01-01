@@ -10,13 +10,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 
-public sealed class GamePlayerOrderController : BaseController
+public sealed class GamePlayerOrderController : AdminController<GamePlayerOrderService>
 {
-    private readonly GamePlayerOrderService _service;
-
-    public GamePlayerOrderController(GamePlayerOrderService service)
+    public GamePlayerOrderController(GamePlayerOrderService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>按当前应用的订单查看权与独立导出权生成受控 Excel 导出文件并持久化文件记录（不提供静态直链）。</summary>

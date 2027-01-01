@@ -1,5 +1,5 @@
 using System.Linq.Expressions;
-using GameFrameX.Core.Api;
+using Microsoft.AspNetCore.Mvc.Controllers;
 using GameFrameX.Core.Service.Application;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Core.Service.Business;
@@ -58,6 +58,22 @@ public class BaseService<T> where T : EntityBasic, new()
         return Expression.Lambda<Action<T, long>>(Expression.Assign(Expression.Property(entity, ApplicationOwnedEntities.ApplicationIdentifierMember), applicationId), entity, applicationId).Compile();
     }
 
+    /// <summary>仅接受当前 MVC 动作声明的主服务，防止同名动作跨模块借用权限。</summary>
+    protected ControllerActionDescriptor RequireControllerAction(HttpContext? context, string action)
+    {
+        var descriptor = context?.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>();
+        var controller = descriptor?.ControllerTypeInfo?.BaseType;
+        if (descriptor == null || string.IsNullOrWhiteSpace(descriptor.AttributeRouteInfo?.Template)
+            || !string.Equals(descriptor.ActionName, action, StringComparison.OrdinalIgnoreCase)
+            || controller?.IsGenericType != true || controller.GetGenericTypeDefinition() != typeof(AdminController<>)
+            || controller.GenericTypeArguments[0] != GetType())
+        {
+            throw BusinessError.Oh(AuthErrorCode.Unauthorized).StatusCode(403);
+        }
+
+        return descriptor;
+    }
+
     /// <summary>按真实实体分类校验写动作；后台调用必须携带持久化的应用、发起账号与原始路由。</summary>
     protected async Task<long?> RequireMutationApplicationAsync(string action, long? applicationId = null, long? userId = null, string? route = null)
     {
@@ -69,7 +85,7 @@ public class BaseService<T> where T : EntityBasic, new()
         var httpContext = new HttpContextAccessor().HttpContext;
         if (httpContext != null)
         {
-            var descriptor = AdminServiceBinding.RequireAction(httpContext, GetType(), action);
+            var descriptor = RequireControllerAction(httpContext, action);
             var template = descriptor.AttributeRouteInfo!.Template!;
             if (route != null && Authorization.ApiEndpointIdentity.NormalizeRoutePath(route) != Authorization.ApiEndpointIdentity.NormalizeRoutePath(template))
             {
@@ -150,7 +166,7 @@ public class BaseService<T> where T : EntityBasic, new()
     /// <summary>纯读动作每次重新校验实际路由，平台实体不从同名字段推断应用归属。</summary>
     protected Task<long> RequireReadApplicationAsync(string action, string httpMethod = "POST")
     {
-        var descriptor = AdminServiceBinding.RequireAction(new HttpContextAccessor().HttpContext, GetType(), action);
+        var descriptor = RequireControllerAction(new HttpContextAccessor().HttpContext, action);
         return ApplicationReadGuard.RequireAsync(Repository.Context, descriptor.AttributeRouteInfo!.Template!, httpMethod);
     }
 

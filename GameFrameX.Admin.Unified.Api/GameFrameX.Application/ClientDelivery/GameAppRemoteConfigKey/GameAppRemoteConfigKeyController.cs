@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.ClientDelivery.GameAppRemoteConfigKey;
 
-public sealed class GameAppRemoteConfigKeyController : BaseController
+public sealed class GameAppRemoteConfigKeyController : AdminController<GameAppRemoteConfigKeyService>
 {
-    private readonly GameAppRemoteConfigKeyService _service;
-
-    public GameAppRemoteConfigKeyController(GameAppRemoteConfigKeyService service)
+    public GameAppRemoteConfigKeyController(GameAppRemoteConfigKeyService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>新增</summary>

@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.ClientDelivery.GameAppAssetPackageVersion;
 
-public sealed class GameAppAssetPackageVersionController : BaseController
+public sealed class GameAppAssetPackageVersionController : AdminController<GameAppAssetPackageVersionService>
 {
-    private readonly GameAppAssetPackageVersionService _service;
-
-    public GameAppAssetPackageVersionController(GameAppAssetPackageVersionService service)
+    public GameAppAssetPackageVersionController(GameAppAssetPackageVersionService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>获取当前分包下可选的资源版本列表。</summary>

@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.CommerceCenter.GameCommodity;
 
-public sealed class GameCommodityController : BaseController
+public sealed class GameCommodityController : AdminController<GameCommodityService>
 {
-    private readonly GameCommodityService _service;
-
-    public GameCommodityController(GameCommodityService service)
+    public GameCommodityController(GameCommodityService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>新增</summary>

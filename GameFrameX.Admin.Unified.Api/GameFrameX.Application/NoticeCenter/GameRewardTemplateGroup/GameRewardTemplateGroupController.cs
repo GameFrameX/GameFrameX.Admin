@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.NoticeCenter.GameRewardTemplateGroup;
 
-public sealed class GameRewardTemplateGroupController : BaseController
+public sealed class GameRewardTemplateGroupController : AdminController<GameRewardTemplateGroupService>
 {
-    private readonly GameRewardTemplateGroupService _service;
-
-    public GameRewardTemplateGroupController(GameRewardTemplateGroupService service)
+    public GameRewardTemplateGroupController(GameRewardTemplateGroupService service) : base(service)
     {
-        _service = service;
     }
 
     [HttpPost]

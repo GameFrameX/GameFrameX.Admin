@@ -9,13 +9,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.NoticeCenter.GameAnnouncement;
 
-public sealed class GameAnnouncementController : BaseController
+public sealed class GameAnnouncementController : AdminController<GameAnnouncementService>
 {
-    private readonly GameAnnouncementService _service;
-
-    public GameAnnouncementController(GameAnnouncementService service)
+    public GameAnnouncementController(GameAnnouncementService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>

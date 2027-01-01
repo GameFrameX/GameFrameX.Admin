@@ -9,13 +9,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.Audit.Logging;
 
-public sealed class LogExceptionController : BaseController
+public sealed class LogExceptionController : AdminController<LogExceptionService>
 {
-    private readonly LogExceptionService _service;
-
-    public LogExceptionController(LogExceptionService service)
+    public LogExceptionController(LogExceptionService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>导出异常日志</summary>

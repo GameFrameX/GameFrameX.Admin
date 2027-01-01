@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.GmCenter.GameReport;
 
-public sealed class GameReportController : BaseController
+public sealed class GameReportController : AdminController<GameReportService>
 {
-    private readonly GameReportService _service;
-
-    public GameReportController(GameReportService service)
+    public GameReportController(GameReportService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>录入举报：Status/HandlerId 服务端强制。</summary>

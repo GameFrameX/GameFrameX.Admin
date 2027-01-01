@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.NoticeCenter.GameMail;
 
-public sealed class GameMailController : BaseController
+public sealed class GameMailController : AdminController<GameMailService>
 {
-    private readonly GameMailService _service;
-
-    public GameMailController(GameMailService service)
+    public GameMailController(GameMailService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>

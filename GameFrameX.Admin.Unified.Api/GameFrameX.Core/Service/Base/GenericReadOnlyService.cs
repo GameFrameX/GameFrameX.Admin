@@ -149,7 +149,7 @@ public abstract class GenericReadOnlyService<TEntity, TResponse, TPageRequest>
         }
 
         var payload = await DataExportHelper.BuildExcelPayloadAsync(rows, columns, fileSuffix);
-        var descriptor = AdminServiceBinding.RequireAction(new HttpContextAccessor().HttpContext, GetType(), CrudActionRoutes.Export);
+        var descriptor = RequireControllerAction(new HttpContextAccessor().HttpContext, CrudActionRoutes.Export);
         var sourceModule = System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(descriptor.ControllerName);
         await ExportFilePersistence.TryPersistAsync(Repository.Context, sourceModule, payload);
         return DataExportHelper.BuildFileStreamResult(payload);

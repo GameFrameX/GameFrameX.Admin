@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.ClientDelivery.FeatureSwitch;
 
-public sealed class GameAppFeatureSwitchController : BaseController
+public sealed class GameAppFeatureSwitchController : AdminController<GameAppFeatureSwitchService>
 {
-    private readonly GameAppFeatureSwitchService _service;
-
-    public GameAppFeatureSwitchController(GameAppFeatureSwitchService service)
+    public GameAppFeatureSwitchController(GameAppFeatureSwitchService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>新增</summary>

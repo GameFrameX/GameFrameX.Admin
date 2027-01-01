@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.CommerceCenter.GameWebShopOrder;
 
-public sealed class GameWebShopOrderController : BaseController
+public sealed class GameWebShopOrderController : AdminController<GameWebShopOrderService>
 {
-    private readonly GameWebShopOrderService _service;
-
-    public GameWebShopOrderController(GameWebShopOrderService service)
+    public GameWebShopOrderController(GameWebShopOrderService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>

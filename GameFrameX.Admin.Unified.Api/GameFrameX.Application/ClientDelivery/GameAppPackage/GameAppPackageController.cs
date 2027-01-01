@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.ClientDelivery.GameAppPackage;
 
-public sealed class GameAppPackageController : BaseController
+public sealed class GameAppPackageController : AdminController<GameAppPackageService>
 {
-    private readonly GameAppPackageService _service;
-
-    public GameAppPackageController(GameAppPackageService service)
+    public GameAppPackageController(GameAppPackageService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>获取分包选择器列表。</summary>

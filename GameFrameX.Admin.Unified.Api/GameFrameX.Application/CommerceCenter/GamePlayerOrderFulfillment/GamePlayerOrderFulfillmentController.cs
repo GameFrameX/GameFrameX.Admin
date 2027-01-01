@@ -10,13 +10,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.CommerceCenter.GamePlayerOrderFulfillment;
 
-public sealed class GamePlayerOrderFulfillmentController : BaseController
+public sealed class GamePlayerOrderFulfillmentController : AdminController<GamePlayerOrderFulfillmentService>
 {
-    private readonly GamePlayerOrderFulfillmentService _service;
-
-    public GamePlayerOrderFulfillmentController(GamePlayerOrderFulfillmentService service)
+    public GamePlayerOrderFulfillmentController(GamePlayerOrderFulfillmentService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>账本详情：强制校验当前应用成员身份、详情动作权限及有效区服归属，跨应用与损坏关联均按不存在返回 404。</summary>

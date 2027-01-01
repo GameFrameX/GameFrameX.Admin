@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.ClientDelivery.GameAppReleaseVersion;
 
-public sealed class GameAppReleaseVersionController : BaseController
+public sealed class GameAppReleaseVersionController : AdminController<GameAppReleaseVersionService>
 {
-    private readonly GameAppReleaseVersionService _service;
-
-    public GameAppReleaseVersionController(GameAppReleaseVersionService service)
+    public GameAppReleaseVersionController(GameAppReleaseVersionService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>新增</summary>

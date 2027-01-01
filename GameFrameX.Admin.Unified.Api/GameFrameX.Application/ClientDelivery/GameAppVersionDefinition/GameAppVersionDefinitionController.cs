@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.ClientDelivery.GameAppVersionDefinition;
 
-public sealed class GameAppVersionDefinitionController : BaseController
+public sealed class GameAppVersionDefinitionController : AdminController<GameAppVersionDefinitionService>
 {
-    private readonly GameAppVersionDefinitionService _service;
-
-    public GameAppVersionDefinitionController(GameAppVersionDefinitionService service)
+    public GameAppVersionDefinitionController(GameAppVersionDefinitionService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>获取主库版本定义选择器列表。</summary>

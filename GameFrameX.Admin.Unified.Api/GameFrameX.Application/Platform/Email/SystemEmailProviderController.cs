@@ -9,13 +9,10 @@ using System.ComponentModel;
 namespace GameFrameX.Application.Platform.Email;
 
 [PlatformScoped]
-public sealed class SystemEmailProviderController : BaseController
+public sealed class SystemEmailProviderController : AdminController<SystemEmailProviderService>
 {
-    private readonly SystemEmailProviderService _service;
-
-    public SystemEmailProviderController(SystemEmailProviderService service)
+    public SystemEmailProviderController(SystemEmailProviderService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>

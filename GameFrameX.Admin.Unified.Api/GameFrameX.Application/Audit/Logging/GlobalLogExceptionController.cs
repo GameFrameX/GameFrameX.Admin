@@ -11,13 +11,10 @@ using System.ComponentModel;
 namespace GameFrameX.Application.Audit.Logging;
 
 [PlatformScoped]
-public sealed class GlobalLogExceptionController : BaseController
+public sealed class GlobalLogExceptionController : AdminController<GlobalLogExceptionService>
 {
-    private readonly GlobalLogExceptionService _service;
-
-    public GlobalLogExceptionController(GlobalLogExceptionService service)
+    public GlobalLogExceptionController(GlobalLogExceptionService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>导出异常日志</summary>

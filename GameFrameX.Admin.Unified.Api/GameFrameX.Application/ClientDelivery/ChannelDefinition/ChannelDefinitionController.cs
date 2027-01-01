@@ -10,13 +10,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.ClientDelivery.ChannelDefinition;
 
-public sealed class ChannelDefinitionController : BaseController
+public sealed class ChannelDefinitionController : AdminController<ChannelDefinitionService>
 {
-    private readonly ChannelDefinitionService _service;
-
-    public ChannelDefinitionController(ChannelDefinitionService service)
+    public ChannelDefinitionController(ChannelDefinitionService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>获取当前用户可用渠道</summary>

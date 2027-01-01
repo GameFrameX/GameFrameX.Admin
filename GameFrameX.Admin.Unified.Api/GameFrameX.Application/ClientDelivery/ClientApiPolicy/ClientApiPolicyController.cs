@@ -8,13 +8,10 @@ using System.ComponentModel;
 
 namespace GameFrameX.Application.ClientDelivery.ClientApiPolicy;
 
-public sealed class ClientApiPolicyController : BaseController
+public sealed class ClientApiPolicyController : AdminController<ClientApiPolicyService>
 {
-    private readonly ClientApiPolicyService _service;
-
-    public ClientApiPolicyController(ClientApiPolicyService service)
+    public ClientApiPolicyController(ClientApiPolicyService service) : base(service)
     {
-        _service = service;
     }
 
     /// <summary>
