@@ -10,6 +10,17 @@ namespace GameFrameX.Entity.Business.Game.App;
 [IncrementTable]
 public class GameAppPackageEntity : EntityBasicSelect
 {
+    /// <summary>微信登录凭据来源分包，零表示按本包原有凭据规则读取。</summary>
+    [SugarColumn(ColumnDescription = "微信登录来源", IsNullable = true)]
+    public long? WeChatLoginSourceId { get; set; }
+
+    /// <summary>登录授权白名单，未配置时拒绝登录。</summary>
+    [SugarColumn(ColumnDescription = "登录授权", IsNullable = true, Length = 2048)]
+    public string? LoginGrants { get; set; }
+
+    /// <summary>玩家会话和订单使用的固定区服。</summary>
+    [SugarColumn(ColumnDescription = "登录区服", IsNullable = true)]
+    public long? LoginAreaId { get; set; }
     /// <summary>分包所属应用，父包和业务渠道须属于同一应用。</summary>
     [SugarColumn(ColumnDescription = "应用Id")]
     public long ApplicationId { get; set; }

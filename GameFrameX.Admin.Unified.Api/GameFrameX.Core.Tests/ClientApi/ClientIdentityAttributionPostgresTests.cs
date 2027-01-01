@@ -608,9 +608,7 @@ public sealed class ClientIdentityAttributionPostgresTests
             var configuration = new Microsoft.Extensions.Configuration.ConfigurationManager();
             foreach (var package in database.Queryable<GameAppPackageEntity>().ToList())
             {
-                var section = $"GameSessionLogin:{package.Id}:Channels:store";
-                configuration[section + ":ApplicationId"] = package.ApplicationId.ToString();
-                foreach (var provider in new[] { "password", "session", "binding" }) configuration[section + ":Providers:" + provider] = "true";
+                LoginSettingsFixture.Configure(database, package.ApplicationId, package.Id, "store:password,store:binding,store:session");
             }
 
             services.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(configuration);

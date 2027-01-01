@@ -32,7 +32,7 @@ public partial class GamePlayerOrderController
         {
             var area = GamePlayerOrderScopeResolver.ReadCanonicalId(request.AreaId);
             var playerId = GamePlayerOrderScopeResolver.ReadCanonicalId(request.PlayerId);
-            if (area != services.GetRequiredService<IConfiguration>().GetValue<long>($"GameSessionLogin:{package}:AreaId") ||
+            if (area != await GameFrameX.Core.Service.Application.ApplicationResourceQuery.LoginAreaAsync(database, application, package) ||
                 await new ApplicationRuntimeResolver(database).RequireAsync(context, package, area) != application)
                 return ClientApiEnvelope.Forbidden();
             var player = await database.Queryable<GamePlayerEntity>().FirstAsync(row => row.Id == playerId &&

@@ -195,15 +195,8 @@ public sealed class GameSessionLoginTests
             builder.Services.AddScoped<IGamePlayerOrderChannelBinding, GamePlayerOrderChannelBinding>();
             builder.Services.AddScoped<IPurchasePaymentPayloadProvider, WeChatMiniGamePaymentPayloadProvider>();
             builder.WebHost.UseTestServer();
-            builder.Configuration["GameSessionLogin:701:Channels:wechatminigame:ApplicationId"] = application.ToString();
-            builder.Configuration["GameSessionLogin:701:Channels:wechatminigame:Providers:wechatminigame"] = "true";
-            builder.Configuration["GameSessionLogin:701:Channels:wechatminigame:Providers:session"] = "true";
-            builder.Configuration["GameSessionLogin:701:Channels:device:ApplicationId"] = application.ToString();
-            builder.Configuration["GameSessionLogin:701:Channels:device:Providers:device"] = "true";
-            builder.Configuration["GameSessionLogin:701:Channels:device:Providers:session"] = "true";
-            builder.Configuration["GameSessionLogin:702:Channels:device:ApplicationId"] = "12002";
-            builder.Configuration["GameSessionLogin:702:Channels:device:Providers:device"] = "true";
-            builder.Configuration["GameSessionLogin:702:Channels:device:Providers:session"] = "true";
+            LoginSettingsFixture.Configure(database.MainDb, application, 701, "device:device,device:session,wechatminigame:wechatminigame,wechatminigame:session", 901);
+            LoginSettingsFixture.Configure(database.MainDb, 12002, 702, "device:device,device:session");
             builder.Services.AddSingleton(new ApplicationPlayerProfileService(database.MainDb));
             builder.Services.AddSingleton(new GameUserPasswordService());
             builder.Services.AddSingleton<IGameLoginTicketKeyResolver>(new Keys(signing));
@@ -217,7 +210,6 @@ public sealed class GameSessionLoginTests
                     Enabled = true, Environment = "release", EffectivePackageId = 701, VersionId = 802,
                     AppKey = "fixture", ZoneId = "1", OfferId = "100", Platform = "android"
                 }));
-            builder.Configuration["GameSessionLogin:701:AreaId"] = "901";
             var transport = new RegistrationTransport();
             builder.Services.AddHttpClient(nameof(GamePlayerSessionService)).ConfigurePrimaryHttpMessageHandler(() => transport);
             builder.Services.AddMainDatabase(database.MainDb);
@@ -275,11 +267,11 @@ public sealed class GameSessionLoginTests
                     }
 
                     async Task<GameAccountLoginResponse?> Submit(string provider, string credential, string channel,
-                        HttpStatusCode expected = HttpStatusCode.OK)
+                        HttpStatusCode expected = HttpStatusCode.OK, long package = 701)
                     {
                         using (var response = await client.PostAsJsonAsync("/api/GameAccount/Login", new
                                {
-                                   PackageId = "701", Provider = provider, Channel = channel,
+                                   PackageId = package.ToString(), Provider = provider, Channel = channel,
                                    Credential = provider switch
                                    {
                                        "device" => (object)new { DeviceSecret = credential },
@@ -332,6 +324,14 @@ public sealed class GameSessionLoginTests
                     Assert.Equal(0, additional.Attempts);
                     await Login("invalid", rejected: true);
                     Assert.Equal(0, database.MainDb.Queryable<GameUserEntity>().Count());
+                    // 同应用另一分包复用 701 的微信身份，撤销共享后不得继续登录或续登。
+                    database.SeedPackage(703, "shared-login", application);
+                    await database.MainDb.Updateable<GameFrameX.Entity.Business.Game.App.GameAppPackageEntity>()
+                        .SetColumns(item => new GameFrameX.Entity.Business.Game.App.GameAppPackageEntity
+                        {
+                            WeChatLoginSourceId = 701, LoginGrants = "wechatminigame:wechatminigame,wechatminigame:session"
+                        }).Where(item => item.Id == 703).ExecuteCommandAsync();
+                    await Submit("wechatminigame", "denied", "wechatminigame", HttpStatusCode.Forbidden, 703);
                     var existing = database.SeedUser(891, "verified");
                     var payer = WeChatMiniGameSignature.PayerDigest("fixture-app", "existing-player");
                     await database.MainDb.Insertable(new GameWeChatMiniGameBindingEntity
@@ -560,22 +560,21 @@ public sealed class GameSessionLoginTests
                     await Player(old, "List", expected: HttpStatusCode.Conflict);
                     await Player(old, "Register", expected: HttpStatusCode.Conflict);
                     Assert.Equal(calls, transport.Observed.Count);
+                    await database.MainDb.Updateable<GameFrameX.Entity.Business.ApplicationEntity>()
+                        .SetColumns(item => item.WeChatLoginSources == "701").Where(item => item.Id == application).ExecuteCommandAsync();
+                    var shared = (await Login("shared", package: 703))!;
+                    Assert.Equal(shared.AccountId, (await Login(access: shared.AccessToken, package: 703))!.AccountId);
+                    await database.MainDb.Updateable<GameFrameX.Entity.Business.ApplicationEntity>()
+                        .SetColumns(item => item.WeChatLoginSources == "").Where(item => item.Id == application).ExecuteCommandAsync();
+                    await Login(access: shared.AccessToken, package: 703, rejected: true);
                     var owner = long.Parse(fresh.AccountId);
                     await database.MainDb.Updateable<GameWeChatMiniGameBindingEntity>()
                         .SetColumns(row => row.UserId == owner).Where(row => row.PayerDigest == payer).ExecuteCommandAsync();
                     await Login(access: old.AccessToken, rejected: true);
                     await Login("conflict", rejected: true);
                     // 同一发行渠道可接多种登录方式。禁用原方式后续登和角色访问均拒绝。
-                    const string channels = "GameSessionLogin:701:Channels:";
-                    foreach (var distribution in new[] { "store", "other" })
-                    {
-                        builder.Configuration[channels + distribution + ":ApplicationId"] = application.ToString();
-                        builder.Configuration[channels + distribution + ":Providers:session"] = "true";
-                        builder.Configuration[channels + distribution + ":Providers:device"] = "true";
-                        builder.Configuration[channels + distribution + ":Providers:fixture"] = "true";
-                    }
-
-                    builder.Configuration[channels + "store:Providers:password"] = "true";
+                    const string grants = "store:device,store:session,store:fixture,store:password,other:session,other:device,other:fixture";
+                    LoginSettingsFixture.Configure(database.MainDb, application, 701, grants, 901);
                     await Submit("password", "registered-player", "store", HttpStatusCode.Forbidden);
                     var signedContext = new Microsoft.AspNetCore.Http.DefaultHttpContext();
                     ClientIdentityTestContext.ApplyCredential(database, signedContext, application);
@@ -599,15 +598,15 @@ public sealed class GameSessionLoginTests
                     Assert.Equal(device.AccountId, sameDevice.AccountId);
                     await Submit("session", second.AccessToken, "other", HttpStatusCode.Unauthorized);
                     await Submit("session", device.AccessToken, "store", HttpStatusCode.Unauthorized);
-                    builder.Configuration[channels + "store:Providers:fixture"] = "false";
+                    LoginSettingsFixture.Configure(database.MainDb, application, 701, grants.Replace("store:fixture,", ""), 901);
                     await Submit("fixture", "accepted", "store", HttpStatusCode.Forbidden);
                     await Submit("session", second.AccessToken, "store", HttpStatusCode.Unauthorized);
                     await Player(second, "List", expected: HttpStatusCode.Unauthorized, distribution: "store");
                     Assert.Equal(2, additional.Attempts);
-                    builder.Configuration[channels + "store:ApplicationId"] = "12002";
+                    await database.MainDb.Updateable<GameFrameX.Entity.Business.ApplicationEntity>()
+                        .SetColumns(item => item.LoginProviders == "session").Where(item => item.Id == application).ExecuteCommandAsync();
                     await Submit("device", new string('b', 64), "store", HttpStatusCode.Forbidden);
-                    builder.Configuration[channels + "store:ApplicationId"] = application.ToString();
-                    builder.Configuration[channels + "store:Providers:session"] = "false";
+                    LoginSettingsFixture.Configure(database.MainDb, application, 701, "store:device", 901);
                     await Submit("session", sameDevice.AccessToken, "store", HttpStatusCode.Forbidden);
                     if (!string.IsNullOrEmpty(fixture))
                         using (var output = File.Open(fixture, FileMode.CreateNew))

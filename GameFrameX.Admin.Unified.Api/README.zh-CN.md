@@ -306,7 +306,13 @@ var login = await account.LoginAsync(new AccountLoginRequest
 
 注册成功时服务端返回账号及会话信息，SDK 只读取 `AccountId`，保留当前游戏会话。要进入游戏，在确认注册成功后用原用户名或绑定邮箱和密码调用统一登录。
 
-在服务端 `GameSessionLogin:{PackageId}:Channels:{Channel}` 配置目标 `ApplicationId`，按需开启 `Providers:password`、`Providers:binding` 和 `Providers:session`。切换为显式渠道表时也要列出继续开放的设备和微信渠道。密码与外部绑定重登要求可信网关添加应用 v2 签名，客户端不得持有应用密钥。网关应限制允许的路径、应用、分包和渠道，禁止记录凭据。
+应用管理中为当前应用开启登录方式。分包管理中填写客户端发送的渠道编码（例如 `wechatminigame`），为每个渠道勾选允许的方式。客户端续登须在同一渠道同时授权原方式和 `session`。固定登录区服用于角色和订单，须与分包同属一个应用。
+
+微信小游戏登录可沿用本包或母包的微信凭据。要跨包共享，在应用管理中选择已有有效微信小游戏支付配置的来源分包，再在目标分包中选择该来源。共享只用于身份验证，支付仍按目标分包的支付配置和身份校验。撤销共享后，已选择该来源的分包须重新选择或清空来源。
+
+升级时先更新管理端，确认数据库已增列并为管理员授予设置应用登录方式的权限。将旧渠道授权和区服逐项录入并核对，再切换 Client.Api。旧静态配置不会自动导入，空授权拒绝登录，停用应用登录方式会同时阻止该方式的新登录及续登。
+
+密码与外部绑定重登要求可信网关添加应用 v2 签名，客户端不得持有应用密钥。网关应限制允许的路径、应用、分包和渠道，禁止记录凭据。
 
 ```json
 {"PackageId":701,"Channel":"store","Provider":"password","Credential":{"Identifier":"player@example.test","Password":"<用户输入>"}}

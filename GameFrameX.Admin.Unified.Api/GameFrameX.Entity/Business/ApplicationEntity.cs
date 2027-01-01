@@ -13,6 +13,13 @@ namespace GameFrameX.Entity.Business;
 [IncrementTable]
 public class ApplicationEntity : EntityBase
 {
+    /// <summary>允许分包复用的微信登录凭据来源，只记录同应用的分包标识。</summary>
+    [SugarColumn(ColumnDescription = "微信登录来源", IsNullable = true, Length = 2048)]
+    public string? WeChatLoginSources { get; set; }
+
+    /// <summary>登录授权白名单，未配置时拒绝登录。</summary>
+    [SugarColumn(ColumnDescription = "登录授权", IsNullable = true, Length = 2048)]
+    public string? LoginProviders { get; set; }
     /// <summary>
     /// 应用名称。
     /// </summary>

@@ -16,13 +16,22 @@ public sealed class WeChatMiniGameLoginProvider : GameLoginProvider<WeChatMiniGa
         this.sessions = sessions;
     }
 
-    public const string ProviderName = "wechatminigame";
+    public const string ProviderName = GameFrameX.Core.Service.Application.ApplicationLoginSettings.WeChatMiniGame;
     public override string Name => ProviderName;
+
+    private long? LoginSourceId { get; init; }
+
+    /// <summary>共享实例仅用于身份验证，不得向凭据来源分包写入支付会话。</summary>
+    internal WeChatMiniGameLoginProvider ForLoginSource(long sourceId)
+    {
+        return new WeChatMiniGameLoginProvider(options, client) { LoginSourceId = sourceId };
+    }
 
     private WeChatMiniGameOptions RequireSettings(long applicationId, long packageId)
     {
-        var settings = options.FindForPackage(applicationId, packageId);
-        if (settings == null || settings.ApplicationId != applicationId || settings.PackageId != packageId ||
+        var source = LoginSourceId ?? packageId;
+        var settings = options.FindForPackage(applicationId, source);
+        if (settings == null || settings.ApplicationId != applicationId || settings.PackageId != source ||
             string.IsNullOrWhiteSpace(settings.AppId) || string.IsNullOrWhiteSpace(settings.AppSecret))
             throw new InvalidOperationException("微信登录未配置");
         return settings;

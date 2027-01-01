@@ -2,7 +2,7 @@ namespace GameFrameX.Client.Api.Services.Auth;
 
 public sealed class DeviceLoginProvider : GameLoginProvider<DeviceLoginProvider.Parameters>
 {
-    public const string ProviderName = "device";
+    public const string ProviderName = GameFrameX.Core.Service.Application.ApplicationLoginSettings.Device;
     public override string Name => ProviderName;
 
     public sealed class Parameters

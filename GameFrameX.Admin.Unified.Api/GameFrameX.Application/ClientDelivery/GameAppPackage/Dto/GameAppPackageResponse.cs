@@ -8,6 +8,15 @@ namespace GameFrameX.Application.ClientDelivery.GameAppPackage.Dto;
 /// </summary>
 public class GameAppPackageResponse : IBasePageResponse<GameAppPackageEntity>
 {
+    /// <summary>微信登录凭据来源分包，零表示按本包原有凭据规则读取。</summary>
+    public long? WeChatLoginSourceId { get; set; }
+
+    /// <summary>逗号分隔的渠道:登录方式授权。空字符串撤销全部授权。</summary>
+    public string? LoginGrants { get; set; }
+
+    /// <summary>固定登录区服，零表示清除。</summary>
+    public long? LoginAreaId { get; set; }
+
     /// <summary>
     /// Id
     /// </summary>

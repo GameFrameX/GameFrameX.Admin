@@ -1,3 +1,6 @@
+using GameFrameX.Core.Service.Application;
+using GameFrameX.Entity.Business;
+using GameFrameX.Entity.Business.Game.App;
 using GameFrameX.Client.Api.GamePlayerOrder.Dto;
 using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Core.Service.Base;
@@ -18,18 +21,16 @@ namespace GameFrameX.Client.Api.Services.Auth;
 /// <summary>按服务端登记的分包渠道验证登录，游戏票据与支付角色票据用途隔离。</summary>
 public sealed class GameSessionLogin
 {
-    private readonly IConfiguration configuration;
     private readonly SqlSugarRepository<GameUserEntity> users;
     private readonly GameUserPasswordService passwords;
     private readonly IReadOnlyDictionary<string, IGameLoginProvider> providers;
     private readonly ClientApiTokenIssuer tokens;
     private readonly ApplicationPlayerProfileService profiles;
 
-    public GameSessionLogin(IConfiguration configuration, SqlSugarRepository<GameUserEntity> users,
+    public GameSessionLogin(SqlSugarRepository<GameUserEntity> users,
         GameUserPasswordService passwords, IEnumerable<IGameLoginProvider> providers,
         ClientApiTokenIssuer tokens)
     {
-        this.configuration = configuration;
         this.users = users;
         this.passwords = passwords;
         this.providers = providers.ToDictionary(provider => provider.Name, StringComparer.Ordinal);
@@ -49,7 +50,6 @@ public sealed class GameSessionLogin
     }
 
     internal const string ProviderPrefix = "GameSession/";
-    internal const string ConfigurationSection = "GameSessionLogin";
     private readonly ISqlSugarClient database;
 
     private static string Digest(string value)
@@ -99,35 +99,46 @@ public sealed class GameSessionLogin
         }, action);
     }
 
-    private static bool ValidName(string name)
-    {
-        return name is { Length: > 0 and <= 64 } &&
-               name.All(character => char.IsAsciiLetterLower(character) || char.IsAsciiDigit(character) || character is '-' or '_');
-    }
-
     private async Task<IResult> AuthenticateAsync(HttpContext context, GameAccountLoginRequest request,
         Func<GameLoginIdentityEntity, string, Task<IResult>>? action)
     {
         context.Response.Headers.CacheControl = "no-store";
         try
         {
-            if (request.PackageId <= 0 || !ValidName(request.Channel) || !ValidName(request.Provider) ||
+            if (request.PackageId <= 0 || !ApplicationLoginSettings.ValidName(request.Channel) || !ApplicationLoginSettings.ValidName(request.Provider) ||
                 request.Credential.ValueKind != JsonValueKind.Object || request.Credential.GetRawText().Length > 16384)
                 return ClientApiEnvelope.BadRequest();
 
             var package = request.PackageId;
             var channel = request.Channel;
-            var packageSettings = configuration.GetSection($"{ConfigurationSection}:{package}");
-            var channels = packageSettings.GetSection("Channels");
-            var distribution = channels.GetSection(channel);
-            var application = distribution.GetValue<long>("ApplicationId");
+            var distribution = await database.Queryable<GameAppPackageEntity>()
+                .FirstAsync(item => item.Id == package && item.IsEnabled == true && item.IsDeleted == false);
+            if (distribution == null)
+            {
+                return ClientApiEnvelope.Forbidden();
+            }
+
+            var application = distribution.ApplicationId;
+            var ownerSettings = await database.Queryable<ApplicationEntity>()
+                .FirstAsync(item => item.Id == application && item.IsEnabled == true && item.IsDeleted == false);
+            var enabled = ApplicationLoginSettings.Read(ownerSettings?.LoginProviders);
+            var sourceId = distribution.WeChatLoginSourceId.GetValueOrDefault();
+            var sharedSources = ApplicationLoginSettings.Read(ownerSettings?.WeChatLoginSources);
+            IGameLoginProvider Resolve(IGameLoginProvider provider)
+            {
+                return provider is WeChatMiniGameLoginProvider weChat && sourceId > 0 && sourceId != package
+                    ? weChat.ForLoginSource(sourceId) : provider;
+            }
+            var grants = ApplicationLoginSettings.Read(distribution.LoginGrants);
 
             bool Allowed(string name)
             {
-                return distribution.GetValue<bool>($"Providers:{name}");
+                return enabled.Contains(name) && grants.Contains($"{channel}:{name}") &&
+                       (name != WeChatMiniGameLoginProvider.ProviderName || sourceId == 0 || sharedSources.Contains(sourceId.ToString()));
             }
 
-            if (application <= 0 || !providers.TryGetValue(request.Provider, out var adapter) ||
+            if (ownerSettings == null || application <= 0 || !grants.Any(grant => grant.StartsWith(channel + ":", StringComparison.Ordinal)) ||
+                !providers.TryGetValue(request.Provider, out var adapter) ||
                 (action == null && !Allowed(request.Provider)))
                 return ClientApiEnvelope.Forbidden();
 
@@ -138,7 +149,7 @@ public sealed class GameSessionLogin
 
             context.Items[ApplicationRuntimeResolver.VerifiedMachineApplicationItem] = application;
             await new ApplicationRuntimeResolver(database).RequireAsync(context, package);
-            var proof = await adapter.VerifyAsync(application, package, request.Credential, context.RequestAborted);
+            var proof = await Resolve(adapter).VerifyAsync(application, package, request.Credential, context.RequestAborted);
             if (proof == null) return request.Provider == BindingLoginProvider.ProviderName ? ClientApiEnvelope.Forbidden() : ClientApiEnvelope.Unauthorized();
 
             var principal = proof.Session;
@@ -148,10 +159,10 @@ public sealed class GameSessionLogin
             {
                 var parts = principal.SessionKeyId!.Split('.');
                 source = parts.Length == 3 ? parts[2] : string.Empty;
-                if (!ValidName(source) || source == SessionLoginProvider.ProviderName || !Allowed(source) ||
+                if (!ApplicationLoginSettings.ValidName(source) || source == SessionLoginProvider.ProviderName || !Allowed(source) ||
                     !providers.TryGetValue(source, out var original))
                     return ClientApiEnvelope.Unauthorized();
-                platform = original.GetPlatformId(application, package);
+                platform = Resolve(original).GetPlatformId(application, package);
             }
 
             // 保持历史主体摘要、D0/D1 标记和游戏服 loginScope；发行渠道只额外约束会话。

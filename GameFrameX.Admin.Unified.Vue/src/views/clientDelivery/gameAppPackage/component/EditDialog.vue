@@ -2,6 +2,7 @@
   <BaseEditDialog
     ref="dialogRef"
     :title="props.title"
+    scrollable
     :addApi="gameAppPackageAddPost"
     :updateApi="gameAppPackageUpdatePost"
     :rules="rules"
@@ -56,6 +57,36 @@
           改为继承并删除自有支付配置
         </label>
       </template>
+      <FormLabel>{{ t('application.loginSettings') }}</FormLabel>
+      <div class="flex flex-column gap-2">
+        <Message v-if="!enabled.length" severity="secondary" size="small">{{ t('application.loginEmpty') }}</Message>
+        <Select v-model="loginChannel" editable filter :options="loginChannels" :aria-label="t('application.loginChannel')"
+                :placeholder="t('application.loginChannel')" class="w-full" />
+        <small>{{ t('application.loginChannelHelp') }}</small>
+        <div class="flex flex-wrap gap-3">
+          <label v-for="provider in available" :key="provider" class="flex align-items-center gap-2">
+            <Checkbox v-model="grants" :value="loginChannel + ':' + provider"
+                      :disabled="!validChannel || (!enabled.includes(provider) && !grants.includes(loginChannel + ':' + provider))" />
+            {{ t('application.' + provider) }}
+          </label>
+        </div>
+        <div class="flex flex-wrap gap-1">
+          <Tag v-for="grant in grants" :key="grant" :severity="enabled.includes(grant.split(':')[1]) ? 'info' : 'secondary'"
+               :value="grant.split(':')[0] + ' · ' + t('application.' + grant.split(':')[1])" />
+        </div>
+      </div>
+      <template v-if="grants.some(isWeChatGrant)">
+        <FormLabel>{{ t('application.loginSources') }}</FormLabel>
+        <div class="flex flex-column gap-2">
+          <Select v-model="ruleForm.weChatLoginSourceId" filter showClear :options="sources" optionLabel="label" optionValue="id"
+                  :aria-label="t('application.loginSources')" class="w-full" />
+          <small>{{ t('application.loginSourceHelp') }}</small>
+        </div>
+      </template>
+      <FormLabel>{{ t('application.loginArea') }}</FormLabel>
+      <Select v-model="ruleForm.loginAreaId" filter showClear :options="areas" optionLabel="label" optionValue="id"
+              :aria-label="t('application.loginArea')" class="w-full" />
+
       <FormLabel>{{ t('gameBusiness.package.isDefault') }}</FormLabel>
       <div><FieldHelp name="isDefault" :label="t('gameBusiness.package.isDefault')" kind="toggle"><ToggleSwitch v-model="ruleForm.isDefault"/></FieldHelp></div>
 
@@ -66,7 +97,11 @@
 
 <script lang="ts" setup>
 import FieldHelp from '/@/components/form-help-text/FieldHelp.vue'
-import {ref} from 'vue'
+import {computed, ref} from 'vue'
+import { applicationMyListPost } from '/@/api/application'
+import { useApplicationStore } from '/@/stores/application'
+import { gameAreaSelectStringPost } from '/@/api/gameArea'
+import Tag from 'primevue/tag'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
 import BaseEditDialog from '/@/components/base-edit-dialog/index.vue'
@@ -88,6 +123,22 @@ const platformOptions = ref<any[]>([])
 const channelOptions = ref<any[]>([])
 const allPackages = ref<any[]>([])
 const editingId = ref<number | undefined>(undefined)
+
+const store = useApplicationStore()
+const available = ref<string[]>([])
+const enabled = ref<string[]>([])
+const grants = ref<string[]>([])
+const isWeChatGrant = (grant: string) => grant.endsWith(':wechatminigame')
+const sources = ref<{id: string, label: string}[]>([])
+const loginChannel = ref('')
+const validChannel = computed(() => /^[a-z0-9_-]{1,64}$/.test(loginChannel.value))
+const loginChannels = computed(() => [...new Set([
+  ...(enabled.value.includes('wechatminigame') ? ['wechatminigame'] : []),
+  ...channelOptions.value.map(item => item.code?.toLowerCase() as string).filter(code => code && /^[a-z0-9_-]{1,64}$/.test(code)),
+  ...grants.value.map(grant => grant.split(':')[0]),
+])])
+const areas = ref<{id?: string | null, label?: string | null}[]>([])
+let targetApplication = ''
 
 const rules = {
   name: [{ required: true, message: t('gameBusiness.package.nameRequired'), trigger: 'blur' }],
@@ -125,6 +176,13 @@ const firstOptionValue = (options: any[], ...keys: string[]) => {
 const beforeOpen = (form: any, isEditor: boolean) => {
 
 
+  grants.value = form.loginGrants ? form.loginGrants.split(',') : []
+  loginChannel.value = grants.value[0]?.split(':')[0] ?? form.channelCode?.toLowerCase() ?? loginChannels.value[0] ?? ''
+  if (form.weChatLoginSourceId === '0') form.weChatLoginSourceId = null
+  if (form.weChatLoginSourceId && !sources.value.some(source => source.id === form.weChatLoginSourceId)) {
+    sources.value.push({id: form.weChatLoginSourceId, label: form.weChatLoginSourceId})
+  }
+  if (form.loginAreaId === '0') form.loginAreaId = null
   if (isEditor) {
     return
   }
@@ -143,18 +201,36 @@ const parentPackageOptions = () => {
 }
 
 const loadOptions = async () => {
-  const [platforms, channels, packages] = await Promise.all([
+  const id = store.selectedApplicationId
+  const [platforms, channels, packages, applications, servers] = await Promise.all([
     globalPlatformSelectPost({ page: 1, pageSize: MAX_SELECT_SIZE }),
     channelDefinitionAvailableGet({pageSize: MAX_SELECT_SIZE}),
     gameAppPackagePagePost({ page: 1, pageSize: MAX_PAGE_SIZE }),
+    applicationMyListPost(),
+    gameAreaSelectStringPost({pageSize: MAX_SELECT_SIZE}),
   ])
+  if (id !== store.selectedApplicationId) return false
+  targetApplication = id
+  const result = applications.data.data
+  available.value = result?.availableLoginProviders ?? []
+  const application = result?.items?.find(item => String(item.id) === id)
+  enabled.value = application?.loginProviders ?? []
+  areas.value = servers.data.data ?? []
   platformOptions.value = platforms.data.data || []
   channelOptions.value = mapAvailableChannelDefinitions(channels.data.data || [], 'id')
   const packageResult = packages.data.data || []
   allPackages.value = packageResult.items || packageResult.Items || (Array.isArray(packageResult) ? packageResult : [])
+  sources.value = (application?.weChatLoginSources ?? []).map(id => {
+    const name = allPackages.value.find(item => String(item.id) === id)?.name
+    return { id, label: name ? name + ' · ' + id : id }
+  })
 }
 
 const beforeSubmit = async (form: any, isEditor: boolean) => {
+  if (!targetApplication || targetApplication !== store.selectedApplicationId) return false
+  form.loginGrants = grants.value.join(',')
+  form.loginAreaId = form.loginAreaId || '0'
+  form.weChatLoginSourceId = grants.value.some(isWeChatGrant) ? form.weChatLoginSourceId || '0' : '0'
   if (!form.parentPackageId && form.packageKind === 3) form.packageKind = 1
   if (!form.parentPackageId && form.platformInheritanceMode === 1) form.platformInheritanceMode = 2
   if (!isEditor || form.platformInheritanceMode !== 1) delete form.retireOwnPaymentConfigs
@@ -168,7 +244,7 @@ const beforeSubmit = async (form: any, isEditor: boolean) => {
 
 defineExpose({
   openDialog: async (row: any) => {
-    await loadOptions()
+    if (await loadOptions() === false) return
     editingId.value = row?.id
     dialogRef.value?.openDialog(row)
   },

@@ -8,7 +8,7 @@ namespace GameFrameX.Client.Api.Services.Auth;
 /// <summary>旧外部标识仅允许凭本人有效会话重登，不能注册或推断账号归属。</summary>
 public sealed class BindingLoginProvider : GameLoginProvider<BindingLoginProvider.Parameters>
 {
-    public const string ProviderName = "binding";
+    public const string ProviderName = GameFrameX.Core.Service.Application.ApplicationLoginSettings.Binding;
     public override string Name => ProviderName;
     private readonly ISqlSugarClient database;
     private readonly ClientApiTokenIssuer tokens;

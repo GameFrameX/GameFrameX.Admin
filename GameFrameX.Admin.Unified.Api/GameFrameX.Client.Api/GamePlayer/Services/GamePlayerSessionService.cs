@@ -27,7 +27,6 @@ namespace GameFrameX.Client.Api.GamePlayer.Services;
 /// </summary>
 public sealed class GamePlayerSessionService
 {
-    private const string AreaSetting = "AreaId";
     private const string RegistrationAction = "game_player_register";
     private const string LoginUse = "game_player_login";
     private const string ScopeClaim = "loginScope";
@@ -58,16 +57,14 @@ public sealed class GamePlayerSessionService
 
     private readonly GameSessionLogin accounts;
     private readonly ISqlSugarClient database;
-    private readonly IConfiguration configuration;
     private readonly IHttpClientFactory clients;
     private readonly IGameLoginTicketKeyResolver keys;
 
-    public GamePlayerSessionService(GameSessionLogin accounts, ISqlSugarClient database, IConfiguration configuration,
+    public GamePlayerSessionService(GameSessionLogin accounts, ISqlSugarClient database,
         IHttpClientFactory clients, IGameLoginTicketKeyResolver keys)
     {
         this.accounts = accounts;
         this.database = database;
-        this.configuration = configuration;
         this.clients = clients;
         this.keys = keys;
     }
@@ -184,7 +181,7 @@ public sealed class GamePlayerSessionService
     {
         var account = identity.UserId;
         var application = identity.ApplicationId;
-        var areaId = configuration.GetValue<long>($"{GameSessionLogin.ConfigurationSection}:{identity.PackageId}:{AreaSetting}");
+        var areaId = await GameFrameX.Core.Service.Application.ApplicationResourceQuery.LoginAreaAsync(database, application, identity.PackageId);
         if (areaId <= 0) return ClientApiEnvelope.Unavailable();
         await new ApplicationRuntimeResolver(database).RequireAsync(context, identity.PackageId, areaId);
         var area = await database.Queryable<GameAreaEntity>().SingleAsync(row => row.Id == areaId && row.ApplicationId == application);

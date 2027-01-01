@@ -3,6 +3,7 @@ using GameFrameX.Core.Service.Application;
 using GameFrameX.Entity.Business.Game.App;
 using GameFrameX.Application.ClientDelivery.GameAppPackage.Dto;
 using GameFrameX.Entity.Enum;
+using GameFrameX.Entity.Business;
 using GameFrameX.Entity.Global;
 using GameFrameX.Entity.System;
 
@@ -46,6 +47,9 @@ public class GameAppPackageService
             {
                 Id = u.Id,
                 Name = u.Name,
+                LoginGrants = u.LoginGrants,
+                WeChatLoginSourceId = u.WeChatLoginSourceId,
+                LoginAreaId = u.LoginAreaId,
                 PackageName = u.PackageName,
                 PlatformCode = u.PlatformCode,
                 PlatformName = u.PlatformName,
@@ -123,6 +127,7 @@ public class GameAppPackageService
             await ValidatePaymentModeAsync(entity);
             FillChannel(entity, channel);
             await FillSnapshotsAsync(entity);
+            await ValidateLoginSettingsAsync(entity, null);
             entity.IsEnabled = true;
             if (entity.IsDefault) await ClearOtherDefaultsAsync(entity.Id, applicationId);
             await Repository.AsInsertable(entity).ExecuteCommandAsync();
@@ -160,6 +165,7 @@ public class GameAppPackageService
             FillChannel(entity, channel);
             await FillSnapshotsAsync(entity);
             if (input.IsDefault) await ClearOtherDefaultsAsync(input.Id, applicationId);
+            await ValidateLoginSettingsAsync(entity, existing);
             await Repository.AsUpdateable(entity)
                 .IgnoreColumns(u => new { u.CreatedTime, u.CreatedId, u.CreatedName })
                 .IgnoreColumns(true)
@@ -371,6 +377,26 @@ public class GameAppPackageService
             .Where(u => u.ApplicationId == applicationId)
             .Where(u => u.IsEnabled == true || u.IsEnabled == null)
             .FirstAsync(u => u.Id == channelId);
+    }
+
+    private async Task ValidateLoginSettingsAsync(GameAppPackageEntity entity, GameAppPackageEntity? existing)
+    {
+        if (entity.LoginGrants != null || entity.WeChatLoginSourceId.HasValue)
+        {
+            var application = await Repository.Context.Queryable<ApplicationEntity>()
+                .FirstAsync(item => item.Id == entity.ApplicationId && item.IsEnabled == true && item.IsDeleted == false);
+            ApplicationLoginSettings.ValidateGrants(entity.LoginGrants ?? "", application?.LoginProviders, existing?.LoginGrants);
+            if (entity.WeChatLoginSourceId < 0 || (entity.WeChatLoginSourceId is > 0 && entity.WeChatLoginSourceId != existing?.WeChatLoginSourceId &&
+                !ApplicationLoginSettings.Read(application?.WeChatLoginSources).Contains(entity.WeChatLoginSourceId.Value.ToString())))
+            {
+                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+            }
+        }
+        if (entity.LoginAreaId < 0 || (entity.LoginAreaId is > 0 &&
+            !await ApplicationResourceQuery.EnabledAreas(Repository.Context, entity.ApplicationId).AnyAsync(area => area.Id == entity.LoginAreaId)))
+        {
+            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
+        }
     }
 
     private static void FillChannel(GameAppPackageEntity entity, GameFrameX.Entity.System.ChannelDefinition channel)

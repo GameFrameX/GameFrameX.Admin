@@ -476,6 +476,7 @@ GameFrameX.Application.ServerCenter.GameDockerTag.GameDockerTagController|api/Ga
 GameFrameX.Application.ServerCenter.GameDockerTag.GameDockerTagController|api/GameDockerTag/Update|POST
 GameFrameX.Core.Service.Application.ApplicationController|api/Application/Add|POST
 GameFrameX.Core.Service.Application.ApplicationController|api/Application/MyList|POST
+GameFrameX.Core.Service.Application.ApplicationController|api/Application/UpdateLoginSettings|POST
 GameFrameX.Core.Service.Application.ApplicationMemberController|api/ApplicationMember/GrantableRoles|POST
 GameFrameX.Core.Service.Application.ApplicationMemberController|api/ApplicationMember/Grant|POST
 GameFrameX.Core.Service.Application.ApplicationMemberController|api/ApplicationMember/Page|POST

@@ -19,6 +19,15 @@ export interface AddApplicationRequest {
   id?: string;
 }
 
+/** 更新当前应用共享的登录授权。 */
+export interface ApplicationLoginSettingsUpdateRequest {
+  weChatLoginSources: string[];
+  previousWeChatLoginSources: string[];
+  applicationId: string;
+  loginProviders: string[];
+  previousLoginProviders: string[];
+}
+
 /** 应用信息。 */
 export interface ApplicationResponse {
   /** 应用Id。 */
@@ -42,6 +51,8 @@ export interface ApplicationResponse {
 
 /** 本人已授权应用列表。 */
 export interface MyApplicationListResponse {
+  /** 服务端提供的登录方式。 */
+  availableLoginProviders?: string[] | null;
   /** 已授权应用。零授权为空集合。 */
   items?: MyApplicationResponse[] | null;
   /**
@@ -53,6 +64,10 @@ export interface MyApplicationListResponse {
 
 /** 本人已授权的应用。 */
 export interface MyApplicationResponse {
+  /** 本应用授权共享的微信凭据来源分包。 */
+  weChatLoginSources?: string[] | null;
+  /** 应用允许的登录方式。 */
+  loginProviders?: string[] | null;
   /** 应用Id。 */
   id?: string;
   /** 应用名称。 */
@@ -106,3 +121,5 @@ export interface ApplicationMyListPostData {
   time: number;
   extras: object | null;
 }
+
+export type ApplicationUpdateLoginSettingsPostData = any;

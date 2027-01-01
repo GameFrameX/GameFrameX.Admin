@@ -25,6 +25,15 @@ export enum InheritanceModeEnum {
 
 /** 游戏应用分包新增输入参数 */
 export interface AddGameAppPackageRequest {
+  /** 微信登录凭据来源分包，零表示按本包原有凭据规则读取。 */
+  weChatLoginSourceId?: string | null;
+  /**
+   * 逗号分隔的渠道:登录方式授权。空字符串撤销全部授权。
+   * @maxLength 2048
+   */
+  loginGrants?: string | null;
+  /** 固定登录区服，零表示清除。 */
+  loginAreaId?: string | null;
   /**
    * 分包名称
    * @minLength 1
@@ -81,6 +90,12 @@ export interface GameAppPackageListResponse {
 
 /** 游戏应用分包输出参数 */
 export interface GameAppPackageResponse {
+  /** 微信登录凭据来源分包，零表示按本包原有凭据规则读取。 */
+  weChatLoginSourceId?: string | null;
+  /** 逗号分隔的渠道:登录方式授权。空字符串撤销全部授权。 */
+  loginGrants?: string | null;
+  /** 固定登录区服，零表示清除。 */
+  loginAreaId?: string | null;
   /** Id */
   id?: string;
   /** 分包名称 */
@@ -185,6 +200,15 @@ export interface SetGameAppPackageStatusRequest {
 
 /** 游戏应用分包更新输入参数 */
 export interface UpdateGameAppPackageRequest {
+  /** 微信登录凭据来源分包，零表示按本包原有凭据规则读取。 */
+  weChatLoginSourceId?: string | null;
+  /**
+   * 逗号分隔的渠道:登录方式授权。空字符串撤销全部授权。
+   * @maxLength 2048
+   */
+  loginGrants?: string | null;
+  /** 固定登录区服，零表示清除。 */
+  loginAreaId?: string | null;
   /**
    * 分包名称
    * @minLength 1

@@ -345,9 +345,7 @@ public sealed class DeviceLoginHttpTests
             services.AddScoped<IGameLoginProvider, SessionLoginProvider>();
             services.AddScoped<GameSessionLogin>();
             var configuration = new Microsoft.Extensions.Configuration.ConfigurationManager();
-            var section = $"GameSessionLogin:{CommerceTestContext.PackageId}:Channels:store";
-            configuration[section + ":ApplicationId"] = db.TestApplication.Id.ToString();
-            foreach (var provider in new[] { "password", "session", "binding" }) configuration[section + ":Providers:" + provider] = "true";
+            LoginSettingsFixture.Configure(db.MainDb, db.TestApplication.Id, CommerceTestContext.PackageId, "store:password,store:binding,store:session");
             services.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(configuration);
             services.AddHostControllers(options =>
             {

@@ -105,6 +105,21 @@ public partial class GlobalMenuSeedData
             },
             new()
             {
+                Id = StableSeedId.Menu("application:updateLoginSettings"),
+                Key = "application:updateLoginSettings",
+                Pid = StableSeedId.Menu("route:applicationManagement"),
+                Type = MenuTypeEnum.Button,
+                Permission = "application:updateLoginSettings",
+                Title = "设置应用登录方式",
+                IsHide = false,
+                IsKeepAlive = true,
+                OrderNo = 101,
+                IsEnabled = true,
+                IsDeleted = false,
+                CreatedTime = 1706499485
+            },
+            new()
+            {
                 Id = StableSeedId.Menu("gamePlayerOrder:export"),
                 Key = "gamePlayerOrder:export",
                 Pid = StableSeedId.Menu("route:gamePlayerOrder"),

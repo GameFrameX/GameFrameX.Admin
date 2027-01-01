@@ -19,7 +19,7 @@ public sealed class PasswordLoginProvider
         this.passwords = passwords;
     }
 
-    public const string ProviderName = "password";
+    public const string ProviderName = GameFrameX.Core.Service.Application.ApplicationLoginSettings.Password;
     public override string Name => ProviderName;
 
     public sealed class Parameters

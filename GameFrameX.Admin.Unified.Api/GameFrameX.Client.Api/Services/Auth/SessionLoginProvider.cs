@@ -9,7 +9,7 @@ public sealed class SessionLoginProvider : GameLoginProvider<SessionLoginProvide
         this.tokens = tokens;
     }
 
-    public const string ProviderName = "session";
+    public const string ProviderName = GameFrameX.Core.Service.Application.ApplicationLoginSettings.Session;
     public override string Name => ProviderName;
 
     public sealed class Parameters

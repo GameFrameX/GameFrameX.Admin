@@ -12,6 +12,13 @@ public static class ApplicationResourceQuery
             .Where(package => package.ApplicationId == applicationId && package.IsEnabled == true && package.IsDeleted == false);
     }
 
+    /// <summary>角色与订单共用分包绑定的登录区服。</summary>
+    public static async Task<long> LoginAreaAsync(ISqlSugarClient database, long applicationId, long packageId)
+    {
+        return await EnabledPackages(database, applicationId).Where(package => package.Id == packageId)
+            .Select(package => package.LoginAreaId).FirstAsync() ?? 0;
+    }
+
     private static ISugarQueryable<GameAreaEntity> Areas(ISqlSugarClient database, long applicationId)
     {
         return database.Queryable<GameAreaEntity>()
