@@ -113,7 +113,7 @@ const userMenuLabel = computed(() => {
 
 const userMenuItems = computed(() => {
   const items = [
-    {label: t('message.user.dropdown2'), command: () => router.push('/system/userCenter')},
+    {label: t('message.user.dropdown2'), command: () => router.push('/platform/system/userCenter')},
   ];
 
   items.push({label: t('message.user.dropdown5'), command: () => onHandleCommandClick('logOut')});

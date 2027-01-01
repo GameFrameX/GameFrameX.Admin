@@ -3,13 +3,12 @@ import { ref } from 'vue';
 import { getAPI } from '../utils/request';
 import { Application } from '../api/application';
 import { GlobalMenu } from '../api/globalMenu';
-import { local } from '../utils/storage';
 import { useServerStore } from './server';
 import { useUserInfoStore } from './userInfo';
 import { useKeepAliveNamesStore } from './keepAliveNames';
 import { useTagsViewRoutesStore } from './tagsViewRoutes';
 import { onApplicationAuthorizationChanged, onApplicationAccessDenied, onApplicationSessionCleared, setApplicationRequestContext } from '../utils/http/applicationContext';
-import {clearApplicationMenu, getBackEndControlRoutes, installApplicationMenu, refreshApplicationRoutes} from '../router/backEnd';
+import {clearApplicationMenu, getBackEndControlRoutes, installApplicationMenu, navigateApplication, refreshApplicationRoutes} from '../router/backEnd';
 import {useRoutesListStore} from './routesList';
 
 export interface ApplicationOption {
@@ -29,7 +28,6 @@ export const useApplicationStore = defineStore('application', () => {
     const revision = ref(0);
     let accountId = '';
     let operation = 0;
-    let pending: Promise<void> | undefined;
     let accessCheck: Promise<void> | undefined;
     let versionNeedsCheck = false;
 
@@ -40,7 +38,7 @@ export const useApplicationStore = defineStore('application', () => {
         }));
     }
 
-    function invalidate(keepServerPreference = false): void {
+    function invalidate(): void {
         versionNeedsCheck = false;
         pageEdited.value = false;
         revision.value += 1;
@@ -48,7 +46,7 @@ export const useApplicationStore = defineStore('application', () => {
         applications.value = [];
         ready.value = false;
         setApplicationRequestContext('');
-        useServerStore().resetServers(keepServerPreference);
+        useServerStore().resetServers();
         useKeepAliveNamesStore().$reset();
         useTagsViewRoutesStore().tagsViewList = [];
         useRoutesListStore().routesList = [];
@@ -57,108 +55,30 @@ export const useApplicationStore = defineStore('application', () => {
         useUserInfoStore().userInfos.authBtnList = [];
     }
 
-    async function loadContext(id: string, destination: 'initialize' | 'context' | 'switch', currentOperation: number): Promise<void> {
-        setApplicationRequestContext(id);
-        const response = await getAPI(GlobalMenu).globalMenuOwnButtonPermListGet();
-        if (operation !== currentOperation) return;
-        useUserInfoStore().userInfos.authBtnList = response.data.data ?? [];
-        selectedApplicationId.value = id;
-        if (destination !== 'initialize') {
-            await refreshApplicationRoutes(destination, () => operation === currentOperation);
-        }
-        if (operation !== currentOperation) return;
-        if (accountId) {
-            if (id) local.set(`selectedApplication:${accountId}`, id);
-            else local.remove(`selectedApplication:${accountId}`);
-        }
-        ready.value = true;
-        // 选择器是独立动作；仅有邮件权限的成员不发区服列表请求。
-        if (id && useUserInfoStore().userInfos.authBtnList?.includes('gameAreaEntity:page')) {
-            useServerStore().setSelectionScope(accountId, id);
-            await useServerStore().loadServers().catch(() => undefined);
-        }
-    }
-
-    async function refresh(navigate = true): Promise<void> {
-        if (pending) return pending;
-        const remembered = selectedApplicationId.value || (accountId ? local.get(`selectedApplication:${accountId}`) : '');
-        const currentOperation = ++operation;
-        loading.value = true;
-        loadFailed.value = false;
-        invalidate();
-        pending = (async () => {
-            try {
-                const visible = await readApplications();
-                if (operation !== currentOperation) return;
-                applications.value = visible;
-                // 仅初始化且没有历史选择时使用服务端默认项。撤权或历史选择失效时不跨应用跳转。
-                const id = !navigate && !remembered
-                    ? visible.find(item => item.isDefault)?.id ?? ''
-                    : visible.find(item => item.id === remembered)?.id ?? '';
-                if (remembered && !id && accountId) {
-                    useServerStore().setSelectionScope(accountId, remembered);
-                    useServerStore().resetServers();
-                }
-                await loadContext(id, navigate ? 'context' : 'initialize', currentOperation);
-            } catch (error) {
-                if (operation === currentOperation) {
-                    applications.value = [];
-                    selectedApplicationId.value = '';
-                    loadFailed.value = true;
-                    setApplicationRequestContext('');
-                }
-                throw error;
-            } finally {
-                if (operation === currentOperation) {
-                    loading.value = false;
-                    pending = undefined;
-                    resumeVersionCheck();
-                }
-            }
-        })();
-        return pending;
-    }
-
-    async function initialize(id: string): Promise<void> {
-        if (accountId === id && ready.value) return;
+    function initialize(id: string): void {
         if (accountId !== id) reset();
         accountId = id;
-        await refresh(false);
     }
 
     async function selectApplication(value: string | number): Promise<void> {
         const id = String(value);
-        if (loading.value || id === selectedApplicationId.value) return;
-        // 不信任存储、URL 或过期的下拉选项；切换前重查本人可见集合。
-        const currentOperation = ++operation;
-        loading.value = true;
-        loadFailed.value = false;
-        invalidate();
-        try {
-            const visible = await readApplications();
-            if (operation !== currentOperation) return;
-            applications.value = visible;
-            const authorized = visible.some(item => item.id === id);
-            await loadContext(authorized ? id : '', authorized ? 'switch' : 'context', currentOperation);
-        } catch (error) {
-            if (operation === currentOperation) {
-                invalidate();
-                loadFailed.value = true;
-            }
-            throw error;
-        } finally {
-            if (operation === currentOperation) {
-                loading.value = false;
-                resumeVersionCheck();
-            }
-        }
+        if (!loading.value && id !== selectedApplicationId.value) await navigateApplication(id);
+    }
+
+    async function refresh(): Promise<void> {
+        const previous = selectedApplicationId.value;
+        await verifyRoute(previous);
+        if (previous && !selectedApplicationId.value) await navigateApplication('');
     }
 
     let routeCheck: Promise<void> | undefined;
+    let routeTarget: string | undefined;
 
     /** 路由守卫已卸载旧内容。三个读取属于同一轮核权，版本在途中变化时须整轮重读。 */
-    function verifyRoute(): Promise<void> {
-        if (routeCheck) return routeCheck;
+    function verifyRoute(requestedId: string | undefined): Promise<void> {
+        if (routeCheck && routeTarget === requestedId) return routeCheck;
+        routeTarget = requestedId;
+        if (requestedId !== selectedApplicationId.value) invalidate();
         const currentOperation = ++operation;
         const previousId = selectedApplicationId.value;
         const previousButtons = useUserInfoStore().userInfos.authBtnList ?? [];
@@ -174,11 +94,14 @@ export const useApplicationStore = defineStore('application', () => {
                     versionNeedsCheck = false;
                     const visible = await readApplications();
                     if (operation !== currentOperation) return;
-                    const id = visible.some(item => item.id === selectedApplicationId.value) ? selectedApplicationId.value : '';
-                    if (selectedApplicationId.value !== id) {
-                        invalidate();
-                        const key = `selectedApplication:${accountId}`;
-                        if (accountId && local.get(key) === previousId) local.remove(key);
+                    // 只有根入口可选用默认应用；平台页、无效链接及已撤权链接均不回退到其他应用。
+                    const id = requestedId === undefined
+                        ? (visible.length === 1 ? visible[0].id : visible.find(item => item.isDefault)?.id ?? '')
+                        : visible.find(item => item.id === requestedId)?.id ?? '';
+                    if (id !== selectedApplicationId.value) {
+                        if (selectedApplicationId.value) invalidate();
+                        setApplicationRequestContext(id);
+                        selectedApplicationId.value = id;
                     }
                     const buttons = await getAPI(GlobalMenu).globalMenuOwnButtonPermListGet();
                     if (operation !== currentOperation) return;
@@ -195,10 +118,9 @@ export const useApplicationStore = defineStore('application', () => {
                     }
                     applications.value = visible;
                     useUserInfoStore().userInfos.authBtnList = permissions;
-                    if (await installApplicationMenu(menu, true)) useTagsViewRoutesStore().tagsViewList = [];
+                    if (await installApplicationMenu(menu, id, true)) useTagsViewRoutesStore().tagsViewList = [];
                     if (operation !== currentOperation) return;
                     if (id && permissions.includes('gameAreaEntity:page')) {
-                        useServerStore().setSelectionScope(accountId, id);
                         // 已核对同一应用、按钮与授权版本时保留已完成的区服快照。
                         // 业务页的列表请求独立于核权，迟到时仍可通过选择器切到 B。
                         await useServerStore().loadServers(serverAccessChanged);
@@ -207,7 +129,7 @@ export const useApplicationStore = defineStore('application', () => {
                 if (operation === currentOperation) ready.value = true;
             } catch (error) {
                 if (operation === currentOperation) {
-                    invalidate(true);
+                    invalidate();
                     loadFailed.value = true;
                 }
                 throw error;
@@ -223,7 +145,6 @@ export const useApplicationStore = defineStore('application', () => {
 
     function reset(): void {
         operation += 1;
-        pending = undefined;
         routeCheck = undefined;
         accountId = '';
         applications.value = [];
@@ -239,10 +160,8 @@ export const useApplicationStore = defineStore('application', () => {
             const visible = await readApplications();
             if (operation !== currentOperation) return;
             if (id && !visible.some(item => item.id === id)) {
-                loading.value = true;
                 invalidate();
-                applications.value = visible;
-                await loadContext('', 'context', currentOperation);
+                await navigateApplication('');
                 return;
             }
             const buttons = await getAPI(GlobalMenu).globalMenuOwnButtonPermListGet();
@@ -260,10 +179,9 @@ export const useApplicationStore = defineStore('application', () => {
             useUserInfoStore().userInfos.authBtnList = permissions;
             useServerStore().resetServers();
             if (id && permissions.includes('gameAreaEntity:page')) {
-                useServerStore().setSelectionScope(accountId, id);
                 await useServerStore().loadServers();
             }
-            await refreshApplicationRoutes('revalidate', () => operation === currentOperation);
+            await refreshApplicationRoutes(id, () => operation === currentOperation);
         } catch {
             if (operation === currentOperation) {
                 invalidate();

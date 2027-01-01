@@ -13,8 +13,8 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     AppConfirmDialog: typeof import('./src/components/app-confirm-dialog/index.vue')['default']
-    ApplicationEmpty: typeof import('./src/components/application-selector/ApplicationEmpty.vue')['default']
     ApplicationSelector: typeof import('./src/components/application-selector/ApplicationSelector.vue')['default']
+    AuditPage: typeof import('./src/components/audit/AuditPage.vue')['default']
     BaseActionDialog: typeof import('./src/components/base-action-dialog/index.vue')['default']
     BaseEditDialog: typeof import('./src/components/base-edit-dialog/index.vue')['default']
     Button: typeof import('primevue/button')['default']
@@ -78,8 +78,8 @@ declare module 'vue' {
 // For TSX support
 declare global {
   const AppConfirmDialog: typeof import('./src/components/app-confirm-dialog/index.vue')['default']
-  const ApplicationEmpty: typeof import('./src/components/application-selector/ApplicationEmpty.vue')['default']
   const ApplicationSelector: typeof import('./src/components/application-selector/ApplicationSelector.vue')['default']
+  const AuditPage: typeof import('./src/components/audit/AuditPage.vue')['default']
   const BaseActionDialog: typeof import('./src/components/base-action-dialog/index.vue')['default']
   const BaseEditDialog: typeof import('./src/components/base-edit-dialog/index.vue')['default']
   const Button: typeof import('primevue/button')['default']

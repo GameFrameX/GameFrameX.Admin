@@ -22,6 +22,7 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter, useRoute } from 'vue-router'
 import Select from 'primevue/select'
 import { useServerStore } from '../../stores/server'
 
@@ -32,6 +33,8 @@ const props = withDefaults(defineProps<{
 }>(), { mode: 'global', modelValue: undefined, disabled: false })
 const emit = defineEmits<{ 'update:modelValue': [serverId: string] }>()
 const { t } = useI18n()
+const router = useRouter()
+const route = useRoute()
 const serverStore = useServerStore()
 const currentServerId = computed(() => props.mode === 'local'
     ? props.modelValue ?? serverStore.selectedServerId
@@ -40,6 +43,9 @@ const currentServerId = computed(() => props.mode === 'local'
 function changeServer(value: string | null): void {
     const serverId = serverStore.servers.some(server => server.id === value) ? value! : ''
     if (props.mode === 'global') serverStore.selectServer(serverId)
+    if (route.path.startsWith('/application/')) {
+        void router.replace({path: route.path, query: {...route.query, serverId: serverId || undefined}, hash: route.hash})
+    }
     emit('update:modelValue', serverId)
 }
 

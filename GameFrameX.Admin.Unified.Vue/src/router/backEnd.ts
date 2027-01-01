@@ -5,35 +5,35 @@ import {useUserInfoStore} from '../stores/userInfo';
 import {session} from '../utils/storage';
 import {nextLoading} from '../utils/loading';
 import {dynamicRoutes, NOT_FOUND_AND_NO_POWER} from './route';
-import {formatTwoStageRoutes, formatFlatteningRoutes, replaceApplicationPage, router} from './index';
+import {formatTwoStageRoutes, formatFlatteningRoutes, router} from './index';
 import {useRoutesListStore} from '../stores/routesList';
 import {useTagsViewRoutesStore} from '../stores/tagsViewRoutes';
 
 import {getAPI} from '../utils/request';
 import {GlobalMenu} from '../api/globalMenu';
-import ApplicationEmpty from '../components/application-selector/ApplicationEmpty.vue';
+import type {MenuResponse} from '../api/globalMenu/types';
+import {applicationContextPath, applicationDestination} from './applicationPath';
+import ApplicationEmpty from '../views/platform/application/context/ApplicationEmpty.vue';
 
 const applicationContextRoute: RouteRecordRaw = {
-    path: '/application-context', name: 'applicationContext', component: ApplicationEmpty,
+    path: applicationContextPath, name: 'applicationContext', component: ApplicationEmpty,
     meta: {title: 'message.menu.applicationManagement', isHide: true, isKeepAlive: false},
 };
 
-export async function refreshApplicationRoutes(destination: 'context' | 'switch' | 'revalidate', isCurrent = () => true): Promise<void> {
+export async function navigateApplication(id: string) {
+    const target = applicationDestination(router.currentRoute.value.path, id);
+    if (id) await router.push(target);
+    else await router.replace(target);
+}
+
+export async function refreshApplicationRoutes(id: string, isCurrent: () => boolean): Promise<void> {
     const current = router.currentRoute.value;
     const menu = await getBackEndControlRoutes();
     if (!isCurrent()) return;
-    await installApplicationMenu(menu);
+    await installApplicationMenu(menu, id);
     if (!isCurrent()) return;
-    if (destination === 'revalidate' && current.name && router.hasRoute(current.name)) return;
-    // 仅复用新菜单仍匹配的静态页面。查询参数、锚点和动态路径可能指向旧应用的对象。
-    const target = router.resolve(current.path);
-    if (destination === 'switch' && current.name && target.name === current.name && target.matched.length > 1
-        && !NOT_FOUND_AND_NO_POWER.some(route => route.name === target.name)
-        && !Object.keys(target.params).length && !target.matched.at(-1)?.redirect) {
-        await replaceApplicationPage(target);
-        return;
-    }
-    await router.replace('/application-context');
+    if (router.resolve(current.path).name !== current.name) await navigateApplication('');
+    else if (current.query.serverId !== undefined) await router.replace({path: current.path, query: current.query, hash: current.hash, force: true});
 }
 
 let installedMenu = '';
@@ -46,11 +46,11 @@ export function clearApplicationMenu(): void {
 }
 
 /** 单独更新匹配器，允许路由守卫在提交目标导航之前核对最新菜单。 */
-export async function installApplicationMenu(routes: Awaited<ReturnType<typeof getBackEndControlRoutes>>, onlyIfChanged = false) {
-    const signature = JSON.stringify(routes);
+export async function installApplicationMenu(routes: Awaited<ReturnType<typeof getBackEndControlRoutes>>, id: string, onlyIfChanged = false) {
+    const signature = JSON.stringify([id, routes]);
     if (onlyIfChanged && signature === installedMenu) return false;
     installedMenu = signature;
-    dynamicRoutes[0].children = [...backEndComponent(routes), applicationContextRoute];
+    dynamicRoutes[0].children = [...backEndComponent(routes, id), applicationContextRoute];
     for (const route of dynamicRoutes) if (route.name && router.hasRoute(route.name)) router.removeRoute(route.name);
     await setAddRoute();
     await setFilterMenuAndCacheTagsViewRoutes();
@@ -85,16 +85,8 @@ export async function initBackEndControlRoutes() {
     await useUserInfoStore().setUserInfos();
     await useUserInfoStore().setConstList();
     await useUserInfoStore().setDictList();
-    // 获取路由菜单数据
-    const res = await getBackEndControlRoutes();
-    await installApplicationMenu(res);
 }
 
-/**
- * 设置路由到 pinia routesList 中（已处理成多级嵌套路由）及缓存多级嵌套数组处理后的一维数组
- * @description 用于左侧菜单、横向菜单的显示
- * @description 用于 tagsView、菜单搜索中：未过滤隐藏的(isHide)
- */
 export async function setFilterMenuAndCacheTagsViewRoutes() {
     const storesRoutesList = useRoutesListStore(pinia);
     storesRoutesList.setRoutesList(dynamicRoutes[0].children as any);
@@ -148,7 +140,7 @@ export async function getBackEndControlRoutes() {
 /**
  * 重新请求后端路由菜单接口
  * @description 用于菜单管理界面刷新菜单（未进行测试）
- * @description 路径：/src/views/system/menu/component/addMenu.vue
+ * @description 路径：/src/views/platform/system/menu/component/EditMenu.vue
  */
 export async function setBackEndControlRefreshRoutes() {
     await getBackEndControlRoutes();
@@ -159,33 +151,24 @@ export async function setBackEndControlRefreshRoutes() {
  * @param routes 后端返回的路由表数组
  * @returns 返回处理成函数后的 component
  */
-export function backEndComponent(routes: any) {
-    if (!routes) return;
-    return routes.map((item: any) => {
-        if (item.component) item.component = dynamicImport(dynamicViewsModules, item.component as string);
-        item.children && backEndComponent(item.children);
-        return item;
+export function backEndComponent(routes: MenuResponse[], id: string): any[] {
+    return routes.flatMap(item => {
+        // 旧库或自定义菜单未迁移时拒绝注册无作用域页面。
+        if (!item.path?.startsWith('/platform/') && !item.path?.startsWith('/application/:applicationId/')) return [];
+        // 两个混合作用域页面沿用同一组件，平台入口只取得平台动作。
+        const shared = item.path === '/platform/system/file' || item.path === '/platform/system/job';
+        const template = shared && id ? item.path.replace('/platform/', '/application/:applicationId/') : item.path;
+        if (!id && template.startsWith('/application/')) return [];
+        const path = template.replace(':applicationId', id);
+        const children = item.children ? backEndComponent(item.children, id) : [];
+        if (!children.length && (!item.component || item.component === 'Layout')) return [];
+        const component = item.component && item.component !== 'Layout'
+            ? dynamicImport(dynamicViewsModules, item.component) : undefined;
+        return [{...item, path, redirect: item.redirect?.replace(':applicationId', id), component, children}];
     });
 }
 
-/**
- * 后端路由 component 转换函数
- * @param dynamicViewsModules 获取目录下的 .vue、.tsx 全部文件
- * @param component 当前要处理项 component
- * @returns 返回处理成函数后的 component
- */
-export function dynamicImport(dynamicViewsModules: Record<string, Function>, component: string) {
-    const keys = Object.keys(dynamicViewsModules);
-
-    const matchKeys = keys.filter((key) => {
-        const k = key.replace(/..\/views|../, '');
-        return k.startsWith(`${component}`) || k.startsWith(`/${component}`);
-    });
-    if (matchKeys?.length === 1) {
-        const matchKey = matchKeys[0];
-        return dynamicViewsModules[matchKey];
-    }
-    if (matchKeys?.length > 1) {
-        return false;
-    }
+export function dynamicImport(modules: Record<string, Function>, component: string) {
+    const key = component.startsWith('/') ? '../views' + component : '../' + component;
+    return modules[key + '.vue'] ?? modules[key + '.tsx'];
 }

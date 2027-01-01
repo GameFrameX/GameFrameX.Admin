@@ -11,9 +11,8 @@ import {session} from '../utils/storage';
 import {staticRoutes, NOT_FOUND_AND_NO_POWER} from './route';
 import {initFrontEndControlRoutes} from './frontEnd';
 import {initBackEndControlRoutes} from './backEnd';
-import {clearTokens} from '../utils/http/shared';
-import {showWarning} from '../utils/message';
-import {t} from '../i18n/index';
+import {useServerStore} from '../stores/server';
+import {applicationFromPath, applicationContextPath} from './applicationPath';
 import {useApplicationStore} from '../stores/application';
 
 /**
@@ -115,20 +114,6 @@ let verifiedRematch: {
     revision: number;
 } | undefined;
 
-// 只放行本轮新菜单匹配的页面。强制重新匹配，同时由 afterEach 更新当前历史项的应用归属。
-let applicationReplacement: { path: string; record: RouteLocationNormalized['matched'][number]; revision: number } | undefined;
-
-export async function replaceApplicationPage(target: ReturnType<typeof router.resolve>) {
-    const replacement = {path: target.fullPath, record: target.matched.at(-1)!, revision: useApplicationStore(pinia).revision};
-    applicationReplacement = replacement;
-    try {
-        const failure = await router.replace({path: target.path, force: true});
-        if (failure) throw failure;
-    } finally {
-        if (applicationReplacement === replacement) applicationReplacement = undefined;
-    }
-}
-
 export function retryNavigation() {
     const {path, query, hash} = router.resolve(retryPath || router.currentRoute.value.fullPath);
     return router.replace({path, query, hash, force: true});
@@ -158,30 +143,16 @@ router.beforeEach(async (to, from) => {
     if (!token) {
         session.clear();
         NProgress.done();
-        return `/login?redirect=${to.path}&params=${JSON.stringify(to.query ? to.query : to.params)}`;
+        return {path: '/login', query: {redirect: to.fullPath}};
     }
-    if (to.path === '/login') {
-        NProgress.done();
-        return '/application-context';
-    }
+    if (to.path === '/login') return '/';
     const application = useApplicationStore(pinia);
-    const storesRoutesList = useRoutesListStore(pinia);
-    const {routesList} = storeToRefs(storesRoutesList);
+    const {routesList} = storeToRefs(useRoutesListStore(pinia));
     const requestRoutes = useThemeConfigStore(pinia).themeConfig.isRequestRoutes;
-    if (applicationReplacement && application.loading && application.selectedApplicationId
-        && applicationReplacement.revision === application.revision && applicationReplacement.path === to.fullPath
-        && applicationReplacement.record === to.matched.at(-1)) {
-        applicationReplacement = undefined;
-        return true;
-    }
-    // 切换期间阻止其它业务导航。
-    if (application.loading && navigationAccess.value === 'ready' && to.path !== '/application-context') return false;
     const alreadyVerified = rematch && to.redirectedFrom === rematch.origin && to.fullPath === rematch.path
         && to.matched.at(-1) === rematch.record && application.revision === rematch.revision && application.ready && !application.loading;
     const bootstrap = routesList.value.length === 0;
-    const contextPage = to.path === '/application-context';
-    const verifyContextPage = !!application.selectedApplicationId && !application.loading;
-    if (!alreadyVerified && (bootstrap || (requestRoutes && (!contextPage || verifyContextPage)))) {
+    if (!alreadyVerified) {
         const preserveLayout = !bootstrap && from.path !== '/login' && from.matched.length > 0
             && window.location.hash.slice(1) === from.fullPath && to.fullPath !== from.fullPath
             && (navigationAccess.value === 'ready' || navigationAccess.value === 'navigating');
@@ -189,44 +160,40 @@ router.beforeEach(async (to, from) => {
         retryPath = to.fullPath;
         await nextTick();
         if (pendingRoute !== to) return false;
-        // push 的目标尚未写入浏览器历史；pop/reload 的目标已是当前历史项。
-        const previousId = application.selectedApplicationId;
-        const entry = window.history.state;
-        const entryApplication = entry?.current === to.fullPath ? entry.applicationId : undefined;
         try {
             if (bootstrap) {
-                if (requestRoutes) {
-                    const noPower = await initBackEndControlRoutes();
-                    if (noPower) {
-                        clearTokens();
-                        showWarning(t('message.login.account.noPermission'));
-                        return '/login';
-                    }
-                } else {
-                    await initFrontEndControlRoutes();
-                }
-            } else {
-                await application.verifyRoute();
+                if (requestRoutes) await initBackEndControlRoutes();
+                else await initFrontEndControlRoutes();
+                if (pendingRoute !== to) return false;
             }
+            const requested = applicationFromPath(to.path);
+            await application.verifyRoute(to.path === '/' ? undefined : requested);
             if (pendingRoute !== to) return false;
-            const expectedId = entryApplication || previousId;
-            if (!contextPage && expectedId && expectedId !== application.selectedApplicationId) {
-                return {path: '/application-context', replace: true, force: true};
+            const id = application.selectedApplicationId;
+            if (requested && requested !== id) return applicationContextPath;
+            if (to.path.startsWith('/application/') && !requested) return applicationContextPath;
+            if (to.path === '/' || (id && to.path === '/application/' + id)) {
+                const candidates = router.getRoutes().filter(record => record.path.startsWith('/application/' + id + '/')
+                    && record.components?.default && !record.meta.isHide && !record.redirect);
+                return candidates.find(record => record.name === 'home')?.path ?? candidates[0]?.path ?? applicationContextPath;
             }
             const matched = router.resolve(to.fullPath);
-            if (matched.name === 'notFound' && !application.selectedApplicationId) return '/application-context';
+            if (matched.name === 'notFound' && requested) return applicationContextPath;
+            const servers = useServerStore(pinia);
+            const server = to.query.serverId;
+            servers.selectServer(id && typeof server === 'string' ? server : '');
+            if (server !== undefined && (!servers.selectedServerId || servers.selectedServerId !== server)) {
+                return {path: to.path, query: {...to.query, serverId: undefined}, hash: to.hash, replace: true};
+            }
             if (to.matched.at(-1) !== matched.matched.at(-1)) {
-                if (!bootstrap && matched.name === 'notFound') return '/401';
                 verifiedRematch = {origin: to.redirectedFrom ?? to, path: to.fullPath, record: matched.matched.at(-1), revision: application.revision};
-                return to.fullPath;
+                // 前进、后退时浏览器已定位到目标项，重新匹配必须替换该项，避免截断前进历史。
+                return {path: to.path, query: to.query, hash: to.hash, replace: window.location.hash.slice(1) === to.fullPath};
             }
         } catch {
             if (pendingRoute === to) navigationAccess.value = 'failed';
             return false;
         }
-    }
-    if (to.path.startsWith('/audit/log')) {
-        return router.hasRoute('applicationAudit') ? '/audit/application' : '/401';
     }
     return true;
 });
@@ -245,7 +212,6 @@ router.afterEach((to, _from, failure) => {
     if (!failure && pendingRoute === to) {
         navigationAccess.value = 'ready';
         retryPath = '';
-        router.options.history.replace(to.fullPath, {applicationId: useApplicationStore(pinia).selectedApplicationId});
     }
     NProgress.done();
 });

@@ -24,7 +24,7 @@ import {useKeepAliveNamesStore} from '../../stores/keepAliveNames';
 import {useThemeConfigStore} from '../../stores/themeConfig';
 import {useTagsViewRoutesStore} from '../../stores/tagsViewRoutes';
 import {useApplicationStore} from '../../stores/application';
-import ApplicationEmpty from '../../components/application-selector/ApplicationEmpty.vue';
+import ApplicationEmpty from '../../views/platform/application/context/ApplicationEmpty.vue';
 
 // 引入组件
 // eslint-disable-next-line @typescript-eslint/naming-convention -- Vue 组件占位变量（defineAsyncComponent/defineComponent 绑定），按 Vue 风格指南保持 PascalCase

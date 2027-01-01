@@ -1,6 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {createPinia, setActivePinia} from 'pinia';
-import {getBackEndControlRoutes, refreshApplicationRoutes} from '../router/backEnd';
+import {getBackEndControlRoutes, navigateApplication, refreshApplicationRoutes} from '../router/backEnd';
 import {useApplicationStore} from './application';
 import {useServerStore} from './server';
 import {useTagsViewRoutesStore} from './tagsViewRoutes';
@@ -13,7 +13,7 @@ vi.mock('../api/application', () => ({Application: class Application {}}));
 vi.mock('../api/globalMenu', () => ({GlobalMenu: class GlobalMenu {}}));
 vi.mock('../utils/request', () => ({getAPI: () => ({applicationMyListPost: myList, globalMenuOwnButtonPermListGet: buttons})}));
 vi.mock('./userInfo', () => ({useUserInfoStore: () => user}));
-vi.mock('../router/backEnd', () => ({clearApplicationMenu: vi.fn(), refreshApplicationRoutes: vi.fn(), getBackEndControlRoutes: vi.fn(async () => []), installApplicationMenu: vi.fn()}));
+vi.mock('../router/backEnd', () => ({clearApplicationMenu: vi.fn(), navigateApplication: vi.fn(), refreshApplicationRoutes: vi.fn(), getBackEndControlRoutes: vi.fn(async () => []), installApplicationMenu: vi.fn()}));
 vi.mock('../api/gameArea', () => ({gameAreaPagePost: vi.fn(async () => ({data: {data: {items: []}}}))}));
 
 beforeEach(() => {
@@ -30,41 +30,34 @@ beforeEach(() => {
 });
 
 describe('application context', () => {
-    it('uses the exact default ID only when there is no remembered selection', async () => {
+    it('only uses defaults at the root and never restores a shared selection', async () => {
+        const store = useApplicationStore();
+        store.initialize('alice');
+        local.set('selectedApplication:alice', '101');
         const id = '9223372036854775806';
         myList.mockResolvedValue({data: {data: {items: [{id: '101'}, {id, isDefault: true}]}}});
-        const store = useApplicationStore();
-        await store.initialize('alice');
+        await store.verifyRoute(undefined);
         expect(store.selectedApplicationId).toBe(id);
-        local.set('selectedApplication:bob', '101');
-        await store.initialize('bob');
+        await store.verifyRoute('');
+        expect(store.selectedApplicationId).toBe('');
+        await store.verifyRoute('101');
         expect(store.selectedApplicationId).toBe('101');
-        local.set('selectedApplication:carol', 'revoked');
-        await store.initialize('carol');
+        await store.verifyRoute('999');
         expect(store.selectedApplicationId).toBe('');
     });
 
-    it('validates remembered selection against the current account visible list before restoring it', async () => {
-        local.set('selectedApplication:alice', '101');
-        local.set('selectedApplication:bob', '101');
+    it('delegates selection to the router without changing request scope', async () => {
         const store = useApplicationStore();
-        buttons.mockImplementationOnce(async () => {
-            expect(store.selectedApplicationId).toBe('');
-            return {data: {data: ['gamePlayerOrder:page']}};
-        });
-        await store.initialize('alice');
-        expect(store.selectedApplicationId).toBe('101');
-        myList.mockResolvedValue({data: {data: {items: [], total: 0}}});
-        await store.initialize('bob');
+        store.initialize('alice');
+        await store.selectApplication('202');
+        expect(navigateApplication).toHaveBeenCalledWith('202');
         expect(store.selectedApplicationId).toBe('');
-        expect(store.applications).toEqual([]);
-        expect(local.get('selectedApplication:bob')).toBeNull();
     });
 
     it('clears server, detail tags and cached actions on revocation while retaining the other authorized application', async () => {
         const store = useApplicationStore();
         await store.initialize('alice');
-        await store.selectApplication(202);
+        await store.verifyRoute('202');
         useServerStore().servers = [{id: '301', name: 'B server', serverStatus: 0}];
         useServerStore().selectServer('301');
         useTagsViewRoutesStore().tagsViewList = [{path: '/orders', query: {id: 'private-B'}}] as never;
@@ -72,21 +65,20 @@ describe('application context', () => {
         buttons.mockResolvedValue({data: {data: ['application:add']}});
         await store.revalidateAccess();
         expect(store.selectedApplicationId).toBe('');
-        expect(store.applications.map(item => item.name)).toEqual(['A']);
+        expect(navigateApplication).toHaveBeenCalledWith('');
         expect(useServerStore().selectedServerId).toBe('');
         expect(useServerStore().servers).toEqual([]);
         expect(useTagsViewRoutesStore().tagsViewList).toEqual([]);
-        expect(user.userInfos.authBtnList).toEqual(['application:add']);
+        expect(user.userInfos.authBtnList).toEqual([]);
     });
 
     it('requires successful membership, buttons and menu before making a route ready', async () => {
-        local.set('selectedApplication:alice', '101');
         const store = useApplicationStore();
         await store.initialize('alice');
         let release!: () => void;
         const menu = new Promise<void>(resolve => { release = resolve; });
         vi.mocked(getBackEndControlRoutes).mockImplementationOnce(async () => { await menu; return []; });
-        const check = store.verifyRoute();
+        const check = store.verifyRoute('101');
         expect(store.ready).toBe(false);
         expect(store.loading).toBe(true);
         await vi.waitFor(() => expect(getBackEndControlRoutes).toHaveBeenCalled());
@@ -98,11 +90,10 @@ describe('application context', () => {
     });
 
     it('discards the context when the route menu cannot be verified', async () => {
-        local.set('selectedApplication:alice', '101');
         const store = useApplicationStore();
         await store.initialize('alice');
         vi.mocked(getBackEndControlRoutes).mockRejectedValueOnce(new Error('unavailable'));
-        await expect(store.verifyRoute()).rejects.toThrow('unavailable');
+        await expect(store.verifyRoute('101')).rejects.toThrow('unavailable');
         expect(store.loadFailed).toBe(true);
         expect(store.ready).toBe(false);
         expect(store.selectedApplicationId).toBe('');
@@ -112,29 +103,28 @@ describe('application context', () => {
     it('requests page retention only for a verified switch and resets the previous draft', async () => {
         const store = useApplicationStore();
         await store.initialize('alice');
-        await store.selectApplication('101');
+        await store.verifyRoute('101');
         store.pageEdited = true;
-        await store.selectApplication('202');
-        expect(refreshApplicationRoutes).toHaveBeenLastCalledWith('switch', expect.any(Function));
+        await store.verifyRoute('202');
+        expect(store.selectedApplicationId).toBe('202');
         expect(store.pageEdited).toBe(false);
         await store.revalidateAccess(true);
-        expect(refreshApplicationRoutes).toHaveBeenLastCalledWith('revalidate', expect.any(Function));
+        expect(refreshApplicationRoutes).toHaveBeenLastCalledWith('202', expect.any(Function));
     });
 
     it('rejects a stale selector option after its membership disappeared', async () => {
         const store = useApplicationStore();
         await store.initialize('alice');
         myList.mockResolvedValue({data: {data: {items: [{id: 202, name: 'B'}], total: 1}}});
-        await store.selectApplication('101');
+        await store.verifyRoute('101');
         expect(store.selectedApplicationId).toBe('');
         expect(store.applications.map(item => item.id)).toEqual(['202']);
-        expect(refreshApplicationRoutes).toHaveBeenLastCalledWith('context', expect.any(Function));
     });
 
     it('keeps a legitimate member on the current page after a missing-record refusal with unchanged permissions', async () => {
         const store = useApplicationStore();
         await store.initialize('alice');
-        await store.selectApplication('101');
+        await store.verifyRoute('101');
         const revision = store.revision;
         useServerStore().servers = [{id: '301', name: 'A server', serverStatus: 0}];
         useServerStore().selectServer('301');
@@ -170,7 +160,7 @@ describe('application context', () => {
     it('removes revoked actions while retaining the still-authorized application', async () => {
         const store = useApplicationStore();
         await store.initialize('alice');
-        await store.selectApplication('101');
+        await store.verifyRoute('101');
         const revision = store.revision;
         buttons.mockResolvedValue({data: {data: []}});
         await store.revalidateAccess();

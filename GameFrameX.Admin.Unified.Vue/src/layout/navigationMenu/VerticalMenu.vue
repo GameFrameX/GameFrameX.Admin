@@ -6,7 +6,7 @@
         multiple
     >
       <template #item="{ item, active, hasSubmenu }">
-        <router-link v-if="item.route" v-slot="{ href, navigate, isExactActive }" :to="item.route" custom>
+        <router-link v-if="item.route" v-slot="{ href, navigate, isExactActive }" :to="menuTarget(item.route)" custom>
           <a v-ripple class="flex align-items-center cursor-pointer menu-nav-item" :class="{ 'menu-item-active': isExactActive }" :href="href" @click="navigate">
             <SvgIcon v-if="item.icon" :name="item.icon" class="mr-2"/>
             <span class="menu-label">{{ item.label }}</span>
@@ -42,7 +42,7 @@
     <Popover ref="flyoutRef" class="menu-flyout" @mouseenter="onFlyoutEnter" @mouseleave="onFlyoutLeave">
       <div class="flyout-menu">
         <template v-for="child in flyoutChildren" :key="child.key">
-          <router-link v-if="child.route" :to="child.route" custom v-slot="{ href, navigate, isExactActive }">
+          <router-link v-if="child.route" :to="menuTarget(child.route)" custom v-slot="{ href, navigate, isExactActive }">
             <a class="flyout-item" :class="{ 'flyout-item-active': isExactActive }" :href="href" @click="navigate(); closeFlyout()">
               <SvgIcon v-if="child.icon" :name="child.icon" class="mr-2"/>
               <span>{{ child.label }}</span>
@@ -80,6 +80,11 @@ const props = defineProps({
 });
 
 const route = useRoute();
+function menuTarget(path: string) {
+  return path.startsWith('/application/') && route.query.serverId
+    ? {path, query: {serverId: route.query.serverId}}
+    : path;
+}
 
 const expandedKeys = ref<Record<string, boolean>>({});
 

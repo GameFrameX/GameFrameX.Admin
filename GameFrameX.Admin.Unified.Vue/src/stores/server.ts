@@ -1,7 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { gameAreaPagePost } from '../api/gameArea'
-import { local } from '../utils/storage'
 import { GameServerStatus } from '../api/gameArea/types'
 
 export interface ServerOption {
@@ -10,18 +9,8 @@ export interface ServerOption {
     serverStatus: GameServerStatus
 }
 
-function readSelection(selectionStorageKey: string): string {
-    try {
-        const selected = local.get(selectionStorageKey)
-        return typeof selected === 'string' ? selected : ''
-    } catch {
-        return ''
-    }
-}
-
 export const useServerStore = defineStore('server', () => {
     const servers = ref<ServerOption[]>([])
-    let selectionStorageKey = ''
     const selectedServerId = ref('')
     const loading = ref(false)
     const loaded = ref(false)
@@ -29,19 +18,8 @@ export const useServerStore = defineStore('server', () => {
     let pending: Promise<ServerOption[]> | undefined
     let generation = 0
 
-    function saveSelection(serverId: string): void {
-        selectedServerId.value = serverId
-        if (!selectionStorageKey) return
-        try {
-            if (serverId) local.set(selectionStorageKey, serverId)
-            else local.remove(selectionStorageKey)
-        } catch {
-            // 浏览器禁用存储时保留本次会话内的选择。
-        }
-    }
-
     function selectServer(serverId: string): void {
-        saveSelection(servers.value.some(server => server.id === serverId) ? serverId : '')
+        selectedServerId.value = servers.value.some(server => server.id === serverId) ? serverId : ''
     }
 
     function loadServers(force = false): Promise<ServerOption[]> {
@@ -67,14 +45,14 @@ export const useServerStore = defineStore('server', () => {
                 }
                 servers.value = [...options.values()]
                 loaded.value = true
-                selectServer(selectedServerId.value || (selectionStorageKey ? readSelection(selectionStorageKey) : ''))
+                selectServer(selectedServerId.value)
                 return servers.value
             } catch (error) {
                 if (requestGeneration !== generation) return []
                 servers.value = []
                 loaded.value = false
                 loadFailed.value = true
-                saveSelection('')
+                selectedServerId.value = ''
                 throw error
             } finally {
                 if (requestGeneration === generation) {
@@ -86,25 +64,19 @@ export const useServerStore = defineStore('server', () => {
         return pending
     }
 
-    function setSelectionScope(accountId: string, applicationId: string): void {
-        selectionStorageKey = `selectedServerId:${accountId}:${applicationId}`
-    }
-
     function retirePendingRead(): void {
         generation += 1
         pending = undefined
         loading.value = false
     }
 
-    function resetServers(keepPreference = false): void {
+    function resetServers(): void {
         retirePendingRead()
         servers.value = []
         loaded.value = false
         loadFailed.value = false
-        if (keepPreference) selectedServerId.value = ''
-        else saveSelection('')
-        selectionStorageKey = ''
+        selectedServerId.value = ''
     }
 
-    return { servers, selectedServerId, loading, loaded, loadFailed, loadServers, selectServer, setSelectionScope, retirePendingRead, resetServers }
+    return { servers, selectedServerId, loading, loaded, loadFailed, loadServers, selectServer, retirePendingRead, resetServers }
 })

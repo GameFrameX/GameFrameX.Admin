@@ -8,6 +8,12 @@ import ServerSelector from './ServerSelector.vue'
 import { useServerStore } from '../../stores/server'
 import { gameAreaPagePost } from '../../api/gameArea'
 
+const replace = vi.hoisted(() => vi.fn())
+vi.mock('vue-router', () => ({
+    useRoute: () => ({path: '/application/101/gmCenter/onlineDashboard', query: {playerId: '123'}}),
+    useRouter: () => ({replace}),
+}))
+
 vi.mock('../../api/gameArea', () => ({ gameAreaPagePost: vi.fn() }))
 const pageRequest = vi.mocked(gameAreaPagePost)
 const translations = { message: { menu: { selectServer: 'Select server', noServersAvailable: 'No servers available', loadServersFailed: 'Load failed' } } }
@@ -39,6 +45,7 @@ test('全局选择写 store 并显示已选区服', async () => {
     expect(useServerStore().selectedServerId).toBe('2')
     expect(wrapper.text()).toContain('Second')
     expect(wrapper.emitted('update:modelValue')).toEqual([['2']])
+    expect(replace).toHaveBeenCalledWith(expect.objectContaining({query: {playerId: '123', serverId: '2'}}))
     wrapper.unmount()
 })
 
@@ -52,6 +59,7 @@ test('页内模式继承全局值，覆盖只更新 v-model', async () => {
     wrapper.getComponent(Select).vm.$emit('update:modelValue', '2')
     expect(store.selectedServerId).toBe('1')
     expect(wrapper.emitted('update:modelValue')).toEqual([['2']])
+    expect(replace).toHaveBeenCalledWith(expect.objectContaining({query: {playerId: '123', serverId: '2'}}))
     await wrapper.setProps({ modelValue: '2' })
     store.selectServer('')
     await flushPromises()

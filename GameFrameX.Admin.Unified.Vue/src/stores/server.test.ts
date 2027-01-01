@@ -1,7 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { gameAreaPagePost } from '../api/gameArea'
-import { local } from '../utils/storage'
 import { useServerStore } from './server'
 import { GameServerStatus } from '../api/gameArea/types'
 
@@ -14,14 +13,7 @@ function pageResponse(items: { id: string; name?: string; serverStatus?: GameSer
 
 beforeEach(() => {
     setActivePinia(createPinia())
-    const stored = new Map<string, string>()
-    vi.stubGlobal('localStorage', {
-        getItem: (key: string) => stored.get(key) ?? null,
-        setItem: (key: string, value: string) => stored.set(key, value),
-        removeItem: (key: string) => stored.delete(key),
-    })
     vi.resetAllMocks()
-    useServerStore().setSelectionScope('account', 'app')
 })
 
 test('逐页加载完整列表、字符串 Id 保真并合并并发请求', async () => {
@@ -37,28 +29,17 @@ test('逐页加载完整列表、字符串 Id 保真并合并并发请求', asyn
     expect(pageRequest).toHaveBeenCalledTimes(2)
 })
 
-test('恢复有效持久化选择，切换后写回存储', async () => {
-    local.set('selectedServerId:account:app', '2')
-    pageRequest.mockResolvedValue(pageResponse([{ id: '1' }, { id: '2' }]))
+test('仅接受当前应用已加载的区服并保留字符串精度', async () => {
     const store = useServerStore()
+    pageRequest.mockResolvedValue(pageResponse([{ id: '9007199254740993' }]))
     await store.loadServers()
-    expect(store.selectedServerId).toBe('2')
-    store.selectServer('1')
-    expect(local.get('selectedServerId:account:app')).toBe('1')
-})
-
-test('失效 Id 和非法选择被清空，不自动切换到其他区服', async () => {
-    local.set('selectedServerId:account:app', 'deleted')
-    pageRequest.mockResolvedValue(pageResponse([{ id: '1' }]))
-    const store = useServerStore()
-    await store.loadServers()
-    expect(store.selectedServerId).toBe('')
+    store.selectServer('9007199254740993')
+    expect(store.selectedServerId).toBe('9007199254740993')
     store.selectServer('unknown')
-    expect(local.get('selectedServerId:account:app')).toBeNull()
+    expect(store.selectedServerId).toBe('')
 })
 
-test('空列表是成功空态，损坏缓存不影响加载', async () => {
-    localStorage.setItem(local.setKey('selectedServerId:account:app'), '{broken')
+test('空列表是成功空态', async () => {
     pageRequest.mockResolvedValue(pageResponse([]))
     const store = useServerStore()
     await store.loadServers()
