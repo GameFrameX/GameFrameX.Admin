@@ -1,4 +1,5 @@
 using GameFrameX.Application.SeedData.System;
+using GameFrameX.Core.Cache;
 using GameFrameX.Core.Const.MenuSeed;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Entity.Global;
@@ -13,6 +14,11 @@ namespace GameFrameX.Core.Tests.System;
 [Collection("MenuSeedCatalog")]
 public class MenuSeedStaleRowCleanerTests
 {
+    public MenuSeedStaleRowCleanerTests()
+    {
+        SqlSugarCache.Configure(new FakeCache());
+    }
+
     [Fact]
     public void Clean_SoftDeletesStaleAndRetiredAutomaticRows_KeepsSeed()
     {
