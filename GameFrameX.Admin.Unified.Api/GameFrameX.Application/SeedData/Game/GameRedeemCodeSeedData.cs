@@ -25,7 +25,7 @@ public class GameRedeemCodeSeedData : ISqlSugarEntitySeedData<GameRedeemCodeEnti
                 Count = 1,
                 Star = 0
             }
-        }, JsonSerializerOptionsProvider.Embedded);
+        }, HostJsonContract.Embedded);
 
         var records = new List<GameRedeemCodeEntity>
         {

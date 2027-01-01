@@ -15,7 +15,7 @@ public sealed class GrafanaLokiAnalyticsData
 {
     internal static string Serialize<T>(T value)
     {
-        return JsonHelper.Serialize(value, JsonSerializerOptionsProvider.FoundationSnakeCaseLower);
+        return JsonHelper.Serialize(value, WebHookJsonOptions.SnakeCase);
     }
 
     public string ToJson()

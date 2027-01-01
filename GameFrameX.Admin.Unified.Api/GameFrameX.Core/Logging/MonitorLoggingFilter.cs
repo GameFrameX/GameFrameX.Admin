@@ -7,7 +7,6 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using GameFrameX.Core.Serialization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -303,7 +302,7 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
     {
         var options = _entry.Options;
         var cacheKey = $"{string.Join(",", options.IgnorePropertyNames)}|{string.Join(",", options.IgnorePropertyTypes.Select(type => type.FullName))}";
-        return SerializerOptionsCache.GetOrAdd(cacheKey, _ => JsonSerializerOptionsProvider.CreateMonitorLogging(
+        return SerializerOptionsCache.GetOrAdd(cacheKey, _ => LoggingJsonOptions.CreateMonitorLogging(
             new MonitorLoggingJsonTypeInfoResolver(options.IgnorePropertyNames, options.IgnorePropertyTypes)));
     }
 

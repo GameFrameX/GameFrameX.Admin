@@ -1,3 +1,4 @@
+using GameFrameX.Client.Api.Services.Auth;
 using System.Text.Json;
 using GameFrameX.Foundation.Json;
 using GameFrameX.Core.Serialization;
@@ -13,12 +14,12 @@ public sealed class ProjectRuntimePipelineBoundaryTests
         {
             UserId = 123,
             CreatedTime = new DateTime(2026, 7, 27, 8, 9, 10, DateTimeKind.Local)
-        }, JsonSerializerOptionsProvider.Admin);
+        }, HostJsonContract.Admin);
 
         Assert.Contains("\"UserId\":\"123\"", json);
         Assert.Contains("\"CreatedTime\":\"2026-07-27 08:09:10\"", json);
 
-        var roundTripped = JsonHelper.Deserialize<RuntimeJsonSample>("{\"userId\":\"456\",\"createdTime\":\"2026-07-27 08:09:10\"}", JsonSerializerOptionsProvider.Admin);
+        var roundTripped = JsonHelper.Deserialize<RuntimeJsonSample>("{\"userId\":\"456\",\"createdTime\":\"2026-07-27 08:09:10\"}", HostJsonContract.Admin);
         Assert.NotNull(roundTripped);
         Assert.Equal(456, roundTripped!.UserId);
     }
@@ -27,7 +28,7 @@ public sealed class ProjectRuntimePipelineBoundaryTests
     public void JsonHelper_AdminAndHostWriteTheSameIdentifiersAndDates()
     {
         var hostOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
-        JsonSerializerOptionsProvider.Configure(hostOptions);
+        HostJsonContract.Configure(hostOptions);
         const long identifier = 9007199254740993;
         var value = new
         {
@@ -38,7 +39,7 @@ public sealed class ProjectRuntimePipelineBoundaryTests
             StartTime = new DateTime(2026, 7, 27, 8, 9, 10, DateTimeKind.Local)
         };
 
-        var json = JsonHelper.Serialize(value, JsonSerializerOptionsProvider.Admin);
+        var json = JsonHelper.Serialize(value, HostJsonContract.Admin);
         Assert.Equal(JsonSerializer.Serialize(value, hostOptions), json);
         var root = JsonElement.Parse(json);
         Assert.Equal("9007199254740993", root.GetProperty("UserId").GetString());
@@ -51,7 +52,7 @@ public sealed class ProjectRuntimePipelineBoundaryTests
     [Fact]
     public void JsonHelper_LoginCredentialRejectsUnknownAndDuplicateProperties()
     {
-        var options = JsonSerializerOptionsProvider.LoginCredential;
+        var options = LoginCredentialJson.Options;
         Assert.Throws<JsonException>(() => JsonHelper.Deserialize<RuntimeJsonSample>("{\"Unknown\":1}", options));
         Assert.Throws<JsonException>(() => JsonHelper.Deserialize<RuntimeJsonSample>("{\"UserId\":1,\"UserId\":2}", options));
     }

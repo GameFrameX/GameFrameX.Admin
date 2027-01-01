@@ -16,7 +16,7 @@ public class GameWebShopSeedData : ISqlSugarEntitySeedData<GameWebShopEntity>
     /// <returns></returns>
     public IEnumerable<GameWebShopEntity> HasData()
     {
-        // 道具列表同为 List<GamePropItem> 内嵌 JSON，统一走 JsonSerializerOptionsProvider.Embedded 契约序列化
+        // 道具列表同为 List<GamePropItem> 内嵌 JSON，统一走 HostJsonContract.Embedded 契约序列化
         var itemJson = JsonHelper.Serialize(new List<GamePropItem>
         {
             new()
@@ -26,7 +26,7 @@ public class GameWebShopSeedData : ISqlSugarEntitySeedData<GameWebShopEntity>
                 Count = 1,
                 Star = 0
             }
-        }, JsonSerializerOptionsProvider.Embedded);
+        }, HostJsonContract.Embedded);
 
         var records = new List<GameWebShopEntity>
         {

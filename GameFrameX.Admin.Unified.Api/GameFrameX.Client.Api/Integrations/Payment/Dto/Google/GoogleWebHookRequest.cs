@@ -17,7 +17,7 @@ public sealed class GoogleWebHookRequest
     public static GoogleWebHookRequest? Parse(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
-        return JsonHelper.DeserializeFromUtf8Bytes<GoogleWebHookRequest>(System.Text.Encoding.UTF8.GetBytes(json), JsonSerializerOptionsProvider.FoundationCamelCase);
+        return JsonHelper.DeserializeFromUtf8Bytes<GoogleWebHookRequest>(System.Text.Encoding.UTF8.GetBytes(json), WebHookJsonOptions.CamelCase);
     }
 
     /// <summary>
@@ -34,6 +34,6 @@ public sealed class GoogleWebHookRequest
     /// <returns>A string that represents the current object.</returns>
     public override string ToString()
     {
-        return JsonHelper.Serialize(this, JsonSerializerOptionsProvider.FoundationCamelCase);
+        return JsonHelper.Serialize(this, WebHookJsonOptions.CamelCase);
     }
 }

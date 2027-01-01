@@ -840,7 +840,7 @@ public abstract class AuthorizationPipelineTestSuite
             // 与宿主一致：项目服务按类型目录自动注册（含授权判定、角色菜单、缓存与事务运行器）。
             builder.Services.AddProjectDependencyInjection();
             var mvc = builder.Services.AddAdminControllers()
-                .AddJsonOptions(options => options.JsonSerializerOptions.TypeInfoResolver = Serialization.JsonSerializerOptionsProvider.Envelope.TypeInfoResolver);
+                .AddJsonOptions(options => options.JsonSerializerOptions.TypeInfoResolver = Serialization.HostJsonContract.Envelope.TypeInfoResolver);
             mvc.PartManager.ApplicationParts.Add(new AssemblyPart(typeof(RoleService).Assembly));
             mvc.PartManager.ApplicationParts.Add(new AssemblyPart(typeof(SystemJobService).Assembly));
             mvc.PartManager.ApplicationParts.Add(new AssemblyPart(typeof(UserService).Assembly));

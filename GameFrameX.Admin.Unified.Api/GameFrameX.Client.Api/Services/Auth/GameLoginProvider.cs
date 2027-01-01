@@ -1,5 +1,4 @@
 using System.Text.Json;
-using GameFrameX.Core.Serialization;
 
 namespace GameFrameX.Client.Api.Services.Auth;
 
@@ -18,7 +17,7 @@ public abstract class GameLoginProvider<TCredential> : IGameLoginProvider where 
         TCredential? value;
         try
         {
-            value = JsonHelper.Deserialize<TCredential>(credential.GetRawText(), JsonSerializerOptionsProvider.LoginCredential);
+            value = JsonHelper.Deserialize<TCredential>(credential.GetRawText(), LoginCredentialJson.Options);
         }
         catch (JsonException)
         {

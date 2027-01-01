@@ -175,9 +175,9 @@ public sealed class JsonHelperMigrationWirePinTests
         Assert.Equal(Expected["shape.archiveBranches"], JsonHelper.Serialize(ArchiveBranches(), JsonSerializerOptions.Default));
         Assert.Equal(Expected["shape.cursorLikeList"], JsonHelper.Serialize(new List<long> { 1, 9007199254740993, -5 }, JsonSerializerOptions.Default));
         // 特殊浮点与转换器（Foundation 默认拷贝选项里的浮点转换器、枚举字符串转换器、long Id 字符串化）
-        Assert.Equal(Expected["shape.specialFloats"], JsonHelper.Serialize(new { Value = double.NaN, Positive = double.PositiveInfinity, Negative = double.NegativeInfinity, Single = float.NaN }, JsonSerializerOptionsProvider.Embedded));
-        Assert.Equal(Expected["shape.stringEnum"], JsonHelper.Serialize(new { Day = DayOfWeek.Monday }, JsonSerializerOptionsProvider.Embedded));
-        Assert.Equal(Expected["shape.longIdentifierConverter"], JsonHelper.Serialize(new { Id = 9007199254740993L, OwnerId = 5L, Count = 3, ApplicationId = 1300000000001L }, JsonSerializerOptionsProvider.Embedded));
+        Assert.Equal(Expected["shape.specialFloats"], JsonHelper.Serialize(new { Value = double.NaN, Positive = double.PositiveInfinity, Negative = double.NegativeInfinity, Single = float.NaN }, HostJsonContract.Embedded));
+        Assert.Equal(Expected["shape.stringEnum"], JsonHelper.Serialize(new { Day = DayOfWeek.Monday }, HostJsonContract.Embedded));
+        Assert.Equal(Expected["shape.longIdentifierConverter"], JsonHelper.Serialize(new { Id = 9007199254740993L, OwnerId = 5L, Count = 3, ApplicationId = 1300000000001L }, HostJsonContract.Embedded));
     }
 
     private static IReadOnlyDictionary<string, string>? captured;

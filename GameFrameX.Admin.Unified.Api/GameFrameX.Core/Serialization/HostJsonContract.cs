@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
@@ -9,68 +8,15 @@ using GameFrameX.Foundation.Http.Normalization;
 namespace GameFrameX.Core.Serialization;
 
 /// <summary>
-/// 管理后台、游戏接口和外部协议的共享 JSON 配置。
+/// 管理后台、游戏接口与内嵌数据共用的 JSON 契约。
 /// </summary>
-public static class JsonSerializerOptionsProvider
+public static class HostJsonContract
 {
     /// <summary>中间件与 MVC 共用相同信封字段，保留中间件原有的默认转义规则。</summary>
     public static readonly JsonSerializerOptions Envelope = MakeReadOnly(new JsonSerializerOptions { TypeInfoResolver = CreateTypeInfoResolver(false) });
 
-    /// <summary>腾讯云 SES 使用严格下划线命名，保留 null 和数字枚举。</summary>
-    public static readonly JsonSerializerOptions PlainSnakeCaseLower = MakeReadOnly(new JsonSerializerOptions
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
-    });
-
-    /// <summary>Xsolla 交易查询使用下划线命名，并接受大小写不同的响应字段。</summary>
-    public static readonly JsonSerializerOptions PlainSnakeCaseLowerCaseInsensitive = MakeReadOnly(new JsonSerializerOptions(PlainSnakeCaseLower)
-    {
-        PropertyNameCaseInsensitive = true
-    });
-
-    /// <summary>Apple JWS 头只匹配小驼峰字段，不启用 Web 或 Foundation 的宽松读取。</summary>
-    public static readonly JsonSerializerOptions PlainCamelCase = MakeReadOnly(new JsonSerializerOptions
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-    });
-
-    /// <summary>登录凭证拒绝未知字段和重复键，限制嵌套深度。</summary>
-    public static readonly JsonSerializerOptions LoginCredential = MakeReadOnly(new JsonSerializerOptions
-    {
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-        AllowDuplicateProperties = false,
-        MaxDepth = 8
-    });
-
     /// <summary>管理端手动序列化与 MVC、SignalR 共用 Configure 规则。</summary>
     public static readonly JsonSerializerOptions Admin = CreateAdmin();
-
-    /// <summary>
-    /// 裸默认（按声明名写出、读大小写敏感、null 照写、枚举数字、默认编码器）加读大小写不敏感。
-    /// <para>用于把 PascalCase 属性的配置对象按任意大小写的键名读回：支付渠道 ConfigJson、迁移归类文件等。</para>
-    /// </summary>
-    public static readonly JsonSerializerOptions PlainCaseInsensitive = MakeReadOnly(new JsonSerializerOptions
-    {
-        PropertyNameCaseInsensitive = true
-    });
-
-    /// <summary>
-    /// Foundation 默认的拷贝加 snake_case 写出：省略 null、枚举写字符串、允许注释与尾逗号、中文不转义、可从字符串读数字。
-    /// <para>用于下划线线缆：Grafana Loki 负载、Xsolla 与 TAPD 的 WebHook 请求体。</para>
-    /// </summary>
-    public static readonly JsonSerializerOptions FoundationSnakeCaseLower = MakeReadOnly(new JsonSerializerOptions(JsonHelper.DefaultOptions)
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
-    });
-
-    /// <summary>
-    /// Foundation 默认的拷贝加 camelCase 写出，其余同 <see cref="FoundationSnakeCaseLower"/>。
-    /// <para>用于 Google Play WebHook 请求体的读入与回写。</para>
-    /// </summary>
-    public static readonly JsonSerializerOptions FoundationCamelCase = MakeReadOnly(new JsonSerializerOptions(JsonHelper.DefaultOptions)
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-    });
 
     /// <summary>
     /// 内嵌 JSON 列（AttachmentsJson / Contents / ItemsJson 等 string 列内嵌对象集合）的序列化选项。
@@ -82,36 +28,7 @@ public static class JsonSerializerOptionsProvider
     /// 写方向 *Id 输出字符串；读方向 JsonHelper 自带 AllowReadingFromString，新旧形态均可读。
     /// </para>
     /// </summary>
-    public static readonly JsonSerializerOptions Embedded = MakeReadOnly(ApplyLongIdentifierStringContract(new JsonSerializerOptions(JsonHelper.DefaultOptions)));
-
-    /// <summary>
-    /// 裸默认加宽松转义（中文与 &lt; &gt; &amp; ' + 不转义），其余同裸默认。
-    /// <para>用于文件日志行的紧凑输出。</para>
-    /// </summary>
-    public static readonly JsonSerializerOptions PlainRelaxedEscaping = MakeReadOnly(new JsonSerializerOptions
-    {
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-    });
-
-    /// <summary>
-    /// 裸默认加宽松转义与缩进写出。
-    /// <para>用于文件日志行按 JsonIndented 格式的输出。</para>
-    /// </summary>
-    public static readonly JsonSerializerOptions PlainIndentedRelaxedEscaping = MakeReadOnly(new JsonSerializerOptions(PlainRelaxedEscaping)
-    {
-        WriteIndented = true
-    });
-
-    /// <summary>监控日志按运行时忽略规则缓存，不能在不同规则之间共享解析器。</summary>
-    public static JsonSerializerOptions CreateMonitorLogging(IJsonTypeInfoResolver resolver)
-    {
-        ArgumentNullException.ThrowIfNull(resolver);
-        return MakeReadOnly(new JsonSerializerOptions(PlainRelaxedEscaping)
-        {
-            ReferenceHandler = ReferenceHandler.IgnoreCycles,
-            TypeInfoResolver = resolver
-        });
-    }
+    public static readonly JsonSerializerOptions Embedded = MakeReadOnly(ApplyLongIdentifierStringContract(JsonHelper.CreateDefaultOptions()));
 
     /// <summary>Client 和 Hub 共用声明字段名与长整型标识符规则。</summary>
     public static void ConfigureGame(JsonSerializerOptions options)
@@ -125,7 +42,7 @@ public static class JsonSerializerOptionsProvider
     /// 把刚创建的共享实例锁定为只读；尚未指定解析器的实例由框架补上反射默认解析器，
     /// 与实例首次参与序列化时的自动配置结果相同。
     /// </summary>
-    private static JsonSerializerOptions MakeReadOnly(JsonSerializerOptions options)
+    internal static JsonSerializerOptions MakeReadOnly(JsonSerializerOptions options)
     {
         options.MakeReadOnly(true);
         return options;

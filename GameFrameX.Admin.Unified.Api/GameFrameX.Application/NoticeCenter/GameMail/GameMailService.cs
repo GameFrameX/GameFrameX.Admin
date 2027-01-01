@@ -129,7 +129,7 @@ public class GameMailService
                 }
             }
 
-            input.AttachmentsJson = JsonHelper.Serialize(newList, JsonSerializerOptionsProvider.Embedded);
+            input.AttachmentsJson = JsonHelper.Serialize(newList, HostJsonContract.Embedded);
         }
     }
 

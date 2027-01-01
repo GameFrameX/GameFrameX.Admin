@@ -3,7 +3,6 @@ using GameFrameX.Entity.Enum;
 using GameFrameX.Client.Api.Services.PublicCallback;
 using GameFrameX.Entity.Business.Game.App;
 using System.Text.Json;
-using GameFrameX.Core.Serialization;
 using GameFrameX.Application.ClientDelivery.GamePaymentConfig;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Core.Service.Business;
@@ -274,7 +273,7 @@ public class PaymentOptionSettingProvider : IPaymentOptionSettingProvider
 
         try
         {
-            return JsonHelper.Deserialize(configJson, optionType, JsonSerializerOptionsProvider.PlainCaseInsensitive) as IPaymentOptionSetting;
+            return JsonHelper.Deserialize(configJson, optionType, PaymentConfigurationJson.Options) as IPaymentOptionSetting;
         }
         catch (Exception ex) when (ex is JsonException or ArgumentException)
         {

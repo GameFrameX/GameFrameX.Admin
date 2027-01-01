@@ -17,7 +17,7 @@ public sealed class XsollaWebHookRequest
     public static T? Parse<T>(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
-        return JsonHelper.DeserializeFromUtf8Bytes<T>(System.Text.Encoding.UTF8.GetBytes(json), JsonSerializerOptionsProvider.FoundationSnakeCaseLower);
+        return JsonHelper.DeserializeFromUtf8Bytes<T>(System.Text.Encoding.UTF8.GetBytes(json), WebHookJsonOptions.SnakeCase);
     }
 
     /// <summary>

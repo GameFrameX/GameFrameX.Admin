@@ -239,7 +239,7 @@ public static class SqlSugarSetup
             if (u.DiffType == DiffType.update && beforeList != null && afterList != null)
             {
                 // UpdateAsync：完整 AfterData 入快照，BeforeData/AfterData 仅保留变化字段
-                snapshot = JsonHelper.Serialize(afterList, JsonSerializerOptionsProvider.Admin);
+                snapshot = JsonHelper.Serialize(afterList, HostJsonContract.Admin);
                 var changedMap = BuildChangedKeysByTable(beforeList, afterList);
                 beforeList = FilterDiffTables(beforeList, changedMap);
                 afterList = FilterDiffTables(afterList, changedMap);
@@ -249,7 +249,7 @@ public static class SqlSugarSetup
                 if (u.DiffType == DiffType.insert && afterList != null)
                     // Insert：保留全字段，并写入快照
                 {
-                    snapshot = JsonHelper.Serialize(afterList, JsonSerializerOptionsProvider.Admin);
+                    snapshot = JsonHelper.Serialize(afterList, HostJsonContract.Admin);
                 }
             }
             // DeleteAsync：保留 BeforeData 全字段，不加快照（无 AfterData）
@@ -276,7 +276,7 @@ public static class SqlSugarSetup
                 db.Insertable((SystemLogDiffEntity)logDiff).ExecuteCommand();
             }
 
-            var serialized = JsonHelper.Serialize(logDiff, JsonSerializerOptionsProvider.Admin);
+            var serialized = JsonHelper.Serialize(logDiff, HostJsonContract.Admin);
 
             Console.ForegroundColor = ConsoleColor.Red;
             Console.WriteLine(DateTime.Now + $"\r\n*****差异日志开始*****\r\n{Environment.NewLine}{serialized}{Environment.NewLine}*****差异日志结束*****\r\n");
@@ -290,13 +290,13 @@ public static class SqlSugarSetup
     private static void FillDiffLogFields(LogDiffFields target, DiffLogModel u, DbConnectionConfig config, List<DiffLogTableInfo>? beforeList, List<DiffLogTableInfo>? afterList, string? snapshot)
     {
         // 操作后记录（UpdateAsync 时仅变化字段；Insert/DeleteAsync 时全字段）
-        target.AfterData = SensitiveLogRedactor.Redact(afterList is null ? "null" : JsonHelper.Serialize(afterList, JsonSerializerOptionsProvider.Admin));
+        target.AfterData = SensitiveLogRedactor.Redact(afterList is null ? "null" : JsonHelper.Serialize(afterList, HostJsonContract.Admin));
         // 操作前记录（UpdateAsync 时仅变化字段；Insert/DeleteAsync 时全字段）
-        target.BeforeData = SensitiveLogRedactor.Redact(beforeList is null ? "null" : JsonHelper.Serialize(beforeList, JsonSerializerOptionsProvider.Admin));
+        target.BeforeData = SensitiveLogRedactor.Redact(beforeList is null ? "null" : JsonHelper.Serialize(beforeList, HostJsonContract.Admin));
         // 全字段快照（仅 Insert/UpdateAsync 写入）
         target.Snapshot = SensitiveLogRedactor.Redact(snapshot);
         // 传进来的对象
-        target.BusinessData = SensitiveLogRedactor.Redact(u.BusinessData is null ? "null" : JsonHelper.Serialize(u.BusinessData, JsonSerializerOptionsProvider.Admin));
+        target.BusinessData = SensitiveLogRedactor.Redact(u.BusinessData is null ? "null" : JsonHelper.Serialize(u.BusinessData, HostJsonContract.Admin));
         // 枚举（insert、update、delete）
         target.DiffType = u.DiffType.ToString();
         target.Sql = SensitiveLogRedactor.Mask;

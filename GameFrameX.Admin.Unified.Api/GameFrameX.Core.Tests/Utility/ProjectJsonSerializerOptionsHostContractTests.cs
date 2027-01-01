@@ -1,5 +1,4 @@
 using System.Text.Json;
-using GameFrameX.Core.Serialization;
 
 namespace GameFrameX.Core.Tests.Utility;
 
@@ -21,7 +20,7 @@ public class ProjectJsonSerializerOptionsHostContractTests
     public void ConfigureGame_WritesIdentifierLongsAsStringsAndReadsThemBack()
     {
         var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
-        JsonSerializerOptionsProvider.ConfigureGame(options);
+        Serialization.HostJsonContract.ConfigureGame(options);
 
         var json = JsonSerializer.Serialize(new HostJsonContract
         {
@@ -49,7 +48,7 @@ public class ProjectJsonSerializerOptionsHostContractTests
     public void ConfigureGame_DoesNotTouchOtherOptions()
     {
         var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
-        JsonSerializerOptionsProvider.ConfigureGame(options);
+        Serialization.HostJsonContract.ConfigureGame(options);
 
         // 只挂 long→string 契约：PascalCase 策略与 DateTime 行为不被 Apply 覆盖（DateTime 仍走默认 ISO 格式）
         var json = JsonSerializer.Serialize(new HostJsonContract

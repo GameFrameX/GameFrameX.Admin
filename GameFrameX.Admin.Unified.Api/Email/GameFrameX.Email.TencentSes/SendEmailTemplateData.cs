@@ -1,5 +1,5 @@
 using GameFrameX.Foundation.Json;
-using GameFrameX.Core.Serialization;
+using System.Text.Json;
 
 namespace GameFrameX.Email.TencentSes;
 
@@ -10,15 +10,25 @@ namespace GameFrameX.Email.TencentSes;
 /// </summary>
 public sealed class SendEmailTemplateData
 {
+    internal static readonly JsonSerializerOptions ProtocolOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
+    };
+
+    static SendEmailTemplateData()
+    {
+        ProtocolOptions.MakeReadOnly(true);
+    }
+
     public static SendEmailTemplateData? Parse(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
-        return JsonHelper.DeserializeFromUtf8Bytes<SendEmailTemplateData>(System.Text.Encoding.UTF8.GetBytes(json), JsonSerializerOptionsProvider.PlainSnakeCaseLower);
+        return JsonHelper.DeserializeFromUtf8Bytes<SendEmailTemplateData>(System.Text.Encoding.UTF8.GetBytes(json), ProtocolOptions);
     }
 
     public string ToJson()
     {
-        return JsonHelper.Serialize(this, JsonSerializerOptionsProvider.PlainSnakeCaseLower);
+        return JsonHelper.Serialize(this, ProtocolOptions);
     }
 
     /// <summary>

@@ -6,8 +6,10 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\GameFrameX.Core.Serialization\GameFrameX.Core.Serialization.csproj"/>
         <ProjectReference Include="..\GameFrameX.Payment.Abstract\GameFrameX.Payment.Abstract.csproj"/>
     </ItemGroup>
 
+    <ItemGroup>
+        <InternalsVisibleTo Include="GameFrameX.Core.Tests"/>
+    </ItemGroup>
 </Project>

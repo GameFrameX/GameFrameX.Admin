@@ -17,6 +17,6 @@ public static class SignalRSetup
             // 心跳改 15s：确保 WebSocket 帧频繁流动，避免被 Nginx/反向代理 60s 空闲超时切断
             options.KeepAliveInterval = TimeSpan.FromSeconds(15);
             options.MaximumReceiveMessageSize = 1024 * 1024 * 10; // 数据包大小10M，默认最大为32K
-        }).AddJsonProtocol(options => JsonSerializerOptionsProvider.Configure(options.PayloadSerializerOptions));
+        }).AddJsonProtocol(options => HostJsonContract.Configure(options.PayloadSerializerOptions));
     }
 }

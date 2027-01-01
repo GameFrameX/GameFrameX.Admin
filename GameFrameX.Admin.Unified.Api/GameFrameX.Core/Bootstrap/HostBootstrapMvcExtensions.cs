@@ -36,7 +36,7 @@ public static class HostBootstrapMvcExtensions
             {
                 // 保留 JSON 解析异常，避免 MVC 将其转换成与业务校验相同的纯文本错误。
                 options.AllowInputFormatterExceptionMessages = false;
-                JsonSerializerOptionsProvider.Configure(options.JsonSerializerOptions);
+                HostJsonContract.Configure(options.JsonSerializerOptions);
             });
         }
 
@@ -50,6 +50,6 @@ public static class HostBootstrapMvcExtensions
                     manager.ApplicationParts.Remove(part);
                 }
             })
-            .AddJsonOptions(config => JsonSerializerOptionsProvider.ConfigureGame(config.JsonSerializerOptions));
+            .AddJsonOptions(config => HostJsonContract.ConfigureGame(config.JsonSerializerOptions));
     }
 }

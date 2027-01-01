@@ -5,13 +5,13 @@ using Swashbuckle.AspNetCore.SwaggerGen;
 namespace GameFrameX.Core.OpenApi;
 
 /// <summary>
-/// Swashbuckle schema 过滤器：让 OpenAPI 契约与 JsonSerializerOptionsProvider 的 long→string 运行时契约一致。
+/// Swashbuckle schema 过滤器：让 OpenAPI 契约与 HostJsonContract 的 long→string 运行时契约一致。
 /// </summary>
 /// <remarks>
 /// 序列化层对"属性名以 Id 结尾的 long"启用 <c>NumberHandling.WriteAsString</c>（响应输出字符串，雪花 Id 防 JS 超 2^53 丢精度），
 /// 但 Swashbuckle 不感知 NumberHandling，schema 仍声明 integer/int64，前端生成 number 类型，诱导 <c>Number(id)</c> 回转
 /// 导致精度损坏。本过滤器把命中属性的 schema 同步改为 string；名字判定与序列化层同源
-/// （<see cref="JsonSerializerOptionsProvider.IsLongIdentifierName"/>），杜绝两份规则漂移。
+/// （<see cref="HostJsonContract.IsLongIdentifierName"/>），杜绝两份规则漂移。
 /// schema 属性名 casing（camelCase/PascalCase）不影响判定：忽略大小写。
 /// 非 Id 结尾的 int64（如秒级时间戳，2^53 内安全）与非 int64 属性不动。
 /// </remarks>
@@ -28,7 +28,7 @@ public sealed class LongIdentifierStringSchemaFilter : ISchemaFilter
 
         foreach (var property in schema.Properties)
         {
-            if (IsInt64(property.Value) && JsonSerializerOptionsProvider.IsLongIdentifierName(property.Key))
+            if (IsInt64(property.Value) && HostJsonContract.IsLongIdentifierName(property.Key))
             {
                 // IOpenApiSchema 接口的 Type/Format 只读；标量属性为内联 OpenApiSchema 实例（复杂类型才走 $ref 引用）
                 if (property.Value is not OpenApiSchema mutable)

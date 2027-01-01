@@ -1,4 +1,3 @@
-using GameFrameX.Core.Serialization;
 using System.Text.Json;
 using GameFrameX.Application.Platform.OpenAccess.GameAppOpenAccess;
 using GameFrameX.Foundation.Json;
@@ -88,7 +87,7 @@ public sealed class JsonHelperMigrationPublicEntryBoundaryTests
     [Fact]
     public void PublicEntries_PreserveWhitespaceAndNullSemantics()
     {
-        var templateOptions = JsonSerializerOptionsProvider.PlainSnakeCaseLower;
+        var templateOptions = SendEmailTemplateData.ProtocolOptions;
         foreach (var input in new[] { string.Empty, "  ", "\t\r\n" })
         {
             Assert.Throws<ArgumentException>(() => JsonHelper.Deserialize<SendEmailTemplateData>(input, templateOptions));

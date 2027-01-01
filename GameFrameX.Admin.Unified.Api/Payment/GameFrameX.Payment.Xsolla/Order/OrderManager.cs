@@ -11,7 +11,6 @@ using GameFrameX.Foundation.Json;
 using GameFrameX.Payment.Abstract;
 using GameFrameX.Payment.Xsolla.Models;
 using GameFrameX.Payment.Xsolla.Option;
-using GameFrameX.Core.Serialization;
 
 namespace GameFrameX.Payment.Xsolla.Order;
 
@@ -24,6 +23,14 @@ namespace GameFrameX.Payment.Xsolla.Order;
 /// </remarks>
 public class OrderManager : IOrderManager
 {
+    private static readonly JsonSerializerOptions ProtocolOptions = JsonHelper.CreateDefaultOptions();
+
+    static OrderManager()
+    {
+        ProtocolOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower;
+        ProtocolOptions.MakeReadOnly(true);
+    }
+
     /// <summary>
     /// 解析创建订单接口返回的 JSON。
     /// </summary>
@@ -36,7 +43,7 @@ public class OrderManager : IOrderManager
     public static OrderParamsCreateResponse ParseCreateResponse(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
-        return JsonHelper.DeserializeFromUtf8Bytes<OrderParamsCreateResponse>(Encoding.UTF8.GetBytes(json), JsonSerializerOptionsProvider.FoundationSnakeCaseLower) ?? throw new JsonException("Empty Xsolla order response.");
+        return JsonHelper.DeserializeFromUtf8Bytes<OrderParamsCreateResponse>(Encoding.UTF8.GetBytes(json), ProtocolOptions) ?? throw new JsonException("Empty Xsolla order response.");
     }
 
     /// <summary>
@@ -211,7 +218,7 @@ public class OrderManager : IOrderManager
         /// <returns>按 snake_case 命名序列化的 JSON 字符串 / The JSON string serialized with snake_case naming</returns>
         public override string ToString()
         {
-            return JsonHelper.Serialize(this, JsonSerializerOptionsProvider.FoundationSnakeCaseLower);
+            return JsonHelper.Serialize(this, ProtocolOptions);
         }
     }
 

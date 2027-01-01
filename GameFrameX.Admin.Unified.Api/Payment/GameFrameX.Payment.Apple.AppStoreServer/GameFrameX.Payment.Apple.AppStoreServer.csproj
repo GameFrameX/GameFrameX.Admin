@@ -2,11 +2,12 @@
 
 
     <ItemGroup>
+        <PackageReference Include="GameFrameX.Foundation.Json" Version="$(FoundationVersion)"/>
         <PackageReference Include="GameFrameX.Foundation.Logger" Version="$(FoundationVersion)"/>
         <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.19.1"/>
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\GameFrameX.Core.Serialization\GameFrameX.Core.Serialization.csproj"/>
+        <InternalsVisibleTo Include="GameFrameX.Core.Tests"/>
     </ItemGroup>
 </Project>

@@ -6,7 +6,6 @@ using GameFrameX.Core.Service.Business;
 using GameFrameX.Foundation.Logger;
 using GameFrameX.Payment.Abstract;
 using GameFrameX.Payment.Abstract.Models;
-using GameFrameX.Core.Serialization;
 
 namespace GameFrameX.Application.CommerceCenter.GamePlayerOrderFulfillment;
 
@@ -137,7 +136,7 @@ public class GamePlayerOrderChannelRefundService
                 return null;
             }
 
-            return JsonHelper.Deserialize(plain, optionType, JsonSerializerOptionsProvider.PlainCaseInsensitive) as IPaymentOptionSetting;
+            return JsonHelper.Deserialize(plain, optionType, PaymentConfigurationJson.Options) as IPaymentOptionSetting;
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException or System.Security.Cryptography.CryptographicException)
         {

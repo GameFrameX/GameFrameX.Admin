@@ -15,7 +15,7 @@ internal static class ClientApiEnvelope
     /// </summary>
     public static IResult Json<T>(HttpJsonResultData<T> result)
     {
-        return Results.Json(result, JsonSerializerOptionsProvider.Envelope);
+        return Results.Json(result, HostJsonContract.Envelope);
     }
 
     /// <summary>
@@ -32,7 +32,7 @@ internal static class ClientApiEnvelope
     public static IResult Rejected<TErrorCode>(int statusCode, TErrorCode code) where TErrorCode : struct, Enum
     {
         return Results.Json(HttpJsonResultData<BaseOperationAckResponse>.Error(code, ErrorLocalizer.Localize(code)),
-            JsonSerializerOptionsProvider.Envelope, statusCode: statusCode);
+            HostJsonContract.Envelope, statusCode: statusCode);
     }
 
     /// <summary>

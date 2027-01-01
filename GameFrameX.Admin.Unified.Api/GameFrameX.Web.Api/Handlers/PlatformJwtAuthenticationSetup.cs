@@ -22,7 +22,7 @@ public static class PlatformJwtAuthenticationSetup
     public static AuthenticationBuilder AddPlatformJwt(this IServiceCollection services)
     {
         services.ConfigureHttpJsonOptions(options =>
-            options.SerializerOptions.TypeInfoResolver = Core.Serialization.JsonSerializerOptionsProvider.Envelope.TypeInfoResolver);
+            options.SerializerOptions.TypeInfoResolver = Core.Serialization.HostJsonContract.Envelope.TypeInfoResolver);
         services.AddSingleton<IAuthorizationHandler, JwtHandler>();
         services.AddAuthorization(options =>
         {

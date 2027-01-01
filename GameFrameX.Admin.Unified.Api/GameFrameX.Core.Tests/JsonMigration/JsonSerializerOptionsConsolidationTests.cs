@@ -1,3 +1,9 @@
+using GameFrameX.Client.Api.Services.Auth;
+using GameFrameX.Email.TencentSes;
+using GameFrameX.Payment.Apple.AppStoreServer;
+using GameFrameX.Payment.Xsolla.Order;
+using GameFrameX.Payment.Xsolla.Transaction;
+using GameFrameX.Payment.Abstract;
 using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using System.Globalization;
 using System.Reflection;
@@ -30,7 +36,7 @@ namespace GameFrameX.Core.Tests.JsonMigration;
 
 /// <summary>
 /// C423 等价性测试：把 16 个被合并、迁移或替换的 <c>JsonSerializerOptions</c> 创建点按改动前（提交 5e11bbac）的初始化器逐字重建为旧实例，
-/// 与其新归宿（<see cref="JsonSerializerOptionsProvider"/> 的共享只读实例，或 System.Text.Json 的只读单例）做属性快照与行为对照；
+/// 与各模块的共享只读实例或 System.Text.Json 的只读单例做属性快照与行为对照；
 /// 历史 JSON 与生产入口再复核一遍；并守护生产代码不再在方法体内新建选项。
 /// <para>
 /// 等价判据：对同一输入的序列化字节、反序列化结果与异常类型相同。属性快照枚举 System.Text.Json 10.0 的全部 30 个公开可读实例属性
@@ -60,43 +66,43 @@ public sealed class JsonSerializerOptionsConsolidationTests
     private static readonly OptionPair[] Registry =
     {
         // #2 Application/Platform/EmbeddedJsonOptions.cs:29-31（Create 方法体内）
-        new("02", "Application/Platform/EmbeddedJsonOptions.cs:29-31", "JsonSerializerOptionsProvider.Embedded",
+        new("02", "Application/Platform/EmbeddedJsonOptions.cs:29-31", "HostJsonContract.Embedded",
             LegacyEmbedded,
-            static () => JsonSerializerOptionsProvider.Embedded),
+            static () => HostJsonContract.Embedded),
         // #3 Application/CommerceCenter/GamePlayerOrderFulfillment/GamePlayerOrderChannelRefundService.cs:21-24
         // private static readonly JsonSerializerOptions ConfigSerializerOptions = new() { PropertyNameCaseInsensitive = true, };
-        new("03", "GamePlayerOrderChannelRefundService.cs:21-24", "JsonSerializerOptionsProvider.PlainCaseInsensitive",
+        new("03", "GamePlayerOrderChannelRefundService.cs:21-24", "PaymentConfigurationJson.Options",
             static () => new JsonSerializerOptions { PropertyNameCaseInsensitive = true },
-            static () => JsonSerializerOptionsProvider.PlainCaseInsensitive),
+            static () => PaymentConfigurationJson.Options),
         // #7 Client.Api/GrafanaLoki/GrafanaLokiAnalyticsData.cs:16-19
         // private static readonly JsonSerializerOptions WireOptions = new(JsonHelper.DefaultOptions) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, };
-        new("07", "GrafanaLokiAnalyticsData.cs:16-19", "JsonSerializerOptionsProvider.FoundationSnakeCaseLower",
+        new("07", "GrafanaLokiAnalyticsData.cs:16-19", "WebHookJsonOptions.SnakeCase",
             static () => new JsonSerializerOptions(JsonHelper.DefaultOptions) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower },
-            static () => JsonSerializerOptionsProvider.FoundationSnakeCaseLower),
+            static () => WebHookJsonOptions.SnakeCase),
         // #8 Client.Api/Integrations/Payment/Dto/Google/GoogleWebHookRequest.cs:16-19
         // private static readonly JsonSerializerOptions WireOptions = new(JsonHelper.DefaultOptions) { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, };
-        new("08", "GoogleWebHookRequest.cs:16-19", "JsonSerializerOptionsProvider.FoundationCamelCase",
+        new("08", "GoogleWebHookRequest.cs:16-19", "WebHookJsonOptions.CamelCase",
             static () => new JsonSerializerOptions(JsonHelper.DefaultOptions) { PropertyNamingPolicy = JsonNamingPolicy.CamelCase },
-            static () => JsonSerializerOptionsProvider.FoundationCamelCase),
+            static () => WebHookJsonOptions.CamelCase),
         // #9 Client.Api/Integrations/Payment/Dto/Xsolla/XsollaWebHookRequest.cs:16-19
         // private static readonly JsonSerializerOptions WireOptions = new(JsonHelper.DefaultOptions) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, };
-        new("09", "XsollaWebHookRequest.cs:16-19", "JsonSerializerOptionsProvider.FoundationSnakeCaseLower",
+        new("09", "XsollaWebHookRequest.cs:16-19", "WebHookJsonOptions.SnakeCase",
             static () => new JsonSerializerOptions(JsonHelper.DefaultOptions) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower },
-            static () => JsonSerializerOptionsProvider.FoundationSnakeCaseLower),
+            static () => WebHookJsonOptions.SnakeCase),
         // #10 Client.Api/Integrations/Payment/PaymentOptionSettingProvider.cs:34-37
         // private static readonly JsonSerializerOptions SerializerOptions = new() { PropertyNameCaseInsensitive = true, };
-        new("10", "PaymentOptionSettingProvider.cs:34-37", "JsonSerializerOptionsProvider.PlainCaseInsensitive",
+        new("10", "PaymentOptionSettingProvider.cs:34-37", "PaymentConfigurationJson.Options",
             static () => new JsonSerializerOptions { PropertyNameCaseInsensitive = true },
-            static () => JsonSerializerOptionsProvider.PlainCaseInsensitive),
+            static () => PaymentConfigurationJson.Options),
         // #11 Core/Logging/FileLoggingSink.cs:133-137（方法内，indented = false）
         // new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, WriteIndented = indented, }
-        new("11a", "FileLoggingSink.cs:133-137（indented = false）", "JsonSerializerOptionsProvider.PlainRelaxedEscaping",
+        new("11a", "FileLoggingSink.cs:133-137（indented = false）", "LoggingJsonOptions.Compact",
             static () => new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, WriteIndented = false },
-            static () => JsonSerializerOptionsProvider.PlainRelaxedEscaping),
+            static () => LoggingJsonOptions.Compact),
         // #11 Core/Logging/FileLoggingSink.cs:133-137（方法内，indented = true）
-        new("11b", "FileLoggingSink.cs:133-137（indented = true）", "JsonSerializerOptionsProvider.PlainIndentedRelaxedEscaping",
+        new("11b", "FileLoggingSink.cs:133-137（indented = true）", "LoggingJsonOptions.Indented",
             static () => new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, WriteIndented = true },
-            static () => JsonSerializerOptionsProvider.PlainIndentedRelaxedEscaping),
+            static () => LoggingJsonOptions.Indented),
         // #13 Core/Service/File/FileService.cs:31
         // private static readonly JsonSerializerOptions ContentTypeJsonOptions = new();
         new("13", "FileService.cs:31", "System.Text.Json.JsonSerializerOptions.Default",
@@ -134,9 +140,9 @@ public sealed class JsonSerializerOptionsConsolidationTests
             static () => JsonSerializerOptions.Web),
         // #20 Hub.Api/Dto/WebHook/TapdWebHookData.cs:11-14
         // private static readonly JsonSerializerOptions WireOptions = new(JsonHelper.DefaultOptions) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, };
-        new("20", "TapdWebHookData.cs:11-14", "JsonSerializerOptionsProvider.FoundationSnakeCaseLower",
+        new("20", "TapdWebHookData.cs:11-14", "WebHookJsonOptions.SnakeCase",
             static () => new JsonSerializerOptions(JsonHelper.DefaultOptions) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower },
-            static () => JsonSerializerOptionsProvider.FoundationSnakeCaseLower),
+            static () => WebHookJsonOptions.SnakeCase),
         // #21 ObjectStorage/GameFrameX.ObjectStorage.Abstract/ObjectStorageConfigNormalizer.cs:16-19
         // private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = false, };
         new("21", "ObjectStorageConfigNormalizer.cs:16-19", "System.Text.Json.JsonSerializerOptions.Default",
@@ -187,9 +193,9 @@ public sealed class JsonSerializerOptionsConsolidationTests
     {
         var providerInstances = new JsonSerializerOptions[]
         {
-            JsonSerializerOptionsProvider.PlainCaseInsensitive, JsonSerializerOptionsProvider.FoundationSnakeCaseLower, JsonSerializerOptionsProvider.FoundationCamelCase,
-            JsonSerializerOptionsProvider.Embedded, JsonSerializerOptionsProvider.PlainRelaxedEscaping,
-            JsonSerializerOptionsProvider.PlainIndentedRelaxedEscaping
+            PaymentConfigurationJson.Options, WebHookJsonOptions.SnakeCase, WebHookJsonOptions.CamelCase,
+            HostJsonContract.Embedded, LoggingJsonOptions.Compact,
+            LoggingJsonOptions.Indented
         };
         var targets = Registry.Select(pair => pair.Current()).ToList();
         foreach (var instance in providerInstances)
@@ -201,21 +207,33 @@ public sealed class JsonSerializerOptionsConsolidationTests
         Assert.Contains(targets, target => ReferenceEquals(target, JsonSerializerOptions.Web));
     }
 
-    [Fact]
-    public void Provider_SharedInstances_AreDistinctReadOnlySingletons()
+    private static readonly Type[] ProtocolOwners =
     {
-        var instances = typeof(JsonSerializerOptionsProvider).GetFields(BindingFlags.Public | BindingFlags.Static)
-            .Where(field => field.FieldType == typeof(JsonSerializerOptions))
-            .ToDictionary(field => field.Name, field => Assert.IsType<JsonSerializerOptions>(field.GetValue(null)));
-        Assert.Contains(nameof(JsonSerializerOptionsProvider.Admin), instances.Keys);
-        Assert.Equal(instances.Count, instances.Values.Distinct().Count());
-        foreach (var entry in instances)
+        typeof(LoginCredentialJson), typeof(PaymentConfigurationJson), typeof(ObjectStorageConfigParser),
+        typeof(SendEmailTemplateData), typeof(AppleJwsVerifier), typeof(AppStoreServerApiClient),
+        typeof(OrderManager), typeof(TransactionManager)
+    };
+
+    [Fact]
+    public void SharedInstances_AreDistinctReadOnlySingletons()
+    {
+        Assert.Same(typeof(LoggingJsonOptions).Assembly, typeof(HostJsonContract).Assembly);
+        var owners = ProtocolOwners.Concat(new[] { typeof(HostJsonContract), typeof(WebHookJsonOptions), typeof(LoggingJsonOptions) });
+        var instances = new HashSet<JsonSerializerOptions>();
+        foreach (var owner in owners)
         {
-            var instance = entry.Value;
-            Assert.True(instance.IsReadOnly, entry.Key + " 必须是只读实例");
-            Assert.Same(instance, typeof(JsonSerializerOptionsProvider).GetField(entry.Key, BindingFlags.Public | BindingFlags.Static)!.GetValue(null));
-            Assert.Throws<InvalidOperationException>(() => instance.PropertyNamingPolicy = JsonNamingPolicy.CamelCase);
-            Assert.Throws<InvalidOperationException>(() => instance.Converters.Add(new JsonStringEnumConverter()));
+            var fields = owner.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
+                .Where(field => field.FieldType == typeof(JsonSerializerOptions)).ToArray();
+            Assert.NotEmpty(fields);
+            foreach (var field in fields)
+            {
+                var instance = Assert.IsType<JsonSerializerOptions>(field.GetValue(null));
+                Assert.True(field.IsInitOnly && instance.IsReadOnly, $"{owner.Name}.{field.Name} 必须是只读实例");
+                Assert.True(instances.Add(instance));
+                Assert.Same(instance, field.GetValue(null));
+                Assert.Throws<InvalidOperationException>(() => instance.PropertyNamingPolicy = JsonNamingPolicy.CamelCase);
+                Assert.Throws<InvalidOperationException>(() => instance.Converters.Add(new JsonStringEnumConverter()));
+            }
         }
     }
 
@@ -450,11 +468,11 @@ public sealed class JsonSerializerOptionsConsolidationTests
         }
     }
 
-    /// <summary>所有生产配置（含静态字段与隐式 new）只能在共享配置类内创建。</summary>
+    /// <summary>选项只允许在契约工厂或协议的静态只读字段中创建。</summary>
     [Fact]
     public void Production_UsesJsonHelperAndSharedOptions()
     {
-        const string providerPath = "GameFrameX.Core.Serialization/JsonSerializerOptionsProvider.cs";
+        var protocolFiles = ProtocolOwners.Select(owner => owner.Name + ".cs").ToHashSet(StringComparer.Ordinal);
         var offenders = new List<string>();
         var root = SolutionRoot();
         foreach (var file in ProductionSources(root))
@@ -471,7 +489,15 @@ public sealed class JsonSerializerOptionsConsolidationTests
                     offenders.Add(relative + ":" + (tree.GetLineSpan(node.Span).StartLinePosition.Line + 1) + " 统一使用 JsonHelper");
                 }
 
-                if (relative == providerPath || !IsJsonSerializerOptionsCreation(node, out var kind))
+                if (relative is "GameFrameX.Core/Serialization/HostJsonContract.cs" or "GameFrameX.Core/Logging/LoggingJsonOptions.cs" or "GameFrameX.Core/Serialization/WebHookJsonOptions.cs"
+                    || !IsJsonSerializerOptionsCreation(node, out var kind))
+                {
+                    continue;
+                }
+
+                if (protocolFiles.Contains(Path.GetFileName(file))
+                    && node.Parent is EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax { Parent.Parent: FieldDeclarationSyntax field } }
+                    && field.Modifiers.Any(SyntaxKind.StaticKeyword) && field.Modifiers.Any(SyntaxKind.ReadOnlyKeyword))
                 {
                     continue;
                 }
@@ -482,7 +508,7 @@ public sealed class JsonSerializerOptionsConsolidationTests
         }
 
         Assert.True(offenders.Count == 0,
-            "请统一使用 JsonHelper，配置只在 JsonSerializerOptionsProvider 创建。" + Environment.NewLine
+            "请统一使用 JsonHelper，配置应在契约工厂或协议静态只读字段中创建。" + Environment.NewLine
                                                                       + string.Join(Environment.NewLine, offenders));
     }
 
@@ -490,12 +516,12 @@ public sealed class JsonSerializerOptionsConsolidationTests
 
     // #2 Application/Platform/EmbeddedJsonOptions.cs:29-31
     // var options = new JsonSerializerOptions(JsonHelper.DefaultOptions);
-    // JsonSerializerOptionsProvider.ApplyLongIdentifierStringContract(options);
+    // HostJsonContract.ApplyLongIdentifierStringContract(options);
     // return options;
     private static JsonSerializerOptions LegacyEmbedded()
     {
         var options = new JsonSerializerOptions(JsonHelper.DefaultOptions);
-        JsonSerializerOptionsProvider.ApplyLongIdentifierStringContract(options);
+        HostJsonContract.ApplyLongIdentifierStringContract(options);
         return options;
     }
 
@@ -719,7 +745,7 @@ public sealed class JsonSerializerOptionsConsolidationTests
             static (json, options) => Render(JsonSerializer.Deserialize<List<GamePropItem>>(json, options)),
             static options => JsonHelper.Serialize(new List<GamePropItem> { new() { Id = 31950207482437, ItemId = 10001, Count = 1, Star = 0 } }, options),
             "[{\"Count\":1,\"ItemId\":10001,\"Id\":\"31950207482437\",\"Star\":0}]",
-            JsonSerializerOptionsProvider.Embedded);
+            HostJsonContract.Embedded);
         yield return new HistoryCase("内嵌列（数字 Id，历史行）", "[{\"Count\":1,\"ItemId\":10001,\"Id\":10001,\"Star\":0}]",
             static (json, options) => Render(JsonHelper.Deserialize<List<GamePropItem>>(json, options)));
         // 订单内容
@@ -1101,6 +1127,14 @@ public sealed class JsonSerializerOptionsConsolidationTests
     private static bool IsJsonSerializerOptionsCreation(SyntaxNode node, out string kind)
     {
         kind = string.Empty;
+        if (node is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax methodAccess }
+            && methodAccess.Expression.ToString() == nameof(JsonHelper)
+            && methodAccess.Name.Identifier.Text is nameof(JsonHelper.CreateDefaultOptions) or nameof(JsonHelper.CreateFormatOptions))
+        {
+            kind = methodAccess.ToString();
+            return true;
+        }
+
         if (node is ObjectCreationExpressionSyntax creation && IsJsonSerializerOptionsTypeName(creation.Type.ToString()))
         {
             kind = "new JsonSerializerOptions";

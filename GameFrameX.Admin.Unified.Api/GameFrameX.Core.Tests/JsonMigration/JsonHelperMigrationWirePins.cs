@@ -392,9 +392,9 @@ internal static class JsonHelperMigrationWirePins
             ["Energy"] = new() { "a", "中文" }, ["Board"] = new()
         });
         values["shape.cursorLikeList"] = JsonSerializer.Serialize(new List<long> { 1, 9007199254740993, -5 });
-        // 特殊浮点与转换器：走 JsonSerializerOptionsProvider.Embedded（Foundation 默认拷贝 + long Id 字符串化），即种子数据落库所用的同一选项实例
-        values["shape.specialFloats"] = JsonSerializer.Serialize(new { Value = double.NaN, Positive = double.PositiveInfinity, Negative = double.NegativeInfinity, Single = float.NaN }, JsonSerializerOptionsProvider.Embedded);
-        values["shape.stringEnum"] = JsonSerializer.Serialize(new { Day = DayOfWeek.Monday }, JsonSerializerOptionsProvider.Embedded);
-        values["shape.longIdentifierConverter"] = JsonSerializer.Serialize(new { Id = 9007199254740993L, OwnerId = 5L, Count = 3, ApplicationId = 1300000000001L }, JsonSerializerOptionsProvider.Embedded);
+        // 特殊浮点与转换器：走 HostJsonContract.Embedded（Foundation 默认拷贝 + long Id 字符串化），即种子数据落库所用的同一选项实例
+        values["shape.specialFloats"] = JsonSerializer.Serialize(new { Value = double.NaN, Positive = double.PositiveInfinity, Negative = double.NegativeInfinity, Single = float.NaN }, HostJsonContract.Embedded);
+        values["shape.stringEnum"] = JsonSerializer.Serialize(new { Day = DayOfWeek.Monday }, HostJsonContract.Embedded);
+        values["shape.longIdentifierConverter"] = JsonSerializer.Serialize(new { Id = 9007199254740993L, OwnerId = 5L, Count = 3, ApplicationId = 1300000000001L }, HostJsonContract.Embedded);
     }
 }

@@ -4,7 +4,7 @@ using System.Security;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
-using GameFrameX.Core.Serialization;
+using System.Text.Json;
 
 namespace GameFrameX.Payment.Apple.AppStoreServer;
 
@@ -18,6 +18,16 @@ namespace GameFrameX.Payment.Apple.AppStoreServer;
 /// </remarks>
 public static class AppleJwsVerifier
 {
+    internal static readonly JsonSerializerOptions ProtocolOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
+    static AppleJwsVerifier()
+    {
+        ProtocolOptions.MakeReadOnly(true);
+    }
+
     /// <summary>
     /// 已解析的 Root CA 证书缓存，key 为原始证书内容字符串
     /// </summary>
@@ -88,7 +98,7 @@ public static class AppleJwsVerifier
         JwsHeader? header;
         try
         {
-            header = JsonHelper.Deserialize<JwsHeader>(headerJson, JsonSerializerOptionsProvider.PlainCamelCase);
+            header = JsonHelper.Deserialize<JwsHeader>(headerJson, ProtocolOptions);
         }
         catch (Exception ex)
         {

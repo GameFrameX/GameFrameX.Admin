@@ -91,7 +91,7 @@ public static class TriggerSchedule
     /// <returns>JSON 字符串数组载荷。</returns>
     public static string PeriodArguments(int seconds)
     {
-        return JsonHelper.Serialize(new[] { seconds.ToString(CultureInfo.InvariantCulture) }, JsonSerializerOptionsProvider.Admin);
+        return JsonHelper.Serialize(new[] { seconds.ToString(CultureInfo.InvariantCulture) }, HostJsonContract.Admin);
     }
 
     /// <summary>
@@ -101,7 +101,7 @@ public static class TriggerSchedule
     /// <returns>JSON 字符串数组载荷。</returns>
     public static string CronArguments(string expression)
     {
-        return JsonHelper.Serialize(new[] { expression }, JsonSerializerOptionsProvider.Admin);
+        return JsonHelper.Serialize(new[] { expression }, HostJsonContract.Admin);
     }
 
     /// <summary>
@@ -122,7 +122,7 @@ public static class TriggerSchedule
 
         try
         {
-            var items = JsonHelper.Deserialize<string[]>(trimmed, JsonSerializerOptionsProvider.Admin);
+            var items = JsonHelper.Deserialize<string[]>(trimmed, HostJsonContract.Admin);
             return items is { Length: > 0 } ? items[0] : null;
         }
         catch (Exception)

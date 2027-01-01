@@ -82,7 +82,7 @@ public sealed class GameSessionLogin
         try
         {
             credential = JsonHelper.Deserialize<GamePlayerOrderAuthorizeRequest>(request.Credential.GetRawText(),
-                Core.Serialization.JsonSerializerOptionsProvider.LoginCredential);
+                LoginCredentialJson.Options);
         }
         catch (JsonException)
         {

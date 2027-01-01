@@ -24,7 +24,7 @@ public class HttpJob : IJob
             return;
         }
 
-        var dict = JsonHelper.Deserialize<Dictionary<string, string>>(properties, JsonSerializerOptionsProvider.Admin);
+        var dict = JsonHelper.Deserialize<Dictionary<string, string>>(properties, HostJsonContract.Admin);
         if (dict == null || !dict.TryGetValue(HttpJobFields.HttpUrl, out var httpUrl) || string.IsNullOrWhiteSpace(httpUrl))
         {
             return;

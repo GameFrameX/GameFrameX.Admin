@@ -11,7 +11,7 @@ public sealed class TapdWebHookData
     public static TapdWebHookData? Parse(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
-        return JsonHelper.DeserializeFromUtf8Bytes<TapdWebHookData>(System.Text.Encoding.UTF8.GetBytes(json), JsonSerializerOptionsProvider.FoundationSnakeCaseLower);
+        return JsonHelper.DeserializeFromUtf8Bytes<TapdWebHookData>(System.Text.Encoding.UTF8.GetBytes(json), WebHookJsonOptions.SnakeCase);
     }
 
     public sealed class WebHookDataEvent

@@ -14,7 +14,7 @@ public class GameCommodityEntityContractTests
 {
     private static JsonSerializerOptions CreateOptions()
     {
-        return JsonSerializerOptionsProvider.Admin;
+        return HostJsonContract.Admin;
     }
 
     [Fact]

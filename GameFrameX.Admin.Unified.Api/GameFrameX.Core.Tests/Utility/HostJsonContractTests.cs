@@ -1,3 +1,7 @@
+using GameFrameX.Payment.Xsolla.Transaction;
+using GameFrameX.Payment.Apple.AppStoreServer;
+using GameFrameX.Email.TencentSes;
+using GameFrameX.Core.Logging;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using GameFrameX.Core.Serialization;
@@ -5,14 +9,14 @@ using GameFrameX.Foundation.Json;
 
 namespace GameFrameX.Core.Tests.Utility;
 
-public class JsonSerializerOptionsProviderTests
+public class HostJsonContractTests
 {
     [Fact]
     public void Configure_PreservesAdminJsonContract()
     {
         var options = new JsonSerializerOptions();
 
-        JsonSerializerOptionsProvider.Configure(options);
+        HostJsonContract.Configure(options);
 
         var json = JsonSerializer.Serialize(new JsonContract
         {
@@ -28,7 +32,7 @@ public class JsonSerializerOptionsProviderTests
     public void Configure_IgnoresReferenceCycles()
     {
         var options = new JsonSerializerOptions();
-        JsonSerializerOptionsProvider.Configure(options);
+        HostJsonContract.Configure(options);
         var value = new CyclicJsonContract { Name = "root" };
         value.Self = value;
 
@@ -41,7 +45,7 @@ public class JsonSerializerOptionsProviderTests
     public void Configure_WritesIdentifierLongsAsStringsAndReadsThemBack()
     {
         var options = new JsonSerializerOptions();
-        JsonSerializerOptionsProvider.Configure(options);
+        HostJsonContract.Configure(options);
 
         var json = JsonSerializer.Serialize(new IdentifierJsonContract
         {
@@ -65,9 +69,9 @@ public class JsonSerializerOptionsProviderTests
     public void ProtocolOptions_KeepNamingAndCaseSensitivity()
     {
         const string upper = "{\"DISPLAY_NAME\":\"test\"}";
-        var strict = JsonSerializerOptionsProvider.PlainSnakeCaseLower;
-        var tolerant = JsonSerializerOptionsProvider.PlainSnakeCaseLowerCaseInsensitive;
-        var camel = JsonSerializerOptionsProvider.PlainCamelCase;
+        var strict = SendEmailTemplateData.ProtocolOptions;
+        var tolerant = TransactionManager.ProtocolOptions;
+        var camel = AppleJwsVerifier.ProtocolOptions;
         var sample = new { DisplayName = "test", EmptyValue = (string?)null, Day = DayOfWeek.Monday };
         Assert.Equal("{\"display_name\":\"test\",\"empty_value\":null,\"day\":1}", JsonHelper.Serialize(sample, strict));
         Assert.Equal(JsonHelper.Serialize(sample, strict), JsonHelper.Serialize(sample, tolerant));
@@ -82,11 +86,11 @@ public class JsonSerializerOptionsProviderTests
     {
         var first = new DefaultJsonTypeInfoResolver();
         var second = new DefaultJsonTypeInfoResolver();
-        var options = JsonSerializerOptionsProvider.CreateMonitorLogging(first);
+        var options = LoggingJsonOptions.CreateMonitorLogging(first);
         Assert.True(options.IsReadOnly);
         Assert.Same(first, options.TypeInfoResolver);
-        Assert.Same(second, JsonSerializerOptionsProvider.CreateMonitorLogging(second).TypeInfoResolver);
-        Assert.Null(JsonSerializerOptionsProvider.PlainRelaxedEscaping.ReferenceHandler);
+        Assert.Same(second, LoggingJsonOptions.CreateMonitorLogging(second).TypeInfoResolver);
+        Assert.Null(LoggingJsonOptions.Compact.ReferenceHandler);
         var sample = new CyclicJsonContract { Name = "中文" };
         sample.Self = sample;
         Assert.Equal("{\"Name\":\"中文\",\"Self\":null}", JsonHelper.Serialize(sample, options));

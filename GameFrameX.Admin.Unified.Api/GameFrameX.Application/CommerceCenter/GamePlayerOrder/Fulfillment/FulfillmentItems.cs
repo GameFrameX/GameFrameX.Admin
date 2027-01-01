@@ -59,7 +59,7 @@ public static class FulfillmentItems
     /// <summary>账本行道具明细列的规范化 JSON。</summary>
     public static string ToJson(List<PropertyItemResponse> items)
     {
-        return JsonHelper.Serialize(items, JsonSerializerOptionsProvider.Embedded);
+        return JsonHelper.Serialize(items, HostJsonContract.Embedded);
     }
 
     /// <summary>角色是否可发放：角色必须存在、未删除、属于订单区服，且其账号与订单账号一致。返回角色主键。</summary>
