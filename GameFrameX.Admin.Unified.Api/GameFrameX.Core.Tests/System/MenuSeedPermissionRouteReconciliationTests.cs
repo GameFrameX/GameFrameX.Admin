@@ -73,6 +73,19 @@ public class MenuSeedPermissionRouteReconciliationTests
         Assert.Equal("user:ownRoleList:{userId}", MenuSeedRouteName.Of<UserController>(nameof(UserController.OwnRoleListAsync)));
     }
 
+    [Theory]
+    [InlineData("application:add")]
+    [InlineData("application:updateLoginSettings")]
+    [InlineData("applicationMember:page")]
+    [InlineData("applicationMember:grantableRoles")]
+    [InlineData("applicationMember:grant")]
+    [InlineData("applicationMember:revoke")]
+    public void ApplicationButtonPermissionMatchesStableKey(string key)
+    {
+        var button = Assert.Single(GlobalMenuSeedData.BuildData(), menu => menu.Type == MenuTypeEnum.Button && menu.Key == key);
+        Assert.Equal(key, button.Permission);
+    }
+
     private static HashSet<string> BuildLiveRoutes()
     {
         return Architecture.AdminEndpointGoldenSnapshotTests.Actions.Value

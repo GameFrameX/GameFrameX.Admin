@@ -1,5 +1,6 @@
 using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Core.Const.MenuSeed;
+using GameFrameX.Core.Service.Application;
 using GameFrameX.Entity.Enum;
 using GameFrameX.Entity.Global;
 
@@ -94,7 +95,7 @@ public partial class GlobalMenuSeedData
                 Key = "application:add",
                 Pid = StableSeedId.Menu("route:applicationManagement"),
                 Type = MenuTypeEnum.Button,
-                Permission = "application:add",
+                Permission = MenuSeedRouteName.Of<ApplicationController>(nameof(ApplicationController.AddAsync)),
                 Title = "创建应用",
                 IsHide = false,
                 IsKeepAlive = true,
@@ -109,7 +110,7 @@ public partial class GlobalMenuSeedData
                 Key = "application:updateLoginSettings",
                 Pid = StableSeedId.Menu("route:applicationManagement"),
                 Type = MenuTypeEnum.Button,
-                Permission = "application:updateLoginSettings",
+                Permission = MenuSeedRouteName.Of<ApplicationController>(nameof(ApplicationController.UpdateLoginSettingsAsync)),
                 Title = "设置应用登录方式",
                 IsHide = false,
                 IsKeepAlive = true,
@@ -139,7 +140,7 @@ public partial class GlobalMenuSeedData
                 Key = "applicationMember:page",
                 Pid = StableSeedId.Menu("route:applicationMembers"),
                 Type = MenuTypeEnum.Button,
-                Permission = "applicationMember:page",
+                Permission = MenuSeedRouteName.Of<ApplicationMemberController>(nameof(ApplicationMemberController.PageAsync)),
                 Title = "查询应用成员",
                 TitleCode = "message.menu.scopedAction.applicationMember.page",
                 IsHide = false,
@@ -155,7 +156,7 @@ public partial class GlobalMenuSeedData
                 Key = "applicationMember:grantableRoles",
                 Pid = StableSeedId.Menu("route:applicationMembers"),
                 Type = MenuTypeEnum.Button,
-                Permission = "applicationMember:grantableRoles",
+                Permission = MenuSeedRouteName.Of<ApplicationMemberController>(nameof(ApplicationMemberController.GrantableRolesAsync)),
                 Title = "查看可授予的应用角色",
                 TitleCode = "message.menu.scopedAction.applicationMember.grantableRoles",
                 IsHide = false,
@@ -171,7 +172,7 @@ public partial class GlobalMenuSeedData
                 Key = "applicationMember:grant",
                 Pid = StableSeedId.Menu("route:applicationMembers"),
                 Type = MenuTypeEnum.Button,
-                Permission = "applicationMember:grant",
+                Permission = MenuSeedRouteName.Of<ApplicationMemberController>(nameof(ApplicationMemberController.GrantAsync)),
                 Title = "授予应用成员角色",
                 TitleCode = "message.menu.scopedAction.applicationMember.grant",
                 IsHide = false,
@@ -187,7 +188,7 @@ public partial class GlobalMenuSeedData
                 Key = "applicationMember:revoke",
                 Pid = StableSeedId.Menu("route:applicationMembers"),
                 Type = MenuTypeEnum.Button,
-                Permission = "applicationMember:revoke",
+                Permission = MenuSeedRouteName.Of<ApplicationMemberController>(nameof(ApplicationMemberController.RevokeAsync)),
                 Title = "撤销应用成员角色",
                 TitleCode = "message.menu.scopedAction.applicationMember.revoke",
                 IsHide = false,
