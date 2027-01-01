@@ -58,7 +58,8 @@
         </label>
       </template>
       <FormLabel>{{ t('application.loginArea') }}</FormLabel>
-      <Select v-model="ruleForm.loginAreaId" filter showClear :options="areas" optionLabel="label" optionValue="id"
+      <Select v-model="ruleForm.loginAreaId" filter showClear :options="areas" optionLabel="value" optionValue="id"
+              :placeholder="t('message.menu.selectServer')" :emptyMessage="t('message.menu.noServersAvailable')"
               :aria-label="t('application.loginArea')" class="w-full" />
 
       <FormLabel>{{ t('gameBusiness.package.isDefault') }}</FormLabel>
@@ -73,6 +74,7 @@
 import FieldHelp from '../../../../../components/form-help-text/FieldHelp.vue'
 import {ref} from 'vue'
 import { useApplicationStore } from '../../../../../stores/application'
+import type { BaseSelectPageStringResponse } from '../../../../../api/_shared/data-contracts'
 import { gameAreaSelectStringPost } from '../../../../../api/gameArea'
 import FormField from '@primevue/forms/formfield'
 import Message from 'primevue/message'
@@ -97,7 +99,7 @@ const allPackages = ref<any[]>([])
 const editingId = ref<number | undefined>(undefined)
 
 const store = useApplicationStore()
-const areas = ref<{id?: string | null, label?: string | null}[]>([])
+const areas = ref<BaseSelectPageStringResponse[]>([])
 let targetApplication = ''
 
 const rules = {

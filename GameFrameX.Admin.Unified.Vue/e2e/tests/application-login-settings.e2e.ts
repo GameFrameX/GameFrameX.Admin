@@ -1,6 +1,7 @@
+import { readField } from './admin-stack';
 import { expect, test } from '@playwright/test';
-import { navigateByMenu, shot } from './helpers';
-import { waitForApiResponse } from './api-response';
+import { navigateByMenu, selectTestApplication, shot } from './helpers';
+import { expectApiSuccess, waitForApiResponse } from './api-response';
 
 test('独立登录配置按渠道新增、停用、回显和删除，微信凭据不依赖支付配置', async ({ page }) => {
   const token = 'login' + Date.now();
@@ -24,16 +25,36 @@ test('独立登录配置按渠道新增、停用、回显和删除，微信凭�
   await page.goto('/');
   await navigateByMenu(page, '应用管理', '系统');
   await expect(page.getByRole('button', { name: '登录方式', exact: true })).toHaveCount(0);
+  await selectTestApplication(page);
   await navigateByMenu(page, '分包管理', 'C 端交付');
+  const areaResponse = waitForApiResponse(page, 'GameArea/SelectString');
   await page.getByRole('button', { name: '新增', exact: true }).click();
+  const areas: { Id: string; Value: string }[] = (await expectApiSuccess(await areaResponse)).data;
+  const loginArea = dialog.getByRole('combobox', { name: '登录区服' });
+  await loginArea.click();
+  if (areas.length) {
+    await expect(page.getByRole('option')).toHaveText(areas.map(area => area.Value));
+    await shot(page, 'package-login-area-options');
+    await page.getByRole('option').first().click();
+  } else {
+    await expect(page.getByText('暂无可用区服', { exact: true }).last()).toBeVisible();
+    await page.keyboard.press('Escape');
+  }
   await expect(dialog.getByPlaceholder('登录渠道')).toHaveCount(0);
   await dialog.getByPlaceholder('包名', { exact: true }).fill(token);
   await dialog.getByPlaceholder('分包名称', { exact: true }).fill(token);
   await dialog.getByPlaceholder('分包版本号', { exact: true }).fill('1.0.0');
   const added = waitForApiResponse(page, 'GameAppPackage/Add');
   await dialog.getByRole('button', { name: '确定' }).click();
-  expect((await (await added).json()).code).toBe(0);
+  const response = await added;
+  await expectApiSuccess(response);
+  expect(String(readField(response.request().postDataJSON(), 'loginAreaId'))).toBe(String(areas[0]?.Id ?? 0));
   await expect(dialog).toHaveCount(0);
+
+  await row.getByText('编辑', { exact: true }).click();
+  await expect(loginArea).toHaveText(areas[0]?.Value ?? '选择区服');
+  await shot(page, 'package-login-area-selected');
+  await dialog.getByRole('button', { name: '取消' }).click();
 
   const listed = waitForApiResponse(page, 'GameLoginConfiguration/List');
   await navigateByMenu(page, '登录配置', 'C 端交付');
