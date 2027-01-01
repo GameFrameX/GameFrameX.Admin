@@ -1,7 +1,7 @@
 using GameFrameX.Core.Authorization.Diagnostics;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Global;
-using GameFrameX.Web.Api.ApiRouting;
+using GameFrameX.Web.Api.Authorization;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 
 namespace GameFrameX.Web.Api.Handlers.Diagnostics;

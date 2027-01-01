@@ -2,7 +2,7 @@ using GameFrameX.Core.Serialization;
 using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
-namespace GameFrameX.Web.Api.ApiRouting;
+namespace GameFrameX.Core.OpenApi;
 
 /// <summary>
 /// Swashbuckle schema 过滤器：让 OpenAPI 契约与 JsonSerializerOptionsProvider 的 long→string 运行时契约一致。

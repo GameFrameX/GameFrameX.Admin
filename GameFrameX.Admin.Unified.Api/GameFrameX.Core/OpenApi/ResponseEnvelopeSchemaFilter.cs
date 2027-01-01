@@ -2,7 +2,7 @@ using GameFrameX.Foundation.Http.Normalization;
 using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
-namespace GameFrameX.Core.Bootstrap;
+namespace GameFrameX.Core.OpenApi;
 
 /// <summary>显式声明的 Foundation 信封与三个宿主的实际输出保持一致。</summary>
 public sealed class ResponseEnvelopeSchemaFilter : ISchemaFilter

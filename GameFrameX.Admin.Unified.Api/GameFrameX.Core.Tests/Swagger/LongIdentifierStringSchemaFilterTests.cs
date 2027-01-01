@@ -1,4 +1,4 @@
-using GameFrameX.Web.Api.ApiRouting;
+using GameFrameX.Core.OpenApi;
 using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
 

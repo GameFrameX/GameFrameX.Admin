@@ -8,9 +8,9 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Options;
 using GameFrameX.Core.Enum.Errors;
 using GameFrameX.Foundation.Http.Normalization;
-using GameFrameX.Web.Api.ApiRouting;
+using GameFrameX.Web.Api.Filter;
 
-namespace GameFrameX.Core.Tests.ApiRouting;
+namespace GameFrameX.Core.Tests.Bootstrap;
 
 /// <summary>
 /// ：模型绑定失败显式 400 防线。

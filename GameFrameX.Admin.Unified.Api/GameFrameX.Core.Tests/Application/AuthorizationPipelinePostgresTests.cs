@@ -23,7 +23,6 @@ using GameFrameX.Core.SqlSugar;
 using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Core.Tests.System;
 using GameFrameX.Entity.Enum;
-using GameFrameX.Web.Api.ApiRouting;
 using GameFrameX.Web.Api.DependencyInjection;
 using GameFrameX.Web.Api.Handlers;
 using Microsoft.AspNetCore.Authentication;

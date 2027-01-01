@@ -1,5 +1,5 @@
 using GameFrameX.Core.Api;
-using GameFrameX.Web.Api.ApiRouting;
+using GameFrameX.Web.Api.DependencyInjection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Mvc.ActionConstraints;
 using Microsoft.AspNetCore.Mvc.Controllers;

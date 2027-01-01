@@ -21,7 +21,6 @@ using GameFrameX.Entity.Enum;
 using GameFrameX.Entity.Global;
 using GameFrameX.Entity.System;
 using GameFrameX.Foundation.Orm.Entity;
-using GameFrameX.Web.Api.ApiRouting;
 using GameFrameX.Web.Api.DependencyInjection;
 using GameFrameX.Web.Api.Handlers;
 using Microsoft.AspNetCore.Authentication;

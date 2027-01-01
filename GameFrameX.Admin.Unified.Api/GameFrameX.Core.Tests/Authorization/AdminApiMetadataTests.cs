@@ -4,7 +4,7 @@ using GameFrameX.Core.Service.Menu;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using GameFrameX.Application.Dashboard.GameHome;
 using GameFrameX.Core.Service.Auth;
-using GameFrameX.Web.Api.ApiRouting;
+using GameFrameX.Web.Api.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 

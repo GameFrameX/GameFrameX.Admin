@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.Options;
 
-namespace GameFrameX.Web.Api.ApiRouting;
+namespace GameFrameX.Web.Api.Filter;
 
 /// <summary>管理端绑定失败返回统一的 400 信封，保留既有业务校验语义。</summary>
 public sealed class AdminInvalidModelStateFilter : IActionFilter

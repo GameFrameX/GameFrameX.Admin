@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
-namespace GameFrameX.Web.Api.ApiRouting;
+namespace GameFrameX.Core.OpenApi;
 
 /// <summary>
 /// Swashbuckle schema 过滤器：为整数枚举 schema 导出成员名与成员说明扩展（x-enum-varnames / x-enum-descriptions）。
@@ -27,12 +27,12 @@ public sealed class EnumMemberNamesSchemaFilter : ISchemaFilter
 
         // 按数值建成员索引（别名成员同值取先声明者，与 XmlDocs 的 member id 顺序一致）
         var membersByValue = new Dictionary<long, MemberInfo>();
-        foreach (var value in Enum.GetValuesAsUnderlyingType(context.Type))
+        foreach (var value in System.Enum.GetValuesAsUnderlyingType(context.Type))
         {
             var numeric = Convert.ToInt64(value);
             if (!membersByValue.ContainsKey(numeric))
             {
-                var field = context.Type.GetField(Enum.GetName(context.Type, value!)!);
+                var field = context.Type.GetField(System.Enum.GetName(context.Type, value!)!);
                 if (field != null) membersByValue[numeric] = field;
             }
         }

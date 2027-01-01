@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.Routing;
 
-namespace GameFrameX.Web.Api.ApiRouting;
+namespace GameFrameX.Web.Api.Authorization;
 
 /// <summary>
 /// Admin API 端点元数据读取规则。

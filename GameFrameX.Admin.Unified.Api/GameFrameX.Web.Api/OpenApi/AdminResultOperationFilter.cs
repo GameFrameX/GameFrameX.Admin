@@ -2,7 +2,7 @@ using GameFrameX.Core.Api;
 using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
-namespace GameFrameX.Web.Api.ApiRouting;
+namespace GameFrameX.Web.Api.OpenApi;
 
 /// <summary>
 /// Swashbuckle 操作过滤器：让 OpenAPI schema 与 AdminResultFilter 的运行时包装保持一致。

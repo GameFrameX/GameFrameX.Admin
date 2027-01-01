@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.SignalR;
 using GameFrameX.Application.CommerceCenter.GameWebShopOrder;
 using GameFrameX.Core.Bootstrap;
 using GameFrameX.Hub.Api.Controllers;
-using GameFrameX.Web.Api.ApiRouting;
+using GameFrameX.Web.Api.DependencyInjection;
 using GameFrameX.Core.Tests.HttpTesting;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;

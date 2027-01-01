@@ -1,8 +1,9 @@
+using GameFrameX.Web.Api.Filter;
 using GameFrameX.Core.Bootstrap;
 using GameFrameX.Core.Filter;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace GameFrameX.Web.Api.ApiRouting;
+namespace GameFrameX.Web.Api.DependencyInjection;
 
 public static class AdminApiMvcBuilderExtensions
 {
