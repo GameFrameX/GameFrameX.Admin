@@ -58,7 +58,7 @@ public sealed class ApiEndpointCatalogSync : IHostedService
                 liveEndpoints = CollectLiveEndpoints(actionDescriptors);
                 await ReconcileEndpointsAsync(endpointRepository, liveEndpoints, now);
                 await SynchronizeDeclaredBindingsAsync(menuRepository, endpointRepository, bindingRepository);
-                await BindBusinessEndpointsAsync(endpointRepository, bindingRepository, menuRepository);
+                await BindBusinessEndpointsAsync(endpointRepository, bindingRepository, menuRepository, liveEndpoints);
             });
             if (!tran.IsSuccess)
             {
@@ -91,11 +91,18 @@ public sealed class ApiEndpointCatalogSync : IHostedService
     private Dictionary<string, LiveEndpoint> CollectLiveEndpoints(IActionDescriptorCollectionProvider provider)
     {
         var map = new Dictionary<string, LiveEndpoint>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (action, method, routePath, endpointKey) in AdminApiEndpointMetadata.Enumerate(provider))
+        var endpoints = AdminApiEndpointMetadata.Enumerate(provider).ToArray();
+        var byAction = endpoints.ToLookup(endpoint => endpoint.Action);
+        var controllers = byAction.Select(group => group.Key).GroupBy(action => action.ControllerTypeInfo)
+            .ToDictionary(group => group.Key, group => group.ToArray());
+        foreach (var (action, method, routePath, endpointKey) in endpoints)
         {
             var authorization = AdminApiEndpointMetadata.GetAuthorization(action);
             map.Add(endpointKey, new LiveEndpoint
             {
+                PermissionSources = AdminApiEndpointMetadata.GetPermissionSources(action, controllers[action.ControllerTypeInfo])
+                    .Select(source => byAction[source].Single())
+                    .Select(source => new OwnerKey(source.Method, source.Path, authorization.IsPlatformScoped)).ToArray(),
                 HttpMethod = method,
                 RoutePath = routePath,
                 DisplayName = action.MethodInfo.GetCustomAttribute<System.ComponentModel.DisplayNameAttribute>()?.DisplayName ?? action.ActionName,
@@ -355,7 +362,8 @@ public sealed class ApiEndpointCatalogSync : IHostedService
     private async Task BindBusinessEndpointsAsync(
         SqlSugarRepository<GlobalApiEndpointEntity> endpointRepository,
         SqlSugarRepository<GlobalMenuEndpointEntity> bindingRepository,
-        SqlSugarRepository<GlobalMenuEntity> menuRepository)
+        SqlSugarRepository<GlobalMenuEntity> menuRepository,
+        IReadOnlyDictionary<string, LiveEndpoint> liveEndpoints)
     {
         var menus = await menuRepository.AsQueryable().ClearFilter().Where(menu => menu.IsDeleted == false).ToListAsync();
         var retiredIds = menus.Where(menu => menu.Key?.StartsWith("permission:auto:", StringComparison.Ordinal) == true)
@@ -381,25 +389,28 @@ public sealed class ApiEndpointCatalogSync : IHostedService
         var explicitEndpoints = explicitBindings.Select(row => row.EndpointId).ToHashSet();
         var owners = explicitBindings.Where(row => endpointsById[row.EndpointId].RoutePath ==
                                                    ApiEndpointIdentity.RouteNameToRoutePath(buttonsById[row.MenuId].Permission))
-            .ToLookup(row => new OwnerKey(endpointsById[row.EndpointId].RoutePath, endpointsById[row.EndpointId].IsPlatformScoped));
+            .ToLookup(row => new OwnerKey(endpointsById[row.EndpointId].HttpMethod, endpointsById[row.EndpointId].RoutePath, endpointsById[row.EndpointId].IsPlatformScoped));
         var desired = new HashSet<BindingKey>();
-        foreach (var ep in endpoints.Where(ep => !explicitEndpoints.Contains(ep.Id) && !declaredPaths.Contains(ep.RoutePath) && !FixedDenialRoutes.Contains(ep.RoutePath)))
-        foreach (var ownerPath in BusinessPermissionRoutes(ep))
+        foreach (var ep in endpoints.Where(ep => !explicitEndpoints.Contains(ep.Id) && !declaredPaths.Contains(ep.RoutePath)))
         {
-            // 管理员可读的超管专属例外只适用于原显式端点，不向辅助端点传导。
-            var ids = owners[new OwnerKey(ownerPath, ep.IsPlatformScoped)].Select(row => row.MenuId)
-                .Where(id => !buttonsById[id].AllowAdminWhenSuperAdminOnly).Distinct().ToArray();
-            if (!declaredPaths.Contains(ownerPath))
+            var live = liveEndpoints[ApiEndpointIdentity.ToEndpointKey(ep.HttpMethod, ep.RoutePath)];
+            foreach (var owner in live.PermissionSources)
             {
-                continue;
-            }
+                // 管理员可读的超管专属例外只适用于原显式端点，不向辅助端点传导。
+                var ids = owners[owner].Select(row => row.MenuId)
+                    .Where(id => !buttonsById[id].AllowAdminWhenSuperAdminOnly).Distinct().ToArray();
+                if (!declaredPaths.Contains(owner.RoutePath))
+                {
+                    continue;
+                }
 
-            foreach (var id in ids)
-            {
-                desired.Add(new BindingKey(id, ep.Id));
-            }
+                foreach (var id in ids)
+                {
+                    desired.Add(new BindingKey(id, ep.Id));
+                }
 
-            break;
+                break;
+            }
         }
 
         var staleIds = bindings.Where(row => row.IsDeleted != true && (!bindableMenuIds.Contains(row.MenuId)
@@ -426,38 +437,6 @@ public sealed class ApiEndpointCatalogSync : IHostedService
             await bindingRepository.AsInsertable(additions).ExecuteCommandAsync();
         }
     }
-
-    private static IEnumerable<string> BusinessPermissionRoutes(GlobalApiEndpointEntity endpoint)
-    {
-        var parts = endpoint.RoutePath.Split('/');
-        if (parts.Length == 3 && endpoint.HttpMethod == "POST" && parts[2] is "select" or "selectstring")
-        {
-            // 同业务先复用配对的下拉动作，未单设下拉权限的业务复用查询动作。
-            var controller = $"api/{parts[1]}/";
-            yield return controller + (parts[2] == "select" ? "selectstring" : "select");
-            yield return controller + "page";
-        }
-        else
-        {
-            if (endpoint.HttpMethod == "GET" && ReadPermissionOwners.TryGetValue(endpoint.RoutePath, out var owner))
-            {
-                yield return owner;
-            }
-        }
-    }
-
-    private static readonly Dictionary<string, string> ReadPermissionOwners = new(StringComparer.Ordinal)
-    {
-        ["api/gameredeemcodeuserecord/gameareaentityareaiddropdown"] = "api/gameredeemcodeuserecord/page",
-        ["api/globaldictionarytype/list"] = "api/globaldictionarytype/page",
-        ["api/globaldictionarydata/list"] = "api/globaldictionarydata/page",
-        ["api/globalmenu/endpointpermissionmap"] = "api/globalmenu/list",
-        ["api/systemconfig/list"] = "api/systemconfig/page",
-        ["api/systemconfig/grouplist"] = "api/systemconfig/page",
-        ["api/systemdatabase/columnlist"] = "api/systemdatabase/list",
-        ["api/systemdatabase/tablelist/{configid}"] = "api/systemdatabase/list",
-        ["api/systemdatabase/dbtypelist/{configid}"] = "api/systemdatabase/list"
-    };
 
     /// <summary>
     /// 构建并预热请求期端点权限缓存：(HttpMethod, RoutePath) → (EndpointId, IsPublic, IsAuthenticatedOnly, 绑定按钮 MenuId 集)。
@@ -492,16 +471,9 @@ public sealed class ApiEndpointCatalogSync : IHostedService
         cache.RemoveByPrefixKey(CacheConst.KeyUserButton);
     }
 
-    // These methods reject the operation even for an application administrator. The HTTP routes
-    // remain for compatible denial responses, but have no runtime-generated grant.
-    private static readonly HashSet<string> FixedDenialRoutes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "api/gameWebShopOrder/add", "api/gameUser/update",
-        "api/gameLoginTicketKey/delete"
-    };
-
     private sealed class LiveEndpoint
     {
+        public OwnerKey[] PermissionSources { get; init; } = Array.Empty<OwnerKey>();
         public string HttpMethod { get; set; } = string.Empty;
         public string RoutePath { get; set; } = string.Empty;
         public string? DisplayName { get; set; }
@@ -512,7 +484,7 @@ public sealed class ApiEndpointCatalogSync : IHostedService
         public bool IsPlatformScoped { get; set; }
     }
 
-    private readonly record struct OwnerKey(string RoutePath, bool IsPlatformScoped);
+    private readonly record struct OwnerKey(string HttpMethod, string RoutePath, bool IsPlatformScoped);
 
     private sealed record BindingKey(long MenuId, long EndpointId);
 }

@@ -34,6 +34,7 @@ public sealed class GameWebShopOrderController : BaseController
     [HttpPost]
     [DisplayName("获取选择器列表")]
     [ApplicationReadAction]
+    [SelectionPermission(nameof(PageAsync))]
     public Task<List<BaseSelectPageResponse>> SelectAsync([FromBody] BaseSelectPageRequest input)
     {
         return _service.SelectAsync(input);
@@ -43,6 +44,7 @@ public sealed class GameWebShopOrderController : BaseController
     [HttpPost]
     [DisplayName("获取选择器列表（字符串 ID）")]
     [ApplicationReadAction]
+    [SelectionPermission(nameof(PageAsync))]
     public Task<List<BaseSelectPageStringResponse>> SelectStringAsync([FromBody] BaseSelectPageRequest input)
     {
         return _service.SelectStringAsync(input);
@@ -51,6 +53,7 @@ public sealed class GameWebShopOrderController : BaseController
     /// <summary>新增</summary>
     [HttpPost]
     [DisplayName("新增")]
+    [DisableAutomaticPermissionBinding]
     public Task<GameWebShopOrderResponse> AddAsync([FromBody] AddGameWebShopOrderEntityRequest input)
     {
         return _service.AddAsync(input);

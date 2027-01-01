@@ -29,6 +29,7 @@ public sealed class GlobalDictionaryTypeController : BaseController
     /// <summary>获取字典类型列表</summary>
     [HttpGet]
     [DisplayName("获取字典类型列表")]
+    [UsePermissionOf(nameof(PageAsync))]
     public Task<List<GlobalDictionaryTypeResponse>> ListAsync()
     {
         return _service.GetListAsync();

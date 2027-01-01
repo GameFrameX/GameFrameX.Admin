@@ -46,6 +46,76 @@ public static class AdminApiEndpointMetadata
         return (isPublic, authenticated != null, platform, header);
     }
 
+    /// <summary>按 MVC 实际方法定位同控制器的权限来源。只允许直接复用，禁止链式或循环传递授权。</summary>
+    public static IReadOnlyList<ControllerActionDescriptor> GetPermissionSources(
+        ControllerActionDescriptor action, IReadOnlyList<ControllerActionDescriptor> controllerActions)
+    {
+        var method = action.MethodInfo;
+        var reuse = method.GetCustomAttribute<UsePermissionOfAttribute>();
+        var selection = method.GetCustomAttribute<SelectionPermissionAttribute>();
+        var disabled = method.IsDefined(typeof(DisableAutomaticPermissionBindingAttribute));
+        if (reuse == null && selection == null && !disabled)
+        {
+            return Array.Empty<ControllerActionDescriptor>();
+        }
+
+        var authorization = GetAuthorization(action);
+        if (authorization.IsPublic || authorization.IsAuthenticatedOnly ||
+            (reuse != null && selection != null) || (disabled && (reuse != null || selection != null)))
+        {
+            throw new InvalidOperationException($"权限绑定声明冲突 {action.DisplayName}");
+        }
+
+        if (disabled)
+        {
+            return Array.Empty<ControllerActionDescriptor>();
+        }
+
+        var sources = new List<ControllerActionDescriptor>();
+        void AddSource(ControllerActionDescriptor source)
+        {
+            var target = GetAuthorization(source);
+            if (source.ControllerTypeInfo != action.ControllerTypeInfo || source.MethodInfo == method ||
+                target != authorization || source.MethodInfo.IsDefined(typeof(DisableAutomaticPermissionBindingAttribute)) ||
+                source.MethodInfo.IsDefined(typeof(UsePermissionOfAttribute)))
+            {
+                throw new InvalidOperationException($"无效的权限来源 {action.DisplayName} → {source.DisplayName}");
+            }
+
+            sources.Add(source);
+        }
+
+        if (selection != null)
+        {
+            // 两个下拉动作只共享显式按钮，不递归读取对方推导出的绑定。
+            var peers = controllerActions.Where(candidate => candidate != action &&
+                candidate.MethodInfo.IsDefined(typeof(SelectionPermissionAttribute))).ToArray();
+            if (peers.Length > 1)
+            {
+                throw new InvalidOperationException($"下拉权限配对不唯一 {action.DisplayName}");
+            }
+
+            if (peers.Length == 1)
+            {
+                AddSource(peers[0]);
+            }
+        }
+
+        var name = reuse?.ActionMethod ?? selection?.FallbackMethod;
+        if (reuse != null || name != null)
+        {
+            var matches = controllerActions.Where(candidate => candidate.MethodInfo.Name == name).ToArray();
+            if (matches.Length != 1 || matches[0].MethodInfo.IsDefined(typeof(SelectionPermissionAttribute)))
+            {
+                throw new InvalidOperationException($"权限来源缺失、重复或非独立动作 {action.DisplayName} → {name}");
+            }
+
+            AddSource(matches[0]);
+        }
+
+        return sources;
+    }
+
     public static IReadOnlyList<string> GetHttpMethods(IEnumerable<object> endpointMetadata)
     {
         return endpointMetadata.OfType<IHttpMethodMetadata>().Single().HttpMethods;

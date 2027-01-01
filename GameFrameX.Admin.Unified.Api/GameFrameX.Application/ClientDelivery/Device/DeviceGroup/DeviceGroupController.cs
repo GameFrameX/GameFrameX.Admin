@@ -30,6 +30,7 @@ public sealed class DeviceGroupController : BaseController
     [HttpPost]
     [DisplayName("查询设备分组选项")]
     [ApplicationReadAction]
+    [SelectionPermission(nameof(PageAsync))]
     public Task<List<BaseSelectPageResponse>> SelectAsync([FromBody] BaseSelectPageRequest input)
     {
         return _service.SelectAsync(input);
@@ -39,6 +40,7 @@ public sealed class DeviceGroupController : BaseController
     [HttpPost]
     [DisplayName("获取选择器列表（字符串 ID）")]
     [ApplicationReadAction]
+    [SelectionPermission(nameof(PageAsync))]
     public Task<List<BaseSelectPageStringResponse>> SelectStringAsync([FromBody] BaseSelectPageRequest input)
     {
         return _service.SelectStringAsync(input);

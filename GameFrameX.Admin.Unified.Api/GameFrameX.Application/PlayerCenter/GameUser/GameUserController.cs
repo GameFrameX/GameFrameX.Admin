@@ -30,6 +30,7 @@ public sealed class GameUserController : BaseController
     [HttpPost]
     [DisplayName("账号选择器")]
     [ApplicationReadAction]
+    [SelectionPermission(nameof(PageAsync))]
     public Task<List<BaseSelectPageResponse>> SelectAsync([FromBody] BaseSelectPageRequest input)
     {
         return _service.SelectAsync(input);
@@ -39,6 +40,7 @@ public sealed class GameUserController : BaseController
     [HttpPost]
     [DisplayName("账号选择器(字符串)")]
     [ApplicationReadAction]
+    [SelectionPermission(nameof(PageAsync))]
     public Task<List<BaseSelectPageStringResponse>> SelectStringAsync([FromBody] BaseSelectPageRequest input)
     {
         return _service.SelectStringAsync(input);
@@ -80,6 +82,7 @@ public sealed class GameUserController : BaseController
     /// <summary>共享凭证、绑定与全局状态不允许经应用运营整行更新。</summary>
     [HttpPost]
     [DisplayName("更新账号")]
+    [DisableAutomaticPermissionBinding]
     public Task UpdateAsync([FromBody] UpdateGameUserEntityRequest input)
     {
         return _service.UpdateAsync(input);

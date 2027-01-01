@@ -28,6 +28,7 @@ public sealed class SystemDatabaseController : BaseController
     /// <summary>获取字段列表</summary>
     [HttpGet]
     [DisplayName("获取字段列表")]
+    [UsePermissionOf(nameof(List))]
     public List<DbColumnResponse> ColumnList([FromQuery] GetColumnListRequest input)
     {
         return _service.GetColumnList(input);
@@ -37,6 +38,7 @@ public sealed class SystemDatabaseController : BaseController
     /// <param name="configId"></param>
     [HttpGet("{configId}")]
     [DisplayName("获取数据库数据类型列表")]
+    [UsePermissionOf(nameof(List))]
     public List<string> DbTypeList([FromRoute] string configId = "main")
     {
         return _service.GetDbTypeList(configId);
@@ -73,6 +75,7 @@ public sealed class SystemDatabaseController : BaseController
     /// <param name="configId">ConfigId</param>
     [HttpGet("{configId}")]
     [DisplayName("获取表列表")]
+    [UsePermissionOf(nameof(List))]
     public List<DbTableInfo> TableList([FromRoute] string configId = "main")
     {
         return _service.GetTableList(configId);

@@ -93,6 +93,7 @@ public sealed class GlobalMenuController : BaseController
     [HttpGet]
     [DisplayName("获取端点权限目录")]
     [PlatformScoped]
+    [UsePermissionOf(nameof(ListAsync))]
     public Task<Dictionary<string, EndpointPermissionEntry>> EndpointPermissionMapAsync()
     {
         return _service.GetEndpointPermissionMapAsync();

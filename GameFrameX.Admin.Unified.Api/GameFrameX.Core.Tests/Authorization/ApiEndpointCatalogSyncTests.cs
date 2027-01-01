@@ -1,9 +1,110 @@
+using GameFrameX.Application.ClientDelivery.LoginTicket.GameLoginTicketKey;
+using GameFrameX.Application.CommerceCenter.GameRedeemCodeUseRecord;
+using GameFrameX.Application.CommerceCenter.GameWebShopOrder;
+using GameFrameX.Application.Platform.DataBase;
+using GameFrameX.Application.Platform.Dictionary;
+using GameFrameX.Application.PlayerCenter.GameUser;
+using GameFrameX.Core.Service.Base;
+using GameFrameX.Core.Service.Config;
+using GameFrameX.Core.Service.Menu;
+using System.Reflection;
+using GameFrameX.Core.Authorization;
+using GameFrameX.Core.Tests.Architecture;
+using GameFrameX.Web.Api.Authorization;
+using Microsoft.AspNetCore.Mvc.Controllers;
 using GameFrameX.Web.Api.Handlers;
 
 namespace GameFrameX.Core.Tests.Authorization;
 
 public sealed class ApiEndpointCatalogSyncTests
 {
+    [Fact]
+    public void Catalog_UsesMvcDeclarationsWithoutBusinessRouteLiterals()
+    {
+        var source = File.ReadAllText(FindSourceFile(nameof(ApiEndpointCatalogSync)).FullName);
+        Assert.DoesNotContain("\"api/", source, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void SelectionPermissions_PreferPairedButtonThenPageWhenAvailable()
+    {
+        foreach (var group in AdminEndpointGoldenSnapshotTests.Actions.Value.GroupBy(action => action.ControllerTypeInfo))
+        {
+            var controller = group.ToArray();
+            var selectors = controller.Where(action => action.ActionName is nameof(CrudActionRoutes.Select)
+                or nameof(CrudActionRoutes.SelectString)).ToArray();
+            foreach (var action in selectors)
+            {
+                Assert.True(action.MethodInfo.IsDefined(typeof(SelectionPermissionAttribute)), action.DisplayName);
+                var expected = selectors.Where(candidate => candidate != action)
+                    .Concat(controller.Where(candidate => candidate.ActionName == nameof(CrudActionRoutes.Page)));
+                Assert.Equal(expected, AdminApiEndpointMetadata.GetPermissionSources(action, controller));
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(typeof(GameRedeemCodeUseRecordController), nameof(GameRedeemCodeUseRecordController.GameAreaEntityAreaIdDropdownAsync), nameof(GameRedeemCodeUseRecordController.PageAsync))]
+    [InlineData(typeof(GlobalDictionaryTypeController), nameof(GlobalDictionaryTypeController.ListAsync), nameof(GlobalDictionaryTypeController.PageAsync))]
+    [InlineData(typeof(GlobalDictionaryDataController), nameof(GlobalDictionaryDataController.ListAsync), nameof(GlobalDictionaryDataController.PageAsync))]
+    [InlineData(typeof(GlobalMenuController), nameof(GlobalMenuController.EndpointPermissionMapAsync), nameof(GlobalMenuController.ListAsync))]
+    [InlineData(typeof(SystemConfigController), nameof(SystemConfigController.ListAsync), nameof(SystemConfigController.PageAsync))]
+    [InlineData(typeof(SystemConfigController), nameof(SystemConfigController.GroupListAsync), nameof(SystemConfigController.PageAsync))]
+    [InlineData(typeof(SystemDatabaseController), nameof(SystemDatabaseController.ColumnList), nameof(SystemDatabaseController.List))]
+    [InlineData(typeof(SystemDatabaseController), nameof(SystemDatabaseController.TableList), nameof(SystemDatabaseController.List))]
+    [InlineData(typeof(SystemDatabaseController), nameof(SystemDatabaseController.DbTypeList), nameof(SystemDatabaseController.List))]
+    [InlineData(typeof(GameWebShopOrderController), nameof(GameWebShopOrderController.AddAsync), null)]
+    [InlineData(typeof(GameUserController), nameof(GameUserController.UpdateAsync), null)]
+    [InlineData(typeof(GameLoginTicketKeyController), nameof(GameLoginTicketKeyController.DeleteAsync), null)]
+    public void BusinessActions_ResolveExpectedExplicitPermission(Type type, string method, string? owner)
+    {
+        var controller = AdminEndpointGoldenSnapshotTests.Actions.Value
+            .Where(action => action.ControllerTypeInfo.AsType() == type).ToArray();
+        var action = Assert.Single(controller, candidate => candidate.MethodInfo.Name == method);
+        var sources = AdminApiEndpointMetadata.GetPermissionSources(action, controller);
+        if (owner == null)
+        {
+            Assert.True(action.MethodInfo.IsDefined(typeof(DisableAutomaticPermissionBindingAttribute)));
+            Assert.Empty(sources);
+        }
+        else
+        {
+            Assert.Equal(owner, Assert.Single(sources).MethodInfo.Name);
+        }
+    }
+
+    [Theory]
+    [InlineData(nameof(Missing))]
+    [InlineData(nameof(Conflicting))]
+    [InlineData(nameof(Circular))]
+    [InlineData(nameof(CrossScope))]
+    public void InvalidPermissionSources_FailClosed(string name)
+    {
+        var actions = new[] { nameof(Missing), nameof(Conflicting), nameof(Circular), nameof(CrossScope), nameof(Platform) }
+            .Select(method => new ControllerActionDescriptor
+            {
+                ControllerTypeInfo = GetType().GetTypeInfo(),
+                MethodInfo = GetType().GetMethod(method, BindingFlags.NonPublic | BindingFlags.Static)!
+            }).ToArray();
+        var action = actions.Single(candidate => candidate.MethodInfo.Name == name);
+        Assert.Throws<InvalidOperationException>(() => AdminApiEndpointMetadata.GetPermissionSources(action, actions));
+    }
+
+    [UsePermissionOf(nameof(object.GetType))]
+    private static void Missing() { }
+
+    [UsePermissionOf(nameof(Platform)), DisableAutomaticPermissionBinding]
+    private static void Conflicting() { }
+
+    [UsePermissionOf(nameof(Circular))]
+    private static void Circular() { }
+
+    [UsePermissionOf(nameof(Platform))]
+    private static void CrossScope() { }
+
+    [PlatformScoped]
+    private static void Platform() { }
+
     [Fact]
     public void StartAsync_ReloadsMenuSeedCatalogAfterEndpointSyncBeforeCacheWarmup()
     {

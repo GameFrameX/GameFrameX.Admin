@@ -29,6 +29,7 @@ public sealed class SystemConfigController : BaseController
     /// <summary>获取参数配置列表</summary>
     [HttpGet]
     [DisplayName("获取参数配置列表")]
+    [UsePermissionOf(nameof(PageAsync))]
     public Task<List<SystemConfigResponse>> ListAsync()
     {
         return _service.GetListAsync();
@@ -81,6 +82,7 @@ public sealed class SystemConfigController : BaseController
     /// <summary>获取分组列表</summary>
     [HttpGet]
     [DisplayName("获取分组列表")]
+    [UsePermissionOf(nameof(PageAsync))]
     public Task<List<string>> GroupListAsync()
     {
         return _service.GetGroupListAsync();

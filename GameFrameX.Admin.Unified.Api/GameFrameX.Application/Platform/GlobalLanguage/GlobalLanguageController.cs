@@ -19,6 +19,7 @@ public sealed class GlobalLanguageController : BaseController
     /// <summary>获取语言选择器列表</summary>
     [HttpPost]
     [DisplayName("获取语言选择器列表")]
+    [SelectionPermission]
     public Task<List<BaseSelectPageResponse>> SelectAsync([FromBody] BaseSelectPageRequest input)
     {
         return _service.SelectAsync(input);
@@ -27,6 +28,7 @@ public sealed class GlobalLanguageController : BaseController
     /// <summary>获取语言选择器列表（字符串 ID）</summary>
     [HttpPost]
     [DisplayName("获取语言选择器列表（字符串 ID）")]
+    [SelectionPermission]
     public Task<List<BaseSelectPageStringResponse>> SelectStringAsync([FromBody] BaseSelectPageRequest input)
     {
         return _service.SelectStringAsync(input);

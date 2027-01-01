@@ -21,6 +21,7 @@ public sealed class GameAppAssetPackageVersionController : BaseController
     [HttpPost]
     [DisplayName("查询资源包版本选项")]
     [ApplicationReadAction]
+    [SelectionPermission(nameof(PageAsync))]
     public Task<List<BaseSelectPageResponse>> SelectAsync([FromBody] PageGameAppAssetPackageVersionSelectRequest input)
     {
         return _service.SelectAsync(input);

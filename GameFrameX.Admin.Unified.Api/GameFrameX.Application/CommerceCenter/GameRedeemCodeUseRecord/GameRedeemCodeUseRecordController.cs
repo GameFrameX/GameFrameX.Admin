@@ -20,6 +20,7 @@ public sealed class GameRedeemCodeUseRecordController : BaseController
     /// <summary>获取区服下拉列表（AreaId 外键关联）</summary>
     [HttpGet]
     [DisplayName("获取区服下拉列表（AreaId 外键关联）")]
+    [UsePermissionOf(nameof(PageAsync))]
     public Task<List<BaseSelectPageResponse>> GameAreaEntityAreaIdDropdownAsync()
     {
         return _service.GameAreaEntityAreaIdDropdownAsync();

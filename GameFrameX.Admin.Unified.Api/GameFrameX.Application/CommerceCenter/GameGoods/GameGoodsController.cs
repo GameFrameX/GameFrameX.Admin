@@ -21,6 +21,7 @@ public sealed class GameGoodsController : BaseController
     [HttpPost]
     [DisplayName("查询商品选项")]
     [ApplicationReadAction]
+    [SelectionPermission(nameof(PageAsync))]
     public Task<List<BaseSelectPageStringResponse>> SelectStringAsync([FromBody] BaseSelectPageRequest input)
     {
         return _service.SelectStringAsync(input);
@@ -30,6 +31,7 @@ public sealed class GameGoodsController : BaseController
     [HttpPost]
     [DisplayName("获取选择器列表")]
     [ApplicationReadAction]
+    [SelectionPermission(nameof(PageAsync))]
     public Task<List<BaseSelectPageResponse>> SelectAsync([FromBody] BaseSelectPageRequest input)
     {
         return _service.SelectAsync(input);

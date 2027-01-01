@@ -65,6 +65,7 @@ public sealed class GameLoginTicketKeyController : BaseController
     /// <summary>禁止删除签名密钥：历史 key 是 Server 验签在途票据的依据，删除会导致验签失败；请改用禁用或轮换。</summary>
     [HttpPost]
     [DisplayName("删除登录票据密钥")]
+    [DisableAutomaticPermissionBinding]
     public Task DeleteAsync([FromBody] BaseDeleteRequest input)
     {
         return _service.DeleteAsync(input);

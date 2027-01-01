@@ -30,6 +30,7 @@ public sealed class GlobalDictionaryDataController : BaseController
     /// <summary>获取字典值列表</summary>
     [HttpGet]
     [DisplayName("获取字典值列表")]
+    [UsePermissionOf(nameof(PageAsync))]
     public Task<List<GlobalDictionaryDataResponse>> ListAsync([FromQuery] GetDataDictionaryDataRequest input)
     {
         return _service.GetListAsync(input);
