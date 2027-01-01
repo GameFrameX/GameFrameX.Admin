@@ -180,6 +180,7 @@ export default {
         gamePlayerOrderFulfillment: '玩家订单履约',
         gameAppPackage: '分包管理',
         gameAppOpenAccess: '应用开放访问凭证',
+        gameLoginConfiguration: '登录配置',
         gamePaymentConfigEntity: '支付配置',
         mail: '邮件',
         gameMailEntity: '邮件',

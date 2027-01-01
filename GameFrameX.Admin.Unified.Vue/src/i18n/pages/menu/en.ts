@@ -180,6 +180,7 @@ export default {
         gamePlayerOrderFulfillment: 'Player Order Fulfillment',
         gameAppPackage: 'Package Management',
         gameAppOpenAccess: 'App Open Access',
+        gameLoginConfiguration: 'Login configuration',
         gamePaymentConfigEntity: 'Payment Config',
         mail: 'Mail',
         gameMailEntity: 'Mail',

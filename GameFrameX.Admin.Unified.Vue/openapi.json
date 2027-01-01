@@ -1334,50 +1334,6 @@
         }
       }
     },
-    "/api/Application/UpdateLoginSettings": {
-      "post": {
-        "tags": [
-          "Application"
-        ],
-        "summary": "设置当前应用内所有分包共享的登录方式与微信凭据来源。",
-        "operationId": "ApplicationUpdateLoginSettingsPost",
-        "parameters": [
-          {
-            "name": "X-Application-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "pattern": "^[1-9][0-9]*$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ApplicationLoginSettingsUpdateRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ApplicationLoginSettingsUpdateRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/ApplicationLoginSettingsUpdateRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
     "/api/ApplicationMember/Grant": {
       "post": {
         "tags": [
@@ -28837,6 +28793,350 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/GameLoginConfiguration/Add": {
+      "post": {
+        "tags": [
+          "GameLoginConfiguration"
+        ],
+        "summary": "新增登录配置。",
+        "operationId": "GameLoginConfigurationAddPost",
+        "parameters": [
+          {
+            "name": "X-Application-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GameLoginConfigurationSaveRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GameLoginConfigurationSaveRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/GameLoginConfigurationSaveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/GameLoginConfiguration/Delete": {
+      "post": {
+        "tags": [
+          "GameLoginConfiguration"
+        ],
+        "summary": "删除登录配置。",
+        "operationId": "GameLoginConfigurationDeletePost",
+        "parameters": [
+          {
+            "name": "X-Application-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GameLoginConfigurationDeleteRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GameLoginConfigurationDeleteRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/GameLoginConfigurationDeleteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/GameLoginConfiguration/List": {
+      "post": {
+        "tags": [
+          "GameLoginConfiguration"
+        ],
+        "summary": "查询登录配置。",
+        "operationId": "GameLoginConfigurationListPost",
+        "parameters": [
+          {
+            "name": "X-Application-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GameLoginConfigurationListResponse"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GameLoginConfigurationListResponse"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trackId",
+                    "type",
+                    "time",
+                    "extras"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "description": "响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）",
+                      "format": "int32"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "错误或提示信息"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GameLoginConfigurationListResponse"
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "description": "链路追踪标识，未启用追踪时为 null",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "响应类型（success/warning/error）",
+                      "nullable": true
+                    },
+                    "time": {
+                      "type": "integer",
+                      "description": "Unix 时间戳（秒）",
+                      "format": "int64"
+                    },
+                    "extras": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/GameLoginConfiguration/Update": {
+      "post": {
+        "tags": [
+          "GameLoginConfiguration"
+        ],
+        "summary": "编辑登录配置。",
+        "operationId": "GameLoginConfigurationUpdatePost",
+        "parameters": [
+          {
+            "name": "X-Application-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GameLoginConfigurationSaveRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GameLoginConfigurationSaveRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/GameLoginConfigurationSaveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/GameLoginConfiguration/UpdatePolicy": {
+      "post": {
+        "tags": [
+          "GameLoginConfiguration"
+        ],
+        "summary": "设置应用登录方式。",
+        "operationId": "GameLoginConfigurationUpdatePolicyPost",
+        "parameters": [
+          {
+            "name": "X-Application-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GameLoginConfigurationPolicyUpdateRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GameLoginConfigurationPolicyUpdateRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/GameLoginConfigurationPolicyUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
           }
         }
       }
@@ -75159,17 +75459,6 @@
         ],
         "type": "object",
         "properties": {
-          "WeChatLoginSourceId": {
-            "type": "string",
-            "description": "微信登录凭据来源分包，零表示按本包原有凭据规则读取。",
-            "nullable": true
-          },
-          "LoginGrants": {
-            "maxLength": 2048,
-            "type": "string",
-            "description": "逗号分隔的渠道:登录方式授权。空字符串撤销全部授权。",
-            "nullable": true
-          },
           "LoginAreaId": {
             "type": "string",
             "description": "固定登录区服，零表示清除。",
@@ -78206,47 +78495,6 @@
         "additionalProperties": false,
         "description": "按目标应用查询可委派角色模板；服务端校验该应用的有效管理员身份。"
       },
-      "ApplicationLoginSettingsUpdateRequest": {
-        "required": [
-          "ApplicationId",
-          "LoginProviders",
-          "PreviousLoginProviders",
-          "PreviousWeChatLoginSources",
-          "WeChatLoginSources"
-        ],
-        "type": "object",
-        "properties": {
-          "WeChatLoginSources": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "PreviousWeChatLoginSources": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "ApplicationId": {
-            "type": "string"
-          },
-          "LoginProviders": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "PreviousLoginProviders": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "additionalProperties": false,
-        "description": "更新当前应用共享的登录授权。"
-      },
       "ApplicationMemberChangeRequest": {
         "required": [
           "ApplicationId",
@@ -81160,16 +81408,6 @@
       "GameAppPackageResponse": {
         "type": "object",
         "properties": {
-          "WeChatLoginSourceId": {
-            "type": "string",
-            "description": "微信登录凭据来源分包，零表示按本包原有凭据规则读取。",
-            "nullable": true
-          },
-          "LoginGrants": {
-            "type": "string",
-            "description": "逗号分隔的渠道:登录方式授权。空字符串撤销全部授权。",
-            "nullable": true
-          },
           "LoginAreaId": {
             "type": "string",
             "description": "固定登录区服，零表示清除。",
@@ -83473,6 +83711,242 @@
           "乌克兰语",
           "越南语"
         ]
+      },
+      "GameLoginConfigurationDeleteRequest": {
+        "type": "object",
+        "properties": {
+          "ApplicationId": {
+            "type": "string"
+          },
+          "PackageId": {
+            "type": "string"
+          },
+          "Channel": {
+            "type": "string",
+            "nullable": true
+          },
+          "Provider": {
+            "type": "string",
+            "nullable": true
+          },
+          "Revision": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "GameLoginConfigurationFieldResponse": {
+        "type": "object",
+        "properties": {
+          "Key": {
+            "type": "string",
+            "nullable": true
+          },
+          "Label": {
+            "type": "string",
+            "nullable": true
+          },
+          "Sensitive": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "GameLoginConfigurationItemResponse": {
+        "type": "object",
+        "properties": {
+          "PackageId": {
+            "type": "string"
+          },
+          "Channel": {
+            "type": "string",
+            "nullable": true
+          },
+          "Provider": {
+            "type": "string",
+            "nullable": true
+          },
+          "Enabled": {
+            "type": "boolean"
+          },
+          "SourcePackageId": {
+            "type": "string",
+            "nullable": true
+          },
+          "Fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "GameLoginConfigurationListResponse": {
+        "type": "object",
+        "properties": {
+          "LoginProviders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "WeChatLoginSources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "Providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GameLoginConfigurationProviderResponse"
+            },
+            "nullable": true
+          },
+          "Packages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GameLoginConfigurationPackageResponse"
+            },
+            "nullable": true
+          },
+          "Items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GameLoginConfigurationItemResponse"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "GameLoginConfigurationPackageResponse": {
+        "type": "object",
+        "properties": {
+          "Id": {
+            "type": "string"
+          },
+          "Name": {
+            "type": "string",
+            "nullable": true
+          },
+          "Channel": {
+            "type": "string",
+            "nullable": true
+          },
+          "Revision": {
+            "type": "string",
+            "nullable": true
+          },
+          "HasPaymentCredentials": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "GameLoginConfigurationPolicyUpdateRequest": {
+        "required": [
+          "ApplicationId",
+          "LoginProviders",
+          "PreviousLoginProviders",
+          "PreviousWeChatLoginSources",
+          "WeChatLoginSources"
+        ],
+        "type": "object",
+        "properties": {
+          "WeChatLoginSources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "PreviousWeChatLoginSources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ApplicationId": {
+            "type": "string"
+          },
+          "LoginProviders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "PreviousLoginProviders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "description": "更新当前应用共享的登录授权。"
+      },
+      "GameLoginConfigurationProviderResponse": {
+        "type": "object",
+        "properties": {
+          "Name": {
+            "type": "string",
+            "nullable": true
+          },
+          "Fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GameLoginConfigurationFieldResponse"
+            },
+            "nullable": true
+          },
+          "SupportsSharedCredentials": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "GameLoginConfigurationSaveRequest": {
+        "type": "object",
+        "properties": {
+          "ApplicationId": {
+            "type": "string"
+          },
+          "PackageId": {
+            "type": "string"
+          },
+          "Channel": {
+            "type": "string",
+            "nullable": true
+          },
+          "Provider": {
+            "type": "string",
+            "nullable": true
+          },
+          "Revision": {
+            "type": "string",
+            "nullable": true
+          },
+          "Enabled": {
+            "type": "boolean"
+          },
+          "SourcePackageId": {
+            "type": "string",
+            "nullable": true
+          },
+          "Fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
       },
       "GameLoginTicketKeyResponse": {
         "type": "object",
@@ -89128,15 +89602,6 @@
       "MyApplicationListResponse": {
         "type": "object",
         "properties": {
-          "AvailableLoginProviders": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "服务端提供的登录方式。",
-            "nullable": true,
-            "readOnly": true
-          },
           "Items": {
             "type": "array",
             "items": {
@@ -89157,22 +89622,6 @@
       "MyApplicationResponse": {
         "type": "object",
         "properties": {
-          "WeChatLoginSources": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "本应用授权共享的微信凭据来源分包。",
-            "nullable": true
-          },
-          "LoginProviders": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "应用允许的登录方式。",
-            "nullable": true
-          },
           "Id": {
             "type": "string",
             "description": "应用Id。"
@@ -98274,17 +98723,6 @@
         ],
         "type": "object",
         "properties": {
-          "WeChatLoginSourceId": {
-            "type": "string",
-            "description": "微信登录凭据来源分包，零表示按本包原有凭据规则读取。",
-            "nullable": true
-          },
-          "LoginGrants": {
-            "maxLength": 2048,
-            "type": "string",
-            "description": "逗号分隔的渠道:登录方式授权。空字符串撤销全部授权。",
-            "nullable": true
-          },
           "LoginAreaId": {
             "type": "string",
             "description": "固定登录区服，零表示清除。",
@@ -101618,6 +102056,10 @@
     },
     {
       "name": "GameHome"
+    },
+    {
+      "name": "GameLoginConfiguration",
+      "description": "当前应用的分包登录配置。"
     },
     {
       "name": "GameLoginTicketKey"

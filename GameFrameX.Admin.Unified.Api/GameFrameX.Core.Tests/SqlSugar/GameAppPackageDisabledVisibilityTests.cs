@@ -8,20 +8,16 @@ namespace GameFrameX.Core.Tests.SqlSugar;
 ///  / 回归测试：验证全局 ISafeEnabledFilter 会隐藏 IsEnabled==false 的分包，
 /// 而 .Filter(null, true) 绕过 + 手动补 IsDeleted==false + 搜索过滤 WhereIF（BuildPageQuery/SetStatusAsync 采用的模式）
 /// 能让禁用分包重新可见且不破坏软删除排除与搜索过滤语义。
-/// 复刻生产过滤器注册（ConfigureBaseFilters + ConfigureClientFilters），用 Sqlite 内存文件库做端到端查询验证。
+/// 复刻生产过滤器注册（ConfigureBaseFilters + ConfigureClientFilters），用独占 PostgreSQL 测试库做端到端查询验证。
 /// </summary>
 public sealed class GameAppPackageDisabledVisibilityTests : IDisposable
 {
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"gameapppackage_disabled_{Guid.NewGuid():N}.db");
+    private readonly PostgresTestDatabase _database = PostgresTestDatabase.CreateRequired();
     private readonly SqlSugarScope _db;
 
     public GameAppPackageDisabledVisibilityTests()
     {
-        var config = new ConnectionConfig
-        {
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}"
-        };
+        var config = _database.BuildDbConfig("main", false);
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _db = new SqlSugarScope(config);
         // 复刻生产全局过滤器：软删除 + 启用/禁用（ISafeEnabledFilter 即 根因）。
@@ -69,7 +65,6 @@ public sealed class GameAppPackageDisabledVisibilityTests : IDisposable
         await SeedAsync(2, false, false);
         await SeedAsync(3, false, false);
 
-        long? id = 1;
         // 修复后查询：绕过过滤器 + IsDeleted==false + 搜索过滤 WhereIF（精确复刻 ConfigureAdminFilters 谓词）。
         var rows = await _db.Queryable<GameAppPackageEntity>()
             .Filter(null, true)
@@ -90,7 +85,6 @@ public sealed class GameAppPackageDisabledVisibilityTests : IDisposable
         Assert.Null(blocked);
 
         // 修复后 SetStatusAsync 行为：绕过过滤器 + IsDeleted==false，按 Id 命中禁用记录，可继续重新启用。
-        long? id = null;
         var found = await _db.Queryable<GameAppPackageEntity>()
             .Filter(null, true)
             .Where(u => u.IsDeleted == false)
@@ -123,6 +117,6 @@ public sealed class GameAppPackageDisabledVisibilityTests : IDisposable
     public void Dispose()
     {
         _db.Dispose();
-        if (File.Exists(_dbPath)) File.Delete(_dbPath);
+        _database.Dispose();
     }
 }

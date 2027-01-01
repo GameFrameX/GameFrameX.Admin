@@ -12,9 +12,7 @@
 import {
   AddApplicationRequest,
   ApplicationAddPostData,
-  ApplicationLoginSettingsUpdateRequest,
   ApplicationMyListPostData,
-  ApplicationUpdateLoginSettingsPostData,
 } from "./types";
 import { ContentType, HttpClient, RequestParams } from "../_shared/http-client";
 import {getAPI} from "../../utils/request";
@@ -63,28 +61,7 @@ export class Application<SecurityDataType = unknown> {
       ...params,
       applicationHeader: "none",
     });
-  /**
-   * No description
-   *
-   * @tags Application
-   * @name ApplicationUpdateLoginSettingsPost
-   * @summary 设置当前应用内所有分包共享的登录方式与微信凭据来源。
-   * @request POST:/api/Application/UpdateLoginSettings
-   */
-  applicationUpdateLoginSettingsPost = (
-    data: ApplicationLoginSettingsUpdateRequest,
-    params: RequestParams = {},
-  ) =>
-    this.http.request<ApplicationUpdateLoginSettingsPostData, any>({
-      path: `/api/Application/UpdateLoginSettings`,
-      method: "POST",
-      body: data,
-      type: ContentType.Json,
-      ...params,
-      applicationHeader: "required",
-    });
 }
 
 export const applicationAddPost = (...args: Parameters<InstanceType<typeof Application>['applicationAddPost']>) => getAPI(Application).applicationAddPost(...args);
 export const applicationMyListPost = (...args: Parameters<InstanceType<typeof Application>['applicationMyListPost']>) => getAPI(Application).applicationMyListPost(...args);
-export const applicationUpdateLoginSettingsPost = (...args: Parameters<InstanceType<typeof Application>['applicationUpdateLoginSettingsPost']>) => getAPI(Application).applicationUpdateLoginSettingsPost(...args);

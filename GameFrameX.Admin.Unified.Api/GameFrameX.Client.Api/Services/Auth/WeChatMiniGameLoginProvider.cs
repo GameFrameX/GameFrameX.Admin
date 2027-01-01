@@ -1,3 +1,5 @@
+using GameFrameX.Core.Service.Business;
+using GameFrameX.Core.Service.GameLoginConfiguration;
 using GameFrameX.Payment.WechatMiniGame;
 
 namespace GameFrameX.Client.Api.Services.Auth;
@@ -19,6 +21,26 @@ public sealed class WeChatMiniGameLoginProvider : GameLoginProvider<WeChatMiniGa
     public const string ProviderName = GameFrameX.Core.Service.Application.ApplicationLoginSettings.WeChatMiniGame;
     public override string Name => ProviderName;
 
+    private WeChatMiniGameOptions? Credentials { get; init; }
+
+    internal WeChatMiniGameLoginProvider ForCredentials(long applicationId, long packageId, LoginConfigurationEntry entry)
+    {
+        var secret = entry.Fields[LoginProviderCatalog.ApplicationSecret];
+        if (!SecretCrypto.IsEncrypted(secret))
+        {
+            throw new InvalidOperationException("微信登录凭据未加密");
+        }
+        return new WeChatMiniGameLoginProvider(options, client, sessions)
+        {
+            Credentials = new WeChatMiniGameOptions
+            {
+                ApplicationId = applicationId, PackageId = packageId, Enabled = true,
+                AppId = entry.Fields[LoginProviderCatalog.ApplicationIdentifier],
+                AppSecret = SecretCrypto.DecryptCached(secret)!
+            }
+        };
+    }
+
     private long? LoginSourceId { get; init; }
 
     /// <summary>共享实例仅用于身份验证，不得向凭据来源分包写入支付会话。</summary>
@@ -30,7 +52,7 @@ public sealed class WeChatMiniGameLoginProvider : GameLoginProvider<WeChatMiniGa
     private WeChatMiniGameOptions RequireSettings(long applicationId, long packageId)
     {
         var source = LoginSourceId ?? packageId;
-        var settings = options.FindForPackage(applicationId, source);
+        var settings = Credentials ?? options.FindForPackage(applicationId, source);
         if (settings == null || settings.ApplicationId != applicationId || settings.PackageId != source ||
             string.IsNullOrWhiteSpace(settings.AppId) || string.IsNullOrWhiteSpace(settings.AppSecret))
             throw new InvalidOperationException("微信登录未配置");

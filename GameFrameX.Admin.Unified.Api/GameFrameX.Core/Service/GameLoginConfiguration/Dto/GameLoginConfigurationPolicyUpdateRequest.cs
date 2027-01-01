@@ -1,7 +1,7 @@
-namespace GameFrameX.Core.Service.Application.Dto;
+namespace GameFrameX.Core.Service.GameLoginConfiguration.Dto;
 
 /// <summary>更新当前应用共享的登录授权。</summary>
-public sealed class ApplicationLoginSettingsUpdateRequest
+public sealed class GameLoginConfigurationPolicyUpdateRequest
 {
     [Required]
     public string[] WeChatLoginSources { get; set; } = null!;

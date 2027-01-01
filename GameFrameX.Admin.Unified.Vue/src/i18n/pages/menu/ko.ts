@@ -180,6 +180,7 @@ export default {
         gamePlayerOrderFulfillment: '플레이어 주문 이행',
         gameAppPackage: '패키지 관리',
         gameAppOpenAccess: '앱 오픈 액세스',
+        gameLoginConfiguration: '로그인 설정',
         gamePaymentConfigEntity: '결제 설정',
         mail: '메일',
         gameMailEntity: '메일',

@@ -75,7 +75,7 @@ public class MenuSeedPermissionRouteReconciliationTests
 
     [Theory]
     [InlineData("application:add")]
-    [InlineData("application:updateLoginSettings")]
+    [InlineData("gameLoginConfiguration:updatePolicy")]
     [InlineData("applicationMember:page")]
     [InlineData("applicationMember:grantableRoles")]
     [InlineData("applicationMember:grant")]

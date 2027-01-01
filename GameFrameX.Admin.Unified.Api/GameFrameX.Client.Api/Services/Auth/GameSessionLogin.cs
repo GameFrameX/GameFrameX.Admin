@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.GameLoginConfiguration;
 using GameFrameX.Core.Service.Application;
 using GameFrameX.Entity.Business;
 using GameFrameX.Entity.Business.Game.App;
@@ -122,18 +123,28 @@ public sealed class GameSessionLogin
             var ownerSettings = await database.Queryable<ApplicationEntity>()
                 .FirstAsync(item => item.Id == application && item.IsEnabled == true && item.IsDeleted == false);
             var enabled = ApplicationLoginSettings.Read(ownerSettings?.LoginProviders);
-            var sourceId = distribution.WeChatLoginSourceId.GetValueOrDefault();
+            var snapshot = LoginConfigurationSnapshot.Read(distribution.LoginConfiguration);
+            var credentials = snapshot.Entries.GetValueOrDefault($"{channel}:{WeChatMiniGameLoginProvider.ProviderName}");
+            var sourceId = credentials == null ? distribution.WeChatLoginSourceId.GetValueOrDefault() : credentials.SourcePackageId.GetValueOrDefault();
             var sharedSources = ApplicationLoginSettings.Read(ownerSettings?.WeChatLoginSources);
             IGameLoginProvider Resolve(IGameLoginProvider provider)
             {
-                return provider is WeChatMiniGameLoginProvider weChat && sourceId > 0 && sourceId != package
-                    ? weChat.ForLoginSource(sourceId) : provider;
+                if (provider is not WeChatMiniGameLoginProvider weChat)
+                {
+                    return provider;
+                }
+                if (credentials != null && credentials.SourcePackageId == null)
+                {
+                    return weChat.ForCredentials(application, package, credentials);
+                }
+                return sourceId > 0 && sourceId != package ? weChat.ForLoginSource(sourceId) : provider;
             }
             var grants = ApplicationLoginSettings.Read(distribution.LoginGrants);
 
             bool Allowed(string name)
             {
-                return enabled.Contains(name) && grants.Contains($"{channel}:{name}") &&
+                var grant = $"{channel}:{name}";
+                return enabled.Contains(name) && grants.Contains(grant) && snapshot.Entries.GetValueOrDefault(grant)?.Enabled != false &&
                        (name != WeChatMiniGameLoginProvider.ProviderName || sourceId == 0 || sharedSources.Contains(sourceId.ToString()));
             }
 

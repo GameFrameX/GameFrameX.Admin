@@ -35,12 +35,4 @@ public sealed class ApplicationController : BaseController
     {
         return _service.MyListAsync();
     }
-
-    /// <summary>设置当前应用内所有分包共享的登录方式与微信凭据来源。</summary>
-    [HttpPost]
-    [DisplayName("设置应用登录方式")]
-    public Task UpdateLoginSettingsAsync([FromBody] ApplicationLoginSettingsUpdateRequest input)
-    {
-        return _service.UpdateLoginSettingsAsync(input);
-    }
 }

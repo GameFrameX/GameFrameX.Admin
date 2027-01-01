@@ -1,3 +1,7 @@
+using GameFrameX.Core.Service.GameLoginConfiguration;
+using GameFrameX.Core.Service.Business;
+using GameFrameX.Entity.Business.Game.App;
+using GameFrameX.Foundation.Json;
 using GameFrameX.Core.Bootstrap;
 using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Client.Api.GameAccount.Dto;
@@ -83,6 +87,11 @@ public sealed class GameSessionLoginTests
 
         public Task<WeChatMiniGameIdentityResult> CodeToSessionAsync(WeChatMiniGameOptions options, string code, CancellationToken cancellationToken)
         {
+            if (code == "independent")
+            {
+                Assert.Equal("standalone", options.AppId);
+                Assert.Equal("independent-secret", options.AppSecret);
+            }
             return Task.FromResult(new WeChatMiniGameIdentityResult
             {
                 Success = code != "invalid" && consumed.Add(code),
@@ -232,6 +241,12 @@ public sealed class GameSessionLoginTests
                 });
                 host.MapControllers();
                 await host.StartAsync();
+                using (var scope = host.Services.CreateScope())
+                {
+                    var registered = scope.ServiceProvider.GetServices<IGameLoginProvider>()
+                        .Where(provider => provider != additional).Select(provider => provider.Name);
+                    Assert.Equal(LoginProviderCatalog.Providers.Select(provider => provider.Name).Order(), registered.Order());
+                }
                 using (var client = host.GetTestClient())
                 {
                     async Task<GameAccountLoginResponse?> Login(string? code = null, string? access = null,
@@ -567,6 +582,37 @@ public sealed class GameSessionLoginTests
                     await database.MainDb.Updateable<GameFrameX.Entity.Business.ApplicationEntity>()
                         .SetColumns(item => item.WeChatLoginSources == "").Where(item => item.Id == application).ExecuteCommandAsync();
                     await Login(access: shared.AccessToken, package: 703, rejected: true);
+                    // 703 没有支付配置。独立凭据必须覆盖已撤销的共享引用，停用后旧会话不能续登。
+                    var originalEncryptionKey = Environment.GetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable);
+                    try
+                    {
+                        Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, Guid.NewGuid().ToString("N"));
+                        var entry = new LoginConfigurationEntry { Enabled = true };
+                        entry.Fields[LoginProviderCatalog.ApplicationIdentifier] = "standalone";
+                        entry.Fields[LoginProviderCatalog.ApplicationSecret] = SecretCrypto.Encrypt("independent-secret")!;
+                        var configuration = new LoginConfigurationSnapshot();
+                        configuration.Entries["wechatminigame:wechatminigame"] = entry;
+                        async Task StoreConfigurationAsync()
+                        {
+                            var value = JsonHelper.Serialize(configuration, JsonSerializerOptions.Default);
+                            Assert.DoesNotContain("independent-secret", value);
+                            await database.MainDb.Updateable<GameAppPackageEntity>()
+                                .SetColumns(item => item.LoginConfiguration == value)
+                                .Where(item => item.Id == 703).ExecuteCommandAsync();
+                        }
+
+                        await StoreConfigurationAsync();
+                        var independentLogin = (await Login("independent", package: 703))!;
+                        Assert.Equal(independentLogin.AccountId, (await Login(access: independentLogin.AccessToken, package: 703))!.AccountId);
+                        entry.Enabled = false;
+                        await StoreConfigurationAsync();
+                        await Submit("wechatminigame", "disabled", "wechatminigame", HttpStatusCode.Forbidden, 703);
+                        await Login(access: independentLogin.AccessToken, package: 703, rejected: true);
+                    }
+                    finally
+                    {
+                        Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, originalEncryptionKey);
+                    }
                     var owner = long.Parse(fresh.AccountId);
                     await database.MainDb.Updateable<GameWeChatMiniGameBindingEntity>()
                         .SetColumns(row => row.UserId == owner).Where(row => row.PayerDigest == payer).ExecuteCommandAsync();

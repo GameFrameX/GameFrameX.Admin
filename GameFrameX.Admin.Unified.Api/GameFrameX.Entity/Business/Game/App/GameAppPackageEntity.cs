@@ -14,6 +14,10 @@ public class GameAppPackageEntity : EntityBasicSelect
     [SugarColumn(ColumnDescription = "微信登录来源", IsNullable = true)]
     public long? WeChatLoginSourceId { get; set; }
 
+    /// <summary>各渠道登录方式的开关和加密参数，仅由登录配置服务更新。</summary>
+    [SugarColumn(ColumnDescription = "登录配置", IsNullable = true, ColumnDataType = "text")]
+    public string? LoginConfiguration { get; set; }
+
     /// <summary>登录授权白名单，未配置时拒绝登录。</summary>
     [SugarColumn(ColumnDescription = "登录授权", IsNullable = true, Length = 2048)]
     public string? LoginGrants { get; set; }

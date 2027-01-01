@@ -47,8 +47,6 @@ public class GameAppPackageService
             {
                 Id = u.Id,
                 Name = u.Name,
-                LoginGrants = u.LoginGrants,
-                WeChatLoginSourceId = u.WeChatLoginSourceId,
                 LoginAreaId = u.LoginAreaId,
                 PackageName = u.PackageName,
                 PlatformCode = u.PlatformCode,
@@ -127,7 +125,7 @@ public class GameAppPackageService
             await ValidatePaymentModeAsync(entity);
             FillChannel(entity, channel);
             await FillSnapshotsAsync(entity);
-            await ValidateLoginSettingsAsync(entity, null);
+            await ValidateLoginAreaAsync(entity);
             entity.IsEnabled = true;
             if (entity.IsDefault) await ClearOtherDefaultsAsync(entity.Id, applicationId);
             await Repository.AsInsertable(entity).ExecuteCommandAsync();
@@ -165,9 +163,9 @@ public class GameAppPackageService
             FillChannel(entity, channel);
             await FillSnapshotsAsync(entity);
             if (input.IsDefault) await ClearOtherDefaultsAsync(input.Id, applicationId);
-            await ValidateLoginSettingsAsync(entity, existing);
+            await ValidateLoginAreaAsync(entity);
             await Repository.AsUpdateable(entity)
-                .IgnoreColumns(u => new { u.CreatedTime, u.CreatedId, u.CreatedName })
+                .IgnoreColumns(u => new { u.CreatedTime, u.CreatedId, u.CreatedName, u.LoginGrants, u.LoginConfiguration, u.WeChatLoginSourceId })
                 .IgnoreColumns(true)
                 .ExecuteCommandWithOptLockAsync(true);
         });
@@ -379,19 +377,8 @@ public class GameAppPackageService
             .FirstAsync(u => u.Id == channelId);
     }
 
-    private async Task ValidateLoginSettingsAsync(GameAppPackageEntity entity, GameAppPackageEntity? existing)
+    private async Task ValidateLoginAreaAsync(GameAppPackageEntity entity)
     {
-        if (entity.LoginGrants != null || entity.WeChatLoginSourceId.HasValue)
-        {
-            var application = await Repository.Context.Queryable<ApplicationEntity>()
-                .FirstAsync(item => item.Id == entity.ApplicationId && item.IsEnabled == true && item.IsDeleted == false);
-            ApplicationLoginSettings.ValidateGrants(entity.LoginGrants ?? "", application?.LoginProviders, existing?.LoginGrants);
-            if (entity.WeChatLoginSourceId < 0 || (entity.WeChatLoginSourceId is > 0 && entity.WeChatLoginSourceId != existing?.WeChatLoginSourceId &&
-                !ApplicationLoginSettings.Read(application?.WeChatLoginSources).Contains(entity.WeChatLoginSourceId.Value.ToString())))
-            {
-                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-            }
-        }
         if (entity.LoginAreaId < 0 || (entity.LoginAreaId is > 0 &&
             !await ApplicationResourceQuery.EnabledAreas(Repository.Context, entity.ApplicationId).AnyAsync(area => area.Id == entity.LoginAreaId)))
         {

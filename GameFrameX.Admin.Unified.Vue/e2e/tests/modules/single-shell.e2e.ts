@@ -13,7 +13,7 @@ const ADMIN_MODULES: ReadonlyArray<{
   { group: '在线运维', minLeaves: 13, minRequests: 10, timeout: 900_000 },
   { group: '玩家', minLeaves: 7, minRequests: 7, timeout: 480_000 },
   { group: '商业化', minLeaves: 9, minRequests: 9, timeout: 600_000 },
-  { group: 'C 端交付', minLeaves: 18, minRequests: 12, timeout: 900_000 },
+  { group: 'C 端交付', minLeaves: 19, minRequests: 12, timeout: 900_000 },
   { group: '审计', minLeaves: 2, minRequests: 2, timeout: 240_000 },
   { group: '系统', minLeaves: 5, minRequests: 5, timeout: 480_000 },
 ];

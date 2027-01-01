@@ -20,7 +20,6 @@ applicationMember:grant
 applicationMember:grantableRoles
 applicationMember:page
 applicationMember:revoke
-application:updateLoginSettings
 channelDefinition:add
 channelDefinition:available
 channelDefinition:delete
@@ -183,6 +182,11 @@ gameGoodsEntity:update
 gameHome:GetOnline
 gameHome:onlineTrend
 gameHome:overview
+gameLoginConfiguration:add
+gameLoginConfiguration:delete
+gameLoginConfiguration:list
+gameLoginConfiguration:update
+gameLoginConfiguration:updatePolicy
 gameLoginTicketKey:detail
 gameLoginTicketKey:disable
 gameLoginTicketKey:enable

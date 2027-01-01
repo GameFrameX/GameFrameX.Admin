@@ -9,7 +9,7 @@ public static class ApplicationLoginSettings
     public const string Session = "session";
     public const string WeChatMiniGame = "wechatminigame";
 
-    public static readonly IReadOnlyList<string> Providers = Array.AsReadOnly(new[] { Device, WeChatMiniGame, Password, Binding, Session });
+    public static readonly IReadOnlyList<string> Providers = GameLoginConfiguration.LoginProviderCatalog.Providers.Select(provider => provider.Name).ToArray();
 
     public static string[] Read(string? value)
     {

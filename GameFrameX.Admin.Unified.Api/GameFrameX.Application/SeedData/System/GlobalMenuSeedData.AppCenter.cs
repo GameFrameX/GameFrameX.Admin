@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service.GameLoginConfiguration;
 using GameFrameX.Core.Api;
 using GameFrameX.Core.Const.MenuSeed;
 using GameFrameX.Core.Enum;
@@ -2781,6 +2782,99 @@ public partial class GlobalMenuSeedData
                 SuperAdminOnly = false,
                 AllowAdminWhenSuperAdminOnly = false,
                 IsDeleted = false
+            },
+            new()
+            {
+                Id = StableSeedId.Menu("route:gameLoginConfiguration"),
+                Key = "route:gameLoginConfiguration",
+                Pid = StableSeedId.Menu("route:appIntegrationConfig"),
+                Type = MenuTypeEnum.Menu,
+                Name = "gameLoginConfiguration",
+                Path = "/clientDelivery/gameLoginConfiguration",
+                Component = "/clientDelivery/gameLoginConfiguration/index",
+                Redirect = null,
+                Permission = null,
+                Title = "登录配置",
+                TitleCode = "message.menu.gameLoginConfiguration",
+                Icon = "fa-solid fa-right-to-bracket",
+                OutLink = null,
+                IsIframe = false,
+                IsHide = false,
+                IsKeepAlive = true,
+                IsAffix = false,
+                OrderNo = 90,
+                IsEnabled = true,
+                Remark = null,
+                CreatedTime = 1748361600,
+                UpdateTime = 1748361600,
+                SuperAdminOnly = false,
+                AllowAdminWhenSuperAdminOnly = false,
+                IsDeleted = false
+            },
+            new()
+            {
+                Id = StableSeedId.Menu("gameLoginConfiguration:list"),
+                Key = "gameLoginConfiguration:list",
+                Pid = StableSeedId.Menu("route:gameLoginConfiguration"),
+                Type = MenuTypeEnum.Button,
+                Permission = MenuSeedRouteName.Of<GameLoginConfigurationController>(nameof(GameLoginConfigurationController.ListAsync)),
+                Title = "查询登录配置",
+                OrderNo = 100,
+                IsEnabled = true,
+                IsDeleted = false,
+                CreatedTime = 1748361600
+            },
+            new()
+            {
+                Id = StableSeedId.Menu("gameLoginConfiguration:add"),
+                Key = "gameLoginConfiguration:add",
+                Pid = StableSeedId.Menu("route:gameLoginConfiguration"),
+                Type = MenuTypeEnum.Button,
+                Permission = MenuSeedRouteName.Of<GameLoginConfigurationController>(nameof(GameLoginConfigurationController.AddAsync)),
+                Title = "新增登录配置",
+                OrderNo = 101,
+                IsEnabled = true,
+                IsDeleted = false,
+                CreatedTime = 1748361600
+            },
+            new()
+            {
+                Id = StableSeedId.Menu("gameLoginConfiguration:update"),
+                Key = "gameLoginConfiguration:update",
+                Pid = StableSeedId.Menu("route:gameLoginConfiguration"),
+                Type = MenuTypeEnum.Button,
+                Permission = MenuSeedRouteName.Of<GameLoginConfigurationController>(nameof(GameLoginConfigurationController.UpdateAsync)),
+                Title = "编辑登录配置",
+                OrderNo = 102,
+                IsEnabled = true,
+                IsDeleted = false,
+                CreatedTime = 1748361600
+            },
+            new()
+            {
+                Id = StableSeedId.Menu("gameLoginConfiguration:delete"),
+                Key = "gameLoginConfiguration:delete",
+                Pid = StableSeedId.Menu("route:gameLoginConfiguration"),
+                Type = MenuTypeEnum.Button,
+                Permission = MenuSeedRouteName.Of<GameLoginConfigurationController>(nameof(GameLoginConfigurationController.DeleteAsync)),
+                Title = "删除登录配置",
+                OrderNo = 103,
+                IsEnabled = true,
+                IsDeleted = false,
+                CreatedTime = 1748361600
+            },
+            new()
+            {
+                Id = StableSeedId.Menu("gameLoginConfiguration:updatePolicy"),
+                Key = "gameLoginConfiguration:updatePolicy",
+                Pid = StableSeedId.Menu("route:gameLoginConfiguration"),
+                Type = MenuTypeEnum.Button,
+                Permission = MenuSeedRouteName.Of<GameLoginConfigurationController>(nameof(GameLoginConfigurationController.UpdatePolicyAsync)),
+                Title = "设置应用登录方式",
+                OrderNo = 104,
+                IsEnabled = true,
+                IsDeleted = false,
+                CreatedTime = 1748361600
             },
             new()
             {

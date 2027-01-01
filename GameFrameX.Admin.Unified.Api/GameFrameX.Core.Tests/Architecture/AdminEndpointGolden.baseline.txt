@@ -476,7 +476,6 @@ GameFrameX.Application.ServerCenter.GameDockerTag.GameDockerTagController|api/Ga
 GameFrameX.Application.ServerCenter.GameDockerTag.GameDockerTagController|api/GameDockerTag/Update|POST
 GameFrameX.Core.Service.Application.ApplicationController|api/Application/Add|POST
 GameFrameX.Core.Service.Application.ApplicationController|api/Application/MyList|POST
-GameFrameX.Core.Service.Application.ApplicationController|api/Application/UpdateLoginSettings|POST
 GameFrameX.Core.Service.Application.ApplicationMemberController|api/ApplicationMember/GrantableRoles|POST
 GameFrameX.Core.Service.Application.ApplicationMemberController|api/ApplicationMember/Grant|POST
 GameFrameX.Core.Service.Application.ApplicationMemberController|api/ApplicationMember/Page|POST
@@ -525,6 +524,11 @@ GameFrameX.Core.Service.File.FileController|api/File/UploadFileFromBase64|POST
 GameFrameX.Core.Service.File.FileController|api/File/UploadFiles|POST
 GameFrameX.Core.Service.File.FileController|api/File/UploadFile|POST
 GameFrameX.Core.Service.File.FileController|api/File/UploadSignature|POST
+GameFrameX.Core.Service.GameLoginConfiguration.GameLoginConfigurationController|api/GameLoginConfiguration/Add|POST
+GameFrameX.Core.Service.GameLoginConfiguration.GameLoginConfigurationController|api/GameLoginConfiguration/Delete|POST
+GameFrameX.Core.Service.GameLoginConfiguration.GameLoginConfigurationController|api/GameLoginConfiguration/List|POST
+GameFrameX.Core.Service.GameLoginConfiguration.GameLoginConfigurationController|api/GameLoginConfiguration/UpdatePolicy|POST
+GameFrameX.Core.Service.GameLoginConfiguration.GameLoginConfigurationController|api/GameLoginConfiguration/Update|POST
 GameFrameX.Core.Service.Menu.GlobalMenuController|api/GlobalMenu/Add|POST
 GameFrameX.Core.Service.Menu.GlobalMenuController|api/GlobalMenu/Delete|POST
 GameFrameX.Core.Service.Menu.GlobalMenuController|api/GlobalMenu/EndpointPermissionMap|GET

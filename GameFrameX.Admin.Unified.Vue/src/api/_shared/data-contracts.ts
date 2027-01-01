@@ -1260,6 +1260,7 @@ export * from "../gameDockerTag/types";
 export * from "../gameGoods/types";
 export * from "../gameGoodsCatalogue/types";
 export * from "../gameHome/types";
+export * from "../gameLoginConfiguration/types";
 export * from "../gameLoginTicketKey/types";
 export * from "../gameMail/types";
 export * from "../gameMailCampaign/types";

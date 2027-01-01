@@ -141,54 +141,9 @@ public class ApplicationService : BaseSystemService
                 Id = application.Id,
                 Name = application.Name,
                 Code = application.Code,
-                LoginProviders = ApplicationLoginSettings.Read(application.LoginProviders),
-                WeChatLoginSources = ApplicationLoginSettings.Read(application.WeChatLoginSources),
                 IsDefault = index == 0
             }).ToList()
         };
-    }
-
-    /// <summary>设置应用内所有分包共享的登录方式。</summary>
-    public async Task UpdateLoginSettingsAsync(ApplicationLoginSettingsUpdateRequest input)
-    {
-        var applicationId = await ApplicationMutationGuard.RequireAsync(_applications.Context, "api/Application/UpdateLoginSettings", input.ApplicationId);
-        var enabled = ApplicationLoginSettings.Providers.Where(input.LoginProviders.Contains).ToArray();
-        if (enabled.Length != input.LoginProviders.Length)
-        {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-        }
-
-        var sources = string.Join(",", input.WeChatLoginSources.Distinct().OrderBy(value => value, StringComparer.Ordinal));
-        var previousSources = string.Join(",", input.PreviousWeChatLoginSources);
-        if (sources.Length > 2048 || input.WeChatLoginSources.Length > 100 ||
-            input.WeChatLoginSources.Any(source => string.IsNullOrEmpty(source) || source.Contains(',')))
-        {
-            throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-        }
-        foreach (var source in input.WeChatLoginSources.Except(input.PreviousWeChatLoginSources))
-        {
-            if (!long.TryParse(source, out var id) || id <= 0 || id.ToString() != source ||
-                !await ApplicationResourceQuery.EnabledPackages(_applications.Context, applicationId).AnyAsync(item => item.Id == id) ||
-                !await _applications.Context.Queryable<GameFrameX.Entity.Business.Game.GamePaymentConfigEntity>()
-                    .AnyAsync(item => item.ApplicationId == applicationId && item.PackageId == id && item.PayChannel == ApplicationLoginSettings.WeChatMiniGame &&
-                                      item.IsEnabled == true && item.IsDeleted == false && item.CurrentVersionId > 0))
-            {
-                throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
-            }
-        }
-
-        var previous = string.Join(",", input.PreviousLoginProviders);
-        var value = string.Join(",", enabled);
-        var changed = await _applications.Context.Updateable<ApplicationEntity>()
-            .SetColumns(item => new ApplicationEntity { LoginProviders = value, WeChatLoginSources = sources })
-            .Where(item => item.WeChatLoginSources == previousSources || (item.WeChatLoginSources == null && previousSources == ""))
-            .Where(item => item.Id == applicationId && item.IsEnabled == true && item.IsDeleted == false &&
-                           (item.LoginProviders == previous || (item.LoginProviders == null && previous == "")))
-            .ExecuteCommandAsync();
-        if (changed != 1)
-        {
-            throw BusinessError.Oh(CommonErrorCode.ConcurrencyConflict);
-        }
     }
 
     private static bool IsUniqueConstraintViolation(Exception exception)

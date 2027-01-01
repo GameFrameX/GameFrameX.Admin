@@ -8,12 +8,6 @@ namespace GameFrameX.Core.Service.Application.Dto;
 /// </remarks>
 public class MyApplicationResponse
 {
-    /// <summary>本应用授权共享的微信凭据来源分包。</summary>
-    public string[] WeChatLoginSources { get; set; } = Array.Empty<string>();
-
-    /// <summary>应用允许的登录方式。</summary>
-    public string[] LoginProviders { get; set; } = Array.Empty<string>();
-
     /// <summary>
     /// 应用Id。
     /// </summary>

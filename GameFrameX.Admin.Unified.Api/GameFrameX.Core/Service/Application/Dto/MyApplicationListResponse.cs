@@ -8,9 +8,6 @@ namespace GameFrameX.Core.Service.Application.Dto;
 /// </remarks>
 public class MyApplicationListResponse
 {
-    /// <summary>服务端提供的登录方式。</summary>
-    public IReadOnlyList<string> AvailableLoginProviders => ApplicationLoginSettings.Providers;
-
     /// <summary>
     /// 已授权应用。零授权为空集合。
     /// </summary>
