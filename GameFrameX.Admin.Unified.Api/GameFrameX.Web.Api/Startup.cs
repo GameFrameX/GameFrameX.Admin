@@ -226,8 +226,6 @@ public class Startup
         services.AddSingleton<PlatformCaptchaStorage>();
         services.AddTransient<ICaptcha, PlatformCaptchaService>();
 
-        services.AddSingleton<AdminResultFilter>();
-
         // 控制台logo
         services.AddConsoleLogo();
     }
