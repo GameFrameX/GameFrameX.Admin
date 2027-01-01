@@ -18,25 +18,6 @@ public static class MenuSeedStaleRowCleaner
             .ToList();
         if (staleRows.Count == 0) return Array.Empty<string>();
 
-        // 仅迁移同一端点的两个已知按钮。旧菜单清理后不会再次执行，保留原角色和授权记录主键。
-        foreach (var previous in staleRows.Where(row => row.Key is "gamePenaltyEntity:add" or "gamePenaltyEntity:page"))
-        {
-            var targetKey = previous.Key == "gamePenaltyEntity:add" ? "gamePenalty:add" : "gamePenalty:page";
-            var current = validRows.SingleOrDefault(row => row.Key == targetKey && row.Id == StableSeedId.Menu(targetKey));
-            if (previous.Id != StableSeedId.Menu(previous.Key!) || previous.IsEnabled != true || current == null ||
-                previous.Type != Entity.Enum.MenuTypeEnum.Button || current.Type != previous.Type ||
-                string.IsNullOrWhiteSpace(previous.Permission) || previous.Permission != current.Permission || previous.Pid != current.Pid)
-                continue;
-
-            var grantedRoles = db.Queryable<RoleMenuEntity>().Where(row => row.MenuId == current.Id)
-                .Select(row => row.RoleId).ToList();
-            db.Updateable<RoleMenuEntity>()
-                .SetColumns(row => row.MenuId == current.Id)
-                .Where(row => row.MenuId == previous.Id)
-                .WhereIF(grantedRoles.Count != 0, row => !grantedRoles.Contains(row.RoleId))
-                .ExecuteCommand();
-        }
-
         var staleIds = staleRows.Select(u => u.Id).ToList();
         db.Updateable<GlobalMenuEntity>()
             .SetColumns(u => new GlobalMenuEntity { IsDeleted = true })

@@ -40,16 +40,12 @@ public static class MainDatabaseInitializer
                     db.Ado.BeginTran(IsolationLevel.Serializable);
                     try
                     {
-                        // TODO(GamePlayerMigration): 随旧表结构迁移移除此调用，保留下方 CodeFirst 建表流程。
-                        GamePlayerSchemaMigration.Apply(db);
-                        RenameWeChatApplicationColumns(db);
                         foreach (var type in typeof(ApplicationEntity).Assembly.GetTypes()
                                      .Where(type => type.IsClass && !type.IsAbstract && type.IsDefined(typeof(SugarTable), false)))
+                        {
                             db.CodeFirst.InitTables(type);
+                        }
 
-                        // TODO(GamePlayerMigration): 随历史快照迁移移除此调用，保留后续约束初始化。
-                        GamePlayerSnapshotMigration.Apply(db);
-                        EnsureAdvertisementRewardKeys(db);
                         InstallIntegrityConstraints(db);
                         ApplicationReferences.Ensure(db);
                         db.Ado.CommitTran();
@@ -68,29 +64,6 @@ public static class MainDatabaseInitializer
                 // 另一宿主正在同时初始化：待其提交后，本轮幂等安装只会看到已就绪的状态。
                 Thread.Sleep(attempt * 200);
             }
-    }
-
-    /// <summary>在 CodeFirst 补列前原地改名，保留微信凭据和唯一索引。新旧列同时存在时让事务失败，避免覆盖数据。</summary>
-    private static void RenameWeChatApplicationColumns(ISqlSugarClient database)
-    {
-        if (database.CurrentConnectionConfig.DbType != DbType.PostgreSQL) return;
-
-        void Rename<TEntity>(string previousName, string propertyName)
-        {
-            var entity = database.EntityMaintenance.GetEntityInfoNoCache(typeof(TEntity));
-            var table = entity.DbTableName;
-            var currentName = entity.Columns.Single(column => column.PropertyName == propertyName).DbColumnName;
-            if (database.Ado.GetInt(@"SELECT COUNT(*) FROM information_schema.columns
-                WHERE table_schema = current_schema() AND table_name = @table AND column_name = @previousName",
-                    new SugarParameter("@table", table), new SugarParameter("@previousName", previousName)) != 0)
-                database.Ado.ExecuteCommand($"ALTER TABLE {Q(database, table)} RENAME COLUMN {Q(database, previousName)} TO {Q(database, currentName)}");
-        }
-
-        const string previousApplicationColumn = "app_id"; // c406-keep（微信旧表列名，仅用于升级）
-        Rename<GameWeChatMiniGameSessionEntity>(previousApplicationColumn, nameof(GameWeChatMiniGameSessionEntity.WeChatApplicationId));
-        Rename<GameWeChatMiniGameBindingEntity>("we_chat_app_id", nameof(GameWeChatMiniGameBindingEntity.WeChatApplicationId)); // c406-keep（微信绑定旧列，仅用于升级）
-        Rename<SystemWechatPayEntity>(previousApplicationColumn, nameof(SystemWechatPayEntity.ApplicationId));
-        Rename<SystemWechatPayEntity>("sub_app_id", nameof(SystemWechatPayEntity.SubApplicationId)); // c406-keep（微信子商户旧列，仅用于升级）
     }
 
     /// <summary>另一宿主并发初始化时暴露的瞬时冲突：PostgreSQL 的序列化失败、死锁、同名对象已存在与唯一冲突，SQLite 的库被占用或对象已存在。</summary>
@@ -142,6 +115,12 @@ public static class MainDatabaseInitializer
         {
             var table = Table(db, type);
             if (Exists(db, table)) AddCheck(db, table, "ownership_scope", MixedCheckExpression(type));
+        }
+
+        var rewardTable = Table(db, typeof(GameAdvertisementRewardEntity));
+        if (IsPostgres(db) && Exists(db, rewardTable))
+        {
+            InstallAdvertisementRewardConstraint(db, rewardTable);
         }
 
         var bindingTable = Table(db, typeof(GameWeChatMiniGameBindingEntity));
@@ -227,26 +206,12 @@ public static class MainDatabaseInitializer
         foreach (DataRow item in schema.Rows) db.Ado.ExecuteCommand((string)item["sql"]);
     }
 
-    /// <summary>在初始化事务内升级广告账本。约束是完成标记，重复键、缺少归属或未知格式均阻止升级。</summary>
-    public static void EnsureAdvertisementRewardKeys(ISqlSugarClient database)
+    private static void InstallAdvertisementRewardConstraint(ISqlSugarClient database, string table)
     {
-        if (!IsPostgres(database)) return;
-
-        var table = Table(database, typeof(GameAdvertisementRewardEntity));
-        const string suffix = "_package_key";
-        var name = CheckName(table, suffix);
-        if (database.Ado.GetInt("SELECT COUNT(*) FROM pg_constraint WHERE conrelid=to_regclass(@table) AND conname=@name AND convalidated",
-                new SugarParameter("@table", table), new SugarParameter("@name", name)) > 0)
-            return;
-
-        // 保留交易号原文（可能含冒号），只为可识别的旧键插入已有分包编号。唯一索引仲裁冲突。
-        database.Ado.ExecuteCommand($"UPDATE {Q(database, table)} SET idempotency_key = 'adreward:' || package_id || ':' || substring(idempotency_key FROM 10) " +
-                                    "WHERE package_id > 0 AND idempotency_key ~ '^adreward:(topon|admob|unityads|pangle):' " +
-                                    "AND idempotency_key = 'adreward:' || split_part(idempotency_key, ':', 2) || ':' || transaction_id");
         const string providerKey = "CASE lower(replace(trim(provider), '_', '')) " +
                                    "WHEN 'googleadmob' THEN 'admob' WHEN 'admob' THEN 'admob' WHEN 'topon' THEN 'topon' " +
                                    "WHEN 'pangleglobal' THEN 'pangle' WHEN 'pangle' THEN 'pangle' WHEN 'unityads' THEN 'unityads' ELSE '' END";
-        AddCheck(database, table, suffix, "package_id IS NOT NULL AND package_id > 0 AND idempotency_key IS NOT NULL " +
+        AddCheck(database, table, "_package_key", "package_id IS NOT NULL AND package_id > 0 AND idempotency_key IS NOT NULL " +
                                           "AND transaction_id IS NOT NULL AND transaction_id <> '' AND (" + providerKey + ") <> '' " +
                                           "AND idempotency_key = 'adreward:' || package_id || ':' || (" + providerKey + ") || ':' || transaction_id");
     }

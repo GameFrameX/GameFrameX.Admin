@@ -29,11 +29,11 @@ public static class AuthorizationRevisionSchema
         return db.Queryable<SystemAuthorizationRevisionEntity>().SqlBuilder.GetTranslationTableName(name);
     }
 
-    /// <summary>新装和已有 PostgreSQL 升级使用相同的触发器。完整账号表只监听授权列；旧结构缺列时监听所有更新，保证后续补列也能触发复验。重复安装保持代次不变。</summary>
+    /// <summary>账号表只监听授权列。重复安装保持代次不变。</summary>
     public static bool Install(ISqlSugarClient db)
     {
         if (db.CurrentConnectionConfig.DbType != DbType.PostgreSQL) return false;
-        // 表由实体建表维护（幂等），初始行由实体写入维护；函数按实体映射的物理表名重建，使旧版手工建表的函数体一并指向新表。
+        // 表由实体建表维护（幂等），初始行由实体写入维护；函数按实体映射的物理表名重建。
         db.CodeFirst.InitTables(typeof(SystemAuthorizationRevisionEntity));
         var table = db.EntityMaintenance.GetEntityInfoNoCache(typeof(SystemAuthorizationRevisionEntity)).DbTableName;
         db.Ado.ExecuteCommand(string.Format(FunctionSql, Q(db, table)));
@@ -44,12 +44,9 @@ public static class AuthorizationRevisionSchema
         {
             if (!db.DbMaintenance.IsAnyTable(target, false)) continue;
             if (HasTrigger(db, target)) continue;
-            var update = "UPDATE";
-            if (target is "user_entity" or "system_user_entity")
-            {
-                var columns = db.DbMaintenance.GetColumnInfosByTableName(target, false).Select(column => column.DbColumnName).ToHashSet();
-                if (columns.IsSupersetOf(new[] { "is_deleted", "is_enabled", "account_type" })) update = "UPDATE OF is_deleted, is_enabled, account_type";
-            }
+            var update = target is "user_entity" or "system_user_entity"
+                ? "UPDATE OF is_deleted, is_enabled, account_type"
+                : "UPDATE";
 
             db.Ado.ExecuteCommand($"CREATE OR REPLACE TRIGGER {Trigger} AFTER INSERT OR {update} OR DELETE OR TRUNCATE ON {target} FOR EACH STATEMENT EXECUTE FUNCTION {Function}");
             db.Ado.ExecuteCommand($"ALTER TABLE {target} ENABLE TRIGGER {Trigger}");

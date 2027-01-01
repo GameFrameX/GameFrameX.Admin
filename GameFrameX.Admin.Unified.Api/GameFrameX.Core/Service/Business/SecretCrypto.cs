@@ -10,7 +10,7 @@ namespace GameFrameX.Core.Service.Business;
 /// <para>密文格式为 <c>enc:sec:v1:&lt;Base64&gt;</c>，底层复用 Foundation.Encryption 的 <see cref="AesHelper"/>（AES-GCM + PBKDF2 600,000 迭代派生）；
 /// 密钥取环境变量 <see cref="KeyEnvironmentVariable"/>（GAMEFRAMEX_SECRET_ENCRYPTION_KEY），用于主库保留运行凭据的静态加密。</para>
 /// <para>前缀刻意区别于 历史连接串的 <c>enc:v1:</c>：两类密文互不认领，防止连接串密文被凭证收口误当明文透传（反之亦然）。</para>
-/// <para>存量明文仅供迁移期间读取。新凭证写入必须配置加密密钥。</para>
+/// <para>新凭证写入必须配置加密密钥。</para>
 /// <para>性能约束：PBKDF2 派生开销大（单次数百毫秒级），加解密只允许发生在「配置加载」边界（进程级缓存 / 单次加载语义），
 /// 禁止每请求解密；对象存储 ConfigJson 的字段级收口与缓存见 <see cref="ObjectStorageConfigCrypto"/>。</para>
 /// </summary>
@@ -22,7 +22,7 @@ public static class SecretCrypto
     public const string EncryptedPrefix = "enc:sec:v1:";
 
     /// <summary>
-    /// 加密密钥的环境变量名。三 host 与回填执行器共用同一密钥，否则跨 host 解密失败。
+    /// 加密密钥的环境变量名。三个宿主共用同一密钥，否则跨 host 解密失败。
     /// </summary>
     public const string KeyEnvironmentVariable = "GAMEFRAMEX_SECRET_ENCRYPTION_KEY";
 

@@ -47,7 +47,7 @@ public static class ApiEndpointIdentity
 
     /// <summary>
     /// routeName（GetRouteName 输出，如 <c>systemUser:page</c>）→ 规范 RoutePath（<c>api/systemuser/page</c>）。
-    /// 一次性迁移用：旧 .g.cs Permission 字段 / DB global_menu.Permission 均为 routeName 形态。
+    /// 用于同步和诊断菜单按钮与端点之间的绑定。
     /// </summary>
     public static string RouteNameToRoutePath(string? routeName)
     {

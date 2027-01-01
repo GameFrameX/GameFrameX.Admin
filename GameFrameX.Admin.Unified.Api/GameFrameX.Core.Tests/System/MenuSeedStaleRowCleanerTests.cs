@@ -9,7 +9,7 @@ using Xunit;
 
 namespace GameFrameX.Core.Tests.System;
 
-/// <summary>使用独占 PostgreSQL 数据库验证菜单种子收敛与授权迁移。</summary>
+/// <summary>使用独占 PostgreSQL 数据库验证菜单种子清理与授权隔离。</summary>
 [Collection("MenuSeedCatalog")]
 public class MenuSeedStaleRowCleanerTests
 {
@@ -267,10 +267,9 @@ public class MenuSeedStaleRowCleanerTests
     }
 
     [Theory]
-    [InlineData("page", true)]
-    [InlineData("add", true)]
-    [InlineData("add", false)]
-    public void PenaltyMenuUpgrade_TransfersOnlyMatchingGrants(string operation, bool matches)
+    [InlineData("page")]
+    [InlineData("add")]
+    public void RetiredButtons_DoNotTransferGrantsEvenWhenPermissionsMatch(string operation)
     {
         using (var database = PostgresTestDatabase.CreateRequired())
         using (var client = new SqlSugarClient(database.BuildDbConfig("main", false)))
@@ -286,7 +285,7 @@ public class MenuSeedStaleRowCleanerTests
             var previous = Normalize(new GlobalMenuEntity
             {
                 Id = StableSeedId.Menu(previousKey), Key = previousKey,
-                Type = MenuTypeEnum.Button, Permission = matches ? current.Permission : "other.action", Title = "处罚"
+                Type = MenuTypeEnum.Button, Permission = current.Permission, Title = "处罚"
             });
             client.Insertable(new[] { previous, current }).ExecuteCommand();
             client.Insertable(new RoleMenuEntity { Id = 1, RoleId = 99, MenuId = previous.Id }).ExecuteCommand();
@@ -295,7 +294,7 @@ public class MenuSeedStaleRowCleanerTests
             Assert.Empty(MenuSeedStaleRowCleaner.RemoveStaleRows(client, seeds));
             var grant = Assert.Single(client.Queryable<RoleMenuEntity>().ToList());
             Assert.Equal(99, grant.RoleId);
-            Assert.Equal(matches ? current.Id : previous.Id, grant.MenuId);
+            Assert.Equal(previous.Id, grant.MenuId);
         }
     }
 

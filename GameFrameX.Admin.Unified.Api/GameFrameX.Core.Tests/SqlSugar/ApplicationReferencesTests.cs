@@ -107,7 +107,7 @@ public sealed class ApplicationReferencesTests
                     Unique("game_payment_config_entity", "ux_game_payment_config_slot", "application_id, package_id, pay_channel, is_sandbox");
                     Unique("game_payment_config_version_entity", "ux_payment_version_number", "config_id, version_number");
                     Unique("game_player_order_entity", "ux_game_player_order_public_id", "application_id, order_id");
-                    Assert.Equal(0, db.Ado.GetInt("select count(*) from information_schema.tables where table_schema=current_schema() and table_name in ('game_purchase_order_entity','game_role_entity','game_role_advertisement_entity','game_redeem_code_channel_role_usage_entity')"));
+                    Assert.Equal(0, db.Ado.GetInt("select count(*) from information_schema.tables where table_schema=current_schema() and table_name in ('game_player_schema_migration','game_purchase_order_entity','game_role_entity','game_role_advertisement_entity','game_redeem_code_channel_role_usage_entity')"));
                     Unique("game_player_order_entity", "ux_game_player_order_provider_transaction", "application_id, pay_channel, environment, merchant_scope, provider_transaction_id");
                     Unique("game_we_chat_mini_game_session_entity", "ux_game_wechat_mini_game_session", "application_id, package_id, we_chat_application_id, open_id");
                     foreach (var reference in ApplicationReferences.Inventory(db))

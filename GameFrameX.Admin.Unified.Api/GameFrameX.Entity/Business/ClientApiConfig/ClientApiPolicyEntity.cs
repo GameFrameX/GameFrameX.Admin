@@ -5,7 +5,6 @@ namespace GameFrameX.Entity.Business.ClientApiConfig;
 /// <summary>
 /// Client API 运行策略合并配置（四表合一：Token / 登录票据 / 区服输出 / 订单策略）。
 /// <para>节划分理由：令牌节是服务端内部签名密钥语义，天然全局级（不区分应用）；票据节与输出节均为应用作用域的运行窗口 / 开关，随行作用域回退。</para>
-/// <para>存量数据由启动期迁移执行器从原四表幂等迁入（同键 Id 大者优先），迁移后原四表停写。</para>
 /// </summary>
 [SugarTable(null, "ClientAPI运行策略")]
 [IncrementTable]

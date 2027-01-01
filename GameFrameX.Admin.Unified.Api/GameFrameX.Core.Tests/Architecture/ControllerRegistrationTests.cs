@@ -49,7 +49,7 @@ public sealed class ControllerRegistrationTests
     [Fact]
     public void BackgroundWorkAndLocalFunctions_AreNotHttpEndpoints()
     {
-        Assert.Empty(FindRegistrations("Task.Run(work); Run(database, id); GameFrameX.Application.Platform.CredentialEncryptionMigration.Run(database, false);", false));
+        Assert.Empty(FindRegistrations("Task.Run(work); Run(database, id);", false));
     }
 
     [Theory]
@@ -104,12 +104,6 @@ public sealed class ControllerRegistrationTests
 
             // 对象映射的首参是目标属性选择器，路由的首参是路径或端点构建器。
             if (method == "Map" && first is LambdaExpressionSyntax) continue;
-
-            // 离线凭证迁移的静态 Run 接受数据库与执行标记，不注册 HTTP 处理器。
-            if (method == nameof(GameFrameX.Application.Platform.CredentialEncryptionMigration.Run) &&
-                invocation.Expression is MemberAccessExpressionSyntax migration &&
-                migration.Expression.ToString() == typeof(GameFrameX.Application.Platform.CredentialEncryptionMigration).FullName)
-                continue;
 
             // 分支中的终止处理器同样能发布 HTTP 接口。保留应用启动、后台任务与异常处理分支。
             if (method == "Run" && first != null && (invocation.Expression is not SimpleNameSyntax || staticRun) &&

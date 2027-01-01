@@ -149,7 +149,7 @@ public static class MenuEndpointBindingDiagnosticsEngine
     {
         if (liveRoutePaths.Contains(routePath)) return true;
 
-        // 参数化路由回退（与 ApiEndpointCatalogSync.MigrateBindingsFromMenuPermissionAsync 一致）：
+        // 参数化路由回退（与 启动时的按钮绑定同步逻辑 一致）：
         // 按钮 routePath 命中以自身为前缀的参数化端点（如 api/systemUser/{id}）也算匹配。
         var parameterizedPrefix = routePath + "/{";
         foreach (var live in liveRoutePaths)

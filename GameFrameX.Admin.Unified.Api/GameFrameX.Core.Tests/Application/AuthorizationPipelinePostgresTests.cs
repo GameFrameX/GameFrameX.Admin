@@ -82,7 +82,7 @@ public sealed class AuthorizationPipelinePostgresTests : AuthorizationPipelineTe
                 using (var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync()))
                 {
                     var row = Assert.Single(document.RootElement.GetProperty("data").EnumerateArray());
-                    Assert.Equal("selection-" + Fixture.ApplicationA, row.GetProperty("value").GetString());
+                    Assert.Equal("selection-" + Fixture.ApplicationA, row.GetProperty("Value").GetString());
                 }
             }
 

@@ -31,7 +31,6 @@ public static class StableSeedId
         return PositiveHash("role-menu", roleCode + "|" + PersistentMenuKey(menuKey));
     }
 
-    // TODO(GamePlayerMigration): 仅在菜单和授权主键及其引用已迁移并验证权限等价后，移除此映射及两处调用。直接删除会改变已发布的主键。
     // 菜单及授权种子主键一经发布不可变。仅派生 ID 时使用原始字节，数据库业务键和路由由权威种子更新。
     private static string PersistentMenuKey(string key)
     {

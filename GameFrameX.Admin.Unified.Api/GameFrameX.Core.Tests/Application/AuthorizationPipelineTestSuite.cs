@@ -110,7 +110,7 @@ public abstract class AuthorizationPipelineTestSuite
 
             Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
             Assert.Equal(HttpStatusCode.OK, created.StatusCode);
-            var applicationId = document.GetProperty("data").GetProperty("id").GetInt64();
+            var applicationId = document.GetProperty("data").GetProperty("Id").GetInt64();
             Assert.Equal(new[] { await Fixture.AdministratorTemplateIdAsync() }, await database.MemberRoleIdsAsync(applicationId, PlatformOperator));
         }
     }
@@ -131,13 +131,13 @@ public abstract class AuthorizationPipelineTestSuite
                     var baseInfoDocument = JsonSerializer.Deserialize<JsonElement>(await baseInfo.Content.ReadAsStringAsync());
 
                     Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
-                    Assert.Equal(0, zero.GetProperty("total").GetInt32());
-                    Assert.Equal(0, zero.GetProperty("items").GetArrayLength());
-                    Assert.Equal(2, member.GetProperty("total").GetInt32());
-                    Assert.Equal(new[] { Fixture.ApplicationA, Fixture.ApplicationB }.Order(), member.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("id").GetInt64()).Order());
+                    Assert.Equal(0, zero.GetProperty("Total").GetInt32());
+                    Assert.Equal(0, zero.GetProperty("Items").GetArrayLength());
+                    Assert.Equal(2, member.GetProperty("Total").GetInt32());
+                    Assert.Equal(new[] { Fixture.ApplicationA, Fixture.ApplicationB }.Order(), member.GetProperty("Items").EnumerateArray().Select(item => item.GetProperty("Id").GetInt64()).Order());
                     // 本人信息只作用于登录账号本人：零授权账号照常读取自己的资料。
                     Assert.Equal(HttpStatusCode.OK, baseInfo.StatusCode);
-                    Assert.Equal(Outsider, baseInfoDocument.GetProperty("data").GetProperty("id").GetInt64());
+                    Assert.Equal(Outsider, baseInfoDocument.GetProperty("data").GetProperty("Id").GetInt64());
                 }
             }
         }
@@ -228,7 +228,7 @@ public abstract class AuthorizationPipelineTestSuite
                                     Assert.Equal(HttpStatusCode.Forbidden, outsiderOnPlatformEndpoint.StatusCode);
                                     Assert.Equal(HttpStatusCode.OK, outsiderPersonalList.StatusCode);
                                     var personalList = JsonSerializer.Deserialize<JsonElement>(await outsiderPersonalList.Content.ReadAsStringAsync());
-                                    Assert.Equal(0, personalList.GetProperty("data").GetProperty("total").GetInt32());
+                                    Assert.Equal(0, personalList.GetProperty("data").GetProperty("Total").GetInt32());
                                 }
                             }
                         }
@@ -299,8 +299,8 @@ public abstract class AuthorizationPipelineTestSuite
             var zeroGrant = await Fixture.SendAsync(client, "/api/ApplicationMember/Grant", SuperAdministrator, roleIds, true, Fixture.ApplicationB);
             var page = await Fixture.SendAsync(client, "/api/ApplicationMember/Page", OperatorA, new { applicationId = Fixture.ApplicationB, page = 1, pageSize = 10 });
             var document = JsonSerializer.Deserialize<JsonElement>(await page.Content.ReadAsStringAsync());
-            var accounts = document.GetProperty("data").GetProperty("items").EnumerateArray()
-                .Select(item => item.GetProperty("account").GetString()).OrderBy(item => item).ToArray();
+            var accounts = document.GetProperty("data").GetProperty("Items").EnumerateArray()
+                .Select(item => item.GetProperty("Account").GetString()).OrderBy(item => item).ToArray();
 
             Assert.True(zeroGrant.StatusCode == HttpStatusCode.NotFound, await zeroGrant.Content.ReadAsStringAsync());
             Assert.Equal(HttpStatusCode.OK, page.StatusCode);
@@ -433,9 +433,9 @@ public abstract class AuthorizationPipelineTestSuite
                 {
                     Assert.Equal(HttpStatusCode.OK, candidates.StatusCode);
                     var items = (await candidates.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
-                    var discovered = Assert.Single(items.EnumerateArray().Where(item => item.GetProperty("id").GetInt64() == roleId));
-                    Assert.Equal(new[] { "id", "name" }, discovered.EnumerateObject().Select(property => property.Name).OrderBy(name => name).ToArray());
-                    var discoveredRoleId = discovered.GetProperty("id").GetInt64();
+                    var discovered = Assert.Single(items.EnumerateArray().Where(item => item.GetProperty("Id").GetInt64() == roleId));
+                    Assert.Equal(new[] { "Id", "Name" }, discovered.EnumerateObject().Select(property => property.Name).OrderBy(name => name).ToArray());
+                    var discoveredRoleId = discovered.GetProperty("Id").GetInt64();
                     foreach (var applicationId in new[] { Fixture.ApplicationA, Fixture.ApplicationB })
                         using (var grant = await Fixture.SendAsync(client, "/api/ApplicationMember/Grant", OperatorA,
                                    new { applicationId, userId = Outsider, roleIds = new[] { discoveredRoleId } }))
@@ -451,9 +451,9 @@ public abstract class AuthorizationPipelineTestSuite
                                new { applicationId = Fixture.ApplicationA, page = 1, pageSize = 100 }))
                     {
                         Assert.Equal(HttpStatusCode.OK, page.StatusCode);
-                        var member = Assert.Single((await page.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").GetProperty("items")
-                            .EnumerateArray().Where(item => item.GetProperty("userId").GetInt64() == Outsider));
-                        Assert.Contains(member.GetProperty("roles").EnumerateArray(), role => role.GetProperty("id").GetInt64() == discoveredRoleId);
+                        var member = Assert.Single((await page.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").GetProperty("Items")
+                            .EnumerateArray().Where(item => item.GetProperty("UserId").GetInt64() == Outsider));
+                        Assert.Contains(member.GetProperty("Roles").EnumerateArray(), role => role.GetProperty("Id").GetInt64() == discoveredRoleId);
                         using (var revoke = await Fixture.SendAsync(client, "/api/ApplicationMember/Revoke", OperatorA,
                                    new { applicationId = Fixture.ApplicationA, userId = Outsider, roleIds = new[] { discoveredRoleId } }))
                         {
@@ -498,7 +498,7 @@ public abstract class AuthorizationPipelineTestSuite
                 using (var candidates = await Fixture.SendAsync(client, "/api/ApplicationMember/GrantableRoles", OperatorA, new { applicationId = Fixture.ApplicationA }))
                 {
                     Assert.Equal(HttpStatusCode.OK, candidates.StatusCode);
-                    var ids = (await candidates.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").EnumerateArray().Select(item => item.GetProperty("id").GetInt64()).ToArray();
+                    var ids = (await candidates.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").EnumerateArray().Select(item => item.GetProperty("Id").GetInt64()).ToArray();
                     Assert.Contains(template, ids);
                     Assert.DoesNotContain(disabled, ids);
                     Assert.DoesNotContain(deleted, ids);
@@ -1004,7 +1004,7 @@ public abstract class AuthorizationPipelineTestSuite
 
         public async Task ReloadEndpointCatalogAsync()
         {
-            // 真实启动服务：端点登记 → 绑定迁移 → 自动隐藏按钮 → 预热权限缓存。
+            // 真实启动服务：端点登记 → 同步按钮绑定 → 关联辅助接口 → 预热权限缓存。
             await RunHostedServiceAsync<ApiEndpointCatalogSync>();
         }
 

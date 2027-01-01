@@ -110,7 +110,7 @@ public class Startup
         services.AddHostedService<InitialAdminStartupBootstrap>();
         // JWT
         services.AddHostedService<PlatformJwtStartupValidator>();
-        // /：API 端点目录启动同步（端点登记→绑定迁移→自动隐藏按钮→预热权限缓存）。
+        // /：API 端点目录启动同步（端点登记→同步按钮绑定→关联辅助接口→预热权限缓存）。
         services.AddHostedService<ApiEndpointCatalogSync>();
         services.AddPlatformJwt();
         // 允许跨域（支持通过 CORS_ORIGINS 环境变量配置允许的域名列表，逗号分隔；未配置则允许所有来源）

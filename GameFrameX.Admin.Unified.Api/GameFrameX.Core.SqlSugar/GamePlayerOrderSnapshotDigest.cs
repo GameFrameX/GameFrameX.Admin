@@ -3,7 +3,7 @@ using System.Text;
 
 namespace GameFrameX.Core.SqlSugar;
 
-/// <summary>建单、履约和存量快照迁移共享相同的原文校验规则。</summary>
+/// <summary>建单和履约共享相同的原文校验规则。</summary>
 public static class GamePlayerOrderSnapshotDigest
 {
     public const string Prefix = "v2:";

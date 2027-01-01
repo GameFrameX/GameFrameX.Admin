@@ -56,7 +56,7 @@ public sealed class GameAdvertisementRewardServiceTests
     }
 
     [Fact]
-    public async Task UpgradedLedger_ReplaysWithoutDispatchingTwice()
+    public async Task TransactionWithColon_ReplaysWithoutDispatchingTwice()
     {
         using (var database = CreateDb())
         {
@@ -67,13 +67,6 @@ public sealed class GameAdvertisementRewardServiceTests
             SignTopOn(option, query);
             var service = CreateService(database, option, handler, query);
             Assert.True((await service.ReceiveTopOnAsync()).IsValid);
-            // 构造安装分包约束之前的账本。
-            database.MainDb.Ado.ExecuteCommand("ALTER TABLE game_advertisement_reward_entity DROP CONSTRAINT ck_own_game_advertisement_reward_entity_package_key");
-            await database.MainDb.Updateable<GameAdvertisementRewardEntity>()
-                .SetColumns(row => row.IdempotencyKey == "adreward:topon:TX:1001")
-                .Where(row => row.TransactionId == "TX:1001").ExecuteCommandAsync();
-            GameFrameX.Core.SqlSugar.MainDatabaseInitializer.EnsureAdvertisementRewardKeys(database.MainDb);
-            GameFrameX.Core.SqlSugar.MainDatabaseInitializer.EnsureAdvertisementRewardKeys(database.MainDb);
             var replay = await service.ReceiveTopOnAsync();
             Assert.True(replay.IsValid);
             Assert.Equal("adreward:6001:topon:TX:1001", replay.IdempotencyKey);
@@ -81,8 +74,10 @@ public sealed class GameAdvertisementRewardServiceTests
         }
     }
 
-    [Fact]
-    public async Task Upgrade_RejectsMismatchedProviderAndRollsBack()
+    [Theory]
+    [InlineData("adreward:admob:mismatch")]
+    [InlineData("adreward:6001:admob:mismatch")]
+    public async Task Ledger_RejectsInvalidPackageOrProvider(string invalidKey)
     {
         using (var database = CreateDb())
         {
@@ -93,20 +88,11 @@ public sealed class GameAdvertisementRewardServiceTests
             SignTopOn(option, query);
             Assert.True((await CreateService(database, option, handler, query).ReceiveTopOnAsync()).IsValid);
             var db = database.MainDb;
-            db.Ado.ExecuteCommand("ALTER TABLE game_advertisement_reward_entity DROP CONSTRAINT ck_own_game_advertisement_reward_entity_package_key");
-            db.Ado.ExecuteCommand("UPDATE game_advertisement_reward_entity SET idempotency_key = 'adreward:admob:mismatch' WHERE transaction_id = 'mismatch'");
-            db.Ado.BeginTran();
-            try
-            {
-                var failure = Assert.ThrowsAny<Exception>(() => GameFrameX.Core.SqlSugar.MainDatabaseInitializer.EnsureAdvertisementRewardKeys(db));
-                Assert.Contains("ck_own_game_advertisement_reward_entity_package_key", failure.ToString());
-            }
-            finally
-            {
-                db.Ado.RollbackTran();
-            }
-
-            Assert.Equal("adreward:admob:mismatch", db.Queryable<GameAdvertisementRewardEntity>().Single(row => row.TransactionId == "mismatch").IdempotencyKey);
+            var failure = Assert.ThrowsAny<Exception>(() => db.Updateable<GameAdvertisementRewardEntity>()
+                .SetColumns(row => row.IdempotencyKey == invalidKey)
+                .Where(row => row.TransactionId == "mismatch").ExecuteCommand());
+            Assert.Contains("ck_own_game_advertisement_reward_entity_package_key", failure.ToString());
+            Assert.Equal("adreward:6001:topon:mismatch", db.Queryable<GameAdvertisementRewardEntity>().Single(row => row.TransactionId == "mismatch").IdempotencyKey);
         }
     }
 

@@ -7,7 +7,7 @@ using SqlSugar;
 
 namespace GameFrameX.Core.Tests.SqlSugar;
 
-public sealed class WeChatColumnMigrationTests
+public sealed class WeChatInitializationTests
 {
     [SkippableFact]
     public void RepeatedInitializationPreservesExistingWeChatIdentifiers()
@@ -36,11 +36,6 @@ public sealed class WeChatColumnMigrationTests
                     WeChatApplicationId = "binding", PayerDigest = "payer", VerificationSource = "fixture"
                 }).ExecuteCommand();
                 database.Insertable(new SystemWechatPayEntity { Id = 601, ApplicationId = "provider", SubApplicationId = "merchant" }).ExecuteCommand();
-                database.Ado.ExecuteCommand(@"
-                    ALTER TABLE game_we_chat_mini_game_session_entity RENAME COLUMN we_chat_application_id TO app_id;
-                    ALTER TABLE game_we_chat_mini_game_binding_entity RENAME COLUMN we_chat_application_id TO we_chat_app_id;
-                    ALTER TABLE system_wechat_pay_entity RENAME COLUMN application_id TO app_id;
-                    ALTER TABLE system_wechat_pay_entity RENAME COLUMN sub_application_id TO sub_app_id;");
             }
 
             MainDatabaseInitializer.EnsureReady(configuration);

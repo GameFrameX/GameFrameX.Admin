@@ -53,35 +53,6 @@ public sealed class CredentialWritePathCryptoTests : IDisposable
     }
 
     [Fact]
-    public void Migration_DryRunApplyRepeatAndWrongKey()
-    {
-        using (var database = MainDatabaseInitializer.OpenMaintenanceConnection(_db.MainDb.CurrentConnectionConfig))
-        {
-            var key = new AppSignatureKeyEntity
-            {
-                Id = 8811, ApplicationId = _db.TestApplication.Id, Kid = "migration-test", Secret = "offline-migration-value", IsEnabled = true
-            };
-            _db.MainDb.Insertable(key).ExecuteCommand();
-
-            string ReadSecret()
-            {
-                return database.Queryable<AppSignatureKeyEntity>().Single(row => row.Id == key.Id).Secret;
-            }
-
-            Assert.Equal(1, GameFrameX.Application.Platform.CredentialEncryptionMigration.Run(database, false));
-            Assert.Equal(key.Secret, ReadSecret());
-            Assert.Equal(1, GameFrameX.Application.Platform.CredentialEncryptionMigration.Run(database, true));
-            var stored = ReadSecret();
-            Assert.True(SecretCrypto.IsEncrypted(stored));
-            Assert.Equal(key.Secret, SecretCrypto.Decrypt(stored));
-            Assert.Equal(0, GameFrameX.Application.Platform.CredentialEncryptionMigration.Run(database, true));
-            Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, "other-unit-test-key");
-            Assert.Throws<InvalidOperationException>(() => GameFrameX.Application.Platform.CredentialEncryptionMigration.Run(database, true));
-            Assert.Equal(stored, ReadSecret());
-        }
-    }
-
-    [Fact]
     public async Task SignatureKey_AddAndRotate_RevealPlaintextOnce_StoreCipherOnly()
     {
         using (var authorization = _db.AuthorizeAdmin("api/appSignatureKey/add", "api/appSignatureKey/rotate"))
