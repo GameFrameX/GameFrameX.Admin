@@ -29,6 +29,7 @@
         <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.6.0"/>
         <PackageReference Include="Elastic.Clients.Elasticsearch" Version="9.4.2"/>
         <PackageReference Include="GameFrameX.Foundation.Encryption" Version="$(FoundationVersion)"/>
+        <PackageReference Include="GameFrameX.Foundation.Logger.GrafanaLoki" Version="$(FoundationVersion)"/>
         <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.18.0"/>
         <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.18.0"/>
         <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.18.0"/>
