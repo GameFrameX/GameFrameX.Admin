@@ -66,7 +66,7 @@ public class GameAnnouncementController : BaseController
 
     private async Task<List<GameAnnouncementResponse>> GetAnnouncementBucket(long applicationId, long? areaId, string language)
     {
-        if (!string.Equals(language, GameDimensionConst.LanguageDefault, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(language, GameDimensionConst.DefaultName, StringComparison.OrdinalIgnoreCase))
         {
             var localized = await QueryActiveAnnouncements(applicationId, areaId, language, false);
             if (localized.Count > 0)
@@ -75,7 +75,7 @@ public class GameAnnouncementController : BaseController
             }
         }
 
-        return await QueryActiveAnnouncements(applicationId, areaId, GameDimensionConst.LanguageDefault, true);
+        return await QueryActiveAnnouncements(applicationId, areaId, GameDimensionConst.DefaultName, true);
     }
 
     private Task<List<GameAnnouncementResponse>> QueryActiveAnnouncements(long applicationId, long? areaId, string language, bool includeEmptyLanguage)
@@ -99,6 +99,6 @@ public class GameAnnouncementController : BaseController
 
     private static string NormalizeLanguage(string? language)
     {
-        return string.IsNullOrWhiteSpace(language) ? GameDimensionConst.LanguageDefault : language.Trim();
+        return string.IsNullOrWhiteSpace(language) ? GameDimensionConst.DefaultName : language.Trim();
     }
 }

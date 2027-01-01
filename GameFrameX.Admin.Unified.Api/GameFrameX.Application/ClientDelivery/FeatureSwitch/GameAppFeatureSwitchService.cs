@@ -97,10 +97,10 @@ public class GameAppFeatureSwitchService : GenericCrudService<GameAppFeatureSwit
 
         // 作用域维度空值统一落 Default 哨兵：投放侧「空 = 不限」的语义靠列值本身表达，
         // 不让 null / 空串 / "default" 三种写法在库里并存。
-        input.Platform = NormalizeScope(input.Platform, GameDimensionConst.PlatformDefault);
-        input.Package = NormalizeScope(input.Package, GameDimensionConst.PackageNameDefault);
-        input.Language = NormalizeScope(input.Language, GameDimensionConst.LanguageDefault);
-        input.Channel = NormalizeScope(input.Channel, GameDimensionConst.ChannelNameDefault);
+        input.Platform = NormalizeScope(input.Platform, GameDimensionConst.DefaultName);
+        input.Package = NormalizeScope(input.Package, GameDimensionConst.DefaultName);
+        input.Language = NormalizeScope(input.Language, GameDimensionConst.DefaultName);
+        input.Channel = NormalizeScope(input.Channel, GameDimensionConst.DefaultName);
 
         ValidateValueJson(input);
         ValidateTimeWindow(input);

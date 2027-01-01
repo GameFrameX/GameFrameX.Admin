@@ -44,7 +44,7 @@ public class AppVersionFallbackMatcher : GameAppPackageFallbackMatcher<GameAppVe
         return m => m.Platform == request.Platform &&
                     m.Package == request.PackageName &&
                     m.OldVersion == request.AppVersion &&
-                    m.Language == GameDimensionConst.LanguageDefault &&
+                    m.Language == GameDimensionConst.DefaultName &&
                     m.Channel == request.Channel;
     }
 
@@ -56,8 +56,8 @@ public class AppVersionFallbackMatcher : GameAppPackageFallbackMatcher<GameAppVe
         return m => m.Platform == request.Platform &&
                     m.Package == request.PackageName &&
                     m.OldVersion == request.AppVersion &&
-                    m.Language == GameDimensionConst.LanguageDefault &&
-                    m.Channel == GameDimensionConst.ChannelNameDefault;
+                    m.Language == GameDimensionConst.DefaultName &&
+                    m.Channel == GameDimensionConst.DefaultName;
     }
 
     /// <summary>
@@ -67,9 +67,9 @@ public class AppVersionFallbackMatcher : GameAppPackageFallbackMatcher<GameAppVe
     {
         return m => m.Platform == request.Platform &&
                     m.Package == request.PackageName &&
-                    m.OldVersion == GameDimensionConst.AppVersionDefault &&
-                    m.Language == GameDimensionConst.LanguageDefault &&
-                    m.Channel == GameDimensionConst.ChannelNameDefault;
+                    m.OldVersion == GameDimensionConst.DefaultName &&
+                    m.Language == GameDimensionConst.DefaultName &&
+                    m.Channel == GameDimensionConst.DefaultName;
     }
 
     /// <summary>
@@ -78,10 +78,10 @@ public class AppVersionFallbackMatcher : GameAppPackageFallbackMatcher<GameAppVe
     protected override Expression<Func<GameAppReleaseVersionEntity, bool>> BuildPredicatesWithDefaultPackage(GameAppVersionRequest request)
     {
         return m => m.Platform == request.Platform &&
-                    m.Package == GameDimensionConst.PackageNameDefault &&
-                    m.OldVersion == GameDimensionConst.AppVersionDefault &&
-                    m.Language == GameDimensionConst.LanguageDefault &&
-                    m.Channel == GameDimensionConst.ChannelNameDefault;
+                    m.Package == GameDimensionConst.DefaultName &&
+                    m.OldVersion == GameDimensionConst.DefaultName &&
+                    m.Language == GameDimensionConst.DefaultName &&
+                    m.Channel == GameDimensionConst.DefaultName;
     }
 
     /// <summary>
@@ -89,11 +89,11 @@ public class AppVersionFallbackMatcher : GameAppPackageFallbackMatcher<GameAppVe
     /// </summary>
     protected override Expression<Func<GameAppReleaseVersionEntity, bool>> BuildPredicatesWithDefaultPlatform(GameAppVersionRequest request)
     {
-        return m => m.Platform == GameDimensionConst.PlatformDefault &&
-                    m.Package == GameDimensionConst.PackageNameDefault &&
-                    m.OldVersion == GameDimensionConst.AppVersionDefault &&
-                    m.Language == GameDimensionConst.LanguageDefault &&
-                    m.Channel == GameDimensionConst.ChannelNameDefault;
+        return m => m.Platform == GameDimensionConst.DefaultName &&
+                    m.Package == GameDimensionConst.DefaultName &&
+                    m.OldVersion == GameDimensionConst.DefaultName &&
+                    m.Language == GameDimensionConst.DefaultName &&
+                    m.Channel == GameDimensionConst.DefaultName;
     }
 
     /// <summary>

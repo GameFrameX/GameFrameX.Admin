@@ -67,7 +67,7 @@ public sealed class FeatureSwitchSyncControllerTests : IDisposable
         string switchKey,
         string valueJson = "{}",
         string audience = FeatureSwitchAudienceValues.Both,
-        string platform = GameDimensionConst.PlatformDefault,
+        string platform = GameDimensionConst.DefaultName,
         int rolloutPercent = 100)
     {
         return new GameAppFeatureSwitchEntity
@@ -79,9 +79,9 @@ public sealed class FeatureSwitchSyncControllerTests : IDisposable
             Audience = audience,
             ValueJson = valueJson,
             Platform = platform,
-            Package = GameDimensionConst.PackageNameDefault,
-            Language = GameDimensionConst.LanguageDefault,
-            Channel = GameDimensionConst.ChannelNameDefault,
+            Package = GameDimensionConst.DefaultName,
+            Language = GameDimensionConst.DefaultName,
+            Channel = GameDimensionConst.DefaultName,
             Priority = 0,
             RolloutPercent = rolloutPercent,
             IsEnabled = true,

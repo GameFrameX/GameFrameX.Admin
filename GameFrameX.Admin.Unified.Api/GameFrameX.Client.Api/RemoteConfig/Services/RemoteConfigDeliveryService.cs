@@ -41,11 +41,11 @@ public sealed class RemoteConfigDeliveryService
         var packageNames = BuildPackageCandidates(request.PackageName, applicationId.Value);
         var candidates = await _repository.AsQueryable()
             .Where(x => x.ApplicationId == applicationId.Value)
-            .Where(x => (x.Platform == request.Platform || x.Platform == GameDimensionConst.PlatformDefault)
-                        && (packageNames.Contains(x.Package) || x.Package == GameDimensionConst.PackageNameDefault)
-                        && (x.AppVersion == request.AppVersion || x.AppVersion == GameDimensionConst.AppVersionDefault)
-                        && (x.Language == request.Language || x.Language == GameDimensionConst.LanguageDefault)
-                        && (x.Channel == request.Channel || x.Channel == GameDimensionConst.ChannelNameDefault))
+            .Where(x => (x.Platform == request.Platform || x.Platform == GameDimensionConst.DefaultName)
+                        && (packageNames.Contains(x.Package) || x.Package == GameDimensionConst.DefaultName)
+                        && (x.AppVersion == request.AppVersion || x.AppVersion == GameDimensionConst.DefaultName)
+                        && (x.Language == request.Language || x.Language == GameDimensionConst.DefaultName)
+                        && (x.Channel == request.Channel || x.Channel == GameDimensionConst.DefaultName))
             .ToListAsync();
 
         var scored = candidates.Select(item => new RemoteConfigScoredCandidate(item, CalculateScore(item, request, packageNames)));

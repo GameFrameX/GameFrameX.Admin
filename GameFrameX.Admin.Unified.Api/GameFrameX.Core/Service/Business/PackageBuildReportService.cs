@@ -35,7 +35,7 @@ public sealed class PackageBuildReportService : ITransientDependency
                 throw new BadHttpRequestException("分包归属不一致", StatusCodes.Status404NotFound);
             }
 
-            var language = string.IsNullOrWhiteSpace(input.Language) ? GameDimensionConst.LanguageDefault : input.Language;
+            var language = string.IsNullOrWhiteSpace(input.Language) ? GameDimensionConst.DefaultName : input.Language;
             switch (input.ReportType?.Trim().ToLowerInvariant())
             {
                 case "asset":
@@ -109,7 +109,7 @@ public sealed class PackageBuildReportService : ITransientDependency
             Channel = package.ChannelCode,
             AppVersion = input.AppVersion,
             // 上报协议没有来源版本维度，新发布行采用应用内默认来源版本。
-            OldVersion = GameDimensionConst.AppVersionDefault,
+            OldVersion = GameDimensionConst.DefaultName,
             Announcement = string.Empty,
             Description = string.Empty,
             DownloadUrl = input.DownloadUrl,

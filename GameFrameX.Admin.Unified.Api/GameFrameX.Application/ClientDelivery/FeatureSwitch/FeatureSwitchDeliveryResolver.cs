@@ -153,9 +153,9 @@ public sealed class FeatureSwitchDeliveryResolver : ITransientDependency
     /// <returns>四维全部匹配返回 true，否则返回 false。</returns>
     private static bool IsScopeMatch(GameAppFeatureSwitchEntity row, FeatureSwitchDeliveryQuery query)
     {
-        return IsDimensionMatch(row.Platform, query.Platform, GameDimensionConst.PlatformDefault)
-               && IsDimensionMatch(row.Language, query.Language, GameDimensionConst.LanguageDefault)
-               && IsDimensionMatch(row.Channel, query.Channel, GameDimensionConst.ChannelNameDefault)
+        return IsDimensionMatch(row.Platform, query.Platform, GameDimensionConst.DefaultName)
+               && IsDimensionMatch(row.Language, query.Language, GameDimensionConst.DefaultName)
+               && IsDimensionMatch(row.Channel, query.Channel, GameDimensionConst.DefaultName)
                && IsPackageMatch(row.Package, query.PackageCandidates);
     }
 
@@ -184,7 +184,7 @@ public sealed class FeatureSwitchDeliveryResolver : ITransientDependency
     /// <returns>匹配返回 true，否则返回 false。</returns>
     private static bool IsPackageMatch(string rowValue, IReadOnlyList<string>? packageCandidates)
     {
-        if (rowValue == GameDimensionConst.PackageNameDefault)
+        if (rowValue == GameDimensionConst.DefaultName)
         {
             return true;
         }

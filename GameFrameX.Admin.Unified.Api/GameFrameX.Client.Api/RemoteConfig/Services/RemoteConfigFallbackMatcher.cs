@@ -46,7 +46,7 @@ public class RemoteConfigFallbackMatcher : GameAppPackageFallbackMatcher<RemoteC
                     m.Package == request.PackageName &&
                     m.AppVersion == request.AppVersion &&
                     m.Channel == request.Channel &&
-                    m.Language == GameDimensionConst.LanguageDefault;
+                    m.Language == GameDimensionConst.DefaultName;
     }
 
     /// <summary>
@@ -59,8 +59,8 @@ public class RemoteConfigFallbackMatcher : GameAppPackageFallbackMatcher<RemoteC
         return m => m.Platform == request.Platform &&
                     m.Package == request.PackageName &&
                     m.AppVersion == request.AppVersion &&
-                    m.Language == GameDimensionConst.LanguageDefault &&
-                    (m.Channel == GameDimensionConst.ChannelNameDefault || m.Channel == request.Channel);
+                    m.Language == GameDimensionConst.DefaultName &&
+                    (m.Channel == GameDimensionConst.DefaultName || m.Channel == request.Channel);
     }
 
     /// <summary>
@@ -70,9 +70,9 @@ public class RemoteConfigFallbackMatcher : GameAppPackageFallbackMatcher<RemoteC
     {
         return m => m.Platform == request.Platform &&
                     m.Package == request.PackageName &&
-                    m.AppVersion == GameDimensionConst.AppVersionDefault &&
-                    m.Language == GameDimensionConst.LanguageDefault &&
-                    (m.Channel == GameDimensionConst.ChannelNameDefault || m.Channel == request.Channel);
+                    m.AppVersion == GameDimensionConst.DefaultName &&
+                    m.Language == GameDimensionConst.DefaultName &&
+                    (m.Channel == GameDimensionConst.DefaultName || m.Channel == request.Channel);
     }
 
     /// <summary>
@@ -81,10 +81,10 @@ public class RemoteConfigFallbackMatcher : GameAppPackageFallbackMatcher<RemoteC
     protected override Expression<Func<GameAppRemoteConfigEntity, bool>> BuildPredicatesWithDefaultPackage(RemoteConfigRequest request)
     {
         return m => m.Platform == request.Platform &&
-                    m.Package == GameDimensionConst.PackageNameDefault &&
-                    m.AppVersion == GameDimensionConst.AppVersionDefault &&
-                    m.Language == GameDimensionConst.LanguageDefault &&
-                    (m.Channel == GameDimensionConst.ChannelNameDefault || m.Channel == request.Channel);
+                    m.Package == GameDimensionConst.DefaultName &&
+                    m.AppVersion == GameDimensionConst.DefaultName &&
+                    m.Language == GameDimensionConst.DefaultName &&
+                    (m.Channel == GameDimensionConst.DefaultName || m.Channel == request.Channel);
     }
 
     /// <summary>
@@ -92,11 +92,11 @@ public class RemoteConfigFallbackMatcher : GameAppPackageFallbackMatcher<RemoteC
     /// </summary>
     protected override Expression<Func<GameAppRemoteConfigEntity, bool>> BuildPredicatesWithDefaultPlatform(RemoteConfigRequest request)
     {
-        return m => m.Platform == GameDimensionConst.PlatformDefault &&
-                    m.Package == GameDimensionConst.PackageNameDefault &&
-                    m.AppVersion == GameDimensionConst.AppVersionDefault &&
-                    m.Language == GameDimensionConst.LanguageDefault &&
-                    (m.Channel == GameDimensionConst.ChannelNameDefault || m.Channel == request.Channel);
+        return m => m.Platform == GameDimensionConst.DefaultName &&
+                    m.Package == GameDimensionConst.DefaultName &&
+                    m.AppVersion == GameDimensionConst.DefaultName &&
+                    m.Language == GameDimensionConst.DefaultName &&
+                    (m.Channel == GameDimensionConst.DefaultName || m.Channel == request.Channel);
     }
 
     /// <summary>
