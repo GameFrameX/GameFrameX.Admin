@@ -21,7 +21,7 @@ const BASE_LOCALE = 'zh-cn';
 
 // 匹配 t('key') / t("key") / $t('key') / $t("key") 的字面量 key 引用。
 // 前导字符必须非 word（避免匹配 format( / get( / it( 等）。
-const KEY_REF_RE = /(?:^|[^a-zA-Z0-9_$])(?:\$t|t)\(\s*['"]([a-zA-Z0-9_.]+)['"]/g;
+const KEY_REF_RE = /(?:^|[^a-zA-Z0-9_$])(?:\$t|t)\(\s*['"]([a-zA-Z0-9_.]+)['"](\s*\+)?/g;
 
 // ---------------------------------------------------------------------------
 // 工具函数
@@ -100,8 +100,11 @@ function scanUsageRefs() {
     KEY_REF_RE.lastIndex = 0;
     let match;
     while ((match = KEY_REF_RE.exec(content)) !== null) {
-      if (!refs.has(match[1])) refs.set(match[1], new Set());
-      refs.get(match[1]).add(filePath);
+      // t('application.' + provider) 校验父路径，独立的 t('application.') 仍按原键报错。
+      const [, literal, concatenation] = match;
+      const key = concatenation && literal.endsWith('.') ? literal.slice(0, -1) : literal;
+      if (!refs.has(key)) refs.set(key, new Set());
+      refs.get(key).add(filePath);
     }
   }
   return refs;
