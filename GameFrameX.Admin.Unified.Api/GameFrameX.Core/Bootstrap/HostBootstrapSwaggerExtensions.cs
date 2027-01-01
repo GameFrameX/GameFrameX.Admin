@@ -35,6 +35,7 @@ public static class HostBootstrapSwaggerExtensions
         {
             const string version = "v1";
             swaggerGenOptions.SchemaFilter<ResponseEnvelopeSchemaFilter>();
+            swaggerGenOptions.OperationFilter<ResponseEnvelopeOperationFilter>();
             swaggerGenOptions.SwaggerDoc(version, new OpenApiInfo
             {
                 Title = Assembly.GetEntryAssembly()?.GetName().Name ?? "GameFrameX",

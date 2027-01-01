@@ -1,8 +1,7 @@
-using GameFrameX.Core.Api;
 using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
-namespace GameFrameX.Web.Api.OpenApi;
+namespace GameFrameX.Core.OpenApi;
 
 /// <summary>
 /// Swashbuckle 操作过滤器：让 OpenAPI schema 与 ResponseEnvelopeFilter 的运行时包装保持一致。
@@ -17,7 +16,7 @@ namespace GameFrameX.Web.Api.OpenApi;
 /// 并为缺少 operationId 的接口补全（path 段 + HttpMethod），与 ResponseEnvelopePolicy
 /// 保持一致的跳过规则（[NonUnify]/[NonAction]）。
 /// </remarks>
-public sealed class AdminResultOperationFilter : IOperationFilter
+public sealed class ResponseEnvelopeOperationFilter : IOperationFilter
 {
     private const string CodeField = "code";
     private const string MessageField = "message";
@@ -29,63 +28,38 @@ public sealed class AdminResultOperationFilter : IOperationFilter
 
     public void Apply(OpenApiOperation operation, OperationFilterContext context)
     {
-        // 即使跳过包装，也要补全 operationId（前端生成方法名依赖它）
-        if (ShouldSkip(context))
+        EnsureOperationId(operation, context);
+        var method = context.MethodInfo;
+        if (method == null || operation.Responses == null ||
+            ResponseEnvelopePolicy.HasExplicitResponse(method.ReturnType) ||
+            ResponseEnvelopePolicy.ShouldSkip(method.GetCustomAttributes(true)) ||
+            (method.DeclaringType != null && ResponseEnvelopePolicy.ShouldSkip(method.DeclaringType.GetCustomAttributes(true))))
         {
-            EnsureOperationId(operation, context);
             return;
         }
 
-        if (!ReturnsHttpJsonResult(context)) WrapSuccessResponses(operation);
-
-        EnsureOperationId(operation, context);
-    }
-
-    private static bool ShouldSkip(OperationFilterContext context)
-    {
-        var methodInfo = context.MethodInfo;
-        return methodInfo == null ||
-               ResponseEnvelopePolicy.ShouldSkip(methodInfo.GetCustomAttributes(true)) ||
-               (methodInfo.DeclaringType != null &&
-                ResponseEnvelopePolicy.ShouldSkip(methodInfo.DeclaringType.GetCustomAttributes(true)));
-    }
-
-    /// <summary>
-    /// action 显式返回统一信封（如 Task&lt;HttpJsonResultData&lt;Output&gt;&gt;）时无需再包装 schema。
-    /// </summary>
-    private static bool ReturnsHttpJsonResult(OperationFilterContext context)
-    {
-        var returnType = context.MethodInfo.ReturnType;
-        if (returnType.IsGenericType && returnType.GetGenericTypeDefinition() == typeof(Task<>)) returnType = returnType.GetGenericArguments()[0];
-
-        return ResponseEnvelopePolicy.IsEnvelope(returnType);
-    }
-
-    private static void WrapSuccessResponses(OpenApiOperation operation)
-    {
-        // operation.Responses 的 key 即 HTTP 状态码（"200"/"201"/...），2.0 不再在 response 上暴露 StatusCode。
-        if (operation.Responses == null) return;
-
         foreach (var pair in operation.Responses)
         {
-            if (!IsSuccessStatus(pair.Key)) continue;
+            if (!int.TryParse(pair.Key, out var statusCode) || !ResponseEnvelopePolicy.CanHaveSuccessBody(statusCode))
+            {
+                continue;
+            }
 
-            if (pair.Value?.Content == null) continue;
+            if (pair.Value?.Content == null)
+            {
+                continue;
+            }
 
-            foreach (var mediaType in pair.Value.Content.Values) mediaType.Schema = WrapWithHttpJsonResult(mediaType.Schema);
+            foreach (var mediaType in pair.Value.Content.Values)
+            {
+                mediaType.Schema = WrapWithHttpJsonResult(mediaType.Schema);
+            }
         }
-    }
-
-    private static bool IsSuccessStatus(string statusCode)
-    {
-        return !string.IsNullOrEmpty(statusCode)
-               && statusCode.Length == 3
-               && statusCode[0] == '2';
     }
 
     private static OpenApiSchema WrapWithHttpJsonResult(IOpenApiSchema? dataSchema)
     {
-        // HttpJsonResultData<T> 字段集与 AdminResultProvider 包装产物、三 host wire 一致：
+        // HttpJsonResultData<T> 字段集与 三个宿主的实际响应 一致：
         // code/message/data/time 必有；trackId 因 [JsonIgnore(Condition = Never)] 恒输出（null 保留）；
         // type/extras 为 null 时 wire 仍输出 null（Admin host 序列化未启用 WhenWritingNull）。
         // data 字段保留原始 schema（可能是 $ref 或内联），其余字段为固定结构。
@@ -118,7 +92,10 @@ public sealed class AdminResultOperationFilter : IOperationFilter
 
     private static void EnsureOperationId(OpenApiOperation operation, OperationFilterContext context)
     {
-        if (!string.IsNullOrWhiteSpace(operation.OperationId)) return;
+        if (!string.IsNullOrWhiteSpace(operation.OperationId))
+        {
+            return;
+        }
 
         operation.OperationId = BuildOperationId(context);
     }
@@ -153,7 +130,10 @@ public sealed class AdminResultOperationFilter : IOperationFilter
 
     private static string ToPascalCase(string value)
     {
-        if (string.IsNullOrEmpty(value)) return value;
+        if (string.IsNullOrEmpty(value))
+        {
+            return value;
+        }
 
         return char.ToUpperInvariant(value[0]) + value.Substring(1);
     }

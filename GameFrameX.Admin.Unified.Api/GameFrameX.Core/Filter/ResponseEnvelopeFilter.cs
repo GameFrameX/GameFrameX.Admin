@@ -20,7 +20,7 @@ public sealed class ResponseEnvelopeFilter : IAsyncActionFilter
         }
 
         var statusCode = (executed.Result as ObjectResult)?.StatusCode ?? context.HttpContext.Response.StatusCode;
-        if (statusCode is < 200 or >= 300 or 204 or 205)
+        if (!ResponseEnvelopePolicy.CanHaveSuccessBody(statusCode))
         {
             return;
         }

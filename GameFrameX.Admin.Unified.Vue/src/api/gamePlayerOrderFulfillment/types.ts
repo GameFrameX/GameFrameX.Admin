@@ -48,7 +48,7 @@ export interface GamePlayerOrderFulfillmentActionRequest {
 
 /**
  * 玩家订单履约高风险动作输出（信封统一后为三 host 通用）：RefundAsync / CompensateAsync / ResendAsync 成功响应的 data 对象契约。
- * Admin 端点返回本对象交 AdminResultFilter 自动包装 HttpJsonResultData，失败走 BusinessException 统一错误路径。
+ * Admin 端点返回本对象交 ResponseEnvelopeFilter 自动包装 HttpJsonResultData，失败走 BusinessException 统一错误路径。
  */
 export interface GamePlayerOrderFulfillmentActionResponse {
   /** 动作作用的订单 Id（取自账本行对应订单）。 */
@@ -212,7 +212,7 @@ export interface GamePlayerOrderFulfillmentCompensatePostData {
   message: string;
   /**
    * 玩家订单履约高风险动作输出（信封统一后为三 host 通用）：RefundAsync / CompensateAsync / ResendAsync 成功响应的 data 对象契约。
-   * Admin 端点返回本对象交 AdminResultFilter 自动包装 HttpJsonResultData，失败走 BusinessException 统一错误路径。
+   * Admin 端点返回本对象交 ResponseEnvelopeFilter 自动包装 HttpJsonResultData，失败走 BusinessException 统一错误路径。
    */
   data: GamePlayerOrderFulfillmentActionResponse;
   /** 链路追踪标识，未启用追踪时为 null */
@@ -285,7 +285,7 @@ export interface GamePlayerOrderFulfillmentRefundPostData {
   message: string;
   /**
    * 玩家订单履约高风险动作输出（信封统一后为三 host 通用）：RefundAsync / CompensateAsync / ResendAsync 成功响应的 data 对象契约。
-   * Admin 端点返回本对象交 AdminResultFilter 自动包装 HttpJsonResultData，失败走 BusinessException 统一错误路径。
+   * Admin 端点返回本对象交 ResponseEnvelopeFilter 自动包装 HttpJsonResultData，失败走 BusinessException 统一错误路径。
    */
   data: GamePlayerOrderFulfillmentActionResponse;
   /** 链路追踪标识，未启用追踪时为 null */
@@ -310,7 +310,7 @@ export interface GamePlayerOrderFulfillmentResendPostData {
   message: string;
   /**
    * 玩家订单履约高风险动作输出（信封统一后为三 host 通用）：RefundAsync / CompensateAsync / ResendAsync 成功响应的 data 对象契约。
-   * Admin 端点返回本对象交 AdminResultFilter 自动包装 HttpJsonResultData，失败走 BusinessException 统一错误路径。
+   * Admin 端点返回本对象交 ResponseEnvelopeFilter 自动包装 HttpJsonResultData，失败走 BusinessException 统一错误路径。
    */
   data: GamePlayerOrderFulfillmentActionResponse;
   /** 链路追踪标识，未启用追踪时为 null */

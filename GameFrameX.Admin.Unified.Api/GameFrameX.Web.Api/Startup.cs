@@ -339,7 +339,6 @@ public class Startup
         services.AddHostSwaggerGen(options =>
         {
             options.OperationFilter<ApplicationHeaderOperationFilter>();
-            options.OperationFilter<AdminResultOperationFilter>();
             // 让 schema 与 JsonSerializerOptionsProvider 的 long→string 运行时契约一致：
             // Id 结尾的 long 响应实际输出字符串，schema 同步声明 string，防止前端生成 number 类型诱导精度回转。
             options.SchemaFilter<LongIdentifierStringSchemaFilter>();

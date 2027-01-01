@@ -24,6 +24,11 @@ public static class ResponseEnvelopePolicy
                typeof(IActionResult).IsAssignableFrom(returnType) || typeof(Stream).IsAssignableFrom(returnType);
     }
 
+    public static bool CanHaveSuccessBody(int statusCode)
+    {
+        return statusCode is >= 200 and < 300 and not 204 and not 205;
+    }
+
     public static bool IsEnvelope(Type? responseType)
     {
         return typeof(IHttpJsonResult).IsAssignableFrom(responseType);
