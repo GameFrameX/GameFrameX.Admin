@@ -5,7 +5,7 @@ import {useUserInfoStore} from '../stores/userInfo';
 import {session} from '../utils/storage';
 import {nextLoading} from '../utils/loading';
 import {dynamicRoutes, NOT_FOUND_AND_NO_POWER} from './route';
-import {formatTwoStageRoutes, formatFlatteningRoutes, router} from './index';
+import {formatTwoStageRoutes, formatFlatteningRoutes, replaceApplicationPage, router} from './index';
 import {useRoutesListStore} from '../stores/routesList';
 import {useTagsViewRoutesStore} from '../stores/tagsViewRoutes';
 
@@ -18,12 +18,21 @@ const applicationContextRoute: RouteRecordRaw = {
     meta: {title: 'message.menu.applicationManagement', isHide: true, isKeepAlive: false},
 };
 
-export async function refreshApplicationRoutes(preservePage = false, isCurrent = () => true): Promise<void> {
+export async function refreshApplicationRoutes(destination: 'context' | 'switch' | 'revalidate', isCurrent = () => true): Promise<void> {
     const current = router.currentRoute.value;
     const menu = await getBackEndControlRoutes();
     if (!isCurrent()) return;
     await installApplicationMenu(menu);
-    if (!isCurrent() || (preservePage && current.name && router.hasRoute(current.name))) return;
+    if (!isCurrent()) return;
+    if (destination === 'revalidate' && current.name && router.hasRoute(current.name)) return;
+    // 仅复用新菜单仍匹配的静态页面。查询参数、锚点和动态路径可能指向旧应用的对象。
+    const target = router.resolve(current.path);
+    if (destination === 'switch' && current.name && target.name === current.name && target.matched.length > 1
+        && !NOT_FOUND_AND_NO_POWER.some(route => route.name === target.name)
+        && !Object.keys(target.params).length && !target.matched.at(-1)?.redirect) {
+        await replaceApplicationPage(target);
+        return;
+    }
     await router.replace('/application-context');
 }
 

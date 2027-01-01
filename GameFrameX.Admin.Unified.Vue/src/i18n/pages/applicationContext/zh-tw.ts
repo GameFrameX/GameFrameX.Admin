@@ -1,1 +1,1 @@
-export default { applicationContext: { checking: '正在核驗應用權限…', select: '選擇應用', empty: '暫無已授權應用', prompt: '選擇應用後查看營運資料', selected: '請從選單選擇已授權功能', failed: '應用載入失敗，請重試', retry: '重新載入應用', count: '已授權應用：{count}' } };
+export default { applicationContext: { discardChanges: '切換應用會捨棄目前頁面未儲存的變更，是否繼續？', checking: '正在核驗應用權限…', select: '選擇應用', empty: '暫無已授權應用', prompt: '選擇應用後查看營運資料', selected: '請從選單選擇已授權功能', failed: '應用載入失敗，請重試', retry: '重新載入應用', count: '已授權應用：{count}' } };

@@ -25,6 +25,7 @@ export const useApplicationStore = defineStore('application', () => {
     const loading = ref(false);
     const ready = ref(false);
     const loadFailed = ref(false);
+    const pageEdited = ref(false);
     const revision = ref(0);
     let accountId = '';
     let operation = 0;
@@ -41,6 +42,7 @@ export const useApplicationStore = defineStore('application', () => {
 
     function invalidate(keepServerPreference = false): void {
         versionNeedsCheck = false;
+        pageEdited.value = false;
         revision.value += 1;
         selectedApplicationId.value = '';
         applications.value = [];
@@ -55,14 +57,14 @@ export const useApplicationStore = defineStore('application', () => {
         useUserInfoStore().userInfos.authBtnList = [];
     }
 
-    async function loadContext(id: string, navigate: boolean, currentOperation: number): Promise<void> {
+    async function loadContext(id: string, destination: 'initialize' | 'context' | 'switch', currentOperation: number): Promise<void> {
         setApplicationRequestContext(id);
         const response = await getAPI(GlobalMenu).globalMenuOwnButtonPermListGet();
         if (operation !== currentOperation) return;
         useUserInfoStore().userInfos.authBtnList = response.data.data ?? [];
         selectedApplicationId.value = id;
-        if (navigate) {
-            await refreshApplicationRoutes(false, () => operation === currentOperation);
+        if (destination !== 'initialize') {
+            await refreshApplicationRoutes(destination, () => operation === currentOperation);
         }
         if (operation !== currentOperation) return;
         if (accountId) {
@@ -97,7 +99,7 @@ export const useApplicationStore = defineStore('application', () => {
                     useServerStore().setSelectionScope(accountId, remembered);
                     useServerStore().resetServers();
                 }
-                await loadContext(id, navigate, currentOperation);
+                await loadContext(id, navigate ? 'context' : 'initialize', currentOperation);
             } catch (error) {
                 if (operation === currentOperation) {
                     applications.value = [];
@@ -136,7 +138,8 @@ export const useApplicationStore = defineStore('application', () => {
             const visible = await readApplications();
             if (operation !== currentOperation) return;
             applications.value = visible;
-            await loadContext(applications.value.some(item => item.id === id) ? id : '', true, currentOperation);
+            const authorized = visible.some(item => item.id === id);
+            await loadContext(authorized ? id : '', authorized ? 'switch' : 'context', currentOperation);
         } catch (error) {
             if (operation === currentOperation) {
                 invalidate();
@@ -239,7 +242,7 @@ export const useApplicationStore = defineStore('application', () => {
                 loading.value = true;
                 invalidate();
                 applications.value = visible;
-                await loadContext('', true, currentOperation);
+                await loadContext('', 'context', currentOperation);
                 return;
             }
             const buttons = await getAPI(GlobalMenu).globalMenuOwnButtonPermListGet();
@@ -260,7 +263,7 @@ export const useApplicationStore = defineStore('application', () => {
                 useServerStore().setSelectionScope(accountId, id);
                 await useServerStore().loadServers();
             }
-            await refreshApplicationRoutes(true, () => operation === currentOperation);
+            await refreshApplicationRoutes('revalidate', () => operation === currentOperation);
         } catch {
             if (operation === currentOperation) {
                 invalidate();
@@ -306,5 +309,5 @@ export const useApplicationStore = defineStore('application', () => {
     onApplicationSessionCleared(reset);
     onApplicationAccessDenied(() => { void revalidateAccess(); });
 
-    return { applications, selectedApplicationId, loading, ready, loadFailed, revision, initialize, selectApplication, refresh, verifyRoute, revalidateAccess, reset };
+    return { pageEdited, applications, selectedApplicationId, loading, ready, loadFailed, revision, initialize, selectApplication, refresh, verifyRoute, revalidateAccess, reset };
 });

@@ -115,6 +115,20 @@ let verifiedRematch: {
     revision: number;
 } | undefined;
 
+// 只放行本轮新菜单匹配的页面。强制重新匹配，同时由 afterEach 更新当前历史项的应用归属。
+let applicationReplacement: { path: string; record: RouteLocationNormalized['matched'][number]; revision: number } | undefined;
+
+export async function replaceApplicationPage(target: ReturnType<typeof router.resolve>) {
+    const replacement = {path: target.fullPath, record: target.matched.at(-1)!, revision: useApplicationStore(pinia).revision};
+    applicationReplacement = replacement;
+    try {
+        const failure = await router.replace({path: target.path, force: true});
+        if (failure) throw failure;
+    } finally {
+        if (applicationReplacement === replacement) applicationReplacement = undefined;
+    }
+}
+
 export function retryNavigation() {
     const {path, query, hash} = router.resolve(retryPath || router.currentRoute.value.fullPath);
     return router.replace({path, query, hash, force: true});
@@ -154,7 +168,13 @@ router.beforeEach(async (to, from) => {
     const storesRoutesList = useRoutesListStore(pinia);
     const {routesList} = storeToRefs(storesRoutesList);
     const requestRoutes = useThemeConfigStore(pinia).themeConfig.isRequestRoutes;
-    // 显式切换应用时，菜单重建本身会跳转至选择页。
+    if (applicationReplacement && application.loading && application.selectedApplicationId
+        && applicationReplacement.revision === application.revision && applicationReplacement.path === to.fullPath
+        && applicationReplacement.record === to.matched.at(-1)) {
+        applicationReplacement = undefined;
+        return true;
+    }
+    // 切换期间阻止其它业务导航。
     if (application.loading && navigationAccess.value === 'ready' && to.path !== '/application-context') return false;
     const alreadyVerified = rematch && to.redirectedFrom === rematch.origin && to.fullPath === rematch.path
         && to.matched.at(-1) === rematch.record && application.revision === rematch.revision && application.ready && !application.loading;

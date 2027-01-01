@@ -1,6 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {createPinia, setActivePinia} from 'pinia';
-import {getBackEndControlRoutes} from '../router/backEnd';
+import {getBackEndControlRoutes, refreshApplicationRoutes} from '../router/backEnd';
 import {useApplicationStore} from './application';
 import {useServerStore} from './server';
 import {useTagsViewRoutesStore} from './tagsViewRoutes';
@@ -109,6 +109,18 @@ describe('application context', () => {
         expect(user.userInfos.authBtnList).toEqual([]);
     });
 
+    it('requests page retention only for a verified switch and resets the previous draft', async () => {
+        const store = useApplicationStore();
+        await store.initialize('alice');
+        await store.selectApplication('101');
+        store.pageEdited = true;
+        await store.selectApplication('202');
+        expect(refreshApplicationRoutes).toHaveBeenLastCalledWith('switch', expect.any(Function));
+        expect(store.pageEdited).toBe(false);
+        await store.revalidateAccess(true);
+        expect(refreshApplicationRoutes).toHaveBeenLastCalledWith('revalidate', expect.any(Function));
+    });
+
     it('rejects a stale selector option after its membership disappeared', async () => {
         const store = useApplicationStore();
         await store.initialize('alice');
@@ -116,6 +128,7 @@ describe('application context', () => {
         await store.selectApplication('101');
         expect(store.selectedApplicationId).toBe('');
         expect(store.applications.map(item => item.id)).toEqual(['202']);
+        expect(refreshApplicationRoutes).toHaveBeenLastCalledWith('context', expect.any(Function));
     });
 
     it('keeps a legitimate member on the current page after a missing-record refusal with unchanged permissions', async () => {

@@ -15,6 +15,15 @@ async function signInAsAuditor(page: Page, kind: string) {
   await signIn(page, account, password, 'application');
 }
 
+async function switchAuditApplication(page: Page) {
+  const address = page.url();
+  const loaded = waitForApiResponse(page, 'LogOperation/Page', 'POST', response =>
+    response.request().headers()['x-application-id'] === required('B'));
+  await selectTestApplication(page, 'Audit UI B', required('B'));
+  expect((await loaded).status()).toBe(200);
+  await expect(page).toHaveURL(address);
+}
+
 async function auditPage(page: Page, scope: 'application' | 'global') {
   const endpoint = scope === 'application' ? 'LogOperation' : 'GlobalLogOperation';
   const response = waitForApiResponse(page, `${endpoint}/Page`);
@@ -70,9 +79,8 @@ test('双审计：既有账号 A/B 切换、独立菜单、详情、过滤计数
   await shot(page, 'application-a-authorized-details');
   await page.getByRole('dialog').getByRole('button', { name: /关闭|Close/ }).click();
   await exportScope(page, 'application', 'AUDITUI-A-sensitive', ['AUDITUI-B-sensitive', 'AUDITUI-PLATFORM-sensitive', 'AUDITUI-UNKNOWN-sensitive'], info.outputPath('application-a.xlsx'));
-  await selectTestApplication(page, 'Audit UI B', required('B'));
+  await switchAuditApplication(page);
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await auditPage(page, 'application');
   const b = await filter(page, 'application');
   expect(b.request().headers()['x-application-id']).toBe(required('B'));
   await expect(table).toContainText('AUDITUI-B-visible');
@@ -171,8 +179,7 @@ test('应用审计：A 的真实响应延迟至 B 查询后返回，不覆盖 B'
   const requested = page.waitForRequest(request => request.url().includes('/api/LogOperation/Page') && request.headers()['x-application-id'] === required('A'));
   await page.getByRole('button', { name: '查询', exact: true }).click();
   await requested;
-  await selectTestApplication(page, 'Audit UI B', required('B'));
-  await auditPage(page, 'application');
+  await switchAuditApplication(page);
   await filter(page, 'application');
   await page.unrouteAll({ behavior: 'wait' });
   await expect(page.locator('.audit-page .p-datatable-tbody')).toContainText('AUDITUI-B-visible');

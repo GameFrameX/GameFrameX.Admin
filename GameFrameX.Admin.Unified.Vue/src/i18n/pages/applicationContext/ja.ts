@@ -1,1 +1,1 @@
-export default { applicationContext: { checking: 'アプリの権限を確認しています…', select: 'アプリを選択', empty: '許可されたアプリはありません', prompt: 'アプリを選択して運用データを表示', selected: 'メニューから許可された機能を選択してください', failed: 'アプリを読み込めません。再試行してください', retry: 'アプリを再読み込み', count: '許可されたアプリ：{count}' } };
+export default { applicationContext: { discardChanges: 'アプリを切り替えると、このページの未保存の変更は破棄されます。続行しますか？', checking: 'アプリの権限を確認しています…', select: 'アプリを選択', empty: '許可されたアプリはありません', prompt: 'アプリを選択して運用データを表示', selected: 'メニューから許可された機能を選択してください', failed: 'アプリを読み込めません。再試行してください', retry: 'アプリを再読み込み', count: '許可されたアプリ：{count}' } };

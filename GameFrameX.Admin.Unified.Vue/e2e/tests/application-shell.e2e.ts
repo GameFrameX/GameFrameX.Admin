@@ -10,8 +10,9 @@ async function signInToApplicationContext(page: Page, account: string, password:
 }
 
 async function switchApplication(page: Page, name: string, applicationId: string) {
+    const original = page.url().split('?')[0];
     await selectTestApplication(page, name, applicationId);
-    await expect(page).toHaveURL(/#\/application-context$/);
+    await expect(page).toHaveURL(original);
 }
 
 test('真实创建与授权选择、A/B 数据隔离、晚到响应、刷新恢复及零授权旧链接', async ({page, createAnonymousPage}) => {
@@ -55,17 +56,23 @@ test('真实创建与授权选择、A/B 数据隔离、晚到响应、刷新恢�
     await expect(page.getByRole('row').filter({hasText: `${marker}-private-A`})).toBeVisible();
     await shot(page, 'authorized-A-real-record');
 
-    await switchApplication(page, names[1], ids[1]);
+    const filtered = waitForApiResponse(page, 'GameMailTemplateCategory/Page');
+    await page.goto(page.url() + '?playerId=123&serverId=456#record');
+    await filtered;
+    await expect(page.getByRole('row').filter({hasText: `${marker}-private-A`})).toBeVisible();
     const readB = waitForApiResponse(page, 'GameMailTemplateCategory/Page');
-    await navigateByMenu(page, '模板分类', '内容运营');
+    await switchApplication(page, names[1], ids[1]);
     expect((await readB).request().headers()['x-application-id']).toBe(ids[1]);
     await expect(page.getByRole('row').filter({hasText: `${marker}-private-A`})).toHaveCount(0);
     await shot(page, 'authorized-B-no-A-data');
+    const retainedAddress = page.url();
+    const reloadRead = waitForApiResponse(page, 'GameMailTemplateCategory/Page');
     await page.reload();
+    expect((await reloadRead).request().headers()['x-application-id']).toBe(ids[1]);
+    await expect(page).toHaveURL(retainedAddress);
     await expect(page.getByRole('combobox', {name: '选择应用', exact: true})).toContainText(names[1]);
     await expect(page.getByRole('row').filter({hasText: `${marker}-private-A`})).toHaveCount(0);
 
-    await switchApplication(page, names[0], ids[0]);
     // TS 5.3 标准库尚无 Promise.withResolvers；此门闩只延迟真实 API 响应，不替换业务数据。
     let release!: () => void;
     const gate = new Promise<void>(resolve => { release = resolve; });
@@ -77,14 +84,40 @@ test('真实创建与授权选择、A/B 数据隔离、晚到响应、刷新恢�
         await gate;
         await route.fulfill({response}).catch(() => undefined);
     });
-    await navigateByMenu(page, '模板分类', '内容运营');
+    await switchApplication(page, names[0], ids[0]);
     await expect.poll(() => captured).toBe(true);
     await switchApplication(page, names[1], ids[1]);
     release();
-    await navigateByMenu(page, '模板分类', '内容运营');
+    await expect(page.locator('.gameMailTemplateCategoryEntity-container')).toBeVisible();
     await expect(page.getByRole('row').filter({hasText: `${marker}-private-A`})).toHaveCount(0);
     await shot(page, 'late-A-response-cannot-repopulate-B');
     await page.unroute('**/api/GameMailTemplateCategory/Page');
+
+    await navigateByMenu(page, '开服向导', '区服');
+    const draft = page.locator('#provision-server-id');
+    await draft.fill('123456');
+    const selector = page.getByRole('combobox', {name: '选择应用', exact: true});
+    const chooseFirst = async () => {
+        await selector.click();
+        await page.getByRole('option', {name: names[0], exact: true}).click();
+    };
+    await chooseFirst();
+    const confirmation = page.getByRole('alertdialog');
+    await confirmation.getByRole('button', {name: '取消'}).click();
+    await expect(selector).toContainText(names[1]);
+    await expect(draft).toHaveValue('123456');
+    const wizardAddress = page.url();
+    await page.getByRole('button', {name: '深色模式'}).click();
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    await chooseFirst();
+    await expect(confirmation).toContainText('未保存');
+    await shot(page, 'dark-switch-confirmation');
+    await confirmation.getByRole('button', {name: /确定|确认/}).click();
+    await expect(selector).toContainText(names[0]);
+    await expect(selector).toBeEnabled();
+    await expect(page).toHaveURL(wizardAddress);
+    await expect(draft).toHaveValue('');
+    await shot(page, 'retained-wizard-cleared-draft');
 
     expect(paths.filter(item => item.path === '/api/Application/MyList').every(item => item.applicationId === null)).toBe(true);
     expect(paths.filter(item => item.path === '/api/Application/Add').every(item => item.applicationId === null)).toBe(true);

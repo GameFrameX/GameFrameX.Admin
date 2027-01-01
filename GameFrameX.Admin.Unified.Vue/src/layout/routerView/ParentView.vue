@@ -1,5 +1,5 @@
 <template>
-  <div class="layout-parent">
+  <div class="layout-parent" @input.capture="trackEdit" @change.capture="trackEdit">
     <ApplicationEmpty v-if="application.loadFailed"/>
     <router-view v-if="navigationAccess === 'ready' && application.ready && !application.loading" v-slot="{ Component }">
       <transition :name="setTransitionName" mode="out-in">
@@ -37,6 +37,12 @@ const storesKeepAliveNames = useKeepAliveNamesStore();
 useThemeConfigStore()
 const storesTagsViewRoutes = useTagsViewRoutesStore();
 const application = useApplicationStore();
+function trackEdit(event: Event) {
+  const field = event.target;
+  if (field instanceof Element && !field.closest('.search-form, .p-paginator')
+      && field.closest('form, .form-grid, [contenteditable="true"]')) application.pageEdited = true;
+}
+
 const {cachedViews} = storeToRefs(storesKeepAliveNames);
 const {tagsViewList} = storeToRefs(storesTagsViewRoutes);
 const state = reactive<ParentViewState>({
@@ -74,6 +80,7 @@ watch(() => application.revision, () => {
   state.refreshRouterViewKey = '';
 });
 watch(() => application.ready, ready => {
+  if (!ready) application.pageEdited = false;
   if (ready) {
     state.iframeList = [];
     getIframeListRoutes();
