@@ -4,7 +4,7 @@ namespace GameFrameX.Application.CommerceCenter.GamePlayerOrderFulfillment.Dto;
 
 /// <summary>
 /// 玩家订单履约高风险动作输出（信封统一后为三 host 通用）：RefundAsync / CompensateAsync / ResendAsync 成功响应的 data 对象契约。
-/// Admin 端点返回本对象交 AdminResultFilter 自动包装 HttpJsonResultData，失败走 BusinessException 统一错误路径。
+/// Admin 端点返回本对象交 ResponseEnvelopeFilter 自动包装 HttpJsonResultData，失败走 BusinessException 统一错误路径。
 /// </summary>
 public class GamePlayerOrderFulfillmentActionResponse
 {

@@ -5,15 +5,15 @@ using Swashbuckle.AspNetCore.SwaggerGen;
 namespace GameFrameX.Web.Api.OpenApi;
 
 /// <summary>
-/// Swashbuckle 操作过滤器：让 OpenAPI schema 与 AdminResultFilter 的运行时包装保持一致。
+/// Swashbuckle 操作过滤器：让 OpenAPI schema 与 ResponseEnvelopeFilter 的运行时包装保持一致。
 /// </summary>
 /// <remarks>
-/// controller 方法签名返回业务数据 T，但 <c>AdminResultFilter</c> 在运行时把响应包成
+/// controller 方法签名返回业务数据 T，但 <c>ResponseEnvelopeFilter</c> 在运行时把响应包成
 /// <c>HttpJsonResultData&lt;T&gt;</c>（三 host 统一信封）。Swashbuckle 默认只看方法签名，生成的 schema 是 T，
 /// 与实际响应脱节，导致前端按 openapi 生成的客户端类型错误（schema 丢了 code/data 等字段）。
 /// 本过滤器对每个 operation 的成功响应 schema 同步包一层 HttpJsonResultData 结构；
 /// action 已显式返回 <c>HttpJsonResultData&lt;Output&gt;</c> 时透传（schema 由签名天然生成，防双重包装，
-/// 与 AdminResultFilter 的 IHttpJsonResult 透传分支对应）；
+/// 与 ResponseEnvelopeFilter 的 IHttpJsonResult 透传分支对应）；
 /// 并为缺少 operationId 的接口补全（path 段 + HttpMethod），与 ResponseEnvelopePolicy
 /// 保持一致的跳过规则（[NonUnify]/[NonAction]）。
 /// </remarks>

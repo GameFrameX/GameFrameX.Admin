@@ -53,7 +53,7 @@ public class AdminResultProviderErrorCodeTests
                 _ => new InvalidOperationException("private diagnostic")
             }
         };
-        await new AdminResultFilter().OnExceptionAsync(context);
+        await new ResponseExceptionFilter().OnExceptionAsync(context);
         var json = Assert.IsType<JsonResult>(context.Result);
         Assert.Equal(status, json.StatusCode);
         var result = Assert.IsType<HttpJsonResultData<object>>(json.Value);
@@ -99,7 +99,7 @@ public class AdminResultProviderErrorCodeTests
     [Fact]
     public async Task OnActionExecutionAsync_WrappedObjectResult_UpdatesDeclaredType()
     {
-        var filter = new AdminResultFilter();
+        var filter = new ResponseEnvelopeFilter();
         var objectResult = new ObjectResult(new SampleResponse { Name = "ok" })
         {
             DeclaredType = typeof(SampleResponse)
@@ -127,7 +127,7 @@ public class AdminResultProviderErrorCodeTests
     [Fact]
     public async Task OnActionExecutionAsync_ExplicitHttpJsonResult_PassesThroughWithoutWrapping()
     {
-        var filter = new AdminResultFilter();
+        var filter = new ResponseEnvelopeFilter();
         var envelope = HttpJsonResultData<SampleResponse>.Success(new SampleResponse { Name = "ok" });
         var objectResult = new ObjectResult(envelope)
         {

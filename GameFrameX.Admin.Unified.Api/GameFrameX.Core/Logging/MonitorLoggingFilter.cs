@@ -23,7 +23,7 @@ namespace GameFrameX.Core.Logging;
 /// sys_oplog 门控）依赖本中间件产出的 <c>actionName</c>（路由段，如 userInfo/logout）与 <c>actionTypeName</c>
 /// （方法名去 Async 后缀，如 Login）双字段；数据校验失败（validation）不落库。</para>
 /// <para>豁免规则：方法或类标注 <see cref="SuppressMonitorAttribute"/> 时整条跳过；参数级标注跳过该参数。
-/// Order=-2000 保证在 AdminResultFilter 等业务过滤器外层包住完整执行耗时。</para>
+/// Order=-2000 保证在 ResponseEnvelopeFilter 等业务过滤器外层包住完整执行耗时。</para>
 /// </summary>
 internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
 {
@@ -104,7 +104,7 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
         }
         catch (Exception exception)
         {
-            // async 过滤器管线以任务异常形态上抛时兜底采集；重抛保证异常过滤器（AdminResultFilter.OnExceptionAsync）照常渲染
+            // async 过滤器管线以任务异常形态上抛时兜底采集；重抛保证异常过滤器（ResponseExceptionFilter.OnExceptionAsync）照常渲染
             timeOperation.Stop();
             capture.ElapsedMilliseconds = timeOperation.ElapsedMilliseconds;
             EnqueueMonitorLog(BuildLogMessage(capture, executedContext, exception, null, actionMethod));

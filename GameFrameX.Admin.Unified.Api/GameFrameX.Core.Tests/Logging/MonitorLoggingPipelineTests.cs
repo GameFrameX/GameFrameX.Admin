@@ -467,7 +467,7 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
                 webBuilder.ConfigureServices(services =>
                 {
                     services.AddControllers().AddApplicationPart(typeof(MonitorPipelineTestController).Assembly);
-                    // 模拟 AdminResultFilter 的生产拓扑：异常过滤器消化未处理异常并渲染 500，
+                    // 模拟 ResponseExceptionFilter 的生产拓扑：异常过滤器消化未处理异常并渲染 500，
                     // Monitor 过滤器经由 executedContext.Exception 主路径采集（异常不会逸出到宿主）
                     services.Configure<MvcOptions>(mvcOptions => { mvcOptions.Filters.Add(new TestUnhandledExceptionFilter()); });
                     services.AddSingleton<ISqlSugarClient>(_db);
@@ -578,7 +578,7 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// 测试异常过滤器：模拟 AdminResultFilter 消化未处理异常（生产拓扑），
+    /// 测试异常过滤器：模拟 ResponseExceptionFilter 消化未处理异常（生产拓扑），
     /// 否则 TestServer 会把异常直接重抛给客户端而不是返回 500。
     /// </summary>
     private sealed class TestUnhandledExceptionFilter : IExceptionFilter

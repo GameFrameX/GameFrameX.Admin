@@ -76,7 +76,7 @@ public class GamePlayerOrderFulfillmentServiceContractTests
     public void ActionEndpoints_Return_ObjectOutput_Not_StringEnvelope()
     {
         //  / ：Admin 端点 result 统一对象契约。三个高风险动作端点返回 Task<GamePlayerOrderFulfillmentActionResponse>，
-        // 失败抛 BusinessException 走 AdminResultFilter；不再暴露 HttpJsonResultData<string> 双重信封。
+        // 失败抛 BusinessException 走 ResponseEnvelopeFilter；不再暴露 HttpJsonResultData<string> 双重信封。
         var expected = typeof(Task<GamePlayerOrderFulfillmentActionResponse>);
         foreach (var methodName in new[] { "RefundAsync", "CompensateAsync", "ResendAsync" })
         {

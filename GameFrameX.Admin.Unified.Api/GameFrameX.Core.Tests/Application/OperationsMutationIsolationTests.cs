@@ -560,7 +560,8 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
             mvc.AddMvcOptions(options =>
             {
                 options.Filters.Add(new AuthorizeFilter());
-                options.Filters.Add<AdminResultFilter>();
+                options.Filters.Add<ResponseEnvelopeFilter>();
+                options.Filters.Add<ResponseExceptionFilter>();
             });
             builder.Services.AddPlatformJwt();
             builder.Services.AddAuthentication(options =>

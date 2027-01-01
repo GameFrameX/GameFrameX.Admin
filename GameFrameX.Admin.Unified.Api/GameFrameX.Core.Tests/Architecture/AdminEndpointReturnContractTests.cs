@@ -11,7 +11,7 @@ namespace GameFrameX.Core.Tests.Architecture;
 ///  + 防回潮契约：Admin host 的 API action 返回签名禁止裸 string / object / dynamic，
 /// 且禁止任何数据库 Entity 出现在返回签名（含 ListAsync&lt;Entity&gt; / SqlSugarPagedList&lt;Entity&gt; 集合泛型与
 /// HttpJsonResultData&lt;Entity&gt; 信封泛型）——业务载荷一律强类型 Output（纯投影 POCO），
-/// 交 AdminResultFilter 自动包装或显式返回 HttpJsonResultData&lt;Output&gt;（Filter 透传，防双重信封）。
+/// 交 ResponseEnvelopeFilter 自动包装或显式返回 HttpJsonResultData&lt;Output&gt;（Filter 透传，防双重信封）。
 /// 豁免：SystemCacheController.GetValue（缓存值天然任意标量）；[NonUnify] / [NonAction] 方法；
 /// apiJson/post 返回 JsonObject 属类型化输出，天然不违规。
 /// </summary>
@@ -108,7 +108,7 @@ public sealed class AdminEndpointReturnContractTests
 
         Assert.True(
             violations.Count == 0,
-            "Admin API action 不得返回裸 string/object/dynamic（U9 统一信封决策：业务载荷用强类型 DTO 交 AdminResultFilter 包装，"
+            "Admin API action 不得返回裸 string/object/dynamic（U9 统一信封决策：业务载荷用强类型 DTO 交 ResponseEnvelopeFilter 包装，"
             + "或显式返回 HttpJsonResultData<Output>）。违规方法：" + Environment.NewLine + string.Join(Environment.NewLine, violations));
     }
 
