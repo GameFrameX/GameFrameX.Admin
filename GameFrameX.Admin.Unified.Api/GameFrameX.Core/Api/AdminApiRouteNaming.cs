@@ -1,4 +1,7 @@
 using System.Reflection;
+using GameFrameX.Core.Service;
+using Microsoft.AspNetCore.Mvc.ApplicationModels;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.Routing;
 
 namespace GameFrameX.Core.Api;
@@ -32,7 +35,15 @@ public static class AdminApiRouteNaming
     {
         var configuredName = method.GetCustomAttribute<ApiDescriptionSettingsAttribute>(true)?.Name;
         var actionName = string.IsNullOrWhiteSpace(configuredName) ? method.Name : configuredName!;
-        if (httpMethodAttribute == null && IsGetAction(actionName)) actionName = actionName[3..];
+        if (string.IsNullOrWhiteSpace(configuredName) && actionName.EndsWith("Async", StringComparison.Ordinal) && actionName.Length > 5)
+        {
+            actionName = actionName[..^5];
+        }
+
+        if (httpMethodAttribute == null && IsGetAction(actionName))
+        {
+            actionName = actionName[3..];
+        }
 
         return ToLowerCamelCase(actionName);
     }
@@ -65,27 +76,31 @@ public static class AdminApiRouteNaming
     /// </summary>
     public static string CombineRoute(string controllerSegment, string actionSegment, string? attributeTemplate)
     {
-        if (!string.IsNullOrWhiteSpace(attributeTemplate))
+        var template = attributeTemplate?.Trim();
+        if (AttributeRouteModel.IsOverridePattern(template))
         {
-            var template = attributeTemplate!.Trim();
-            if (template.StartsWith("/", StringComparison.Ordinal)) return template;
-
-            return $"api/{controllerSegment}/{template}";
+            return template!;
         }
 
-        return $"api/{controllerSegment}/{actionSegment}";
+        return AttributeRouteModel.ReplaceTokens(BaseController.RouteTemplate, new Dictionary<string, string?>
+        {
+            ["controller"] = controllerSegment,
+            ["action"] = string.IsNullOrEmpty(template) ? actionSegment : template
+        });
     }
 
-    /// <summary>
-    /// 无 HTTP 谓词特性 GET 动作的单路由参数名（与 AdminApiControllerConvention.GetRouteParameterName 同判定：
-    /// GET + 恰一个可路由标量参数）。约定执行期 BindingInfo 尚未从绑定特性填充，From* 特性不阻断。
-    /// </summary>
+    /// <summary>仅未指定来源的单标量 GET 参数沿用存量路径参数契约。</summary>
     public static string? GetRouteParameterName(MethodInfo method)
     {
         var parameters = method.GetParameters();
         if (parameters.Length != 1) return null;
 
         var parameter = parameters[0];
+        if (parameter.GetCustomAttributes(true).OfType<IBindingSourceMetadata>().Any())
+        {
+            return null;
+        }
+
         var targetType = Nullable.GetUnderlyingType(parameter.ParameterType) ?? parameter.ParameterType;
         var isRouteType = targetType == typeof(string) || targetType.IsPrimitive || targetType.IsEnum
                           || targetType == typeof(decimal) || targetType == typeof(Guid);

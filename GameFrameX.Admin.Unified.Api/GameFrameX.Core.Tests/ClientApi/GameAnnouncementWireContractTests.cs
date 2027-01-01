@@ -69,7 +69,7 @@ public sealed class GameAnnouncementWireContractTests
 
                 db.Insertable(entity).ExecuteCommand();
                 var stored = db.Queryable<GameAnnouncementEntity>().Single(row => row.Id == entity.Id);
-                var controller = new GameAnnouncementController(new SqlSugarRepository<GameAnnouncementEntity>(db));
+                var controller = new GameAnnouncementServiceController(new SqlSugarRepository<GameAnnouncementEntity>(db));
                 var context = new DefaultHttpContext();
                 context.Request.Path = "/api/GameAnnouncementService/ListByAreaId";
                 ClientIdentityTestContext.ApplyCredential(db, context, entity.ApplicationId);

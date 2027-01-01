@@ -1,3 +1,8 @@
+using GameFrameX.Core.Bootstrap;
+using GameFrameX.Core.Tests.HttpTesting;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using GameFrameX.Client.Api.Integrations.Payment;
 using GameFrameX.Client.Api.GamePlayerOrder;
 using GameFrameX.Client.Api.GameLoginTicketKey;
@@ -10,11 +15,9 @@ using GameFrameX.Application.Platform.Dictionary;
 using GameFrameX.Core.Service.Cache;
 using GameFrameX.Foundation.Http.Normalization;
 using GameFrameX.Hub.Api.Controllers;
-using GameFrameX.Web.Api.ApiRouting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ActionConstraints;
-using Microsoft.AspNetCore.Mvc.ApplicationModels;
 using Microsoft.AspNetCore.Mvc.Routing;
 
 namespace GameFrameX.Core.Tests.Architecture;
@@ -38,15 +41,10 @@ public sealed class ThreeHostApiRoutingContractTests
     [InlineData(typeof(GamePenaltyService), nameof(GamePenaltyService.RevokeAsync), "api/gamePenalty/revoke", "POST")]
     public void AdminDynamicConvention_SampleEndpoints_MatchContractedRouteAndVerb(Type controllerType, string methodName, string expectedTemplate, string expectedVerb)
     {
-        var applicationModel = BuildApplicationModel(controllerType, methodName);
-
-        new AdminApiControllerConvention().Apply(applicationModel);
-
-        var controller = Assert.Single(applicationModel.Controllers);
-        var action = Assert.Single(controller.Actions);
-        var selector = Assert.Single(action.Selectors);
-        Assert.Equal(expectedTemplate, selector.AttributeRouteModel!.Template);
-        var constraint = Assert.Single(selector.ActionConstraints.OfType<HttpMethodActionConstraint>());
+        var action = Assert.Single(AdminEndpointGoldenSnapshotTests.Actions.Value,
+            item => item.ControllerTypeInfo.AsType() == controllerType && item.MethodInfo.Name == methodName);
+        Assert.Equal(expectedTemplate, action.AttributeRouteInfo!.Template);
+        var constraint = Assert.Single(action.ActionConstraints!.OfType<HttpMethodActionConstraint>());
         Assert.Contains(expectedVerb, constraint.HttpMethods);
     }
 
@@ -61,18 +59,12 @@ public sealed class ThreeHostApiRoutingContractTests
     }
 
     [Fact]
-    public void Client_GameAnnouncementController_RenamesClassButLocksLegacyRoute()
+    public void Client_ContractControllers_InheritSingleTokenRoute()
     {
-        // ：类名自 GameAnnouncementEntityServiceController 清理而来；调用方（游戏客户端）
-        // 依赖既有路径，显式 [Route] 锁定旧 token 解析结果。MVC 路由模板收集与 GetCustomAttributes(inherit: true)
-        // 同源，此处断言 controller 级路由唯一且等于旧值，防止基类 token 路由叠加出 api/GameAnnouncement 别名端点。
-        var routes = typeof(GameAnnouncementController)
-            .GetCustomAttributes(typeof(RouteAttribute), true)
-            .OfType<RouteAttribute>()
-            .Select(route => route.Template)
-            .ToArray();
-
-        Assert.Equal(new[] { "api/GameAnnouncementService/[action]" }, routes);
+        AssertTokenRoute(typeof(GameAnnouncementServiceController));
+        AssertTokenRoute(typeof(GameFrameX.Client.Api.GameAccount.Session.GameAccountController));
+        AssertTokenRoute(typeof(GameFrameX.Client.Api.GamePlayerOrder.Session.GamePlayerOrderController));
+        AssertTokenRoute(typeof(GameFrameX.Client.Api.GamePlayer.GamePlayerController));
     }
 
     [Fact]
@@ -106,7 +98,7 @@ public sealed class ThreeHostApiRoutingContractTests
 
     [Theory]
     [InlineData(typeof(GameAccountController), nameof(GameAccountController.Register), "POST", null)]
-    [InlineData(typeof(GameAnnouncementController), nameof(GameAnnouncementController.List), "GET", null)]
+    [InlineData(typeof(GameAnnouncementServiceController), nameof(GameAnnouncementServiceController.List), "GET", null)]
     [InlineData(typeof(GameWebShopController), nameof(GameWebShopController.NotifyWebShop), "GET", "~/{appId:long:min(1)}/{packageId:long:min(1)}/NotifyWebShop")]
     [InlineData(typeof(GamePlayerOrderController), nameof(GamePlayerOrderController.Create), "POST", null)]
     [InlineData(typeof(GamePlayerOrderController), nameof(GamePlayerOrderController.QueryOrder), "POST", null)]
@@ -127,7 +119,7 @@ public sealed class ThreeHostApiRoutingContractTests
     [Fact]
     public void Client_PlayerOrderSessionEntry_UsesDedicatedController_SignedRoutesStayMachineEntry()
     {
-        var sessionActions = typeof(GamePlayerOrderSessionController).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+        var sessionActions = typeof(GameFrameX.Client.Api.GamePlayerOrder.Session.GamePlayerOrderController).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
             .Where(method => method.IsDefined(typeof(HttpPostAttribute), true))
             .Select(method => method.Name)
             .Order(StringComparer.Ordinal);
@@ -153,31 +145,37 @@ public sealed class ThreeHostApiRoutingContractTests
         Assert.Equal(0, HttpJsonResultData<string>.Success().Code);
     }
 
-    /// <summary>
-    /// 手工组装只含单个 action 的 ApplicationModel，复现 MVC 模型构建产物，
-    /// 让 AdminApiControllerConvention.Apply 走与运行时一致的完整推导（含参数绑定决策）。
-    /// </summary>
-    private static ApplicationModel BuildApplicationModel(Type controllerType, string methodName)
+    [Fact]
+    public void SharedHost_InferHttpMethodsAndRespectExplicitOverrides()
     {
-        var method = controllerType.GetMethod(methodName, BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-                     ?? throw new InvalidOperationException($"Method not found: {controllerType.Name}.{methodName}");
+        var builder = WebApplication.CreateBuilder();
+        builder.Services.AddHostControllers().ConfigureApplicationPartManager(manager =>
+        {
+            manager.ApplicationParts.Clear();
+            manager.FeatureProviders.Add(new IsolatedControllerHost<InferenceController>());
+        });
 
-        var actionModel = new ActionModel(method, method.GetCustomAttributes(true));
-        foreach (var parameter in method.GetParameters())
-            actionModel.Parameters.Add(new ParameterModel(parameter, parameter.GetCustomAttributes(true))
-            {
-                // 框架由 ControllerActionApplicationModelProvider 赋值；ctor 不推导，漏掉则路由参数匹配失效
-                ParameterName = parameter.Name!
-            });
+        using (var host = builder.Build())
+        {
+            host.MapControllers();
+            var routes = ((IEndpointRouteBuilder)host).DataSources.SelectMany(source => source.Endpoints)
+                .OfType<RouteEndpoint>().ToDictionary(endpoint => endpoint.RoutePattern.RawText!,
+                    endpoint => Assert.Single(endpoint.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods));
+            Assert.Equal(3, routes.Count);
+            Assert.Equal("GET", routes["api/Inference/GetDetail"]);
+            Assert.Equal("POST", routes["api/Inference/Create"]);
+            Assert.Equal("POST", routes["api/Inference/GetReport"]);
+        }
+    }
 
-        var controllerModel = new ControllerModel(controllerType.GetTypeInfo(), controllerType.GetCustomAttributes(true));
-        controllerModel.Actions.Add(actionModel);
-        // MVC 框架由 DefaultApplicationModelProvider 回填 Controller 引用；手工组装需补上，AddSelector 会读取它
-        actionModel.Controller = controllerModel;
+    private sealed class InferenceController : Service.BaseController
+    {
+        public Task GetDetailAsync() => Task.CompletedTask;
 
-        var applicationModel = new ApplicationModel();
-        applicationModel.Controllers.Add(controllerModel);
-        return applicationModel;
+        public Task CreateAsync() => Task.CompletedTask;
+
+        [HttpPost]
+        public Task GetReportAsync() => Task.CompletedTask;
     }
 
     private static void AssertTokenRoute(Type baseControllerType)

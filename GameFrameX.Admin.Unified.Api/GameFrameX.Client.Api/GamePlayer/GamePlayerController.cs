@@ -1,3 +1,4 @@
+using GameFrameX.Core.Service;
 using GameFrameX.Client.Api.GamePlayer.Dto;
 using GameFrameX.Client.Api.GamePlayer.Services;
 using GameFrameX.Client.Api.Services.Auth;
@@ -7,12 +8,10 @@ using Microsoft.AspNetCore.Mvc;
 namespace GameFrameX.Client.Api.GamePlayer;
 
 /// <summary>角色身份和区服归属只取自玩家会话及服务端配置。</summary>
-[ApiController]
 [GameSessionLogin.LoginEndpoint]
 [SuppressMonitor]
 [PlayerRequestValidation]
-[Route("api/GamePlayer/[action]")]
-public sealed class GamePlayerController : ControllerBase
+public sealed class GamePlayerController : BaseController
 {
     private readonly GamePlayerSessionService players;
 

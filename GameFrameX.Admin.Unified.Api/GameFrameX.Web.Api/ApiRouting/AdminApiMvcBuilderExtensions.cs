@@ -1,3 +1,5 @@
+using GameFrameX.Core.Api;
+using Microsoft.AspNetCore.Mvc.ApplicationModels;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -14,6 +16,7 @@ public static class AdminApiMvcBuilderExtensions
         builder.Services.Configure<MvcOptions>(options =>
         {
             options.Conventions.Add(new AdminApiControllerConvention());
+            options.Conventions.Add(new HttpMethodConvention());
             options.Filters.AddService<AdminInvalidModelStateFilter>();
         });
         return builder;

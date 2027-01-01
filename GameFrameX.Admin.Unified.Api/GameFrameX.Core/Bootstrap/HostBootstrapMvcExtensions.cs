@@ -1,3 +1,5 @@
+using GameFrameX.Core.Api;
+using Microsoft.AspNetCore.Mvc.ApplicationModels;
 using GameFrameX.Core.Filter;
 using GameFrameX.Core.Serialization;
 
@@ -21,6 +23,7 @@ public static class HostBootstrapMvcExtensions
         return services.AddControllers(option =>
             {
                 MvcFilterApp.Init(option.Filters);
+                option.Conventions.Add(new HttpMethodConvention());
                 // 客户端（WebGL 小游戏与存量老包）对 string 字段会发 null/空串
                 // （如 DeviceModel/PackageName/CurrentTask），NRT 隐式 required 会直接
                 // 400 拦截（2026-09-10 线上实测：GameUserArchive/Upload 与

@@ -480,8 +480,6 @@ GameFrameX.Core.Service.Application.ApplicationMemberService|api/applicationMemb
 GameFrameX.Core.Service.Application.ApplicationMemberService|api/applicationMember/revoke|POST
 GameFrameX.Core.Service.Application.ApplicationService|api/application/add|POST
 GameFrameX.Core.Service.Application.ApplicationService|api/application/myList|POST
-GameFrameX.Core.Service.Auth.SystemAuthService|/swagger/checkUrl|POST
-GameFrameX.Core.Service.Auth.SystemAuthService|/swagger/submitUrl|POST
 GameFrameX.Core.Service.Auth.SystemAuthService|api/systemAuth/captcha|GET
 GameFrameX.Core.Service.Auth.SystemAuthService|api/systemAuth/loginConfig|GET
 GameFrameX.Core.Service.Auth.SystemAuthService|api/systemAuth/login|POST
@@ -490,6 +488,8 @@ GameFrameX.Core.Service.Auth.SystemAuthService|api/systemAuth/refreshToken|GET
 GameFrameX.Core.Service.Auth.SystemAuthService|api/systemAuth/setupSuperAdminPassword|POST
 GameFrameX.Core.Service.Auth.SystemAuthService|api/systemAuth/userInfo|GET
 GameFrameX.Core.Service.Auth.SystemAuthService|api/systemAuth/watermarkConfig|GET
+GameFrameX.Core.Service.Auth.SystemAuthService|swagger/checkUrl|POST
+GameFrameX.Core.Service.Auth.SystemAuthService|swagger/submitUrl|POST
 GameFrameX.Core.Service.Cache.GlobalCacheService|api/globalCache/deleteByPreKey|POST
 GameFrameX.Core.Service.Cache.GlobalCacheService|api/globalCache/delete|POST
 GameFrameX.Core.Service.Cache.GlobalCacheService|api/globalCache/keyList|GET

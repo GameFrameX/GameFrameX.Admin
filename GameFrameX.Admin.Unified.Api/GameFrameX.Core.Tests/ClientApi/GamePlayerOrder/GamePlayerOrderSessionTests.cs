@@ -36,7 +36,7 @@ namespace GameFrameX.Core.Tests.ClientApi;
 /// `/api/GameAccount/Login` 签发的玩家 Bearer——无令牌 401，应用签名或玩家会话 v2 签名都不能替代会话；
 /// 角色 / 应用 / 区服 / 分包 / 账号 / 环境不符 403；跨玩家查单 404；令牌过期或吊销 401。
 /// 宿主管线与 `GameFrameX.Client.Api/Program.cs` 同形：路由后只对「非 LoginEndpoint」或「带 Signature 头」的请求运行
-/// `SignatureValidationMiddleware`，端点来自 `GameAccountSessionController` 与 `GamePlayerOrderSessionController`。
+/// `SignatureValidationMiddleware`，端点来自 两个 Session 命名空间中的控制器。
 /// </summary>
 public sealed class GamePlayerOrderSessionTests
 {

@@ -5,18 +5,16 @@ using GameFrameX.Application.PlayerCenter.GamePenalty;
 using GameFrameX.Application.Platform.Dictionary;
 using GameFrameX.Core.Api;
 using GameFrameX.Core.Service.Base;
-using GameFrameX.Web.Api.ApiRouting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ActionConstraints;
-using Microsoft.AspNetCore.Mvc.ApplicationModels;
 using Microsoft.AspNetCore.Mvc.Routing;
 
 namespace GameFrameX.Core.Tests.Architecture;
 
 // ：Admin API Action 写法规范契约测试。规范正文：gfx-doc/agent-handbook/admin-api-action-style.md（单一事实来源）。
 // 六规则 + 试点 URL 冻结断言：
-//  显式模板必填（每个 declared public action 必须有非空相对模板 [HttpXxx(...)]，三种字面形态均可；override 继承基类特性视为合规）
+//  业务类不重复声明控制器模板。
 //  禁绝对路径模板（唯一长期豁免：SystemAuthService swagger 集成端点）
 //  禁 action 路由段 Async 后缀（起方法名 Async 由 AsyncSuffixContractTests 强制，URL 段契约独立守护）
 //  禁类级 [AllowAnonymous]（匿名写可达收口； 落地后例外清零，死条目断言强制清理）
@@ -28,50 +26,6 @@ namespace GameFrameX.Core.Tests.Architecture;
 public sealed class AdminActionStyleContractTests
 {
     private static readonly string RepositoryRoot = GetRepositoryRoot();
-
-    // ============ 显式模板必填：类粒度例外（该类全部 declared public action 豁免，整类重写批清零） ============
-
-    private static readonly HashSet<string> ExplicitTemplateLegacyClasses = new(StringComparer.Ordinal)
-    {
-        "GameAppAssetPackageVersionService",
-        "GameAppPackageService",
-        "GameMailCampaignService",
-        "GlobalDictionaryDataService",
-        "GlobalMenuService",
-        "LogExceptionService",
-        "LogOperationService",
-        "PlatformCaptchaConfigService",
-        "PlatformJwtConfigService",
-        "PlatformLoggingConfigService",
-        "PlatformPasswordPolicyConfigService",
-        "PlatformRateLimitConfigService",
-        "SystemAuthService",
-        "SystemCacheService",
-        "SystemConfigService",
-        "SystemConstService",
-        "SystemDatabaseService",
-        "SystemEmailProviderService",
-        "SystemEnumService",
-        "SystemJobService",
-        "SystemMessageService",
-        "SystemOpenAccessService",
-        "AdvertisementCallbackConfigService",
-        "ChannelDefinitionService",
-        "FileService",
-        "GameAppOpenAccessService",
-        "GameAreaService",
-        "GameMailService",
-        "GamePlayerOrderService",
-        "GamePlayerOrderFulfillmentService",
-        "GamePaymentConfigService",
-        "GameRedeemCodeUseRecordService",
-        "GamePlayerService",
-        "GameUserService",
-        "GameWebShopOrderService",
-        "ObjectStorageConfigService",
-        "RoleService",
-        "UserService"
-    };
 
     // ============ 绝对路径模板：TypeName.MethodName 粒度 ============
 
@@ -112,30 +66,12 @@ public sealed class AdminActionStyleContractTests
     };
 
     [Fact]
-    public void S1_DeclaredPublicActions_RequireExplicitTemplate()
+    public void S1_ServicesInheritNativeControllerTemplate()
     {
-        var actual = new HashSet<string>(StringComparer.Ordinal);
         foreach (var type in EnumerateAdminServiceTypes())
         {
-            var declaredPublicActions = type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-                .Where(m => !m.IsSpecialName && !m.IsDefined(typeof(NonActionAttribute), false))
-                .ToList();
-            var hasViolation = false;
-            foreach (var method in declaredPublicActions)
-            {
-                var template = GetHttpTemplate(method);
-                if (template is null)
-                {
-                    hasViolation = true;
-                    break;
-                }
-            }
-
-            if (hasViolation) actual.Add(type.Name);
+            Assert.Empty(type.GetCustomAttributes<RouteAttribute>(true));
         }
-
-        AssertNoNewAndNoStale("S1", actual, ExplicitTemplateLegacyClasses,
-            "Admin host 服务类每个公开 action 必须带非空相对模板的 [HttpXxx(...)]（规范 §1 全显式模板式）；override 继承基类显式特性视为合规。存量未重写服务走类粒度例外清单，按模块清零批次（A1→B3）移除。");
     }
 
     [Fact]
@@ -166,8 +102,7 @@ public sealed class AdminActionStyleContractTests
         {
             if (method.IsSpecialName || method.IsDefined(typeof(NonActionAttribute), false)) continue;
 
-            var configuredName = method.GetCustomAttribute<ApiDescriptionSettingsAttribute>(true)?.Name;
-            var segmentSource = configuredName ?? (GetHttpTemplate(method) is null ? method.Name : null);
+            var segmentSource = GetHttpTemplate(method) ?? AdminApiRouteNaming.ActionRouteSegment(method, method.GetCustomAttribute<HttpMethodAttribute>(true));
             if (segmentSource != null && segmentSource.EndsWith("Async", StringComparison.Ordinal)) actual.Add(type.Name + "." + method.Name);
         }
 
@@ -235,14 +170,10 @@ public sealed class AdminActionStyleContractTests
     [InlineData(nameof(GlobalDictionaryTypeService.GetAllDictionaryListAsync), "api/globalDictionaryType/allDictionaryList", "GET")]
     public void S7_PilotGlobalDictionaryType_RouteAndVerbFrozenAfterExplicitTemplateRewrite(string methodName, string expectedTemplate, string expectedVerb)
     {
-        var applicationModel = BuildApplicationModel(typeof(GlobalDictionaryTypeService), methodName);
-        new AdminApiControllerConvention().Apply(applicationModel);
-
-        var controller = Assert.Single(applicationModel.Controllers);
-        var action = Assert.Single(controller.Actions);
-        var selector = Assert.Single(action.Selectors);
-        Assert.Equal(expectedTemplate, selector.AttributeRouteModel!.Template);
-        var constraint = Assert.Single(selector.ActionConstraints.OfType<HttpMethodActionConstraint>());
+        var action = Assert.Single(AdminEndpointGoldenSnapshotTests.Actions.Value,
+            item => item.ControllerTypeInfo.AsType() == typeof(GlobalDictionaryTypeService) && item.MethodInfo.Name == methodName);
+        Assert.Equal(expectedTemplate, action.AttributeRouteInfo!.Template);
+        var constraint = Assert.Single(action.ActionConstraints!.OfType<HttpMethodActionConstraint>());
         Assert.Contains(expectedVerb, constraint.HttpMethods);
     }
 
@@ -307,29 +238,6 @@ public sealed class AdminActionStyleContractTests
         Assert.True(
             staleExceptions.Count == 0,
             ruleId + " 例外清单存在已修复的僵尸条目（存量清理后必须同步删除对应例外项）:" + Environment.NewLine + string.Join(Environment.NewLine, staleExceptions));
-    }
-
-    private static ApplicationModel BuildApplicationModel(Type controllerType, string methodName)
-    {
-        var method = controllerType.GetMethod(methodName, BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-                     ?? throw new InvalidOperationException($"Method not found: {controllerType.Name}.{methodName}");
-
-        var actionModel = new ActionModel(method, method.GetCustomAttributes(true));
-        foreach (var parameter in method.GetParameters())
-            actionModel.Parameters.Add(new ParameterModel(parameter, parameter.GetCustomAttributes(true))
-            {
-                // 框架由 ControllerActionApplicationModelProvider 赋值；ctor 不推导，漏掉则路由参数匹配失效
-                ParameterName = parameter.Name!
-            });
-
-        var controllerModel = new ControllerModel(controllerType.GetTypeInfo(), controllerType.GetCustomAttributes(true));
-        controllerModel.Actions.Add(actionModel);
-        // MVC 框架由 DefaultApplicationModelProvider 回填 Controller 引用；手工组装需补上，AddSelector 会读取它
-        actionModel.Controller = controllerModel;
-
-        var applicationModel = new ApplicationModel();
-        applicationModel.Controllers.Add(controllerModel);
-        return applicationModel;
     }
 
     private static bool IsBuildOutput(string file)

@@ -263,6 +263,7 @@ public class GlobalMenuService : IAdminApiController
     /// <para>由 <c>ApiEndpointCatalogSync</c> 启动时构建并预热；此处请求期按需返回缓存，缓存缺失则即时重建。</para>
     /// </summary>
     [PlatformScoped]
+    [ApiDescriptionSettings(Name = nameof(GetEndpointPermissionMapAsync))]
     [DisplayName("获取端点权限目录")]
     public async Task<Dictionary<string, EndpointPermissionEntry>> GetEndpointPermissionMapAsync()
     {

@@ -1,7 +1,7 @@
 using GameFrameX.Core.Api;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.ActionConstraints;
+using GameFrameX.Core.Service;
 using Microsoft.AspNetCore.Mvc.ApplicationModels;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.Routing;
@@ -15,54 +15,75 @@ public sealed class AdminApiControllerConvention : IApplicationModelConvention
     {
         foreach (var controller in application.Controllers)
         {
-            if (!typeof(IAdminApiController).IsAssignableFrom(controller.ControllerType.AsType())) continue;
+            if (!typeof(IAdminApiController).IsAssignableFrom(controller.ControllerType.AsType()))
+            {
+                continue;
+            }
 
-            var controllerSegment = AdminApiRouteRules.GetControllerRouteSegment(controller.ControllerType.AsType());
-            controller.ControllerName = controllerSegment;
+            controller.ControllerName = AdminApiRouteRules.GetControllerRouteSegment(controller.ControllerType.AsType());
             controller.ApiExplorer.GroupName = AdminApiRouteRules.GetApiExplorerGroupName(controller.ControllerType.AsType());
+            foreach (var selector in controller.Selectors)
+            {
+                selector.AttributeRouteModel = new AttributeRouteModel(new RouteAttribute(BaseController.RouteTemplate));
+            }
 
-            foreach (var action in controller.Actions) ApplyActionRoute(controllerSegment, action);
+            foreach (var action in controller.Actions)
+            {
+                ApplyActionRoute(action);
+            }
         }
     }
 
-    private static void ApplyActionRoute(string controllerSegment, ActionModel action)
+    private static void ApplyActionRoute(ActionModel action)
     {
-        var httpMethodAttributes = action.Attributes.OfType<HttpMethodAttribute>().ToArray();
-        action.Selectors.Clear();
+        var attribute = action.Attributes.OfType<HttpMethodAttribute>().SingleOrDefault();
+        var method = attribute?.HttpMethods.First() ?? AdminApiRouteRules.GetDefaultHttpMethod(action.ActionMethod);
+        var parameter = attribute == null && method == "GET"
+            ? AdminApiRouteNaming.GetRouteParameterName(action.ActionMethod)
+            : null;
+        var actionSegment = AdminApiRouteRules.GetActionRouteSegment(action.ActionMethod, attribute);
 
-        if (httpMethodAttributes.Length == 0)
+        // 保留 MVC 原有的选择器、鉴权和请求约束。存量模板只提供动作名和可选参数段。
+        foreach (var selector in action.Selectors)
         {
-            var method = AdminApiRouteRules.GetDefaultHttpMethod(action.ActionMethod);
-            var actionSegment = AdminApiRouteRules.GetActionRouteSegment(action.ActionMethod, null);
-            var routeParameterName = GetRouteParameterName(action, method);
-            var routeTemplate = AdminApiRouteRules.CombineRoute(controllerSegment, actionSegment, null);
-            if (!string.IsNullOrEmpty(routeParameterName)) routeTemplate += $"/{{{routeParameterName}}}";
+            var route = selector.AttributeRouteModel;
+            if (route?.IsAbsoluteTemplate == true)
+            {
+                continue;
+            }
 
-            AddSelector(action, new[] { method }, routeTemplate);
-            ApplyParameterBinding(action, method, routeParameterName);
-            return;
+            if (!string.IsNullOrWhiteSpace(route?.Template))
+            {
+                var segments = route.Template.Split('/', 2);
+                actionSegment = segments[0];
+                route.Template = segments.Length == 2 ? segments[1] : null;
+            }
+            else if (parameter != null)
+            {
+                selector.AttributeRouteModel = new AttributeRouteModel(new RouteAttribute($"{{{parameter}}}"));
+            }
         }
 
-        foreach (var attribute in httpMethodAttributes)
-        {
-            var actionSegment = AdminApiRouteRules.GetActionRouteSegment(action.ActionMethod, attribute);
-            var methods = attribute.HttpMethods.Any() ? attribute.HttpMethods.ToArray() : new[] { "POST" };
-            AddSelector(action, methods, AdminApiRouteRules.CombineRoute(controllerSegment, actionSegment, attribute.Template));
-            ApplyParameterBinding(action, methods[0], null);
-        }
+        action.RouteParameterTransformer = new ActionTokenTransformer(action.ActionName, actionSegment);
+        ApplyParameterBinding(action, method, parameter);
     }
 
-    private static void AddSelector(ActionModel action, IReadOnlyList<string> httpMethods, string routeTemplate)
+    // 只转换 URL 中的动作 token，描述符、审计与权限目录仍能读取原 MVC 动作名。
+    private sealed class ActionTokenTransformer : IOutboundParameterTransformer
     {
-        var selector = new SelectorModel
-        {
-            AttributeRouteModel = new AttributeRouteModel(new RouteAttribute(routeTemplate))
-        };
-        foreach (var attribute in action.Controller.Attributes.Concat(action.Attributes)) selector.EndpointMetadata.Add(attribute);
+        private readonly string _actionName;
+        private readonly string _segment;
 
-        selector.ActionConstraints.Add(new HttpMethodActionConstraint(httpMethods));
-        selector.EndpointMetadata.Add(new HttpMethodMetadata(httpMethods));
-        action.Selectors.Add(selector);
+        public ActionTokenTransformer(string actionName, string segment)
+        {
+            _actionName = actionName;
+            _segment = segment;
+        }
+
+        public string? TransformOutbound(object? value)
+        {
+            return string.Equals(value as string, _actionName, StringComparison.Ordinal) ? _segment : value?.ToString();
+        }
     }
 
     private static void ApplyParameterBinding(ActionModel action, string httpMethod, string? routeParameterName)
@@ -115,25 +136,5 @@ public sealed class AdminApiControllerConvention : IApplicationModelConvention
 
         return type.IsGenericType
                && typeof(IEnumerable<IFormFile>).IsAssignableFrom(type);
-    }
-
-    private static string? GetRouteParameterName(ActionModel action, string httpMethod)
-    {
-        if (!string.Equals(httpMethod, "GET", StringComparison.OrdinalIgnoreCase) || action.Parameters.Count != 1) return null;
-
-        var parameter = action.Parameters[0];
-        if (parameter.BindingInfo?.BindingSource != null || !IsRouteParameter(parameter.ParameterInfo.ParameterType)) return null;
-
-        return parameter.ParameterName;
-    }
-
-    private static bool IsRouteParameter(Type type)
-    {
-        var targetType = Nullable.GetUnderlyingType(type) ?? type;
-        return targetType == typeof(string)
-               || targetType.IsPrimitive
-               || targetType.IsEnum
-               || targetType == typeof(decimal)
-               || targetType == typeof(Guid);
     }
 }

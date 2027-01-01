@@ -48,7 +48,7 @@ public sealed class ClientApiEndpointCoverageTests
                     // 免签标记不能取代 MVC 描述符，按公开路径对照契约矩阵。
                     sessionCount++;
                     var descriptor = Assert.IsType<ControllerActionDescriptor>(endpoint.Metadata.GetMetadata<ControllerActionDescriptor>());
-                    Assert.Contains(descriptor.ControllerName, new[] { "GamePlayer", "GameAccountSession", "GamePlayerOrderSession" });
+                    Assert.Contains(descriptor.ControllerName, new[] { "GamePlayer", "GameAccount", "GamePlayerOrder" });
                     Assert.NotNull(endpoint.Metadata.GetMetadata<GameFrameX.Core.Logging.SuppressMonitorAttribute>());
                     var method = Assert.Single(endpoint.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods);
                     var sessionRoute = endpoint.RoutePattern.RawText!.TrimStart('/');

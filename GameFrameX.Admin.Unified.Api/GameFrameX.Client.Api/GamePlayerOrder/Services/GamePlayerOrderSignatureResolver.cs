@@ -34,7 +34,7 @@ public sealed class GamePlayerOrderSignatureResolver : ISignatureKeyResolver, IP
     {
         var action = _context.HttpContext?.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>();
         if (action == null || !((action.ControllerTypeInfo == typeof(GamePlayerOrderController) && action.ActionName is nameof(GamePlayerOrderController.Create) or nameof(GamePlayerOrderController.QueryOrder) or nameof(GamePlayerOrderController.ListPendingOrders)) ||
-                                (action.ControllerTypeInfo == typeof(GameAccount.GameAccountSessionController) && action.ActionName == nameof(GameAccount.GameAccountSessionController.Login)) ||
+                                (action.ControllerTypeInfo == typeof(GameAccount.Session.GameAccountController) && action.ActionName == nameof(GameAccount.Session.GameAccountController.Login)) ||
                                 (action.ControllerName == "GamePlayer" && replayKey.StartsWith("sig:mid:v2:u2-session-", StringComparison.Ordinal))))
             return null;
         var digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(replayKey)));

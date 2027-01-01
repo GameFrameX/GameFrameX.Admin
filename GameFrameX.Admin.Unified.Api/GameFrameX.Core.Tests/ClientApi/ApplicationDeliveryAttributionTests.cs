@@ -146,7 +146,7 @@ public sealed class ApplicationDeliveryAttributionTests
             }
 
             var resolver = new GameAppPackageResolver(db.MainDb);
-            var announcements = new GameAnnouncementController(db.Repository<GameAnnouncementEntity>());
+            var announcements = new GameAnnouncementServiceController(db.Repository<GameAnnouncementEntity>());
             var areas = new GameAreaController(db.Repository<GameAreaEntity>(), FakeOptionsProvider.WithAreaPolicy(false));
             var devices = Assets(db, resolver);
             var switches = new GameFeatureSwitchController(new FeatureSwitchDeliveryResolver(db.Repository<GameAppFeatureSwitchEntity>()), resolver);
