@@ -76,6 +76,56 @@ public sealed class RuntimeCredentialDecryptClosureTests : IDisposable
         Assert.Equal("session-cipher", cipherLookup.Secret);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("different-test-key")]
+    public async Task Resolvers_RejectUnavailableEncryptionKey_EvenAfterSuccessfulLookup(string? replacementKey)
+    {
+        const string secret = "credential-cache-test";
+        var encrypted = SecretCrypto.Encrypt(secret)!;
+        Assert.NotEqual(secret, encrypted);
+        InsertActiveKeys(encrypted);
+        var signature = new SignatureKeyResolver(_db.MainDb);
+        var session = new SessionKeyResolver(_db.MainDb);
+        Assert.Equal(secret, (await signature.ResolveAsync("signature")).Secret);
+        Assert.Equal(secret, (await session.ResolveAsync("session")).Secret);
+
+        Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, replacementKey);
+        var signatureFailure = await Assert.ThrowsAsync<InvalidOperationException>(() => signature.ResolveAsync("signature"));
+        var sessionFailure = await Assert.ThrowsAsync<InvalidOperationException>(() => session.ResolveAsync("session"));
+        foreach (var failure in new[] { signatureFailure, sessionFailure })
+        {
+            Assert.DoesNotContain(secret, failure.ToString());
+            Assert.DoesNotContain(encrypted, failure.ToString());
+        }
+    }
+
+    [Fact]
+    public async Task Resolvers_RejectCorruptCiphertext_WithoutReturningOrDisclosingIt()
+    {
+        const string invalidPayload = "invalid-payload!";
+        InsertActiveKeys(SecretCrypto.EncryptedPrefix + invalidPayload);
+        var signature = new SignatureKeyResolver(_db.MainDb);
+        var session = new SessionKeyResolver(_db.MainDb);
+        var signatureFailure = await Assert.ThrowsAsync<InvalidOperationException>(() => signature.ResolveAsync("signature"));
+        var sessionFailure = await Assert.ThrowsAsync<InvalidOperationException>(() => session.ResolveAsync("session"));
+        Assert.DoesNotContain(invalidPayload, signatureFailure.ToString());
+        Assert.DoesNotContain(invalidPayload, sessionFailure.ToString());
+    }
+
+    private void InsertActiveKeys(string encrypted)
+    {
+        _db.InitBusinessTables(typeof(AppSignatureKeyEntity), typeof(SessionKeyEntity));
+        _db.MainDb.Insertable(new AppSignatureKeyEntity
+        {
+            Id = 7103, ApplicationId = _db.TestApplication.Id, Kid = "signature", Secret = encrypted, IsEnabled = true
+        }).ExecuteCommand();
+        _db.MainDb.Insertable(new SessionKeyEntity
+        {
+            Id = 7203, ApplicationId = _db.TestApplication.Id, Kid = "session", Secret = encrypted, IsEnabled = true
+        }).ExecuteCommand();
+    }
+
     [Fact]
     public async Task LoginTicketKeyResolver_EncryptedPrivateKey_ResolvesUsableRsaKey()
     {
