@@ -672,7 +672,7 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
 
     public sealed class Fixture : AuthorizationPipelineTestSuite.PipelineFixture
     {
-        public Fixture() : base(true, "u15_priority_sec")
+        public Fixture() : base("u15_priority_sec")
         {
         }
 

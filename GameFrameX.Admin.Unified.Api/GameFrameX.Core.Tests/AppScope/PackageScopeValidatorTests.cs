@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Application.ClientDelivery.AppScope;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Business.Game.App;
@@ -12,22 +13,22 @@ namespace GameFrameX.Core.Tests.AppScope;
 ///  <item>package 为空 / "default" → 兜底放行，不查库。</item>
 ///  <item>具体包名 → 必须命中启用中的分包，否则抛错。</item>
 /// </list>
-/// <para>用 Sqlite 内存文件库 + ConfigureBaseFilters（软删除过滤）端到端验证；
+/// <para>用 PostgreSQL 独立测试库 + ConfigureBaseFilters（软删除过滤）端到端验证；
 /// 校验器内部用 历史框架 <c>BusinessError.Oh</c> 抛友好异常，无 历史框架 host 的纯单测下友好异常构造可能触发
 /// Friendly 静态初始化异常，故失败用例只断言「抛异常」，消息文本正确性由 code review 把关
 /// （同 <c>ObjectStorageActiveConfigGuardTests</c> 既有约定）。</para>
 /// </summary>
 public sealed class PackageScopeValidatorTests : IDisposable
 {
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"package_scope_{Guid.NewGuid():N}.db");
+    private readonly PostgresTestDatabase _postgres = PostgresTestDatabase.CreateRequired();
     private readonly SqlSugarScope _db;
 
     public PackageScopeValidatorTests()
     {
         var config = new ConnectionConfig
         {
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}"
+            DbType = DbType.PostgreSQL,
+            ConnectionString = _postgres.ConnectionString
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _db = new SqlSugarScope(config);
@@ -135,9 +136,6 @@ public sealed class PackageScopeValidatorTests : IDisposable
     public void Dispose()
     {
         _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _postgres.Dispose();
     }
 }

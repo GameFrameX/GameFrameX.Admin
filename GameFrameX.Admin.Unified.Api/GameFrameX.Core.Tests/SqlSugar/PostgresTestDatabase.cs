@@ -7,9 +7,6 @@ namespace GameFrameX.Core.Tests.SqlSugar;
 
 /// <summary>
 /// 真实 PostgreSQL 测试库生命周期：CREATE DATABASE 唯一库 → 测试 → DROP DATABASE WITH (FORCE) 回收。
-/// <para>背景：SQLite provider 的 CodeFirst 行为与生产 PostgreSQL 不一致——存量表静默不加列、
-/// <c>DefaultValue</c> 不进建表 DDL。SQLite 单测验证不了 schema 演化（2026-09-11 password_configured 23502
-/// 事故根因之一：全部 SQLite 测试绿、真实 PG 一启动即炸）。DDL 行为测试必须连真实 PostgreSQL。</para>
 /// <para>必须显式设置 <c>GFX_TEST_PG_CONNECTION_STRING</c> 指向获授权的隔离测试实例；
 /// 未配置或不可达时跳过，不自动连接本机常驻数据库。</para>
 /// </summary>
@@ -43,7 +40,7 @@ public sealed class PostgresTestDatabase : IDisposable
         if (string.IsNullOrWhiteSpace(maintainConnectionString))
         {
             database = null;
-            unavailableReason = "未配置 " + ConnectionStringEnvironmentVariable + "，跳过 PostgreSQL 集成测试。";
+            unavailableReason = "未配置 " + ConnectionStringEnvironmentVariable + "，请使用 scripts/test-postgresql.sh 启动独占测试库。";
             return false;
         }
 
@@ -57,9 +54,8 @@ public sealed class PostgresTestDatabase : IDisposable
         catch (Exception e)
         {
             database = null;
-            unavailableReason = "PostgreSQL 不可达（" + e.Message + "）。DDL 行为测试必须连真实 PG"
-                                + "（SQLite 不加列、丢默认值，测不出 23502 类问题）。请启动获授权的隔离 PostgreSQL 测试实例"
-                                + " 或设置 " + ConnectionStringEnvironmentVariable + "。";
+            unavailableReason = "PostgreSQL 不可达（" + e.Message + "）。请检查独占测试库与 "
+                                + ConnectionStringEnvironmentVariable + "。";
             return false;
         }
 
@@ -76,9 +72,9 @@ public sealed class PostgresTestDatabase : IDisposable
     }
 
     /// <summary>为必须使用独占 PostgreSQL 的测试建库，缺少连接时立即失败。</summary>
-    public static PostgresTestDatabase CreateRequired()
+    public static PostgresTestDatabase CreateRequired(string databasePrefix = "gfx_test")
     {
-        if (!TryCreate(out var database, out var reason))
+        if (!TryCreate(out var database, out var reason, databasePrefix))
         {
             throw new InvalidOperationException(reason);
         }

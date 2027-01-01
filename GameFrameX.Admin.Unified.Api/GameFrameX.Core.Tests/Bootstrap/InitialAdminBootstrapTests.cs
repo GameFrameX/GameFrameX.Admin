@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Application.SeedData.System;
 using GameFrameX.Core.Bootstrap;
 using GameFrameX.Core.Cache;
@@ -40,7 +41,7 @@ public sealed class InitialAdminBootstrapTests : IDisposable
         typeof(UserRoleEntity)
     };
 
-    private readonly List<string> _dbPaths = new();
+    private readonly List<PostgresTestDatabase> _databases = new();
 
     public InitialAdminBootstrapTests()
     {
@@ -51,14 +52,14 @@ public sealed class InitialAdminBootstrapTests : IDisposable
 
     private SqlSugarScope CreateScope()
     {
-        var dbPath = Path.Combine(Path.GetTempPath(), $"gfx_admin_initial_admin_{Guid.NewGuid():N}.db");
-        _dbPaths.Add(dbPath);
+        var database = PostgresTestDatabase.CreateRequired();
+        _databases.Add(database);
         var config = new DbConnectionConfig
         {
             ConfigId = "main",
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={dbPath}",
-            DbSettings = new DbSettings { EnableInitDb = true, EnableDiffLog = false },
+            DbType = DbType.PostgreSQL,
+            ConnectionString = database.ConnectionString,
+            DbSettings = new DbSettings { EnableInitDb = false, EnableDiffLog = false },
             TableSettings = new TableSettings { EnableInitTable = true, EnableIncreTable = false },
             SeedSettings = new SeedSettings { EnableInitSeed = true, EnableIncreSeed = false }
         };
@@ -246,12 +247,9 @@ public sealed class InitialAdminBootstrapTests : IDisposable
 
     public void Dispose()
     {
-        foreach (var dbPath in _dbPaths)
+        foreach (var database in _databases)
         {
-            if (File.Exists(dbPath))
-            {
-                File.Delete(dbPath);
-            }
+            database.Dispose();
         }
     }
 

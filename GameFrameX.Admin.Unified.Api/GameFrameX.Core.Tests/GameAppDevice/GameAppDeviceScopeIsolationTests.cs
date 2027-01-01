@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Core.Tests.Application;
 using GameFrameX.Application.ClientDelivery.Device.GameAppDevice;
 using GameFrameX.Application.ClientDelivery.Device.GameAppDevice.Dto;
@@ -17,7 +18,7 @@ namespace GameFrameX.Core.Tests.GameAppDevice;
 /// </summary>
 public sealed class GameAppDeviceScopeIsolationTests : IDisposable
 {
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"device_scope_{Guid.NewGuid():N}.db");
+    private readonly PostgresTestDatabase _postgres = PostgresTestDatabase.CreateRequired();
     private readonly SqlSugarScope _db;
 
     public GameAppDeviceScopeIsolationTests()
@@ -25,8 +26,8 @@ public sealed class GameAppDeviceScopeIsolationTests : IDisposable
         var config = new ConnectionConfig
         {
             ConfigId = "main",
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}"
+            DbType = DbType.PostgreSQL,
+            ConnectionString = _postgres.ConnectionString
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _db = new SqlSugarScope(new List<ConnectionConfig> { config });
@@ -171,9 +172,6 @@ public sealed class GameAppDeviceScopeIsolationTests : IDisposable
     {
         _authorization.Dispose();
         _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _postgres.Dispose();
     }
 }

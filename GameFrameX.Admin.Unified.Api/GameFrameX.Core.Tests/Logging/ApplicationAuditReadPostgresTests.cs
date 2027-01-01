@@ -550,7 +550,7 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
         public const long AuditOnly = 36602;
         public long MailAuditorRole { get; private set; }
 
-        public Fixture() : base(true, "c412_audit_read")
+        public Fixture() : base("c412_audit_read")
         {
         }
 

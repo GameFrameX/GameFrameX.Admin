@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Core.Tests.Application;
 using System.Collections.Generic;
 using System.Net.Http;
@@ -25,18 +26,18 @@ public sealed class OnlinePenaltyLinkCommandServiceTests : IDisposable
     private const long Area1001 = 2001;
     private const long Area1002 = 2002;
 
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"penalty_link_{Guid.NewGuid():N}.db");
+    private readonly PostgresTestDatabase _postgres = PostgresTestDatabase.CreateRequired();
     private readonly SqlSugarScope _scopeOwner;
     private readonly SqlSugarScopeProvider _db;
 
     public OnlinePenaltyLinkCommandServiceTests()
     {
-        // 独占 SQLite 文件，使用生产授权查询要求的 main 连接。
+        // 独占 PostgreSQL 数据库，使用生产授权查询要求的 main 连接。
         var config = new ConnectionConfig
         {
             ConfigId = "main",
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}"
+            DbType = DbType.PostgreSQL,
+            ConnectionString = _postgres.ConnectionString
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
@@ -334,9 +335,6 @@ public sealed class OnlinePenaltyLinkCommandServiceTests : IDisposable
     {
         _authorization.Dispose();
         _scopeOwner.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _postgres.Dispose();
     }
 }

@@ -15,18 +15,14 @@ namespace GameFrameX.Core.Tests.Application;
 public sealed class RoleTemplateLifecycleTests
 {
     [SkippableTheory]
-    [InlineData(false, 0)]
-    [InlineData(false, 1)]
-    [InlineData(false, 2)]
-    [InlineData(true, 0)]
-    [InlineData(true, 1)]
-    [InlineData(true, 2)]
-    public async Task HeldAdministrator_RejectsMaintenanceAcrossApplications_ThenAllowsReplacement(bool postgres, int operation)
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task HeldAdministrator_RejectsMaintenanceAcrossApplications_ThenAllowsReplacement(int operation)
     {
-        using (var database = postgres ? IdentityLifecycleDatabase.TryCreatePostgres() : IdentityLifecycleDatabase.CreateSqlite())
+        using (var database = IdentityLifecycleDatabase.Create())
         {
-            Skip.If(database == null, "未配置隔离 PostgreSQL。");
-            using (var session = database!.OpenSession())
+            using (var session = database.OpenSession())
             {
                 session.SignIn(IdentityLifecycleDatabase.Operator, "operator");
                 await session.SeedBusinessUserAsync(IdentityLifecycleDatabase.Operator, "operator");
@@ -67,15 +63,12 @@ public sealed class RoleTemplateLifecycleTests
         }
     }
 
-    [SkippableTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task OrdinaryHeldTemplate_AndUnusedAdministrator_CanBeDisabled(bool postgres)
+    [Fact]
+    public async Task OrdinaryHeldTemplate_AndUnusedAdministrator_CanBeDisabled()
     {
-        using (var database = postgres ? IdentityLifecycleDatabase.TryCreatePostgres() : IdentityLifecycleDatabase.CreateSqlite())
+        using (var database = IdentityLifecycleDatabase.Create())
         {
-            Skip.If(database == null, "未配置隔离 PostgreSQL。");
-            using (var session = database!.OpenSession())
+            using (var session = database.OpenSession())
             {
                 var application = await session.SeedApplicationAsync("ORDINARY");
                 var ordinary = await session.SeedRoleAsync("ORDINARY", RoleUsageEnum.ApplicationTemplate);
@@ -98,10 +91,9 @@ public sealed class RoleTemplateLifecycleTests
     [InlineData(2)]
     public async Task PostgreSQL_GrantFirst_MaintenanceWaitsAndRejects(int operation)
     {
-        using (var database = IdentityLifecycleDatabase.TryCreatePostgres())
+        using (var database = IdentityLifecycleDatabase.Create())
         {
-            Skip.If(database == null, "未配置隔离 PostgreSQL。");
-            using (var holder = database!.OpenSession())
+            using (var holder = database.OpenSession())
             {
                 using (var maintainer = database.OpenSession())
                 {
@@ -135,10 +127,9 @@ public sealed class RoleTemplateLifecycleTests
     [InlineData(3)]
     public async Task PostgreSQL_MaintenanceFirst_GrantRechecksLockedTemplate(int operation)
     {
-        using (var database = IdentityLifecycleDatabase.TryCreatePostgres())
+        using (var database = IdentityLifecycleDatabase.Create())
         {
-            Skip.If(database == null, "未配置隔离 PostgreSQL。");
-            using (var holder = database!.OpenSession())
+            using (var holder = database.OpenSession())
             {
                 using (var grantor = database.OpenSession())
                 {
@@ -185,10 +176,9 @@ public sealed class RoleTemplateLifecycleTests
     [InlineData(2)]
     public async Task PostgreSQL_ConcurrentRevoke_MaintenanceRechecksAfterRevokeCommits(int operation)
     {
-        using (var database = IdentityLifecycleDatabase.TryCreatePostgres())
+        using (var database = IdentityLifecycleDatabase.Create())
         {
-            Skip.If(database == null, "未配置隔离 PostgreSQL。");
-            using (var revoker = database!.OpenSession())
+            using (var revoker = database.OpenSession())
             {
                 using (var maintainer = database.OpenSession())
                 {

@@ -25,7 +25,7 @@ public class SeedInsertOnlyTests : IDisposable
         typeof(GlobalMenuSeedData)
     };
 
-    private readonly List<string> _dbPaths = new();
+    private readonly List<PostgresTestDatabase> _databases = new();
 
     public SeedInsertOnlyTests()
     {
@@ -142,12 +142,9 @@ public class SeedInsertOnlyTests : IDisposable
 
     public void Dispose()
     {
-        foreach (var dbPath in _dbPaths)
+        foreach (var database in _databases)
         {
-            if (File.Exists(dbPath))
-            {
-                File.Delete(dbPath);
-            }
+            database.Dispose();
         }
     }
 
@@ -163,17 +160,17 @@ public class SeedInsertOnlyTests : IDisposable
 
     private DbConnectionConfig CreateConfig(string configId)
     {
-        var dbPath = Path.Combine(Path.GetTempPath(), $"gfx_admin_seed_{configId}_{Guid.NewGuid():N}.db");
-        _dbPaths.Add(dbPath);
+        var database = PostgresTestDatabase.CreateRequired();
+        _databases.Add(database);
 
         var config = new DbConnectionConfig
         {
             ConfigId = configId,
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={dbPath}",
+            DbType = DbType.PostgreSQL,
+            ConnectionString = database.ConnectionString,
             DbSettings = new DbSettings
             {
-                EnableInitDb = true,
+                EnableInitDb = false,
                 EnableDiffLog = false
             },
             TableSettings = new TableSettings

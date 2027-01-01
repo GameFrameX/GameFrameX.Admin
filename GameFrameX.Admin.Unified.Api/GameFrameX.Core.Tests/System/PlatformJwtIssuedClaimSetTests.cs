@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Core.Cache;
 using GameFrameX.Core.Const;
 using GameFrameX.Core.Option;
@@ -18,7 +19,7 @@ namespace GameFrameX.Core.Tests.System;
 /// </summary>
 public sealed class PlatformJwtIssuedClaimSetTests : IDisposable
 {
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"gfx_jwt_claim_set_{Guid.NewGuid():N}.db");
+    private readonly PostgresTestDatabase _postgres = PostgresTestDatabase.CreateRequired();
     private readonly SqlSugarScope _client;
 
     public PlatformJwtIssuedClaimSetTests()
@@ -26,8 +27,8 @@ public sealed class PlatformJwtIssuedClaimSetTests : IDisposable
         var config = new DbConnectionConfig
         {
             ConfigId = "main",
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
+            DbType = DbType.PostgreSQL,
+            ConnectionString = _postgres.ConnectionString,
             IsAutoCloseConnection = true
         };
         SqlSugarSetup.SetDbConfig(config);
@@ -78,9 +79,6 @@ public sealed class PlatformJwtIssuedClaimSetTests : IDisposable
     public void Dispose()
     {
         _client.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _postgres.Dispose();
     }
 }

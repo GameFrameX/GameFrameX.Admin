@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Core.Tests.Application;
 using GameFrameX.Application.GmCenter.Console;
 using GameFrameX.Application.GmCenter.Console.Dto;
@@ -15,7 +16,7 @@ namespace GameFrameX.Core.Tests.Online.Console;
 // 覆盖：action 名与作用域注入、快照字段透传（Admin 零聚合零推断）、SnapshotNote 口径说明、跨作用域越界前置拒绝。
 public sealed class OnlineOverviewQueryServiceTests : IDisposable
 {
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"online_overview_{Guid.NewGuid():N}.db");
+    private readonly PostgresTestDatabase _postgres = PostgresTestDatabase.CreateRequired();
     private readonly SqlSugarScope _scopeOwner;
     private readonly SqlSugarScopeProvider _db;
 
@@ -24,8 +25,8 @@ public sealed class OnlineOverviewQueryServiceTests : IDisposable
         var config = new ConnectionConfig
         {
             ConfigId = "main",
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}"
+            DbType = DbType.PostgreSQL,
+            ConnectionString = _postgres.ConnectionString
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
@@ -113,9 +114,6 @@ public sealed class OnlineOverviewQueryServiceTests : IDisposable
     {
         _authorization.Dispose();
         _scopeOwner.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _postgres.Dispose();
     }
 }

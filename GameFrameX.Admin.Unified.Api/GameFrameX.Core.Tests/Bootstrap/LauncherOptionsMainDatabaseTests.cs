@@ -64,8 +64,8 @@ public class LauncherOptionsMainDatabaseTests
         // 命令行优先是统一入口的内置语义：OptionsBuilder 合并后 --DbType/--ConnectionString 压过 DBTYPE/CONNECTIONSTRING
         WithEnvironmentVariables(new Dictionary<string, string?>
         {
-            ["DBTYPE"] = "Sqlite",
-            ["CONNECTIONSTRING"] = "DataSource=./db/env-default.db;"
+            ["DBTYPE"] = "PostgreSQL",
+            ["CONNECTIONSTRING"] = "Host=localhost;Database=environment_default;"
         }, () =>
         {
             var launcherOptions = OptionsBuilder.Create<LauncherOptions>(new[] { "--DbType", "PostgreSQL", "--ConnectionString", "Host=cli-wins;Port=5432;Database=main;Username=u;Password=p;" });

@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Core.Enum;
 using GameFrameX.Core.Service.PlatformCaptcha;
 using GameFrameX.Entity.Enum;
@@ -13,15 +14,15 @@ namespace GameFrameX.Core.Tests.System;
 /// </summary>
 public class PlatformCaptchaConfigConcurrencyTests : IDisposable
 {
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"captcha_cas_{Guid.NewGuid():N}.db");
+    private readonly PostgresTestDatabase _postgres = PostgresTestDatabase.CreateRequired();
     private readonly SqlSugarScope _db;
 
     public PlatformCaptchaConfigConcurrencyTests()
     {
         _db = new SqlSugarScope(new ConnectionConfig
         {
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
+            DbType = DbType.PostgreSQL,
+            ConnectionString = _postgres.ConnectionString,
             InitKeyType = InitKeyType.Attribute,
             IsAutoCloseConnection = true
         });
@@ -165,9 +166,6 @@ public class PlatformCaptchaConfigConcurrencyTests : IDisposable
     public void Dispose()
     {
         _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _postgres.Dispose();
     }
 }

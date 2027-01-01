@@ -432,7 +432,7 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
 
     public sealed class Fixture : AuthorizationPipelineTestSuite.PipelineFixture
     {
-        public Fixture() : base(true, "c412_operations")
+        public Fixture() : base("c412_operations")
         {
         }
 

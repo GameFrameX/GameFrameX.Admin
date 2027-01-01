@@ -119,7 +119,7 @@ public sealed class ProfileDeactivationTests
     }
 
     [Fact]
-    public async Task Sqlite_RealGuard_StoppedProfileCannotBeReactivatedOrRediscoveredThroughPlayers()
+    public async Task PostgreSql_RealGuard_StoppedProfileCannotBeReactivatedOrRediscoveredThroughPlayers()
     {
         using (var host = new ApplicationTestHost())
         {
@@ -210,7 +210,7 @@ public sealed class ProfileDeactivationTests
                 Assert.Equal(otherBefore, JsonSerializer.Serialize(await RawProfile(host.Db, b, user.Id)));
                 _output.WriteLine(JsonSerializer.Serialize(new
                 {
-                    provider = "SQLite", applicationId = a, userId = user.Id,
+                    provider = "PostgreSQL", applicationId = a, userId = user.Id,
                     stopped.Id, stopped.IsDeleted, stopped.Status, stopped.DeleteTime, stopped.DeletedId, stopped.DeletedName,
                     globalAccountUnchanged = true, otherApplicationUnchanged = true, playerRetainedWithoutRevival = true, retainedProfileCount = 2
                 }));

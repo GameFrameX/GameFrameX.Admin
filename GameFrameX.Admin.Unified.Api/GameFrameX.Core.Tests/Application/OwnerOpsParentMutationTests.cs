@@ -37,7 +37,7 @@ public sealed class OwnerOpsParentMutationTests
     {
         public bool? UseSigningSection { get; init; }
 
-        public Fixture() : base(true, "c411_owner_ops")
+        public Fixture() : base("c411_owner_ops")
         {
         }
 

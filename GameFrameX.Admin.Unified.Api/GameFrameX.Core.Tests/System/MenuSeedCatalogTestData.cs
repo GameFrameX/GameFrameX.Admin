@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Application.SeedData.System;
 using GameFrameX.Core.Const.MenuSeed;
 using GameFrameX.Entity.Global;
@@ -10,13 +11,13 @@ internal static class MenuSeedCatalogTestData
     public static void LoadSampleMenus()
     {
         ResetMenuSeedCatalogDbCache();
-        var dbPath = Path.Combine(Path.GetTempPath(), $"gfx_menu_seed_{Guid.NewGuid():N}.db");
+        var database = PostgresTestDatabase.CreateRequired();
         try
         {
             using (var db = new SqlSugarClient(new ConnectionConfig
                    {
-                       DbType = DbType.Sqlite,
-                       ConnectionString = $"DataSource={dbPath}",
+                       DbType = DbType.PostgreSQL,
+                       ConnectionString = database.ConnectionString,
                        InitKeyType = InitKeyType.Attribute,
                        IsAutoCloseConnection = true
                    }))
@@ -28,10 +29,7 @@ internal static class MenuSeedCatalogTestData
         }
         finally
         {
-            if (File.Exists(dbPath))
-            {
-                File.Delete(dbPath);
-            }
+            database.Dispose();
         }
     }
 

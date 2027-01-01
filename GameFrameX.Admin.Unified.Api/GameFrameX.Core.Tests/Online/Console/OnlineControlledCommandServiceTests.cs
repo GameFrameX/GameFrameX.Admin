@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Core.Tests.Application;
 using GameFrameX.Application.GmCenter.Console;
 using GameFrameX.Application.GmCenter.Console.Dto;
@@ -16,7 +17,7 @@ namespace GameFrameX.Core.Tests.Online.Console;
 // 双人复核字段必填、目标组合错配拒绝、幂等键派生规则（方向参与、同参稳定、跨命令/方向/目标隔离）。
 public sealed class OnlineControlledCommandServiceTests : IDisposable
 {
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"controlled_cmd_{Guid.NewGuid():N}.db");
+    private readonly PostgresTestDatabase _postgres = PostgresTestDatabase.CreateRequired();
     private readonly SqlSugarScope _scopeOwner;
     private readonly SqlSugarScopeProvider _db;
 
@@ -25,8 +26,8 @@ public sealed class OnlineControlledCommandServiceTests : IDisposable
         var config = new ConnectionConfig
         {
             ConfigId = "main",
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}"
+            DbType = DbType.PostgreSQL,
+            ConnectionString = _postgres.ConnectionString
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
@@ -293,9 +294,6 @@ public sealed class OnlineControlledCommandServiceTests : IDisposable
     {
         _authorization.Dispose();
         _scopeOwner.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _postgres.Dispose();
     }
 }

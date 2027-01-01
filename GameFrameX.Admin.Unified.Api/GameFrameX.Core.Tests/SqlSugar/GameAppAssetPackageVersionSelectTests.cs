@@ -17,7 +17,7 @@ namespace GameFrameX.Core.Tests.SqlSugar;
 /// </summary>
 public sealed class GameAppAssetPackageVersionSelectTests : IDisposable
 {
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"asset_pkg_select_{Guid.NewGuid():N}.db");
+    private readonly PostgresTestDatabase _postgres = PostgresTestDatabase.CreateRequired();
     private readonly SqlSugarScope _db;
 
     public GameAppAssetPackageVersionSelectTests()
@@ -25,8 +25,8 @@ public sealed class GameAppAssetPackageVersionSelectTests : IDisposable
         var config = new ConnectionConfig
         {
             ConfigId = "main",
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}"
+            DbType = DbType.PostgreSQL,
+            ConnectionString = _postgres.ConnectionString
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _db = new SqlSugarScope(new List<ConnectionConfig> { config });
@@ -209,9 +209,6 @@ public sealed class GameAppAssetPackageVersionSelectTests : IDisposable
     {
         _authorization.Dispose();
         _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _postgres.Dispose();
     }
 }

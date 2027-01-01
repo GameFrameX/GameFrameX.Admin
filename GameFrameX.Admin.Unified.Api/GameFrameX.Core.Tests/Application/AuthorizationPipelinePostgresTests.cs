@@ -45,7 +45,7 @@ using SqlSugar;
 namespace GameFrameX.Core.Tests.Application;
 
 /// <summary>
-/// 宿主管线级授权回归（真实 PostgreSQL）：与 <see cref="AuthorizationPipelineTests"/> 同一套断言，数据库换成本机临时容器内新建的专用库。
+/// 宿主管线级授权回归（真实 PostgreSQL）：数据库换成本机临时容器内新建的专用库。
 /// 未配置 <see cref="PostgresTestDatabase.ConnectionStringEnvironmentVariable"/> 或数据库不可达时整类跳过。
 /// </summary>
 [Collection("MenuSeedCatalog")]
@@ -236,7 +236,7 @@ public sealed class AuthorizationPipelinePostgresTests : AuthorizationPipelineTe
     /// </summary>
     public sealed class PostgresFixture : PipelineFixture
     {
-        public PostgresFixture() : base(true)
+        public PostgresFixture()
         {
         }
     }

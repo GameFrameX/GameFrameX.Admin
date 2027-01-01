@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Core.Tests.Application;
 using System.Collections.Generic;
 using GameFrameX.Application.GmCenter.Social;
@@ -29,7 +30,7 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
     private const long OperatorUserId = 77;
 
     private readonly ReadServiceTestAuthorization _authorization;
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"report_case_{Guid.NewGuid():N}.db");
+    private readonly PostgresTestDatabase _postgres = PostgresTestDatabase.CreateRequired();
     private readonly SqlSugarScope _scopeOwner;
     private readonly SqlSugarScopeProvider _db;
 
@@ -38,8 +39,8 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
         var config = new ConnectionConfig
         {
             ConfigId = "main",
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}"
+            DbType = DbType.PostgreSQL,
+            ConnectionString = _postgres.ConnectionString
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
@@ -370,9 +371,6 @@ public sealed class OnlineReportCaseServiceTests : IDisposable
     {
         _authorization.Dispose();
         _scopeOwner.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _postgres.Dispose();
     }
 }

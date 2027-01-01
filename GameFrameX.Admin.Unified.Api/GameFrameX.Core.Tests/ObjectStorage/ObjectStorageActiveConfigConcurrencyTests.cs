@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Core.Option;
 using GameFrameX.Core.Service.Business;
 using GameFrameX.Core.SqlSugar;
@@ -16,7 +17,7 @@ namespace GameFrameX.Core.Tests.ObjectStorage;
 /// </summary>
 public class ObjectStorageActiveConfigConcurrencyTests : IDisposable
 {
-    private readonly List<string> _dbPaths = new();
+    private readonly List<PostgresTestDatabase> _databases = new();
 
     public ObjectStorageActiveConfigConcurrencyTests()
     {
@@ -91,14 +92,14 @@ public class ObjectStorageActiveConfigConcurrencyTests : IDisposable
 
     private ISqlSugarClient OpenDb(long dbNo)
     {
-        var dbPath = Path.Combine(Path.GetTempPath(), $"gfx_active_config_{dbNo}_{Guid.NewGuid():N}.db");
-        _dbPaths.Add(dbPath);
+        var database = PostgresTestDatabase.CreateRequired();
+        _databases.Add(database);
         var dbConfig = new DbConnectionConfig
         {
             ConfigId = dbNo.ToString(),
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={dbPath}",
-            DbSettings = new DbSettings { EnableInitDb = true },
+            DbType = DbType.PostgreSQL,
+            ConnectionString = database.ConnectionString,
+            DbSettings = new DbSettings { EnableInitDb = false },
             TableSettings = new TableSettings { EnableInitTable = true, EnableIncreTable = false },
             SeedSettings = new SeedSettings { EnableInitSeed = false, EnableIncreSeed = false }
         };
@@ -111,12 +112,9 @@ public class ObjectStorageActiveConfigConcurrencyTests : IDisposable
 
     public void Dispose()
     {
-        foreach (var path in _dbPaths)
+        foreach (var database in _databases)
         {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
+            database.Dispose();
         }
     }
 }

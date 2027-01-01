@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Application.ClientDelivery.FeatureSwitch;
 using GameFrameX.Core.Const;
 using GameFrameX.Core.Extension;
@@ -17,15 +18,15 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
 {
     private static readonly DateTime NowUtc = new(2026, 9, 14, 12, 0, 0, DateTimeKind.Utc);
 
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"feature_switch_{Guid.NewGuid():N}.db");
+    private readonly PostgresTestDatabase _postgres = PostgresTestDatabase.CreateRequired();
     private readonly SqlSugarScope _db;
 
     public FeatureSwitchDeliveryResolverTests()
     {
         var config = new ConnectionConfig
         {
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}"
+            DbType = DbType.PostgreSQL,
+            ConnectionString = _postgres.ConnectionString
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _db = new SqlSugarScope(config);
@@ -469,9 +470,6 @@ public sealed class FeatureSwitchDeliveryResolverTests : IDisposable
     public void Dispose()
     {
         _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _postgres.Dispose();
     }
 }

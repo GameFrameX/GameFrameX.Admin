@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Core.Tests.Application;
 using GameFrameX.Application.GmCenter.Console;
 using GameFrameX.Application.GmCenter.Console.Dto;
@@ -15,7 +16,7 @@ namespace GameFrameX.Core.Tests.Online.Console;
 // 覆盖：action 名与过滤/时间窗/游标透传、事件行信封原值往返、空事件空槽语义（空列表非错误）、跨作用域越界前置拒绝。
 public sealed class OnlinePlayerTimelineQueryServiceTests : IDisposable
 {
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"player_timeline_{Guid.NewGuid():N}.db");
+    private readonly PostgresTestDatabase _postgres = PostgresTestDatabase.CreateRequired();
     private readonly SqlSugarScope _scopeOwner;
     private readonly SqlSugarScopeProvider _db;
 
@@ -24,8 +25,8 @@ public sealed class OnlinePlayerTimelineQueryServiceTests : IDisposable
         var config = new ConnectionConfig
         {
             ConfigId = "main",
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}"
+            DbType = DbType.PostgreSQL,
+            ConnectionString = _postgres.ConnectionString
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
@@ -155,9 +156,6 @@ public sealed class OnlinePlayerTimelineQueryServiceTests : IDisposable
     {
         _authorization.Dispose();
         _scopeOwner.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _postgres.Dispose();
     }
 }

@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using System.Reflection;
 using GameFrameX.Core.Cache;
 using GameFrameX.Core.Extension;
@@ -18,10 +19,10 @@ public sealed class DiffLogCredentialRedactionTests
     {
         const string plain = "diff-credential-34567";
         SqlSugarCache.Configure(new FakeCache());
-        var databasePath = Path.Combine(Path.GetTempPath(), $"gfx-log-redaction-{Guid.NewGuid():N}.db");
+        var postgres = PostgresTestDatabase.CreateRequired();
         var configuration = new DbConnectionConfig
         {
-            ConfigId = "main", DbType = DbType.Sqlite, ConnectionString = $"DataSource={databasePath}", IsAutoCloseConnection = false,
+            ConfigId = "main", DbType = DbType.PostgreSQL, ConnectionString = postgres.ConnectionString, IsAutoCloseConnection = false,
             DbSettings = new DbSettings { EnableDiffLog = true }
         };
         SqlSugarSetup.SetDbConfig(configuration);
@@ -67,7 +68,7 @@ public sealed class DiffLogCredentialRedactionTests
         }
         finally
         {
-            File.Delete(databasePath);
+            postgres.Dispose();
         }
     }
 }

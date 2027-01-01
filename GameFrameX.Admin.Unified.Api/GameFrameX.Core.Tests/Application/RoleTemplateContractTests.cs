@@ -25,14 +25,11 @@ public sealed class RoleTemplateContractTests
     /// <summary>
     /// 只读模板经标准管理入口往返：创建后列表与分页回显用途与管理员标识；不认识用途的旧客户端编辑不会把模板改回平台角色；显式传入才变更标识。
     /// </summary>
-    [SkippableTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ReadOnlyTemplate_RoundTripsThroughManagementApi(bool postgres)
+    [Fact]
+    public async Task ReadOnlyTemplate_RoundTripsThroughManagementApi()
     {
-        using (var database = postgres ? IdentityLifecycleDatabase.TryCreatePostgres() : IdentityLifecycleDatabase.CreateSqlite())
+        using (var database = IdentityLifecycleDatabase.Create())
         {
-            Skip.If(database == null, "未配置隔离 PostgreSQL。");
             using (var session = await CreateSessionAsync(database!))
             {
                 session.SignIn(IdentityLifecycleDatabase.SuperAdministrator, "root", true);
@@ -111,7 +108,7 @@ public sealed class RoleTemplateContractTests
     [Fact]
     public async Task Add_RejectsUsageConflicts_WithoutWritingRole()
     {
-        using (var database = IdentityLifecycleDatabase.CreateSqlite())
+        using (var database = IdentityLifecycleDatabase.Create())
         {
             using (var session = await CreateSessionAsync(database))
             {
@@ -153,7 +150,7 @@ public sealed class RoleTemplateContractTests
     [Fact]
     public async Task Update_ChangesUsageOnlyWhileRoleIsUnbound()
     {
-        using (var database = IdentityLifecycleDatabase.CreateSqlite())
+        using (var database = IdentityLifecycleDatabase.Create())
         {
             using (var session = await CreateSessionAsync(database))
             {
@@ -221,7 +218,7 @@ public sealed class RoleTemplateContractTests
     [Fact]
     public async Task Delete_RejectsHeldAndBuiltInTemplates_RemovesUnheldTemplate()
     {
-        using (var database = IdentityLifecycleDatabase.CreateSqlite())
+        using (var database = IdentityLifecycleDatabase.Create())
         {
             using (var session = await CreateSessionAsync(database))
             {
@@ -269,10 +266,9 @@ public sealed class RoleTemplateContractTests
     [SkippableFact]
     public async Task Delete_OnPostgreSQL_WaitsForGrant_AndRejectsOnceMemberExists()
     {
-        using (var database = IdentityLifecycleDatabase.TryCreatePostgres())
+        using (var database = IdentityLifecycleDatabase.Create())
         {
-            Skip.If(database == null, "未配置隔离 PostgreSQL，跳过并发删除测试。");
-            using (var holder = database!.OpenSession())
+            using (var holder = database.OpenSession())
             {
                 using (var deleter = database.OpenSession())
                 {
@@ -310,10 +306,9 @@ public sealed class RoleTemplateContractTests
     [SkippableFact]
     public async Task Delete_OnPostgreSQL_ProceedsWhenLockHolderGrantsNothing()
     {
-        using (var database = IdentityLifecycleDatabase.TryCreatePostgres())
+        using (var database = IdentityLifecycleDatabase.Create())
         {
-            Skip.If(database == null, "未配置隔离 PostgreSQL，跳过并发删除测试。");
-            using (var holder = database!.OpenSession())
+            using (var holder = database.OpenSession())
             {
                 using (var deleter = database.OpenSession())
                 {

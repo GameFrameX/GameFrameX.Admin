@@ -29,7 +29,7 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
 
     public sealed class Fixture : AuthorizationPipelineTestSuite.PipelineFixture, IAsyncLifetime
     {
-        public Fixture() : base(true)
+        public Fixture()
         {
         }
 

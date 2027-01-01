@@ -14,7 +14,7 @@ using Xunit;
 namespace GameFrameX.Core.Tests.Application;
 
 /// <summary>
-/// 共享后台账号删除的事务一致性、并发串行化与分域留痕（C409-R05）。SQLite 覆盖功能与原子性，真实 PostgreSQL 覆盖行版本条件确认下的跨会话竞争。
+/// 共享后台账号删除的事务一致性、并发串行化与分域留痕（C409-R05）。PostgreSQL 同时覆盖功能、原子性和行版本条件确认下的跨会话竞争。
 /// </summary>
 [Collection("MenuSeedCatalog")]
 public sealed class SharedAccountLifecycleTests
@@ -22,15 +22,12 @@ public sealed class SharedAccountLifecycleTests
     /// <summary>
     /// 删除共享账号：同事务软删账号、清平台角色、作废全部应用授权，并分别留下一条最小全局事件与逐应用撤权记录。
     /// </summary>
-    [SkippableTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Delete_RevokesEverythingInOneTransaction_AndLeavesDomainSeparatedAudit(bool postgres)
+    [Fact]
+    public async Task Delete_RevokesEverythingInOneTransaction_AndLeavesDomainSeparatedAudit()
     {
-        using (var database = postgres ? IdentityLifecycleDatabase.TryCreatePostgres() : IdentityLifecycleDatabase.CreateSqlite())
+        using (var database = IdentityLifecycleDatabase.Create())
         {
-            Skip.If(database == null, "未配置隔离 PostgreSQL。");
-            using (var session = database!.OpenSession())
+            using (var session = database.OpenSession())
             {
                 session.SignIn(IdentityLifecycleDatabase.SuperAdministrator, "root", true);
                 var seeded = await SeedSharedAccountAsync(session);
@@ -84,16 +81,13 @@ public sealed class SharedAccountLifecycleTests
     /// 留痕写入失败时整体回滚：账号、平台角色与全部应用授权保持原状，不存在部分撤权。
     /// </summary>
     [SkippableTheory]
-    [InlineData(false, false)]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    public async Task Delete_WhenAuditWriteFails_RollsBackAccountRolesAndMemberships(bool postgres, bool applicationAudit)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Delete_WhenAuditWriteFails_RollsBackAccountRolesAndMemberships(bool applicationAudit)
     {
-        using (var database = postgres ? IdentityLifecycleDatabase.TryCreatePostgres() : IdentityLifecycleDatabase.CreateSqlite())
+        using (var database = IdentityLifecycleDatabase.Create())
         {
-            Skip.If(database == null, "未配置隔离 PostgreSQL。");
-            using (var session = database!.OpenSession())
+            using (var session = database.OpenSession())
             {
                 session.SignIn(IdentityLifecycleDatabase.SuperAdministrator, "root", true);
                 var seeded = await SeedSharedAccountAsync(session);
@@ -124,7 +118,7 @@ public sealed class SharedAccountLifecycleTests
     [Fact]
     public async Task Delete_RejectsMissingSuperAdministratorAndSelf_WithoutWritingAudit()
     {
-        using (var database = IdentityLifecycleDatabase.CreateSqlite())
+        using (var database = IdentityLifecycleDatabase.Create())
         {
             using (var session = database.OpenSession())
             {
@@ -153,10 +147,9 @@ public sealed class SharedAccountLifecycleTests
     [SkippableFact]
     public async Task Delete_ConcurrentSessionsOnPostgreSQL_SucceedsOnce()
     {
-        using (var database = IdentityLifecycleDatabase.TryCreatePostgres())
+        using (var database = IdentityLifecycleDatabase.Create())
         {
-            Skip.If(database == null, "未配置隔离 PostgreSQL，跳过并发删除测试。");
-            using (var first = database!.OpenSession())
+            using (var first = database.OpenSession())
             {
                 using (var second = database.OpenSession())
                 {
@@ -184,10 +177,9 @@ public sealed class SharedAccountLifecycleTests
     [SkippableFact]
     public async Task Delete_WaitsForAccountRowVersionAdvance_AndRevokesMembershipGrantedBeforeIt()
     {
-        using (var database = IdentityLifecycleDatabase.TryCreatePostgres())
+        using (var database = IdentityLifecycleDatabase.Create())
         {
-            Skip.If(database == null, "未配置隔离 PostgreSQL，跳过并发删除测试。");
-            using (var holder = database!.OpenSession())
+            using (var holder = database.OpenSession())
             {
                 using (var deleter = database.OpenSession())
                 {

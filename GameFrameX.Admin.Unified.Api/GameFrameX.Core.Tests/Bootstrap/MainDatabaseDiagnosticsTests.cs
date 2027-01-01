@@ -13,7 +13,7 @@ public sealed class MainDatabaseDiagnosticsTests
     [InlineData(" pWd = 'a;''b' ;PASSWORD=\"a\"\";b\";pwd= ;", " pWd = '****(len=4)' ;PASSWORD=\"****(len=4)\";pwd= ****(len=0);")]
     [InlineData("Host='pg';Pwd=' a ';Password=x=y;Database=main", "Host='pg';Pwd='****(len=3)';Password=****(len=3);Database=main")]
     [InlineData("User ID=private;SSL Key=private;Token=private;Access Key=private;New Secret=private", "User ID=****;SSL Key=****;Token=****;Access Key=****;New Secret=****")]
-    [InlineData("Data Source=./db/main.db;Cache=Shared;", "Data Source=./db/main.db;Cache=Shared;")]
+    [InlineData("Host=localhost;Port=5432;Database=main;", "Host=localhost;Port=5432;Database=main;")]
     [InlineData("Host=pg;Pwd='broken;Database=private", "****")]
     [InlineData("Host=pg;Password=\"secret\"tail;Port=5432", "****")]
     [InlineData("Host==alias=private;Pwd=secret", "****")]
@@ -69,7 +69,7 @@ public sealed class MainDatabaseDiagnosticsTests
     [Fact]
     public void Guard_ProviderMismatchNeverIncludesOriginalInput()
     {
-        var main = new DbConnectionConfig { DbType = DbType.Sqlite, ConnectionString = "Pwd=private;Host=pg" };
+        var main = new DbConnectionConfig { DbType = DbType.PostgreSQL, ConnectionString = "DataSource=private" };
         var exception = Assert.Throws<InvalidOperationException>(() => MainDatabaseConnectionGuard.EnsureMainDatabase(main));
         Assert.DoesNotContain("private", exception.ToString());
     }

@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Client.Api.Services.PackageVersion;
 using GameFrameX.Client.Api.Services;
 using GameFrameX.Core.Enum;
@@ -16,7 +17,7 @@ namespace GameFrameX.Core.Tests.ClientApi;
 /// </summary>
 public sealed class GameAppPackageResolverInheritanceTests : IDisposable
 {
-    private readonly List<string> _dbPaths = new();
+    private readonly List<PostgresTestDatabase> _databases = new();
 
     [Fact]
     public void Resolve_InheritChild_ReturnsMasterName()
@@ -143,13 +144,13 @@ public sealed class GameAppPackageResolverInheritanceTests : IDisposable
 
     private ConnectionConfig CreateConfig(string configId)
     {
-        var dbPath = Path.Combine(Path.GetTempPath(), $"gfx_pkg_resolver_{configId}_{Guid.NewGuid():N}.db");
-        _dbPaths.Add(dbPath);
+        var database = PostgresTestDatabase.CreateRequired();
+        _databases.Add(database);
         var config = new ConnectionConfig
         {
             ConfigId = configId,
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={dbPath}",
+            DbType = DbType.PostgreSQL,
+            ConnectionString = database.ConnectionString,
             IsAutoCloseConnection = true
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
@@ -159,12 +160,9 @@ public sealed class GameAppPackageResolverInheritanceTests : IDisposable
 
     public void Dispose()
     {
-        foreach (var dbPath in _dbPaths)
+        foreach (var database in _databases)
         {
-            if (File.Exists(dbPath))
-            {
-                File.Delete(dbPath);
-            }
+            database.Dispose();
         }
     }
 

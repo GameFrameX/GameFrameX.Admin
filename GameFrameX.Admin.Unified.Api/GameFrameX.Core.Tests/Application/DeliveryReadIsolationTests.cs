@@ -126,7 +126,7 @@ public sealed class DeliveryReadIsolationTests
     {
         public readonly global::System.Collections.Concurrent.ConcurrentQueue<QuerySample> Queries = new();
 
-        public Fixture() : base(true, "c412_delivery_reads")
+        public Fixture() : base("c412_delivery_reads")
         {
         }
 

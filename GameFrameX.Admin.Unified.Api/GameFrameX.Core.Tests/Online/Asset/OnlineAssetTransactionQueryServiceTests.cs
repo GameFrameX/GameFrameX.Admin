@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Core.Tests.Application;
 using GameFrameX.Application.GmCenter.Asset;
 using GameFrameX.Application.GmCenter.Asset.Dto;
@@ -17,7 +18,7 @@ public sealed class OnlineAssetTransactionQueryServiceTests : IDisposable
 {
     private const string DetailRoute = "api/onlineAssetTransactionQuery/detail";
     private readonly ReadServiceTestAuthorization _authorization;
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"asset_detail_{Guid.NewGuid():N}.db");
+    private readonly PostgresTestDatabase _postgres = PostgresTestDatabase.CreateRequired();
     private readonly SqlSugarScope _scopeOwner;
     private readonly SqlSugarScopeProvider _db;
 
@@ -26,8 +27,8 @@ public sealed class OnlineAssetTransactionQueryServiceTests : IDisposable
         var config = new ConnectionConfig
         {
             ConfigId = "main",
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}"
+            DbType = DbType.PostgreSQL,
+            ConnectionString = _postgres.ConnectionString
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
@@ -137,9 +138,6 @@ public sealed class OnlineAssetTransactionQueryServiceTests : IDisposable
     {
         _authorization.Dispose();
         _scopeOwner.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _postgres.Dispose();
     }
 }

@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Application.Platform.Email;
 using GameFrameX.Entity.Business.ClientApiConfig;
 using GameFrameX.Entity.System;
@@ -8,15 +9,15 @@ namespace GameFrameX.Core.Tests.Email;
 
 public class EmailProviderSelectorTests : IDisposable
 {
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"email_provider_selector_{Guid.NewGuid():N}.db");
+    private readonly PostgresTestDatabase _postgres = PostgresTestDatabase.CreateRequired();
     private readonly SqlSugarScope _db;
 
     public EmailProviderSelectorTests()
     {
         _db = new SqlSugarScope(new ConnectionConfig
         {
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
+            DbType = DbType.PostgreSQL,
+            ConnectionString = _postgres.ConnectionString,
             InitKeyType = InitKeyType.Attribute,
             IsAutoCloseConnection = true
         });
@@ -178,9 +179,6 @@ public class EmailProviderSelectorTests : IDisposable
     public void Dispose()
     {
         _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _postgres.Dispose();
     }
 }

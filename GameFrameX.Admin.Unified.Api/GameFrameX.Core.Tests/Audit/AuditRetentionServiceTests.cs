@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Core.Cache;
 using GameFrameX.Core.Tests.System;
 using GameFrameX.Application.Audit.Retention;
@@ -17,7 +18,7 @@ public sealed class AuditRetentionServiceTests : IDisposable
 {
     private const long SecondsPerDay = 24 * 60 * 60;
 
-    private readonly List<string> _dbPaths = new();
+    private readonly List<PostgresTestDatabase> _databases = new();
 
     [Fact]
     public async Task ExecuteAsync_ArchivesExpiredRowsAndKeepsFreshRows()
@@ -188,16 +189,16 @@ public sealed class AuditRetentionServiceTests : IDisposable
     private SqlSugarScope CreateScope()
     {
         SqlSugarCache.Configure(new FakeCache());
-        var dbPath = Path.Combine(Path.GetTempPath(), $"gfx_admin_audit_retention_{Guid.NewGuid():N}.db");
-        _dbPaths.Add(dbPath);
+        var database = PostgresTestDatabase.CreateRequired();
+        _databases.Add(database);
         var config = new DbConnectionConfig
         {
             ConfigId = SqlSugarConst.MainConfigId,
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={dbPath}",
+            DbType = DbType.PostgreSQL,
+            ConnectionString = database.ConnectionString,
             DbSettings = new DbSettings
             {
-                EnableInitDb = true,
+                EnableInitDb = false,
                 EnableDiffLog = false
             },
             TableSettings = new TableSettings
@@ -217,15 +218,9 @@ public sealed class AuditRetentionServiceTests : IDisposable
 
     public void Dispose()
     {
-        foreach (var dbPath in _dbPaths)
+        foreach (var database in _databases)
         {
-            try
-            {
-                File.Delete(dbPath);
-            }
-            catch (IOException)
-            {
-            }
+            database.Dispose();
         }
     }
 }

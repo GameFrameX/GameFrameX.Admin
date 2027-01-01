@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Core.Tests.Application;
 using Mapster;
 using System.Threading;
@@ -18,7 +19,7 @@ namespace GameFrameX.Core.Tests.Logging;
 /// </summary>
 public sealed class LogPageSearchKeyFilterTests : IDisposable
 {
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"gfx_log_searchkey_{Guid.NewGuid():N}.db");
+    private readonly PostgresTestDatabase _postgres = PostgresTestDatabase.CreateRequired();
     private readonly SqlSugarScope _db;
     private readonly AuditLogTestAuthorization _authorization;
     private bool _platform;
@@ -31,8 +32,8 @@ public sealed class LogPageSearchKeyFilterTests : IDisposable
     {
         var config = new ConnectionConfig
         {
-            ConfigId = "main", DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}"
+            ConfigId = "main", DbType = DbType.PostgreSQL,
+            ConnectionString = _postgres.ConnectionString
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _db = new SqlSugarScope(new List<ConnectionConfig> { config });
@@ -54,10 +55,7 @@ public sealed class LogPageSearchKeyFilterTests : IDisposable
     {
         _authorization.Dispose();
         _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _postgres.Dispose();
     }
 
     [Fact]

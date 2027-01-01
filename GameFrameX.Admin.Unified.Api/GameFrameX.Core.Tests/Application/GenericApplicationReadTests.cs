@@ -57,7 +57,7 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
 
     public sealed class Fixture : AuthorizationPipelineTestSuite.PipelineFixture, IAsyncLifetime
     {
-        public Fixture() : base(true, "c412_query")
+        public Fixture() : base("c412_query")
         {
         }
 

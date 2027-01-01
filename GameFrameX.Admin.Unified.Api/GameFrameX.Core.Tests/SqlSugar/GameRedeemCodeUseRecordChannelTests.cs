@@ -8,19 +8,19 @@ namespace GameFrameX.Core.Tests.SqlSugar;
 /// <summary>
 ///  / 回归测试：复刻 GameRedeemCodeUseRecordService.BuildPageQuery 的查询形状
 /// （区服 + 兑换码(Code+AreaId) + 渠道 三重 LeftJoin，新增 input.ChannelId WhereIF 与 ChannelId/ChannelName 投影）。
-/// 用 Sqlite 内存文件库 + ConfigureBaseFilters 做端到端查询验证。
+/// 用 PostgreSQL 独立测试库 + ConfigureBaseFilters 做端到端查询验证。
 /// </summary>
 public sealed class GameRedeemCodeUseRecordChannelTests : IDisposable
 {
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"redeemcode_channel_{Guid.NewGuid():N}.db");
+    private readonly PostgresTestDatabase _postgres = PostgresTestDatabase.CreateRequired();
     private readonly SqlSugarScope _db;
 
     public GameRedeemCodeUseRecordChannelTests()
     {
         var config = new ConnectionConfig
         {
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}"
+            DbType = DbType.PostgreSQL,
+            ConnectionString = _postgres.ConnectionString
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _db = new SqlSugarScope(config);
@@ -170,9 +170,6 @@ public sealed class GameRedeemCodeUseRecordChannelTests : IDisposable
     public void Dispose()
     {
         _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _postgres.Dispose();
     }
 }

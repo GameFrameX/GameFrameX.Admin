@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using System.Text;
 using GameFrameX.Application.ClientDelivery.FeatureSwitch;
 using GameFrameX.Core.Const;
@@ -28,8 +29,7 @@ namespace GameFrameX.Core.Tests.HubApi;
 /// </summary>
 public sealed class FeatureSwitchSyncControllerTests : IDisposable
 {
-    private readonly string _mainDbPath = Path.Combine(Path.GetTempPath(), $"gfx_hub_switch_main_{Guid.NewGuid():N}.db");
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"gfx_hub_switch_{Guid.NewGuid():N}.db");
+    private readonly PostgresTestDatabase _postgres = PostgresTestDatabase.CreateRequired();
     private readonly SqlSugarScope _mainDb;
 
     public FeatureSwitchSyncControllerTests()
@@ -37,8 +37,8 @@ public sealed class FeatureSwitchSyncControllerTests : IDisposable
         var config = new ConnectionConfig
         {
             ConfigId = "main",
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_mainDbPath}"
+            DbType = DbType.PostgreSQL,
+            ConnectionString = _postgres.ConnectionString
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _mainDb = new SqlSugarScope(config);
@@ -238,13 +238,7 @@ public sealed class FeatureSwitchSyncControllerTests : IDisposable
     public void Dispose()
     {
         _mainDb.Dispose();
-        foreach (var path in new[] { _mainDbPath, _dbPath })
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
+        _postgres.Dispose();
 
         GC.SuppressFinalize(this);
     }

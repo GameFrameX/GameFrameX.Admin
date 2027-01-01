@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using System.Collections.Generic;
 using System.Globalization;
 using GameFrameX.Application.ServerCenter.Online;
@@ -16,7 +17,7 @@ public sealed class OnlineScopeContextFactoryTests : IDisposable
     private const long Area1001 = 2001;
     private const long Area2001 = 3001;
 
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"online_scope_{Guid.NewGuid():N}.db");
+    private readonly PostgresTestDatabase _postgres = PostgresTestDatabase.CreateRequired();
     private readonly SqlSugarScope _scopeOwner;
     private readonly SqlSugarScopeProvider _db;
 
@@ -30,8 +31,8 @@ public sealed class OnlineScopeContextFactoryTests : IDisposable
         var config = new ConnectionConfig
         {
             ConfigId = "online-scope",
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}"
+            DbType = DbType.PostgreSQL,
+            ConnectionString = _postgres.ConnectionString
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _scopeOwner = new SqlSugarScope(new List<ConnectionConfig> { config });
@@ -101,9 +102,6 @@ public sealed class OnlineScopeContextFactoryTests : IDisposable
     public void Dispose()
     {
         _scopeOwner.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _postgres.Dispose();
     }
 }

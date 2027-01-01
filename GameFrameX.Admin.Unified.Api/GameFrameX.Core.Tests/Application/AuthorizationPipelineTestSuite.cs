@@ -45,7 +45,7 @@ using SqlSugar;
 namespace GameFrameX.Core.Tests.Application;
 
 /// <summary>
-/// 授权管线断言集合。由 SQLite 与 PostgreSQL 两个具体测试类各跑一遍，断言完全一致。
+/// 授权管线断言集合。所有场景均使用独占 PostgreSQL 数据库。
 /// </summary>
 public abstract class AuthorizationPipelineTestSuite
 {
@@ -744,10 +744,10 @@ public abstract class AuthorizationPipelineTestSuite
         private readonly string _unavailableReason = string.Empty;
         private AuthorizationPipelineDatabase? _database;
 
-        protected PipelineFixture(bool usePostgres = false, string databasePrefix = "gfx_test")
+        protected PipelineFixture(string databasePrefix = "gfx_test")
         {
             PostgresTestDatabase? postgres = null;
-            if (usePostgres && !PostgresTestDatabase.TryCreate(out postgres, out _unavailableReason, databasePrefix))
+            if (!PostgresTestDatabase.TryCreate(out postgres, out _unavailableReason, databasePrefix))
             {
                 return;
             }

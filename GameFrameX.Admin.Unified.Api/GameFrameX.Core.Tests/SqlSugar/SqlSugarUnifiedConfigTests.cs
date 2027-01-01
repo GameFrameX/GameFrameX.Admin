@@ -4,8 +4,15 @@ using GameFrameX.Foundation.Orm.Attribute;
 
 namespace GameFrameX.Core.Tests.SqlSugar;
 
-public class SqlSugarUnifiedConfigTests
+public class SqlSugarUnifiedConfigTests : IDisposable
 {
+    private readonly PostgresTestDatabase _postgres = PostgresTestDatabase.CreateRequired();
+
+    public void Dispose()
+    {
+        _postgres.Dispose();
+    }
+
     // --- ConfigureBaseSettings ---
 
     [Fact]
@@ -34,8 +41,8 @@ public class SqlSugarUnifiedConfigTests
     {
         var config = new ConnectionConfig
         {
-            DbType = DbType.Sqlite,
-            ConnectionString = "DataSource=:memory:",
+            DbType = DbType.PostgreSQL,
+            ConnectionString = _postgres.ConnectionString,
             IsAutoCloseConnection = true
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
@@ -75,8 +82,8 @@ public class SqlSugarUnifiedConfigTests
     {
         var config = new ConnectionConfig
         {
-            DbType = DbType.Sqlite,
-            ConnectionString = "DataSource=:memory:",
+            DbType = DbType.PostgreSQL,
+            ConnectionString = _postgres.ConnectionString,
             IsAutoCloseConnection = true
         };
         using (var scope = new SqlSugarScope(config))
@@ -95,8 +102,8 @@ public class SqlSugarUnifiedConfigTests
     {
         var config = new ConnectionConfig
         {
-            DbType = DbType.Sqlite,
-            ConnectionString = "DataSource=:memory:",
+            DbType = DbType.PostgreSQL,
+            ConnectionString = _postgres.ConnectionString,
             IsAutoCloseConnection = true
         };
         using (var scope = new SqlSugarScope(config))

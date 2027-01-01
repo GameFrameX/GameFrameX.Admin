@@ -10,7 +10,7 @@ using SqlSugar;
 
 namespace GameFrameX.Core.Tests.Online.Asset;
 
-//  / （vault:）资产域 Service 单测共享基座：SQLite 专属 ConfigId 隔离 + IOnlineServerClient fake +
+//  / （vault:）资产域 Service 单测共享基座：PostgreSQL 独立数据库和 ConfigId 隔离 + IOnlineServerClient fake +
 // GameApp/Area 作用域种子 + 当前用户上下文构造。各 Service 测试只关心断言本身，不重复构造基座。
 //
 //  命名对齐守护：本文件以「共享基座」单一类型 `OnlineAssetTestSupport` 立名；

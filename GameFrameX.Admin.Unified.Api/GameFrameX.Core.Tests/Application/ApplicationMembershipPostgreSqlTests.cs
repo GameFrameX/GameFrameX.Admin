@@ -259,9 +259,17 @@ public sealed class ApplicationMembershipPostgreSqlTests
             };
             using (var host = new ApplicationTestHost(config))
             {
-                await ApplicationMembershipConcurrencyTests.SeedAccountsAsync(host);
+                await SeedAccountsAsync(host);
                 await scenario(host);
             }
         }
+    }
+
+    private static async Task SeedAccountsAsync(ApplicationTestHost host)
+    {
+        await host.SeedBusinessUserAsync(ApplicationTestHost.OperatorA, "operator-a");
+        await host.SeedBusinessUserAsync(ApplicationTestHost.OperatorB, "operator-b");
+        await host.SeedBusinessUserAsync(ApplicationTestHost.Member, "member");
+        await host.SeedSuperAdministratorAsync(ApplicationTestHost.SuperAdministrator, "root");
     }
 }

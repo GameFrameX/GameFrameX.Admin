@@ -8,6 +8,9 @@
 gfx-doc
 gfx-doc/vault
 scripts
+!/scripts/
+/scripts/*
+!/scripts/test-postgresql.sh
 
 # C199: 禁止 Google Cloud 凭证文件入库（凭证仅运行时注入，参见 GooglePlayApiManager）
 GameFrameX.Client.Api/Google/*.json

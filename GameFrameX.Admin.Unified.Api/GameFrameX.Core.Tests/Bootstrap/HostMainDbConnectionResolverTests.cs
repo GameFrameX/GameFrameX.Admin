@@ -100,8 +100,8 @@ public class HostMainDbConnectionResolverTests
                 var main = HostMainDbConnectionResolver.Resolve(configuration, baseDir);
 
                 Assert.Equal("main", main.ConfigId?.ToString());
-                Assert.Equal(DbType.Sqlite, main.DbType);
-                Assert.Equal("DataSource=./db/shared-default.db;", main.ConnectionString);
+                Assert.Equal(DbType.PostgreSQL, main.DbType);
+                Assert.Equal("Host=localhost;Database=shared_default;", main.ConnectionString);
             });
         }
         finally
@@ -143,7 +143,7 @@ public class HostMainDbConnectionResolverTests
         Directory.CreateDirectory(Path.Combine(baseDir, "Configuration"));
         File.WriteAllText(
             Path.Combine(baseDir, "Configuration", "Database.json"),
-            "{\"DbConnection\":{\"DbType\":\"Sqlite\",\"ConnectionString\":\"DataSource=./db/shared-default.db;\"}}");
+            "{\"DbConnection\":{\"DbType\":\"PostgreSQL\",\"ConnectionString\":\"Host=localhost;Database=shared_default;\"}}");
         return baseDir;
     }
 

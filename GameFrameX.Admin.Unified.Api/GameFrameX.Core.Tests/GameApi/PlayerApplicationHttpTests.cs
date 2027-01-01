@@ -19,7 +19,7 @@ using Microsoft.Extensions.Options;
 
 namespace GameFrameX.Core.Tests.GameApi;
 
-/// <summary>经真实 MVC、HMAC、JWT 和临时 SQLite 验证存档 HTTP 归属，不依赖已运行宿主。</summary>
+/// <summary>经真实 MVC、HMAC、JWT 和临时 PostgreSQL 验证存档 HTTP 归属，不依赖已运行宿主。</summary>
 public sealed class PlayerApplicationHttpTests
 {
     private static long _nonce;

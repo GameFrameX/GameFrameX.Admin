@@ -55,8 +55,8 @@ public class DbInitSettingsDefaultTests
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["DbConnection:DbType"] = "Sqlite",
-                ["DbConnection:ConnectionString"] = "DataSource=./db/GameFrameX.Admin.db;"
+                ["DbConnection:DbType"] = "PostgreSQL",
+                ["DbConnection:ConnectionString"] = "Host=localhost;Database=admin;"
             })
             .Build();
 

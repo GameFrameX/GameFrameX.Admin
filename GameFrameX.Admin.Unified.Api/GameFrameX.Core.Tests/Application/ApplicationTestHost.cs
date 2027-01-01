@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using System.Security.Claims;
 using GameFrameX.Application.SeedData.System;
 using GameFrameX.Core.Bootstrap;
@@ -27,7 +28,7 @@ namespace GameFrameX.Core.Tests.Application;
 
 /// <summary>
 /// 应用授权测试宿主：真实 SqlSugar 单主库（建表 + 菜单种子 + 首装引导）+ 真实服务实例 + 可切换的登录态。
-/// 默认使用 SQLite 临时文件库；传入 PostgreSQL 连接配置时使用同一个真实实例。
+/// 默认独占 PostgreSQL 测试库，传入连接配置时由调用方管理数据库。
 /// </summary>
 public sealed class ApplicationTestHost : IDisposable
 {
@@ -57,7 +58,7 @@ public sealed class ApplicationTestHost : IDisposable
 
     private DbConnectionConfig _config = null!;
     private readonly List<IDisposable> _sessions = new();
-    private readonly List<string> _dbPaths = new();
+    private readonly PostgresTestDatabase? _ownedDatabase;
 
     private readonly ApplicationTestHttpContextAccessor _httpContextAccessor = new()
     {
@@ -67,18 +68,19 @@ public sealed class ApplicationTestHost : IDisposable
     public ApplicationTestHost()
     {
         SqlSugarCache.Configure(new FakeCache());
-        var dbPath = Path.Combine(Path.GetTempPath(), $"gfx_application_{Guid.NewGuid():N}.db");
-        _dbPaths.Add(dbPath);
-        Initialize(new DbConnectionConfig
+        _ownedDatabase = PostgresTestDatabase.CreateRequired();
+        try
         {
-            ConfigId = "main",
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={dbPath}",
-            DbSettings = new DbSettings { EnableInitDb = true, EnableDiffLog = false },
-            TableSettings = new TableSettings { EnableInitTable = true, EnableIncreTable = false },
-            SeedSettings = new SeedSettings { EnableInitSeed = true, EnableIncreSeed = false },
-            AopEvents = new AopEvents { DataExecuting = SqlSugarAopHelper.HandleBaseAudit }
-        });
+            var config = _ownedDatabase.BuildDbConfig("main", true);
+            config.DbSettings.EnableDiffLog = false;
+            config.AopEvents = new AopEvents { DataExecuting = SqlSugarAopHelper.HandleBaseAudit };
+            Initialize(config);
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
     }
 
     /// <summary>
@@ -272,13 +274,7 @@ public sealed class ApplicationTestHost : IDisposable
         }
 
         (Db as IDisposable)?.Dispose();
-        foreach (var dbPath in _dbPaths)
-        {
-            if (File.Exists(dbPath))
-            {
-                File.Delete(dbPath);
-            }
-        }
+        _ownedDatabase?.Dispose();
     }
 
     /// <summary>

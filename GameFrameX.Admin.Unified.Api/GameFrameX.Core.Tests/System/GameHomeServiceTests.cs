@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using System.Net;
 using GameFrameX.Application.Dashboard.GameHome;
 using GameFrameX.Core.Exceptions;
@@ -14,12 +15,12 @@ namespace GameFrameX.Core.Tests.System;
 
 // C175：GetOnlineAsync 从全局 GameServerOptions.HttpRootUrl 改为按启用区服的 Control 能力前缀聚合。
 // C321：getOnline/overview/onlineTrend 直接经主库连接查询；平台面（无区服上下文）抛 BusinessException 明确语义。
-// 用 Sqlite 双库 SqlSugarScope 种子数据，伪造 HttpMessageHandler 验证聚合、降级、计数与趋势桶行为。
+// 用 PostgreSQL 双库 SqlSugarScope 种子数据，伪造 HttpMessageHandler 验证聚合、降级、计数与趋势桶行为。
 public class GameHomeServiceTests : IDisposable
 {
     private const string ConfigId = "main";
 
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"game_home_{Guid.NewGuid():N}.db");
+    private readonly PostgresTestDatabase _postgres = PostgresTestDatabase.CreateRequired();
     private readonly SqlSugarScope _db;
     private readonly FakeDbConnectionProvider _dbProvider;
     private readonly ReadServiceTestAuthorization _authorization;
@@ -33,10 +34,10 @@ public class GameHomeServiceTests : IDisposable
         var config = new DbConnectionConfig
         {
             ConfigId = ConfigId,
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbPath}",
+            DbType = DbType.PostgreSQL,
+            ConnectionString = _postgres.ConnectionString,
             IsAutoCloseConnection = true,
-            DbSettings = new DbSettings { EnableInitDb = true },
+            DbSettings = new DbSettings { EnableInitDb = false },
             TableSettings = new TableSettings { EnableInitTable = true, EnableIncreTable = false },
             SeedSettings = new SeedSettings { EnableInitSeed = false, EnableIncreSeed = false }
         };
@@ -360,10 +361,7 @@ public class GameHomeServiceTests : IDisposable
     {
         _authorization.Dispose();
         _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _postgres.Dispose();
     }
 
     private sealed class StubHttpClientFactory : IHttpClientFactory

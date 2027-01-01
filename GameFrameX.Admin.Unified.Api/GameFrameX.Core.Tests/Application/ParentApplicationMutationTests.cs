@@ -20,7 +20,7 @@ public sealed class ParentApplicationMutationTests
 
     private sealed class Fixture : AuthorizationPipelineTestSuite.PipelineFixture
     {
-        public Fixture(bool postgres) : base(postgres, "gfx_parent_mutation")
+        public Fixture() : base("gfx_parent_mutation")
         {
         }
 
@@ -71,15 +71,12 @@ public sealed class ParentApplicationMutationTests
     }
 
     [SkippableTheory]
-    [InlineData(false, "player")]
-    [InlineData(true, "player")]
-    [InlineData(false, "appeal")]
-    [InlineData(true, "appeal")]
-    [InlineData(false, "redemption")]
-    [InlineData(true, "redemption")]
-    public async Task ParentWrites_ValidateOldAndNewParents_KeepRowsAndRollbackMixedBatch(bool postgres, string kind)
+    [InlineData("player")]
+    [InlineData("appeal")]
+    [InlineData("redemption")]
+    public async Task ParentWrites_ValidateOldAndNewParents_KeepRowsAndRollbackMixedBatch(string kind)
     {
-        var fixture = new Fixture(postgres);
+        var fixture = new Fixture();
         try
         {
             await fixture.PrepareAsync();
@@ -115,12 +112,10 @@ public sealed class ParentApplicationMutationTests
         }
     }
 
-    [SkippableTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ActualInheritedPlayerCreate_ValidatesExactParentBeforeInsert(bool postgres)
+    [Fact]
+    public async Task ActualInheritedPlayerCreate_ValidatesExactParentBeforeInsert()
     {
-        var fixture = new Fixture(postgres);
+        var fixture = new Fixture();
         try
         {
             await fixture.PrepareAsync();
@@ -168,7 +163,7 @@ public sealed class ParentApplicationMutationTests
     [SkippableFact]
     public async Task Postgres_ParentOwnershipChangeAfterRead_MakesMutationConflictAtCommit()
     {
-        var fixture = new Fixture(true);
+        var fixture = new Fixture();
         try
         {
             await fixture.PrepareAsync();

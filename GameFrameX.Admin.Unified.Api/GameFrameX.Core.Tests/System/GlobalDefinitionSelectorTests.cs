@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Application.Platform.GlobalLanguage;
 using GameFrameX.Application.Platform.GlobalPlatform;
 using GameFrameX.Core.BaseInputOutput;
@@ -9,24 +10,27 @@ namespace GameFrameX.Core.Tests.System;
 
 public sealed class GlobalDefinitionSelectorTests : IDisposable
 {
-    private readonly string _databasePath = Path.Combine(Path.GetTempPath(), $"global_definition_selector_{Guid.NewGuid():N}.db");
+    private readonly PostgresTestDatabase _postgres = PostgresTestDatabase.CreateRequired();
     private readonly SqlSugarScope _database;
 
     public GlobalDefinitionSelectorTests()
     {
         var configuration = new ConnectionConfig
         {
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_databasePath}"
+            DbType = DbType.PostgreSQL,
+            ConnectionString = _postgres.ConnectionString
         };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(configuration);
+        // 只在这个测试库中允许历史平台记录缺少描述。
+        configuration.ConfigureExternalServices.EntityService += (property, column) =>
+        {
+            if (property.DeclaringType == typeof(GlobalPlatformEntity) && property.Name == nameof(GlobalPlatformEntity.Description))
+            {
+                column.IsNullable = true;
+            }
+        };
         _database = new SqlSugarScope(configuration);
         _database.CodeFirst.InitTables(typeof(GlobalLanguageEntity), typeof(GlobalPlatformEntity));
-        // 仅重建测试库的平台表以允许描述为空，生产实体映射保持不变。
-        var platformTable = _database.EntityMaintenance.GetTableName<GlobalPlatformEntity>();
-        var tableDefinition = _database.Ado.GetString($"SELECT sql FROM sqlite_master WHERE name = '{platformTable}'");
-        _database.Ado.ExecuteCommand($"DROP TABLE {platformTable}");
-        _database.Ado.ExecuteCommand(tableDefinition.Replace("NOT NULL", string.Empty, StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -184,9 +188,6 @@ public sealed class GlobalDefinitionSelectorTests : IDisposable
     public void Dispose()
     {
         _database.Dispose();
-        if (File.Exists(_databasePath))
-        {
-            File.Delete(_databasePath);
-        }
+        _postgres.Dispose();
     }
 }

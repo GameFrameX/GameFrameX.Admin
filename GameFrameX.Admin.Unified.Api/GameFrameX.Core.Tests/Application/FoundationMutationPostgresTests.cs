@@ -754,7 +754,7 @@ public sealed class FoundationMutationPostgresTests : IClassFixture<FoundationMu
         public long MutationRole { get; private set; }
         private string? _filesPath;
 
-        public Fixture() : base(true, "c411_foundation")
+        public Fixture() : base("c411_foundation")
         {
         }
 

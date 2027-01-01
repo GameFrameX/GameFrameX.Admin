@@ -19,7 +19,7 @@ public sealed class CatalogUpgradePostgresTests
 
     private sealed class Fixture : AuthorizationPipelineTestSuite.PipelineFixture
     {
-        public Fixture() : base(true, "catalog_upgrade")
+        public Fixture() : base("catalog_upgrade")
         {
         }
     }

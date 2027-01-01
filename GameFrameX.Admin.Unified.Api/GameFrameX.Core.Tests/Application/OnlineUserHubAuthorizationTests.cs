@@ -45,12 +45,10 @@ public sealed class OnlineUserHubAuthorizationTests
         new("SendUsers", "api/systemmessage/sendusers", 861004, 862004)
     };
 
-    [SkippableTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ZeroGrantAndNonPlatformCallers_AllPushMethodsRejectedWithoutSideEffects(bool postgres)
+    [Fact]
+    public async Task ZeroGrantAndNonPlatformCallers_AllPushMethodsRejectedWithoutSideEffects()
     {
-        using (var fixture = await HubTestFixture.CreateAsync(postgres))
+        using (var fixture = await HubTestFixture.CreateAsync())
         {
             var unauthorizedPrincipals = new[]
             {
@@ -77,12 +75,10 @@ public sealed class OnlineUserHubAuthorizationTests
         }
     }
 
-    [SkippableTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task PlatformAuthorizedAndActiveSuperAdmin_AllPushMethodsSucceed(bool postgres)
+    [Fact]
+    public async Task PlatformAuthorizedAndActiveSuperAdmin_AllPushMethodsSucceed()
     {
-        using (var fixture = await HubTestFixture.CreateAsync(postgres))
+        using (var fixture = await HubTestFixture.CreateAsync())
         {
             var platformHub = fixture.CreateHub(CreatePrincipal(PlatformSenderUserId, AccountTypeEnum.SystemAdmin));
             foreach (var pushCase in RealPushCases)
@@ -106,12 +102,10 @@ public sealed class OnlineUserHubAuthorizationTests
         }
     }
 
-    [SkippableTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task PlatformRoleWithSingleAction_CannotInvokeOtherPushMethods(bool postgres)
+    [Fact]
+    public async Task PlatformRoleWithSingleAction_CannotInvokeOtherPushMethods()
     {
-        using (var fixture = await HubTestFixture.CreateAsync(postgres))
+        using (var fixture = await HubTestFixture.CreateAsync())
         {
             var hub = fixture.CreateHub(CreatePrincipal(SingleActionPlatformUserId, AccountTypeEnum.SystemAdmin));
 
@@ -193,16 +187,9 @@ public sealed class OnlineUserHubAuthorizationTests
             _messageService = new SystemMessageService(_cacheService, new NoOpSystemEmailSender(), HubSpy);
         }
 
-        public static async Task<HubTestFixture> CreateAsync(bool postgres)
+        public static async Task<HubTestFixture> CreateAsync()
         {
-            PostgresTestDatabase? pg = null;
-            if (postgres)
-            {
-                var available = PostgresTestDatabase.TryCreate(out pg, out var reason, "c412_hub_auth");
-                Skip.IfNot(available, reason);
-            }
-
-            var database = new AuthorizationPipelineDatabase(pg);
+            var database = new AuthorizationPipelineDatabase(PostgresTestDatabase.CreateRequired("c412_hub_auth"));
             try
             {
                 await database.SeedBusinessUserAsync(ZeroGrantUserId, "hub-zero-grant");

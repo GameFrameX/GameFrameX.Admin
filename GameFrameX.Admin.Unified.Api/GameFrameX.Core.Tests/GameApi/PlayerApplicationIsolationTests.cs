@@ -18,7 +18,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace GameFrameX.Core.Tests.GameApi;
 
-/// <summary>真实 SqlSugar/SQLite 的双应用玩家业务回归，不依赖现有服务或数据库。</summary>
+/// <summary>真实 SqlSugar/PostgreSQL 的双应用玩家业务回归，不依赖现有服务或数据库。</summary>
 public sealed class PlayerApplicationIsolationTests
 {
     private const long User = 81001;

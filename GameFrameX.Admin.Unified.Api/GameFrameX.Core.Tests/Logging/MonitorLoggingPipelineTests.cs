@@ -1,3 +1,4 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Core.Service.Application;
 using GameFrameX.Core.Tests.Application;
 using System.Net;
@@ -39,7 +40,7 @@ namespace GameFrameX.Core.Tests.Logging;
 /// <summary>
 /// Monitor 日志采集与调度管线回归守护测试（真实 HTTP → 行落库）：
 /// TestServer 挂真实 <see cref="LoggingSetup.AddLoggingSetup"/>（Monitor 过滤器 + 调度队列 + 文件/数据库/ES Sink），
-/// SqlSugar sqlite 主库（main）+ 第二业务库（1001）双连接，覆盖三表分流、 分表路由、 动态开关、
+/// SqlSugar PostgreSQL 主库（main）+ 第二业务库（1001）双连接，覆盖三表分流、 分表路由、 动态开关、
 /// sys_oplog 门控、[SuppressMonitor] 豁免、数据校验短路与 data/logs 文件生成。防复发锚点：
 /// 历史框架退役（2026-07-27）后全库 *_log_* 表零写入的事故不允许再次静默发生。
 /// </summary>
@@ -53,7 +54,7 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
     private const string TestSchemaName = "TestScheme";
 
     private readonly string _contentRoot;
-    private readonly List<string> _dbPaths = new();
+    private readonly List<PostgresTestDatabase> _databases = new();
     private SqlSugarScope _db = null!;
     private IHost _host = null!;
 
@@ -106,12 +107,9 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
             _host.Dispose();
         }
 
-        foreach (var dbPath in _dbPaths)
+        foreach (var database in _databases)
         {
-            if (File.Exists(dbPath))
-            {
-                File.Delete(dbPath);
-            }
+            database.Dispose();
         }
 
         if (Directory.Exists(_contentRoot))
@@ -576,15 +574,15 @@ public sealed class MonitorLoggingPipelineTests : IAsyncLifetime
 
     private DbConnectionConfig CreateDbConfig(string configId)
     {
-        var dbPath = Path.Combine(Path.GetTempPath(), $"gfx_monitor_{configId}_{Guid.NewGuid():N}.db");
-        _dbPaths.Add(dbPath);
+        var database = PostgresTestDatabase.CreateRequired();
+        _databases.Add(database);
         var config = new DbConnectionConfig
         {
             ConfigId = configId,
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={dbPath}",
+            DbType = DbType.PostgreSQL,
+            ConnectionString = database.ConnectionString,
             IsAutoCloseConnection = true,
-            DbSettings = new DbSettings { EnableInitDb = true },
+            DbSettings = new DbSettings { EnableInitDb = false },
             TableSettings = new TableSettings { EnableInitTable = true, EnableIncreTable = false },
             SeedSettings = new SeedSettings { EnableInitSeed = false, EnableIncreSeed = false }
         };

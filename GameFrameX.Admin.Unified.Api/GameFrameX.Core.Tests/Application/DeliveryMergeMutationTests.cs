@@ -29,7 +29,7 @@ public sealed class DeliveryMergeMutationTests
 
     private sealed class Fixture : AuthorizationPipelineTestSuite.PipelineFixture
     {
-        public Fixture() : base(true, "c411_owner_merge")
+        public Fixture() : base("c411_owner_merge")
         {
         }
 

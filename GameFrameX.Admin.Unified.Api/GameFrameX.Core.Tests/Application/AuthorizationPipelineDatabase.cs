@@ -17,7 +17,8 @@ namespace GameFrameX.Core.Tests.Application;
 
 /// <summary>
 /// 授权管线测试库：按与生产宿主相同的装配链路（<see cref="SqlSugarSetup.SetDbConfig"/> + <see cref="SqlSugarSetup.InitDatabase"/> + 首装引导）建库，
-/// 可落在临时 SQLite 文件或 <see cref="PostgresTestDatabase"/> 新建的专用 PostgreSQL 库上。
+/// 每个夹具持有独立的 PostgreSQL 数据库。
+/// </summary>
 public sealed class AuthorizationPipelineDatabase : IDisposable
 {
     public const long OperatorA = 2001;
@@ -64,40 +65,14 @@ public sealed class AuthorizationPipelineDatabase : IDisposable
     };
 
     private readonly SqlSugarScope _client;
-    private readonly PostgresTestDatabase? _postgres;
-    private readonly string? _sqlitePath;
+    private readonly PostgresTestDatabase _postgres;
 
-    /// <summary>
-    /// 建库并完成首装引导。<paramref name="postgres"/> 为空时落在临时 SQLite 文件。
-    /// </summary>
-    public AuthorizationPipelineDatabase(PostgresTestDatabase? postgres)
+    public AuthorizationPipelineDatabase(PostgresTestDatabase postgres)
     {
         SqlSugarCache.Configure(new FakeCache());
-        DbConnectionConfig config;
-        if (postgres == null)
-        {
-            _sqlitePath = Path.Combine(Path.GetTempPath(), $"gfx_authorization_pipeline_{Guid.NewGuid():N}.db");
-            config = new DbConnectionConfig
-            {
-                ConfigId = "main",
-                DbType = DbType.Sqlite,
-                ConnectionString = $"DataSource={_sqlitePath}",
-                DbSettings = new DbSettings { EnableInitDb = true, EnableDiffLog = false },
-                TableSettings = new TableSettings { EnableInitTable = true, EnableIncreTable = false },
-                SeedSettings = new SeedSettings { EnableInitSeed = true, EnableIncreSeed = false },
-                // 与生产宿主一致：审计列与雪花主键由 AOP 注入。
-                AopEvents = new AopEvents { DataExecuting = SqlSugarAopHelper.HandleBaseAudit }
-            };
-            SqlSugarSetup.SetDbConfig(config);
-            ProviderName = "SQLite";
-        }
-        else
-        {
-            _postgres = postgres;
-            config = postgres.BuildDbConfig("main", true);
-            config.AopEvents = new AopEvents { DataExecuting = SqlSugarAopHelper.HandleBaseAudit };
-            ProviderName = "PostgreSQL";
-        }
+        _postgres = postgres;
+        var config = postgres.BuildDbConfig("main", true);
+        config.AopEvents = new AopEvents { DataExecuting = SqlSugarAopHelper.HandleBaseAudit };
 
         _client = new SqlSugarScope(new List<ConnectionConfig> { config });
         try
@@ -107,16 +82,11 @@ public sealed class AuthorizationPipelineDatabase : IDisposable
         }
         catch
         {
-            // 构造未完成时夹具尚未持有实例，必须在这里释放连接和临时文件。
+            // 构造未完成时夹具尚未持有实例，必须在这里释放连接和临时数据库。
             Dispose();
             throw;
         }
     }
-
-    /// <summary>
-    /// 实际承载本测试库的数据库提供程序名称。
-    /// </summary>
-    public string ProviderName { get; }
 
     public ISqlSugarClient Db => _client;
 
@@ -297,11 +267,7 @@ public sealed class AuthorizationPipelineDatabase : IDisposable
     public void Dispose()
     {
         _client.Dispose();
-        _postgres?.Dispose();
-        if (_sqlitePath != null && File.Exists(_sqlitePath))
-        {
-            File.Delete(_sqlitePath);
-        }
+        _postgres.Dispose();
     }
 
     /// <summary>

@@ -8,7 +8,7 @@ namespace GameFrameX.Core.Tests.SqlSugar;
 
 //  / 回归测试：锁定 5 个 game-business 服务 BuildPageQuery 中此前漂移的过滤字段
 // （PageInput 已声明、Service 此前未应用）。每条测试复刻对应 Service 的 WhereIF 形状，
-// 用 Sqlite 内存文件库 + ConfigureBaseFilters 端到端验证「传值收窄 / 不传全量」契约。
+// 用 PostgreSQL 独立测试库 + ConfigureBaseFilters 端到端验证「传值收窄 / 不传全量」契约。
 // 注：仅复刻过滤形状，省略 SelectAsync<Output>() 投影与 LeftJoin——投影/连接不影响 WHERE 过滤断言。
 
 /// <summary>
@@ -16,12 +16,12 @@ namespace GameFrameX.Core.Tests.SqlSugar;
 /// </summary>
 public sealed class AdvancedQueryUserStatusFilterTests : IDisposable
 {
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"advq_user_{Guid.NewGuid():N}.db");
+    private readonly PostgresTestDatabase _postgres = PostgresTestDatabase.CreateRequired();
     private readonly SqlSugarScope _db;
 
     public AdvancedQueryUserStatusFilterTests()
     {
-        var config = new ConnectionConfig { DbType = DbType.Sqlite, ConnectionString = $"DataSource={_dbPath}" };
+        var config = new ConnectionConfig { DbType = DbType.PostgreSQL, ConnectionString = _postgres.ConnectionString };
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
         _db = new SqlSugarScope(config);
         SqlSugarUnifiedConfig.ConfigureBaseFilters(_db);
@@ -61,7 +61,7 @@ public sealed class AdvancedQueryUserStatusFilterTests : IDisposable
 
     private static GameUserEntity BuildUser(long id, string name, GameUserStatus status, long now)
     {
-        // 非空字符串列全部给占位值，满足 Sqlite NOT NULL 约束（本测试只断言 Status 过滤形状）。
+        // 非空字符串列全部给占位值，满足 PostgreSQL NOT NULL 约束（本测试只断言 Status 过滤形状）。
         return new GameUserEntity
         {
             Id = id, UserName = name, Name = name, Password = "p", Email = name + "@e", EmailPassword = "ep",
@@ -73,9 +73,6 @@ public sealed class AdvancedQueryUserStatusFilterTests : IDisposable
     public void Dispose()
     {
         _db.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
+        _postgres.Dispose();
     }
 }
