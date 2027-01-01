@@ -412,13 +412,28 @@ public sealed class GamePlayerSessionEndpointTests : IDisposable
         }
     }
 
-    [Fact]
-    public async Task ChangeName_UpdatesLocalNameOnlyAfterGameServerAccepts()
+    [Theory]
+    [InlineData("ftp://game.example.test")]
+    [InlineData("http://user@game.example.test")]
+    [InlineData("http://game.example.test?query=1")]
+    [InlineData("https://game.example.test#fragment")]
+    public void PlayerEndpoint_RejectsInvalidAddress(string address)
+    {
+        var area = new GameAreaEntity { HttpManageUrl = address };
+        Assert.Throws<InvalidOperationException>(() => GamePlayerSessionService.BuildPlayerEndpoint(area, "game_player_register"));
+    }
+
+    [Theory]
+    [InlineData("http://game.example.test:28080")]
+    [InlineData("https://game.example.test")]
+    public async Task ChangeName_UpdatesLocalNameOnlyAfterGameServerAccepts(string address)
     {
         using (var database = ClientApiTestDb.CreatePostgres())
         using (var rsa = RSA.Create(2048))
         {
             await SeedAsync(database);
+            await database.MainDb.Updateable<GameAreaEntity>().SetColumns(row => row.HttpManageUrl == address)
+                .Where(row => row.Id == Area).ExecuteCommandAsync();
             var server = new GameServer();
             await using (var host = await StartHostAsync(database, server, new SigningKeys(rsa)))
             using (var client = host.GetTestClient())

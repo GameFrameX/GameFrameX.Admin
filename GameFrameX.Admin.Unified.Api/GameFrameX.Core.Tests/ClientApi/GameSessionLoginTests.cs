@@ -181,6 +181,7 @@ public sealed class GameSessionLoginTests
             }
             else
             {
+                Assert.Equal("http://game.example.test:28080/game/api/game_player_register", request.RequestUri.AbsoluteUri);
                 result = new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new StringContent(JsonSerializer.Serialize(new
@@ -223,6 +224,11 @@ public sealed class GameSessionLoginTests
                 await database.MainDb.Updateable<GameAreaEntity>().SetColumns(row => row.HttpManageUrl == address)
                     .Where(row => row.Id == 901).ExecuteCommandAsync();
                 File.WriteAllText(fixture + ".public", signing.ExportSubjectPublicKeyInfoPem());
+            }
+            else
+            {
+                await database.MainDb.Updateable<GameAreaEntity>().SetColumns(row => row.HttpManageUrl == "http://game.example.test:28080")
+                    .Where(row => row.Id == 901).ExecuteCommandAsync();
             }
 
             database.SeedPackage(701, "game-session", application);

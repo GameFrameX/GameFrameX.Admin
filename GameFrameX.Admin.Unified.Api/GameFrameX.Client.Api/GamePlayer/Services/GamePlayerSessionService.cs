@@ -317,18 +317,25 @@ public sealed class GamePlayerSessionService
                                                                              (row.ActionType == PenaltyActionTypeEnum.Ban || row.ActionType == PenaltyActionTypeEnum.RestrictLogin));
     }
 
+    /// <summary>地址构造器统一校验 HTTP 和 HTTPS，角色操作额外排除内嵌凭据、查询参数和片段。</summary>
+    internal static Uri BuildPlayerEndpoint(GameAreaEntity area, string action)
+    {
+        var endpoint = new Uri(GameServerEndpointUrlBuilder.Build(area, GameServerEndpointKindEnum.ClientDispatch, action));
+        if (endpoint.UserInfo.Length != 0 || endpoint.Query.Length != 0 || endpoint.Fragment.Length != 0)
+        {
+            throw new InvalidOperationException("游戏服角色接口地址不能包含凭据、查询参数或片段。");
+        }
+
+        return endpoint;
+    }
+
     /// <summary>
     /// 改名：先由游戏服明确接受（HTTP 2xx 且回执经 <see cref="JudgeRenameReceipt"/> 判为 <see cref="RenameReceiptVerdict.Accepted"/>），
     /// 再登记本地名称。非 2xx、回执不满足契约、超时或连接失败都视为游戏服未改名，本地名称保持不变。
     /// </summary>
     private async Task<RenameOutcome> RenameAsync(GameAreaEntity area, GamePlayerEntity player, string name, CancellationToken cancellation)
     {
-        var endpoint = new Uri(GameServerEndpointUrlBuilder.Build(area, GameServerEndpointKindEnum.ClientDispatch, ChangeNameAction));
-        if ((endpoint.Scheme != Uri.UriSchemeHttps && !endpoint.IsLoopback) || endpoint.UserInfo.Length != 0 ||
-            endpoint.Query.Length != 0 || endpoint.Fragment.Length != 0)
-        {
-            throw new InvalidOperationException();
-        }
+        var endpoint = BuildPlayerEndpoint(area, ChangeNameAction);
 
         using (var client = clients.CreateClient(nameof(GamePlayerSessionService)))
         using (var content = new StringContent(JsonHelper.Serialize(new PlayerChangeNameRequest(player.Id, name), JsonSerializerOptions.Default),
@@ -486,12 +493,7 @@ public sealed class GamePlayerSessionService
 
     private async Task<GamePlayerEntity?> RegisterAsync(GameLoginIdentityEntity identity, string scope, GameAreaEntity area, CancellationToken cancellation)
     {
-        var endpoint = new Uri(GameServerEndpointUrlBuilder.Build(area, GameServerEndpointKindEnum.ClientDispatch, RegistrationAction));
-        if ((endpoint.Scheme != Uri.UriSchemeHttps && !endpoint.IsLoopback) || endpoint.UserInfo.Length != 0 ||
-            endpoint.Query.Length != 0 || endpoint.Fragment.Length != 0)
-        {
-            throw new InvalidOperationException();
-        }
+        var endpoint = BuildPlayerEndpoint(area, RegistrationAction);
 
         var requestId = Guid.NewGuid().ToString("N");
         var ticket = await SignAsync(identity, scope, area.Id, null, requestId);
