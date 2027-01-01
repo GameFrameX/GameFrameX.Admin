@@ -37,7 +37,7 @@ public class GameAppVersionController : BaseController<GameAppReleaseVersionEnti
     {
         var gameAppVersion = await _matcher.MatchAsync(gameAppVersionRequest);
 
-        if (gameAppVersion == null) return HttpJsonResultData<GameAppVersionResponse>.Error((int)CommonErrorCode.NotFound, ErrorLocalizer.Localize(CommonErrorCode.NotFound));
+        if (gameAppVersion == null) return HttpJsonResultData<GameAppVersionResponse>.Error(CommonErrorCode.NotFound, ErrorLocalizer.Localize(CommonErrorCode.NotFound));
 
         var response = new GameAppVersionResponse();
         response.IsForce = gameAppVersion.IsForce;

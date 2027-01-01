@@ -29,7 +29,7 @@ public sealed class PublicCallbackResolutionMiddleware
         if (!result.IsSuccess)
         {
             await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status404NotFound,
-                HttpJsonResultData<object>.Error((int)CommonErrorCode.NotFound, ErrorLocalizer.Localize(CommonErrorCode.NotFound)));
+                HttpJsonResultData<object>.Error(CommonErrorCode.NotFound, ErrorLocalizer.Localize(CommonErrorCode.NotFound)));
             return;
         }
 
@@ -37,7 +37,7 @@ public sealed class PublicCallbackResolutionMiddleware
         if (routeContext == null)
         {
             await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status400BadRequest,
-                HttpJsonResultData<object>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed)));
+                HttpJsonResultData<object>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed)));
             return;
         }
 

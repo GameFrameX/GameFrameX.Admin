@@ -8,10 +8,10 @@ public sealed class PenaltyLoginBlockedException : Exception
     /// <summary>
     /// 返回给客户端的消息码（对应 <see cref="GameFrameX.Core.Enum.Errors.AccountErrorCode"/>）。
     /// </summary>
-    public int Code { get; }
+    public AccountErrorCode Code { get; }
 
     public PenaltyLoginBlockedException(AccountErrorCode code) : base(Core.Localization.Errors.ErrorLocalizer.Localize(code))
     {
-        Code = (int)code;
+        Code = code;
     }
 }

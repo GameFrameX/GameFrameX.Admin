@@ -982,7 +982,7 @@ public abstract class AuthorizationPipelineTestSuite
         public static async Task<string> UnauthorizedResponseAsync(HttpResponseMessage response)
         {
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-            var payload = HttpJsonResultData<object>.Error((int)AuthErrorCode.TokenExpired, ErrorLocalizer.Localize(AuthErrorCode.TokenExpired));
+            var payload = HttpJsonResultData<object>.Error(AuthErrorCode.TokenExpired, ErrorLocalizer.Localize(AuthErrorCode.TokenExpired));
             var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { Encoder = global::System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
             var expected = JsonSerializer.SerializeToNode(payload, options)!;
             expected.AsObject().Remove("errorCode");

@@ -67,7 +67,7 @@ public sealed class GamePlayerOrderAuthorizationService
         if (packageId <= 0)
         {
             RecordRejection("缺少有效分包");
-            return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error((int)PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
+            return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error(PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
         }
 
         try
@@ -79,30 +79,30 @@ public sealed class GamePlayerOrderAuthorizationService
         {
             RecordRejection(exception.StatusCode == StatusCodes.Status403Forbidden ? "应用归属不可判定" : "分包归属不可判定");
             // 缺少可信应用上下文按归属不可判定；分包不可信按包身份不成立。
-            if (exception.StatusCode == StatusCodes.Status403Forbidden) return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error((int)GamePlayerOrderErrorCode.ScopeMismatch, ErrorLocalizer.Localize(GamePlayerOrderErrorCode.ScopeMismatch));
+            if (exception.StatusCode == StatusCodes.Status403Forbidden) return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error(GamePlayerOrderErrorCode.ScopeMismatch, ErrorLocalizer.Localize(GamePlayerOrderErrorCode.ScopeMismatch));
 
-            return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error((int)PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
+            return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error(PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
         }
 
         var options = _optionsProvider.FindForPackage(applicationId, packageId);
         if (options == null || options.RequirePurchaseEnvelope || string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(Core.Service.Business.SecretCrypto.KeyEnvironmentVariable)))
         {
             RecordRejection("微信配置缺失或无法唯一确定");
-            return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error((int)GamePlayerOrderErrorCode.NotConfigured, ErrorLocalizer.Localize(GamePlayerOrderErrorCode.NotConfigured));
+            return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error(GamePlayerOrderErrorCode.NotConfigured, ErrorLocalizer.Localize(GamePlayerOrderErrorCode.NotConfigured));
         }
 
-        if (string.IsNullOrWhiteSpace(request.Code) || request.Code.Length > 256) return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error((int)AuthErrorCode.AuthorizeInvalid, ErrorLocalizer.Localize(AuthErrorCode.AuthorizeInvalid));
+        if (string.IsNullOrWhiteSpace(request.Code) || request.Code.Length > 256) return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error(AuthErrorCode.AuthorizeInvalid, ErrorLocalizer.Localize(AuthErrorCode.AuthorizeInvalid));
 
         var provider = new WeChatMiniGameLoginProvider(_optionsProvider, _identityClient, _sessionStore);
         var identity = await provider.VerifyCodeAsync(applicationId, packageId, request.Code, context.RequestAborted);
-        if (identity?.SavePaymentSessionAsync == null || identity.PlatformId != options.AppId) return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error((int)AuthErrorCode.AuthorizeInvalid, ErrorLocalizer.Localize(AuthErrorCode.AuthorizeInvalid));
+        if (identity?.SavePaymentSessionAsync == null || identity.PlatformId != options.AppId) return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error(AuthErrorCode.AuthorizeInvalid, ErrorLocalizer.Localize(AuthErrorCode.AuthorizeInvalid));
 
         var db = _users.AsSugarClient();
         var weChatApplicationId = options.AppId;
         if (weChatApplicationId is not { Length: > 0 and <= 128 })
         {
             RecordRejection("微信应用标识无效");
-            return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error((int)GamePlayerOrderErrorCode.NotConfigured, ErrorLocalizer.Localize(GamePlayerOrderErrorCode.NotConfigured));
+            return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error(GamePlayerOrderErrorCode.NotConfigured, ErrorLocalizer.Localize(GamePlayerOrderErrorCode.NotConfigured));
         }
 
         var payer = identity.PayerDigest;
@@ -141,7 +141,7 @@ public sealed class GamePlayerOrderAuthorizationService
             if (rejection != null)
             {
                 RecordRejection(rejection);
-                return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error((int)AuthErrorCode.AuthorizeInvalid, ErrorLocalizer.Localize(AuthErrorCode.AuthorizeInvalid));
+                return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error(AuthErrorCode.AuthorizeInvalid, ErrorLocalizer.Localize(AuthErrorCode.AuthorizeInvalid));
             }
 
             if (binding == null)
@@ -164,11 +164,11 @@ public sealed class GamePlayerOrderAuthorizationService
         }
 
         var user = binding == null ? null : await _users.AsQueryable().FirstAsync(row => row.Id == binding.UserId);
-        if (user == null) return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error((int)AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
+        if (user == null) return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error(AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
 
-        if (user.Status == GameUserStatus.Deleted) return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error((int)AccountErrorCode.AccountDeleting, ErrorLocalizer.Localize(AccountErrorCode.AccountDeleting));
+        if (user.Status == GameUserStatus.Deleted) return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error(AccountErrorCode.AccountDeleting, ErrorLocalizer.Localize(AccountErrorCode.AccountDeleting));
 
-        if (user.Status != GameUserStatus.Active) return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error((int)AccountErrorCode.AccountDisabled, ErrorLocalizer.Localize(AccountErrorCode.AccountDisabled));
+        if (user.Status != GameUserStatus.Active) return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error(AccountErrorCode.AccountDisabled, ErrorLocalizer.Localize(AccountErrorCode.AccountDisabled));
 
         var sessionKeyId = "u2-session-" + Guid.NewGuid().ToString("N");
         context.Response.Headers.CacheControl = "no-store";

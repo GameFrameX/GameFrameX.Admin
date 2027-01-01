@@ -18,7 +18,7 @@ public sealed class MiddlewareResponseWriterTests
         var context = CreateContext();
 
         await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status400BadRequest,
-            HttpJsonResultData<object>.Error((int)TransportErrorCode.DecryptionFailed, ErrorLocalizer.Localize(TransportErrorCode.DecryptionFailed)));
+            HttpJsonResultData<object>.Error(TransportErrorCode.DecryptionFailed, ErrorLocalizer.Localize(TransportErrorCode.DecryptionFailed)));
 
         Assert.Equal(StatusCodes.Status400BadRequest, context.Response.StatusCode);
         Assert.Equal("application/json", context.Response.ContentType);
@@ -41,7 +41,7 @@ public sealed class MiddlewareResponseWriterTests
         var context = CreateContext();
 
         await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status409Conflict,
-            HttpJsonResultData<object>.Error((int)CommonErrorCode.ConcurrencyConflict, ErrorLocalizer.Localize(CommonErrorCode.ConcurrencyConflict)));
+            HttpJsonResultData<object>.Error(CommonErrorCode.ConcurrencyConflict, ErrorLocalizer.Localize(CommonErrorCode.ConcurrencyConflict)));
 
         Assert.Equal(StatusCodes.Status409Conflict, context.Response.StatusCode);
         using (var document = await ParseBodyAsync(context))

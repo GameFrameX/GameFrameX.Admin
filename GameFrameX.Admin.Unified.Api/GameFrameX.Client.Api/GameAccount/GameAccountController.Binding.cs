@@ -64,12 +64,12 @@ public partial class GameAccountController
 
     private static HttpJsonResultData<GameAccountDetailResponse> BindingError(AccountErrorCode error)
     {
-        return HttpJsonResultData<GameAccountDetailResponse>.Error((int)error, ErrorLocalizer.Localize(error));
+        return HttpJsonResultData<GameAccountDetailResponse>.Error(error, ErrorLocalizer.Localize(error));
     }
 
     private static HttpJsonResultData<GameAccountDetailResponse> BindingResult(GameUserEntity account, int affected)
     {
-        if (affected <= 0) return HttpJsonResultData<GameAccountDetailResponse>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
+        if (affected <= 0) return HttpJsonResultData<GameAccountDetailResponse>.Error(SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
 
         var output = account.Adapt<GameAccountDetailResponse>();
         output.CreatedTime = account.CreatedTime;

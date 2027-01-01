@@ -44,7 +44,7 @@ public class GameRemoteConfigController : BaseController<GameAppRemoteConfigEnti
             DeviceId = remoteConfigRequest.DeviceId
         });
 
-        if (gameRemoteConfig == null) return HttpJsonResultData<RemoteConfigResponse>.Error((int)CommonErrorCode.NotFound, ErrorLocalizer.Localize(CommonErrorCode.NotFound));
+        if (gameRemoteConfig == null) return HttpJsonResultData<RemoteConfigResponse>.Error(CommonErrorCode.NotFound, ErrorLocalizer.Localize(CommonErrorCode.NotFound));
 
         var response = new RemoteConfigResponse();
 

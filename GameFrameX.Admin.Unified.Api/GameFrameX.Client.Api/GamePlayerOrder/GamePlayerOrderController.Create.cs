@@ -43,13 +43,19 @@ public partial class GamePlayerOrderController
         }
         catch (GamePlayerOrderException exception)
         {
-            var errorCode = exception.PaymentCode is { } paymentCode ? (int)paymentCode : (int)exception.Code;
-            return HttpJsonResultData<GamePlayerOrderCreateResponse>.Error(errorCode, ErrorLocalizer.Localize(errorCode));
+            return CreateOrderError(exception);
         }
 
-        if (caller == null) return HttpJsonResultData<GamePlayerOrderCreateResponse>.Error((int)PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
+        if (caller == null) return HttpJsonResultData<GamePlayerOrderCreateResponse>.Error(PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
 
         return await CreateVerifiedAsync(service, caller, intent, _clock, _miniGame, _payloadProviders, _httpClientFactory);
+    }
+
+    private static HttpJsonResultData<GamePlayerOrderCreateResponse> CreateOrderError(GamePlayerOrderException exception)
+    {
+        return exception.PaymentCode is { } paymentCode
+            ? HttpJsonResultData<GamePlayerOrderCreateResponse>.Error(paymentCode, ErrorLocalizer.Localize(paymentCode))
+            : HttpJsonResultData<GamePlayerOrderCreateResponse>.Error(exception.Code, ErrorLocalizer.Localize(exception.Code));
     }
 
     private static async Task<HttpJsonResultData<GamePlayerOrderCreateResponse>> CreateVerifiedAsync(
@@ -64,8 +70,7 @@ public partial class GamePlayerOrderController
         }
         catch (GamePlayerOrderException exception)
         {
-            var errorCode = exception.PaymentCode is { } paymentCode ? (int)paymentCode : (int)exception.Code;
-            return HttpJsonResultData<GamePlayerOrderCreateResponse>.Error(errorCode, ErrorLocalizer.Localize(errorCode));
+            return CreateOrderError(exception);
         }
 
         var snapshot = ToSnapshot<GamePlayerOrderCreateResponse>(order);
@@ -80,7 +85,7 @@ public partial class GamePlayerOrderController
         if (payload == null)
         {
             // 已经持久化，返回单号供调用方核对，不能假定再次提交仍是同一单。
-            var unavailable = HttpJsonResultData<GamePlayerOrderCreateResponse>.Error((int)GamePlayerOrderErrorCode.ChannelUnavailable, ErrorLocalizer.Localize(GamePlayerOrderErrorCode.ChannelUnavailable));
+            var unavailable = HttpJsonResultData<GamePlayerOrderCreateResponse>.Error(GamePlayerOrderErrorCode.ChannelUnavailable, ErrorLocalizer.Localize(GamePlayerOrderErrorCode.ChannelUnavailable));
             unavailable.Data = snapshot;
             return unavailable;
         }

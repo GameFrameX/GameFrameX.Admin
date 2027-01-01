@@ -41,14 +41,14 @@ public partial class GamePlayerOrderController
         catch (GamePlayerOrderException)
         {
             // 令牌、角色或区服不可判定与查无订单对外完全一致，避免泄露他人订单是否存在。
-            return HttpJsonResultData<GamePlayerOrderQueryResponse>.Error((int)GamePlayerOrderErrorCode.OrderNotFound, ErrorLocalizer.Localize(GamePlayerOrderErrorCode.OrderNotFound));
+            return HttpJsonResultData<GamePlayerOrderQueryResponse>.Error(GamePlayerOrderErrorCode.OrderNotFound, ErrorLocalizer.Localize(GamePlayerOrderErrorCode.OrderNotFound));
         }
 
-        if (caller == null) return HttpJsonResultData<GamePlayerOrderQueryResponse>.Error((int)PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
+        if (caller == null) return HttpJsonResultData<GamePlayerOrderQueryResponse>.Error(PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
 
 
         var order = await service.FindVisibleAsync(caller.WithEnvironment(string.Empty), request.OrderId);
-        if (order == null) return HttpJsonResultData<GamePlayerOrderQueryResponse>.Error((int)GamePlayerOrderErrorCode.OrderNotFound, ErrorLocalizer.Localize(GamePlayerOrderErrorCode.OrderNotFound));
+        if (order == null) return HttpJsonResultData<GamePlayerOrderQueryResponse>.Error(GamePlayerOrderErrorCode.OrderNotFound, ErrorLocalizer.Localize(GamePlayerOrderErrorCode.OrderNotFound));
 
         return HttpJsonResultData<GamePlayerOrderQueryResponse>.Success(ToSnapshot<GamePlayerOrderQueryResponse>(order));
     }
@@ -79,10 +79,10 @@ public partial class GamePlayerOrderController
         }
         catch (GamePlayerOrderException exception)
         {
-            return HttpJsonResultData<GamePlayerOrderListPendingResponse>.Error((int)exception.Code, ErrorLocalizer.Localize(exception.Code));
+            return HttpJsonResultData<GamePlayerOrderListPendingResponse>.Error(exception.Code, ErrorLocalizer.Localize(exception.Code));
         }
 
-        if (caller == null) return HttpJsonResultData<GamePlayerOrderListPendingResponse>.Error((int)PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
+        if (caller == null) return HttpJsonResultData<GamePlayerOrderListPendingResponse>.Error(PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
 
 
         try
@@ -92,7 +92,7 @@ public partial class GamePlayerOrderController
         }
         catch (GamePlayerOrderException exception)
         {
-            return HttpJsonResultData<GamePlayerOrderListPendingResponse>.Error((int)exception.Code, ErrorLocalizer.Localize(exception.Code));
+            return HttpJsonResultData<GamePlayerOrderListPendingResponse>.Error(exception.Code, ErrorLocalizer.Localize(exception.Code));
         }
     }
 

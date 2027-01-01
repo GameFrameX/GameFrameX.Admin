@@ -50,7 +50,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
     public async Task<HttpJsonResultData<GameAccountDetailResponse>> Register([FromBody] GameAccountGuestRegisterRequest input)
     {
         // 保留历史用户名登录。新注册不得用普通入口抢占邮箱标识。
-        if (new EmailAddressAttribute().IsValid(input.UserName)) return HttpJsonResultData<GameAccountDetailResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+        if (new EmailAddressAttribute().IsValid(input.UserName)) return HttpJsonResultData<GameAccountDetailResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
         return await RegisterAccountAsync(input, null);
     }
 
@@ -60,19 +60,19 @@ public partial class GameAccountController : BaseController<GameUserEntity>
         var identifier = emailRegistration?.Email ?? input.UserName;
         if (!PasswordLoginProvider.IsValidCredential(identifier, emailRegistration?.Password ?? input.Password) ||
             identifier != identifier.Trim())
-            return HttpJsonResultData<GameAccountDetailResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+            return HttpJsonResultData<GameAccountDetailResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
         var application = await PaymentPackageScope.RequireApplicationAsync(PRepository.Context, HttpContext, input.PackageId);
-        if (application is not long applicationId) return HttpJsonResultData<GameAccountDetailResponse>.Error((int)PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
+        if (application is not long applicationId) return HttpJsonResultData<GameAccountDetailResponse>.Error(PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
 
         var database = PRepository.Context;
         return await GameSessionLogin.CommitAccountAsync(database, async () =>
         {
             if (await PRepository.IsAnyAsync(user => user.UserName == identifier || user.Email == identifier ||
                                                      user.UserName == input.UserName || user.Email == input.UserName))
-                return HttpJsonResultData<GameAccountDetailResponse>.Error((int)AccountErrorCode.AccountExists, ErrorLocalizer.Localize(AccountErrorCode.AccountExists));
+                return HttpJsonResultData<GameAccountDetailResponse>.Error(AccountErrorCode.AccountExists, ErrorLocalizer.Localize(AccountErrorCode.AccountExists));
             if (emailRegistration != null && !await ConsumeEmailCodeAsync(applicationId, emailRegistration.Email,
                     emailRegistration.Code, EmailPurpose.PlayerRegisterCode))
-                return HttpJsonResultData<GameAccountDetailResponse>.Error((int)AccountErrorCode.EmailCodeNotFoundOrExpired, ErrorLocalizer.Localize(AccountErrorCode.EmailCodeNotFoundOrExpired));
+                return HttpJsonResultData<GameAccountDetailResponse>.Error(AccountErrorCode.EmailCodeNotFoundOrExpired, ErrorLocalizer.Localize(AccountErrorCode.EmailCodeNotFoundOrExpired));
             var entity = await RegisterIdentityAsync(PRepository, input, _gameUserPasswordService, emailRegistration);
             await new ApplicationPlayerProfileService(database).EnsureAsync(applicationId, entity.Id);
             var sessionKeyId = Guid.NewGuid().ToString("N");
@@ -100,7 +100,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
     {
         var userId = CurrentPlayer.UserId;
         var entity = await PRepository.GetFirstAsync(u => u.Id == userId);
-        if (entity == null) return HttpJsonResultData<GameAccountDetailResponse>.Error((int)AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
+        if (entity == null) return HttpJsonResultData<GameAccountDetailResponse>.Error(AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
 
         var output = CreateAccountOutput(entity);
         return HttpJsonResultData<GameAccountDetailResponse>.Success(output);
@@ -166,18 +166,18 @@ public partial class GameAccountController : BaseController<GameUserEntity>
     {
         var userId = CurrentPlayer.UserId;
         var entity = await PRepository.GetFirstAsync(m => m.Id == userId);
-        if (entity == null) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
+        if (entity == null) return HttpJsonResultData<BaseOperationAckResponse>.Error(AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
 
-        if (entity.Status == GameUserStatus.Deleted) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)AccountErrorCode.AccountDeleting, ErrorLocalizer.Localize(AccountErrorCode.AccountDeleting));
+        if (entity.Status == GameUserStatus.Deleted) return HttpJsonResultData<BaseOperationAckResponse>.Error(AccountErrorCode.AccountDeleting, ErrorLocalizer.Localize(AccountErrorCode.AccountDeleting));
 
-        if (entity.Status != GameUserStatus.Active) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)AccountErrorCode.AccountDisabled, ErrorLocalizer.Localize(AccountErrorCode.AccountDisabled));
+        if (entity.Status != GameUserStatus.Active) return HttpJsonResultData<BaseOperationAckResponse>.Error(AccountErrorCode.AccountDisabled, ErrorLocalizer.Localize(AccountErrorCode.AccountDisabled));
 
         entity.Status = GameUserStatus.Deleted;
         entity.DeletedTime = TimerHelper.UnixTimeSeconds() + 7 * 24 * 60 * 60;
         var result = await PRepository.Context.UpdateWithOptimisticLockAsync(entity) > 0;
         if (result) return HttpJsonResultData<BaseOperationAckResponse>.Success(new BaseOperationAckResponse());
 
-        return HttpJsonResultData<BaseOperationAckResponse>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
+        return HttpJsonResultData<BaseOperationAckResponse>.Error(SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
     }
 
     /// <summary>
@@ -191,15 +191,15 @@ public partial class GameAccountController : BaseController<GameUserEntity>
     {
         var userId = CurrentPlayer.UserId;
         var entity = await PRepository.GetFirstAsync(m => m.Id == userId);
-        if (entity == null) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
+        if (entity == null) return HttpJsonResultData<BaseOperationAckResponse>.Error(AccountErrorCode.AccountNotFound, ErrorLocalizer.Localize(AccountErrorCode.AccountNotFound));
 
-        if (entity.Status != GameUserStatus.Deleted) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)AccountErrorCode.AccountDisabled, ErrorLocalizer.Localize(AccountErrorCode.AccountDisabled));
+        if (entity.Status != GameUserStatus.Deleted) return HttpJsonResultData<BaseOperationAckResponse>.Error(AccountErrorCode.AccountDisabled, ErrorLocalizer.Localize(AccountErrorCode.AccountDisabled));
 
         entity.Status = GameUserStatus.Active;
         entity.DeletedTime = null;
         var result = await PRepository.Context.UpdateWithOptimisticLockAsync(entity) > 0;
         if (result) return HttpJsonResultData<BaseOperationAckResponse>.Success(new BaseOperationAckResponse());
 
-        return HttpJsonResultData<BaseOperationAckResponse>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
+        return HttpJsonResultData<BaseOperationAckResponse>.Error(SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
     }
 }

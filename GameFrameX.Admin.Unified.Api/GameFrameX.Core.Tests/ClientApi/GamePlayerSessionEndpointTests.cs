@@ -131,7 +131,7 @@ public sealed class GamePlayerSessionEndpointTests : IDisposable
 
                 case Reply.RejectedCode:
                 {
-                    return Json(HttpStatusCode.OK, HttpJsonResultData<string>.Error((int)GamePlayerErrorCode.PlayerNotFound, "角色不存在").ToString());
+                    return Json(HttpStatusCode.OK, HttpJsonResultData<string>.Error(GamePlayerErrorCode.PlayerNotFound, "角色不存在").ToString());
                 }
 
                 case Reply.EmptyBody:

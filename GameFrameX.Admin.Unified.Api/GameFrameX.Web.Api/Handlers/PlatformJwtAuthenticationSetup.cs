@@ -74,7 +74,7 @@ public static class PlatformJwtAuthenticationSetup
                     if (context.Response.HasStarted) return;
 
                     context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                    await context.Response.WriteAsJsonAsync(HttpJsonResultData<object>.Error((int)AuthErrorCode.Unauthorized, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized)));
+                    await context.Response.WriteAsJsonAsync(HttpJsonResultData<object>.Error(AuthErrorCode.Unauthorized, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized)));
                 }
             };
         });
@@ -90,6 +90,6 @@ public static class PlatformJwtAuthenticationSetup
         if (httpContext.Response.HasStarted) return;
 
         httpContext.Response.StatusCode = StatusCodes.Status401Unauthorized;
-        await httpContext.Response.WriteAsJsonAsync(HttpJsonResultData<object>.Error((int)AuthErrorCode.TokenExpired, ErrorLocalizer.Localize(AuthErrorCode.TokenExpired)));
+        await httpContext.Response.WriteAsJsonAsync(HttpJsonResultData<object>.Error(AuthErrorCode.TokenExpired, ErrorLocalizer.Localize(AuthErrorCode.TokenExpired)));
     }
 }

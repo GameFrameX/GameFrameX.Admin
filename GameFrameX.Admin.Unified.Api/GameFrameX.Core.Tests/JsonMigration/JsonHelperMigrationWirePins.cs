@@ -337,7 +337,7 @@ internal static class JsonHelperMigrationWirePins
     {
         // 拒绝体是完整 Foundation 信封，带秒级时间戳；钉形态时只把 time 归一化，其余字节原样比较
         values["middleware.envelopeRejected"] = Regex.Replace(
-            await WriteResponseAsync(context => MiddlewareResponseWriter.WriteEnvelopeAsync(context, 401, Foundation.Http.Normalization.HttpJsonResultData<object>.Error((int)TransportErrorCode.SignatureInvalid, "缺少签名&<b>"))),
+            await WriteResponseAsync(context => MiddlewareResponseWriter.WriteEnvelopeAsync(context, 401, Foundation.Http.Normalization.HttpJsonResultData<object>.Error(TransportErrorCode.SignatureInvalid, "缺少签名&<b>"))),
             "\"time\":\\d+", "\"time\":<time>");
     }
 

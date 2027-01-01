@@ -83,7 +83,7 @@ public sealed class CryptoEnvelopeMiddleware
         if (!TryParseEnvelope(envelopeBytes, out var fields))
         {
             await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status400BadRequest,
-                HttpJsonResultData<object>.Error((int)TransportErrorCode.DecryptionFailed, ErrorLocalizer.Localize(TransportErrorCode.DecryptionFailed)));
+                HttpJsonResultData<object>.Error(TransportErrorCode.DecryptionFailed, ErrorLocalizer.Localize(TransportErrorCode.DecryptionFailed)));
             return;
         }
 
@@ -91,14 +91,14 @@ public sealed class CryptoEnvelopeMiddleware
         if (lookup.Result == SessionKeyLookupResult.NotFound)
         {
             await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status400BadRequest,
-                HttpJsonResultData<object>.Error((int)TransportErrorCode.EnvelopeKeyUnknown, ErrorLocalizer.Localize(TransportErrorCode.EnvelopeKeyUnknown)));
+                HttpJsonResultData<object>.Error(TransportErrorCode.EnvelopeKeyUnknown, ErrorLocalizer.Localize(TransportErrorCode.EnvelopeKeyUnknown)));
             return;
         }
 
         if (lookup.Result != SessionKeyLookupResult.Active || lookup.Secret == null)
         {
             await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status400BadRequest,
-                HttpJsonResultData<object>.Error((int)TransportErrorCode.SessionKeyInactive, ErrorLocalizer.Localize(TransportErrorCode.SessionKeyInactive)));
+                HttpJsonResultData<object>.Error(TransportErrorCode.SessionKeyInactive, ErrorLocalizer.Localize(TransportErrorCode.SessionKeyInactive)));
             return;
         }
 
@@ -117,7 +117,7 @@ public sealed class CryptoEnvelopeMiddleware
             // 存储侧密钥材料损坏（非 hex / 非 32B）：数据问题而非客户端问题，按解密失败拒收并留痕
             logger.LogError("会话密钥材料非法（长度 {Length}），kid={Kid}", sessionKey.Length, fields.Kid);
             await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status400BadRequest,
-                HttpJsonResultData<object>.Error((int)TransportErrorCode.DecryptionFailed, ErrorLocalizer.Localize(TransportErrorCode.DecryptionFailed)));
+                HttpJsonResultData<object>.Error(TransportErrorCode.DecryptionFailed, ErrorLocalizer.Localize(TransportErrorCode.DecryptionFailed)));
             return;
         }
 
@@ -125,7 +125,7 @@ public sealed class CryptoEnvelopeMiddleware
         if (!TryOpenEnvelope(DeriveDirectionalKey(sessionKey, C2sInfo), fields, requestPath, out var payload))
         {
             await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status400BadRequest,
-                HttpJsonResultData<object>.Error((int)TransportErrorCode.DecryptionFailed, ErrorLocalizer.Localize(TransportErrorCode.DecryptionFailed)));
+                HttpJsonResultData<object>.Error(TransportErrorCode.DecryptionFailed, ErrorLocalizer.Localize(TransportErrorCode.DecryptionFailed)));
             return;
         }
 

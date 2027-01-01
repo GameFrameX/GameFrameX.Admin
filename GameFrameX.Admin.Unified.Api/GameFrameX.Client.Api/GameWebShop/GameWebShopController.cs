@@ -88,7 +88,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     {
         // 分包只从签名覆盖的请求体读取，必须属于已验签应用。
         var applicationId = await PaymentPackageScope.RequireApplicationAsync(PRepository.AsSugarClient(), HttpContext, request.PackageId);
-        if (applicationId == null) return HttpJsonResultData<List<GameWebShopResponse>>.Error((int)PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
+        if (applicationId == null) return HttpJsonResultData<List<GameWebShopResponse>>.Error(PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
 
         var list = await PRepository.AsQueryable().Where(g => g.IsUp && g.ApplicationId == applicationId.Value).Select<GameWebShopResponse>().OrderByDescending(g => g.Weight).ToListAsync();
         return HttpJsonResultData<List<GameWebShopResponse>>.Success(list);
@@ -105,17 +105,17 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     {
         // 包身份入口：分包只取签名覆盖的请求体，必须属于已验签应用且等于会话登录时绑定的分包。
         var package = await PaymentPackageScope.RequireAsync(this, PRepository.AsSugarClient(), input.PackageId, input.AreaId);
-        if (package == null) return HttpJsonResultData<GameWebShopBuyResponse>.Error((int)PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
+        if (package == null) return HttpJsonResultData<GameWebShopBuyResponse>.Error(PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
 
         var applicationId = package.ApplicationId;
         // 商城配置与回调地址只认服务端已核对的分包。
         HttpContext.Items[PaymentOptionSettingProvider.PackageIdKey] = input.PackageId;
         var player = await _playerService.GetByIdAsync(input.PlayerId);
         //角色不存在
-        if (player == null) return HttpJsonResultData<GameWebShopBuyResponse>.Error((int)GamePlayerErrorCode.PlayerNotFound, ErrorLocalizer.Localize(GamePlayerErrorCode.PlayerNotFound));
+        if (player == null) return HttpJsonResultData<GameWebShopBuyResponse>.Error(GamePlayerErrorCode.PlayerNotFound, ErrorLocalizer.Localize(GamePlayerErrorCode.PlayerNotFound));
 
         //区服不一致
-        if (player.AreaId != input.AreaId) return HttpJsonResultData<GameWebShopBuyResponse>.Error((int)AreaErrorCode.AreaNotFound, ErrorLocalizer.Localize(AreaErrorCode.AreaNotFound));
+        if (player.AreaId != input.AreaId) return HttpJsonResultData<GameWebShopBuyResponse>.Error(AreaErrorCode.AreaNotFound, ErrorLocalizer.Localize(AreaErrorCode.AreaNotFound));
         await PlayerBusinessScope.RequireAsync(this, player.UserId, input.AreaId, validatedIdentity: package.Identity);
 
         var gameAreaEntity = await _areaService.AsQueryable().Filter(null, true).Where(u => u.IsDeleted == false).FirstAsync(u => u.Id == input.AreaId);
@@ -123,18 +123,18 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         if (gameAreaEntity.IsNull() || gameAreaEntity.ServerStatus == GameServerStatus.Unknown
                                     || gameAreaEntity.ServerStatus == GameServerStatus.Offline
                                     || gameAreaEntity.ServerStatus == GameServerStatus.Maintenance)
-            return HttpJsonResultData<GameWebShopBuyResponse>.Error((int)AreaErrorCode.AreaCannotBuy, ErrorLocalizer.Localize(AreaErrorCode.AreaCannotBuy));
+            return HttpJsonResultData<GameWebShopBuyResponse>.Error(AreaErrorCode.AreaCannotBuy, ErrorLocalizer.Localize(AreaErrorCode.AreaCannotBuy));
 
         //查询商品
         var shop = await PRepository.GetAsync(g => g.Id == input.Id && g.IsUp && g.ApplicationId == applicationId);
-        if (shop == null) return HttpJsonResultData<GameWebShopBuyResponse>.Error((int)GamePlayerOrderOperationErrorCode.WebShopNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.WebShopNotFound));
+        if (shop == null) return HttpJsonResultData<GameWebShopBuyResponse>.Error(GamePlayerOrderOperationErrorCode.WebShopNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.WebShopNotFound));
 
         //判断支付方式
-        if (input.Type == "") return HttpJsonResultData<GameWebShopBuyResponse>.Error((int)GamePlayerOrderOperationErrorCode.WebShopNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.WebShopNotFound));
+        if (input.Type == "") return HttpJsonResultData<GameWebShopBuyResponse>.Error(GamePlayerOrderOperationErrorCode.WebShopNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.WebShopNotFound));
         // 商品奖励只给商品主键与数量：游戏侧道具 Id（ConfigId）由统一建单核心在事务内按订单应用解析并写入规范快照，
         // 跨应用商品、未配置道具或奖励为空都在核心里拒绝下单（适配层不复制业务规则）。
         var shopItems = JsonHelper.Deserialize<List<PropertyItemResponse>>(shop.ItemJson) ?? new List<PropertyItemResponse>();
-        if (shopItems.Count == 0) return HttpJsonResultData<GameWebShopBuyResponse>.Error((int)GamePlayerOrderOperationErrorCode.WebShopNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.WebShopNotFound));
+        if (shopItems.Count == 0) return HttpJsonResultData<GameWebShopBuyResponse>.Error(GamePlayerOrderOperationErrorCode.WebShopNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.WebShopNotFound));
 
         var rewards = shopItems.Select(item => new GameFrameX.Application.CommerceCenter.GamePlayerOrder.Dto.PropertyItemResponse
         {
@@ -151,16 +151,16 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
 
         var postParams = new Dictionary<string, string>();
         var systemConfig = await GetWebShopConfigAsync();
-        if (systemConfig == null) return HttpJsonResultData<GameWebShopBuyResponse>.Error((int)AreaErrorCode.AreaCannotBuy, ErrorLocalizer.Localize(AreaErrorCode.AreaCannotBuy));
+        if (systemConfig == null) return HttpJsonResultData<GameWebShopBuyResponse>.Error(AreaErrorCode.AreaCannotBuy, ErrorLocalizer.Localize(AreaErrorCode.AreaCannotBuy));
 
         try
         {
             var systemConfigParams = systemConfig;
             // 价格精确换算成分：小数部分非零（6.509 元）直接拒绝，不截断、不四舍五入。
-            if (!decimal.TryParse(shop.RealPrice, NumberStyles.Number, CultureInfo.InvariantCulture, out var realPrice)) return HttpJsonResultData<GameWebShopBuyResponse>.Error((int)GamePlayerOrderOperationErrorCode.WebShopNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.WebShopNotFound));
+            if (!decimal.TryParse(shop.RealPrice, NumberStyles.Number, CultureInfo.InvariantCulture, out var realPrice)) return HttpJsonResultData<GameWebShopBuyResponse>.Error(GamePlayerOrderOperationErrorCode.WebShopNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.WebShopNotFound));
 
             var amountMinor = realPrice * 100m;
-            if (amountMinor != decimal.Truncate(amountMinor) || amountMinor <= 0 || amountMinor > uint.MaxValue) return HttpJsonResultData<GameWebShopBuyResponse>.Error((int)GamePlayerOrderOperationErrorCode.WebShopNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.WebShopNotFound));
+            if (amountMinor != decimal.Truncate(amountMinor) || amountMinor <= 0 || amountMinor > uint.MaxValue) return HttpJsonResultData<GameWebShopBuyResponse>.Error(GamePlayerOrderOperationErrorCode.WebShopNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.WebShopNotFound));
 
             // out_trade_no 用 Foundation 雪花 ID 作全局幂等键（替代时间戳+随机数，回调按其查重防重放）
             var outTradeNo = SnowFlakeIdHelper.Instance.NextId().ToString();
@@ -170,7 +170,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
             // 下单前把配置地址规范化为能命中回调路由的完整地址：站点根地址自动补路由段（含当前分包段）、
             // 旧三段地址自动去段重建、无法识别的路径直接拒绝下单，避免网关回调打在无法命中的地址上导致不发货。
             var notifyUrl = PublicCallbackNotifyUrlBuilder.Build(systemConfigParams.NotifyUrl, WebShopNotifyCallbackRoute, applicationId, input.PackageId);
-            if (notifyUrl == null) return HttpJsonResultData<GameWebShopBuyResponse>.Error((int)AreaErrorCode.AreaCannotBuy, ErrorLocalizer.Localize(AreaErrorCode.AreaCannotBuy));
+            if (notifyUrl == null) return HttpJsonResultData<GameWebShopBuyResponse>.Error(AreaErrorCode.AreaCannotBuy, ErrorLocalizer.Localize(AreaErrorCode.AreaCannotBuy));
 
             postParams[WebShopPaymentFields.NotifyUrl] = notifyUrl;
             postParams[WebShopPaymentFields.ReturnUrl] = systemConfigParams.ReturnUrl;
@@ -189,8 +189,8 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
             catch (GamePlayerOrderException exception)
             {
                 return exception.PaymentCode is { } paymentCode
-                    ? HttpJsonResultData<GameWebShopBuyResponse>.Error((int)paymentCode, ErrorLocalizer.Localize(paymentCode))
-                    : HttpJsonResultData<GameWebShopBuyResponse>.Error((int)GamePlayerOrderOperationErrorCode.WebShopNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.WebShopNotFound));
+                    ? HttpJsonResultData<GameWebShopBuyResponse>.Error(paymentCode, ErrorLocalizer.Localize(paymentCode))
+                    : HttpJsonResultData<GameWebShopBuyResponse>.Error(GamePlayerOrderOperationErrorCode.WebShopNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.WebShopNotFound));
             }
 
             // 发送POST请求
@@ -209,15 +209,15 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
                     return HttpJsonResultData<GameWebShopBuyResponse>.Success(output);
                 }
 
-                return HttpJsonResultData<GameWebShopBuyResponse>.Error((int)GamePlayerOrderOperationErrorCode.WebShopNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.WebShopNotFound));
+                return HttpJsonResultData<GameWebShopBuyResponse>.Error(GamePlayerOrderOperationErrorCode.WebShopNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.WebShopNotFound));
             }
 
-            return HttpJsonResultData<GameWebShopBuyResponse>.Error((int)GamePlayerOrderOperationErrorCode.WebShopNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.WebShopNotFound));
+            return HttpJsonResultData<GameWebShopBuyResponse>.Error(GamePlayerOrderOperationErrorCode.WebShopNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.WebShopNotFound));
         }
         catch (Exception exception)
         {
             LogHelper.Error(exception);
-            return HttpJsonResultData<GameWebShopBuyResponse>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
+            return HttpJsonResultData<GameWebShopBuyResponse>.Error(SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
         }
     }
 
@@ -236,14 +236,14 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     public async Task<HttpJsonResultData<BaseOperationAckResponse>> NotifyWebShop([FromQuery] GameWebShopBuyNotifyRequest data)
     {
         var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
-        if (package == null) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)GamePlayerOrderOperationErrorCode.NotifyOrderNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.NotifyOrderNotFound));
+        if (package == null) return HttpJsonResultData<BaseOperationAckResponse>.Error(GamePlayerOrderOperationErrorCode.NotifyOrderNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.NotifyOrderNotFound));
         if (data.TradeStatus != "TRADE_SUCCESS") return HttpJsonResultData<BaseOperationAckResponse>.Success();
 
         var systemConfigParams = await GetWebShopConfigAsync();
         if (systemConfigParams == null)
         {
             LogHelper.Warning($"网页商城回调拒绝：order={data.OutTradeNo}, reason=订单服务器参数错误");
-            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)AreaErrorCode.AreaCannotBuy, ErrorLocalizer.Localize(AreaErrorCode.AreaCannotBuy));
+            return HttpJsonResultData<BaseOperationAckResponse>.Error(AreaErrorCode.AreaCannotBuy, ErrorLocalizer.Localize(AreaErrorCode.AreaCannotBuy));
         }
 
         // ① 验签（强制）：以回传业务参数重建字典重算 MD5（key 复用 web_shop_params.Sign）。
@@ -252,7 +252,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         if (!FixedTimeEqualsIgnoreCase(expectedSign, data.Sign))
         {
             LogHelper.Warning($"网页商城回调验签不匹配：packageId={package.Id}");
-            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)AuthErrorCode.SignatureVerifyFailed, ErrorLocalizer.Localize(AuthErrorCode.SignatureVerifyFailed));
+            return HttpJsonResultData<BaseOperationAckResponse>.Error(AuthErrorCode.SignatureVerifyFailed, ErrorLocalizer.Localize(AuthErrorCode.SignatureVerifyFailed));
         }
 
         // ② 幂等查单：out_trade_no 是 Buy 预创建订单的全局幂等键（雪花 ID），查无此单视为伪造/异常回调
@@ -260,11 +260,11 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         if (order == null)
         {
             LogHelper.Warning($"网页商城回调拒绝：order={data.OutTradeNo}, reason=预创建订单不存在");
-            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)GamePlayerOrderOperationErrorCode.NotifyOrderNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.NotifyOrderNotFound));
+            return HttpJsonResultData<BaseOperationAckResponse>.Error(GamePlayerOrderOperationErrorCode.NotifyOrderNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.NotifyOrderNotFound));
         }
 
         // 归属校验先于认领与终态回放，错误分包不能认领、回放或发货。
-        if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, order)) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)GamePlayerOrderOperationErrorCode.NotifyOrderNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.NotifyOrderNotFound));
+        if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, order)) return HttpJsonResultData<BaseOperationAckResponse>.Error(GamePlayerOrderOperationErrorCode.NotifyOrderNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.NotifyOrderNotFound));
 
         // 状态守卫：仅 Unpaid（待认领）与 NotShipped（已认领待发货）可进入；其余状态（Shipped、退款中、Refunded、Voided 等）
         // 幂等返回成功，不建意图、不投递、不累充。
@@ -293,7 +293,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         {
             // 交易号、金额或币种缺失：按金额不符拒绝，订单保持 Unpaid。
             LogHelper.Warning($"网页商城回调拒绝：order={data.OutTradeNo}, reason=支付事实不完整");
-            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)GamePlayerOrderOperationErrorCode.NotifyAmountMismatch, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.NotifyAmountMismatch));
+            return HttpJsonResultData<BaseOperationAckResponse>.Error(GamePlayerOrderOperationErrorCode.NotifyAmountMismatch, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.NotifyAmountMismatch));
         }
 
         switch (outcome.Result)
@@ -305,19 +305,19 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
                 LogHelper.Warning($"网页商城回调拒绝：order={data.OutTradeNo}, reason={rejection}");
                 return rejection is GamePlayerOrderPaymentRejectionReasons.AmountMismatch or GamePlayerOrderPaymentRejectionReasons.AmountFractional
                     or GamePlayerOrderPaymentRejectionReasons.CurrencyMismatch or GamePlayerOrderPaymentRejectionReasons.CurrencyMissing
-                    ? HttpJsonResultData<BaseOperationAckResponse>.Error((int)GamePlayerOrderOperationErrorCode.NotifyAmountMismatch, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.NotifyAmountMismatch))
-                    : HttpJsonResultData<BaseOperationAckResponse>.Error((int)GamePlayerOrderOperationErrorCode.NotifyOrderNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.NotifyOrderNotFound));
+                    ? HttpJsonResultData<BaseOperationAckResponse>.Error(GamePlayerOrderOperationErrorCode.NotifyAmountMismatch, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.NotifyAmountMismatch))
+                    : HttpJsonResultData<BaseOperationAckResponse>.Error(GamePlayerOrderOperationErrorCode.NotifyOrderNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.NotifyOrderNotFound));
             }
             case ChannelTransactionResult.Mismatch:
                 LogHelper.Warning($"网页商城回调拒绝：order={data.OutTradeNo}, reason=金额或币种不符");
-                return HttpJsonResultData<BaseOperationAckResponse>.Error((int)GamePlayerOrderOperationErrorCode.NotifyAmountMismatch, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.NotifyAmountMismatch));
+                return HttpJsonResultData<BaseOperationAckResponse>.Error(GamePlayerOrderOperationErrorCode.NotifyAmountMismatch, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.NotifyAmountMismatch));
             case ChannelTransactionResult.Conflict:
                 // 已付订单只接受同一交易的重复通知；另一笔交易命中同一单属于串单，隔离待查，不应答成功。
                 LogHelper.Warning($"网页商城回调拒绝：order={data.OutTradeNo}, reason=交易冲突");
-                return HttpJsonResultData<BaseOperationAckResponse>.Error((int)GamePlayerOrderOperationErrorCode.NotifyOrderNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.NotifyOrderNotFound));
+                return HttpJsonResultData<BaseOperationAckResponse>.Error(GamePlayerOrderOperationErrorCode.NotifyOrderNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.NotifyOrderNotFound));
             case ChannelTransactionResult.Unbound:
                 LogHelper.Warning($"网页商城回调拒绝：order={data.OutTradeNo}, reason=订单未绑定");
-                return HttpJsonResultData<BaseOperationAckResponse>.Error((int)GamePlayerOrderOperationErrorCode.NotifyOrderNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.NotifyOrderNotFound));
+                return HttpJsonResultData<BaseOperationAckResponse>.Error(GamePlayerOrderOperationErrorCode.NotifyOrderNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.NotifyOrderNotFound));
         }
 
         var confirmed = outcome.Order ?? order;

@@ -55,21 +55,21 @@ public class GameRedeemCodeController : BaseController<GameRedeemCodeEntity>
         var database = PRepository.AsSugarClient();
         // 包身份入口：分包只取签名覆盖的请求体，必须属于已验签应用并落在请求区服的应用内。
         var packageOwner = await PaymentPackageScope.RequireApplicationAsync(database, HttpContext, input.PackageId, input.AreaId);
-        if (packageOwner == null) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
+        if (packageOwner == null) return HttpJsonResultData<BaseOperationAckResponse>.Error(PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
 
         var applicationId = packageOwner.Value;
         var player = await database.Queryable<GamePlayerEntity>().FirstAsync(x => x.Id == input.PlayerId && x.AreaId == input.AreaId && x.IsDeleted == false);
-        if (player == null) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)GamePlayerErrorCode.PlayerNotFound, ErrorLocalizer.Localize(GamePlayerErrorCode.PlayerNotFound));
+        if (player == null) return HttpJsonResultData<BaseOperationAckResponse>.Error(GamePlayerErrorCode.PlayerNotFound, ErrorLocalizer.Localize(GamePlayerErrorCode.PlayerNotFound));
         await PlayerBusinessScope.RequireAsync(this, player.UserId, input.AreaId);
         var gameRedeemCodeEntity = await PRepository.GetAsync(m => m.Code == input.Code && m.ApplicationId == applicationId);
-        if (gameRedeemCodeEntity == null) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)RedeemCodeErrorCode.RedeemCodeNotFound, ErrorLocalizer.Localize(RedeemCodeErrorCode.RedeemCodeNotFound));
-        if (gameRedeemCodeEntity.AreaId > 0 && gameRedeemCodeEntity.AreaId != input.AreaId) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)AreaErrorCode.AreaNotFound, ErrorLocalizer.Localize(AreaErrorCode.AreaNotFound));
+        if (gameRedeemCodeEntity == null) return HttpJsonResultData<BaseOperationAckResponse>.Error(RedeemCodeErrorCode.RedeemCodeNotFound, ErrorLocalizer.Localize(RedeemCodeErrorCode.RedeemCodeNotFound));
+        if (gameRedeemCodeEntity.AreaId > 0 && gameRedeemCodeEntity.AreaId != input.AreaId) return HttpJsonResultData<BaseOperationAckResponse>.Error(AreaErrorCode.AreaNotFound, ErrorLocalizer.Localize(AreaErrorCode.AreaNotFound));
 
-        if (!gameRedeemCodeEntity.IsActive) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)RedeemCodeErrorCode.RedeemCodeNotActive, ErrorLocalizer.Localize(RedeemCodeErrorCode.RedeemCodeNotActive));
+        if (!gameRedeemCodeEntity.IsActive) return HttpJsonResultData<BaseOperationAckResponse>.Error(RedeemCodeErrorCode.RedeemCodeNotActive, ErrorLocalizer.Localize(RedeemCodeErrorCode.RedeemCodeNotActive));
 
-        if (gameRedeemCodeEntity.UsageLimit > 0 && gameRedeemCodeEntity.UsageLimit <= gameRedeemCodeEntity.UsedCount) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)RedeemCodeErrorCode.RedeemCodeLimit, ErrorLocalizer.Localize(RedeemCodeErrorCode.RedeemCodeLimit));
+        if (gameRedeemCodeEntity.UsageLimit > 0 && gameRedeemCodeEntity.UsageLimit <= gameRedeemCodeEntity.UsedCount) return HttpJsonResultData<BaseOperationAckResponse>.Error(RedeemCodeErrorCode.RedeemCodeLimit, ErrorLocalizer.Localize(RedeemCodeErrorCode.RedeemCodeLimit));
 
-        if (!(gameRedeemCodeEntity.StartTime < TimerHelper.UnixTimeSeconds() && gameRedeemCodeEntity.EndTime > TimerHelper.UnixTimeSeconds())) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)RedeemCodeErrorCode.RedeemCodeExpired, ErrorLocalizer.Localize(RedeemCodeErrorCode.RedeemCodeExpired));
+        if (!(gameRedeemCodeEntity.StartTime < TimerHelper.UnixTimeSeconds() && gameRedeemCodeEntity.EndTime > TimerHelper.UnixTimeSeconds())) return HttpJsonResultData<BaseOperationAckResponse>.Error(RedeemCodeErrorCode.RedeemCodeExpired, ErrorLocalizer.Localize(RedeemCodeErrorCode.RedeemCodeExpired));
 
         GameAreaEntity gameAreaEntity;
         // 如果兑换码没有指定区服，则使用默认区服
@@ -77,26 +77,26 @@ public class GameRedeemCodeController : BaseController<GameRedeemCodeEntity>
         {
             // 未绑定单一区服的兑换码只允许在其所属应用内核销。
             gameAreaEntity = await _areaRepository.AsQueryable().Filter(null, true).Where(u => u.IsDeleted == false).SingleAsync(m => m.Id == input.AreaId && m.ApplicationId == applicationId);
-            if (gameAreaEntity == null) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)AreaErrorCode.AreaNotFound, ErrorLocalizer.Localize(AreaErrorCode.AreaNotFound));
+            if (gameAreaEntity == null) return HttpJsonResultData<BaseOperationAckResponse>.Error(AreaErrorCode.AreaNotFound, ErrorLocalizer.Localize(AreaErrorCode.AreaNotFound));
         }
         else
         {
             // 获取兑换码的指定区服信息
             gameAreaEntity = await _areaRepository.AsQueryable().Filter(null, true).Where(u => u.IsDeleted == false).SingleAsync(m => m.Id == gameRedeemCodeEntity.AreaId);
-            if (gameAreaEntity == null) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)AreaErrorCode.AreaNotFound, ErrorLocalizer.Localize(AreaErrorCode.AreaNotFound));
+            if (gameAreaEntity == null) return HttpJsonResultData<BaseOperationAckResponse>.Error(AreaErrorCode.AreaNotFound, ErrorLocalizer.Localize(AreaErrorCode.AreaNotFound));
         }
 
         // 查询消费记录
         var hasExits = await _recordService.AsQueryable().AnyAsync(entity => entity.Code == gameRedeemCodeEntity.Code && entity.PlayerId == input.PlayerId);
 
-        if (hasExits) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)RedeemCodeErrorCode.RedeemCodeUsed, ErrorLocalizer.Localize(RedeemCodeErrorCode.RedeemCodeUsed));
+        if (hasExits) return HttpJsonResultData<BaseOperationAckResponse>.Error(RedeemCodeErrorCode.RedeemCodeUsed, ErrorLocalizer.Localize(RedeemCodeErrorCode.RedeemCodeUsed));
 
         // 组级角色次数预检：兑换码归属渠道/分组时，按 (ChannelId, PlayerId) 维度校验每角色可用次数。
         // 客户端请求体不传 ChannelId，服务端从兑换码反推，禁止已删除渠道兑换。
         var channelContext = await ResolveChannelPlayerUsageAsync(gameRedeemCodeEntity, input.PlayerId);
-        if (channelContext.Rejected) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)RedeemCodeErrorCode.RedeemCodeNotFound, ErrorLocalizer.Localize(RedeemCodeErrorCode.RedeemCodeNotFound));
+        if (channelContext.Rejected) return HttpJsonResultData<BaseOperationAckResponse>.Error(RedeemCodeErrorCode.RedeemCodeNotFound, ErrorLocalizer.Localize(RedeemCodeErrorCode.RedeemCodeNotFound));
 
-        if (channelContext.LimitReached) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)RedeemCodeErrorCode.RedeemCodeChannelPlayerLimit, ErrorLocalizer.Localize(RedeemCodeErrorCode.RedeemCodeChannelPlayerLimit));
+        if (channelContext.LimitReached) return HttpJsonResultData<BaseOperationAckResponse>.Error(RedeemCodeErrorCode.RedeemCodeChannelPlayerLimit, ErrorLocalizer.Localize(RedeemCodeErrorCode.RedeemCodeChannelPlayerLimit));
 
         var propItems = JsonHelper.Deserialize<List<PropertyItemResponse>>(gameRedeemCodeEntity.Contents);
         foreach (var propertyItem in propItems) propertyItem.Id = propertyItem.ItemId;
@@ -135,7 +135,7 @@ public class GameRedeemCodeController : BaseController<GameRedeemCodeEntity>
         }
 
         // 兑换失败
-        return HttpJsonResultData<BaseOperationAckResponse>.Error((int)RedeemCodeErrorCode.RedeemCodeInvokeError, ErrorLocalizer.Localize(RedeemCodeErrorCode.RedeemCodeInvokeError));
+        return HttpJsonResultData<BaseOperationAckResponse>.Error(RedeemCodeErrorCode.RedeemCodeInvokeError, ErrorLocalizer.Localize(RedeemCodeErrorCode.RedeemCodeInvokeError));
     }
 
     /// <summary>

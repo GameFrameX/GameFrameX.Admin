@@ -51,7 +51,7 @@ public class GameAppOpenAccessAuthMiddleware
         if (!TryParseSignatureHeader(signatureHeader, out var accessKey, out var timestamp, out var nonce, out var providedSignature))
         {
             await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status401Unauthorized,
-                HttpJsonResultData<object>.Error((int)AuthErrorCode.SignatureVerifyFailed, ErrorLocalizer.Localize(AuthErrorCode.SignatureVerifyFailed)));
+                HttpJsonResultData<object>.Error(AuthErrorCode.SignatureVerifyFailed, ErrorLocalizer.Localize(AuthErrorCode.SignatureVerifyFailed)));
             return;
         }
 
@@ -60,7 +60,7 @@ public class GameAppOpenAccessAuthMiddleware
         if (timestamp < now - AllowedDriftSeconds || timestamp > now + AllowedDriftSeconds)
         {
             await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status401Unauthorized,
-                HttpJsonResultData<object>.Error((int)AuthErrorCode.Unauthorized, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized)));
+                HttpJsonResultData<object>.Error(AuthErrorCode.Unauthorized, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized)));
             return;
         }
 
@@ -69,7 +69,7 @@ public class GameAppOpenAccessAuthMiddleware
         if (credentials.Count != 1)
         {
             await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status401Unauthorized,
-                HttpJsonResultData<object>.Error((int)AuthErrorCode.Unauthorized, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized)));
+                HttpJsonResultData<object>.Error(AuthErrorCode.Unauthorized, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized)));
             return;
         }
 
@@ -83,21 +83,21 @@ public class GameAppOpenAccessAuthMiddleware
         if (credential.IsEnabled != true)
         {
             await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status401Unauthorized,
-                HttpJsonResultData<object>.Error((int)AuthErrorCode.Unauthorized, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized)));
+                HttpJsonResultData<object>.Error(AuthErrorCode.Unauthorized, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized)));
             return;
         }
 
         if (credential.RevokedTime != null)
         {
             await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status401Unauthorized,
-                HttpJsonResultData<object>.Error((int)AuthErrorCode.Unauthorized, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized)));
+                HttpJsonResultData<object>.Error(AuthErrorCode.Unauthorized, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized)));
             return;
         }
 
         if (credential.ExpiresTime.HasValue && credential.ExpiresTime.Value <= now)
         {
             await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status401Unauthorized,
-                HttpJsonResultData<object>.Error((int)AuthErrorCode.Unauthorized, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized)));
+                HttpJsonResultData<object>.Error(AuthErrorCode.Unauthorized, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized)));
             return;
         }
 
@@ -119,7 +119,7 @@ public class GameAppOpenAccessAuthMiddleware
         if (!VerifySignature(credential, method, path, canonicalQuery, timestamp, nonce, bodyBytes, providedSignature))
         {
             await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status401Unauthorized,
-                HttpJsonResultData<object>.Error((int)AuthErrorCode.SignatureVerifyFailed, ErrorLocalizer.Localize(AuthErrorCode.SignatureVerifyFailed)));
+                HttpJsonResultData<object>.Error(AuthErrorCode.SignatureVerifyFailed, ErrorLocalizer.Localize(AuthErrorCode.SignatureVerifyFailed)));
             return;
         }
 
@@ -128,7 +128,7 @@ public class GameAppOpenAccessAuthMiddleware
         if (cacheService.ExistKey(nonceKey))
         {
             await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status401Unauthorized,
-                HttpJsonResultData<object>.Error((int)AuthErrorCode.Unauthorized, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized)));
+                HttpJsonResultData<object>.Error(AuthErrorCode.Unauthorized, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized)));
             return;
         }
 
@@ -138,7 +138,7 @@ public class GameAppOpenAccessAuthMiddleware
         if (!IsRouteInScopes(context.Request.Path, credential.ScopesJson))
         {
             await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status403Forbidden,
-                HttpJsonResultData<object>.Error((int)AuthErrorCode.AuthorizeInvalid, ErrorLocalizer.Localize(AuthErrorCode.AuthorizeInvalid)));
+                HttpJsonResultData<object>.Error(AuthErrorCode.AuthorizeInvalid, ErrorLocalizer.Localize(AuthErrorCode.AuthorizeInvalid)));
             return;
         }
 
@@ -147,7 +147,7 @@ public class GameAppOpenAccessAuthMiddleware
                 .AnyAsync(a => a.Id == credential.ApplicationId && a.IsEnabled == true && a.IsDeleted == false))
         {
             await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status403Forbidden,
-                HttpJsonResultData<object>.Error((int)AuthErrorCode.AuthorizeInvalid, ErrorLocalizer.Localize(AuthErrorCode.AuthorizeInvalid)));
+                HttpJsonResultData<object>.Error(AuthErrorCode.AuthorizeInvalid, ErrorLocalizer.Localize(AuthErrorCode.AuthorizeInvalid)));
             return;
         }
 
@@ -156,7 +156,7 @@ public class GameAppOpenAccessAuthMiddleware
         if (user == null)
         {
             await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status401Unauthorized,
-                HttpJsonResultData<object>.Error((int)AuthErrorCode.Unauthorized, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized)));
+                HttpJsonResultData<object>.Error(AuthErrorCode.Unauthorized, ErrorLocalizer.Localize(AuthErrorCode.Unauthorized)));
             return;
         }
 

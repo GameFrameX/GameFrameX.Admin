@@ -41,7 +41,7 @@ public partial class GamePlayerOrderController
                 {
                     LogHelper.Warning("Google支付配置未找到，无法处理支付通知");
                     Response.StatusCode = 500;
-                    return HttpJsonResultData<BaseOperationAckResponse>.Error((int)PaymentErrorCode.PayChannelNotSupported, ErrorLocalizer.Localize(PaymentErrorCode.PayChannelNotSupported));
+                    return HttpJsonResultData<BaseOperationAckResponse>.Error(PaymentErrorCode.PayChannelNotSupported, ErrorLocalizer.Localize(PaymentErrorCode.PayChannelNotSupported));
                 }
 
                 var authorizationHeader = Request.Headers.Authorization.FirstOrDefault();
@@ -55,7 +55,7 @@ public partial class GamePlayerOrderController
                 {
                     LogHelper.Warning("Google Pub/Sub push JWT 校验失败，拒绝处理支付通知");
                     Response.StatusCode = 401;
-                    return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+                    return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                 }
 
                 googlePaymentOptionSettings = verified;
@@ -63,7 +63,7 @@ public partial class GamePlayerOrderController
                 if (googleWebHookInput?.Message == null || string.IsNullOrWhiteSpace(googleWebHookInput.Message.Data))
                 {
                     Response.StatusCode = 400;
-                    return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+                    return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                 }
 
                 byte[] data;
@@ -74,7 +74,7 @@ public partial class GamePlayerOrderController
                 catch (FormatException)
                 {
                     Response.StatusCode = 400;
-                    return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+                    return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                 }
 
                 var dataJsonStr = Encoding.UTF8.GetString(data);
@@ -82,7 +82,7 @@ public partial class GamePlayerOrderController
                 if (googleWebHookInputGooglePlayNotification == null)
                 {
                     Response.StatusCode = 400;
-                    return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+                    return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                 }
 
                 if (googleWebHookInputGooglePlayNotification.VoidedPurchaseNotification != null)
@@ -90,10 +90,10 @@ public partial class GamePlayerOrderController
                     var voidedPurchase = googleWebHookInputGooglePlayNotification.VoidedPurchaseNotification;
                     LogHelper.Info($"收到Google Play退款通知，订单ID: {voidedPurchase.OrderId}, 退款原因: {voidedPurchase.VoidedReason}, 退款来源: {voidedPurchase.VoidedSource}");
                     var orderId = voidedPurchase.OrderId;
-                    if (string.IsNullOrWhiteSpace(orderId)) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+                    if (string.IsNullOrWhiteSpace(orderId)) return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
 
                     var gamePlayerOrder = await PRepository.GetSingleAsync(m => m.OrderId == orderId);
-                    if (gamePlayerOrder != null && !await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gamePlayerOrder)) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+                    if (gamePlayerOrder != null && !await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gamePlayerOrder)) return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                     if (gamePlayerOrder != null) return await RefundOrderAsync(gamePlayerOrder.Id, $"Google Play refund: reason={voidedPurchase.VoidedReason}, source={voidedPurchase.VoidedSource}");
 
                     return HttpJsonResultData<BaseOperationAckResponse>.Success();
@@ -107,7 +107,7 @@ public partial class GamePlayerOrderController
                         googlePaymentOptionSettings = googlePaymentOptionSettings.Where(setting =>
                             !string.IsNullOrWhiteSpace(setting.GooglePaymentPackageName) &&
                             setting.GooglePaymentPackageName == googleWebHookInputGooglePlayNotification.PackageName).ToList();
-                        if (googlePaymentOptionSettings.Count == 0) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+                        if (googlePaymentOptionSettings.Count == 0) return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         var verificationResult = await _googlePlayPurchaseService.VerifyPurchaseAsync(googlePaymentOptionSettings,
                             googleWebHookInputGooglePlayNotification.PackageName,
                             oneTimeProductNotification.Sku,
@@ -118,7 +118,7 @@ public partial class GamePlayerOrderController
                         {
                             if (CallbackVersions.Accept(HttpContext, new[] { verificationResult!.Setting }) == null ||
                                 !TryParsePaymentId(productPurchase.ObfuscatedExternalAccountId, out var orderId))
-                                return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+                                return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
 
                             var gamePlayerOrder = await PRepository.GetSingleAsync(m => m.Id == orderId, cts.Token);
                             if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gamePlayerOrder))
@@ -126,7 +126,7 @@ public partial class GamePlayerOrderController
                                 // 订单信息找不到
                                 // Response.StatusCode = 400;
                                 LogHelper.InfoConsole($"订单信息找不到 -{orderId}");
-                                return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+                                return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                             }
 
                             var gamePlayerEntity = await _gamePlayerService.GetAsync(m => m.Id == long.Parse(gamePlayerOrder.PlayerId));
@@ -135,17 +135,17 @@ public partial class GamePlayerOrderController
                                 // 用户角色ID不存在
                                 // Response.StatusCode = 400;
                                 LogHelper.InfoConsole($"用户角色ID不存在 -{productPurchase.ObfuscatedExternalAccountId}");
-                                return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+                                return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                             }
 
-                            if (gamePlayerOrder.IsSandbox == true != productPurchase.PurchaseType is 0) return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+                            if (gamePlayerOrder.IsSandbox == true != productPurchase.PurchaseType is 0) return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
 
                             // 实付金额与币种来自经购买令牌和订单号核对的 Google Orders 记录。
                             var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
                             if (package == null)
                             {
                                 LogHelper.Warning($"Google回调分包无效 - orderId:{gamePlayerOrder.Id}");
-                                return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+                                return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                             }
 
                             var fact = new GamePlayerOrderPaymentFact
@@ -166,13 +166,13 @@ public partial class GamePlayerOrderController
                             }
                             catch (ArgumentException)
                             {
-                                return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+                                return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                             }
 
                             if (outcome.Result is not (ChannelTransactionResult.Confirmed or ChannelTransactionResult.Duplicate))
                             {
                                 LogHelper.Warning($"Google回调支付确认未通过 - orderId:{gamePlayerOrder.Id}, result={outcome.Result}, reason={outcome.Reason}");
-                                return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+                                return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                             }
 
                             // 检查是否是沙盒模式
@@ -190,7 +190,7 @@ public partial class GamePlayerOrderController
                                 // 不是沙盒用户
                                 Response.StatusCode = 400;
                                 LogHelper.InfoConsole($"不是沙盒用户 - orderId:{gamePlayerOrder.Id}");
-                                return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+                                return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                             }
 
                             // 发货
@@ -200,7 +200,7 @@ public partial class GamePlayerOrderController
                         else
                         {
                             LogHelper.Warning("Google 订单未支付或验证结果为空，reason=fact-invalid");
-                            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+                            return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         }
                     }
             }
@@ -208,13 +208,13 @@ public partial class GamePlayerOrderController
             {
                 Response.StatusCode = 500;
                 LogHelper.Warning("订单验证超时");
-                return HttpJsonResultData<BaseOperationAckResponse>.Error((int)GamePlayerOrderOperationErrorCode.VerificationTimeout, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.VerificationTimeout));
+                return HttpJsonResultData<BaseOperationAckResponse>.Error(GamePlayerOrderOperationErrorCode.VerificationTimeout, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.VerificationTimeout));
             }
             catch (Exception e)
             {
                 Response.StatusCode = 500;
                 LogHelper.Error(e);
-                return HttpJsonResultData<BaseOperationAckResponse>.Error((int)GamePlayerOrderOperationErrorCode.NotificationFailed, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.NotificationFailed));
+                return HttpJsonResultData<BaseOperationAckResponse>.Error(GamePlayerOrderOperationErrorCode.NotificationFailed, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.NotificationFailed));
             }
         }
 
@@ -243,6 +243,6 @@ public partial class GamePlayerOrderController
 
         Response.StatusCode = 500;
         LogHelper.Warning($"Google Play购买确认失败，将触发Pub/Sub重试 - orderId:{verificationResult?.Purchase?.OrderId}");
-        return HttpJsonResultData<BaseOperationAckResponse>.Error((int)GamePlayerOrderOperationErrorCode.ConfirmationFailed, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.ConfirmationFailed));
+        return HttpJsonResultData<BaseOperationAckResponse>.Error(GamePlayerOrderOperationErrorCode.ConfirmationFailed, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.ConfirmationFailed));
     }
 }

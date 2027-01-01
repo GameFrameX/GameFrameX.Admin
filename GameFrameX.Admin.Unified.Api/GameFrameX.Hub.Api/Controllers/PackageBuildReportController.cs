@@ -32,12 +32,12 @@ public class PackageBuildReportController : BaseController
         {
             return await _reports.ReportAsync(applicationId, input)
                 ? HttpJsonResultData<BaseOperationAckResponse>.Success()
-                : HttpJsonResultData<BaseOperationAckResponse>.Error((int)ProtocolErrorCode.ReportTypeInvalid, ErrorLocalizer.Localize(ProtocolErrorCode.ReportTypeInvalid));
+                : HttpJsonResultData<BaseOperationAckResponse>.Error(ProtocolErrorCode.ReportTypeInvalid, ErrorLocalizer.Localize(ProtocolErrorCode.ReportTypeInvalid));
         }
         catch (Exception exception) when (exception is not VersionExceptions and not BadHttpRequestException)
         {
             HttpContext.RequestServices.GetRequiredService<ILogger<PackageBuildReportController>>().LogError(exception, "打包上报失败");
-            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
+            return HttpJsonResultData<BaseOperationAckResponse>.Error(SystemErrorCode.InnerError, ErrorLocalizer.Localize(SystemErrorCode.InnerError));
         }
     }
 }

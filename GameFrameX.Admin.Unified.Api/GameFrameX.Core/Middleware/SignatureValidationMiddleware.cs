@@ -81,7 +81,7 @@ public sealed class SignatureValidationMiddleware
         }
 
         await MiddlewareResponseWriter.WriteEnvelopeAsync(context, StatusCodes.Status401Unauthorized,
-            HttpJsonResultData<object>.Error((int)rejection.Code, ErrorLocalizer.Localize(rejection.Code)));
+            HttpJsonResultData<object>.Error(rejection.Code, ErrorLocalizer.Localize(rejection.Code)));
     }
 
     /// <summary>

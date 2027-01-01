@@ -33,7 +33,7 @@ public partial class GamePlayerOrderController
         if (aliPayOptionSetting == null)
         {
             LogHelper.Warning("支付宝支付配置未找到或回调签名验证失败");
-            return HttpJsonResultData<BaseOperationAckResponse>.Error((int)AuthErrorCode.SignatureVerifyFailed, ErrorLocalizer.Localize(AuthErrorCode.SignatureVerifyFailed));
+            return HttpJsonResultData<BaseOperationAckResponse>.Error(AuthErrorCode.SignatureVerifyFailed, ErrorLocalizer.Localize(AuthErrorCode.SignatureVerifyFailed));
         }
 
         var tradeStatus = GetAliPayNotifyValue(data, AliPayNotificationFields.TradeStatus);
@@ -46,7 +46,7 @@ public partial class GamePlayerOrderController
                 string.IsNullOrWhiteSpace(GetAliPayNotifyValue(data, AliPayNotificationFields.TransactionNumber)))
             {
                 LogHelper.Warning($"支付宝回调订单号无效 - {outTradeNo}");
-                return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+                return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
             }
 
             using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5)))
@@ -56,7 +56,7 @@ public partial class GamePlayerOrderController
                 if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gamePlayerOrder))
                 {
                     LogHelper.InfoConsole($"订单信息找不到 - {orderId}");
-                    return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+                    return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                 }
 
                 // 金额与渠道事实交给统一支付确认核心精确核对（total_amount 元 → 分，小数部分非零直接拒绝）。
@@ -65,14 +65,14 @@ public partial class GamePlayerOrderController
                 {
                     LogHelper.Warning($"支付宝回调金额格式无效 - orderId:{orderId}, total_amount:{totalAmountStr}");
                     Response.StatusCode = 400;
-                    return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+                    return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                 }
 
                 var gamePlayerEntity = await _gamePlayerService.GetAsync(m => m.Id == long.Parse(gamePlayerOrder.PlayerId));
                 if (gamePlayerEntity == null)
                 {
                     LogHelper.InfoConsole($"用户角色ID不存在 - {orderId}");
-                    return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+                    return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                 }
 
                 var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
@@ -80,7 +80,7 @@ public partial class GamePlayerOrderController
                 {
                     LogHelper.Warning($"支付宝回调分包无效 - orderId:{orderId}");
                     Response.StatusCode = 400;
-                    return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+                    return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                 }
 
                 // 认领、金额、归属、状态推进与意图创建都走统一支付确认核心；适配层只保留验签、回执解析与应答契约。
@@ -103,14 +103,14 @@ public partial class GamePlayerOrderController
                 catch (ArgumentException)
                 {
                     Response.StatusCode = 400;
-                    return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+                    return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                 }
 
                 if (outcome.Result is not (ChannelTransactionResult.Confirmed or ChannelTransactionResult.Duplicate))
                 {
                     LogHelper.Warning($"支付宝回调支付确认未通过 - orderId:{orderId}, result={outcome.Result}, reason={outcome.Reason}");
                     Response.StatusCode = 400;
-                    return HttpJsonResultData<BaseOperationAckResponse>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
+                    return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                 }
 
                 // 发货：并发回调由核心的认领竞争仲裁，账本按意图键幂等，不会重复发放。

@@ -9,7 +9,7 @@ public static class ModelStateErrorResponseFactory
     public static IActionResult Create(ActionContext context, bool includeFieldErrors)
     {
         var message = ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed);
-        var result = HttpJsonResultData<object>.Error((int)CommonErrorCode.ParameterValidationFailed, message);
+        var result = HttpJsonResultData<object>.Error(CommonErrorCode.ParameterValidationFailed, message);
         if (!includeFieldErrors)
         {
             return new JsonResult(result) { StatusCode = StatusCodes.Status400BadRequest };

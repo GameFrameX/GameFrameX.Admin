@@ -92,6 +92,6 @@ public partial class GamePlayerOrderController : BaseController<GamePlayerOrderE
     {
         return result.IsSettled
             ? HttpJsonResultData<BaseOperationAckResponse>.Success()
-            : HttpJsonResultData<BaseOperationAckResponse>.Error((int)GamePlayerOrderOperationErrorCode.OperationFailed, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.OperationFailed));
+            : HttpJsonResultData<BaseOperationAckResponse>.Error(GamePlayerOrderOperationErrorCode.OperationFailed, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.OperationFailed));
     }
 }
