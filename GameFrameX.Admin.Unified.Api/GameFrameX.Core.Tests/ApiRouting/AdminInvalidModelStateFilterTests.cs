@@ -1,4 +1,4 @@
-using GameFrameX.Core.Localization.Errors;
+using GameFrameX.Core.Filter;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -35,12 +35,7 @@ public class AdminInvalidModelStateFilterTests
         return new ApiBehaviorOptions
         {
             InvalidModelStateResponseFactory = context =>
-            {
-                return new JsonResult(HttpJsonResultData<object>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed)))
-                {
-                    StatusCode = StatusCodes.Status400BadRequest
-                };
-            }
+                ModelStateErrorResponseFactory.Create(context, includeFieldErrors: false)
         };
     }
 

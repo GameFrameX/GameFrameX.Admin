@@ -1,3 +1,4 @@
+using GameFrameX.Core.Filter;
 using GameFrameX.Core.Localization.Errors;
 using Microsoft.AspNetCore.Diagnostics;
 
@@ -18,15 +19,7 @@ public static class ClientApiEnvelopeExtensions
         services.Configure<ApiBehaviorOptions>(options =>
         {
             options.InvalidModelStateResponseFactory = context =>
-            {
-                var errors = context.ModelState
-                    .Where(item => item.Value?.Errors.Count > 0)
-                    .ToDictionary(item => item.Key, item => item.Value!.Errors
-                        .Select(error => ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed)).ToArray());
-                var result = HttpJsonResultData<object>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
-                result.Extras = errors;
-                return new ObjectResult(result) { StatusCode = StatusCodes.Status400BadRequest };
-            };
+                ModelStateErrorResponseFactory.Create(context, includeFieldErrors: true);
         });
         return services;
     }

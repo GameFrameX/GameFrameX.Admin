@@ -1,6 +1,4 @@
 using GameFrameX.Core.Middleware;
-using GameFrameX.Foundation.Http.Normalization;
-using GameFrameX.Core.Localization.Errors;
 using System.Net;
 using System.Threading.RateLimiting;
 using GameFrameX.Application.Platform.Job;
@@ -13,7 +11,6 @@ using GameFrameX.Advertisement.Abstract;
 using GameFrameX.Payment.Abstract;
 using GameFrameX.Core.Bootstrap;
 using GameFrameX.Core.Cache;
-using GameFrameX.Core.Enum.Errors;
 using GameFrameX.Core.EventBus;
 using GameFrameX.Core.Extension;
 using GameFrameX.Core.Filter;
@@ -179,12 +176,7 @@ public class Startup
         services.Configure<ApiBehaviorOptions>(options =>
         {
             options.InvalidModelStateResponseFactory = context =>
-            {
-                return new JsonResult(HttpJsonResultData<object>.Error((int)CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed)))
-                {
-                    StatusCode = StatusCodes.Status400BadRequest
-                };
-            };
+                ModelStateErrorResponseFactory.Create(context, includeFieldErrors: false);
         });
         AddAdminSwagger(services);
 
