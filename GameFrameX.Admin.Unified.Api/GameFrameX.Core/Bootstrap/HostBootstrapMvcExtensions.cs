@@ -32,7 +32,12 @@ public static class HostBootstrapMvcExtensions
 
         if (isAdmin)
         {
-            return builder.AddJsonOptions(options => JsonSerializerOptionsProvider.Configure(options.JsonSerializerOptions));
+            return builder.AddJsonOptions(options =>
+            {
+                // 保留 JSON 解析异常，避免 MVC 将其转换成与业务校验相同的纯文本错误。
+                options.AllowInputFormatterExceptionMessages = false;
+                JsonSerializerOptionsProvider.Configure(options.JsonSerializerOptions);
+            });
         }
 
         return builder

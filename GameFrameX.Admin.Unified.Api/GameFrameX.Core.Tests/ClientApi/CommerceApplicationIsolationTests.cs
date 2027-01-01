@@ -273,11 +273,11 @@ public sealed class CommerceApplicationIsolationTests
                     Assert.Equal(200, wrongIdentity.Status);
                     Assert.Equal((int)PaymentErrorCode.PackageIdentityRequired, ClientApiResultReader.Code(wrongIdentity.Root));
                     var foreign = await Send("Verify", new { UserId = User, PackageId = ForeignPackage, OrderId = orderId }, OtherApplication, b.Request.Headers.Authorization.ToString());
-                    Assert.Equal(60, ClientApiResultReader.Data(foreign.Root).GetProperty("rcode").GetInt32());
+                    Assert.Equal(60, ClientApiResultReader.Data(foreign.Root).GetProperty("Rcode").GetInt32());
                     var verified = await Send("Verify", new { UserId = User, PackageId = OwnPackage, OrderId = orderId }, db.TestApplication.Id, a.Request.Headers.Authorization.ToString());
-                    Assert.Equal(0, ClientApiResultReader.Data(verified.Root).GetProperty("rcode").GetInt32());
+                    Assert.Equal(0, ClientApiResultReader.Data(verified.Root).GetProperty("Rcode").GetInt32());
                     var replay = await Send("Verify", new { UserId = User, PackageId = OwnPackage, OrderId = orderId }, db.TestApplication.Id, a.Request.Headers.Authorization.ToString());
-                    Assert.Equal(0, ClientApiResultReader.Data(replay.Root).GetProperty("rcode").GetInt32());
+                    Assert.Equal(0, ClientApiResultReader.Data(replay.Root).GetProperty("Rcode").GetInt32());
                     Assert.Equal(1, verifier.Calls);
                     var report = await Send("Report", new { UserId = User, PackageId = OwnPackage, OrderId = orderId, PayChannel = 7, RealMoney = 650, ProductId = "9001", Currency = "CNY" }, db.TestApplication.Id, a.Request.Headers.Authorization.ToString());
                     Assert.Equal(0, ClientApiResultReader.Code(report.Root));

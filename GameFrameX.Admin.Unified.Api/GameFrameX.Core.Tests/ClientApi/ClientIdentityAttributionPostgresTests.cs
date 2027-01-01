@@ -116,8 +116,8 @@ public sealed class ClientIdentityAttributionPostgresTests
                                     using (var body = JsonDocument.Parse(await uploaded.Content.ReadAsStringAsync()))
                                     {
                                         var response = Data(body);
-                                        Assert.Equal(0, response.GetProperty("rcode").GetInt32());
-                                        Assert.True(response.GetProperty("newSyncTime").GetInt64() > 0);
+                                        Assert.Equal(0, response.GetProperty("Rcode").GetInt32());
+                                        Assert.True(response.GetProperty("NewSyncTime").GetInt64() > 0);
                                     }
                                 }
                             }
@@ -352,12 +352,12 @@ public sealed class ClientIdentityAttributionPostgresTests
                                     {
                                         var dataA = Data(sessionJsonA);
                                         var dataB = Data(sessionJsonB);
-                                        Assert.Equal(111, dataA.GetProperty("lastSyncTime").GetInt64());
-                                        Assert.Equal(222, dataB.GetProperty("lastSyncTime").GetInt64());
-                                        Assert.Equal(500, dataA.GetProperty("totalPay").GetInt64());
-                                        Assert.Equal(700, dataB.GetProperty("totalPay").GetInt64());
-                                        Assert.Contains("[1]", dataA.GetProperty("config").GetString());
-                                        Assert.Contains("[2]", dataB.GetProperty("config").GetString());
+                                        Assert.Equal(111, dataA.GetProperty("LastSyncTime").GetInt64());
+                                        Assert.Equal(222, dataB.GetProperty("LastSyncTime").GetInt64());
+                                        Assert.Equal(500, dataA.GetProperty("TotalPay").GetInt64());
+                                        Assert.Equal(700, dataB.GetProperty("TotalPay").GetInt64());
+                                        Assert.Contains("[1]", dataA.GetProperty("Config").GetString());
+                                        Assert.Contains("[2]", dataB.GetProperty("Config").GetString());
                                         Assert.Equal(HttpStatusCode.Forbidden, (await Send(client, "GameUserSession/Login", new { userId = user.Id }, "b", tokenA)).StatusCode);
                                         Assert.Equal(HttpStatusCode.Forbidden, (await Send(client, "GameUserSession/Login", new { userId = user.Id }, "b")).StatusCode);
                                         var profile = await database.Queryable<GameAppPlayerProfileEntity>().FirstAsync(x => x.ApplicationId == a.Id && x.UserId == user.Id);
