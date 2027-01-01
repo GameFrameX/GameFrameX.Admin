@@ -3,7 +3,6 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Builder;
 using System.Net;
 using System.Text.Json;
-using GameFrameX.Client.Api;
 using GameFrameX.Core.BaseInputOutput;
 using GameFrameX.Core.Bootstrap;
 using GameFrameX.Core.Enum.Errors;
@@ -17,7 +16,6 @@ using Microsoft.Extensions.DependencyInjection;
 namespace GameFrameX.Core.Tests.ClientApi;
 
 /// <summary>
-/// Client.Api 非业务路径也写统一信封：模型校验 400 与未处理异常 500 不再回 ProblemDetails / 空响应。
 /// </summary>
 public sealed class ClientApiEnvelopeResponseTests
 {
@@ -73,7 +71,6 @@ public sealed class ClientApiEnvelopeResponseTests
             webBuilder.ConfigureServices(services =>
             {
                 services.AddHostControllers().AddApplicationPart(typeof(ClientApiEnvelopeProbeController).Assembly);
-                services.AddClientApiEnvelopeResponses();
             });
             webBuilder.Configure(app =>
             {

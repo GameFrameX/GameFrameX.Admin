@@ -23,6 +23,10 @@ public static class HostBootstrapMvcExtensions
             }
 
             configureControllers?.Invoke(options);
+        }).ConfigureApiBehaviorOptions(options =>
+        {
+            options.InvalidModelStateResponseFactory = context =>
+                ModelStateErrorResponseFactory.Create(context, includeFieldErrors: !isAdmin);
         });
 
         if (isAdmin)

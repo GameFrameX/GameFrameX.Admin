@@ -90,8 +90,6 @@ internal static class Program
         // 共享 MVC 装配（请求/响应日志两件套 + PascalCase JSON， 收敛至 Core）；
         // Client 特有：登录阻断异常（处罚事实源命中）→ HttpJsonResultData<BaseOperationAckResponse>.Error（不进共享层）
         builder.Services.AddHostControllers(option => { option.Filters.Add<PenaltyLoginBlockedExceptionFilter>(); });
-        // 模型校验 400 与未处理异常 500 也走统一信封，不回 ProblemDetails / 空响应
-        builder.Services.AddClientApiEnvelopeResponses();
 
         // 主库连接统一走 DbConnection 节 / 共享 Database.json + DBTYPE/CONNECTIONSTRING 环境变量单一入口
         var mainDbConfig = HostMainDbConnectionResolver.ResolveForStartup(builder.Configuration);

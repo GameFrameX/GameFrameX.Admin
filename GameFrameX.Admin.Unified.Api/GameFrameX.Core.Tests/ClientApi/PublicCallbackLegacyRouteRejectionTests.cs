@@ -1,4 +1,3 @@
-using GameFrameX.Client.Api;
 using GameFrameX.Client.Api.GamePlayerOrder;
 using GameFrameX.Client.Api.Integrations.Advertisement;
 using GameFrameX.Client.Api.Middleware;
@@ -298,7 +297,6 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
         builder.Services.AddSingleton(new PublicCallbackRouteResolver(database.MainDb));
         builder.Services.AddSingleton(risk);
         builder.Services.AddSingleton(Options.Create(signature));
-        builder.Services.AddClientApiEnvelopeResponses();
         builder.Services.AddHostControllers().AddApplicationPart(typeof(GameAdWebHookController).Assembly).AddControllersAsServices();
         builder.Services.AddSingleton(purchase);
         builder.Services.AddScoped<GameSessionLogin>();
