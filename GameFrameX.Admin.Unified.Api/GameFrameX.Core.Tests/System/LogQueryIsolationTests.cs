@@ -1,5 +1,5 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Core.Logging;
-using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Log;
 using System.Text.Json;
 
@@ -16,25 +16,22 @@ public class LogQueryIsolationTests
     public void SystemLogEntities_ArePlatformMainDatabase()
     {
         // 平台日志归属主库 system_log_*，SuperAdmin 平台查询只读平台日志表。
-        Assert.True(SqlSugarEntityBoundary.IsPlatformTable(typeof(SystemLogVisitEntity)));
-        Assert.True(SqlSugarEntityBoundary.IsPlatformTable(typeof(SystemLogOperationEntity)));
-        Assert.True(SqlSugarEntityBoundary.IsPlatformTable(typeof(SystemLogExceptionEntity)));
-        Assert.True(SqlSugarEntityBoundary.IsPlatformTable(typeof(SystemLogAuditEntity)));
-        Assert.True(SqlSugarEntityBoundary.IsPlatformTable(typeof(SystemLogDiffEntity)));
-        Assert.False(SqlSugarEntityBoundary.IsBusinessTable(typeof(SystemLogOperationEntity)));
-        Assert.Equal("system_log_operation_entity", SqlSugarEntityBoundary.GetPhysicalTableName(typeof(SystemLogOperationEntity), nameof(SystemLogOperationEntity)));
+        Assert.Equal("system_log_visit_entity", EntityTableMetadata.Names[typeof(SystemLogVisitEntity)]);
+        Assert.Equal("system_log_exception_entity", EntityTableMetadata.Names[typeof(SystemLogExceptionEntity)]);
+        Assert.Equal("system_log_audit_entity", EntityTableMetadata.Names[typeof(SystemLogAuditEntity)]);
+        Assert.Equal("system_log_diff_entity", EntityTableMetadata.Names[typeof(SystemLogDiffEntity)]);
+        Assert.Equal("system_log_operation_entity", EntityTableMetadata.Names[typeof(SystemLogOperationEntity)]);
     }
 
     [Fact]
     public void BusinessLogEntities_BelongToMainDatabase()
     {
         // 历史日志表保留名称，读写统一归主库。
-        Assert.True(SqlSugarEntityBoundary.IsBusinessTable(typeof(LogVisitEntity)));
-        Assert.True(SqlSugarEntityBoundary.IsBusinessTable(typeof(LogOperationEntity)));
-        Assert.True(SqlSugarEntityBoundary.IsBusinessTable(typeof(LogExceptionEntity)));
-        Assert.True(SqlSugarEntityBoundary.IsBusinessTable(typeof(LogAuditEntity)));
-        Assert.True(SqlSugarEntityBoundary.IsBusinessTable(typeof(LogDiffEntity)));
-        Assert.Equal("log_operation_entity", SqlSugarEntityBoundary.GetPhysicalTableName(typeof(LogOperationEntity), nameof(LogOperationEntity)));
+        Assert.Equal("log_visit_entity", EntityTableMetadata.Names[typeof(LogVisitEntity)]);
+        Assert.Equal("log_exception_entity", EntityTableMetadata.Names[typeof(LogExceptionEntity)]);
+        Assert.Equal("log_audit_entity", EntityTableMetadata.Names[typeof(LogAuditEntity)]);
+        Assert.Equal("log_diff_entity", EntityTableMetadata.Names[typeof(LogDiffEntity)]);
+        Assert.Equal("log_operation_entity", EntityTableMetadata.Names[typeof(LogOperationEntity)]);
     }
 
     [Fact]

@@ -9,9 +9,7 @@ using Xunit.Abstractions;
 namespace GameFrameX.Core.Tests.SqlSugar;
 
 /// <summary>
-/// 2026-07-13 lesson 回归验证：InsertWithDiffLogAsync（DiffLog 路径）是否写错物理表名（lesson 原型为丢失 tenant_ 前缀，C406 后业务表物理名无前缀，检查目标改为 EntityNameService 推导的最终物理名）。 // c406-keep（lesson 历史引用）
-/// 复刻生产接线：SqlSugarUnifiedConfig.ConfigureBaseSettings（EntityNameService → SqlSugarEntityBoundary.GetPhysicalTableName）
-/// + RepositoryExtension.InsertWithDiffLogAsync（.AS() + EnableDiffLogEvent，与 BaseService.InnerAddAsync 同链路）。
+/// 验证普通写入、差异日志写入及回查使用同一张物理表。
 /// 同时手工建一张旧名镜像表，模拟生产"旧表残留、写错表不报错"的场景：若 INSERT 落错表可精确定位。
 /// </summary>
 public class SqlSugarDiffLogPrefixTests : IDisposable
@@ -25,7 +23,7 @@ public class SqlSugarDiffLogPrefixTests : IDisposable
     private static readonly Regex UpdateTableNameRegex = new("^UPDATE\\s+[`\"]?([A-Za-z0-9_]+)[`\"]?", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private readonly ITestOutputHelper _output;
-    private readonly List<string> _dbFiles = new();
+    private readonly PostgresTestDatabase _database = PostgresTestDatabase.CreateRequired();
 
     public SqlSugarDiffLogPrefixTests(ITestOutputHelper output)
     {
@@ -33,17 +31,13 @@ public class SqlSugarDiffLogPrefixTests : IDisposable
     }
 
     [Fact]
-    public async Task Insert_PlainAndDiffLog_BothWritePhysicalTable_Sqlite()
+    public async Task Insert_PlainAndDiffLog_BothWritePhysicalTable_PostgreSql()
     {
-        var config = CreateSqliteConfig();
+        var config = CreateConfiguration();
         using (var scope = new SqlSugarScope(new List<ConnectionConfig> { config }))
         {
             var db = scope.GetConnectionScope(ConfigId);
             db.CodeFirst.InitTables(typeof(GameAppRemoteConfigEntity));
-            var entityTableName = db.EntityMaintenance.GetEntityInfo(typeof(GameAppRemoteConfigEntity)).DbTableName;
-            var createdTables = db.Ado.SqlQuery<string>("SELECT name FROM sqlite_master WHERE type='table'");
-            _output.WriteLine($"[DBG] EntityInfo.DbTableName={entityTableName}");
-            _output.WriteLine($"[DBG] sqlite_master={string.Join(",", createdTables)}");
             // 旧名镜像表（列结构与物理表一致）：写错表时不报错，靠计数精确定位落表位置
             db.Ado.ExecuteCommand($"CREATE TABLE {LegacyUnprefixedTable} AS SELECT * FROM {PhysicalTable} WHERE false");
 
@@ -53,7 +47,7 @@ public class SqlSugarDiffLogPrefixTests : IDisposable
             var plainEntity = NewEntity(990001, "difflog-repro-plain-insert");
             await db.Insertable(plainEntity).ExecuteCommandAsync();
 
-            // 链路 2：BaseService.InnerAddAsync 等价链路（RepositoryExtension.InsertWithDiffLogAsync = Insertable().AS().EnableDiffLogEvent()）
+            // 链路 2：BaseService.InnerAddAsync 等价链路（RepositoryExtension.InsertWithDiffLogAsync = Insertable().EnableDiffLogEvent()）
             var diffLogEntity = NewEntity(990002, "difflog-repro-difflog-insert");
             await db.InsertWithDiffLogAsync(diffLogEntity);
 
@@ -84,17 +78,13 @@ public class SqlSugarDiffLogPrefixTests : IDisposable
             var legacyRows = db.Ado.SqlQuery<long>($"SELECT COUNT(*) FROM {LegacyUnprefixedTable}");
             Assert.Equal(2, rows.Single());
             Assert.Equal(0, legacyRows.Single());
-
-            CleanupRows(db);
         }
     }
 
     [Fact]
-    public async Task Update_EnableDiffLogEvent_UsesPhysicalTable_Sqlite()
+    public async Task Update_EnableDiffLogEvent_UsesPhysicalTable_PostgreSql()
     {
-        // BaseService.InnerUpdateAsync 的 DiffLog 链路没有 .AS() 显式表名（RepositoryExtension.UpdateWithDiffLogAsync 亦然），
-        // 表名纯依赖 EntityNameService——这条链路是 lesson 机制的残余暴露面，单独验证。
-        var config = CreateSqliteConfig();
+        var config = CreateConfiguration();
         using (var scope = new SqlSugarScope(new List<ConnectionConfig> { config }))
         {
             var db = scope.GetConnectionScope(ConfigId);
@@ -108,10 +98,7 @@ public class SqlSugarDiffLogPrefixTests : IDisposable
             observers.CapturedSqls.Clear();
 
             entity.Description = "difflog-repro-updated";
-            await db.Updateable(entity)
-                .IgnoreColumns(true)
-                .EnableDiffLogEvent()
-                .ExecuteCommandAsync();
+            await db.UpdateWithDiffLogAsync(entity);
 
             DumpSql(observers.CapturedSqls, observers.DiffLogSqls);
 
@@ -121,7 +108,7 @@ public class SqlSugarDiffLogPrefixTests : IDisposable
                 .Single();
             Assert.Equal(PhysicalTable, updateTableName);
 
-            // DiffLog before/after 查询（UpdateableProvider.GetDiffTable 的 Context.Queryable<T>()）表名必须带前缀
+            // DiffLog before/after 查询（UpdateableProvider.GetDiffTable 的 Context.Queryable<T>()）必须使用映射后的表名
             var diffLogSelectTables = observers.CapturedSqls
                 .Where(u => u.StartsWith("SELECT", StringComparison.OrdinalIgnoreCase))
                 .SelectMany(u => SelectTableNameRegex.Matches(u).Select(m => m.Groups[1].Value))
@@ -134,69 +121,14 @@ public class SqlSugarDiffLogPrefixTests : IDisposable
             Assert.Equal("difflog-repro-updated", updated.Description);
             var legacyRows = db.Ado.SqlQuery<long>($"SELECT COUNT(*) FROM {LegacyUnprefixedTable}");
             Assert.Equal(0, legacyRows.Single());
-
-            CleanupRows(db);
         }
     }
 
-    [SkippableFact]
-    public async Task Insert_InsertWithDiffLogAsync_WritesPhysicalTable_Postgres()
+    private DbConnectionConfig CreateConfiguration()
     {
-        Skip.IfNot(PostgresTestDatabase.TryCreate(out var postgres, out var unavailableReason), unavailableReason);
-        using (postgres)
-        {
-            var config = new DbConnectionConfig
-            {
-                ConfigId = ConfigId,
-                DbType = DbType.PostgreSQL,
-                ConnectionString = postgres!.ConnectionString,
-                DbSettings = new DbSettings { EnableDiffLog = true }
-            };
-            SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
-            using (var scope = new SqlSugarScope(new List<ConnectionConfig> { config }))
-            {
-                var db = scope.GetConnectionScope(ConfigId);
-                db.Aop.OnError = ex => { _output.WriteLine("[PG-ERROR] " + ex.Sql); };
-                db.CodeFirst.InitTables(typeof(GameAppRemoteConfigEntity));
-                db.Ado.ExecuteCommand($"CREATE TABLE {LegacyUnprefixedTable} AS SELECT * FROM {PhysicalTable} WHERE false");
-
-                var observers = AttachObservers(db);
-
-                var plainEntity = NewEntity(990004, "difflog-repro-pg-plain");
-                await db.Insertable(plainEntity).ExecuteCommandAsync();
-
-                var diffLogEntity = NewEntity(990005, "difflog-repro-pg-difflog");
-                await db.InsertWithDiffLogAsync(diffLogEntity);
-
-                DumpSql(observers.CapturedSqls, observers.DiffLogSqls);
-
-                var insertTableNames = observers.CapturedSqls
-                    .Where(u => u.StartsWith("INSERT", StringComparison.OrdinalIgnoreCase))
-                    .Select(u => InsertTableNameRegex.Match(u).Groups[1].Value)
-                    .ToList();
-                Assert.Equal(2, insertTableNames.Count);
-                Assert.All(insertTableNames, name => Assert.Equal(PhysicalTable, name));
-
-                var rows = db.Ado.SqlQuery<long>($"SELECT COUNT(*) FROM {PhysicalTable} WHERE id IN (990004, 990005)");
-                var legacyRows = db.Ado.SqlQuery<long>($"SELECT COUNT(*) FROM {LegacyUnprefixedTable}");
-                Assert.Equal(2, rows.Single());
-                Assert.Equal(0, legacyRows.Single());
-            }
-        }
-    }
-
-    private DbConnectionConfig CreateSqliteConfig()
-    {
-        var dbPath = Path.Combine(Path.GetTempPath(), $"gfx_difflog_repro_{Guid.NewGuid():N}.db");
-        _dbFiles.Add(dbPath);
-        var config = new DbConnectionConfig
-        {
-            ConfigId = ConfigId,
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={dbPath}",
-            DbSettings = new DbSettings { EnableDiffLog = true }
-        };
+        var config = _database.BuildDbConfig(ConfigId, false);
         SqlSugarUnifiedConfig.ConfigureBaseSettings(config);
+        config.DbSettings.EnableDiffLog = true;
         return config;
     }
 
@@ -247,27 +179,8 @@ public class SqlSugarDiffLogPrefixTests : IDisposable
         }
     }
 
-    private static void CleanupRows(SqlSugarScopeProvider db)
-    {
-        db.Ado.ExecuteCommand($"DELETE FROM {PhysicalTable} WHERE id IN (990001, 990002, 990003)");
-        db.Ado.ExecuteCommand($"DELETE FROM {LegacyUnprefixedTable}");
-    }
-
     public void Dispose()
     {
-        foreach (var dbFile in _dbFiles)
-        {
-            try
-            {
-                if (File.Exists(dbFile))
-                {
-                    File.Delete(dbFile);
-                }
-            }
-            catch (IOException)
-            {
-                // SqlSugarScope 释放竞态下偶发文件占用，临时文件留在系统临时目录无害
-            }
-        }
+        _database.Dispose();
     }
 }

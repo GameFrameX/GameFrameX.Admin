@@ -282,7 +282,7 @@ public sealed class OnlineServerClientTests : IDisposable
         Assert.Equal("provision", (await client.PostAsync<OnlineDemoData>("query_server_calendar", new { }, scope)).PlayerId);
         var deleted = await _db.Queryable<GameAreaEntity>().Filter(null, true).FirstAsync(area => area.Id == Area1001);
         deleted.IsDeleted = true;
-        await _db.Updateable(deleted).AS().ExecuteCommandAsync();
+        await _db.Updateable(deleted).ExecuteCommandAsync();
         await Assert.ThrowsAsync<BusinessException>(() => client.PostAsync<OnlineDemoData>("query_server_calendar", new { }, scope));
     }
 

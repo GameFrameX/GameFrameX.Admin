@@ -26,12 +26,8 @@ public static class SqlSugarEntityConfig
                 return;
             }
 
-            if (!entity.DbTableName.Contains('_'))
-            {
-                entity.DbTableName = UtilMethods.ToUnderLine(entity.DbTableName); // 驼峰转下划线
-            }
-
-            entity.DbTableName = SqlSugarEntityBoundary.GetPhysicalTableName(type, entity.DbTableName);
+            // SqlSugar 已解析显式表名或类型名，建表和读写统一使用转换后的元数据。
+            entity.DbTableName = UtilMethods.ToUnderLine(entity.DbTableName);
         };
         extServices.EntityService = (type, column) =>
         {

@@ -167,7 +167,7 @@ public sealed class GameAreaProvisionServiceTests : IDisposable
         await _authorization.For("api/gameAreaProvision/execute", _service).ExecuteAsync(new BaseIdRequest { Id = 200 });
         var area = await Repository<GameAreaEntity>().GetByIdAsync(200);
         area.IsEnabled = false;
-        await _database.Updateable(area).AS().ExecuteCommandAsync();
+        await _database.Updateable(area).ExecuteCommandAsync();
         Assert.Equal(60600009, (await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/gameAreaProvision/execute", _service).ExecuteAsync(new BaseIdRequest { Id = 200 }))).Code);
     }
 
@@ -183,7 +183,7 @@ public sealed class GameAreaProvisionServiceTests : IDisposable
         await _authorization.For("api/gameAreaProvision/create", _service).CreateAsync(Request());
         var area = await _database.Queryable<GameAreaEntity>().Filter(null, true).FirstAsync(area => area.Id == 200);
         area.IsDeleted = true;
-        await _database.Updateable(area).AS().ExecuteCommandAsync();
+        await _database.Updateable(area).ExecuteCommandAsync();
         Assert.Equal(60600003, (await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/gameAreaProvision/create", _service).CreateAsync(Request()))).Code);
         var hidden = await Assert.ThrowsAsync<BusinessException>(() => _authorization.For("api/gameAreaProvision/status", _service).StatusAsync(new BaseIdRequest { Id = 200 }));
         Assert.Equal(404, hidden.HttpStatusCode);

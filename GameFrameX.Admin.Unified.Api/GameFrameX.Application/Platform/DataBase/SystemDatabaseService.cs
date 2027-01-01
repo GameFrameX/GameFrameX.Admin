@@ -60,7 +60,7 @@ public class SystemDatabaseService
             return new List<DbColumnResponse>();
         }
 
-        EnsurePlatformScopedTable(input.ConfigId, input.TableName);
+        EnsurePlatformScopedTable(input.TableName);
         return db.DbMaintenance.GetColumnInfosByTableName(input.TableName, false).Adapt<List<DbColumnResponse>>();
     }
 
@@ -81,7 +81,7 @@ public class SystemDatabaseService
     /// <param name="input"></param>
     public void AddColumn(DbColumnRequest input)
     {
-        EnsurePlatformScopedTable(input.ConfigId, input.TableName);
+        EnsurePlatformScopedTable(input.TableName);
         var column = new DbColumnInfo
         {
             ColumnDescription = input.ColumnDescription,
@@ -108,7 +108,7 @@ public class SystemDatabaseService
     /// <param name="input"></param>
     public void DeleteColumn(DeleteDbColumnRequest input)
     {
-        EnsurePlatformScopedTable(input.ConfigId, input.TableName);
+        EnsurePlatformScopedTable(input.TableName);
         var db = GetValidConnection(input.ConfigId);
         db.DbMaintenance.DropColumn(input.TableName, input.DbColumnName);
     }
@@ -119,7 +119,7 @@ public class SystemDatabaseService
     /// <param name="input"></param>
     public void UpdateColumn(UpdateDbColumnRequest input)
     {
-        EnsurePlatformScopedTable(input.ConfigId, input.TableName);
+        EnsurePlatformScopedTable(input.TableName);
         var db = GetValidConnection(input.ConfigId);
         db.DbMaintenance.RenameColumn(input.TableName, input.OldColumnName, input.ColumnName);
         // PostgreSQL 的 COMMENT 直接覆盖旧值，驱动不支持先查询备注是否存在。
@@ -148,7 +148,7 @@ public class SystemDatabaseService
     /// <param name="input"></param>
     public void AddTable(DbTableRequest input)
     {
-        EnsurePlatformScopedTable(input.ConfigId, input.TableName);
+        EnsurePlatformScopedTable(input.TableName);
         if (input.DbColumnInfoList == null || !input.DbColumnInfoList.Any())
         {
             throw BusinessError.Oh(DatabaseErrorCode.ColumnsRequired);
@@ -196,7 +196,7 @@ public class SystemDatabaseService
         });
         var entity = DynamicBuilderHelper.CreateDynamicClass(input.TableName, properties, classCustomAttributes: attributes);
         // CodeFirst 对已有表会尝试更新，新增授权不得用于改变现有表。
-        var physicalName = SqlSugarEntityBoundary.GetPhysicalTableName(entity, input.TableName);
+        var physicalName = db.EntityMaintenance.GetEntityInfo(entity).DbTableName;
         if (db.DbMaintenance.IsAnyTable(physicalName, false))
         {
             throw BusinessError.Oh(CommonErrorCode.RecordAlreadyExists);
@@ -211,7 +211,7 @@ public class SystemDatabaseService
     /// <param name="input"></param>
     public void DeleteTable(DeleteDbTableRequest input)
     {
-        EnsurePlatformScopedTable(input.ConfigId, input.TableName);
+        EnsurePlatformScopedTable(input.TableName);
         var db = GetValidConnection(input.ConfigId);
         db.DbMaintenance.DropTable(input.TableName);
     }
@@ -222,8 +222,8 @@ public class SystemDatabaseService
     /// <param name="input"></param>
     public void UpdateTable(UpdateDbTableRequest input)
     {
-        EnsurePlatformScopedTable(input.ConfigId, input.OldTableName);
-        EnsurePlatformScopedTable(input.ConfigId, input.TableName);
+        EnsurePlatformScopedTable(input.OldTableName);
+        EnsurePlatformScopedTable(input.TableName);
         var db = GetValidConnection(input.ConfigId);
         db.DbMaintenance.RenameTable(input.OldTableName, input.TableName);
         try
@@ -266,11 +266,11 @@ public class SystemDatabaseService
     }
 
     /// <summary>平台库表管理只能操作主库的 system_/global_ 前缀表；无前缀业务表不在平台授权范围内。</summary>
-    private static void EnsurePlatformScopedTable(string configId, string tableName)
+    private static void EnsurePlatformScopedTable(string tableName)
     {
         var isPlatformTable = !string.IsNullOrWhiteSpace(tableName)
-                              && (tableName.StartsWith(SqlSugarEntityBoundary.PlatformTablePrefix, StringComparison.Ordinal)
-                                  || tableName.StartsWith(SqlSugarEntityBoundary.GlobalTablePrefix, StringComparison.Ordinal));
+                              && (tableName.StartsWith("system_", StringComparison.Ordinal)
+                                  || tableName.StartsWith("global_", StringComparison.Ordinal));
         if (!isPlatformTable)
         {
             throw BusinessError.Oh(DatabaseErrorCode.TableScopeDenied);

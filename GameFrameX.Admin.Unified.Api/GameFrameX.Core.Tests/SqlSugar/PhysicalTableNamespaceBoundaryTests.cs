@@ -2,7 +2,6 @@ using System.Reflection;
 using GameFrameX.Client.Api.Integrations.Advertisement.Dto;
 using GameFrameX.Core.BaseInputOutput;
 using GameFrameX.Core.Service.Auth;
-using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity;
 using GameFrameX.Entity.System;
 using SqlSugar;
@@ -25,7 +24,7 @@ public class PhysicalTableNamespaceBoundaryTests
             .Select(type => new
             {
                 Type = type,
-                TableName = SqlSugarEntityBoundary.GetPhysicalTableName(type, type.GetCustomAttribute<SugarTable>()?.TableName ?? type.Name)
+                TableName = EntityTableMetadata.Names[type]
             })
             .Where(item => !HasAllowedPrefix(item.TableName))
             .Select(item => $"{item.Type.FullName} -> {item.TableName}")
@@ -41,7 +40,7 @@ public class PhysicalTableNamespaceBoundaryTests
             .Select(type => new
             {
                 Type = type,
-                TableName = SqlSugarEntityBoundary.GetPhysicalTableName(type, type.GetCustomAttribute<SugarTable>()?.TableName ?? type.Name)
+                TableName = EntityTableMetadata.Names[type]
             })
             .Where(item => item.TableName.Contains("_sys_", StringComparison.Ordinal))
             .Select(item => $"{item.Type.FullName} -> {item.TableName}")

@@ -1,8 +1,8 @@
+using GameFrameX.Core.Tests.SqlSugar;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using GameFrameX.Application.Platform.OpenAccess.GameAppOpenAccess;
 using GameFrameX.Application.Platform.OpenAccess.GameAppOpenAccess.Dto;
-using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Business.Game.App;
 
 namespace GameFrameX.Core.Tests.AppManagement;
@@ -24,7 +24,7 @@ public class GameAppOpenAccessEntityTests
     [Fact]
     public void GameAppOpenAccessEntity_DerivesPhysicalTableNameFromClassName()
     {
-        var physical = SqlSugarEntityBoundary.GetPhysicalTableName(typeof(GameAppOpenAccessEntity), nameof(GameAppOpenAccessEntity));
+        var physical = EntityTableMetadata.Names[typeof(GameAppOpenAccessEntity)];
 
         Assert.Equal("game_app_open_access_entity", physical);
     }

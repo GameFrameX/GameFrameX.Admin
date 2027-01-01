@@ -261,7 +261,7 @@ internal static class OperationsApplicationReferences
         input.RowVersion ??= entity.RowVersion;
         input.Adapt(entity);
         await ValidateAsync(database, entity, applicationId);
-        RequireSingleRow(await database.Updateable(entity).AS().Where(target)
+        RequireSingleRow(await database.Updateable(entity).Where(target)
             .ExecuteAuditedUpdateAsync());
     }
 

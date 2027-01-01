@@ -1,4 +1,9 @@
-using GameFrameX.Core.SqlSugar;
+using GameFrameX.Entity.Business.Game.App;
+using GameFrameX.Entity.Business.Game.RemoteConfig;
+using GameFrameX.Entity.Business.Game.Release;
+using GameFrameX.Entity.Business.Game.Resource;
+using GameFrameX.Entity.Business.ClientApiConfig;
+using GameFrameX.Entity.Business.Game;
 using GameFrameX.Entity.System;
 using SqlSugar;
 
@@ -19,10 +24,36 @@ public class EntityTableNameAlignmentTests
             {
                 Type = type,
                 Expected = UtilMethods.ToUnderLine(type.Name),
-                Actual = SqlSugarEntityBoundary.GetPhysicalTableName(type, type.Name)
+                Actual = EntityTableMetadata.Names[type]
             })
             .Where(item => !string.Equals(item.Expected, item.Actual, StringComparison.Ordinal))
             .Select(item => $"{item.Type.Name}|className={item.Expected}|physical={item.Actual}")
+            .ToList();
+
+        Assert.Empty(failures);
+    }
+
+    [Fact]
+    public void GameGoodsEntityFamily_UsesGameAppPrefixAndEntitySuffix()
+    {
+        var entityTypes = new[]
+        {
+            typeof(GameAppPackageEntity),
+            typeof(GameAppOpenAccessEntity),
+            typeof(GameAppAssetPackageEntity),
+            typeof(GameAppAssetPackageVersionEntity),
+            typeof(GameAppAssetPackageVersionHistoryEntity),
+            typeof(GameAppRemoteConfigEntity),
+            typeof(GameAppRemoteConfigKeyEntity),
+            typeof(GameAppRemoteConfigModeEntity),
+            typeof(GameAppReleaseVersionEntity),
+            typeof(GameAppVersionDefinitionEntity)
+        };
+
+        var failures = entityTypes
+            .Where(type => !type.Name.StartsWith("GameApp", StringComparison.Ordinal)
+                           || !type.Name.EndsWith("Entity", StringComparison.Ordinal))
+            .Select(type => type.Name)
             .ToList();
 
         Assert.Empty(failures);

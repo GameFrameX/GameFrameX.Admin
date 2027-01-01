@@ -52,7 +52,7 @@ public static class RepositoryExtension
     public static Task<int> FakeDeleteAsync<T>(this ISqlSugarClient db, T entity,
         Expression<Func<T, bool>>? ownership = null) where T : EntityBase, new()
     {
-        var update = db.Updateable(entity).AS().ReSetValue(row => { row.IsDeleted = true; })
+        var update = db.Updateable(entity).ReSetValue(row => { row.IsDeleted = true; })
             .Where(row => row.Id == entity.Id && row.IsDeleted == false)
             .IgnoreColumns(true).EnableDiffLogEvent()
             .IncludeVersionedColumns(row => new { row.IsDeleted, row.UpdateTime, row.UpdatedId });
@@ -87,7 +87,7 @@ public static class RepositoryExtension
     /// <returns></returns>
     public static int UpdateWithDiffLog<T>(this ISqlSugarClient db, T entity, bool ignoreAllNullColumns = true) where T : EntityBase, new()
     {
-        return db.Updateable(entity).AS()
+        return db.Updateable(entity)
                  .IgnoreColumns(ignoreAllNullColumns)
                  .EnableDiffLogEvent()
                  .ExecuteCommand();
@@ -134,7 +134,7 @@ public static class RepositoryExtension
     /// <returns>受影响行数。</returns>
     public static Task<int> UpdateWithOptimisticLockAsync<T>(this ISqlSugarClient db, T entity, bool ignoreAllNullColumns = true, bool enableDiffLog = false) where T : EntityBase, new()
     {
-        var updateable = db.Updateable(entity).AS().IgnoreColumns(ignoreAllNullColumns);
+        var updateable = db.Updateable(entity).IgnoreColumns(ignoreAllNullColumns);
         if (enableDiffLog)
         {
             updateable.EnableDiffLogEvent();
@@ -173,7 +173,7 @@ public static class RepositoryExtension
     /// <returns></returns>
     public static int InsertWithDiffLog<T>(this ISqlSugarClient db, T entity) where T : EntityBase, new()
     {
-        return db.Insertable(entity).AS().EnableDiffLogEvent().ExecuteCommand();
+        return db.Insertable(entity).EnableDiffLogEvent().ExecuteCommand();
     }*/
 
     /// <summary>
@@ -197,73 +197,7 @@ public static class RepositoryExtension
     /// <returns></returns>
     public static Task<int> InsertWithDiffLogAsync<T>(this ISqlSugarClient db, T entity) where T : EntityBase, new()
     {
-        return db.Insertable(entity).AS().EnableDiffLogEvent().ExecuteCommandAsync();
-    }
-
-    /// <summary>
-    /// 多库查询
-    /// </summary>
-    /// <param name="queryable"></param>
-    /// <returns> </returns>
-    public static ISugarQueryable<T> AS<T>(this ISugarQueryable<T> queryable)
-    {
-        return queryable.AS<T>(GetQualifiedTableName<T>());
-    }
-
-    /// <summary>
-    /// 多库查询
-    /// </summary>
-    /// <typeparam name="T"></typeparam>
-    /// <typeparam name=""></typeparam>
-    /// <param name="queryable"></param>
-    /// <returns></returns>
-    public static ISugarQueryable<T, T2> AS<T, T2>(this ISugarQueryable<T, T2> queryable)
-    {
-        return queryable.AS<T2>(GetQualifiedTableName<T2>());
-    }
-
-    /// <summary>
-    /// 多库更新
-    /// </summary>
-    /// <param name="updateable"></param>
-    /// <returns> </returns>
-    public static IUpdateable<T> AS<T>(this IUpdateable<T> updateable) where T : EntityBase, new()
-    {
-        return updateable.AS(GetQualifiedTableName<T>());
-    }
-
-    /// <summary>
-    /// 多库新增
-    /// </summary>
-    /// <param name="insertable"></param>
-    /// <returns> </returns>
-    public static IInsertable<T> AS<T>(this IInsertable<T> insertable) where T : EntityBase, new()
-    {
-        return insertable.AS(GetQualifiedTableName<T>());
-    }
-
-    /// <summary>
-    /// 多库删除
-    /// </summary>
-    /// <param name="deleteable"></param>
-    /// <returns> </returns>
-    public static IDeleteable<T> AS<T>(this IDeleteable<T> deleteable) where T : EntityBase, new()
-    {
-        return deleteable.AS(GetQualifiedTableName<T>());
-    }
-
-    /// <summary>
-    /// 根据实体类型获取表信息
-    /// </summary>
-    /// <typeparam name="T"></typeparam>
-    /// <returns></returns>
-    private static string GetQualifiedTableName<T>()
-    {
-        // 与 SqlSugarEntityBoundary.GetPhysicalTableName（建表/默认 CRUD 路径）保持单一来源，
-        // 确保 .AS() 多库读写用的表名与 CodeFirst 建表名恒等。
-        var entityType = typeof(T);
-        var physicalName = SqlSugarEntityBoundary.GetPhysicalTableName(entityType, entityType.Name);
-        return physicalName;
+        return db.Insertable(entity).EnableDiffLogEvent().ExecuteCommandAsync();
     }
 
     /// <summary>

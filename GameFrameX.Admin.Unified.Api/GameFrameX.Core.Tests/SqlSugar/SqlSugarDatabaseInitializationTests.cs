@@ -355,8 +355,7 @@ public class SqlSugarDatabaseInitializationTests : IDisposable
 
     private static string TableName(SqlSugarScopeProvider db, Type entityType)
     {
-        var currentTableName = db.EntityMaintenance.GetEntityInfo(entityType).DbTableName;
-        return SqlSugarEntityBoundary.GetPhysicalTableName(entityType, currentTableName);
+        return db.EntityMaintenance.GetEntityInfo(entityType).DbTableName;
     }
 
     private static string ColumnName(SqlSugarScopeProvider db, Type entityType, string propertyName)
