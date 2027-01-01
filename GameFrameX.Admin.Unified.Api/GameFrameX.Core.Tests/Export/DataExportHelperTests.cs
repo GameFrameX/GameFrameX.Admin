@@ -84,7 +84,7 @@ public class DataExportHelperTests
         await AssertContract(new GamePlayerOrderFulfillmentDetailResponse(),
             "OrderId Type Status PayChannel ProviderTransactionId ProductId Amount PlayerId AreaId AccountId IdempotencyKey OperatorId CreatedTime");
         await AssertContract(new GameAdvertisementRewardResponse(),
-            "Provider TransactionId AdvertisementUnit Status RewardItem RewardAmount RoleId UserId AreaId IdempotencyKey FailureReason CreatedTime");
+            "Provider TransactionId AdvertisementUnit Status RewardItem RewardAmount PlayerId UserId AreaId IdempotencyKey FailureReason CreatedTime");
         await AssertContract(new ChannelDefinitionResponse(),
             "Id Code Name Scope PlatformCode ChannelType IsSystemLocked Description IsDefault IsEnabled CreatedTime CreatedName UpdateTime UpdatedName RowVersion");
     }
