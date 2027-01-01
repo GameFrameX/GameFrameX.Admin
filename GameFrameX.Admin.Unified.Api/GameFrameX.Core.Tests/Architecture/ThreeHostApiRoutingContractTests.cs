@@ -22,24 +22,16 @@ using Microsoft.AspNetCore.Mvc.Routing;
 
 namespace GameFrameX.Core.Tests.Architecture;
 
-/// <summary>
-///  三 Host API 路由契约防回潮守护测试。
-/// 契约文档：gfx-doc/agent-handbook/api-routing-contract.md（单一事实来源，附录 A 采样表与本测试同源）。
-/// 与 Authorization/AdminApiRouteRulesTests（规则函数层）互补：本测试走 AdminApiControllerConvention.Apply
-/// 端到端推导（与运行时同一条代码路径，含 GET 单参数路径化），并锁定 Client/Hub 显式 token 路由声明
-/// 与三 host 信封成功语义（code == 0）。样本断言 URL/谓词契约而非实现细节。
-/// </summary>
+/// <summary>锁定三宿主原生 MVC 路由、HTTP 方法和成功信封。</summary>
 public sealed class ThreeHostApiRoutingContractTests
 {
-    // ============ Admin host：动态约定端到端（附录 A 表 A1-A5） ============
-
     [Theory]
-    [InlineData(typeof(GlobalDictionaryTypeService), nameof(GlobalDictionaryTypeService.PageAsync), "api/globalDictionaryType/page", "POST")]
-    [InlineData(typeof(GlobalDictionaryTypeService), nameof(GlobalDictionaryTypeService.GetListAsync), "api/globalDictionaryType/list", "GET")]
-    [InlineData(typeof(SystemCacheService), nameof(SystemCacheService.GetKeysByPrefixKeyAsync), "api/systemCache/keysByPrefixKey/{prefixKey}", "GET")]
-    [InlineData(typeof(GlobalDictionaryTypeService), nameof(GlobalDictionaryTypeService.AddDictionaryTypeAsync), "api/globalDictionaryType/add", "POST")]
-    [InlineData(typeof(GamePenaltyService), nameof(GamePenaltyService.RevokeAsync), "api/gamePenalty/revoke", "POST")]
-    public void AdminDynamicConvention_SampleEndpoints_MatchContractedRouteAndVerb(Type controllerType, string methodName, string expectedTemplate, string expectedVerb)
+    [InlineData(typeof(GlobalDictionaryTypeController), nameof(GlobalDictionaryTypeController.PageAsync), "api/globalDictionaryType/page", "POST")]
+    [InlineData(typeof(GlobalDictionaryTypeController), nameof(GlobalDictionaryTypeController.GetListAsync), "api/globalDictionaryType/list", "GET")]
+    [InlineData(typeof(SystemCacheController), nameof(SystemCacheController.GetKeysByPrefixKeyAsync), "api/systemCache/keysByPrefixKey/{prefixKey}", "GET")]
+    [InlineData(typeof(GlobalDictionaryTypeController), nameof(GlobalDictionaryTypeController.AddDictionaryTypeAsync), "api/globalDictionaryType/add", "POST")]
+    [InlineData(typeof(GamePenaltyController), nameof(GamePenaltyController.RevokeAsync), "api/gamePenalty/revoke", "POST")]
+    public void AdminControllers_SampleEndpoints_MatchContractedRouteAndVerb(Type controllerType, string methodName, string expectedTemplate, string expectedVerb)
     {
         var action = Assert.Single(AdminEndpointGoldenSnapshotTests.Actions.Value,
             item => item.ControllerTypeInfo.AsType() == controllerType && item.MethodInfo.Name == methodName);
@@ -99,7 +91,7 @@ public sealed class ThreeHostApiRoutingContractTests
     [Theory]
     [InlineData(typeof(GameAccountController), nameof(GameAccountController.Register), "POST", null)]
     [InlineData(typeof(GameAnnouncementServiceController), nameof(GameAnnouncementServiceController.List), "GET", null)]
-    [InlineData(typeof(GameWebShopController), nameof(GameWebShopController.NotifyWebShop), "GET", "~/{appId:long:min(1)}/{packageId:long:min(1)}/NotifyWebShop")]
+    [InlineData(typeof(GameWebShopController), nameof(GameWebShopController.NotifyWebShop), "GET", "~/{appId:long:min(1)}/{packageId:long:min(1)}/[action]")]
     [InlineData(typeof(GamePlayerOrderController), nameof(GamePlayerOrderController.Create), "POST", null)]
     [InlineData(typeof(GamePlayerOrderController), nameof(GamePlayerOrderController.QueryOrder), "POST", null)]
     [InlineData(typeof(GamePlayerOrderController), nameof(GamePlayerOrderController.ListPendingOrders), "POST", null)]
@@ -146,7 +138,7 @@ public sealed class ThreeHostApiRoutingContractTests
     }
 
     [Fact]
-    public void SharedHost_InferHttpMethodsAndRespectExplicitOverrides()
+    public void SharedHost_RespectsDeclaredHttpMethods()
     {
         var builder = WebApplication.CreateBuilder();
         builder.Services.AddHostControllers().ConfigureApplicationPartManager(manager =>
@@ -170,8 +162,10 @@ public sealed class ThreeHostApiRoutingContractTests
 
     private sealed class InferenceController : Service.BaseController
     {
+        [HttpGet]
         public Task GetDetailAsync() => Task.CompletedTask;
 
+        [HttpPost]
         public Task CreateAsync() => Task.CompletedTask;
 
         [HttpPost]

@@ -6,7 +6,6 @@ namespace GameFrameX.Application.NoticeCenter.GameMailTemplateCategory;
 /// <summary>
 /// 邮件模板分类服务
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameMailTemplateCategoryService
     : GenericCrudSelectService<GameMailTemplateCategoryEntity,
         AddGameMailTemplateCategoryEntityRequest, UpdateGameMailTemplateCategoryEntityRequest,

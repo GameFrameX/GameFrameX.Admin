@@ -1,6 +1,5 @@
 using System.ComponentModel.DataAnnotations;
 using System.Reflection;
-using ApiDescriptionSettingsAttribute = GameFrameX.Core.Api.ApiDescriptionSettingsAttribute;
 using GameFrameX.Application.NoticeCenter.GameRewardTemplate;
 using GameFrameX.Application.NoticeCenter.GameRewardTemplate.Dto;
 using GameFrameX.Application.NoticeCenter.GameRewardTemplateGroup;
@@ -47,9 +46,9 @@ public class RewardTemplateContractTests
     [Fact]
     public void RewardTemplateService_ExposesSelectorAndSnapshotActions()
     {
-        AssertAction<GameRewardTemplateGroupService>("SelectAsync", "Select", CrudActionRoutes.Select);
-        AssertAction<GameRewardTemplateService>("SelectAsync", "Select", CrudActionRoutes.Select);
-        AssertAction<GameRewardTemplateService>("CopySnapshotAsync", "CopySnapshot", "copySnapshot");
+        AssertAction<GameRewardTemplateGroupController>("SelectAsync", "Select", CrudActionRoutes.Select);
+        AssertAction<GameRewardTemplateController>("SelectAsync", "Select", CrudActionRoutes.Select);
+        AssertAction<GameRewardTemplateController>("CopySnapshotAsync", "CopySnapshot", "copySnapshot");
     }
 
     [Fact]
@@ -110,10 +109,8 @@ public class RewardTemplateContractTests
 
         Assert.NotNull(method);
         var post = Assert.IsType<HttpPostAttribute>(method.GetCustomAttributes(typeof(HttpPostAttribute), false).Single());
-        Assert.Equal(expectedTemplate, post.Template);
-        var apiSettings = Assert.IsType<ApiDescriptionSettingsAttribute>(
-            method.GetCustomAttributes(typeof(ApiDescriptionSettingsAttribute), false).Single());
-        Assert.Equal(expectedApiName, apiSettings.Name);
+        Assert.Equal(expectedTemplate, Core.Api.MenuSeedRouteName.Template(typeof(T), method).Split('/')[2]);
+        Assert.Equal(expectedApiName + "Async", method.Name);
     }
 
     private static string FindRepoRoot()

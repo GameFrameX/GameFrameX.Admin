@@ -14,8 +14,6 @@ namespace GameFrameX.Application.Platform.Email;
 /// <para>敏感字段（UserName / Password / SecretId / SecretKey）输出脱敏 <c>******</c>；更新时回传 <c>******</c> 保留原值。</para>
 /// <para>调用方必须显式传入 <c>SystemEmailPurpose</c>；缺配置时 <see cref="SendTestEmailAsync"/> 与 <c>SystemMessageService.SendEmailAsync</c> 均返回明确错误，禁止静默成功。</para>
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 105)]
-[PlatformScoped]
 public class SystemEmailProviderService
     : GenericCrudService<SystemEmailProviderEntity,
         AddSystemEmailProviderRequest, UpdateSystemEmailProviderRequest,
@@ -116,8 +114,6 @@ public class SystemEmailProviderService
     /// 受权限控制的测试发送接口。
     /// <para>按当前 <c>Id</c> 读取配置，缺凭据或发送失败返回明确错误，不向 API 输出敏感字段。</para>
     /// </summary>
-    [HttpPost]
-    [ApiDescriptionSettings(Name = "SendTest")]
     public async Task<bool> SendTestEmailAsync(SystemEmailProviderTestSendRequest input)
     {
         if (input == null) throw BusinessError.Oh(PlatformConfigErrorCode.TestEmailRequired);

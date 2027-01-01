@@ -10,7 +10,6 @@ namespace GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 /// <summary>
 /// 游戏支付订单服务
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GamePlayerOrderService : GenericUpdateDeleteService<GamePlayerOrderEntity, GamePlayerOrderUpdateRequest, GamePlayerOrderDetailResponse, GamePlayerOrderPageRequest>
 {
     private readonly GamePlayerOrderFulfillmentIntentService _intents;
@@ -28,10 +27,6 @@ public class GamePlayerOrderService : GenericUpdateDeleteService<GamePlayerOrder
     /// <summary>
     /// 按当前应用的订单查看权与独立导出权生成受控 Excel 导出文件并持久化文件记录（不提供静态直链）。
     /// </summary>
-    [HttpPost(CrudActionRoutes.Export)]
-    [ApiDescriptionSettings(Name = "Export")]
-    [NonUnify]
-    [DisplayName("导出玩家订单")]
     public async Task<IActionResult> ExportAsync(DataExportRequest<GamePlayerOrderPageRequest> input)
     {
         var applicationId = await Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gamePlayerOrder/export");
@@ -51,11 +46,8 @@ public class GamePlayerOrderService : GenericUpdateDeleteService<GamePlayerOrder
     }
 
     /// <summary>详情与列表采用相同的有效区服归属，损坏父链、跨应用与不存在的订单统一隐藏。</summary>
-    [HttpGet(CrudActionRoutes.Detail)]
-    [ApiDescriptionSettings(Name = "Detail")]
     [Core.Authorization.ApplicationReadAction]
-    [DisplayName("获取玩家订单详情")]
-    public override async Task<GamePlayerOrderDetailResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public override async Task<GamePlayerOrderDetailResponse> GetAsync(BaseIdRequest input)
     {
         var applicationId = await Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gamePlayerOrder/detail", "GET");
         return await Core.Service.Application.ApplicationReadQuery.Apply(Repository.AsQueryable(), applicationId)
@@ -91,8 +83,6 @@ public class GamePlayerOrderService : GenericUpdateDeleteService<GamePlayerOrder
     /// <summary>
     /// 独立校验统计动作后，仅汇总当前应用有效区服的订单；区服筛选不扩大应用范围。
     /// </summary>
-    [HttpPost]
-    [ApiDescriptionSettings(Name = "Summary")]
     [Core.Authorization.ApplicationReadAction]
     public async Task<GamePlayerOrderSummaryResponse> SummaryAsync(GamePlayerOrderPageRequest input)
     {
@@ -182,8 +172,6 @@ public class GamePlayerOrderService : GenericUpdateDeleteService<GamePlayerOrder
     /// 游戏支付订单人工补发（高风险）。在订单上新建一条独立的补偿意图并立即投递，必须带操作人（当前登录 Admin）：
     /// 独立幂等键 + OperatorId 落账，不改动订单状态、不重复累加角色累充。采购意图在途或重试耗尽时拒绝。
     /// </summary>
-    [HttpPost]
-    [ApiDescriptionSettings(Name = "Send")]
     public async Task SendAsync(GamePlayerOrderSendRequest input)
     {
         var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePlayerOrder/send");

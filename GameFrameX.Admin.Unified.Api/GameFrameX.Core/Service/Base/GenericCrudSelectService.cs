@@ -7,7 +7,6 @@ namespace GameFrameX.Core.Service.Base;
 /// 带 Name 过滤和选择器的通用 CRUD 服务基类。
 /// 适用于实体具有 Name 属性（实现 ISelectFilter）的标准 CRUD 场景。
 /// </summary>
-[ApiDescriptionSettings(Order = 100)]
 public abstract class GenericCrudSelectService<TEntity, TAddRequest, TUpdateRequest, TResponse, TPageRequest>
     : GenericCrudService<TEntity, TAddRequest, TUpdateRequest, TResponse, TPageRequest>
     where TEntity : EntityBasic, ISelectFilter, new()
@@ -35,7 +34,6 @@ public abstract class GenericCrudSelectService<TEntity, TAddRequest, TUpdateRequ
     /// 获取选择器列表
     /// </summary>
     [Authorization.ApplicationReadAction]
-    [HttpPost(CrudActionRoutes.Select)]
     public virtual async Task<List<BaseSelectPageResponse>> SelectAsync(BaseSelectPageRequest input)
     {
         var searchKey = input.SearchKey?.Trim() ?? string.Empty;
@@ -55,7 +53,6 @@ public abstract class GenericCrudSelectService<TEntity, TAddRequest, TUpdateRequ
     /// 获取选择器列表（字符串 ID）
     /// </summary>
     [Authorization.ApplicationReadAction]
-    [HttpPost(CrudActionRoutes.SelectString)]
     public virtual async Task<List<BaseSelectPageStringResponse>> SelectStringAsync(BaseSelectPageRequest input)
     {
         var searchKey = input.SearchKey?.Trim() ?? string.Empty;

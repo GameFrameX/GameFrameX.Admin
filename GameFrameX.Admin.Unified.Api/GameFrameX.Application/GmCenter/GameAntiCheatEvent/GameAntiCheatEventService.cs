@@ -12,7 +12,6 @@ namespace GameFrameX.Application.GmCenter.GameAntiCheatEvent;
 /// 反作弊事件账本 Admin 控制面。安全治理事件事实源的录入与人工复核入口。
 /// <para>非通用 CRUD：上报（SubmitAsync）幂等且一律落 Pending；变更（ReviewAsync）走人工复核状态机，不暴露通用 UpdateAsync。</para>
 /// </summary>
-[ApiDescriptionSettings(Order = 100)]
 public sealed class GameAntiCheatEventService
     : BaseService<GameAntiCheatEventEntity>
 {
@@ -35,10 +34,7 @@ public sealed class GameAntiCheatEventService
     /// <summary>
     /// 逐次验证事件读取动作，在分页计数前限定当前应用与业务筛选条件。
     /// </summary>
-    [HttpPost(CrudActionRoutes.Page)]
-    [ApiDescriptionSettings(Name = "Page")]
     [Core.Authorization.ApplicationReadAction]
-    [DisplayName("分页查询反作弊事件")]
     public async Task<SqlSugarPagedList<GameAntiCheatEventResponse>> PageAsync(
         PageGameAntiCheatEventRequest input)
     {
@@ -61,11 +57,8 @@ public sealed class GameAntiCheatEventService
     /// <summary>
     /// 逐次验证详情动作；跨应用、未知归属与不存在的事件统一按不存在处理。
     /// </summary>
-    [HttpGet(CrudActionRoutes.Detail)]
-    [ApiDescriptionSettings(Name = "Detail")]
     [Core.Authorization.ApplicationReadAction]
-    [DisplayName("查看反作弊事件详情")]
-    public async Task<GameAntiCheatEventResponse> DetailAsync([FromQuery] BaseIdRequest input)
+    public async Task<GameAntiCheatEventResponse> DetailAsync(BaseIdRequest input)
     {
         var applicationId = await Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameAntiCheatEvent/detail", "GET");
         var entity = await Repository.AsQueryable().FirstAsync(u => u.Id == input.Id && u.ApplicationId == applicationId && u.IsDeleted == false);
@@ -80,9 +73,6 @@ public sealed class GameAntiCheatEventService
     /// <para><strong>建议不自动生效</strong>：SuggestedAction 仅落字段，本方法不创建任何处罚记录；
     /// 处罚创建/撤销属 -C职责，复核通过后的映射由 -D-followup 承接。</para>
     /// </summary>
-    [HttpPost("submit")]
-    [ApiDescriptionSettings(Name = "Submit")]
-    [DisplayName("提交反作弊事件")]
     public async Task<GameAntiCheatEventResponse> SubmitAsync(AddGameAntiCheatEventRequest input)
     {
         var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAntiCheatEvent/submit");
@@ -122,9 +112,6 @@ public sealed class GameAntiCheatEventService
     /// <para><strong>合法状态迁移</strong>：仅 Pending → Approved/Rejected/Escalated；非 Pending 拒绝重审，目标状态非法拒绝。</para>
     /// <para><strong>不写处罚表</strong>：本方法只更新事件自身的复核状态与审计字段；是否据此创建处罚属 -C与 -D-followup。</para>
     /// </summary>
-    [HttpPost("review")]
-    [ApiDescriptionSettings(Name = "Review")]
-    [DisplayName("审核反作弊事件")]
     public async Task ReviewAsync(UpdateGameAntiCheatEventReviewRequest input)
     {
         var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAntiCheatEvent/review");

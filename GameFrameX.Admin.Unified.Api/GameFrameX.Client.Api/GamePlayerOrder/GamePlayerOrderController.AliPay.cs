@@ -22,7 +22,7 @@ public partial class GamePlayerOrderController
     /// </summary>
     /// <returns></returns>
     [PublicCallbackEndpoint("alipay", "payment")]
-    [HttpPost]
+    [HttpPost(PaymentCallbackRoute.Template)]
     public async Task<HttpJsonResultData<BaseOperationAckResponse>> NotifyAliPay()
     {
         var data = GetAliPayNotifyParameters();

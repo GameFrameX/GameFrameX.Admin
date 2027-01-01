@@ -10,7 +10,6 @@ namespace GameFrameX.Application.GmCenter.GameReport;
 /// <para>AddAsync：服务端强制 Status=Pending、HandlerId=null。</para>
 /// <para>LinkPenaltyAsync：仅 Confirmed 举报可关联已存在处罚；写 ResultPenaltyId + HandlerId，不自动创建处罚。</para>
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameReportService
     : GenericCrudService<GameReportEntity,
         AddGameReportEntityRequest, UpdateGameReportEntityRequest,
@@ -31,7 +30,6 @@ public class GameReportService
     /// <summary>
     /// 录入举报：Status/HandlerId 服务端强制。
     /// </summary>
-    [DisplayName("新增举报")]
     public override async Task<GameReportResponse> AddAsync(AddGameReportEntityRequest input)
     {
         var applicationId = await OperationsApplicationReferences.ValidateAsync(Repository.Context,
@@ -72,9 +70,6 @@ public class GameReportService
     /// 关联处罚：仅 Confirmed 举报可关联；处罚必须存在；写 ResultPenaltyId + HandlerId，不自动创建处罚。
     /// </summary>
     /// <param name="input"></param>
-    [HttpPost("linkPenalty")]
-    [ApiDescriptionSettings(Name = "LinkPenalty")]
-    [DisplayName("关联举报处罚")]
     public async Task LinkPenaltyAsync(LinkPenaltyGameReportEntityRequest input)
     {
         var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameReport/linkPenalty");

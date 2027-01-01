@@ -12,9 +12,7 @@ using GameFrameX.Application.GmCenter;
 using GameFrameX.Application.NoticeCenter.GameMail;
 
 // 游戏内邮件定时投递任务（调度合一：解除自单仓整合以来的整体块注释，并把执行体移植到当前 API 面）。
-// 注意：本类不是 Admin API 控制器（不继承 BaseService），经 Startup 显式注册进 DI，
-// 由 GameTimeJobDispatchJob 按业务定时任务 cron 到期触发——继承 BaseService 会被动态 API
-// 发现成控制器并撞上 AdminActionStyle / EndpointGolden / ParameterShape 守护测试。
+// 任务由 Startup 注册到 DI，由 GameTimeJobDispatchJob 按业务计划触发。
 // 命名规范化（2026-11）：原类名 EmailTask 与平台真邮件系统（Platform/Email、GameFrameX.Email.Smtp/TencentSes）
 // 撞词根且名不副实——本任务投递的是游戏内邮件（GameMailEntity → Fulfillment post_mail），按 GameMail 域改名。
 namespace GameFrameX.Application.Platform.Job;

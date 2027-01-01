@@ -8,15 +8,12 @@ namespace GameFrameX.Application.Platform.Enum;
 /// 系统枚举服务。公开的枚举集合由 <see cref="AdminEnumAttribute"/> 显式标记控制，
 /// 取代历史的 <c>Configuration/Enum.json</c> 程序集白名单。
 /// </summary>
-[ApiDescriptionSettings(Order = 275)]
-public class SystemEnumService : IAdminApiController
+public class SystemEnumService
 {
     /// <summary>
     /// 获取所有枚举类型（仅返回带 <see cref="AdminEnumAttribute"/> 标记的枚举）。
     /// </summary>
     /// <returns></returns>
-    [AllowAnonymous]
-    [DisplayName("获取所有枚举类型")]
     public List<EnumTypeResponse> GetEnumTypeList()
     {
         var enumTypeList = ProjectTypeCatalog.EffectiveTypes
@@ -54,9 +51,7 @@ public class SystemEnumService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [AllowAnonymous]
-    [DisplayName("通过枚举类型获取枚举值集合")]
-    public List<EnumItem> GetEnumDataList([FromQuery] EnumRequest input)
+    public List<EnumItem> GetEnumDataList(EnumRequest input)
     {
         var enumType = ProjectTypeCatalog.EffectiveTypes.FirstOrDefault(u => u.IsEnum && u.Name == input.EnumName && u.GetCustomAttribute<AdminEnumAttribute>() != null);
         if (enumType is not { IsEnum: true }) throw BusinessError.Oh(ProtocolErrorCode.NoEnumType);
@@ -70,9 +65,7 @@ public class SystemEnumService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [AllowAnonymous]
-    [DisplayName("通过实体的字段名获取相关枚举值集合")]
-    public List<EnumItem> GetEnumDataListByField([FromQuery] QueryEnumDataRequest input)
+    public List<EnumItem> GetEnumDataListByField(QueryEnumDataRequest input)
     {
         // 获取实体类型属性
         var entityType = ProjectTypeCatalog.EffectiveTypes.FirstOrDefault(u => u.Name == input.EntityName) ?? throw BusinessError.Oh(CommonErrorCode.NotFound);

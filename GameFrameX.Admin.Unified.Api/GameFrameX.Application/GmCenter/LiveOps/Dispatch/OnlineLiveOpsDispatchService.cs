@@ -44,8 +44,7 @@ namespace GameFrameX.Application.GmCenter.LiveOps.Dispatch;
 /// 四种直接派发分别以 ConfigId、DeviceGroupId、JobId、AnnouncementId 传递主键，附带 Reason
 /// 与经作用域校验的 ServerId。邮件仅核对已发布记录与目标区服，返回已有的 PublishVersion。</para>
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
-public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdminApiController
+public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService
 {
     /// <summary>Online 命令：远程配置发布（来源路由表见类注释；命令名冻结于）。</summary>
     public const string ActionPublishRemoteConfig = "publishRemoteConfig";
@@ -111,9 +110,6 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdmi
     /// </summary>
     /// <param name="input">下发输入。</param>
     /// <returns>下发回执（通道 / 确认版本 / 是否同目标合并）。</returns>
-    [HttpPost("dispatch")]
-    [ApiDescriptionSettings(Name = "Dispatch")]
-    [DisplayName("统一下发运营事件")]
     public async Task<OnlineLiveOpsDispatchResponse> DispatchAsync(OnlineLiveOpsDispatchRequest input)
     {
         var applicationId = await RequireCurrentApplicationAsync();
@@ -210,7 +206,6 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdmi
     }
 
     /// <inheritdoc />
-    [NonAction]
     public async Task<OnlinePlayerSegmentSyncResponse> SyncSegmentToOnlineAsync(GameOnlinePlayerSegmentEntity segment, long serverId, string reason)
     {
         var applicationId = await RequireCurrentApplicationAsync();
@@ -238,7 +233,6 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdmi
     }
 
     /// <inheritdoc />
-    [NonAction]
     public async Task<OnlineConfigRolloutDispatchResponse> PublishRolloutToOnlineAsync(GameOnlineConfigRolloutEntity rollout)
     {
         await ValidateRolloutReferencesAsync(rollout);
@@ -259,7 +253,6 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdmi
     }
 
     /// <inheritdoc />
-    [NonAction]
     public async Task<OnlineConfigRolloutDispatchResponse> RollbackRolloutToOnlineAsync(GameOnlineConfigRolloutEntity rollout)
     {
         await ValidateRolloutReferencesAsync(rollout);
@@ -282,7 +275,6 @@ public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, IAdmi
     /// <summary>
     /// 来源存在性校验（不下发；灰度发布前校验 ConfigKey 指向的来源记录复用此处，避免散落第二套来源 switch）。
     /// </summary>
-    [NonAction]
     public async Task EnsureSourceExistsAsync(LiveOpsSourceKind source, long businessKey)
     {
         var applicationId = await RequireCurrentApplicationAsync();

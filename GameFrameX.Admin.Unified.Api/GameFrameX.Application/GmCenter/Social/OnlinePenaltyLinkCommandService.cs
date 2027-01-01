@@ -19,8 +19,7 @@ namespace GameFrameX.Application.GmCenter.Social;
 /// （事实源先行）；联动失败不回滚事实源，可按 IdempotencyKey 重试（见 <see cref="BuildLinkCommandIdempotencyKey"/>）。
 /// </para>
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 131)]
-public class OnlinePenaltyLinkCommandService : IAdminApiController
+public class OnlinePenaltyLinkCommandService
 {
     /// <summary>
     /// 踢下线命令的 Online 管理 action 名（vault:C2 S1.4 契约；mock 先行，联调以 vault 详表为准）。
@@ -62,9 +61,6 @@ public class OnlinePenaltyLinkCommandService : IAdminApiController
     /// </summary>
     /// <param name="input">处罚 Id + 联动命令（Kick / Ban / Mute 三值硬白名单）。</param>
     /// <returns>各联动目标区服的聚合执行结果（含旧 Token 吊销确认字段）。</returns>
-    [HttpPost("execute")]
-    [ApiDescriptionSettings(Name = "Execute")]
-    [DisplayName("执行Online处罚联动命令")]
     public Task<OnlinePenaltyLinkResponse> ExecuteAsync(OnlinePenaltyLinkRequest input)
     {
         return ExecuteLinkAsync(input.PenaltyId, input.Command);
@@ -82,7 +78,6 @@ public class OnlinePenaltyLinkCommandService : IAdminApiController
     /// <param name="penaltyId">处罚事实源行 Id（必须生效中）。</param>
     /// <param name="command">联动命令（Kick / Ban / Mute）。</param>
     /// <returns>各联动目标区服的聚合执行结果。</returns>
-    [NonAction]
     public async Task<OnlinePenaltyLinkResponse> ExecuteLinkAsync(long penaltyId, OnlinePenaltyCommandKind command)
     {
         var route = new HttpContextAccessor().HttpContext?.Request.Path.Value

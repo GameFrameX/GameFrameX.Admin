@@ -555,7 +555,7 @@ public sealed class OperationsMutationIsolationTests : IClassFixture<OperationsM
             builder.Services.AddScoped<GameFrameX.Application.ServerCenter.Online.IOnlineServerEndpointResolver, GameFrameX.Application.ServerCenter.Online.OnlineServerEndpointResolver>();
             builder.Services.AddHttpClient<GameFrameX.Application.ServerCenter.Online.IOnlineServerClient, GameFrameX.Application.ServerCenter.Online.OnlineServerClient>();
             builder.Services.AddScoped<GameFrameX.Application.GmCenter.LiveOps.Dispatch.IOnlineLiveOpsDispatchService, GameFrameX.Application.GmCenter.LiveOps.Dispatch.OnlineLiveOpsDispatchService>();
-            var mvc = builder.Services.AddControllersWithViews().AddAdminServiceControllers();
+            var mvc = builder.Services.AddAdminControllers();
             mvc.PartManager.ApplicationParts.Add(new AssemblyPart(typeof(ApplicationService).Assembly));
             mvc.PartManager.ApplicationParts.Add(new AssemblyPart(typeof(GameMailService).Assembly));
             mvc.AddMvcOptions(options =>

@@ -14,8 +14,8 @@ public sealed class AuthenticatedOnlyRouteWhitelistTests
     public static TheoryData<Type, string> EscapeHatchActions =>
         new()
         {
-            { typeof(SystemAuthService), nameof(SystemAuthService.Logout) },
-            { typeof(SystemAuthService), nameof(SystemAuthService.GetRefreshTokenAsync) }
+            { typeof(SystemAuthController), nameof(SystemAuthController.Logout) },
+            { typeof(SystemAuthController), nameof(SystemAuthController.GetRefreshTokenAsync) }
         };
 
     /// <summary>

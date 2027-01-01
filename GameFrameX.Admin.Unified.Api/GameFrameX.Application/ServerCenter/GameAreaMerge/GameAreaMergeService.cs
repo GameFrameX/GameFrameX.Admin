@@ -11,8 +11,7 @@ using GameFrameX.Entity.Enum;
 namespace GameFrameX.Application.ServerCenter.GameAreaMerge;
 
 /// <summary>合服计划、预演、双人复核及同步执行编排。</summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 120)]
-public class GameAreaMergeService : IAdminApiController
+public class GameAreaMergeService
 {
     // 本宿主串行预留区服，执行仍通过持久化状态比较防重复触发。
     private static readonly SemaphoreSlim PlanGate = new(1, 1);
@@ -35,8 +34,6 @@ public class GameAreaMergeService : IAdminApiController
 
     /// <summary>查询合服计划，最新计划优先。</summary>
     [GameFrameX.Core.Authorization.ApplicationReadAction]
-    [HttpPost(CrudActionRoutes.Page)]
-    [DisplayName("查询合服计划")]
     public async Task<SqlSugarPagedList<GameAreaMergePlanResponse>> PageAsync(BasePageRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(_repository.Context, "api/gameAreaMerge/page");
@@ -55,9 +52,7 @@ public class GameAreaMergeService : IAdminApiController
     }
 
     /// <summary>读取计划与两个阶段的完整报告快照。</summary>
-    [HttpGet(CrudActionRoutes.Detail)]
-    [DisplayName("合服计划详情")]
-    public async Task<GameAreaMergePlanResponse> DetailAsync([FromQuery] BaseIdRequest input)
+    public async Task<GameAreaMergePlanResponse> DetailAsync(BaseIdRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(_repository.Context, "api/gameAreaMerge/detail", "GET");
         var plan = await ApplicationReadQuery.Apply(_repository.AsQueryable(), applicationId).FirstAsync(row => row.Id == input.Id)
@@ -66,8 +61,6 @@ public class GameAreaMergeService : IAdminApiController
     }
 
     /// <summary>取消尚未进入执行阶段的合服计划，释放参与区服。</summary>
-    [HttpPost("cancel")]
-    [DisplayName("取消合服计划")]
     public async Task<GameAreaMergePlanResponse> CancelAsync(CancelGameAreaMergePlanRequest input)
     {
         RequireOperator();
@@ -89,8 +82,6 @@ public class GameAreaMergeService : IAdminApiController
     }
 
     /// <summary>验证区服及占用关系，在目标服生成合服计划。</summary>
-    [HttpPost(CrudActionRoutes.Add)]
-    [DisplayName("新建合服计划")]
     public async Task<GameAreaMergePlanResponse> AddAsync(CreateGameAreaMergePlanRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(_repository.Context, "api/gameAreaMerge/add");
@@ -165,8 +156,6 @@ public class GameAreaMergeService : IAdminApiController
     }
 
     /// <summary>仅草稿或失败计划可重新预演；保存报告供复核。</summary>
-    [HttpPost("dryRun")]
-    [DisplayName("预演合服计划")]
     public async Task<GameAreaMergePlanResponse> DryRunAsync(BaseIdRequest input)
     {
         await PlanGate.WaitAsync();
@@ -216,8 +205,6 @@ public class GameAreaMergeService : IAdminApiController
     }
 
     /// <summary>当前登录复核人确认零全局域写入；申请人不得自批。</summary>
-    [HttpPost("approve")]
-    [DisplayName("批准合服计划")]
     public async Task<GameAreaMergePlanResponse> ApproveAsync(ApproveGameAreaMergePlanRequest input)
     {
         await PlanGate.WaitAsync();
@@ -249,8 +236,6 @@ public class GameAreaMergeService : IAdminApiController
     }
 
     /// <summary>备份确认后同步执行；成功或幂等回放时原子完成计划与源服退场。</summary>
-    [HttpPost("execute")]
-    [DisplayName("执行合服计划")]
     public async Task<GameAreaMergePlanResponse> ExecuteAsync(ExecuteGameAreaMergePlanRequest input)
     {
         var entity = await MutateAsync(input.Id, "execute", async (plan, _) =>

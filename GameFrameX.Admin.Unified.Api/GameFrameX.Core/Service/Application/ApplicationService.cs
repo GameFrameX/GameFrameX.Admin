@@ -13,7 +13,6 @@ namespace GameFrameX.Core.Service.Application;
 /// <remarks>
 /// Application service: creates applications and lists the applications the current account is authorized for.
 /// </remarks>
-[ApiDescriptionSettings(Order = 440)]
 public class ApplicationService : BaseSystemService
 {
     private readonly SqlSugarRepository<ApplicationEntity> _applications;
@@ -45,10 +44,6 @@ public class ApplicationService : BaseSystemService
     /// <param name="input">应用名称、编码与备注 / Application name, code and remark</param>
     /// <returns>新建的应用 / The created application</returns>
     /// <exception cref="GameFrameX.Core.Exceptions.BusinessException">名称或编码已存在时抛出 / Thrown when the name or code already exists</exception>
-    [HttpPost(CrudActionRoutes.Add)]
-    [PlatformScoped]
-    [ApiDescriptionSettings(Name = "Add")]
-    [DisplayName("创建应用")]
     public async Task<ApplicationResponse> AddAsync(AddApplicationRequest input)
     {
         // 关键逻辑：操作者只取登录态，不接受任何入参指定的创建者。
@@ -120,10 +115,6 @@ public class ApplicationService : BaseSystemService
     /// Lists the applications the current account is authorized for. An account without any grant gets an empty list and a zero total; no fallback application is provided.
     /// </remarks>
     /// <returns>本人已授权应用，创建最早的一个标记为默认 / The authorized applications; the earliest created one is marked as default</returns>
-    [HttpPost("myList")]
-    [AuthenticatedOnly]
-    [ApiDescriptionSettings(Name = "MyList")]
-    [DisplayName("查询本人已授权应用列表")]
     public async Task<MyApplicationListResponse> MyListAsync()
     {
         var applicationIds = await _applicationAuthorization.GetAccessibleApplicationIdsAsync(CurrentUserContext.UserId);

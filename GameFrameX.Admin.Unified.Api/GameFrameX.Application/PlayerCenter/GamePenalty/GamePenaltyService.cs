@@ -14,7 +14,6 @@ namespace GameFrameX.Application.PlayerCenter.GamePenalty;
 /// <para>RevokeAsync：撤销生效中处罚，写 RevokeOperatorId / RevokeReason / RevokeTime 审计。</para>
 /// <para>SyncOnlineRuntimeAsync：把生效中处罚同步到 Online 运行时（经 OnlinePenaltyLinkCommandService 唯一联动入口，change C350）。</para>
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GamePenaltyService
     : GenericCrudService<GamePenaltyEntity,
         AddGamePenaltyEntityRequest, UpdateGamePenaltyEntityRequest,
@@ -35,7 +34,6 @@ public class GamePenaltyService
     /// <summary>
     /// 新增处罚。审计字段服务端强制。
     /// </summary>
-    [DisplayName("新增玩家处罚")]
     public override async Task<GamePenaltyResponse> AddAsync(AddGamePenaltyEntityRequest input)
     {
         var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePenalty/add");
@@ -83,9 +81,6 @@ public class GamePenaltyService
     /// 撤销生效中处罚。仅 Active 可撤销；写撤销审计三元组。Enforcement 直读库无缓存，撤销后即时生效。
     /// </summary>
     /// <param name="input"></param>
-    [HttpPost("revoke")]
-    [ApiDescriptionSettings(Name = "Revoke")]
-    [DisplayName("撤销玩家处罚")]
     public async Task RevokeAsync(RevokeGamePenaltyEntityRequest input)
     {
         var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePenalty/revoke");
@@ -110,9 +105,6 @@ public class GamePenaltyService
     /// </summary>
     /// <param name="input">处罚 Id（必须生效中）。</param>
     /// <returns>各联动目标区服的聚合执行结果。</returns>
-    [HttpPost("syncOnlineRuntime")]
-    [ApiDescriptionSettings(Name = "SyncOnlineRuntime")]
-    [DisplayName("同步Online运行时")]
     public async Task<OnlinePenaltyLinkResponse> SyncOnlineRuntimeAsync(SyncOnlineRuntimeGamePenaltyRequest input)
     {
         var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePenalty/syncOnlineRuntime");

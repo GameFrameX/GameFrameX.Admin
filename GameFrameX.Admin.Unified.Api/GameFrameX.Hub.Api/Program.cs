@@ -84,14 +84,12 @@ internal static class Program
         // 请求语言解析（Accept-Language → CurrentUICulture，错误码文案按请求语言返回）
         app.UseHostRequestLocalization();
         // 鉴权与授权（顺序：UseAuthentication 必须在 UseAuthorization 之前）
+        app.UseRouting();
         app.UseAuthentication();
         app.UseAuthorization();
-        // 机器凭证、签名和授权范围校验。
-        app.UseWhen(context => context.Request.Path.StartsWithSegments("/api/PackageBuildReport", StringComparison.OrdinalIgnoreCase),
-            branch => branch.UseMiddleware<GameAppOpenAccessAuthMiddleware>());
-
-        // 功能开关服务器同步：游戏服务器机器凭证同步通道，同一 OpenAccess 中间件鉴权（scope = FeatureSwitchSync 路由前缀）
-        app.UseWhen(context => context.Request.Path.StartsWithSegments("/api/" + Const.OpenAccessScopeConst.FeatureSwitchSync, StringComparison.OrdinalIgnoreCase),
+        // 所有 Hub MVC 动作均要求机器凭证，健康检查不参与验签。
+        app.UseWhen(context => context.GetEndpoint()?.Metadata
+                .GetMetadata<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>() != null,
             branch => branch.UseMiddleware<GameAppOpenAccessAuthMiddleware>());
 
         ConfigureEndpoints(app);

@@ -8,8 +8,7 @@ namespace GameFrameX.Core.Service.Cache;
 /// <summary>
 /// 系统缓存服务
 /// </summary>
-[ApiDescriptionSettings(Order = 400)]
-public class SystemCacheService : IAdminApiController
+public class SystemCacheService
 {
     private readonly ICache _cache;
     private readonly CacheOptions _cacheOptions;
@@ -24,9 +23,6 @@ public class SystemCacheService : IAdminApiController
     /// 获取缓存键名集合
     /// </summary>
     /// <returns></returns>
-    [DisplayName("获取缓存键名集合")]
-    [ApiDescriptionSettings(Name = "KeyList")]
-    [HttpGet]
     public async Task<List<string>> GetKeyListAsync()
     {
         var prefix = await RequireCacheScopeAsync("keyList", "GET");
@@ -39,7 +35,6 @@ public class SystemCacheService : IAdminApiController
     /// <param name="key"></param>
     /// <param name="value"></param>
     /// <returns></returns>
-    [NonAction]
     public bool Set(string key, object value)
     {
         if (string.IsNullOrWhiteSpace(key)) return false;
@@ -54,7 +49,6 @@ public class SystemCacheService : IAdminApiController
     /// <param name="value"></param>
     /// <param name="expire"></param>
     /// <returns></returns>
-    [NonAction]
     public bool Set(string key, object value, TimeSpan expire)
     {
         if (string.IsNullOrWhiteSpace(key)) return false;
@@ -68,7 +62,6 @@ public class SystemCacheService : IAdminApiController
     /// <typeparam name="T"></typeparam>
     /// <param name="key"></param>
     /// <returns></returns>
-    [NonAction]
     public T Get<T>(string key)
     {
         return _cache.Get<T>($"{_cacheOptions.Prefix}{key}");
@@ -79,7 +72,6 @@ public class SystemCacheService : IAdminApiController
     /// </summary>
     /// <param name="key"></param>
     /// <returns></returns>
-    [NonAction]
     public int Remove(string key)
     {
         return _cache.Remove($"{_cacheOptions.Prefix}{key}");
@@ -90,7 +82,6 @@ public class SystemCacheService : IAdminApiController
     /// </summary>
     /// <param name="key">键</param>
     /// <returns></returns>
-    [NonAction]
     public bool ExistKey(string key)
     {
         return _cache.ContainsKey($"{_cacheOptions.Prefix}{key}");
@@ -101,7 +92,6 @@ public class SystemCacheService : IAdminApiController
     /// </summary>
     /// <param name="prefixKey">键名前缀</param>
     /// <returns></returns>
-    [NonAction]
     public int RemoveByPrefixKey(string prefixKey)
     {
         var delKeys = _cache.Keys.Where(u => u.StartsWith($"{_cacheOptions.Prefix}{prefixKey}")).ToArray();
@@ -114,10 +104,7 @@ public class SystemCacheService : IAdminApiController
     /// </summary>
     /// <param name="prefixKey">键名前缀</param>
     /// <returns></returns>
-    [DisplayName("根据键名前缀获取键名集合")]
-    [ApiDescriptionSettings(Name = "KeysByPrefixKey")]
-    [HttpGet("keysByPrefixKey/{prefixKey}")]
-    public async Task<List<string>> GetKeysByPrefixKeyAsync([FromRoute] string prefixKey)
+    public async Task<List<string>> GetKeysByPrefixKeyAsync(string prefixKey)
     {
         var prefix = await RequireCacheScopeAsync("keysByPrefixKey/{prefixKey}", "GET");
         RequirePrefix(prefix, prefixKey);
@@ -129,10 +116,7 @@ public class SystemCacheService : IAdminApiController
     /// </summary>
     /// <param name="key"></param>
     /// <returns></returns>
-    [DisplayName("获取缓存值")]
-    [ApiDescriptionSettings(Name = "Value")]
-    [HttpGet("value/{key}")]
-    public async Task<CacheEntryResponse> GetValueAsync([FromRoute] string key)
+    public async Task<CacheEntryResponse> GetValueAsync(string key)
     {
         var prefix = await RequireCacheScopeAsync("value/{key}", "GET");
         RequirePrefix(prefix, key);
@@ -149,7 +133,6 @@ public class SystemCacheService : IAdminApiController
     /// <param name="callback"></param>
     /// <param name="expire">过期时间，单位秒</param>
     /// <returns></returns>
-    [NonAction]
     public T GetOrAdd<T>(string key, Func<string, T> callback, int expire = -1)
     {
         if (string.IsNullOrWhiteSpace(key))
@@ -163,9 +146,6 @@ public class SystemCacheService : IAdminApiController
     }
 
     /// <summary>管理端只允许显式应用及来源模块命名空间，不暴露会话、授权和未知历史缓存。</summary>
-    [DisplayName("删除应用缓存")]
-    [ApiDescriptionSettings(Name = "Delete")]
-    [HttpPost]
     public async Task<int> DeleteAsync(string key)
     {
         var prefix = await RequireCacheScopeAsync("delete", "POST");
@@ -175,9 +155,6 @@ public class SystemCacheService : IAdminApiController
     }
 
     /// <summary>前缀清理仅删除当前应用仍有来源读权的缓存，不能越过应用边界。</summary>
-    [DisplayName("按前缀删除应用缓存")]
-    [ApiDescriptionSettings(Name = "DeleteByPreKey")]
-    [HttpPost]
     public async Task<int> DeleteByPrefixAsync(string prefixKey)
     {
         var prefix = await RequireCacheScopeAsync("deleteByPreKey", "POST");

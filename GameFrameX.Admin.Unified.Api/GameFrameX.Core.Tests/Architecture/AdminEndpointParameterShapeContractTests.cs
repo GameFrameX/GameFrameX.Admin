@@ -1,11 +1,6 @@
 using System.Dynamic;
 using System.Reflection;
-using GameFrameX.Application.PlayerCenter.GamePenalty;
-using GameFrameX.Application.Platform.Dictionary;
-using GameFrameX.Core.Api;
-using GameFrameX.Core.Service.Base;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
 
 namespace GameFrameX.Core.Tests.Architecture;
 
@@ -17,9 +12,7 @@ namespace GameFrameX.Core.Tests.Architecture;
 //  违规形状 —— 参数 ≥ 2（散参数 / body+query 混合绑定）；
 //  入参为 object/dynamic/ExpandoObject/IDynamicMetaObjectProvider（动态参数零容忍）；
 //  入参为 *Entity（Entity 直传：审计与软删除等系统字段进入请求契约构成越权攻击面， 入参侧对偶）
-// 扫描范围：三程序集（Application.Platform / Application.Platform / Core.Service）全部 concrete IAdminApiController 实现，
-//  方法枚举含继承链（覆盖 GenericCrudService<,,,,> 泛型族基类 action 的实例化入参），
-//  过滤 [NonAction] / IsSpecialName / object 声明；违规按声明类名归因（泛型取泛型定义名）。
+// 直接读取 MVC 实际发布的方法，避免把内部服务或 ControllerBase 工具方法计为接口。
 // 双向断言：违规 ⊆ 例外清单（防新增）且例外清单 ⊆ 违规（防僵尸条目，参照 AdminActionStyleContractTests 模式）；例外清单只减不增。
 public sealed class AdminEndpointParameterShapeContractTests
 {
@@ -28,25 +21,20 @@ public sealed class AdminEndpointParameterShapeContractTests
     private static readonly HashSet<string> ParameterShapeLegacy = new(StringComparer.Ordinal)
     {
         // 裸 List<long> 入参（批量删除参数配置；整改须收敛 BatchDeleteConfigRequest 并同步前端）
-        "SystemConfigService.BatchDeleteConfigAsync",
+        "SystemConfigController.BatchDeleteConfigAsync",
         // 文件 + query 元数据混合绑定（文件上传特例；整改需配套前端 multipart 适配）
-        "FileService.UploadFileAsync",
+        "FileController.UploadFileAsync",
         // 3 散参（message/title/isHtml，平台系统邮件发送）
-        "SystemMessageService.SendEmailAsync"
+        "SystemMessageController.SendEmailAsync"
     };
 
     [Fact]
     public void AdminEndpoints_ParameterShape_MatchesContract()
     {
         var actual = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var type in EnumerateAdminServiceTypes())
-            // 含继承链：GetMethods 不带 DeclaredOnly，泛型基类（GenericCrudService 族）action 以构造后形态出现
-        foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance))
+        foreach (var action in AdminEndpointGoldenSnapshotTests.Actions.Value)
         {
-            if (method.IsSpecialName || method.DeclaringType == typeof(object)) continue;
-
-            if (method.IsDefined(typeof(NonActionAttribute), false)) continue;
-
+            var method = action.MethodInfo;
             var violation = DescribeParameterShapeViolation(method.GetParameters());
             if (violation != null) actual.Add(GetDeclaringTypeName(method) + "." + method.Name + " —— " + violation);
         }
@@ -124,22 +112,6 @@ public sealed class AdminEndpointParameterShapeContractTests
         if (declaringType.IsGenericType) return declaringType.GetGenericTypeDefinition().Name;
 
         return declaringType.Name;
-    }
-
-    private static IEnumerable<Type> EnumerateAdminServiceTypes()
-    {
-        var assemblies = new[]
-        {
-            typeof(GlobalDictionaryTypeService).Assembly, // GameFrameX.Application.Platform
-            typeof(GamePenaltyService).Assembly, // GameFrameX.Application.Platform
-            typeof(BaseService<>).Assembly // GameFrameX.Core
-        };
-        foreach (var assembly in assemblies.Distinct())
-        foreach (var type in assembly.GetTypes())
-            if (type.IsClass && !type.IsAbstract && !type.IsGenericTypeDefinition
-                && typeof(IAdminApiController).IsAssignableFrom(type)
-                && type.Assembly == assembly)
-                yield return type;
     }
 
     private static void AssertNoNewAndNoStale(HashSet<string> actual, HashSet<string> expected)

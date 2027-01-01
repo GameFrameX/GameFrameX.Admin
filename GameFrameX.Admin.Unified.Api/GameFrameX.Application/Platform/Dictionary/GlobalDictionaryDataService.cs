@@ -7,8 +7,6 @@ namespace GameFrameX.Application.Platform.Dictionary;
 /// <summary>
 /// 系统字典值服务
 /// </summary>
-[PlatformScoped]
-[ApiDescriptionSettings(Order = 420)]
 public class GlobalDictionaryDataService : BaseService<GlobalDictionaryDataEntity>
 {
     public GlobalDictionaryDataService(SqlSugarRepository<GlobalDictionaryDataEntity> globalDictionaryDataRepository)
@@ -21,8 +19,6 @@ public class GlobalDictionaryDataService : BaseService<GlobalDictionaryDataEntit
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [DisplayName("获取字典值分页列表")]
-    [ApiDescriptionSettings(Name = "Page")]
     public async Task<SqlSugarPagedList<GlobalDictionaryDataResponse>> PageAsync(PageDictionaryDataRequest input)
     {
         if (input.DictionaryTypeId <= 0) throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeNotFound);
@@ -42,9 +38,7 @@ public class GlobalDictionaryDataService : BaseService<GlobalDictionaryDataEntit
     /// 获取字典值列表
     /// </summary>
     /// <returns></returns>
-    [DisplayName("获取字典值列表")]
-    [ApiDescriptionSettings(Name = "GetList")]
-    public async Task<List<GlobalDictionaryDataResponse>> GetListAsync([FromQuery] GetDataDictionaryDataRequest input)
+    public async Task<List<GlobalDictionaryDataResponse>> GetListAsync(GetDataDictionaryDataRequest input)
     {
         return await GetDictionaryDataListByDictionaryTypeIdAsync(input.DictionaryTypeId);
     }
@@ -54,9 +48,6 @@ public class GlobalDictionaryDataService : BaseService<GlobalDictionaryDataEntit
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [ApiDescriptionSettings(Name = "Add")]
-    [HttpPost]
-    [DisplayName("增加字典值")]
     public async Task AddDictionaryDataAsync(AddDictionaryDataRequest input)
     {
         await ValidateDictionaryDataAsync(input, null);
@@ -68,9 +59,6 @@ public class GlobalDictionaryDataService : BaseService<GlobalDictionaryDataEntit
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [ApiDescriptionSettings(Name = "Update")]
-    [HttpPost]
-    [DisplayName("更新字典值")]
     public async Task UpdateDictionaryDataAsync(UpdateDictionaryDataRequest input)
     {
         var entity = await RequireDictionaryDataAsync(input.Id);
@@ -111,9 +99,6 @@ public class GlobalDictionaryDataService : BaseService<GlobalDictionaryDataEntit
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [ApiDescriptionSettings(Name = "Delete")]
-    [HttpPost]
-    [DisplayName("删除字典值")]
     public async Task DeleteDictionaryDataAsync(DeleteDictionaryDataRequest input)
     {
         var dictionaryData = await RequireDictionaryDataAsync(input.Id);
@@ -126,9 +111,7 @@ public class GlobalDictionaryDataService : BaseService<GlobalDictionaryDataEntit
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [DisplayName("获取字典值详情")]
-    [ApiDescriptionSettings(Name = "GetDetail")]
-    public async Task<GlobalDictionaryDataResponse> GetDetailAsync([FromQuery] DictionaryDataRequest input)
+    public async Task<GlobalDictionaryDataResponse> GetDetailAsync(DictionaryDataRequest input)
     {
         return (await InnerGetAsync(input))?.Adapt<GlobalDictionaryDataResponse>();
     }
@@ -138,8 +121,6 @@ public class GlobalDictionaryDataService : BaseService<GlobalDictionaryDataEntit
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [DisplayName("修改字典值状态")]
-    [ApiDescriptionSettings(Name = "SetStatus")]
     public async Task SetStatusAsync(DictionaryDataRequest input)
     {
         var dictionaryData = await RequireDictionaryDataAsync(input.Id);
@@ -153,7 +134,6 @@ public class GlobalDictionaryDataService : BaseService<GlobalDictionaryDataEntit
     /// </summary>
     /// <param name="dictionaryTypeId"></param>
     /// <returns></returns>
-    [NonAction]
     public async Task<List<GlobalDictionaryDataResponse>> GetDictionaryDataListByDictionaryTypeIdAsync(long dictionaryTypeId)
     {
         return await Repository.AsQueryable()
@@ -168,9 +148,6 @@ public class GlobalDictionaryDataService : BaseService<GlobalDictionaryDataEntit
     /// </summary>
     /// <param name="code"></param>
     /// <returns></returns>
-    [AllowAnonymous]
-    [DisplayName("根据字典类型编码获取字典值集合")]
-    [ApiDescriptionSettings(Name = "GetDataList")]
     public async Task<List<GlobalDictionaryDataResponse>> GetDataListAsync(string code)
     {
         return await QueryByCodeAsync(code, true, true);
@@ -181,10 +158,7 @@ public class GlobalDictionaryDataService : BaseService<GlobalDictionaryDataEntit
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [AllowAnonymous]
-    [DisplayName("根据查询条件获取字典值集合")]
-    [ApiDescriptionSettings(Name = "GetDataList")]
-    public async Task<List<GlobalDictionaryDataResponse>> GetDataListAsync([FromQuery] QueryDictionaryDataRequest input)
+    public async Task<List<GlobalDictionaryDataResponse>> GetDataListAsync(QueryDictionaryDataRequest input)
     {
         return await QueryByCodeAsync(input.Code, input.IsEnabled, false);
     }
@@ -211,8 +185,6 @@ public class GlobalDictionaryDataService : BaseService<GlobalDictionaryDataEntit
     /// </summary>
     /// <param name="dictionaryTypeId"></param>
     /// <returns></returns>
-    [NonAction]
-    [ApiDescriptionSettings(Name = "DeleteDictionaryData")]
     public async Task DeleteDictionaryDataAsync(long dictionaryTypeId)
     {
         await Repository.DeleteAsync(u => u.DictionaryTypeId == dictionaryTypeId);

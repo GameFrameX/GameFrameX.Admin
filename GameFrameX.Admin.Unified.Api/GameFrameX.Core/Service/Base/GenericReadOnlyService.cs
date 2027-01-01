@@ -5,7 +5,6 @@ using System.Linq.Expressions;
 namespace GameFrameX.Core.Service.Base;
 
 /// <summary>提供应用范围内的分页、详情和按需导出能力。</summary>
-[ApiDescriptionSettings(Order = 100)]
 public abstract class GenericReadOnlyService<TEntity, TResponse, TPageRequest>
     : BaseService<TEntity>
     where TEntity : EntityBasic, new()
@@ -28,8 +27,6 @@ public abstract class GenericReadOnlyService<TEntity, TResponse, TPageRequest>
     /// 分页查询
     /// </summary>
     [Authorization.ApplicationReadAction]
-    [HttpPost(CrudActionRoutes.Page)]
-    [ApiDescriptionSettings(Name = "Page")]
     public virtual async Task<SqlSugarPagedList<TResponse>> PageAsync(TPageRequest input)
     {
         EnsureInputNotNull(input);
@@ -131,7 +128,7 @@ public abstract class GenericReadOnlyService<TEntity, TResponse, TPageRequest>
 
         foreach (var item in rows) PrepareExportResponse(item);
         var payload = await DataExportHelper.BuildExcelPayloadAsync(rows, columns, fileSuffix);
-        await ExportFilePersistence.TryPersistAsync(Repository.Context, AdminApiRouteNaming.ControllerRouteSegment(GetType()), payload);
+        await ExportFilePersistence.TryPersistAsync(Repository.Context, AdminServiceModule.Name(GetType()), payload);
         return DataExportHelper.BuildFileStreamResult(payload);
     }
 
@@ -139,8 +136,7 @@ public abstract class GenericReadOnlyService<TEntity, TResponse, TPageRequest>
     /// 详情
     /// </summary>
     [Authorization.ApplicationReadAction]
-    [HttpGet(CrudActionRoutes.Detail)]
-    public virtual async Task<TResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public virtual async Task<TResponse> GetAsync(BaseIdRequest input)
     {
         var entity = await InnerGetAsync(input);
         if (entity == null) return MissingDetail();

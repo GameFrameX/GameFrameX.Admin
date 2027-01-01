@@ -14,10 +14,10 @@ import {
   DeleteDictionaryDataRequest,
   DictionaryDataRequest,
   GlobalDictionaryDataAddPostData,
-  GlobalDictionaryDataDataListGet2Data,
   GlobalDictionaryDataDataListGetData,
   GlobalDictionaryDataDeletePostData,
   GlobalDictionaryDataDetailGetData,
+  GlobalDictionaryDataListByCodeGetData,
   GlobalDictionaryDataListGetData,
   GlobalDictionaryDataPagePostData,
   GlobalDictionaryDataSetStatusPostData,
@@ -83,17 +83,15 @@ export class GlobalDictionaryData<SecurityDataType = unknown> {
    * No description
    *
    * @tags globalDictionaryData
-   * @name GlobalDictionaryDataDataListGet2
+   * @name GlobalDictionaryDataListByCodeGet
    * @summary 根据字典类型编码获取字典值集合
    * @request GET:/api/globalDictionaryData/dataList/{code}
-   * @originalName globalDictionaryDataDataListGet
-   * @duplicate
    */
-  globalDictionaryDataDataListGet2 = (
+  globalDictionaryDataListByCodeGet = (
     code: string,
     params: RequestParams = {},
   ) =>
-    this.http.request<GlobalDictionaryDataDataListGet2Data, any>({
+    this.http.request<GlobalDictionaryDataListByCodeGetData, any>({
       path: `/api/globalDictionaryData/dataList/${code}`,
       method: "GET",
       format: "json",
@@ -242,7 +240,7 @@ export class GlobalDictionaryData<SecurityDataType = unknown> {
 
 export const globalDictionaryDataAddPost = (...args: Parameters<InstanceType<typeof GlobalDictionaryData>['globalDictionaryDataAddPost']>) => getAPI(GlobalDictionaryData).globalDictionaryDataAddPost(...args);
 export const globalDictionaryDataDataListGet = (...args: Parameters<InstanceType<typeof GlobalDictionaryData>['globalDictionaryDataDataListGet']>) => getAPI(GlobalDictionaryData).globalDictionaryDataDataListGet(...args);
-export const globalDictionaryDataDataListGet2 = (...args: Parameters<InstanceType<typeof GlobalDictionaryData>['globalDictionaryDataDataListGet2']>) => getAPI(GlobalDictionaryData).globalDictionaryDataDataListGet2(...args);
+export const globalDictionaryDataListByCodeGet = (...args: Parameters<InstanceType<typeof GlobalDictionaryData>['globalDictionaryDataListByCodeGet']>) => getAPI(GlobalDictionaryData).globalDictionaryDataListByCodeGet(...args);
 export const globalDictionaryDataDeletePost = (...args: Parameters<InstanceType<typeof GlobalDictionaryData>['globalDictionaryDataDeletePost']>) => getAPI(GlobalDictionaryData).globalDictionaryDataDeletePost(...args);
 export const globalDictionaryDataDetailGet = (...args: Parameters<InstanceType<typeof GlobalDictionaryData>['globalDictionaryDataDetailGet']>) => getAPI(GlobalDictionaryData).globalDictionaryDataDetailGet(...args);
 export const globalDictionaryDataListGet = (...args: Parameters<InstanceType<typeof GlobalDictionaryData>['globalDictionaryDataListGet']>) => getAPI(GlobalDictionaryData).globalDictionaryDataListGet(...args);

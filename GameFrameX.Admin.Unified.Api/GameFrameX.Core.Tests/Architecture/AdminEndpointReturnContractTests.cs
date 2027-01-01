@@ -12,7 +12,7 @@ namespace GameFrameX.Core.Tests.Architecture;
 /// 且禁止任何数据库 Entity 出现在返回签名（含 ListAsync&lt;Entity&gt; / SqlSugarPagedList&lt;Entity&gt; 集合泛型与
 /// HttpJsonResultData&lt;Entity&gt; 信封泛型）——业务载荷一律强类型 Output（纯投影 POCO），
 /// 交 AdminResultFilter 自动包装或显式返回 HttpJsonResultData&lt;Output&gt;（Filter 透传，防双重信封）。
-/// 豁免：SystemCacheService.GetValue（缓存值天然任意标量）；[NonUnify] / [NonAction] 方法；
+/// 豁免：SystemCacheController.GetValue（缓存值天然任意标量）；[NonUnify] / [NonAction] 方法；
 /// apiJson/post 返回 JsonObject 属类型化输出，天然不违规。
 /// </summary>
 public sealed class AdminEndpointReturnContractTests
@@ -22,7 +22,7 @@ public sealed class AdminEndpointReturnContractTests
     /// </summary>
     private static readonly HashSet<string> ExcludedEndpoints = new(StringComparer.Ordinal)
     {
-        "GameFrameX.Core.Service.Cache.SystemCacheService.GetValue"
+        "GameFrameX.Core.Service.Cache.SystemCacheController.GetValue"
     };
 
     /// <summary>
@@ -32,15 +32,15 @@ public sealed class AdminEndpointReturnContractTests
     /// </summary>
     private static readonly HashSet<string> SensitiveDisplayFieldAllowlist = new(StringComparer.Ordinal)
     {
-        // App 签名密钥环：列表/详情恒 ******（PageAsync 强制重置）；AddAsync/RotateAsync 响应一次性回传明文（AppSignatureKeyService）
+        // App 签名密钥环：列表/详情恒 ******（PageAsync 强制重置）；AddAsync/RotateAsync 响应一次性回传明文（AppSignatureKeyController）
         "GameFrameX.Application.ClientDelivery.Security.AppSignatureKey.Dto.AppSignatureKeyResponse.Secret",
         "GameFrameX.Application.ClientDelivery.Security.AppSignatureKey.Dto.AppSignatureKeyRevealResponse.Secret",
-        // App 会话密钥环：列表/详情恒 ******（PageAsync/DetailAsync 强制重置）；AddAsync/RotateAsync 响应一次性回传明文（SessionKeyService）
+        // App 会话密钥环：列表/详情恒 ******（PageAsync/DetailAsync 强制重置）；AddAsync/RotateAsync 响应一次性回传明文（SessionKeyController）
         "GameFrameX.Application.ClientDelivery.Security.SessionKey.Dto.SessionKeyResponse.Secret",
         "GameFrameX.Application.ClientDelivery.Security.SessionKey.Dto.SessionKeyRevealResponse.Secret",
-        // OpenAccess 凭证签发/轮换响应一次性回传明文，列表与详情不再输出（GameAppOpenAccessService）
+        // OpenAccess 凭证签发/轮换响应一次性回传明文，列表与详情不再输出（GameAppOpenAccessController）
         "GameFrameX.Application.Platform.OpenAccess.GameAppOpenAccess.Dto.GameAppOpenAccessSecretResponse.AccessSecret",
-        // MaskSensitiveFields 输出 ******，表单回显依赖（SystemEmailProviderService）
+        // MaskSensitiveFields 输出 ******，表单回显依赖（SystemEmailProviderController）
         "GameFrameX.Application.Platform.Email.Dto.SystemEmailProviderResponse.Password",
         "GameFrameX.Application.Platform.Email.Dto.SystemEmailProviderResponse.SecretId",
         "GameFrameX.Application.Platform.Email.Dto.SystemEmailProviderResponse.SecretKey",
@@ -48,7 +48,7 @@ public sealed class AdminEndpointReturnContractTests
         "GameFrameX.Application.ClientDelivery.AdvertisementCallbackConfig.Dto.AdvertisementCallbackConfigResponse.SigningSecret",
         "GameFrameX.Application.ClientDelivery.AdvertisementCallbackConfig.Dto.AdvertisementCallbackConfigResponse.VerificationKeys",
         "GameFrameX.Application.ClientDelivery.ClientApiPolicy.Dto.ClientApiPolicyResponse.SigningKey",
-        // 平台 JWT 配置：IssuerSigningKey 恒为掩码常量，Has*/Validate* 为布尔标志/配置（PlatformJwtConfigService）
+        // 平台 JWT 配置：IssuerSigningKey 恒为掩码常量，Has*/Validate* 为布尔标志/配置（PlatformJwtConfigController）
         "GameFrameX.Core.Service.PlatformJwt.Dto.PlatformJwtConfigResponse.IssuerSigningKey",
         "GameFrameX.Core.Service.PlatformJwt.Dto.PlatformJwtConfigResponse.HasSigningKey",
         "GameFrameX.Core.Service.PlatformJwt.Dto.PlatformJwtConfigResponse.ValidateIssuerSigningKey",
@@ -56,7 +56,7 @@ public sealed class AdminEndpointReturnContractTests
         "GameFrameX.Core.Service.Auth.Dto.LoginResponse.AccessToken",
         "GameFrameX.Core.Service.Auth.Dto.LoginResponse.RefreshToken",
         "GameFrameX.Core.Service.Auth.Dto.RefreshTokenResponse.RefreshToken",
-        // 布尔初始化状态位：控制登录页首装向导显隐，非密码原值/哈希（SystemAuthService.GetLoginConfig）
+        // 布尔初始化状态位：控制登录页首装向导显隐，非密码原值/哈希（SystemAuthController.GetLoginConfig）
         "GameFrameX.Core.Service.Auth.Dto.LoginConfigResponse.SuperAdminPasswordConfigured",
         // 一次性明文回传（response-envelope 规则 5）：重置密码初始值、OpenAccess 凭证签发
         "GameFrameX.Core.Service.User.Dto.ResetPwdResponse.NewPassword",
@@ -96,11 +96,8 @@ public sealed class AdminEndpointReturnContractTests
     [Fact]
     public void AdminApiActions_DoNotReturnRawStringOrObject()
     {
-        var violations = LoadAdminAssemblies()
-            .SelectMany(SafeGetTypes)
-            .Where(IsAdminController)
-            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance))
-            .Where(method => method.DeclaringType != typeof(object))
+        var violations = AdminEndpointGoldenSnapshotTests.Actions.Value
+            .Select(action => action.MethodInfo)
             .Where(method => !IsExcluded(method))
             .Select(method => new { Method = method, ReturnType = UnwrapTask(method.ReturnType) })
             .Where(item => item.ReturnType == typeof(string) || item.ReturnType == typeof(object))
@@ -121,11 +118,8 @@ public sealed class AdminEndpointReturnContractTests
     [Fact]
     public void AdminApiActions_DoNotReturnDatabaseEntities()
     {
-        var violations = LoadAdminAssemblies()
-            .SelectMany(SafeGetTypes)
-            .Where(IsAdminController)
-            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance))
-            .Where(method => method.DeclaringType != typeof(object))
+        var violations = AdminEndpointGoldenSnapshotTests.Actions.Value
+            .Select(action => action.MethodInfo)
             .Where(method => !IsExcluded(method))
             .Select(method => new { Method = method, EntityPayloads = CollectEntityPayloads(method.ReturnType) })
             .Where(item => item.EntityPayloads.Count > 0)
@@ -253,10 +247,6 @@ public sealed class AdminEndpointReturnContractTests
         return null!;
     }
 
-    /// <summary>
-    /// 加载测试输出目录下全部 GameFrameX 程序集——与 AdminApiControllerFeatureProvider 的全程序集
-    /// IAdminApiController 判据保持一致，不维护易漂移的名单。
-    /// </summary>
     private static IEnumerable<Assembly> LoadAdminAssemblies()
     {
         return Directory.EnumerateFiles(AppContext.BaseDirectory, "GameFrameX*.dll")
@@ -274,18 +264,6 @@ public sealed class AdminEndpointReturnContractTests
         {
             return exception.Types.Where(type => type != null).Cast<Type>();
         }
-    }
-
-    /// <summary>
-    /// 与 AdminApiControllerFeatureProvider 同判据：实现 IAdminApiController 的具体 public 类即为 Admin API 控制器。
-    /// </summary>
-    private static bool IsAdminController(Type type)
-    {
-        return typeof(IAdminApiController).IsAssignableFrom(type)
-               && type.IsClass
-               && type.IsPublic
-               && !type.IsAbstract
-               && !type.ContainsGenericParameters;
     }
 
     private static bool IsExcluded(MethodInfo method)

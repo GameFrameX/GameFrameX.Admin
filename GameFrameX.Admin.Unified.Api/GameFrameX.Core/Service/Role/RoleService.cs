@@ -11,8 +11,6 @@ namespace GameFrameX.Core.Service.Role;
 /// <summary>
 /// 系统角色服务
 /// </summary>
-[PlatformScoped]
-[ApiDescriptionSettings(Order = 480)]
 public class RoleService : BaseSystemService
 {
     private readonly SqlSugarRepository<RoleEntity> _systemRoleRepository;
@@ -45,8 +43,6 @@ public class RoleService : BaseSystemService
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [DisplayName("获取角色分页列表")]
-    [ApiDescriptionSettings(Name = "Page")]
     public async Task<SqlSugarPagedList<RoleResponse>> PageAsync(PageRoleRequest input)
     {
         return await _systemRoleRepository.AsQueryable()
@@ -62,8 +58,6 @@ public class RoleService : BaseSystemService
     /// 获取角色列表
     /// </summary>
     /// <returns></returns>
-    [DisplayName("获取角色列表")]
-    [ApiDescriptionSettings(Name = "GetList")]
     public async Task<List<RoleResponse>> GetListAsync()
     {
         // 当前用户已拥有的角色集合
@@ -80,9 +74,6 @@ public class RoleService : BaseSystemService
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [ApiDescriptionSettings(Name = "Add")]
-    [HttpPost]
-    [DisplayName("增加角色")]
     public async Task AddRoleAsync(AddRoleRequest input)
     {
         await _transactionRunner.ExecuteAsync(async () =>
@@ -126,9 +117,6 @@ public class RoleService : BaseSystemService
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [ApiDescriptionSettings(Name = "Update")]
-    [HttpPost]
-    [DisplayName("更新角色")]
     public async Task UpdateRoleAsync(UpdateRoleRequest input)
     {
         await _transactionRunner.ExecuteAsync(async () =>
@@ -188,10 +176,6 @@ public class RoleService : BaseSystemService
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [SqlSugarTransaction]
-    [ApiDescriptionSettings(Name = "Delete")]
-    [HttpPost]
-    [DisplayName("删除角色")]
     public async Task DeleteRoleAsync(DeleteRoleRequest input)
     {
         await _transactionRunner.ExecuteAsync(async () =>
@@ -225,8 +209,6 @@ public class RoleService : BaseSystemService
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [DisplayName("授权角色菜单")]
-    [ApiDescriptionSettings(Name = "GrantMenu")]
     public async Task GrantMenuAsync(RoleMenuRequest input)
     {
         var role = await _systemRoleRepository.AsQueryable().Filter(null, true)
@@ -241,9 +223,7 @@ public class RoleService : BaseSystemService
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [DisplayName("根据角色Id获取菜单Id集合")]
-    [ApiDescriptionSettings(Name = "GetOwnMenuList")]
-    public async Task<List<long>> GetOwnMenuListAsync([FromQuery] RoleRequest input)
+    public async Task<List<long>> GetOwnMenuListAsync(RoleRequest input)
     {
         var role = await _systemRoleRepository.AsQueryable().FirstAsync(item => item.Id == input.Id)
                    ?? throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
@@ -256,8 +236,6 @@ public class RoleService : BaseSystemService
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [DisplayName("设置角色状态")]
-    [ApiDescriptionSettings(Name = "SetStatus")]
     public async Task<int> SetStatusAsync(RoleRequest input)
     {
         var affected = 0;

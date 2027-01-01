@@ -25,8 +25,7 @@ namespace GameFrameX.Core.Service.File;
 /// <item>上传 Provider 失败 → 不写文件记录；删除 Provider 失败 → 保留记录并记录日志。</item>
 /// </list>
 /// </summary>
-[ApiDescriptionSettings(Order = 410)]
-public class FileService : IAdminApiController
+public class FileService
 {
     private readonly CurrentUserContext _currentUserContext;
     private readonly SqlSugarRepository<FileEntity> _systemFileRepository;
@@ -55,8 +54,6 @@ public class FileService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [DisplayName("获取文件分页列表")]
-    [ApiDescriptionSettings(Name = "Page")]
     public async Task<SqlSugarPagedList<FileResponse>> PageAsync(PageFileRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(_systemFileRepository.Context, "api/file/page");
@@ -107,10 +104,7 @@ public class FileService : IAdminApiController
     /// <param name="path"></param>
     /// <remarks>可选查询参数 fileScope 默认为 Application。选择 Platform 时单独验证平台权限。</remarks>
     /// <returns></returns>
-    [DisplayName("上传文件")]
-    [ApiDescriptionSettings(Name = "UploadFile")]
-    [MixedScoped]
-    public async Task<FileResponse> UploadFileAsync([Required] IFormFile file, [FromQuery] string? path)
+    public async Task<FileResponse> UploadFileAsync([Required] IFormFile file, string? path)
     {
         return await UploadScopedFileAsync(file, path, await AuthorizeUploadAsync("uploadFile"));
     }
@@ -167,10 +161,6 @@ public class FileService : IAdminApiController
     /// <param name="input"></param>
     /// <remarks>可通过查询参数 fileScope 显式选择 Platform，默认使用当前应用。</remarks>
     /// <returns></returns>
-    [DisplayName("上传文件Base64")]
-    [HttpPost]
-    [ApiDescriptionSettings(Name = "UploadFileFromBase64")]
-    [MixedScoped]
     public async Task<FileResponse> UploadFileFromBase64Async(UploadFileFromBase64Request input)
     {
         return await UploadFileFromBase64Async(input.FileDataBase64, input.FileName, input.ContentType, input.Path, await AuthorizeUploadAsync("uploadFileFromBase64"));
@@ -182,9 +172,6 @@ public class FileService : IAdminApiController
     /// <param name="files"></param>
     /// <remarks>批次内每个文件使用相同的 fileScope 查询参数。</remarks>
     /// <returns></returns>
-    [DisplayName("上传多文件")]
-    [ApiDescriptionSettings(Name = "UploadFiles")]
-    [MixedScoped]
     public async Task<List<FileResponse>> UploadFilesAsync([Required] List<IFormFile> files)
     {
         return await UploadBatchAsync(files, await AuthorizeUploadAsync("uploadFiles"));
@@ -203,8 +190,6 @@ public class FileService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [DisplayName("根据文件Id或Url下载")]
-    [ApiDescriptionSettings(Name = "DownloadFile")]
     public async Task<IActionResult> DownloadFileAsync(FileRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(_systemFileRepository.Context, "api/file/downloadFile");
@@ -228,10 +213,6 @@ public class FileService : IAdminApiController
     }
 
     /// <summary>平台文件入口只展示明确 Platform 且来源为文件模块的记录，未知与个人文件均不参与。</summary>
-    [PlatformScoped]
-    [DisplayName("查询平台文件")]
-    [HttpPost("platformPage")]
-    [ApiDescriptionSettings(Name = "PlatformPage")]
     public async Task<SqlSugarPagedList<FileResponse>> PlatformPageAsync(PageFileRequest input)
     {
         await MixedScopeReadGuard.RequirePlatformAsync(_systemFileRepository.Context, "api/file/platformPage");
@@ -246,10 +227,6 @@ public class FileService : IAdminApiController
     }
 
     /// <summary>平台下载再次限定平台归属，不能凭全局文件权限下载应用文件。</summary>
-    [PlatformScoped]
-    [DisplayName("下载平台文件")]
-    [HttpPost("platformDownload")]
-    [ApiDescriptionSettings(Name = "PlatformDownload")]
     public async Task<IActionResult> PlatformDownloadAsync(FileRequest input)
     {
         await MixedScopeReadGuard.RequirePlatformAsync(_systemFileRepository.Context, "api/file/platformDownload");
@@ -270,10 +247,6 @@ public class FileService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [ApiDescriptionSettings(Name = "Delete")]
-    [HttpPost]
-    [DisplayName("删除文件")]
-    [MixedScoped]
     public async Task DeleteFileAsync(DeleteFileRequest input)
     {
         var file = await _systemFileRepository.GetFirstAsync(u => u.Id == input.Id)
@@ -303,10 +276,6 @@ public class FileService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [ApiDescriptionSettings(Name = "Update")]
-    [HttpPost]
-    [DisplayName("更新文件")]
-    [MixedScoped]
     public async Task UpdateFileAsync(FileRequest input)
     {
         var file = await _systemFileRepository.GetFirstAsync(u => u.Id == input.Id)
@@ -321,27 +290,19 @@ public class FileService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    private async Task<FileEntity> GetFileAsync([FromQuery] FileRequest input)
+    private async Task<FileEntity> GetFileAsync(FileRequest input)
     {
         var file = await _systemFileRepository.GetFirstAsync(u => u.Id == input.Id);
         return file ?? throw BusinessError.Oh(FileErrorCode.FileNotFound);
     }
 
     /// <summary>上传平台自用文件。</summary>
-    [PlatformScoped]
-    [HttpPost("platformUploadFile")]
-    [DisplayName("上传平台文件")]
-    [ApiDescriptionSettings(Name = "PlatformUploadFile")]
     public async Task<FileResponse> PlatformUploadFileAsync([Required] IFormFile file)
     {
         return await UploadScopedFileAsync(file, null, await AuthorizeUploadAsync("uploadFile", true));
     }
 
     /// <summary>从 Base64 上传平台自用文件。</summary>
-    [PlatformScoped]
-    [HttpPost("platformUploadFileFromBase64")]
-    [DisplayName("上传平台 Base64 文件")]
-    [ApiDescriptionSettings(Name = "PlatformUploadFileFromBase64")]
     public async Task<FileResponse> PlatformUploadFileFromBase64Async(UploadFileFromBase64Request input)
     {
         var owner = await AuthorizeUploadAsync("uploadFileFromBase64", true);
@@ -349,10 +310,6 @@ public class FileService : IAdminApiController
     }
 
     /// <summary>批量上传平台自用文件。</summary>
-    [PlatformScoped]
-    [HttpPost("platformUploadFiles")]
-    [DisplayName("批量上传平台文件")]
-    [ApiDescriptionSettings(Name = "PlatformUploadFiles")]
     public async Task<List<FileResponse>> PlatformUploadFilesAsync([Required] List<IFormFile> files)
     {
         return await UploadBatchAsync(files, await AuthorizeUploadAsync("uploadFiles", true));
@@ -503,9 +460,6 @@ public class FileService : IAdminApiController
     /// </summary>
     /// <param name="file"></param>
     /// <returns></returns>
-    [DisplayName("上传头像")]
-    [ApiDescriptionSettings(Name = "UploadAvatar")]
-    [AuthenticatedOnly]
     public async Task<FileResponse> UploadAvatarAsync([Required] IFormFile file)
     {
         return _currentUserContext.SuperAdmin
@@ -518,9 +472,6 @@ public class FileService : IAdminApiController
     /// </summary>
     /// <param name="file"></param>
     /// <returns></returns>
-    [DisplayName("上传电子签名")]
-    [ApiDescriptionSettings(Name = "UploadSignature")]
-    [AuthenticatedOnly]
     public Task<FileResponse> UploadSignatureAsync([Required] IFormFile file)
     {
         return _currentUserContext.SuperAdmin
@@ -529,10 +480,6 @@ public class FileService : IAdminApiController
     }
 
     /// <summary>仅返回有效当前账号所引用且由本人持有的未删除签名；对象存储内容经服务端读流，不重定向到公共地址。</summary>
-    [AuthenticatedOnly]
-    [DisplayName("读取本人电子签名")]
-    [HttpGet("selfSignature")]
-    [ApiDescriptionSettings(Name = "SelfSignature")]
     public async Task<IActionResult> SelfSignatureAsync()
     {
         var http = new HttpContextAccessor().HttpContext;
@@ -562,12 +509,7 @@ public class FileService : IAdminApiController
     /// <c>ApplicationId</c> 为空或跨应用、<c>SourceModule</c> 缺失或非业务导出源）的历史文件一律按不存在拒绝，禁止 fallback 放行。
     /// 仅撤销导出权限时返回 403 且不影响发货等其他动作；撤销应用授权返回 404；账号失效返回 401。</para>
     /// </summary>
-    [AuthenticatedOnly(ApplicationHeader = ApplicationHeaderRequirement.Required)]
-    [NonUnify]
-    [DisplayName("下载导出文件")]
-    [HttpGet("exportDownload")]
-    [ApiDescriptionSettings(Name = "ExportDownload")]
-    public async Task<IActionResult> ExportDownloadAsync([FromQuery] BaseIdRequest input)
+    public async Task<IActionResult> ExportDownloadAsync(BaseIdRequest input)
     {
         var http = new HttpContextAccessor().HttpContext;
         var database = _systemFileRepository.Context;

@@ -28,7 +28,7 @@ public partial class GamePlayerOrderController
     /// <returns>微信约定的应答 JSON / WeChat acknowledgement JSON</returns>
     [PublicCallbackEndpoint("wechat", "payment")]
     [RequestSizeLimit(65536)]
-    [HttpPost]
+    [HttpPost(PaymentCallbackRoute.Template)]
     public async Task<IActionResult> NotifyGoodsDelivery()
     {
         var package = await ResolvePushPackageAsync();
@@ -127,7 +127,7 @@ public partial class GamePlayerOrderController
 
     /// <summary>Verify WeChat's URL registration challenge on the same callback URL.</summary>
     [PublicCallbackEndpoint("wechat", "payment")]
-    [HttpGet]
+    [HttpGet(PaymentCallbackRoute.Template)]
     public async Task<IActionResult> NotifyGoodsDelivery([FromRoute(Name = PublicCallbackRouteContext.PackageRouteKey)] long packageId)
     {
         var package = await ResolvePushPackageAsync(packageId);

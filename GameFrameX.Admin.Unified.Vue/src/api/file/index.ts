@@ -287,6 +287,7 @@ export class File<SecurityDataType = unknown> {
   fileUploadFilePost = (
     data: FileUploadFilePostPayload,
     query?: {
+      /** 可选的存储路径。 */
       path?: string;
     },
     params: RequestParams = {},

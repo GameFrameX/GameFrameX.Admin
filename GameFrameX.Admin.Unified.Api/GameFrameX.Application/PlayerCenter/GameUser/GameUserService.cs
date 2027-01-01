@@ -8,7 +8,6 @@ namespace GameFrameX.Application.PlayerCenter.GameUser;
 /// <summary>
 /// 游戏账号服务
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 111)]
 public class GameUserService : GenericCrudSelectService<GameUserEntity, AddGameUserEntityByMailRequest, UpdateGameUserEntityRequest, GameUserResponse, PageGameUserEntityRequest>
 {
     public GameUserService(SqlSugarRepository<GameUserEntity> repository) : base(repository)
@@ -52,8 +51,7 @@ public class GameUserService : GenericCrudSelectService<GameUserEntity, AddGameU
     }
 
     /// <summary>按当前应用的有效档案读取共享身份展示字段，停用档案按不存在处理。</summary>
-    [DisplayName("账号详情")]
-    public override async Task<GameUserResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public override async Task<GameUserResponse> GetAsync(BaseIdRequest input)
     {
         await Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameUser/detail", "GET");
         var item = await BuildPageQuery(new PageGameUserEntityRequest { Id = input.Id }).FirstAsync();
@@ -61,21 +59,18 @@ public class GameUserService : GenericCrudSelectService<GameUserEntity, AddGameU
     }
 
     /// <summary>玩家选择器只提供当前应用未停用的已有档案。</summary>
-    [DisplayName("账号选择器")]
     public override Task<List<BaseSelectPageResponse>> SelectAsync(BaseSelectPageRequest input)
     {
         return base.SelectAsync(input);
     }
 
     /// <summary>字符串玩家选择器沿用当前应用有效档案集合。</summary>
-    [DisplayName("账号选择器(字符串)")]
     public override Task<List<BaseSelectPageStringResponse>> SelectStringAsync(BaseSelectPageRequest input)
     {
         return base.SelectStringAsync(input);
     }
 
     /// <summary>应用运营不得创建或枚举共享玩家身份；身份注册由可信登录入口处理。</summary>
-    [DisplayName("新增账号")]
     public override async Task<GameUserResponse> AddAsync(AddGameUserEntityByMailRequest input)
     {
         await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameUser/add");
@@ -87,8 +82,6 @@ public class GameUserService : GenericCrudSelectService<GameUserEntity, AddGameU
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [HttpPost]
-    [ApiDescriptionSettings(Name = "addByMail")]
     public async Task<GameUserResponse> AddByMailAsync(AddGameUserEntityByMailRequest input)
     {
         await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameUser/addByMail");
@@ -96,23 +89,18 @@ public class GameUserService : GenericCrudSelectService<GameUserEntity, AddGameU
     }
 
     /// <summary>封禁仅修改目标应用玩家档案，不改写共享账号状态。</summary>
-    [HttpPost]
-    [ApiDescriptionSettings(Name = "Ban")]
     public async Task BanAsync(DeleteGameUserEntityRequest input)
     {
         await SetProfileStatusAsync(input.Id, (int)GameUserStatus.Banned, "api/gameUser/ban");
     }
 
     /// <summary>解除目标应用档案的运营封禁，不解除其他应用或全局身份限制。</summary>
-    [HttpPost]
-    [ApiDescriptionSettings(Name = "Unseal")]
     public async Task UnsealAsync(DeleteGameUserEntityRequest input)
     {
         await SetProfileStatusAsync(input.Id, 0, "api/gameUser/unseal");
     }
 
     /// <summary>共享凭证、绑定与全局状态不允许经应用运营整行更新。</summary>
-    [DisplayName("更新账号")]
     public override async Task UpdateAsync(UpdateGameUserEntityRequest input)
     {
         await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameUser/update");
@@ -120,7 +108,6 @@ public class GameUserService : GenericCrudSelectService<GameUserEntity, AddGameU
     }
 
     /// <summary>原子停用当前应用档案，保留唯一关联与封禁证据；仅首次停用记录时间和主体。</summary>
-    [DisplayName("删除账号")]
     public override async Task DeleteAsync(BaseDeleteRequest input)
     {
         var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameUser/delete");

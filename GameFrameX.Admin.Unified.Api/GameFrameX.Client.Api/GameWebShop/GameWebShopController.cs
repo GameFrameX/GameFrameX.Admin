@@ -232,7 +232,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     /// </summary>
     /// <returns></returns>
     [PublicCallbackEndpoint("webshop", "payment")]
-    [HttpGet("~/{appId:long:min(1)}/{packageId:long:min(1)}/NotifyWebShop")]
+    [HttpGet(PaymentCallbackRoute.Template)]
     public async Task<HttpJsonResultData<BaseOperationAckResponse>> NotifyWebShop([FromQuery] GameWebShopBuyNotifyRequest data)
     {
         var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);

@@ -6,7 +6,6 @@ namespace GameFrameX.Application.ClientDelivery.GameAppAssetPackage;
 /// <summary>
 /// 资源包服务
 /// </summary>
-[ApiDescriptionSettings(ClientConst.GroupName, Order = 100)]
 public class GameAppAssetPackageService : GenericCrudSelectService<Entity.Business.Game.Resource.GameAppAssetPackageEntity, AddGameAppAssetPackageRequest, UpdateGameAppAssetPackageRequest, GameAppAssetPackageResponse, PageGameAppAssetPackageRequest>
 {
     public GameAppAssetPackageService(SqlSugarRepository<Entity.Business.Game.Resource.GameAppAssetPackageEntity> repository) : base(repository)
@@ -27,8 +26,6 @@ public class GameAppAssetPackageService : GenericCrudSelectService<Entity.Busine
     /// <summary>
     /// 获取主库中的资源包选择器列表。
     /// </summary>
-    [HttpPost(CrudActionRoutes.Select)]
-    [DisplayName("查询资源包选项")]
     public override async Task<List<BaseSelectPageResponse>> SelectAsync(BaseSelectPageRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameAppAssetPackage/select");

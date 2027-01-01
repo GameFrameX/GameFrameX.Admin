@@ -1,3 +1,4 @@
+using GameAreaController = GameFrameX.Client.Api.GameArea.GameAreaController;
 using GameFrameX.Core.Tests.SqlSugar;
 using GameFrameX.Core.Tests.Application;
 using GameFrameX.Core.Const.MenuSeed;

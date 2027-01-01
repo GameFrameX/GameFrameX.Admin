@@ -6,7 +6,6 @@ namespace GameFrameX.Application.NoticeCenter.GameRewardTemplateGroup;
 /// <summary>
 /// 奖励模板分组服务。
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameRewardTemplateGroupService
     : GenericCrudSelectService<GameRewardTemplateGroupEntity,
         AddGameRewardTemplateGroupEntityRequest, UpdateGameRewardTemplateGroupEntityRequest,
@@ -27,9 +26,6 @@ public class GameRewardTemplateGroupService
             .Select<GameRewardTemplateGroupResponse>();
     }
 
-    [HttpPost(CrudActionRoutes.Select)]
-    [ApiDescriptionSettings(Name = "Select")]
-    [DisplayName("查询奖励模板分组选项")]
     public override async Task<List<BaseSelectPageResponse>> SelectAsync(BaseSelectPageRequest input)
     {
         var applicationId = await Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameRewardTemplateGroup/select");

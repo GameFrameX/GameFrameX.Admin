@@ -7,7 +7,6 @@ namespace GameFrameX.Application.ClientDelivery.GameAppVersionDefinition;
 /// <summary>
 /// 版本管理服务
 /// </summary>
-[ApiDescriptionSettings(ClientConst.GroupName, Order = 100)]
 public class GameAppVersionDefinitionService
     : GenericCrudSelectService<Entity.Business.Game.Release.GameAppVersionDefinitionEntity,
         AddGameAppVersionDefinitionRequest, UpdateGameAppVersionDefinitionRequest,
@@ -41,9 +40,6 @@ public class GameAppVersionDefinitionService
     /// <summary>
     /// 获取主库版本定义选择器列表。
     /// </summary>
-    [HttpPost(CrudActionRoutes.Select)]
-    [ApiDescriptionSettings(Name = "Select")]
-    [DisplayName("查询应用版本定义选项")]
     public override async Task<List<BaseSelectPageResponse>> SelectAsync(BaseSelectPageRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameAppVersionDefinition/select");

@@ -80,7 +80,8 @@ public sealed class ClientApiEndpointCoverageTests
                 if (action.ControllerName == "GamePlayerOrder")
                 {
                     var verb = Assert.Single(action.MethodInfo.GetCustomAttributes(false).OfType<IRouteTemplateProvider>());
-                    Assert.Null(verb.Template);
+                    var callback = endpoint.Metadata.GetMetadata<PublicCallbackEndpointAttribute>();
+                    Assert.Equal(callback?.CallbackKind == "payment" ? PaymentCallbackRoute.Template : null, verb.Template);
                 }
 
                 endpoints.Add($"{httpMethod} {key}", route);

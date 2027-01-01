@@ -8,7 +8,6 @@ namespace GameFrameX.Application.Platform.TimeJob.GameTimeJob;
 /// <summary>
 /// 游戏定时任务服务
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameTimeJobService
     : GenericCrudSelectService<GameTimeJobEntity,
         AddGameTimeJobEntityRequest, UpdateGameTimeJobEntityRequest,
@@ -20,8 +19,6 @@ public class GameTimeJobService
     }
 
     /// <summary>手动任务显式写入已授权应用与发起账号，关联邮件必须同应用。</summary>
-    [HttpPost(CrudActionRoutes.Add)]
-    [DisplayName("新增定时任务")]
     public override async Task<GameTimeJobResponse> AddAsync(AddGameTimeJobEntityRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameTimeJob/add");
@@ -39,8 +36,6 @@ public class GameTimeJobService
     }
 
     /// <summary>修改仅限已授权应用；指令行按乐观锁更新，递增版本以更新后的最新行为准随新指令一起提交。</summary>
-    [HttpPost(CrudActionRoutes.Update)]
-    [DisplayName("更新定时任务")]
     public override async Task UpdateAsync(UpdateGameTimeJobEntityRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameTimeJob/update");
@@ -62,9 +57,6 @@ public class GameTimeJobService
     }
 
     /// <summary>删除前核对持久化归属，跨应用不会影响调度行。</summary>
-    [HttpPost(CrudActionRoutes.Delete)]
-    [ApiDescriptionSettings(Name = "Delete")]
-    [DisplayName("删除定时任务")]
     public override async Task DeleteAsync(BaseDeleteRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameTimeJob/delete");

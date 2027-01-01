@@ -821,12 +821,12 @@ public abstract class AuthorizationPipelineTestSuite
             builder.Services.AddScoped(typeof(SqlSugarRepository<>));
             // 与宿主一致：项目服务按类型目录自动注册（含授权判定、角色菜单、缓存与事务运行器）。
             builder.Services.AddProjectDependencyInjection();
-            var mvc = builder.Services.AddControllersWithViews().AddAdminServiceControllers()
+            var mvc = builder.Services.AddAdminControllers()
                 .AddJsonOptions(options => options.JsonSerializerOptions.TypeInfoResolver = Serialization.JsonSerializerOptionsProvider.Envelope.TypeInfoResolver);
             mvc.PartManager.ApplicationParts.Add(new AssemblyPart(typeof(RoleService).Assembly));
             mvc.PartManager.ApplicationParts.Add(new AssemblyPart(typeof(SystemJobService).Assembly));
             mvc.PartManager.ApplicationParts.Add(new AssemblyPart(typeof(UserService).Assembly));
-            mvc.PartManager.ApplicationParts.Add(new AssemblyPart(typeof(AuthorizationProbeService).Assembly));
+            mvc.PartManager.ApplicationParts.Add(new AssemblyPart(typeof(AuthorizationProbeController).Assembly));
             mvc.AddMvcOptions(options =>
             {
                 options.Filters.Add(new AuthorizeFilter());
@@ -1041,7 +1041,7 @@ public abstract class AuthorizationPipelineTestSuite
             var sources = App.Services.GetRequiredService<EndpointDataSource>();
             var endpoint = sources.Endpoints.OfType<RouteEndpoint>()
                 .Single(item => item.Metadata.GetMetadata<ControllerActionDescriptor>() is { } descriptor
-                                && descriptor.ControllerTypeInfo.AsType() == typeof(AuthorizationProbeService)
+                                && descriptor.ControllerTypeInfo.AsType() == typeof(AuthorizationProbeController)
                                 && descriptor.ActionName == actionName);
             return ApiEndpointIdentity.NormalizeRoutePath(endpoint.RoutePattern.RawText);
         }

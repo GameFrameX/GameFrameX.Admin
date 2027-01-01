@@ -48,7 +48,7 @@ public class GameAdWebHookController : BaseController<GamePlayerAdvertisementEnt
     {
         var result = await _advertisementRewardService.ReceiveTopOnAsync();
         ApplyResultStatus(result);
-        return Json(result.ToAnonymous());
+        return new JsonResult(result.ToAnonymous());
     }
 
     /// <summary>
@@ -63,19 +63,19 @@ public class GameAdWebHookController : BaseController<GamePlayerAdvertisementEnt
         if (advertisementOptions == null || string.IsNullOrWhiteSpace(advertisementOptions.PangleSecurityKey))
         {
             LogHelper.Warning($"Pangle 回调未配置验签 key，TransId={input.TransId}，安全拒绝");
-            return Json(new { code = 0, isValid = false, msg = "未配置广告回调验签" });
+            return new JsonResult(new { code = 0, isValid = false, msg = "未配置广告回调验签" });
         }
 
         var handler = _advertisementCallbackFactory.GetHandler("Pangle");
         var verification = handler == null ? null : handler.Verify(advertisementOptions, HttpContext.Request.Query);
-        if (verification == null || !verification.Payload.IsValid) return Json(new { code = 0, isValid = false, msg = "签名验证失败" });
+        if (verification == null || !verification.Payload.IsValid) return new JsonResult(new { code = 0, isValid = false, msg = "签名验证失败" });
         var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
-        if (package == null || package.Id != advertisementOptions.PackageId) return Json(new { code = 0, isValid = false, msg = "分包不存在" });
+        if (package == null || package.Id != advertisementOptions.PackageId) return new JsonResult(new { code = 0, isValid = false, msg = "分包不存在" });
 
         var entity = await PRepository.GetSingleAsync(m => m.TransId == input.TransId && m.PackageId == package.Id);
-        if (entity != null) return Json(new { code = 0, isValid = false, msg = "流水ID已存在" });
+        if (entity != null) return new JsonResult(new { code = 0, isValid = false, msg = "流水ID已存在" });
 
-        return Json(new { code = 0, isValid = true });
+        return new JsonResult(new { code = 0, isValid = true });
     }
 
     /// <summary>
@@ -91,13 +91,13 @@ public class GameAdWebHookController : BaseController<GamePlayerAdvertisementEnt
         if (!result.IsValid)
         {
             ApplyResultStatus(result);
-            return Json(result.ToAnonymous());
+            return new JsonResult(result.ToAnonymous());
         }
 
         // 发放成功后，依据已验签并完成奖励发放的角色补写广告事实。
         await WriteAdMobPlayerAdvertisementFactAsync(input);
 
-        return Json(result.ToAnonymous());
+        return new JsonResult(result.ToAnonymous());
     }
 
     /// <summary>
@@ -110,7 +110,7 @@ public class GameAdWebHookController : BaseController<GamePlayerAdvertisementEnt
     {
         var result = await _advertisementRewardService.ReceiveUnityAdsAsync();
         ApplyResultStatus(result);
-        return Json(result.ToAnonymous());
+        return new JsonResult(result.ToAnonymous());
     }
 
     /// <summary>

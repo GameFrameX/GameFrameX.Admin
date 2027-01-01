@@ -15,8 +15,7 @@ namespace GameFrameX.Application.GmCenter.Social;
 /// → 联动命令（经 <see cref="OnlinePenaltyLinkCommandService"/>，失败不回滚事实源、可重试）→ 当事人通知 + 案件状态回写
 /// （失败不阻断处置，原因分别落响应字段）。三步状态经 MonitorLogging 自动落管理员操作审计。</para>
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 130)]
-public class OnlineReportCaseService : IAdminApiController
+public class OnlineReportCaseService
 {
     /// <summary>
     /// 案件查询 action 名（mock 先行，联调以 vault 详表为准）。
@@ -61,9 +60,6 @@ public class OnlineReportCaseService : IAdminApiController
     /// </summary>
     /// <param name="input">作用域（必填）+ 案件过滤条件 + 游标。</param>
     /// <returns>案件行 + 下一页游标。</returns>
-    [HttpPost(CrudActionRoutes.Page)]
-    [ApiDescriptionSettings(Name = "Page")]
-    [DisplayName("举报案件分页查询")]
     [Core.Authorization.ApplicationReadAction]
     public async Task<OnlineReportCasePageResponse> PageAsync(PageOnlineReportCaseRequest input)
     {
@@ -95,9 +91,6 @@ public class OnlineReportCaseService : IAdminApiController
     /// </summary>
     /// <param name="input">案件作用域 + 决策 + 原因（+ Mute/Ban 时长与被举报人）。</param>
     /// <returns>三步结果聚合（含可重试的联动失败明细）。</returns>
-    [HttpPost("handle")]
-    [ApiDescriptionSettings(Name = "Handle")]
-    [DisplayName("处置举报案件")]
     public async Task<OnlineReportHandleResponse> HandleAsync(OnlineReportHandleRequest input)
     {
         var applicationId = await _applicationMutationAuthorizer.RequireAreaAsync("api/onlineReportCase/handle", input.ServerId);

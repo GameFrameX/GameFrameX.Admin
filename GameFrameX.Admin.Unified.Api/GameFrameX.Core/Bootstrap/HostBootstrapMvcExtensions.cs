@@ -1,5 +1,4 @@
-using GameFrameX.Core.Api;
-using Microsoft.AspNetCore.Mvc.ApplicationModels;
+using Microsoft.AspNetCore.Mvc.ApplicationParts;
 using GameFrameX.Core.Filter;
 using GameFrameX.Core.Serialization;
 
@@ -23,7 +22,6 @@ public static class HostBootstrapMvcExtensions
         return services.AddControllers(option =>
             {
                 MvcFilterApp.Init(option.Filters);
-                option.Conventions.Add(new HttpMethodConvention());
                 // 客户端（WebGL 小游戏与存量老包）对 string 字段会发 null/空串
                 // （如 DeviceModel/PackageName/CurrentTask），NRT 隐式 required 会直接
                 // 400 拦截（2026-09-10 线上实测：GameUserArchive/Upload 与
@@ -31,6 +29,15 @@ public static class HostBootstrapMvcExtensions
                 // null 由 DTO 字段初值与 action 防御兜底。
                 option.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
                 configureControllers?.Invoke(option);
+            })
+            .ConfigureApplicationPartManager(manager =>
+            {
+                // Client 和 Hub 引用业务程序集，但只发布各自的控制器。
+                foreach (var part in manager.ApplicationParts.OfType<AssemblyPart>()
+                             .Where(part => part.Name is "GameFrameX.Core" or "GameFrameX.Application").ToArray())
+                {
+                    manager.ApplicationParts.Remove(part);
+                }
             })
             .AddJsonOptions(config => JsonSerializerOptionsProvider.ConfigureGame(config.JsonSerializerOptions));
     }

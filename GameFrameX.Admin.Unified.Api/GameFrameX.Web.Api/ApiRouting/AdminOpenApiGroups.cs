@@ -5,7 +5,7 @@ namespace GameFrameX.Web.Api.ApiRouting;
 public static class AdminOpenApiGroups
 {
     /// <summary>
-    /// 本地 Web.Api 进程的唯一 OpenApi 文档名。收敛业务模块分组后，所有 IAdminApiController 都归入此文档，
+    /// 本地 Web.Api 进程的唯一 OpenApi 文档名。收敛业务模块分组后，所有管理端控制器 都归入此文档，
     /// 模块分类改由 Swagger Tag（左侧菜单）承担。三个 Api 项目（Web/Hub/Client）各自独立 Swagger，互不聚合。
     /// </summary>
     public const string Web = "web.api";

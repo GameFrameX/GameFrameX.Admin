@@ -6,7 +6,6 @@ namespace GameFrameX.Application.CommerceCenter.GameWebShop;
 /// <summary>
 /// 游戏角色服务
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameWebShopService : GenericCrudSelectService<GameWebShopEntity, AddGameWebShopEntityRequest, UpdateGameWebShopEntityRequest, GameWebShopResponse, PageGameWebShopEntityRequest>
 {
     private readonly HttpClient _httpClient;

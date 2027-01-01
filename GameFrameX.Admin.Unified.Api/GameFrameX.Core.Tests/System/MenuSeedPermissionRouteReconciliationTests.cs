@@ -12,10 +12,10 @@ namespace GameFrameX.Core.Tests.System;
 /// <summary>
 /// 种子按钮 Permission 与活端点目录对账守护。
 /// <para>
-/// Permission 现由 <see cref="MenuSeedRouteName.Of{TService}(string)"/> 按路由命名规则唯一事实源推导，
-/// 本测试以反射重建全量活端点路由（与 ApiEndpointCatalogSync 同口径），对 BuildData() 全部按钮 Permission
+/// Permission 现由 <see cref="MenuSeedRouteName.Of{TController}(string)"/> 按路由命名规则唯一事实源推导，
+/// 本测试从 MVC 读取全量活端点路由（与 ApiEndpointCatalogSync 同口径），对 BuildData() 全部按钮 Permission
 /// 逐条对账：未命中即种子/端点漂移，红灯并给出可定位清单—— 式服务改名、端点下线、
-/// ApiDescriptionSettings(Name) 改动都逃不过本测试。
+/// 动作模板改动都逃不过本测试。
 /// </para>
 /// </summary>
 [Collection("MenuSeedCatalog")]
@@ -69,47 +69,14 @@ public class MenuSeedPermissionRouteReconciliationTests
     [Fact]
     public void MenuSeedRouteNameOfProducesCanonicalRouteNames()
     {
-        Assert.Equal("gamePenalty:detail", MenuSeedRouteName.Of<GamePenaltyService>(nameof(GamePenaltyService.GetAsync)));
-        Assert.Equal("user:ownRoleList:{userId}", MenuSeedRouteName.Of<UserService>(nameof(UserService.GetOwnRoleListAsync)));
+        Assert.Equal("gamePenalty:detail", MenuSeedRouteName.Of<GamePenaltyController>(nameof(GamePenaltyController.GetAsync)));
+        Assert.Equal("user:ownRoleList:{userId}", MenuSeedRouteName.Of<UserController>(nameof(UserController.GetOwnRoleListAsync)));
     }
 
-    /// <summary>
-    /// 反射重建活端点路由集：IAdminApiController 全部公共动作 → api/... 全路径（lowercase）。
-    /// 与 ApiEndpointCatalogSync.CollectLiveEndpoints / 本地 seedcatalog 工具同口径。
-    /// </summary>
     private static HashSet<string> BuildLiveRoutes()
     {
-        var routes = new HashSet<string>(StringComparer.Ordinal);
-        var marker = typeof(IAdminApiController);
-        foreach (var asm in AppDomain.CurrentDomain.GetAssemblies()
-                     .Where(u => u.GetName().Name!.StartsWith("GameFrameX.", StringComparison.Ordinal)))
-        {
-            Type[] types;
-            try
-            {
-                types = asm.GetTypes();
-            }
-            catch (ReflectionTypeLoadException ex)
-            {
-                types = ex.Types.Where(t => t != null).ToArray()!;
-            }
-
-            foreach (var type in types)
-            {
-                if (!type.IsClass || !type.IsPublic || type.IsAbstract || type.IsGenericTypeDefinition || !marker.IsAssignableFrom(type)) continue;
-
-                foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance))
-                {
-                    if (method.DeclaringType == typeof(object) || method.IsSpecialName) continue;
-
-                    if (method.GetCustomAttributes(true).Any(a => a.GetType().Name == "NonActionAttribute")) continue;
-
-                    var route = AdminApiRouteNaming.BuildRoutePath(type, method);
-                    if (route.StartsWith("api/", StringComparison.OrdinalIgnoreCase)) routes.Add(route.ToLowerInvariant());
-                }
-            }
-        }
-
-        return routes;
+        return Architecture.AdminEndpointGoldenSnapshotTests.Actions.Value
+            .Select(action => action.AttributeRouteInfo!.Template!.ToLowerInvariant())
+            .ToHashSet(StringComparer.Ordinal);
     }
 }

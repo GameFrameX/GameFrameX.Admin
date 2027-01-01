@@ -88,55 +88,20 @@ public sealed class ApiEndpointCatalogSync : IHostedService
     private Dictionary<string, LiveEndpoint> CollectLiveEndpoints(IActionDescriptorCollectionProvider provider)
     {
         var map = new Dictionary<string, LiveEndpoint>(StringComparer.OrdinalIgnoreCase);
-        foreach (var ad in provider.ActionDescriptors.Items)
+        foreach (var (action, method, routePath, endpointKey) in AdminApiEndpointMetadata.Enumerate(provider))
         {
-            if (ad is not ControllerActionDescriptor cad) continue;
-
-            var template = cad.AttributeRouteInfo?.Template;
-            if (string.IsNullOrWhiteSpace(template))
-                // 约定路由（HomeController default）不作为权限点。
-                continue;
-
-            var routePath = ApiEndpointIdentity.NormalizeRoutePath(template);
-            if (string.IsNullOrEmpty(routePath) || !routePath.StartsWith("api/", StringComparison.OrdinalIgnoreCase)) continue;
-
-            if (cad.MethodInfo.GetCustomAttribute<NonActionAttribute>() != null) continue;
-
-            var (isPublic, isAuthenticatedOnly, isPlatformScoped, _) = AdminApiEndpointMetadata.GetAuthorization(cad);
-            var httpMethods = AdminApiEndpointMetadata.GetHttpMethods(cad.EndpointMetadata);
-
-            var display = routePath.Split('/').Last() switch
+            var authorization = AdminApiEndpointMetadata.GetAuthorization(action);
+            map.Add(endpointKey, new LiveEndpoint
             {
-                "select" => "下拉选择",
-                "selectstring" => "下拉搜索",
-                _ => TryGetApiDescriptionSettingsName(cad.MethodInfo) ?? cad.ActionName
-            };
-
-            foreach (var httpMethod in httpMethods)
-            {
-                var method = ApiEndpointIdentity.NormalizeHttpMethod(httpMethod);
-                var endpointKey = ApiEndpointIdentity.ToEndpointKey(method, routePath);
-                if (string.IsNullOrEmpty(endpointKey)) continue;
-
-                if (map.TryGetValue(endpointKey, out var existing))
-                {
-                    _logger.LogWarning("端点重复被多个方法占用，保留首个：{EndpointKey}（已有 {Prev}，跳过 {Skip}）",
-                        endpointKey, existing.Controller + "." + existing.Action, cad.ControllerName + "." + cad.ActionName);
-                    continue;
-                }
-
-                map[endpointKey] = new LiveEndpoint
-                {
-                    HttpMethod = method,
-                    RoutePath = routePath,
-                    DisplayName = display,
-                    Controller = cad.ControllerName,
-                    Action = cad.ActionName,
-                    IsPublic = isPublic,
-                    IsAuthenticatedOnly = isAuthenticatedOnly,
-                    IsPlatformScoped = isPlatformScoped
-                };
-            }
+                HttpMethod = method,
+                RoutePath = routePath,
+                DisplayName = action.MethodInfo.GetCustomAttribute<System.ComponentModel.DisplayNameAttribute>()?.DisplayName ?? action.ActionName,
+                Controller = action.ControllerName,
+                Action = action.ActionName,
+                IsPublic = authorization.IsPublic,
+                IsAuthenticatedOnly = authorization.IsAuthenticatedOnly,
+                IsPlatformScoped = authorization.IsPlatformScoped
+            });
         }
 
         return map;
@@ -487,20 +452,6 @@ public sealed class ApiEndpointCatalogSync : IHostedService
         "api/gameWebShopOrder/add", "api/gameUser/update",
         "api/gameLoginTicketKey/delete"
     };
-
-    private static string? TryGetApiDescriptionSettingsName(MethodInfo method)
-    {
-        foreach (var a in method.GetCustomAttributes(true))
-        {
-            var t = a.GetType();
-            if (t.Name != nameof(Core.Api.ApiDescriptionSettingsAttribute)) continue;
-
-            var name = t.GetProperty(nameof(Core.Api.ApiDescriptionSettingsAttribute.Name))?.GetValue(a) as string;
-            if (!string.IsNullOrWhiteSpace(name)) return name;
-        }
-
-        return null;
-    }
 
     private sealed class LiveEndpoint
     {

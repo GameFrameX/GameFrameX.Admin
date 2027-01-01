@@ -3,7 +3,6 @@ using System.ComponentModel.DataAnnotations;
 using GameFrameX.Application.ClientDelivery.GameAppPackage.Dto;
 using GameFrameX.Application.ClientDelivery.GameAppPackage;
 using GameFrameX.Core.Enum;
-using ApiDescriptionSettingsAttribute = GameFrameX.Core.Api.ApiDescriptionSettingsAttribute;
 using Microsoft.AspNetCore.Mvc;
 using System.Text.Json;
 using GameFrameX.Entity.Enum;
@@ -26,13 +25,11 @@ public class GameAppPackageTests
     [Fact]
     public void GameAppPackageService_ExposesStandardSelectApi()
     {
-        var method = typeof(GameAppPackageService).GetMethod(nameof(GameAppPackageService.SelectAsync));
+        var method = typeof(GameAppPackageController).GetMethod(nameof(GameAppPackageController.SelectAsync));
 
         Assert.NotNull(method);
         Assert.NotNull(method.GetCustomAttributes(typeof(HttpPostAttribute), false).SingleOrDefault());
-        var apiSettings = Assert.IsType<ApiDescriptionSettingsAttribute>(
-            method.GetCustomAttributes(typeof(ApiDescriptionSettingsAttribute), false).Single());
-        Assert.Equal("Select", apiSettings.Name);
+        Assert.Equal("api/gameAppPackage/select", Core.Api.MenuSeedRouteName.Template(typeof(GameAppPackageController), method));
     }
 
     [Fact]

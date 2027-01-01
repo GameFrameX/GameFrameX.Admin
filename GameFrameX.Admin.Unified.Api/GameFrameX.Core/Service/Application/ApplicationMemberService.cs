@@ -19,7 +19,6 @@ namespace GameFrameX.Core.Service.Application;
 /// 提交前按版本条件确认各快照未被并发修改；冲突方回滚重试并按最新状态复查。同一应用的授予与撤销因此串行生效，
 /// “至少保留一名管理员”的检查与删除在同一事务内完成，多节点部署下同样成立，全程不使用数据库锁。</para>
 /// </remarks>
-[ApiDescriptionSettings(Order = 441)]
 public class ApplicationMemberService : BaseSystemService
 {
     private readonly SqlSugarRepository<ApplicationEntity> _applications;
@@ -57,10 +56,6 @@ public class ApplicationMemberService : BaseSystemService
     /// <param name="input">目标应用、后台账号与角色模板 / Target application, back-office account and role templates</param>
     /// <returns>异步任务 / Async task</returns>
     /// <exception cref="GameFrameX.Core.Exceptions.BusinessException">操作者不是目标应用管理员、角色越界或失效、账号不存在或已停用时抛出 / Thrown when the operator does not administer the application, a role is out of scope or no longer effective, or the account does not exist or is disabled</exception>
-    [HttpPost("grant")]
-    [AuthenticatedOnly]
-    [ApiDescriptionSettings(Name = "Grant")]
-    [DisplayName("授予应用成员角色")]
     public async Task GrantAsync(ApplicationMemberChangeRequest input)
     {
         var roleIds = NormalizeRoleIds(input.RoleIds);
@@ -112,10 +107,6 @@ public class ApplicationMemberService : BaseSystemService
     /// <param name="input">目标应用、后台账号与角色模板 / Target application, back-office account and role templates</param>
     /// <returns>异步任务 / Async task</returns>
     /// <exception cref="GameFrameX.Core.Exceptions.BusinessException">操作者不是目标应用管理员，或撤销后应用将没有管理员时抛出 / Thrown when the operator does not administer the application or no administrator would remain</exception>
-    [HttpPost("revoke")]
-    [AuthenticatedOnly]
-    [ApiDescriptionSettings(Name = "Revoke")]
-    [DisplayName("撤销应用成员角色")]
     public async Task RevokeAsync(ApplicationMemberChangeRequest input)
     {
         var roleIds = NormalizeRoleIds(input.RoleIds);
@@ -166,10 +157,6 @@ public class ApplicationMemberService : BaseSystemService
     /// <param name="input">目标应用、账号过滤与分页参数 / Target application, account filter and paging</param>
     /// <returns>成员分页结果 / The paged members</returns>
     /// <exception cref="GameFrameX.Core.Exceptions.BusinessException">操作者不是目标应用管理员时抛出 / Thrown when the operator does not administer the application</exception>
-    [HttpPost(CrudActionRoutes.Page)]
-    [AuthenticatedOnly]
-    [ApiDescriptionSettings(Name = "Page")]
-    [DisplayName("分页查询应用成员")]
     public async Task<ApplicationMemberPageResponse> PageAsync(PageApplicationMemberRequest input)
     {
         await RequireAdministratorRolesAsync(input.ApplicationId);
@@ -229,10 +216,6 @@ public class ApplicationMemberService : BaseSystemService
     /// <remarks>按请求体的应用校验有效管理员身份；平台身份不扩大模板委派权限。候选与授予使用相同的模板有效性规则，授予时再次校验。</remarks>
     /// <param name="input">目标应用。</param>
     /// <returns>按标识排序的有效应用模板。</returns>
-    [HttpPost("grantableRoles")]
-    [AuthenticatedOnly]
-    [ApiDescriptionSettings(Name = "GrantableRoles")]
-    [DisplayName("查询可委派应用角色")]
     public async Task<List<ApplicationMemberRoleResponse>> GrantableRolesAsync(ApplicationGrantableRolesRequest input)
     {
         await RequireAdministratorRolesAsync(input.ApplicationId);

@@ -3,7 +3,7 @@ using GameFrameX.Core.Service.User;
 namespace GameFrameX.Core.Service.Base;
 
 /// <summary>系统服务的当前用户及资源操作权限。</summary>
-public abstract class BaseSystemService : IAdminApiController
+public abstract class BaseSystemService
 {
     protected readonly CurrentUserContext CurrentUserContext;
 

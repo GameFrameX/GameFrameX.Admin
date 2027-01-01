@@ -1,6 +1,5 @@
 ﻿global using GameFrameX.Core.Option;
 global using GameFrameX.Core.Api;
-global using ApiDescriptionSettingsAttribute = GameFrameX.Core.Api.ApiDescriptionSettingsAttribute;
 global using GameFrameX.Core.EventBus;
 global using GameFrameX.Core.Exceptions;
 global using GameFrameX.Core.DependencyInjection;

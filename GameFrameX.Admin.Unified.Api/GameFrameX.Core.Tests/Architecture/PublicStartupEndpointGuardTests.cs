@@ -26,7 +26,7 @@ public sealed class PublicStartupEndpointGuardTests
         {
             typeof(GameRemoteConfigController).Assembly, // GameFrameX.Client.Api
             typeof(GameFrameX.Hub.Api.Controllers.PackageBuildReportController).Assembly, // GameFrameX.Hub.Api
-            typeof(GameFrameX.Web.Api.ApiRouting.AdminApiControllerConvention).Assembly // GameFrameX.Web.Api
+            typeof(GameFrameX.Web.Api.ApiRouting.AdminApiMvcBuilderExtensions).Assembly // GameFrameX.Web.Api
         };
 
         var marked = assemblies

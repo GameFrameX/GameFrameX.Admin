@@ -6,7 +6,6 @@ namespace GameFrameX.Application.ClientDelivery.GameAppRemoteConfigMode;
 /// <summary>
 /// 远程配置模式定义管理服务
 /// </summary>
-[ApiDescriptionSettings(ClientConst.GroupName, Order = 100)]
 public class GameAppRemoteConfigModeService : GenericCrudService<Entity.Business.Game.RemoteConfig.GameAppRemoteConfigModeEntity, AddGameAppRemoteConfigModeRequest, UpdateGameAppRemoteConfigModeRequest, GameAppRemoteConfigModeResponse, PageGameAppRemoteConfigModeRequest>
 {
     public GameAppRemoteConfigModeService(SqlSugarRepository<Entity.Business.Game.RemoteConfig.GameAppRemoteConfigModeEntity> repository) : base(repository)
@@ -34,9 +33,6 @@ public class GameAppRemoteConfigModeService : GenericCrudService<Entity.Business
     /// 显式声明 AddAsync 方法，确保 Admin API 约定以强类型 <see cref="AddGameAppRemoteConfigModeRequest"/> 绑定参数，
     /// 避免继承的泛型 AddAsync 方法被解析为 dynamic/ExpandoObject 后在基类 (BaseAddRequest) 强转时抛 InvalidCastException。
     /// </summary>
-    [HttpPost(CrudActionRoutes.Add)]
-    [ApiDescriptionSettings(Name = "Add")]
-    [DisplayName("新增远程配置模式")]
     public override async Task<GameAppRemoteConfigModeResponse> AddAsync(AddGameAppRemoteConfigModeRequest input)
     {
         return await base.AddAsync(input);

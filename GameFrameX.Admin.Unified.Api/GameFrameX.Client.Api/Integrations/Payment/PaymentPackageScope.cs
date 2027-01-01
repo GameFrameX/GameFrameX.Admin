@@ -70,7 +70,7 @@ internal static class PaymentPackageScope
     /// <param name="areaId">请求区服，可为 null / Requested area, may be null</param>
     /// <returns>已核对的调用方；包身份不成立时为 null，令牌不可信时抛出 403 / The verified caller; null when the package identity fails, 403 when the token is untrusted</returns>
     /// <exception cref="BadHttpRequestException">缺少玩家身份凭证，或令牌无效、不属于已验签应用时抛出 / Thrown when the player credential is missing or the token is invalid or belongs to another application</exception>
-    internal static async Task<Caller?> RequireAsync(Controller controller, ISqlSugarClient database, long packageId, long? areaId = null)
+    internal static async Task<Caller?> RequireAsync(ControllerBase controller, ISqlSugarClient database, long packageId, long? areaId = null)
     {
         var context = controller.HttpContext;
         var applicationId = await RequireApplicationAsync(database, context, packageId, areaId);

@@ -10,8 +10,7 @@ namespace GameFrameX.Application.GmCenter.Match;
 /// <para>纯只读观测：失败原因明细与异常 Ticket（长时间未分配/重复取消/孤儿）检索实时透传 Online，
 /// 游标翻页往返；Admin 侧零持久化、零缓存。治理动作（如取消 Ticket）属 vault: 受控操作，不在本服务。</para>
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 121)]
-public class OnlineMatchTicketQueryService : IAdminApiController
+public class OnlineMatchTicketQueryService
 {
     /// <summary>
     /// 失败原因明细查询 action 名（mock 先行，联调以 vault 详表为准）。
@@ -42,9 +41,6 @@ public class OnlineMatchTicketQueryService : IAdminApiController
     /// </summary>
     /// <param name="input">作用域（必填）+ 原因码/时间窗过滤 + 游标。</param>
     /// <returns>失败明细（含展示键）+ 聚合摘要 + Online 侧快照时间。</returns>
-    [HttpPost("failurePage")]
-    [ApiDescriptionSettings(Name = "FailurePage")]
-    [DisplayName("匹配失败原因分页查询")]
     [Core.Authorization.ApplicationReadAction]
     public async Task<OnlineMatchFailurePageResponse> FailurePageAsync(PageOnlineMatchFailureRequest input)
     {
@@ -81,9 +77,6 @@ public class OnlineMatchTicketQueryService : IAdminApiController
     /// </summary>
     /// <param name="input">作用域（必填）+ 异常类别 + 游标。</param>
     /// <returns>异常 Ticket 行（含状态展示键）+ Online 侧快照时间。</returns>
-    [HttpPost("abnormalPage")]
-    [ApiDescriptionSettings(Name = "AbnormalPage")]
-    [DisplayName("异常Ticket分页查询")]
     [Core.Authorization.ApplicationReadAction]
     public async Task<OnlineMatchAbnormalTicketPageResponse> AbnormalPageAsync(PageOnlineMatchAbnormalTicketRequest input)
     {

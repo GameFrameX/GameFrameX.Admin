@@ -15,7 +15,6 @@ namespace GameFrameX.Application.CommerceCenter.GamePlayerOrderFulfillment;
 /// <para>只读：PageAsync（继承基类）/ GetAsync 详情（继承基类）/ ExportAsync 导出当前过滤列表（上限 1000 行）。</para>
 /// <para>高风险动作：RefundAsync / CompensateAsync / ResendAsync，全部只通过账本行推进，不再按订单来源分流。</para>
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GamePlayerOrderFulfillmentService
     : GenericReadOnlyService<GamePlayerOrderFulfillmentEntity,
         GamePlayerOrderFulfillmentDetailResponse,
@@ -49,11 +48,8 @@ public class GamePlayerOrderFulfillmentService
     /// <summary>
     /// 账本详情：强制校验当前应用成员身份、详情动作权限及有效区服归属，跨应用与损坏关联均按不存在返回 404。
     /// </summary>
-    [HttpGet(CrudActionRoutes.Detail)]
-    [ApiDescriptionSettings(Name = "Detail")]
     [Core.Authorization.ApplicationReadAction]
-    [DisplayName("获取发货账本详情")]
-    public override async Task<GamePlayerOrderFulfillmentDetailResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public override async Task<GamePlayerOrderFulfillmentDetailResponse> GetAsync(BaseIdRequest input)
     {
         var applicationId = await Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gamePlayerOrderFulfillment/detail", "GET");
         return await Core.Service.Application.ApplicationReadQuery.Apply(Repository.AsQueryable(), applicationId)
@@ -90,11 +86,7 @@ public class GamePlayerOrderFulfillmentService
     /// <summary>
     /// 按当前应用的实时查看及导出权限读取账本（上限 1000 行；生成 Excel 文件）。
     /// </summary>
-    [DisplayName("导出发货账本")]
-    [HttpPost(CrudActionRoutes.Export)]
-    [ApiDescriptionSettings(Name = "Export")]
     [Core.Authorization.ApplicationReadAction]
-    [NonUnify]
     public async Task<IActionResult> ExportAsync(DataExportRequest<GamePlayerOrderFulfillmentPageRequest> input)
     {
         EnsureInputNotNull(input);
@@ -107,8 +99,6 @@ public class GamePlayerOrderFulfillmentService
     /// 退款扣除（高风险）。旧渠道已支付订单先走渠道退款，渠道成功后再登记退款并本地入账（未发放作废、已发放扣回）；
     /// 未付款订单跳过渠道直接作废。直连订单只登记退款发起并冻结未落定的采购意图，等待渠道确认。
     /// </summary>
-    [HttpPost]
-    [ApiDescriptionSettings(Name = "Refund")]
     public async Task<GamePlayerOrderFulfillmentActionResponse> RefundAsync(GamePlayerOrderFulfillmentActionRequest input)
     {
         var order = await RequireOrderAsync(input.Id, "api/gamePlayerOrderFulfillment/refund");
@@ -136,8 +126,6 @@ public class GamePlayerOrderFulfillmentService
     /// 人工补偿（高风险）。在订单上新建一条独立的补偿意图并立即投递；不改订单状态、不重复累充。
     /// 采购意图在途或重试耗尽时拒绝，后者应使用补发复位原意图。
     /// </summary>
-    [HttpPost]
-    [ApiDescriptionSettings(Name = "Compensate")]
     public async Task<GamePlayerOrderFulfillmentActionResponse> CompensateAsync(GamePlayerOrderFulfillmentActionRequest input)
     {
         var order = await RequireOrderAsync(input.Id, "api/gamePlayerOrderFulfillment/compensate");
@@ -162,8 +150,6 @@ public class GamePlayerOrderFulfillmentService
     /// 动作结果由账本行状态决定，不按订单来源分流。
     /// </summary>
     /// <param name="input">账本主键、操作原因与是否只核对。</param>
-    [HttpPost]
-    [ApiDescriptionSettings(Name = "Resend")]
     public async Task<GamePlayerOrderFulfillmentActionResponse> ResendAsync(GamePlayerOrderFulfillmentActionRequest input)
     {
         return await ResendRowAsync(input.Id, await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePlayerOrderFulfillment/resend"), input.ReconcileOnly);

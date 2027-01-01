@@ -13,8 +13,7 @@ namespace GameFrameX.Application.Dashboard.GameHome;
 /// <summary>
 /// 游戏账号服务
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 111)]
-public class GameHomeService : IAdminApiController
+public class GameHomeService
 {
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ISqlSugarClient _dbConnectionProvider;
@@ -29,9 +28,6 @@ public class GameHomeService : IAdminApiController
     /// 获取在线玩家信息
     /// </summary>
     /// <returns></returns>
-    [HttpPost("getOnline")]
-    [ApiDescriptionSettings(Name = "GetOnline")]
-    [DisplayName("获取在线玩家信息")]
     [Core.Authorization.ApplicationReadAction]
     public async Task<HttpJsonResultData<GameHomeOnlineResponse>> GetOnlineAsync()
     {
@@ -46,9 +42,6 @@ public class GameHomeService : IAdminApiController
     /// 首页运营驾驶舱仅读取当前应用，各订单、玩家与区服卡片分别检查来源模块读取权限。
     /// </summary>
     /// <returns>聚合计数结果</returns>
-    [HttpPost("overview")]
-    [ApiDescriptionSettings(Name = "Overview")]
-    [DisplayName("首页运营驾驶舱聚合读数")]
     [Core.Authorization.ApplicationReadAction]
     public async Task<HttpJsonResultData<GameHomeOverviewResponse>> OverviewAsync()
     {
@@ -119,9 +112,6 @@ public class GameHomeService : IAdminApiController
     /// 首页 24h 在线人数时序：最近 24 个整点桶回读采样表，桶内取最后一次采样，缺桶为 null
     /// </summary>
     /// <returns>趋势点列表（按桶时间升序，共 24 个点）</returns>
-    [HttpPost("onlineTrend")]
-    [ApiDescriptionSettings(Name = "OnlineTrend")]
-    [DisplayName("首页 24h 在线人数时序")]
     [Core.Authorization.ApplicationReadAction]
     public async Task<HttpJsonResultData<GameHomeOnlineTrendResponse>> OnlineTrendAsync()
     {

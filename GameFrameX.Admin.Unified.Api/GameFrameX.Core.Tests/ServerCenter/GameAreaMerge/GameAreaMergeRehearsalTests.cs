@@ -1,3 +1,4 @@
+using GameAreaController = GameFrameX.Client.Api.GameArea.GameAreaController;
 using GameFrameX.Application.ServerCenter.GameArea;
 using GameFrameX.Application.ServerCenter.GameArea.Dto;
 using GameFrameX.Application.ServerCenter.GameAreaMerge.Dto;

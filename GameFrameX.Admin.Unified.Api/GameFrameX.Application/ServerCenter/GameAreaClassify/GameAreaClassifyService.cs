@@ -6,7 +6,6 @@ namespace GameFrameX.Application.ServerCenter.GameAreaClassify;
 /// <summary>
 /// 游戏大区分类服务
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameAreaClassifyService
     : GenericCrudSelectService<GameAreaClassifyEntity,
         AddGameAreaClassifyEntityRequest, UpdateGameAreaClassifyEntityRequest,

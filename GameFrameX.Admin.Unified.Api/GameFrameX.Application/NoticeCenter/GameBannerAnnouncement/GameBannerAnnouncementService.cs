@@ -6,7 +6,6 @@ namespace GameFrameX.Application.NoticeCenter.GameBannerAnnouncement;
 /// <summary>
 /// 游戏内横幅公告服务
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameBannerAnnouncementService : GenericCrudService<Entity.Business.Game.Announcement.GameBannerAnnouncementEntity, AddGameBannerAnnouncementEntityRequest, UpdateGameBannerAnnouncementEntityRequest, GameBannerAnnouncementResponse, PageGameBannerAnnouncementEntityRequest>
 {
     public GameBannerAnnouncementService(

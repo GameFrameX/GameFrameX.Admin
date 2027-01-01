@@ -61,8 +61,7 @@ public static class ProjectDependencyInjectionSetup
         return type is { IsClass: true, IsAbstract: false, IsPublic: true }
                && !type.ContainsGenericParameters
                && IsApplicationAssembly(type.Assembly.GetName().Name)
-               && (typeof(IAdminApiController).IsAssignableFrom(type)
-                   || IsServiceLikeName(type.Name)
+               && (IsServiceLikeName(type.Name)
                    || SingletonTypes.Contains(type.FullName ?? string.Empty)
                    || ScopedTypes.Contains(type.FullName ?? string.Empty));
     }
@@ -104,7 +103,6 @@ public static class ProjectDependencyInjectionSetup
         return type is { IsInterface: true, IsGenericTypeDefinition: false }
                && type != typeof(IDisposable)
                && type != typeof(IAsyncDisposable)
-               && type != typeof(IAdminApiController)
                && type.Namespace?.StartsWith("GameFrameX.", StringComparison.Ordinal) == true;
     }
 

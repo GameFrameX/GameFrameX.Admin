@@ -7,8 +7,7 @@ namespace GameFrameX.Core.Service.OnlineUser;
 /// <summary>
 /// 系统在线用户服务
 /// </summary>
-[ApiDescriptionSettings(Order = 300)]
-public class OnlineUserService : IAdminApiController
+public class OnlineUserService
 {
     private readonly SqlSugarRepository<OnlineUserEntity> _systemOnlineUerRepository;
     private readonly SystemConfigService _systemConfigService;
@@ -27,8 +26,6 @@ public class OnlineUserService : IAdminApiController
     /// 获取在线用户分页列表
     /// </summary>
     /// <returns></returns>
-    [NonAction]
-    [DisplayName("获取在线用户分页列表")]
     public async Task<SqlSugarPagedList<OnlineUserResponse>> PageAsync(PageOnlineUserRequest input)
     {
         return await _systemOnlineUerRepository.AsQueryable()
@@ -43,9 +40,7 @@ public class OnlineUserService : IAdminApiController
     /// </summary>
     /// <param name="user"></param>
     /// <returns></returns>
-    [NonAction]
     [NonValidation]
-    [DisplayName("强制下线")]
     public async Task ForceOfflineAsync(OnlineUserEntity user)
     {
         if (string.IsNullOrEmpty(user.ConnectionId)) throw BusinessError.Oh(CommonErrorCode.RecordNotFound);
@@ -58,7 +53,6 @@ public class OnlineUserService : IAdminApiController
     /// 单用户登录
     /// </summary>
     /// <returns></returns>
-    [NonAction]
     public async Task SingleLoginAsync(long userId)
     {
         if (await _systemConfigService.GetConfigValueAsync<bool>(CommonConst.SysSingleLogin))

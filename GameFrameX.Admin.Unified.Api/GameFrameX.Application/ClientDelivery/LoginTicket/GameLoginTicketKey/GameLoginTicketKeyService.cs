@@ -14,7 +14,6 @@ namespace GameFrameX.Application.ClientDelivery.LoginTicket.GameLoginTicketKey;
 /// <para>私钥永不回显：所有输出仅含公钥与元数据。密钥由系统签发或手动轮换生成，不支持手动新增 / 删除。</para>
 /// <para>作用域：主库。</para>
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 114)]
 public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
 {
     private readonly CurrentUserContext _currentUserContext;
@@ -29,9 +28,6 @@ public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
     /// 分页查询签名密钥（仅公钥与元数据，私钥永不回显）。
     /// </summary>
     [Core.Authorization.ApplicationReadAction]
-    [HttpPost("page")]
-    [ApiDescriptionSettings(Name = "Page")]
-    [DisplayName("分页查询登录票据密钥")]
     public async Task<SqlSugarPagedList<GameLoginTicketKeyResponse>> PageAsync(PageGameLoginTicketKeyRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameLoginTicketKey/page");
@@ -47,10 +43,7 @@ public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
     /// <summary>
     /// 密钥详情（仅公钥与元数据，私钥永不回显）。
     /// </summary>
-    [HttpGet("detail")]
-    [ApiDescriptionSettings(Name = "Detail")]
-    [DisplayName("查看登录票据密钥详情")]
-    public async Task<GameLoginTicketKeyResponse> DetailAsync([FromQuery] BaseIdRequest input)
+    public async Task<GameLoginTicketKeyResponse> DetailAsync(BaseIdRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameLoginTicketKey/detail", "GET");
         var entity = await Repository.AsQueryable().FirstAsync(u => u.Id == input.Id && u.ApplicationId == applicationId && u.IsDeleted == false);
@@ -64,9 +57,6 @@ public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
     /// 旧 key 打 RotatedTime 标记并收窄到期时间到退场时刻（默认 now + 7 天、上限 now + 30 天），
     /// 到点被生效查询自然排除——轮换后旧公钥在退场窗口内仍可验签在途票据，窗口外自然退场。
     /// </summary>
-    [HttpPost("rotate")]
-    [ApiDescriptionSettings(Name = "Rotate")]
-    [DisplayName("轮换登录票据密钥")]
     public async Task RotateAsync(GameLoginTicketKeyRotateRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameLoginTicketKey/rotate");
@@ -130,9 +120,6 @@ public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
     /// <summary>
     /// 启用密钥。
     /// </summary>
-    [HttpPost("enable")]
-    [ApiDescriptionSettings(Name = "Enable")]
-    [DisplayName("启用登录票据密钥")]
     public async Task EnableAsync(BaseIdRequest input)
     {
         await SetEnabledAsync(input.Id, true);
@@ -141,9 +128,6 @@ public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
     /// <summary>
     /// 禁用密钥。
     /// </summary>
-    [HttpPost("disable")]
-    [ApiDescriptionSettings(Name = "Disable")]
-    [DisplayName("停用登录票据密钥")]
     public async Task DisableAsync(BaseIdRequest input)
     {
         await SetEnabledAsync(input.Id, false);
@@ -152,9 +136,6 @@ public class GameLoginTicketKeyService : BaseService<GameLoginTicketKeyEntity>
     /// <summary>
     /// 禁止删除签名密钥：历史 key 是 Server 验签在途票据的依据，删除会导致验签失败；请改用禁用或轮换。
     /// </summary>
-    [DisplayName("删除登录票据密钥")]
-    [HttpPost(CrudActionRoutes.Delete)]
-    [ApiDescriptionSettings(Name = "Delete")]
     public async Task DeleteAsync(BaseDeleteRequest input)
     {
         await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameLoginTicketKey/delete");

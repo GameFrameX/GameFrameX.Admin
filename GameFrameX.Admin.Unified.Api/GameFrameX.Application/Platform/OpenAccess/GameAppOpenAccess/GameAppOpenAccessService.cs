@@ -14,8 +14,7 @@ namespace GameFrameX.Application.Platform.OpenAccess.GameAppOpenAccess;
 /// <para>对称平台级 <see cref="Entity.System.SystemOpenAccessEntity"/>：System = 平台开放接口身份，GameApp = 应用机器凭证。</para>
 /// <para>签发和更新均校验绑定用户存在，AccessSecret 仅签发 / 轮换时一次性返回。</para>
 /// </summary>
-[ApiDescriptionSettings(Order = 185)]
-public class GameAppOpenAccessService : IAdminApiController
+public class GameAppOpenAccessService
 {
     private readonly SqlSugarRepository<GameAppOpenAccessEntity> _repository;
     private readonly SqlSugarRepository<UserEntity> _userRepository;
@@ -36,8 +35,6 @@ public class GameAppOpenAccessService : IAdminApiController
     /// </summary>
     /// <param name="input">分页查询输入。</param>
     /// <returns>凭证分页（含绑定用户账号 / 姓名回显）。</returns>
-    [DisplayName("获取应用开放访问凭证分页列表")]
-    [ApiDescriptionSettings(Name = "Page")]
     public async Task<SqlSugarPagedList<GameAppOpenAccessResponse>> PageAsync(PageGameAppOpenAccessRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(_repository.Context, "api/gameAppOpenAccess/page");
@@ -81,9 +78,6 @@ public class GameAppOpenAccessService : IAdminApiController
     /// </summary>
     /// <param name="input">签发输入。</param>
     /// <returns>含明文 AccessSecret 的签发结果（仅此一次）。</returns>
-    [ApiDescriptionSettings(Name = "Add")]
-    [HttpPost]
-    [DisplayName("签发应用开放访问凭证")]
     public async Task<GameAppOpenAccessSecretResponse> AddAsync(AddGameAppOpenAccessRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(_repository.Context, "api/gameAppOpenAccess/add");
@@ -125,9 +119,6 @@ public class GameAppOpenAccessService : IAdminApiController
     /// 更新应用开放访问凭证。校验绑定用户存在与 Scopes 有效。
     /// </summary>
     /// <param name="input">更新输入（含客户端乐观锁 RowVersion）。</param>
-    [ApiDescriptionSettings(Name = "Update")]
-    [HttpPost]
-    [DisplayName("更新应用开放访问凭证")]
     public async Task UpdateAsync(UpdateGameAppOpenAccessRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(_repository.Context, "api/gameAppOpenAccess/update");
@@ -151,9 +142,6 @@ public class GameAppOpenAccessService : IAdminApiController
     /// 删除应用开放访问凭证。
     /// </summary>
     /// <param name="input">操作输入（Id）。</param>
-    [ApiDescriptionSettings(Name = "Delete")]
-    [HttpPost]
-    [DisplayName("删除应用开放访问凭证")]
     public async Task DeleteAsync(GameAppOpenAccessActionRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(_repository.Context, "api/gameAppOpenAccess/delete");
@@ -166,9 +154,6 @@ public class GameAppOpenAccessService : IAdminApiController
     /// 吊销应用开放访问凭证（写 RevokedTime / RevokeReason，并禁用）。
     /// </summary>
     /// <param name="input">操作输入（Id + 原因）。</param>
-    [ApiDescriptionSettings(Name = "Revoke")]
-    [HttpPost]
-    [DisplayName("吊销应用开放访问凭证")]
     public async Task RevokeAsync(GameAppOpenAccessActionRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(_repository.Context, "api/gameAppOpenAccess/revoke");
@@ -189,9 +174,6 @@ public class GameAppOpenAccessService : IAdminApiController
     /// 启用应用开放访问凭证（已撤销的凭证不可启用）。
     /// </summary>
     /// <param name="input">操作输入（Id）。</param>
-    [ApiDescriptionSettings(Name = "Enable")]
-    [HttpPost]
-    [DisplayName("启用应用开放访问凭证")]
     public async Task EnableAsync(GameAppOpenAccessActionRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(_repository.Context, "api/gameAppOpenAccess/enable");
@@ -210,9 +192,6 @@ public class GameAppOpenAccessService : IAdminApiController
     /// 禁用应用开放访问凭证。
     /// </summary>
     /// <param name="input">操作输入（Id）。</param>
-    [ApiDescriptionSettings(Name = "Disable")]
-    [HttpPost]
-    [DisplayName("禁用应用开放访问凭证")]
     public async Task DisableAsync(GameAppOpenAccessActionRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(_repository.Context, "api/gameAppOpenAccess/disable");
@@ -230,9 +209,6 @@ public class GameAppOpenAccessService : IAdminApiController
     /// </summary>
     /// <param name="input">操作输入（Id）。</param>
     /// <returns>含新明文 AccessSecret 的轮换结果（仅此一次）。</returns>
-    [ApiDescriptionSettings(Name = "Refresh")]
-    [HttpPost]
-    [DisplayName("轮换应用开放访问凭证密钥")]
     public async Task<GameAppOpenAccessSecretResponse> RefreshAsync(GameAppOpenAccessActionRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(_repository.Context, "api/gameAppOpenAccess/refresh");

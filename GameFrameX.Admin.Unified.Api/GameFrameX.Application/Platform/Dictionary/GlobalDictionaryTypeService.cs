@@ -7,9 +7,7 @@ namespace GameFrameX.Application.Platform.Dictionary;
 /// <summary>
 /// 系统字典类型服务
 /// </summary>
-[PlatformScoped]
-[ApiDescriptionSettings(Order = 430)]
-public class GlobalDictionaryTypeService : IAdminApiController
+public class GlobalDictionaryTypeService
 {
     private readonly SqlSugarRepository<GlobalDictionaryTypeEntity> _globalDictionaryTypeRepository;
     private readonly GlobalDictionaryDataService _globalDictionaryDataService;
@@ -25,9 +23,6 @@ public class GlobalDictionaryTypeService : IAdminApiController
     /// 获取字典类型分页列表
     /// </summary>
     /// <returns></returns>
-    [HttpPost(CrudActionRoutes.Page)]
-    [ApiDescriptionSettings(Name = "Page")]
-    [DisplayName("获取字典类型分页列表")]
     public async Task<SqlSugarPagedList<GlobalDictionaryTypeResponse>> PageAsync(PageDictionaryTypeRequest input)
     {
         var code = input.Code?.Trim() ?? string.Empty;
@@ -44,9 +39,6 @@ public class GlobalDictionaryTypeService : IAdminApiController
     /// 获取字典类型列表
     /// </summary>
     /// <returns></returns>
-    [HttpGet(CrudActionRoutes.List)]
-    [ApiDescriptionSettings(Name = "GetList")]
-    [DisplayName("获取字典类型列表")]
     public async Task<List<GlobalDictionaryTypeResponse>> GetListAsync()
     {
         return await _globalDictionaryTypeRepository.AsQueryable()
@@ -60,11 +52,7 @@ public class GlobalDictionaryTypeService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [HttpGet("dataList")]
-    [ApiDescriptionSettings(Name = "GetDataList")]
-    [AllowAnonymous]
-    [DisplayName("获取字典类型-值列表")]
-    public async Task<List<GlobalDictionaryDataResponse>> GetDataListAsync([FromQuery] GetDataDictionaryTypeRequest input)
+    public async Task<List<GlobalDictionaryDataResponse>> GetDataListAsync(GetDataDictionaryTypeRequest input)
     {
         var dictionaryType = await _globalDictionaryTypeRepository.GetFirstAsync(u => u.Code == input.Code);
         if (dictionaryType == null) throw BusinessError.Oh(DictionaryErrorCode.DictionaryTypeNotFound);
@@ -77,9 +65,6 @@ public class GlobalDictionaryTypeService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [HttpPost(CrudActionRoutes.Add)]
-    [ApiDescriptionSettings(Name = "Add")]
-    [DisplayName("添加字典类型")]
     public async Task AddDictionaryTypeAsync(AddDictionaryTypeRequest input)
     {
         var isExist = await _globalDictionaryTypeRepository.IsAnyAsync(u => u.Code == input.Code);
@@ -93,9 +78,6 @@ public class GlobalDictionaryTypeService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [HttpPost(CrudActionRoutes.Update)]
-    [ApiDescriptionSettings(Name = "Update")]
-    [DisplayName("更新字典类型")]
     public async Task UpdateDictionaryTypeAsync(UpdateDictionaryTypeRequest input)
     {
         var isExist = await _globalDictionaryTypeRepository.IsAnyAsync(u => u.Id == input.Id);
@@ -112,9 +94,6 @@ public class GlobalDictionaryTypeService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [HttpPost(CrudActionRoutes.Delete)]
-    [ApiDescriptionSettings(Name = "Delete")]
-    [DisplayName("删除字典类型")]
     public async Task DeleteDictionaryTypeAsync(DeleteDictionaryTypeRequest input)
     {
         var dictionaryType = await _globalDictionaryTypeRepository.GetFirstAsync(u => u.Id == input.Id);
@@ -130,10 +109,7 @@ public class GlobalDictionaryTypeService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [HttpGet(CrudActionRoutes.Detail)]
-    [ApiDescriptionSettings(Name = "GetDetail")]
-    [DisplayName("获取字典类型详情")]
-    public async Task<GlobalDictionaryTypeResponse> GetDetailAsync([FromQuery] DictionaryTypeRequest input)
+    public async Task<GlobalDictionaryTypeResponse> GetDetailAsync(DictionaryTypeRequest input)
     {
         return (await _globalDictionaryTypeRepository.GetFirstAsync(u => u.Id == input.Id))?.Adapt<GlobalDictionaryTypeResponse>();
     }
@@ -143,9 +119,6 @@ public class GlobalDictionaryTypeService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [HttpPost(CrudActionRoutes.SetStatus)]
-    [ApiDescriptionSettings(Name = "SetStatus")]
-    [DisplayName("修改字典类型状态")]
     public async Task SetStatusAsync(DictionaryTypeRequest input)
     {
         var dictionaryType = await _globalDictionaryTypeRepository.GetFirstAsync(u => u.Id == input.Id);
@@ -159,10 +132,6 @@ public class GlobalDictionaryTypeService : IAdminApiController
     /// 获取所有字典集合
     /// </summary>
     /// <returns></returns>
-    [HttpGet("allDictionaryList")]
-    [ApiDescriptionSettings(Name = "GetAllDictionaryList")]
-    [AuthenticatedOnly]
-    [DisplayName("获取所有字典集合")]
     public async Task<List<GlobalDictionaryTypeResponse>> GetAllDictionaryListAsync()
     {
         var dictionaryList = await _globalDictionaryTypeRepository.AsQueryable()

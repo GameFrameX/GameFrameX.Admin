@@ -143,7 +143,7 @@ public abstract class ChannelDefinitionManagementServiceBase<TEntity>
     /// <summary>
     /// 查询当前用户可用渠道
     /// </summary>
-    protected async Task<List<AvailableChannelDefinitionResponse>> QueryAvailableAsync([FromQuery] BaseSelectPageRequest input)
+    protected async Task<List<AvailableChannelDefinitionResponse>> QueryAvailableAsync(BaseSelectPageRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/channelDefinition/available", "GET");
         var searchKey = input?.SearchKey?.Trim();

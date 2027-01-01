@@ -15,7 +15,6 @@ namespace GameFrameX.Client.Api.GamePlayerOrder;
 /// <summary>
 /// 玩家订单控制器
 /// </summary>
-[PaymentCallbackConvention]
 public partial class GamePlayerOrderController : BaseController<GamePlayerOrderEntity>
 {
     private readonly IReadOnlyList<IPurchasePaymentPayloadProvider> _payloadProviders;

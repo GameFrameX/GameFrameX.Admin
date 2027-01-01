@@ -8,7 +8,6 @@ namespace GameFrameX.Application.CommerceCenter.GameRedeemCode;
 /// <summary>
 /// 兑换码服务
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameRedeemCodeService : GenericCrudService<GameRedeemCodeEntity, AddGameRedeemCodeEntityRequest, UpdateGameRedeemCodeEntityRequest, GameRedeemCodeResponse, PageGameRedeemCodeEntityRequest>
 {
     public GameRedeemCodeService(SqlSugarRepository<GameRedeemCodeEntity> repository) : base(repository)

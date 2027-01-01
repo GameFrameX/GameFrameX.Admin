@@ -252,7 +252,10 @@ export interface FileUploadAvatarPostData {
 }
 
 export interface FileUploadFilePostPayload {
-  /** @format binary */
+  /**
+   * 待上传的文件。
+   * @format binary
+   */
   file: File;
 }
 

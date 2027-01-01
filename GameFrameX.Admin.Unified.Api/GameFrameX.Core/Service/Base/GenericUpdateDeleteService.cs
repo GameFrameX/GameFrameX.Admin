@@ -3,7 +3,6 @@ using GameFrameX.Entity.Base;
 namespace GameFrameX.Core.Service.Base;
 
 /// <summary>在查询能力上开放修改和删除，适用于由外部流程创建的记录。</summary>
-[ApiDescriptionSettings(Order = 100)]
 public abstract class GenericUpdateDeleteService<TEntity, TUpdateRequest, TResponse, TPageRequest>
     : GenericReadOnlyService<TEntity, TResponse, TPageRequest>
     where TEntity : EntityBasic, new()
@@ -17,7 +16,6 @@ public abstract class GenericUpdateDeleteService<TEntity, TUpdateRequest, TRespo
     /// <summary>
     /// 更新
     /// </summary>
-    [HttpPost(CrudActionRoutes.Update)]
     public virtual async Task UpdateAsync(TUpdateRequest input)
     {
         EnsureInputNotNull(input);
@@ -43,8 +41,6 @@ public abstract class GenericUpdateDeleteService<TEntity, TUpdateRequest, TRespo
     }
 
     /// <summary>删除</summary>
-    [HttpPost(CrudActionRoutes.Delete)]
-    [ApiDescriptionSettings(Name = "Delete")]
     public virtual Task DeleteAsync(BaseDeleteRequest input)
     {
         return InnerDeleteAsync(input);

@@ -10,7 +10,6 @@ namespace GameFrameX.Application.ClientDelivery.ChannelDefinition;
 /// <summary>
 /// 业务渠道定义服务，仅管理业务渠道
 /// </summary>
-[ApiDescriptionSettings(Order = 101)]
 public class ChannelDefinitionService
     : ChannelDefinitionManagementServiceBase<ChannelDefinitionEntity>
 {
@@ -41,9 +40,7 @@ public class ChannelDefinitionService
     /// <summary>
     /// 获取当前用户可用渠道
     /// </summary>
-    [HttpGet]
-    [ApiDescriptionSettings(Name = "Available")]
-    public Task<List<AvailableChannelDefinitionResponse>> AvailableAsync([FromQuery] BaseSelectPageRequest input)
+    public Task<List<AvailableChannelDefinitionResponse>> AvailableAsync(BaseSelectPageRequest input)
     {
         return QueryAvailableAsync(input);
     }
@@ -55,10 +52,6 @@ public class ChannelDefinitionService
     /// </summary>
     /// <param name="input">导出请求：查询条件 + 可见列白名单 + 范围（全量受 MaxExportRows 上限保护）。</param>
     /// <returns>.xlsx 文件流结果。</returns>
-    [HttpPost(CrudActionRoutes.Export)]
-    [ApiDescriptionSettings(Name = "Export")]
-    [NonUnify]
-    [DisplayName("导出业务渠道定义")]
     public Task<IActionResult> ExportAsync(DataExportRequest<PageChannelDefinitionRequest> input)
     {
         return ExportCoreAsync(input.Query, input.Columns, input.Range, "业务渠道定义");

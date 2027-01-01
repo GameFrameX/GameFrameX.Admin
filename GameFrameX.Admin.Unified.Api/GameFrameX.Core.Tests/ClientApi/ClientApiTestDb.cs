@@ -145,7 +145,7 @@ internal sealed class ClientApiTestDb : IDisposable
 
     private static long _signatureNonce;
 
-    public void AttachContext(Controller controller, long? packageId = null)
+    public void AttachContext(ControllerBase controller, long? packageId = null)
     {
         controller.ControllerContext = new ControllerContext { HttpContext = CreateHttpContext(packageId) };
     }

@@ -13,7 +13,6 @@ namespace GameFrameX.Application.ClientDelivery.GameAppRemoteConfig;
 /// <summary>
 /// 远程配置管理服务
 /// </summary>
-[ApiDescriptionSettings(ClientConst.GroupName, Order = 100)]
 public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Game.RemoteConfig.GameAppRemoteConfigEntity, AddGameAppRemoteConfigRequest, UpdateGameAppRemoteConfigRequest, GameAppRemoteConfigResponse, PageGameAppRemoteConfigRequest>
 {
     private readonly SqlSugarRepository<GameAppPackageEntity> _packageRepository;
@@ -170,9 +169,6 @@ public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Gam
     /// 经 Online 统一下发当前远程配置（来源 change C343 / vault:C8 S7.7）：转调 OnlineLiveOpsDispatchService 单一入口（publishRemoteConfig 通道），
     /// 来源类型固定注入 RemoteConfig，存在性 / 区服校验在单一入口完成。
     /// </summary>
-    [HttpPost("dispatchOnline")]
-    [ApiDescriptionSettings(Name = "DispatchOnline")]
-    [DisplayName("经Online统一下发")]
     public async Task<OnlineLiveOpsDispatchResponse> DispatchOnlineAsync(OnlineLiveOpsSourceDispatchRequest input)
     {
         await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppRemoteConfig/dispatchOnline");

@@ -6,7 +6,6 @@ namespace GameFrameX.Application.CommerceCenter.GameGoodsCatalogue;
 /// <summary>
 /// 游戏道具分类服务
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameGoodsCatalogueService
     : GenericCrudSelectService<GameGoodsCatalogueEntity,
         AddGameGoodsCatalogueEntityRequest, UpdateGameGoodsCatalogueEntityRequest,

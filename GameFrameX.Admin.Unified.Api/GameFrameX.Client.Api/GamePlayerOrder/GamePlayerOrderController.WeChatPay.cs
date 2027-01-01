@@ -29,7 +29,7 @@ public partial class GamePlayerOrderController
     /// </summary>
     /// <returns>微信规范 JSON 应答</returns>
     [PublicCallbackEndpoint("wechat", "payment")]
-    [HttpPost]
+    [HttpPost(PaymentCallbackRoute.Template)]
     public async Task<IActionResult> NotifyWeChatPay()
     {
         string callbackJson;

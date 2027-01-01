@@ -53,7 +53,7 @@ internal static class GamePlayerOrderScopeResolver
     /// <param name="packageId">请求体声明的分包 / Package declared in the request body</param>
     /// <returns>已认证的调用方；包身份不成立时为 null / Authenticated caller; null when the package identity fails</returns>
     /// <exception cref="GamePlayerOrderException">会话缺失或过期、归属不一致时抛出 / Thrown when the session is missing or expired or the ownership does not match</exception>
-    internal static async Task<GamePlayerOrderCaller?> RequireAsync(Controller controller, ISqlSugarClient database, long playerId, long areaId, long packageId)
+    internal static async Task<GamePlayerOrderCaller?> RequireAsync(ControllerBase controller, ISqlSugarClient database, long playerId, long areaId, long packageId)
     {
         var context = controller.HttpContext;
         var services = context.RequestServices;

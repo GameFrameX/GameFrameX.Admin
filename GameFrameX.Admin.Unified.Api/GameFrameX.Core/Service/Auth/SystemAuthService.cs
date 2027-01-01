@@ -20,8 +20,7 @@ namespace GameFrameX.Core.Service.Auth;
 /// <summary>
 /// 系统登录授权服务。
 /// </summary>
-[ApiDescriptionSettings(Order = 500)]
-public class SystemAuthService : IAdminApiController
+public class SystemAuthService
 {
     private readonly CurrentUserContext _currentUserContext;
     private readonly SqlSugarRepository<SystemUserEntity> _systemUserRepository;
@@ -65,9 +64,6 @@ public class SystemAuthService : IAdminApiController
     /// <param name="input"></param>
     /// <remarks>用户名/密码：superadmin/密码首次安装时随机生成并打印于控制台</remarks>
     /// <returns></returns>
-    [AllowAnonymous]
-    [DisplayName("账号密码登录")]
-    [ApiDescriptionSettings(Name = "Login")]
     public async Task<LoginResponse> LoginAsync([Required] LoginRequest input)
     {
         var account = input.Account;
@@ -136,7 +132,6 @@ public class SystemAuthService : IAdminApiController
     /// </summary>
     /// <param name="user"></param>
     /// <returns></returns>
-    [NonAction]
     public async Task<LoginResponse> CreateTokenAsync(SystemUserBase user)
     {
         if (user.AccountType != AccountTypeEnum.SuperAdmin) await _serviceProvider.GetRequiredService<OnlineUserService>().SingleLoginAsync(user.Id);
@@ -188,9 +183,6 @@ public class SystemAuthService : IAdminApiController
     /// 获取登录账号
     /// </summary>
     /// <returns></returns>
-    [AuthenticatedOnly(ApplicationHeader = ApplicationHeaderRequirement.Optional)]
-    [DisplayName("获取登录账号")]
-    [ApiDescriptionSettings(Name = "GetUserInfo")]
     public async Task<LoginUserResponse> GetUserInfoAsync()
     {
         var userId = _currentUserContext.UserId;
@@ -220,11 +212,7 @@ public class SystemAuthService : IAdminApiController
     /// </summary>
     /// <param name="accessToken"></param>
     /// <returns></returns>
-    [AuthenticatedOnly]
-    [DisplayName("获取刷新Token")]
-    [HttpGet("refreshToken")]
-    [ApiDescriptionSettings(Name = "RefreshToken")]
-    public async Task<HttpJsonResultData<RefreshTokenResponse>> GetRefreshTokenAsync([FromQuery] string accessToken)
+    public async Task<HttpJsonResultData<RefreshTokenResponse>> GetRefreshTokenAsync(string accessToken)
     {
         if (string.IsNullOrWhiteSpace(accessToken)) throw BusinessError.Oh(AuthErrorCode.AccessTokenRequired);
 
@@ -239,8 +227,6 @@ public class SystemAuthService : IAdminApiController
     /// <summary>
     /// 退出系统
     /// </summary>
-    [AuthenticatedOnly]
-    [DisplayName("退出系统")]
     public void Logout()
     {
         if (string.IsNullOrWhiteSpace(_currentUserContext.Account)) throw BusinessError.Oh(SystemUserErrorCode.NotLoggedIn);
@@ -250,10 +236,6 @@ public class SystemAuthService : IAdminApiController
     /// 获取登录配置
     /// </summary>
     /// <returns></returns>
-    [AllowAnonymous]
-    [SuppressMonitor]
-    [DisplayName("获取登录配置")]
-    [ApiDescriptionSettings(Name = "GetLoginConfig")]
     public async Task<HttpJsonResultData<LoginConfigResponse>> GetLoginConfigAsync()
     {
         var secondVerEnabled = await _systemConfigService.GetConfigValueAsync<bool>(CommonConst.SysSecondVer);
@@ -275,10 +257,6 @@ public class SystemAuthService : IAdminApiController
     /// 获取水印配置
     /// </summary>
     /// <returns></returns>
-    [AuthenticatedOnly]
-    [SuppressMonitor]
-    [DisplayName("获取水印配置")]
-    [ApiDescriptionSettings(Name = "GetWatermarkConfig")]
     public async Task<HttpJsonResultData<WatermarkConfigResponse>> GetWatermarkConfigAsync()
     {
         var watermarkEnabled = await _systemConfigService.GetConfigValueAsync<bool>(CommonConst.SysWatermark);
@@ -292,10 +270,6 @@ public class SystemAuthService : IAdminApiController
     /// 获取验证码
     /// </summary>
     /// <returns></returns>
-    [AllowAnonymous]
-    [SuppressMonitor]
-    [DisplayName("获取验证码")]
-    [ApiDescriptionSettings(Name = "GetCaptcha")]
     public async Task<HttpJsonResultData<CaptchaResponse>> GetCaptchaAsync()
     {
         var captchaSettings = await _platformCaptchaConfigProvider.GetRequiredSettingsAsync();
@@ -317,10 +291,6 @@ public class SystemAuthService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [AllowAnonymous]
-    [SuppressMonitor]
-    [DisplayName("平台超管首装密码初始化")]
-    [ApiDescriptionSettings(Name = "SetupSuperAdminPassword")]
     public async Task<LoginResponse> SetupSuperAdminPasswordAsync([Required] SetupSuperAdminPasswordRequest input)
     {
         var clientKey = _httpContextAccessor.HttpContext?.GetRemoteIpAddressToIPv4();
@@ -375,10 +345,6 @@ public class SystemAuthService : IAdminApiController
     /// Swagger登录检查
     /// </summary>
     /// <returns></returns>
-    [AllowAnonymous]
-    [HttpPost("/swagger/checkUrl")]
-    [NonUnify]
-    [DisplayName("Swagger登录检查")]
     public int SwaggerCheckUrl()
     {
         var httpContext = _httpContextAccessor.HttpContext;
@@ -392,11 +358,7 @@ public class SystemAuthService : IAdminApiController
     /// </summary>
     /// <param name="auth"></param>
     /// <returns></returns>
-    [AllowAnonymous]
-    [HttpPost("/swagger/submitUrl")]
-    [NonUnify]
-    [DisplayName("Swagger登录提交")]
-    public async Task<int> SwaggerSubmitUrlAsync([FromForm] SwaggerAuthRequest auth)
+    public async Task<int> SwaggerSubmitUrlAsync(SwaggerAuthRequest auth)
     {
         try
         {

@@ -1,13 +1,8 @@
-using System.Reflection;
-using GameFrameX.Core.Authorization;
 using GameFrameX.Core.Authorization.Diagnostics;
 using GameFrameX.Core.SqlSugar;
 using GameFrameX.Entity.Global;
 using GameFrameX.Web.Api.ApiRouting;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
-using Microsoft.AspNetCore.Authorization;
 
 namespace GameFrameX.Web.Api.Handlers.Diagnostics;
 
@@ -80,44 +75,16 @@ public sealed class MenuEndpointBindingDiagnosticsService
         return MenuEndpointBindingDiagnosticsEngine.Diagnose(input);
     }
 
-    // 与 ApiEndpointCatalogSync.CollectLiveEndpoints 同口径：仅 [ApiDescriptionSettings]/约定模板、api/ 前缀、非 NonAction。
-    // 不在此处理登录态白名单（那是 DB 行的 IsAuthenticatedOnly 标志，已由 EndpointRows 携带）。
     private List<LiveEndpointSnapshot> CollectLiveEndpoints()
     {
-        var map = new Dictionary<string, LiveEndpointSnapshot>(StringComparer.OrdinalIgnoreCase);
-        foreach (var ad in _actionDescriptors.ActionDescriptors.Items)
-        {
-            if (ad is not ControllerActionDescriptor cad) continue;
-
-            var template = cad.AttributeRouteInfo?.Template;
-            if (string.IsNullOrWhiteSpace(template)) continue;
-
-            var routePath = ApiEndpointIdentity.NormalizeRoutePath(template);
-            if (string.IsNullOrEmpty(routePath) || !routePath.StartsWith("api/", StringComparison.OrdinalIgnoreCase)) continue;
-
-            if (cad.MethodInfo.GetCustomAttribute<NonActionAttribute>() != null) continue;
-
-            var isPublic = cad.EndpointMetadata.OfType<AllowAnonymousAttribute>().Any()
-                           || cad.MethodInfo.GetCustomAttribute<AllowAnonymousAttribute>() != null;
-            var httpMethods = AdminApiEndpointMetadata.GetHttpMethods(cad.EndpointMetadata);
-
-            foreach (var httpMethod in httpMethods)
+        return AdminApiEndpointMetadata.Enumerate(_actionDescriptors)
+            .Select(endpoint => new LiveEndpointSnapshot
             {
-                var method = ApiEndpointIdentity.NormalizeHttpMethod(httpMethod);
-                var key = ApiEndpointIdentity.ToEndpointKey(method, routePath);
-                if (string.IsNullOrEmpty(key) || map.ContainsKey(key)) continue;
-
-                map[key] = new LiveEndpointSnapshot
-                {
-                    HttpMethod = method,
-                    RoutePath = routePath,
-                    IsPublic = isPublic,
-                    Controller = cad.ControllerName,
-                    Action = cad.ActionName
-                };
-            }
-        }
-
-        return map.Values.ToList();
+                HttpMethod = endpoint.Method,
+                RoutePath = endpoint.Path,
+                IsPublic = AdminApiEndpointMetadata.GetAuthorization(endpoint.Action).IsPublic,
+                Controller = endpoint.Action.ControllerName,
+                Action = endpoint.Action.ActionName
+            }).ToList();
     }
 }

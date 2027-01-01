@@ -5,9 +5,7 @@ using GameFrameX.Application.Platform.Job.Dto;
 namespace GameFrameX.Application.Platform.Job;
 
 /// <summary>平台调度诊断与应用任务独立，只有显式 Platform 作业及同范围触发器可见。</summary>
-[PlatformScoped]
-[ApiDescriptionSettings(Order = 321)]
-public sealed class GlobalSystemJobService : IAdminApiController
+public sealed class GlobalSystemJobService
 {
     private readonly ISqlSugarClient _database;
 
@@ -17,9 +15,6 @@ public sealed class GlobalSystemJobService : IAdminApiController
     }
 
     /// <summary>平台任务的检索和总数均在明确归属内计算。</summary>
-    [DisplayName("查询平台作业")]
-    [HttpPost("page")]
-    [ApiDescriptionSettings(Name = "Page")]
     public async Task<SqlSugarPagedList<JobResponse>> PageAsync(PageJobRequest input)
     {
         await MixedScopeReadGuard.RequirePlatformAsync(_database, "api/globalSystemJob/page");
@@ -37,10 +32,7 @@ public sealed class GlobalSystemJobService : IAdminApiController
     }
 
     /// <summary>平台触发器必须有同范围父任务，孤儿及未知归属记录不可读。</summary>
-    [DisplayName("查询平台作业触发器")]
-    [HttpGet("jobTriggerList")]
-    [ApiDescriptionSettings(Name = "JobTriggerList")]
-    public async Task<List<SystemJobTriggerResponse>> JobTriggerListAsync([FromQuery] JobDetailRequest input)
+    public async Task<List<SystemJobTriggerResponse>> JobTriggerListAsync(JobDetailRequest input)
     {
         await MixedScopeReadGuard.RequirePlatformAsync(_database, "api/globalSystemJob/jobTriggerList", "GET");
         return await PlatformTriggers()

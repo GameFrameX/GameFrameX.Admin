@@ -4,7 +4,7 @@ using GameFrameX.Core.Localization.Errors;
 using System.Net;
 using System.Threading.RateLimiting;
 using GameFrameX.Application.Platform.Job;
-using GameFrameX.Application.Platform.Job;
+using GameFrameX.Core.Api;
 using GameFrameX.Application.ServerCenter.Mail;
 using GameFrameX.Application.GmCenter.LiveOps.Dispatch;
 using GameFrameX.Application.ServerCenter.Online;
@@ -166,8 +166,7 @@ public class Startup
             services.AddGameSchedule();
         }
 
-        services.AddControllersWithViews()
-            .AddAdminServiceControllers()
+        services.AddAdminControllers()
             .AddJsonOptions(options => JsonSerializerOptionsProvider.Configure(options.JsonSerializerOptions))
             //.AddXmlSerializerFormatters()
             //.AddXmlDataContractSerializerFormatters()
@@ -343,11 +342,8 @@ public class Startup
         // 否则 JwtHandler 对未登记端点 fail-closed（JwtHandler.CheckAuthorizeAsync），/health 返回 401，
         // docker healthcheck 期望 200 会判定 unhealthy，进而阻塞 depends_on: service_healthy 的下游服务。
         // 端点映射与三 host 共用 Core Bootstrap，Admin 特有要求：全局鉴权下必须 allowAnonymous。
-        endpoints.MapHostHealthChecks(true);
+        endpoints.MapHostHealthChecks(allowAnonymous: true);
 
-        // 注册动态 API controller 端点。此前靠 c47ff90d 误删的 MapControllerRoute("default") 顺带注册
-        // attribute-routed controllers，删除后全部 /api/** 404（容器旧镜像仍含旧路由，回归未暴露）。
-        // 动态 API 全部 attribute route，用 MapControllers 精确注册，不再恢复 MVC 默认视图路由。
         endpoints.MapControllers();
 
         // 注册集线器
@@ -369,20 +365,20 @@ public class Startup
         }
     }
 
-    private static void AddAdminSwagger(IServiceCollection services)
+    internal static void AddAdminSwagger(IServiceCollection services)
     {
         services.AddEndpointsApiExplorer();
         services.AddSwaggerGen(options =>
         {
             // 收敛为单个 web.api 文档：不再按业务模块拆 SwaggerDoc，模块分类改由 Swagger Tag（左侧菜单）承担。
-            // DocInclusionPredicate 收所有 IAdminApiController，忽略各 Controller 上残留的 GroupName。
             options.SwaggerDoc(AdminOpenApiGroups.Web, new OpenApiInfo { Title = AdminOpenApiGroups.WebGroup.Title, Version = "v1" });
             options.DocInclusionPredicate((documentName, apiDescription) => string.Equals(documentName, AdminOpenApiGroups.Web, StringComparison.OrdinalIgnoreCase));
 
             var directoryInfo = new DirectoryInfo(AppContext.BaseDirectory);
             foreach (var fileInfo in directoryInfo.GetFiles("*.xml", SearchOption.AllDirectories)) options.IncludeXmlComments(fileInfo.FullName, true);
 
-            options.ResolveConflictingActions(apiDescriptions => apiDescriptions.First());
+            var transformer = new AdminRouteTokenTransformer();
+            options.TagActionsBy(description => new[] { transformer.TransformOutbound(description.ActionDescriptor.RouteValues["controller"])! });
             options.OrderActionsBy(apiDescription => apiDescription.RelativePath);
             // 让 schema 反映 AdminResultFilter 的运行时包装（AdminResult<T>），并补全 operationId。
             // 否则 schema 只反映方法签名返回类型 T，与实际 {code,result,...} 响应脱节，前端按 openapi 生成的客户端类型错误。

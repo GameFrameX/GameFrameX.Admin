@@ -12,7 +12,6 @@ namespace GameFrameX.Application.ClientDelivery.FeatureSwitch;
 /// <para>写入侧负责把作用域语义固化为可投放事实：消费方标记合法、时间窗不倒置、作用域维度空值归一为
 /// Default 哨兵、同作用域组合不重复。</para>
 /// </summary>
-[ApiDescriptionSettings(ClientConst.GroupName, Order = 100)]
 public class GameAppFeatureSwitchService : GenericCrudService<GameAppFeatureSwitchEntity, AddGameAppFeatureSwitchRequest, UpdateGameAppFeatureSwitchRequest, GameAppFeatureSwitchResponse, PageGameAppFeatureSwitchRequest>
 {
     private readonly SqlSugarRepository<GameAppPackageEntity> _packageRepository;

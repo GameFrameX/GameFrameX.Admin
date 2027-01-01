@@ -51,7 +51,7 @@ export class SystemAuth<SecurityDataType = unknown> {
       applicationHeader: "none",
     });
   /**
-   * @description 用户名/密码：superadmin/密码首次安装时随机生成并打印于控制台
+   * @description 首次安装时通过初始化配置或首装向导设置超级管理员密码。
    *
    * @tags systemAuth
    * @name SystemAuthLoginPost

@@ -8,7 +8,6 @@ namespace GameFrameX.Application.ClientDelivery.Device.GameAppDevice;
 /// 设备码服务。
 /// <para>机器码 DeviceUniqueIdentifier 在应用内唯一；停用记录仍占有本应用的机器码。</para>
 /// </summary>
-[ApiDescriptionSettings(Order = 100)]
 public class GameAppDeviceService : GenericCrudSelectService<GameAppDeviceEntity, AddGameAppDeviceRequest, UpdateGameAppDeviceRequest, GameAppDeviceResponse, GameAppDeviceRequest>
 {
     /// <summary>
@@ -58,9 +57,6 @@ public class GameAppDeviceService : GenericCrudSelectService<GameAppDeviceEntity
     /// <summary>
     /// 获取主库选择器列表。
     /// </summary>
-    [HttpPost(CrudActionRoutes.Select)]
-    [ApiDescriptionSettings(Name = "Select")]
-    [DisplayName("查询应用设备选项")]
     public override async Task<List<BaseSelectPageResponse>> SelectAsync(BaseSelectPageRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameAppDevice/select");

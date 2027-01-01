@@ -12,7 +12,6 @@ namespace GameFrameX.Application.ClientDelivery.GameAppPackage;
 /// <summary>
 /// 游戏应用分包管理服务
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 101)]
 public class GameAppPackageService
     : GenericCrudSelectService<GameAppPackageEntity,
         AddGameAppPackageRequest, UpdateGameAppPackageRequest,
@@ -75,9 +74,6 @@ public class GameAppPackageService
     /// <summary>
     /// 获取分包选择器列表。
     /// </summary>
-    [HttpPost(CrudActionRoutes.Select)]
-    [ApiDescriptionSettings(Name = "Select")]
-    [DisplayName("查询应用包选项")]
     public override async Task<List<BaseSelectPageResponse>> SelectAsync(BaseSelectPageRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameAppPackage/select");
@@ -114,7 +110,6 @@ public class GameAppPackageService
     /// <summary>
     /// 新增分包
     /// </summary>
-    [DisplayName("新增应用包")]
     public override async Task<GameAppPackageResponse> AddAsync(AddGameAppPackageRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppPackage/add");
@@ -140,7 +135,6 @@ public class GameAppPackageService
     /// <summary>
     /// 更新分包
     /// </summary>
-    [DisplayName("更新应用包")]
     public override async Task UpdateAsync(UpdateGameAppPackageRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppPackage/update");
@@ -176,8 +170,6 @@ public class GameAppPackageService
     /// <summary>
     /// 获取主库启用分包列表
     /// </summary>
-    [HttpGet]
-    [ApiDescriptionSettings(Name = "List")]
     public async Task<List<GameAppPackageListResponse>> ListAsync()
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameAppPackage/list", "GET");
@@ -202,8 +194,6 @@ public class GameAppPackageService
     /// <summary>
     /// 启用或停用分包
     /// </summary>
-    [HttpPost]
-    [ApiDescriptionSettings(Name = "SetStatus")]
     public async Task SetStatusAsync(SetGameAppPackageStatusRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppPackage/setStatus");
@@ -225,8 +215,6 @@ public class GameAppPackageService
     /// <summary>
     /// 设置默认分包
     /// </summary>
-    [HttpPost]
-    [ApiDescriptionSettings(Name = "SetDefault")]
     public async Task SetDefaultAsync(BaseIdRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppPackage/setDefault");
@@ -245,7 +233,6 @@ public class GameAppPackageService
     /// <summary>
     /// 删除分包
     /// </summary>
-    [DisplayName("删除应用包")]
     public override async Task DeleteAsync(BaseDeleteRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameAppPackage/delete");

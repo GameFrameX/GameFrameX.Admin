@@ -155,7 +155,7 @@ public sealed class ApplicationDeliveryAttributionTests
             {
                 var owner = entry.Owner;
                 var package = entry.Package;
-                foreach (var controller in new Controller[] { announcements, areas, devices, switches }) Trusted(db, controller, owner);
+                foreach (var controller in new ControllerBase[] { announcements, areas, devices, switches }) Trusted(db, controller, owner);
                 Assert.Equal(owner.ToString(), Data(await announcements.List(new GameAnnouncementListRequest()))[0].GetProperty("Title").GetString());
                 var local = Data(await announcements.ListByAreaId(new GameAnnouncementListRequest { Id = owner + 2 }));
                 Assert.Equal(2, local.GetArrayLength());
@@ -288,7 +288,7 @@ public sealed class ApplicationDeliveryAttributionTests
         return new GameAssetPackageVersionController(db.Repository<GameAppAssetPackageVersionEntity>(), db.Repository<GameAppDeviceEntity>(), new AssetPackageVersionFallbackMatcher(db.Repository<GameAppAssetPackageVersionEntity>(), resolver));
     }
 
-    private static void Trusted(ClientApiTestDb db, Controller controller, long owner)
+    private static void Trusted(ClientApiTestDb db, ControllerBase controller, long owner)
     {
         db.AttachContext(controller);
         controller.HttpContext.Items[ApplicationRuntimeResolver.VerifiedMachineApplicationItem] = owner;

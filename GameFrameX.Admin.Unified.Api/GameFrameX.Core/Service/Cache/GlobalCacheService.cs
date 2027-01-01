@@ -7,9 +7,7 @@ using GameFrameX.Core.Service.Application;
 namespace GameFrameX.Core.Service.Cache;
 
 /// <summary>平台缓存诊断仅管理明确的平台命名空间，不读取应用或会话、授权等未知历史键。</summary>
-[PlatformScoped]
-[ApiDescriptionSettings(Order = 401)]
-public sealed class GlobalCacheService : IAdminApiController
+public sealed class GlobalCacheService
 {
     private const string NamespacePrefix = "cache:platform:";
     private readonly ICache _cache;
@@ -24,9 +22,6 @@ public sealed class GlobalCacheService : IAdminApiController
     }
 
     /// <summary>键名检索不包括应用、会话或未分类缓存。</summary>
-    [DisplayName("查询平台缓存键")]
-    [HttpGet("keyList")]
-    [ApiDescriptionSettings(Name = "KeyList")]
     public async Task<List<string>> KeyListAsync()
     {
         await MixedScopeReadGuard.RequirePlatformAsync(_database, "api/globalCache/keyList", "GET");
@@ -34,10 +29,7 @@ public sealed class GlobalCacheService : IAdminApiController
     }
 
     /// <summary>指定前缀必须保留完整平台命名空间。</summary>
-    [DisplayName("按前缀查询平台缓存")]
-    [HttpGet("keysByPrefixKey/{prefixKey}")]
-    [ApiDescriptionSettings(Name = "KeysByPrefixKey")]
-    public async Task<List<string>> KeysByPrefixKeyAsync([FromRoute] string prefixKey)
+    public async Task<List<string>> KeysByPrefixKeyAsync(string prefixKey)
     {
         await MixedScopeReadGuard.RequirePlatformAsync(_database, "api/globalCache/keysByPrefixKey/{prefixKey}", "GET");
         RequireKey(prefixKey);
@@ -45,10 +37,7 @@ public sealed class GlobalCacheService : IAdminApiController
     }
 
     /// <summary>平台权限不能下载应用缓存的值。</summary>
-    [DisplayName("读取平台缓存值")]
-    [HttpGet("value/{key}")]
-    [ApiDescriptionSettings(Name = "Value")]
-    public async Task<CacheEntryResponse> ValueAsync([FromRoute] string key)
+    public async Task<CacheEntryResponse> ValueAsync(string key)
     {
         await MixedScopeReadGuard.RequirePlatformAsync(_database, "api/globalCache/value/{key}", "GET");
         RequireKey(key);
@@ -57,9 +46,6 @@ public sealed class GlobalCacheService : IAdminApiController
     }
 
     /// <summary>删除仅限平台命名空间，不允许空前缀扩大范围。</summary>
-    [DisplayName("删除平台缓存")]
-    [HttpPost("delete")]
-    [ApiDescriptionSettings(Name = "Delete")]
     public async Task<int> DeleteAsync(string key)
     {
         await MixedScopeReadGuard.RequirePlatformAsync(_database, "api/globalCache/delete");
@@ -68,9 +54,6 @@ public sealed class GlobalCacheService : IAdminApiController
     }
 
     /// <summary>按前缀清理时先限定平台范围。</summary>
-    [DisplayName("按前缀删除平台缓存")]
-    [HttpPost("deleteByPreKey")]
-    [ApiDescriptionSettings(Name = "DeleteByPreKey")]
     public async Task<int> DeleteByPrefixAsync(string prefixKey)
     {
         await MixedScopeReadGuard.RequirePlatformAsync(_database, "api/globalCache/deleteByPreKey");

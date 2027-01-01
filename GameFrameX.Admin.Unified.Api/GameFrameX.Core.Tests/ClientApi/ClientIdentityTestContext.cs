@@ -19,7 +19,7 @@ internal static class ClientIdentityTestContext
         return new Microsoft.AspNetCore.Http.HttpContextAccessor { HttpContext = context };
     }
 
-    public static void Attach(ClientApiTestDb db, Microsoft.AspNetCore.Mvc.Controller controller, string? action = null)
+    public static void Attach(ClientApiTestDb db, Microsoft.AspNetCore.Mvc.ControllerBase controller, string? action = null)
     {
         db.InitBusinessTables(typeof(GameAppPlayerProfileEntity), typeof(GamePenaltyEntity), typeof(GameAppPackageEntity));
         if (!db.MainDb.Queryable<GameAppPackageEntity>().Any(x => x.Id == CommerceTestContext.PackageId)) db.SeedPackage(CommerceTestContext.PackageId, "identity.fixture");

@@ -10,8 +10,7 @@ namespace GameFrameX.Application.GmCenter.Social;
 /// <para>查询条件实时透传 Online（Admin 不落消息镜像）；消息原文经 <see cref="OnlineMessageAuditDisplayMapper"/>
 /// 集中脱敏后输出（vault:C2 S1.6：Online 侧已脱敏 + Admin 侧兜底脱敏双保险）。</para>
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 129)]
-public class OnlineMessageAuditQueryService : IAdminApiController
+public class OnlineMessageAuditQueryService
 {
     /// <summary>
     /// 消息审计查询 action 名（mock 先行，联调以 vault 详表为准）。
@@ -37,9 +36,6 @@ public class OnlineMessageAuditQueryService : IAdminApiController
     /// </summary>
     /// <param name="input">作用域（必填）+ 频道/参与者/关键词/时间窗过滤 + 游标。</param>
     /// <returns>脱敏后的消息行 + 下一页游标。</returns>
-    [HttpPost(CrudActionRoutes.Page)]
-    [ApiDescriptionSettings(Name = "Page")]
-    [DisplayName("消息审计分页查询")]
     [Core.Authorization.ApplicationReadAction]
     public async Task<OnlineMessageAuditPageResponse> PageAsync(PageOnlineMessageAuditRequest input)
     {

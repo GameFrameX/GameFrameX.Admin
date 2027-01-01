@@ -12,8 +12,7 @@ namespace GameFrameX.Core.Service.Base;
 /// 提供应用范围、事务和持久化操作，不公开通用 HTTP 动作。
 /// </summary>
 /// <typeparam name="T"></typeparam>
-[ApiDescriptionSettings(Order = 100)]
-public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
+public class BaseService<T> where T : EntityBasic, new()
 {
     protected readonly SqlSugarRepository<T> Repository;
 
@@ -63,7 +62,7 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
     protected async Task<long?> RequireMutationApplicationAsync(string action, long? applicationId = null, long? userId = null, string? route = null)
     {
         if (!HasDirectApplicationOwnership && !HasParentApplicationOwnership) return null;
-        route ??= $"api/{AdminApiRouteNaming.ControllerRouteSegment(GetType())}/{action}";
+        route ??= $"api/{AdminServiceModule.Name(GetType())}/{action}";
         var httpContext = new HttpContextAccessor().HttpContext;
         if (httpContext != null)
         {
@@ -123,7 +122,7 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
     protected Task<long> RequireReadApplicationAsync(string action, string httpMethod = "POST")
     {
         return ApplicationReadGuard.RequireAsync(Repository.Context,
-            $"api/{AdminApiRouteNaming.ControllerRouteSegment(GetType())}/{action}", httpMethod);
+            $"api/{AdminServiceModule.Name(GetType())}/{action}", httpMethod);
     }
 
     /// <summary>管理端分页、详情与导出读路径需要可见禁用记录以便复核或重新启用；下拉选择器仍仅返回启用项。</summary>
@@ -188,7 +187,7 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
     /// <summary>按应用范围和乐观锁版本软删除记录。</summary>
     protected async Task InnerDeleteAsync(BaseDeleteRequest input)
     {
-        // body 为字面 null 时绑定不产生 ModelState 错误（动态 API 无 [ApiController]），统一拦截为参数校验失败
+        // 服务独立校验空请求，覆盖内部调用与 HTTP 请求。
         if (input is null) throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
 
         var applicationId = await RequireMutationApplicationAsync(CrudActionRoutes.Delete);
@@ -281,7 +280,7 @@ public class BaseService<T> : IAdminApiController where T : EntityBasic, new()
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    protected async Task<T?> InnerGetAsync([FromQuery] BaseIdRequest input)
+    protected async Task<T?> InnerGetAsync(BaseIdRequest input)
     {
         var entity = await (await ReadQueryAsync(CrudActionRoutes.Detail, "GET")).Where(u => u.Id == input.Id).FirstAsync();
         if (entity == null && ApplicationReadQuery.Supports(typeof(T))) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);

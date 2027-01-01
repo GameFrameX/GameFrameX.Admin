@@ -22,7 +22,6 @@ namespace GameFrameX.Application.NoticeCenter.GameMailCampaign;
 /// <para>Draft/明确拒绝的 Failed 可编辑发布；调用前持久化 Publishing/Revoking 占位，未知结果须核对游戏服记录，不自动重试；Published 仅可撤回，Revoked 不可逆。</para>
 /// <para>与既有 <c>GameMailService</c>（直发 post_mail）是两套独立系统，不合并。</para>
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameMailCampaignService
     : GenericCrudService<GameMailCampaignEntity,
         AddGameMailCampaignEntityRequest, UpdateGameMailCampaignEntityRequest,
@@ -57,11 +56,8 @@ public class GameMailCampaignService
     /// <summary>
     /// 运营邮件活动详情与列表共享有效区服归属判定，跨应用、无归属或父区服已跨应用/软删的记录均按不存在返回 404。
     /// </summary>
-    [HttpGet(CrudActionRoutes.Detail)]
-    [ApiDescriptionSettings(Name = "Detail")]
     [Core.Authorization.ApplicationReadAction]
-    [DisplayName("获取运营邮件活动详情")]
-    public override async Task<GameMailCampaignResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public override async Task<GameMailCampaignResponse> GetAsync(BaseIdRequest input)
     {
         var applicationId = await Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameMailCampaign/detail", "GET");
         return await Core.Service.Application.ApplicationReadQuery.Apply(Repository.AsQueryable(), applicationId)
@@ -120,7 +116,6 @@ public class GameMailCampaignService
     /// <summary>
     /// 删除：仅 Draft/Failed 可删除（Published/Revoked 主体不可删）。
     /// </summary>
-    [DisplayName("删除邮件活动")]
     public override async Task DeleteAsync(BaseDeleteRequest input)
     {
         var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameMailCampaign/delete");
@@ -136,8 +131,6 @@ public class GameMailCampaignService
     /// <summary>
     /// 预览前校验当前应用、独立预览动作及全部收件关联；调用 Server preview，不落库、不改状态。
     /// </summary>
-    [HttpPost]
-    [ApiDescriptionSettings(Name = "Preview")]
     [Core.Authorization.ApplicationReadAction]
     public async Task<PreviewMailCampaignEntityResponse> PreviewAsync(PreviewMailCampaignEntityRequest input)
     {
@@ -162,8 +155,6 @@ public class GameMailCampaignService
     /// 发布前原子占位；成功保留游戏服回执，明确参数拒绝可修正重试，网络或未知结果保留 Publishing 待核对。
     /// <para>仅 Draft/Failed 可发布；进程中断或本地回写失败不释放发送权。</para>
     /// </summary>
-    [HttpPost]
-    [ApiDescriptionSettings(Name = "Publish")]
     public async Task<PublishMailCampaignEntityResponse> PublishAsync(PublishMailCampaignEntityRequest input)
     {
         var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameMailCampaign/publish");
@@ -235,8 +226,6 @@ public class GameMailCampaignService
     /// <summary>
     /// 撤回 Campaign：调用 Server revoke。仅 Published 可撤回（撤回不可逆，已发放资产不回滚）。Ok 时回写 RevokedTime/RevokeOperator 并置 Revoked。
     /// </summary>
-    [HttpPost]
-    [ApiDescriptionSettings(Name = "Revoke")]
     public async Task<RevokeMailCampaignEntityResponse> RevokeAsync(RevokeMailCampaignEntityRequest input)
     {
         var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameMailCampaign/revoke");
@@ -290,9 +279,6 @@ public class GameMailCampaignService
     /// 经 Online 统一下发当前 Campaign（来源 change / vault: .7，方案C）：转调 OnlineLiveOpsDispatchService 单一入口（publish_mail_campaign 通道）。
     /// <para>邮件不重复下发：单一入口只收 Published（同目标 ServerId==AreaId 合并返回首次发布回执）；Draft/Failed/Revoked 拒绝并指引走本服务 publish 链路。</para>
     /// </summary>
-    [HttpPost("dispatchOnline")]
-    [ApiDescriptionSettings(Name = "DispatchOnline")]
-    [DisplayName("经Online统一下发")]
     public Task<OnlineLiveOpsDispatchResponse> DispatchOnlineAsync(OnlineLiveOpsSourceDispatchRequest input)
     {
         return _dispatchService.DispatchAsync(new OnlineLiveOpsDispatchRequest

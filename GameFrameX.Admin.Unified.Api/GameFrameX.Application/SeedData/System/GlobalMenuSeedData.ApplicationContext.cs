@@ -109,7 +109,7 @@ public partial class GlobalMenuSeedData
                 Key = "gamePlayerOrder:export",
                 Pid = StableSeedId.Menu("route:gamePlayerOrder"),
                 Type = MenuTypeEnum.Button,
-                Permission = MenuSeedRouteName.Of<GamePlayerOrderService>(nameof(GamePlayerOrderService.ExportAsync)),
+                Permission = MenuSeedRouteName.Of<GamePlayerOrderController>(nameof(GamePlayerOrderController.ExportAsync)),
                 Title = "导出订单",
                 IsHide = false,
                 IsKeepAlive = true,

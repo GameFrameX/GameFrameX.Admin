@@ -428,7 +428,7 @@ internal sealed class MonitorLoggingFilter : IAsyncActionFilter, IOrderedFilter
     /// <summary>
     /// 从特性路由模板解析 action 路由段（如 api/systemAuth/userInfo → userInfo）。
     /// 三表分流（lesson 2026-07-11）以该值为判据：userInfo/logout 命中进 visit 表。
-    /// ponytail: 模板解析只认字面段、忽略尾部参数段（{id}），与 AdminApiRouteRules 生成的常规模板一致；
+    /// ponytail: 模板解析只认字面段、忽略尾部参数段（{id}），与 MVC 控制器模板一致；
     /// 非常规模板回退到 RouteValues["action"]。
     /// </summary>
     private static string ResolveActionRouteSegment(ControllerActionDescriptor descriptor)

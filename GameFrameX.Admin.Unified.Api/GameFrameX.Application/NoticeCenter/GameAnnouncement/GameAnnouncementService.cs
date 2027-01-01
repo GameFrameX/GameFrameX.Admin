@@ -10,7 +10,6 @@ namespace GameFrameX.Application.NoticeCenter.GameAnnouncement;
 /// <summary>
 /// 游戏公告服务
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameAnnouncementService : GenericCrudService<Entity.Business.Game.Announcement.GameAnnouncementEntity, AddGameAnnouncementEntityRequest, UpdateGameAnnouncementEntityRequest, GameAnnouncementResponse, PageGameAnnouncementEntityRequest>
 {
     private const string DefaultLanguage = "default";
@@ -79,9 +78,6 @@ public class GameAnnouncementService : GenericCrudService<Entity.Business.Game.A
     /// 经 Online 统一下发当前公告（来源 change C343 / vault:C8 S7.7）：转调 OnlineLiveOpsDispatchService 单一入口（pushAnnouncement 通道），
     /// 来源类型固定注入 Announcement，存在性 / 应用归属 / 作用域校验在单一入口完成。
     /// </summary>
-    [HttpPost("dispatchOnline")]
-    [ApiDescriptionSettings(Name = "DispatchOnline")]
-    [DisplayName("经Online统一下发")]
     public Task<OnlineLiveOpsDispatchResponse> DispatchOnlineAsync(OnlineLiveOpsSourceDispatchRequest input)
     {
         return _dispatchService.DispatchAsync(new OnlineLiveOpsDispatchRequest

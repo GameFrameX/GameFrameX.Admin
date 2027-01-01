@@ -14,8 +14,7 @@ namespace GameFrameX.Application.GmCenter.Asset;
 /// <c>Reason</c> 必填进审计；幂等键由服务端按业务单号规则生成（见 <see cref="ResolveBusinessOrderNumber"/>）。
 /// </para>
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 135)]
-public class OnlineAssetGrantCommandService : IAdminApiController
+public class OnlineAssetGrantCommandService
 {
     /// <summary>
     /// 资产发放命令的 Online 管理 action 名（vault: 统一发放入口；mock 先行，联调以 vault 详表为准）。
@@ -59,9 +58,6 @@ public class OnlineAssetGrantCommandService : IAdminApiController
     /// </summary>
     /// <param name="input">作用域（必填）+ 目标玩家 + 发放明细 + 理由（必填）+ 可选业务单号。</param>
     /// <returns>Online 首次执行结果（交易 Id / 幂等键 / 状态 / 时间）。</returns>
-    [HttpPost("grant")]
-    [ApiDescriptionSettings(Name = "Grant")]
-    [DisplayName("Online资产人工发放")]
     public async Task<OnlineAssetGrantAckResponse> GrantAsync(OnlineAssetGrantRequest input)
     {
         await _applicationMutationAuthorizer.RequireAreaAsync("api/onlineAssetGrantCommand/grant", input.ServerId);
@@ -92,9 +88,6 @@ public class OnlineAssetGrantCommandService : IAdminApiController
     /// </summary>
     /// <param name="input">作用域（必填）+ 目标玩家 + 被撤销交易 Id + 理由（必填）+ 可选业务单号。</param>
     /// <returns>Online 首次执行结果。</returns>
-    [HttpPost("revoke")]
-    [ApiDescriptionSettings(Name = "Revoke")]
-    [DisplayName("Online资产人工撤销")]
     public async Task<OnlineAssetGrantAckResponse> RevokeAsync(OnlineAssetRevokeRequest input)
     {
         await _applicationMutationAuthorizer.RequireAreaAsync("api/onlineAssetGrantCommand/revoke", input.ServerId);

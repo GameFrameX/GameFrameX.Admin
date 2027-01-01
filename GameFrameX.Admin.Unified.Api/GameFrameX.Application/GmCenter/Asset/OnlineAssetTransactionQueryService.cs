@@ -10,8 +10,7 @@ namespace GameFrameX.Application.GmCenter.Asset;
 /// <para>按 TransactionId 反查交易全字段（IdempotencyKey、来源、原因、业务单号、操作者、Grant 明细、时间）；
 /// Admin 端点为 GET + <c>[FromQuery]</c> 复杂查询对象，Online 侧查询经 POST 通道携带 body。</para>
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 133)]
-public class OnlineAssetTransactionQueryService : IAdminApiController
+public class OnlineAssetTransactionQueryService
 {
     /// <summary>
     /// 交易详情查询 action 名（mock 先行，联调以 vault 详表为准）。
@@ -35,13 +34,10 @@ public class OnlineAssetTransactionQueryService : IAdminApiController
     /// <summary>
     /// 交易详情查询：按 TransactionId 返回交易/Grant 全字段（变更来源完整可查的 Admin 展示半边）。
     /// </summary>
-    /// <param name="input">作用域（必填）+ 交易 Id（GET 查询对象，[FromQuery] 绑定）。</param>
+    /// <param name="input">作用域（必填）+ 交易 Id（GET 查询对象，绑定）。</param>
     /// <returns>交易详情（含 Grant 明细列表）。</returns>
-    [HttpGet(CrudActionRoutes.Detail)]
-    [ApiDescriptionSettings(Name = "Detail")]
-    [DisplayName("资产交易详情查询")]
     [Core.Authorization.ApplicationReadAction]
-    public async Task<OnlineAssetTransactionDetailResponse> DetailAsync([FromQuery] OnlineAssetTransactionDetailRequest input)
+    public async Task<OnlineAssetTransactionDetailResponse> DetailAsync(OnlineAssetTransactionDetailRequest input)
     {
         if (string.IsNullOrWhiteSpace(input.TransactionId))
             // DTO [Required] 之外的兜底（GET 查询对象绑定不走 ApiController 自动 400）。

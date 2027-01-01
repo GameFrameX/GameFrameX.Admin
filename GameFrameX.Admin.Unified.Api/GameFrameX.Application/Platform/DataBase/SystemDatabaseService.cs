@@ -11,9 +11,7 @@ namespace GameFrameX.Application.Platform.DataBase;
 /// <summary>
 /// 系统数据库管理服务
 /// </summary>
-[PlatformScoped]
-[ApiDescriptionSettings(Order = 250)]
-public class SystemDatabaseService : IAdminApiController
+public class SystemDatabaseService
 {
     private readonly ISqlSugarClient _db;
     private readonly IConfiguration _configuration;
@@ -40,7 +38,6 @@ public class SystemDatabaseService : IAdminApiController
     /// 获取库列表
     /// </summary>
     /// <returns></returns>
-    [DisplayName("获取库列表")]
     public List<string> GetList()
     {
         var connectionConfig = LoadMainConnectionConfig();
@@ -52,9 +49,7 @@ public class SystemDatabaseService : IAdminApiController
     /// </summary>
     /// <param name="input">查询条件（表名 + ConfigId）</param>
     /// <returns></returns>
-    [DisplayName("获取字段列表")]
-    [HttpGet("columnList")]
-    public List<DbColumnResponse> GetColumnList([FromQuery] GetColumnListRequest input)
+    public List<DbColumnResponse> GetColumnList(GetColumnListRequest input)
     {
         var db = _db.GetDatabaseScope(input.ConfigId);
         if (string.IsNullOrWhiteSpace(input.TableName)) return new List<DbColumnResponse>();
@@ -68,7 +63,6 @@ public class SystemDatabaseService : IAdminApiController
     /// </summary>
     /// <param name="configId"></param>
     /// <returns></returns>
-    [DisplayName("获取数据库数据类型列表")]
     public List<string> GetDbTypeList(string configId = SqlSugarConst.MainConfigId)
     {
         var db = _db.GetDatabaseScope(configId);
@@ -79,9 +73,6 @@ public class SystemDatabaseService : IAdminApiController
     /// 增加列
     /// </summary>
     /// <param name="input"></param>
-    [ApiDescriptionSettings(Name = "AddColumn")]
-    [HttpPost]
-    [DisplayName("增加列")]
     public void AddColumn(DbColumnRequest input)
     {
         EnsurePlatformScopedTable(input.ConfigId, input.TableName);
@@ -106,9 +97,6 @@ public class SystemDatabaseService : IAdminApiController
     /// 删除列
     /// </summary>
     /// <param name="input"></param>
-    [ApiDescriptionSettings(Name = "DeleteColumn")]
-    [HttpPost]
-    [DisplayName("删除列")]
     public void DeleteColumn(DeleteDbColumnRequest input)
     {
         EnsurePlatformScopedTable(input.ConfigId, input.TableName);
@@ -120,9 +108,6 @@ public class SystemDatabaseService : IAdminApiController
     /// 编辑列
     /// </summary>
     /// <param name="input"></param>
-    [ApiDescriptionSettings(Name = "UpdateColumn")]
-    [HttpPost]
-    [DisplayName("编辑列")]
     public void UpdateColumn(UpdateDbColumnRequest input)
     {
         EnsurePlatformScopedTable(input.ConfigId, input.TableName);
@@ -139,7 +124,6 @@ public class SystemDatabaseService : IAdminApiController
     /// </summary>
     /// <param name="configId">ConfigId</param>
     /// <returns></returns>
-    [DisplayName("获取表列表")]
     public List<DbTableInfo> GetTableList(string configId = SqlSugarConst.MainConfigId)
     {
         var db = _db.GetDatabaseScope(configId);
@@ -150,9 +134,6 @@ public class SystemDatabaseService : IAdminApiController
     /// 增加表
     /// </summary>
     /// <param name="input"></param>
-    [ApiDescriptionSettings(Name = "AddTable")]
-    [HttpPost]
-    [DisplayName("增加表")]
     public void AddTable(DbTableRequest input)
     {
         EnsurePlatformScopedTable(input.ConfigId, input.TableName);
@@ -206,9 +187,6 @@ public class SystemDatabaseService : IAdminApiController
     /// 删除表
     /// </summary>
     /// <param name="input"></param>
-    [ApiDescriptionSettings(Name = "DeleteTable")]
-    [HttpPost]
-    [DisplayName("删除表")]
     public void DeleteTable(DeleteDbTableRequest input)
     {
         EnsurePlatformScopedTable(input.ConfigId, input.TableName);
@@ -220,9 +198,6 @@ public class SystemDatabaseService : IAdminApiController
     /// 编辑表
     /// </summary>
     /// <param name="input"></param>
-    [ApiDescriptionSettings(Name = "UpdateTable")]
-    [HttpPost]
-    [DisplayName("编辑表")]
     public void UpdateTable(UpdateDbTableRequest input)
     {
         EnsurePlatformScopedTable(input.ConfigId, input.OldTableName);

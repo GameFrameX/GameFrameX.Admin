@@ -6,7 +6,6 @@ namespace GameFrameX.Application.CommerceCenter.GameCommodity;
 /// <summary>
 /// 游戏商品交易服务
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameCommodityService
     : GenericCrudService<GameCommodityEntity,
         AddGameCommodityEntityRequest, UpdateGameCommodityEntityRequest,

@@ -1,3 +1,4 @@
+using GamePlayerOrderController = GameFrameX.Client.Api.GamePlayerOrder.GamePlayerOrderController;
 using GameFrameX.Client.Api.GamePlayerOrder;
 using GameFrameX.Core.Service.Business;
 using GameFrameX.Client.Api.Middleware;

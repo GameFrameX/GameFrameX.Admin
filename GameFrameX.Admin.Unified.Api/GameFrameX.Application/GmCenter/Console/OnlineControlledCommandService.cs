@@ -25,8 +25,7 @@ namespace GameFrameX.Application.GmCenter.Console;
 /// 审计经 MonitorLogging 全 action 自动落库 + Online 侧审计事件双通道留痕。
 /// </para>
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 139)]
-public class OnlineControlledCommandService : IAdminApiController
+public class OnlineControlledCommandService
 {
     /// <summary>
     /// 命令路由解析结果（action 名 + 目标标识 + 开关方向；单向命令方向为 null）。
@@ -87,9 +86,6 @@ public class OnlineControlledCommandService : IAdminApiController
     /// </summary>
     /// <param name="input">作用域（必填）+ 命令（严格四值）+ 目标标识 + 方向（开关型命令）+ 原因 + 复核人（均必填项见 DTO 注释）。</param>
     /// <returns>Online 首次执行结果回执（命令/目标/幂等键/状态/时间/摘要）。</returns>
-    [HttpPost("execute")]
-    [ApiDescriptionSettings(Name = "Execute")]
-    [DisplayName("执行Online受控操作命令")]
     public async Task<OnlineControlledCommandAckResponse> ExecuteAsync(OnlineControlledCommandRequest input)
     {
         var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(_database, "api/onlineControlledCommand/execute");

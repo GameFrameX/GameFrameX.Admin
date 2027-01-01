@@ -8,7 +8,6 @@ namespace GameFrameX.Application.ClientDelivery.Device.DeviceGroup;
 /// 设备码分组服务。
 /// <para>分组绑定主库中真实存在的设备。</para>
 /// </summary>
-[ApiDescriptionSettings(Order = 100)]
 public class DeviceGroupService : GenericCrudSelectService<GameAppDeviceGroupEntity, AddDeviceGroupRequest, UpdateDeviceGroupRequest, DeviceGroupResponse, DeviceGroupRequest>
 {
     /// <summary>
@@ -25,7 +24,6 @@ public class DeviceGroupService : GenericCrudSelectService<GameAppDeviceGroupEnt
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [DisplayName("新增设备分组")]
     public override async Task<DeviceGroupResponse> AddAsync(AddDeviceGroupRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/deviceGroup/add");
@@ -102,7 +100,6 @@ public class DeviceGroupService : GenericCrudSelectService<GameAppDeviceGroupEnt
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [NonAction]
     public async Task<DeviceGroupResponse> GetDetailAsync(BaseIdRequest input)
     {
         var deviceGroup = await Repository.GetByIdAsync(input.Id);
@@ -138,9 +135,6 @@ public class DeviceGroupService : GenericCrudSelectService<GameAppDeviceGroupEnt
     /// <summary>
     /// 获取主库选择器列表。
     /// </summary>
-    [HttpPost(CrudActionRoutes.Select)]
-    [ApiDescriptionSettings(Name = "Select")]
-    [DisplayName("查询设备分组选项")]
     public override async Task<List<BaseSelectPageResponse>> SelectAsync(BaseSelectPageRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/deviceGroup/select");

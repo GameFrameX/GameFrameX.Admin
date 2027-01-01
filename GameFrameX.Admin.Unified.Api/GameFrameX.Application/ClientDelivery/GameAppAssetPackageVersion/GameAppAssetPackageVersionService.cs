@@ -11,7 +11,6 @@ namespace GameFrameX.Application.ClientDelivery.GameAppAssetPackageVersion;
 /// <summary>
 /// 资源包版本服务
 /// </summary>
-[ApiDescriptionSettings(ClientConst.GroupName, Order = 100)]
 public class GameAppAssetPackageVersionService : GenericCrudService<Entity.Business.Game.Release.GameAppAssetPackageVersionEntity, AddGameAppAssetPackageVersionRequest, UpdateGameAppAssetPackageVersionRequest, GameAppAssetPackageVersionResponse, PageGameAppAssetPackageVersionRequest>
 {
     protected readonly SqlSugarRepository<Entity.Business.Game.Release.GameAppAssetPackageVersionHistoryEntity> RepositoryAssetPackageVersionHistory;
@@ -82,9 +81,6 @@ public class GameAppAssetPackageVersionService : GenericCrudService<Entity.Busin
     /// 获取当前分包下可选的资源版本列表。
     /// </summary>
     [Core.Authorization.ApplicationReadAction]
-    [HttpPost(CrudActionRoutes.Select)]
-    [ApiDescriptionSettings(Name = "Select")]
-    [DisplayName("查询资源包版本选项")]
     public async Task<List<BaseSelectPageResponse>> SelectAsync(PageGameAppAssetPackageVersionSelectRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameAppAssetPackageVersion/select");
@@ -186,8 +182,6 @@ public class GameAppAssetPackageVersionService : GenericCrudService<Entity.Busin
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [HttpPost]
-    [ApiDescriptionSettings(Name = "Return")]
     // C368：方法名与基类 CRUD UpdateAsync 同名构成双路由重载（update/return），MenuSeedRouteName.Of 按方法名
     // 推导无法消歧；按语义（回退）改名，路由经 Name="Return" 保持 api/.../return 不变。
     public async Task ReturnAsync(GameAppAssetPackageVersionReturnByIdRequest input)

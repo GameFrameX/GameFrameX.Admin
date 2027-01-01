@@ -6,7 +6,6 @@ namespace GameFrameX.Application.CommerceCenter.GameRedeemCodeChannel;
 /// <summary>
 /// 兑换码渠道服务
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameRedeemCodeChannelService
     : GenericCrudSelectService<GameRedeemCodeChannelEntity,
         AddGameRedeemCodeChannelEntityRequest, UpdateGameRedeemCodeChannelEntityRequest,

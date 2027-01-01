@@ -10,8 +10,6 @@ namespace GameFrameX.Core.Service.User;
 /// <summary>
 /// 用户服务
 /// </summary>
-[PlatformScoped]
-[ApiDescriptionSettings(Order = 490)]
 public class UserService : BaseSystemService
 {
     private readonly SqlSugarRepository<UserEntity> _userRepository;
@@ -45,8 +43,6 @@ public class UserService : BaseSystemService
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [DisplayName("获取用户分页列表")]
-    [ApiDescriptionSettings(Name = "Page")]
     public async Task<SqlSugarPagedList<UserResponse>> PageAsync(PageUserRequest input)
     {
         return await _userRepository.AsQueryable().ClearFilter<ISafeEnabledFilter>()
@@ -64,10 +60,6 @@ public class UserService : BaseSystemService
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [SqlSugarTransaction]
-    [ApiDescriptionSettings(Name = "Add")]
-    [HttpPost]
-    [DisplayName("增加用户")]
     public async Task<long> AddUserAsync(AddUserRequest input)
     {
         var isExist = await _userRepository.AsQueryable().Filter(null, true).AnyAsync(u => u.Account == input.Account);
@@ -90,10 +82,6 @@ public class UserService : BaseSystemService
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [SqlSugarTransaction]
-    [ApiDescriptionSettings(Name = "Update")]
-    [HttpPost]
-    [DisplayName("更新用户")]
     public async Task UpdateUserAsync(UpdateUserRequest input)
     {
         if (await _userRepository.AsQueryable().Filter(null, true).AnyAsync(u => u.Account == input.Account && u.Id != input.Id)) throw BusinessError.Oh(SystemUserErrorCode.AccountAlreadyExists);
@@ -124,10 +112,6 @@ public class UserService : BaseSystemService
     /// <param name="input">目标账号 / Target account</param>
     /// <returns>异步任务 / Async task</returns>
     /// <exception cref="GameFrameX.Core.Exceptions.BusinessException">账号不存在、目标是超管或本人时抛出 / Thrown when the account is missing or the target is the super administrator or the caller itself</exception>
-    [SqlSugarTransaction]
-    [ApiDescriptionSettings(Name = "Delete")]
-    [HttpPost]
-    [DisplayName("删除用户")]
     public async Task DeleteUserAsync(DeleteUserRequest input)
     {
         await _transactionRunner.ExecuteAsync(async () =>
@@ -177,9 +161,6 @@ public class UserService : BaseSystemService
     /// 查看用户基本信息。仅作用于当前登录账号本人。
     /// </summary>
     /// <returns>当前登录账号的基本信息，未找到时为 null / Basic information of the logged-in account, or null when not found</returns>
-    [AuthenticatedOnly]
-    [DisplayName("查看用户基本信息")]
-    [ApiDescriptionSettings(Name = "GetBaseInfo")]
     public async Task<UserResponse> GetBaseInfoAsync()
     {
         var user = await _userRepository.GetFirstAsync(u => u.Id == CurrentUserContext.UserId);
@@ -194,10 +175,6 @@ public class UserService : BaseSystemService
     /// <param name="input">本人资料的可修改字段 / Editable profile fields of the current account</param>
     /// <returns>受影响行数 / Number of affected rows</returns>
     /// <exception cref="GameFrameX.Core.Exceptions.BusinessException">当前登录账号不存在时抛出 / Thrown when the logged-in account does not exist</exception>
-    [AuthenticatedOnly]
-    [ApiDescriptionSettings(Name = "BaseInfo")]
-    [HttpPost]
-    [DisplayName("更新用户基本信息")]
     public async Task<int> UpdateBaseInfoAsync(UpdateBaseInfoRequest input)
     {
         // 关键逻辑：目标行只取登录态对应的账号，入参中的 Id 不生效，防止改写他人资料。
@@ -216,8 +193,6 @@ public class UserService : BaseSystemService
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [DisplayName("设置用户状态")]
-    [ApiDescriptionSettings(Name = "SetStatus")]
     public async Task<int> SetStatusAsync(UserRequest input)
     {
         var user = await _userRepository.AsQueryable().ClearFilter<ISafeEnabledFilter>()
@@ -233,8 +208,6 @@ public class UserService : BaseSystemService
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [DisplayName("授权用户角色")]
-    [ApiDescriptionSettings(Name = "GrantRole")]
     public async Task GrantRoleAsync(UserRoleRequest input)
     {
         //var user = await _userRepository.GetFirstAsync(u => u.Id == input.UserId) ?? throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
@@ -250,9 +223,6 @@ public class UserService : BaseSystemService
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [AuthenticatedOnly]
-    [DisplayName("修改用户密码")]
-    [ApiDescriptionSettings(Name = "ChangePwd")]
     public async Task<int> ChangePwdAsync(ChangePwdRequest input)
     {
         var user = await _userRepository.GetFirstAsync(u => u.Id == CurrentUserContext.UserId) ?? throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
@@ -274,8 +244,6 @@ public class UserService : BaseSystemService
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [DisplayName("重置用户密码")]
-    [ApiDescriptionSettings(Name = "ResetPwd")]
     public async Task<HttpJsonResultData<ResetPwdResponse>> ResetPwdAsync(ResetPwdUserRequest input)
     {
         var user = await _userRepository.GetFirstAsync(u => u.Id == input.Id) ?? throw BusinessError.Oh(SystemUserErrorCode.AccountNotFound);
@@ -293,8 +261,6 @@ public class UserService : BaseSystemService
     /// </summary>
     /// <param name="userId"></param>
     /// <returns></returns>
-    [DisplayName("获取用户拥有角色集合")]
-    [ApiDescriptionSettings(Name = "GetOwnRoleList")]
     public async Task<List<long>> GetOwnRoleListAsync(long userId)
     {
         return await _userRoleService.GetUserRoleIdListAsync(userId);

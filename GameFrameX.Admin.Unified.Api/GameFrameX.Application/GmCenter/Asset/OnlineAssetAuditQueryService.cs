@@ -10,8 +10,7 @@ namespace GameFrameX.Application.GmCenter.Asset;
 /// <para>命令审计行（操作者/命令类型/目标玩家/时间窗）实时透传 Online；Admin 侧审计另有
 /// MonitorLogging 全 action 自动落库（LogOperationEntity），本服务覆盖「按 Online 命令语义反查」的展示半边。</para>
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 134)]
-public class OnlineAssetAuditQueryService : IAdminApiController
+public class OnlineAssetAuditQueryService
 {
     /// <summary>
     /// 资产审计查询 action 名（mock 先行，联调以 vault 详表为准）。
@@ -37,9 +36,6 @@ public class OnlineAssetAuditQueryService : IAdminApiController
     /// </summary>
     /// <param name="input">作用域（必填）+ 操作者/玩家/命令类型/时间窗过滤 + 游标。</param>
     /// <returns>审计行 + 下一页游标。</returns>
-    [HttpPost(CrudActionRoutes.Page)]
-    [ApiDescriptionSettings(Name = "Page")]
-    [DisplayName("资产审计分页查询")]
     [Core.Authorization.ApplicationReadAction]
     public async Task<OnlineAssetAuditPageResponse> PageAsync(PageOnlineAssetAuditRequest input)
     {

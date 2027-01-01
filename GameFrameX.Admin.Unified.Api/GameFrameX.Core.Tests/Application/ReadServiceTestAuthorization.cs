@@ -65,14 +65,9 @@ internal sealed class ReadServiceTestAuthorization : IDisposable
     // Resolve the verb from the same action and route convention as the Admin host.
     internal static string Method(string route)
     {
-        var controller = route.Split('/')[1];
-        var type = new[] { typeof(IAdminApiController).Assembly, typeof(GameAreaService).Assembly }
-            .SelectMany(assembly => assembly.GetExportedTypes())
-            .Single(candidate => typeof(IAdminApiController).IsAssignableFrom(candidate)
-                                 && AdminApiRouteNaming.ControllerRouteSegment(candidate).Equals(controller, StringComparison.OrdinalIgnoreCase));
-        var action = type.GetMethods().Single(method => !method.IsSpecialName && method.DeclaringType != typeof(object)
-                                                                              && AdminApiRouteNaming.BuildRoutePath(type, method).Equals(route, StringComparison.OrdinalIgnoreCase));
-        return action.GetCustomAttribute<HttpMethodAttribute>(true)?.HttpMethods.Single() ?? AdminApiRouteNaming.GetDefaultHttpMethod(action);
+        var action = Architecture.AdminEndpointGoldenSnapshotTests.Actions.Value.Single(candidate =>
+            string.Equals(candidate.AttributeRouteInfo?.Template, route, StringComparison.OrdinalIgnoreCase));
+        return action.MethodInfo.GetCustomAttribute<HttpMethodAttribute>()!.HttpMethods.Single();
     }
 
     internal void Enter(string route)

@@ -82,7 +82,7 @@ public partial class GlobalMenuSeedData
                 Path = null,
                 Component = null,
                 Redirect = null,
-                Permission = MenuSeedRouteName.Of<GameHomeService>(nameof(GameHomeService.GetOnlineAsync)),
+                Permission = MenuSeedRouteName.Of<GameHomeController>(nameof(GameHomeController.GetOnlineAsync)),
                 Title = "查询在线玩家",
                 TitleCode = null,
                 Icon = null,

@@ -9,9 +9,7 @@ namespace GameFrameX.Core.Service.PlatformCaptcha;
 /// 平台图形验证码配置服务。
 /// <para>宿主表说明：本服务不持有独立宿主表，共享主库 SystemConfigEntity（system_config 表），以 Code 分区行 <c>platform_captcha_config</c>（PlatformCaptchaConfigConstants.ConfigCode）存储本域配置 JSON。Platform* 前缀指平台级配置域，名实相符保留类名。</para>
 /// </summary>
-[PlatformScoped]
-[ApiDescriptionSettings(Order = 442)]
-public sealed class PlatformCaptchaConfigService : IAdminApiController
+public sealed class PlatformCaptchaConfigService
 {
     private readonly SqlSugarRepository<SystemConfigEntity> _systemConfigRepository;
     private readonly SystemConfigService _systemConfigService;
@@ -30,8 +28,6 @@ public sealed class PlatformCaptchaConfigService : IAdminApiController
     /// <summary>
     /// 获取平台图形验证码配置详情。
     /// </summary>
-    [ApiDescriptionSettings(Name = "Detail")]
-    [DisplayName("获取平台图形验证码配置详情")]
     public async Task<PlatformCaptchaConfigResponse> DetailAsync()
     {
         var config = await _systemConfigRepository.GetFirstAsync(u => u.Code == PlatformCaptchaConfigConstants.ConfigCode);
@@ -48,10 +44,6 @@ public sealed class PlatformCaptchaConfigService : IAdminApiController
     /// 采用乐观并发：以读取时的完整 <see cref="SystemConfigEntity.Value"/> 作为比较基准执行条件更新，
     /// 受影响行数为 0 表示期间有并发写入，重读后重算版本并重试，保证版本号在并发下严格单调递增。
     /// </summary>
-    [ApiDescriptionSettings(Name = "Update")]
-    [HttpPost]
-    [DisplayName("更新平台图形验证码配置")]
-    [SqlSugarTransaction]
     public async Task UpdateAsync(PlatformCaptchaConfigUpdateRequest input)
     {
         const int maxAttempts = 8;

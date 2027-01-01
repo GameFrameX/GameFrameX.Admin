@@ -6,7 +6,6 @@ namespace GameFrameX.Application.CommerceCenter.GameGoods;
 /// <summary>
 /// 游戏资源服务
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameGoodsService
     : GenericCrudSelectService<GameGoodsEntity,
         AddGameGoodsEntityRequest, UpdateGameGoodsEntityRequest,
@@ -48,9 +47,6 @@ public class GameGoodsService
     /// <summary>
     /// 获取物品选择列表（含分类信息）
     /// </summary>
-    [HttpPost(CrudActionRoutes.SelectString)]
-    [ApiDescriptionSettings(Name = "SelectString")]
-    [DisplayName("查询商品选项")]
     public override async Task<List<BaseSelectPageStringResponse>> SelectStringAsync(BaseSelectPageRequest input)
     {
         var applicationId = await Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameGoods/selectString");

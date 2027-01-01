@@ -10,8 +10,7 @@ using GameFrameX.Entity.Enum;
 namespace GameFrameX.Application.ServerCenter.GameAreaProvision;
 
 /// <summary>开服向导：禁用行落库、创建容器、登记 Online 开服锚点，最后启用。</summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 110)]
-public sealed class GameAreaProvisionService : IAdminApiController
+public sealed class GameAreaProvisionService
 {
     // 单宿主内串行编排；跨宿主以主键唯一、稳定容器名称、ServerId 注册幂等和行版本兜底。
     private static readonly SemaphoreSlim ExecutionGate = new(1, 1);
@@ -30,8 +29,6 @@ public sealed class GameAreaProvisionService : IAdminApiController
     }
 
     /// <summary>获取可选模板（包含禁用行，但不包含已软删行）。</summary>
-    [HttpGet("templates")]
-    [DisplayName("开服模板")]
     public async Task<List<GameAreaProvisionTemplateResponse>> TemplatesAsync()
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(_repository.Context, "api/gameAreaProvision/templates", "GET");
@@ -40,9 +37,7 @@ public sealed class GameAreaProvisionService : IAdminApiController
     }
 
     /// <summary>预览显式克隆字段及必须填写的差异字段，不复制状态与运行时标识。</summary>
-    [HttpGet("preview")]
-    [DisplayName("预览开服配置")]
-    public async Task<GameAreaProvisionPreviewResponse> PreviewAsync([FromQuery] BaseIdRequest input)
+    public async Task<GameAreaProvisionPreviewResponse> PreviewAsync(BaseIdRequest input)
     {
         ValidateIdentifier(input);
         var template = await RequireReadAreaAsync(input.Id, "api/gameAreaProvision/preview");
@@ -60,8 +55,6 @@ public sealed class GameAreaProvisionService : IAdminApiController
     }
 
     /// <summary>以新区服编号为幂等键创建禁用行；同编号但参数不同的请求拒绝覆盖。</summary>
-    [HttpPost("create")]
-    [DisplayName("创建开服区服")]
     public async Task<GameAreaProvisionStatusResponse> CreateAsync(GameAreaProvisionCreateRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(_repository.Context, "api/gameAreaProvision/create");
@@ -123,8 +116,6 @@ public sealed class GameAreaProvisionService : IAdminApiController
     }
 
     /// <summary>从尚未完成的步骤继续，失败保留已有事实，绝不提前启用。</summary>
-    [HttpPost("execute")]
-    [DisplayName("执行开服")]
     public async Task<GameAreaProvisionStatusResponse> ExecuteAsync(BaseIdRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(_repository.Context, "api/gameAreaProvision/execute");
@@ -208,9 +199,7 @@ public sealed class GameAreaProvisionService : IAdminApiController
     }
 
     /// <summary>从区服记录和 Online 日历查询四个步骤的事实状态。</summary>
-    [HttpGet("status")]
-    [DisplayName("查询开服状态")]
-    public async Task<GameAreaProvisionStatusResponse> StatusAsync([FromQuery] BaseIdRequest input)
+    public async Task<GameAreaProvisionStatusResponse> StatusAsync(BaseIdRequest input)
     {
         ValidateIdentifier(input);
         var area = await RequireReadAreaAsync(input.Id, "api/gameAreaProvision/status");

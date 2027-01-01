@@ -25,8 +25,7 @@ namespace GameFrameX.Application.GmCenter.Console;
 /// 审计检索宁可失败不可静默缺源。
 /// </para>
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 138)]
-public class OnlineAuditSearchService : IAdminApiController
+public class OnlineAuditSearchService
 {
     /// <summary>
     /// Online 审计事件查询 action 名（mock 先行，联调以 vault C9 详表为准）。
@@ -61,9 +60,6 @@ public class OnlineAuditSearchService : IAdminApiController
     /// </summary>
     /// <param name="input">五维过滤（操作者/对象/作用域/命令类型/时间窗）+ keyset 游标 + 页大小。</param>
     /// <returns>统一审计行（OccurredAt 倒序）+ 下一页游标；HasMore=false 即翻尽。</returns>
-    [HttpPost("page")]
-    [ApiDescriptionSettings(Name = "Page")]
-    [DisplayName("统一审计检索分页")]
     [Core.Authorization.ApplicationReadAction]
     public async Task<PageOnlineAuditSearchResponse> PageAsync(PageOnlineAuditSearchRequest input)
     {

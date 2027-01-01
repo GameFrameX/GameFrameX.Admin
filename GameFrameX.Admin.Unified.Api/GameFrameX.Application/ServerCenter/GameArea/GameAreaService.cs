@@ -11,7 +11,6 @@ namespace GameFrameX.Application.ServerCenter.GameArea;
 /// <summary>
 /// 游戏区服服务
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameAreaService : GenericCrudSelectService<GameAreaEntity, AddGameAreaEntityRequest, UpdateGameAreaEntityRequest, GameAreaResponse, PageGameAreaEntityRequest>
 {
     private readonly SqlSugarRepository<GameAreaClassifyEntity> _classifyRepository;
@@ -112,9 +111,7 @@ public class GameAreaService : GenericCrudSelectService<GameAreaEntity, AddGameA
     /// <summary>
     /// 详情：绕过全局过滤器读取（禁用区服 IsEnabled=false 会被 ISafeEnabledFilter 隐藏，详情页必须可见）。
     /// </summary>
-    [HttpGet(CrudActionRoutes.Detail)]
-    [DisplayName("区服详情")]
-    public override async Task<GameAreaResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public override async Task<GameAreaResponse> GetAsync(BaseIdRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameArea/detail", "GET");
         var entity = await ApplicationReadQuery.Apply(Repository.AsQueryable().Filter(null, true), applicationId)
@@ -183,8 +180,6 @@ public class GameAreaService : GenericCrudSelectService<GameAreaEntity, AddGameA
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [HttpPost]
-    [ApiDescriptionSettings(Name = "DisableDelete")]
     public async Task DisableDeleteAsync(BaseIdRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameArea/disableDelete");
@@ -209,8 +204,6 @@ public class GameAreaService : GenericCrudSelectService<GameAreaEntity, AddGameA
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [HttpPost]
-    [ApiDescriptionSettings(Name = "Open")]
     public async Task OpenAsync(BaseIdRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameArea/open");
@@ -275,8 +268,6 @@ public class GameAreaService : GenericCrudSelectService<GameAreaEntity, AddGameA
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [HttpPost]
-    [ApiDescriptionSettings(Name = "Stop")]
     public async Task StopAsync(BaseIdRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameArea/stop");
@@ -298,8 +289,6 @@ public class GameAreaService : GenericCrudSelectService<GameAreaEntity, AddGameA
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [HttpPost]
-    [ApiDescriptionSettings(Name = "Restart")]
     public async Task RestartAsync(BaseIdRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameArea/restart");

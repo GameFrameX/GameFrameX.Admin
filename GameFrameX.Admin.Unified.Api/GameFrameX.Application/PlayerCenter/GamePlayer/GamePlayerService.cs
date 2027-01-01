@@ -10,7 +10,6 @@ namespace GameFrameX.Application.PlayerCenter.GamePlayer;
 /// <summary>
 /// 游戏角色服务
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GamePlayerService : GenericCrudSelectService<GamePlayerEntity, GamePlayerCreateRequest, GamePlayerUpdateRequest, GamePlayerPageResponse, GamePlayerPageRequest>
 {
     private readonly HttpClient _httpClient;
@@ -47,9 +46,6 @@ public class GamePlayerService : GenericCrudSelectService<GamePlayerEntity, Game
     /// <summary>
     /// 分页查询游戏角色（含 PlayerId 回填）
     /// </summary>
-    [HttpPost(CrudActionRoutes.Page)]
-    [ApiDescriptionSettings(Name = "Page")]
-    [DisplayName("分页查询游戏角色")]
     public override async Task<SqlSugarPagedList<GamePlayerPageResponse>> PageAsync(GamePlayerPageRequest input)
     {
         var applicationId = await Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gamePlayer/page");
@@ -68,9 +64,6 @@ public class GamePlayerService : GenericCrudSelectService<GamePlayerEntity, Game
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [HttpPost(CrudActionRoutes.Update)]
-    [ApiDescriptionSettings(Name = "Update")]
-    [DisplayName("更新游戏角色")]
     public override async Task UpdateAsync(GamePlayerUpdateRequest input)
     {
         if (!long.TryParse(input.PlayerId, out var id)) throw BusinessError.Oh(CommonErrorCode.NotFound).StatusCode(404);
@@ -146,8 +139,6 @@ public class GamePlayerService : GenericCrudSelectService<GamePlayerEntity, Game
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [HttpPost]
-    [ApiDescriptionSettings(Name = "UpdateToSandBox")]
     public Task UpdateToSandBoxAsync(GamePlayerUpdateRequest input)
     {
         return UpdateSandboxAsync(input, true, "api/gamePlayer/updateToSandBox");
@@ -190,8 +181,6 @@ public class GamePlayerService : GenericCrudSelectService<GamePlayerEntity, Game
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [HttpPost]
-    [ApiDescriptionSettings(Name = "UpdateToUnSandBox")]
     public Task UpdateToUnSandBoxAsync(GamePlayerUpdateRequest input)
     {
         return UpdateSandboxAsync(input, false, "api/gamePlayer/updateToUnSandBox");
@@ -202,8 +191,6 @@ public class GamePlayerService : GenericCrudSelectService<GamePlayerEntity, Game
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [HttpPost]
-    [ApiDescriptionSettings(Name = "Sync")]
     public async Task SyncAsync(GamePlayerUpdateRequest input)
     {
         var request = new PlayerGetInfoRequest();
@@ -234,10 +221,7 @@ public class GamePlayerService : GenericCrudSelectService<GamePlayerEntity, Game
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [HttpGet(CrudActionRoutes.Detail)]
-    [ApiDescriptionSettings(Name = "Detail")]
-    [DisplayName("查看游戏角色详情")]
-    public override async Task<GamePlayerPageResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public override async Task<GamePlayerPageResponse> GetAsync(BaseIdRequest input)
     {
         var applicationId = await Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gamePlayer/detail", "GET");
         var entity = await Core.Service.Application.ApplicationReadQuery.Apply(Repository.AsQueryable(), applicationId).FirstAsync(u => u.Id == input.Id);

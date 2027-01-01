@@ -6,7 +6,6 @@ using GameFrameX.Application.CommerceCenter.GameWebShopOrder;
 using GameFrameX.Core.Bootstrap;
 using GameFrameX.Hub.Api.Controllers;
 using GameFrameX.Web.Api.ApiRouting;
-using Microsoft.AspNetCore.Mvc.ApplicationParts;
 using GameFrameX.Core.Tests.HttpTesting;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -134,7 +133,7 @@ public sealed class ControllerRegistrationTests
     [Theory]
     [InlineData(typeof(GamePlayerController))]
     [InlineData(typeof(PackageBuildReportController))]
-    [InlineData(typeof(GameWebShopOrderService))]
+    [InlineData(typeof(GameWebShopOrderController))]
     public async Task ProductionEndpointConfigurations_ExposeUniqueControllerMethods(Type anchor)
     {
         var endpoints = await CollectProductionEndpointsAsync(anchor);
@@ -147,13 +146,20 @@ public sealed class ControllerRegistrationTests
 
             if (endpoint.Metadata.GetMetadata<HubMetadata>() is { } hub)
             {
-                Assert.Equal(typeof(GameWebShopOrderService), anchor);
+                Assert.Equal(typeof(GameWebShopOrderController), anchor);
                 Assert.Equal(typeof(OnlineUserHub), hub.HubType);
                 Assert.NotNull(endpoint.Metadata.GetMetadata<IAuthorizeData>());
                 continue;
             }
 
-            Assert.NotNull(endpoint.Metadata.GetMetadata<ControllerActionDescriptor>());
+            var action = Assert.IsType<ControllerActionDescriptor>(endpoint.Metadata.GetMetadata<ControllerActionDescriptor>());
+            Assert.True(typeof(Service.BaseController).IsAssignableFrom(action.ControllerTypeInfo));
+            Assert.Single(action.MethodInfo.GetCustomAttributes(true).OfType<Microsoft.AspNetCore.Mvc.Routing.HttpMethodAttribute>());
+            if (anchor != typeof(GameWebShopOrderController))
+            {
+                Assert.Equal(anchor.Assembly, action.ControllerTypeInfo.Assembly);
+            }
+
             var methods = Assert.IsType<HttpMethodMetadata>(endpoint.Metadata.GetMetadata<HttpMethodMetadata>()).HttpMethods;
             Assert.NotEmpty(methods);
             foreach (var method in methods)
@@ -168,24 +174,23 @@ public sealed class ControllerRegistrationTests
 
     internal static async Task<RouteEndpoint[]> CollectProductionEndpointsAsync(Type anchor)
     {
-        var builder = WebApplication.CreateBuilder();
+        var assembly = anchor == typeof(GameWebShopOrderController) ? typeof(Web.Api.Startup).Assembly : anchor.Assembly;
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ApplicationName = assembly.GetName().Name });
         builder.WebHost.UseTestServer();
         builder.Services.AddHealthChecks();
         builder.Services.AddSignalR();
-        var controllers = anchor == typeof(GameWebShopOrderService)
-            ? builder.Services.AddControllersWithViews().AddAdminServiceControllers()
-            : builder.Services.AddHostControllers();
-        controllers.PartManager.ApplicationParts.Clear();
-        controllers.PartManager.ApplicationParts.Add(new AssemblyPart(anchor.Assembly));
-        if (anchor == typeof(GameWebShopOrderService))
+        if (anchor == typeof(GameWebShopOrderController))
         {
-            controllers.PartManager.ApplicationParts.Add(new AssemblyPart(typeof(HostBootstrapMvcExtensions).Assembly));
-            controllers.PartManager.ApplicationParts.Add(new AssemblyPart(typeof(AdminApiControllerConvention).Assembly));
+            builder.Services.AddAdminControllers();
+        }
+        else
+        {
+            builder.Services.AddHostControllers();
         }
 
         await using (var host = builder.Build())
         {
-            if (anchor == typeof(GameWebShopOrderService))
+            if (anchor == typeof(GameWebShopOrderController))
                 Web.Api.Startup.ConfigureEndpoints(host);
             else if (anchor == typeof(PackageBuildReportController))
                 GameFrameX.Hub.Api.Program.ConfigureEndpoints(host);

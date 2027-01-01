@@ -6,7 +6,7 @@ namespace GameFrameX.Client.Api.GamePlayer.Services;
 internal static class PlayerBusinessScope
 {
     /// <summary>保持旧业务 DTO，使用访问令牌证明本人，使用验签凭证确认应用及区服。</summary>
-    internal static async Task<long> RequireAsync(Controller controller, long? userId, long? areaId = null, string? accessToken = null,
+    internal static async Task<long> RequireAsync(ControllerBase controller, long? userId, long? areaId = null, string? accessToken = null,
         ClientApiTokenValidationResponse? validatedIdentity = null)
     {
         var context = controller.HttpContext;

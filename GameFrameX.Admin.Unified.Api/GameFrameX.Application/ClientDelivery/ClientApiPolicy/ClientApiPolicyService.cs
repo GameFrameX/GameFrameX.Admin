@@ -18,7 +18,6 @@ namespace GameFrameX.Application.ClientDelivery.ClientApiPolicy;
 /// <para>签名密钥以 <see cref="SecretCrypto"/> 密文落库：PreserveIfMasked 先换回库中原值（密文形态），
 /// Encrypt 幂等跳过已密文值，新明文在落库前加密。</para>
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 112)]
 public class ClientApiPolicyService
     : GenericCrudService<Entity.Business.ClientApiConfig.ClientApiPolicyEntity,
         AddClientApiPolicyRequest, UpdateClientApiPolicyRequest,
@@ -43,9 +42,6 @@ public class ClientApiPolicyService
     /// 无双轨需求（区别于 HMAC 密钥环/票据 RSA 的租约退场模型）。
     /// <para>响应不回显密钥（背景已论证：任何响应均不回显明文/密文）。</para>
     /// </summary>
-    [HttpPost("rotate")]
-    [ApiDescriptionSettings(Name = "Rotate")]
-    [DisplayName("轮换 Client API 策略签名密钥")]
     public async Task RotateAsync(BaseIdRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/clientApiPolicy/rotate");

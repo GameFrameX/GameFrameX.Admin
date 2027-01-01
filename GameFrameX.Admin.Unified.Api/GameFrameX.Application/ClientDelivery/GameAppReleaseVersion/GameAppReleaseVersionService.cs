@@ -9,7 +9,6 @@ namespace GameFrameX.Application.ClientDelivery.GameAppReleaseVersion;
 /// <summary>
 /// 游戏版本管理服务
 /// </summary>
-[ApiDescriptionSettings(ClientConst.GroupName, Order = 100)]
 public class GameAppReleaseVersionService : GenericCrudService<Entity.Business.Game.Release.GameAppReleaseVersionEntity, AddGameAppReleaseVersionRequest, UpdateGameAppReleaseVersionRequest, GameAppReleaseVersionResponse, PageGameAppReleaseVersionRequest>
 {
     private readonly SqlSugarRepository<GameAppPackageEntity> _packageRepository;

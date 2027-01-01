@@ -1,8 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
-using System.Reflection;
-using GameFrameX.Core.Api;
 using GameFrameX.Core.Authorization;
-using Microsoft.AspNetCore.Mvc;
 
 namespace GameFrameX.Core.Tests.Architecture;
 
@@ -12,12 +9,6 @@ namespace GameFrameX.Core.Tests.Architecture;
 /// </summary>
 public sealed class PlatformScopedEndpointContractTests
 {
-    private static readonly string[] ControllerBaseAssemblies =
-    {
-        "GameFrameX.Application",
-        "GameFrameX.Core"
-    };
-
     [Fact]
     public void PlatformScopedEndpoints_MatchGlobalAllowlistBaseline()
     {
@@ -38,25 +29,12 @@ public sealed class PlatformScopedEndpointContractTests
 
     private static HashSet<string> EnumeratePlatformScopedActions()
     {
-        var result = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var assemblyName in ControllerBaseAssemblies)
-        {
-            var assembly = Assembly.Load(assemblyName);
-            foreach (var type in assembly.GetTypes().Where(item => item is { IsClass: true, IsAbstract: false } && typeof(IAdminApiController).IsAssignableFrom(item)))
-            {
-                var classScoped = type.IsDefined(typeof(PlatformScopedAttribute), true);
-                foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.FlattenHierarchy))
-                {
-                    if (method.DeclaringType == typeof(object) || method.IsSpecialName || method.IsDefined(typeof(NonActionAttribute), true)) continue;
-
-                    if (method.IsDefined(typeof(AuthenticatedOnlyAttribute), true) || method.IsDefined(typeof(AllowAnonymousAttribute), true)) continue;
-
-                    if (classScoped || method.IsDefined(typeof(PlatformScopedAttribute), true)) result.Add($"{type.FullName}|{method.Name}");
-                }
-            }
-        }
-
-        return result;
+        return AdminEndpointGoldenSnapshotTests.Actions.Value
+            .Where(action => action.EndpointMetadata.OfType<PlatformScopedAttribute>().Any()
+                             && !action.EndpointMetadata.OfType<AuthenticatedOnlyAttribute>().Any()
+                             && !action.EndpointMetadata.OfType<AllowAnonymousAttribute>().Any())
+            .Select(action => $"{action.ControllerTypeInfo.FullName}|{action.MethodInfo.Name}")
+            .ToHashSet(StringComparer.Ordinal);
     }
 
     private static string FindApiRoot()

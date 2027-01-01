@@ -15,8 +15,6 @@ namespace GameFrameX.Application.ClientDelivery.ObjectStorageConfig;
 /// 对象存储配置管理服务：CRUD + 提供商/Schema 查询 + 连通性测试。
 /// 业务规则：Provider 创建后不可变更；至多一条启用；ConfigJson 白名单规范化与脱敏。
 /// </summary>
-[PlatformScoped]
-[ApiDescriptionSettings(GameConst.GroupName, Order = 111)]
 public class ObjectStorageConfigService
     : GenericCrudService<ObjectStorageConfigEntity,
         AddObjectStorageConfigRequest, UpdateObjectStorageConfigRequest,
@@ -57,7 +55,6 @@ public class ObjectStorageConfigService
     /// <summary>
     /// 新增配置。校验 Provider 已注册、规范化 ConfigJson；若启用则在事务内停用其它配置。
     /// </summary>
-    [DisplayName("新增对象存储配置")]
     public override async Task<ObjectStorageConfigResponse> AddAsync(AddObjectStorageConfigRequest input)
     {
         var provider = NormalizeProvider(input.Provider);
@@ -95,7 +92,6 @@ public class ObjectStorageConfigService
     /// <summary>
     /// 更新配置。Provider 必须与既有记录一致；ConfigJson 规范化（****** 沿用旧值）；启用时事务停用其它。
     /// </summary>
-    [DisplayName("更新对象存储配置")]
     public override async Task UpdateAsync(UpdateObjectStorageConfigRequest input)
     {
         var entity = await Repository.GetFirstAsync(e => e.Id == input.Id);
@@ -163,8 +159,6 @@ public class ObjectStorageConfigService
     /// <summary>
     /// 获取所有支持的存储提供商清单。
     /// </summary>
-    [HttpGet]
-    [ApiDescriptionSettings(Name = "Providers")]
     public List<ObjectStorageProviderItem> GetProviders()
     {
         return _schemaProvider.GetProviders();
@@ -173,9 +167,7 @@ public class ObjectStorageConfigService
     /// <summary>
     /// 获取指定提供商的配置字段 Schema。
     /// </summary>
-    [HttpGet]
-    [ApiDescriptionSettings(Name = "Schema")]
-    public ObjectStorageConfigSchema GetSchema([FromQuery] string provider)
+    public ObjectStorageConfigSchema GetSchema(string provider)
     {
         var normalized = NormalizeProvider(provider);
         return _schemaProvider.GetSchema(normalized);
@@ -184,9 +176,7 @@ public class ObjectStorageConfigService
     /// <summary>
     /// 使用已保存配置测试连通性（不回显凭证）。
     /// </summary>
-    [HttpGet]
-    [ApiDescriptionSettings(Name = "TestConnection")]
-    public async Task<bool> TestConnectionAsync([FromQuery] BaseIdRequest input)
+    public async Task<bool> TestConnectionAsync(BaseIdRequest input)
     {
         var entity = await Repository.GetFirstAsync(e => e.Id == input.Id);
         if (entity == null) throw BusinessError.Oh(FileErrorCode.StorageNotFound);

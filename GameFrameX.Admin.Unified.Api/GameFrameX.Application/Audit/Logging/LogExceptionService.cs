@@ -7,7 +7,6 @@ namespace GameFrameX.Application.Audit.Logging;
 /// <summary>
 /// 应用异常日志服务，查询、导出和清空采用相同的事件范围。
 /// </summary>
-[ApiDescriptionSettings(Order = 350)]
 public class LogExceptionService : BaseLogService<SystemLogExceptionEntity, LogExceptionEntity, LogOperationFields>
 {
     /// <summary>
@@ -49,9 +48,6 @@ public class LogExceptionService : BaseLogService<SystemLogExceptionEntity, LogE
     /// </summary>
     /// <param name="input">导出参数</param>
     /// <returns>导出结果</returns>
-    [ApiDescriptionSettings(Name = "Export")]
-    [NonUnify]
-    [DisplayName("导出异常日志")]
     public async Task<IActionResult> ExportLogExAsync(LogRequest input)
     {
         var list = await QueryExportListAsync(input);

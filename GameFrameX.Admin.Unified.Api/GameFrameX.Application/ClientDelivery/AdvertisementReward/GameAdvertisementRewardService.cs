@@ -12,7 +12,6 @@ namespace GameFrameX.Application.ClientDelivery.AdvertisementReward;
 /// <para>高风险动作 RetryAsync / MarkProcessedAsync 涉及 幂等状态机（同 IdempotencyKey 复用账本行从 Failed 翻回），
 /// 留待单独 change 落地；前端对应按钮已由 gameAdRewardEntity:retry / :markProcessed 权限码门控，未种码即隐藏。</para>
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameAdvertisementRewardService
     : GenericReadOnlyService<GameAdvertisementRewardEntity,
         GameAdvertisementRewardResponse, PageGameAdvertisementRewardEntityRequest>
@@ -48,10 +47,6 @@ public class GameAdvertisementRewardService
     /// 导出当前过滤条件下的账本列表（上限 1000 行；生成 Excel 文件）。
     /// </summary>
     [Core.Authorization.ApplicationReadAction]
-    [HttpPost(CrudActionRoutes.Export)]
-    [ApiDescriptionSettings(Name = "Export")]
-    [DisplayName("导出广告奖励账本")]
-    [NonUnify]
     public async Task<IActionResult> ExportAsync(DataExportRequest<PageGameAdvertisementRewardEntityRequest> input)
     {
         EnsureInputNotNull(input);

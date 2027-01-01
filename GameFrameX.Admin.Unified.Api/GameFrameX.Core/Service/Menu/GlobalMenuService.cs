@@ -16,8 +16,7 @@ namespace GameFrameX.Core.Service.Menu;
 /// <summary>
 /// 系统菜单服务
 /// </summary>
-[ApiDescriptionSettings(Order = 450)]
-public class GlobalMenuService : IAdminApiController
+public class GlobalMenuService
 {
     private readonly CurrentUserContext _currentUserContext;
     private readonly SqlSugarRepository<GlobalMenuEntity> _systemMenuRepository;
@@ -50,11 +49,7 @@ public class GlobalMenuService : IAdminApiController
     /// </summary>
     /// <param name="roleUsage">角色用途；省略时只返回导航，不返回按钮。</param>
     /// <returns></returns>
-    [AuthenticatedOnly(ApplicationHeader = ApplicationHeaderRequirement.Optional)]
-    [HttpGet("loginMenuTree")]
-    [DisplayName("获取登录菜单树")]
-    [ApiDescriptionSettings(Name = "GetLoginMenuTree")]
-    public async Task<List<MenuResponse>> GetLoginMenuTreeAsync([FromQuery] RoleUsageEnum? roleUsage = null)
+    public async Task<List<MenuResponse>> GetLoginMenuTreeAsync(RoleUsageEnum? roleUsage = null)
     {
         var menuIds = await GetEffectiveMenuIdListAsync();
         if (roleUsage.HasValue) menuIds = await new MenuActionScopeService(_sqlSugarClient).FilterRoleMenuIdsAsync(roleUsage.Value, menuIds);
@@ -72,10 +67,7 @@ public class GlobalMenuService : IAdminApiController
     /// 获取菜单列表
     /// </summary>
     /// <returns></returns>
-    [PlatformScoped]
-    [DisplayName("获取菜单列表")]
-    [ApiDescriptionSettings(Name = "GetList")]
-    public async Task<List<GlobalMenuResponse>> GetListAsync([FromQuery] MenuRequest input)
+    public async Task<List<GlobalMenuResponse>> GetListAsync(MenuRequest input)
     {
         var menuIdList = _currentUserContext.SuperAdmin ? new List<long>() : await GetMenuIdListAsync();
 
@@ -104,10 +96,6 @@ public class GlobalMenuService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [PlatformScoped]
-    [ApiDescriptionSettings(Name = "Add")]
-    [HttpPost]
-    [DisplayName("增加菜单")]
     public async Task AddMenuAsync(AddMenuRequest input)
     {
         var isExist = input.Type != MenuTypeEnum.Button
@@ -145,10 +133,6 @@ public class GlobalMenuService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [PlatformScoped]
-    [ApiDescriptionSettings(Name = "Update")]
-    [HttpPost]
-    [DisplayName("更新菜单")]
     public async Task UpdateMenuAsync(UpdateMenuRequest input)
     {
         if (input.Id == input.Pid) throw BusinessError.Oh(RoleMenuErrorCode.NodeEqualsParentForbidden);
@@ -173,11 +157,6 @@ public class GlobalMenuService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [PlatformScoped]
-    [SqlSugarTransaction]
-    [ApiDescriptionSettings(Name = "Delete")]
-    [HttpPost]
-    [DisplayName("删除菜单")]
     public async Task DeleteMenuAsync(DeleteMenuRequest input)
     {
         var menuTreeList = await _systemMenuRepository.AsQueryable().ToChildListAsync(u => u.Pid, input.Id, true);
@@ -233,9 +212,6 @@ public class GlobalMenuService : IAdminApiController
     /// 获取当前应用与平台的实时按钮集合，不跨应用复用账号缓存。
     /// </summary>
     /// <returns></returns>
-    [AuthenticatedOnly(ApplicationHeader = ApplicationHeaderRequirement.Optional)]
-    [DisplayName("获取按钮权限集合")]
-    [ApiDescriptionSettings(Name = "GetOwnButtonPermList")]
     public async Task<List<string>> GetOwnButtonPermListAsync()
     {
         var menuIds = await GetEffectiveMenuIdListAsync();
@@ -249,9 +225,6 @@ public class GlobalMenuService : IAdminApiController
     /// 获取本人当前应用及平台的实时合法菜单Id集合；成员撤权在下一次请求生效。
     /// </summary>
     /// <returns>含目录、页面与显式动作的菜单Id。</returns>
-    [AuthenticatedOnly(ApplicationHeader = ApplicationHeaderRequirement.Optional)]
-    [DisplayName("获取已授权菜单Id集合")]
-    [ApiDescriptionSettings(Name = "GetOwnMenuIdList")]
     public async Task<List<long>> GetOwnMenuIdListAsync()
     {
         return await GetEffectiveMenuIdListAsync();
@@ -262,9 +235,6 @@ public class GlobalMenuService : IAdminApiController
     /// 获取端点权限目录：(HttpMethod, RoutePath) → <see cref="EndpointPermissionEntry"/>。
     /// <para>由 <c>ApiEndpointCatalogSync</c> 启动时构建并预热；此处请求期按需返回缓存，缓存缺失则即时重建。</para>
     /// </summary>
-    [PlatformScoped]
-    [ApiDescriptionSettings(Name = nameof(GetEndpointPermissionMapAsync))]
-    [DisplayName("获取端点权限目录")]
     public async Task<Dictionary<string, EndpointPermissionEntry>> GetEndpointPermissionMapAsync()
     {
         var map = _systemCacheService.Get<Dictionary<string, EndpointPermissionEntry>>(CacheConst.KeyEndpointByRoute);
@@ -279,7 +249,6 @@ public class GlobalMenuService : IAdminApiController
     /// 失效端点权限目录缓存（绑定/端点变更后调用）。
     /// <para>进程内缓存失效入口，非 HTTP 端点。</para>
     /// </summary>
-    [NonAction]
     public void InvalidateEndpointPermissionMap()
     {
         _systemCacheService.Remove(CacheConst.KeyEndpointByRoute);

@@ -10,7 +10,7 @@ namespace GameFrameX.Core.Tests.Option;
 // 已分别由 CryptogramSecretResolver 内置默认（+环境变量）与区服级 DB 配置承接，App.json 不再存在。
 // ：历史框架退役后 DynamicApiControllerSettings / FriendlyExceptionSettings /
 // LocalizationSettings / CorsAccessorSettings 四节已无 IConfigurableOptions 绑定，从 appsettings.json 删除；
-// 动态 API 路由（lowerCamelCase / 去 Service 后缀 / api 前缀）已由 AdminApiRouteRules 硬编码承接，不再读 JSON。
+// 路由模板由 BaseController 声明，不再读 JSON。
 public sealed class HostStartupConfigMigrationTests
 {
     [Fact]

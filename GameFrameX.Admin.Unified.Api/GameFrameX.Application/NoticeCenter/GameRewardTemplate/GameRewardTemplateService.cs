@@ -7,7 +7,6 @@ namespace GameFrameX.Application.NoticeCenter.GameRewardTemplate;
 /// <summary>
 /// 奖励模板服务。
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameRewardTemplateService
     : GenericCrudSelectService<GameRewardTemplateEntity,
         AddGameRewardTemplateEntityRequest, UpdateGameRewardTemplateEntityRequest,
@@ -53,9 +52,6 @@ public class GameRewardTemplateService
     /// <summary>
     /// 获取主库中启用的奖励模板。
     /// </summary>
-    [HttpPost(CrudActionRoutes.Select)]
-    [ApiDescriptionSettings(Name = "Select")]
-    [DisplayName("查询奖励模板选项")]
     public override async Task<List<BaseSelectPageResponse>> SelectAsync(BaseSelectPageRequest input)
     {
         var applicationId = await Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameRewardTemplate/select");
@@ -77,9 +73,6 @@ public class GameRewardTemplateService
     /// <summary>
     /// 复制当前模板奖励快照。业务侧应保存返回的 JSON 快照，而不是运行时引用模板。
     /// </summary>
-    [HttpPost("copySnapshot")]
-    [ApiDescriptionSettings(Name = "CopySnapshot")]
-    [DisplayName("复制奖励模板快照")]
     public async Task<GameRewardTemplateSnapshotResponse> CopySnapshotAsync(GameRewardTemplateSnapshotRequest input)
     {
         var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameRewardTemplate/copySnapshot");

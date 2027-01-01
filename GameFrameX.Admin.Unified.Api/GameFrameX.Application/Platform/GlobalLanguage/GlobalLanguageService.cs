@@ -5,9 +5,7 @@ namespace GameFrameX.Application.Platform.GlobalLanguage;
 /// <summary>
 /// 语言定义选择器服务（仅保留下拉数据源端点，供保留页的语言选择器调用）
 /// </summary>
-[ApiDescriptionSettings(Order = 100)]
-[PlatformScoped]
-public class GlobalLanguageService : IAdminApiController
+public class GlobalLanguageService
 {
     private readonly SqlSugarRepository<Entity.Global.GlobalLanguageEntity> _repository;
 
@@ -19,9 +17,6 @@ public class GlobalLanguageService : IAdminApiController
     /// <summary>
     /// 获取语言选择器列表
     /// </summary>
-    [HttpPost(CrudActionRoutes.Select)]
-    [DisplayName("获取语言选择器列表")]
-    [ApiDescriptionSettings(Name = "Select")]
     public async Task<List<BaseSelectPageResponse>> SelectAsync(BaseSelectPageRequest input)
     {
         var searchKey = input.SearchKey?.Trim() ?? string.Empty;
@@ -48,9 +43,6 @@ public class GlobalLanguageService : IAdminApiController
     /// <summary>
     /// 获取语言选择器列表（字符串 ID）
     /// </summary>
-    [HttpPost(CrudActionRoutes.SelectString)]
-    [DisplayName("获取语言选择器列表（字符串 ID）")]
-    [ApiDescriptionSettings(Name = "SelectString")]
     public async Task<List<BaseSelectPageStringResponse>> SelectStringAsync(BaseSelectPageRequest input)
     {
         var searchKey = input.SearchKey?.Trim() ?? string.Empty;

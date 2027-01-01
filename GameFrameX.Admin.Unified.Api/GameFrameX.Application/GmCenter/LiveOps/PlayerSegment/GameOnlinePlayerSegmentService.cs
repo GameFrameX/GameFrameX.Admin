@@ -21,7 +21,6 @@ namespace GameFrameX.Application.GmCenter.LiveOps.PlayerSegment;
 /// 定义生效须经 <c>syncOnline</c> 经统一下发入口同步 Online（Online 分配分群标识回写 LastOnlineSegmentId）；
 /// 编辑定义不会自动重同步，须再次 syncOnline（显式生效，避免隐式半生效状态）。</para>
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameOnlinePlayerSegmentService
     : GenericCrudService<GameOnlinePlayerSegmentEntity,
         AddGameOnlinePlayerSegmentRequest, UpdateGameOnlinePlayerSegmentRequest,
@@ -86,7 +85,6 @@ public class GameOnlinePlayerSegmentService
     /// <summary>
     /// 删除：已被灰度版本行引用（任一状态）的分群不可删除——版本行是不可变审计历史，引用悬空会破坏回溯。
     /// </summary>
-    [DisplayName("删除玩家分群")]
     public override async Task DeleteAsync(BaseDeleteRequest input)
     {
         var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameOnlinePlayerSegment/delete");
@@ -104,9 +102,6 @@ public class GameOnlinePlayerSegmentService
     /// 分群同步 Online：定义快照经统一下发入口（syncPlayerSegment 通道）送达 Online，Online 分配分群标识回写本行。
     /// <para>成功置 Synced 并回写回执；失败（含 Online 非 0 协议码镜像异常）置 Failed 落库可见后原样抛出，可重试。</para>
     /// </summary>
-    [HttpPost("syncOnline")]
-    [ApiDescriptionSettings(Name = "SyncOnline")]
-    [DisplayName("同步分群到Online")]
     public async Task<SyncPlayerSegmentOnlineResponse> SyncOnlineAsync(SyncPlayerSegmentOnlineRequest input)
     {
         var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameOnlinePlayerSegment/syncOnline");

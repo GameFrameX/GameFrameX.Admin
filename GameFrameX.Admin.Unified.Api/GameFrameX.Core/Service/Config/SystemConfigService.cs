@@ -13,9 +13,7 @@ namespace GameFrameX.Core.Service.Config;
 /// <summary>
 /// 系统参数配置服务
 /// </summary>
-[PlatformScoped]
-[ApiDescriptionSettings(Order = 440)]
-public class SystemConfigService : IAdminApiController
+public class SystemConfigService
 {
     private static readonly HashSet<string> ProtectedConfigCodes = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -40,8 +38,6 @@ public class SystemConfigService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [DisplayName("获取参数配置分页列表")]
-    [ApiDescriptionSettings(Name = "Page")]
     public async Task<SqlSugarPagedList<SystemConfigResponse>> PageAsync(PageConfigRequest input)
     {
         return await _systemConfigRepository.AsQueryable()
@@ -58,8 +54,6 @@ public class SystemConfigService : IAdminApiController
     /// 获取参数配置列表
     /// </summary>
     /// <returns></returns>
-    [DisplayName("获取参数配置列表")]
-    [ApiDescriptionSettings(Name = "GetList")]
     public async Task<List<SystemConfigResponse>> GetListAsync()
     {
         return await _systemConfigRepository.AsQueryable()
@@ -73,9 +67,6 @@ public class SystemConfigService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [ApiDescriptionSettings(Name = "Add")]
-    [HttpPost]
-    [DisplayName("增加参数配置")]
     public async Task AddConfigAsync(AddConfigRequest input)
     {
         EnsureNotProtected(input.Code);
@@ -90,9 +81,6 @@ public class SystemConfigService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [ApiDescriptionSettings(Name = "Update")]
-    [HttpPost]
-    [DisplayName("更新参数配置")]
     public async Task UpdateConfigAsync(UpdateConfigRequest input)
     {
         var oldConfig = await _systemConfigRepository.GetFirstAsync(u => u.Id == input.Id);
@@ -113,9 +101,6 @@ public class SystemConfigService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [ApiDescriptionSettings(Name = "Delete")]
-    [HttpPost]
-    [DisplayName("删除参数配置")]
     public async Task DeleteConfigAsync(DeleteConfigRequest input)
     {
         var config = await _systemConfigRepository.GetFirstAsync(u => u.Id == input.Id);
@@ -136,9 +121,6 @@ public class SystemConfigService : IAdminApiController
     /// </summary>
     /// <param name="ids"></param>
     /// <returns></returns>
-    [ApiDescriptionSettings(Name = "BatchDelete")]
-    [HttpPost]
-    [DisplayName("批量删除参数配置")]
     public async Task BatchDeleteConfigAsync(List<long> ids)
     {
         foreach (var id in ids)
@@ -161,9 +143,7 @@ public class SystemConfigService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [DisplayName("获取参数配置详情")]
-    [ApiDescriptionSettings(Name = "GetDetail")]
-    public async Task<SystemConfigResponse> GetDetailAsync([FromQuery] ConfigRequest input)
+    public async Task<SystemConfigResponse> GetDetailAsync(ConfigRequest input)
     {
         var config = await _systemConfigRepository.GetFirstAsync(u => u.Id == input.Id);
         EnsureNotProtected(config?.Code);
@@ -177,7 +157,6 @@ public class SystemConfigService : IAdminApiController
     /// </summary>
     /// <param name="code"></param>
     /// <returns></returns>
-    [NonAction]
     public async Task<T> GetConfigValueAsync<T>(string code)
     {
         if (string.IsNullOrWhiteSpace(code))
@@ -210,7 +189,6 @@ public class SystemConfigService : IAdminApiController
     /// <summary>
     /// 设置内置配置值，仅供专用平台配置服务同步关联开关使用。
     /// </summary>
-    [NonAction]
     public async Task SetConfigValueAsync(string code, string value)
     {
         if (string.IsNullOrWhiteSpace(code)) return;
@@ -227,8 +205,6 @@ public class SystemConfigService : IAdminApiController
     /// 获取分组列表
     /// </summary>
     /// <returns></returns>
-    [DisplayName("获取分组列表")]
-    [ApiDescriptionSettings(Name = "GetGroupList")]
     public async Task<List<string>> GetGroupListAsync()
     {
         return (await _systemConfigRepository.AsQueryable()
@@ -245,7 +221,6 @@ public class SystemConfigService : IAdminApiController
     /// 获取 Token 过期时间
     /// </summary>
     /// <returns></returns>
-    [NonAction]
     public async Task<int> GetTokenExpireAsync()
     {
         var tokenExpireStr = await GetConfigValueAsync<string>(CommonConst.SysTokenExpire);
@@ -257,7 +232,6 @@ public class SystemConfigService : IAdminApiController
     /// 获取 RefreshToken 过期时间
     /// </summary>
     /// <returns></returns>
-    [NonAction]
     public async Task<int> GetRefreshTokenExpireAsync()
     {
         var refreshTokenExpireStr = await GetConfigValueAsync<string>(CommonConst.SysRefreshTokenExpire);

@@ -10,8 +10,7 @@ namespace GameFrameX.Application.GmCenter.Asset;
 /// <para>查询实时透传 Online（Admin 不落资产镜像）；作用域经 <see cref="OnlineScopeContextFactory"/> 强制校验，
 /// 游标分页往返透传（Cursor + HasMore，vault:C2 S1.2），不套页码偏移。</para>
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 132)]
-public class OnlineAssetLedgerQueryService : IAdminApiController
+public class OnlineAssetLedgerQueryService
 {
     /// <summary>
     /// 资产流水查询 action 名（mock 先行，联调以 vault 详表为准）。
@@ -37,9 +36,6 @@ public class OnlineAssetLedgerQueryService : IAdminApiController
     /// </summary>
     /// <param name="input">作用域（必填）+ 目标玩家 + 资产维度/时间窗过滤 + 游标。</param>
     /// <returns>流水行 + 下一页游标。</returns>
-    [HttpPost(CrudActionRoutes.Page)]
-    [ApiDescriptionSettings(Name = "Page")]
-    [DisplayName("资产流水分页查询")]
     [Core.Authorization.ApplicationReadAction]
     public async Task<OnlineAssetLedgerPageResponse> PageAsync(PageOnlineAssetLedgerRequest input)
     {

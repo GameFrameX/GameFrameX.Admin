@@ -1,11 +1,11 @@
 ﻿namespace GameFrameX.Core.Service;
 
 /// <summary>
-/// Client 与 Hub 继承此模板，Admin 动态控制器使用同一个 MVC 模板。
+/// 三个 API 宿主共用 MVC 控制器模板，动作特性声明 HTTP 方法与可选路径参数。
 /// </summary>
 [Route(BaseController.RouteTemplate)]
 [ApiController]
-public abstract class BaseController : Controller
+public abstract class BaseController : ControllerBase
 {
     public const string RouteTemplate = "api/[controller]/[action]";
 }

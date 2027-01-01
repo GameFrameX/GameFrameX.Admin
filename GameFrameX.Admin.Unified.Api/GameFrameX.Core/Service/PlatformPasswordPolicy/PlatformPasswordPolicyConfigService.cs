@@ -10,9 +10,7 @@ namespace GameFrameX.Core.Service.PlatformPasswordPolicy;
 /// 绝不回显 Cryptogram 密钥；UpdateAsync 用 CAS 乐观锁写回并刷新同 Host 快照与 CryptogramUtility 镜像。
 /// <para>宿主表说明：本服务不持有独立宿主表，共享主库 SystemConfigEntity（system_config 表），以 Code 分区行 <c>platform_password_policy_config</c>（PlatformPasswordPolicyConfigConstants.ConfigCode）存储本域配置 JSON。Platform* 前缀指平台级配置域，名实相符保留类名。</para>
 /// </summary>
-[PlatformScoped]
-[ApiDescriptionSettings(Order = 445)]
-public sealed class PlatformPasswordPolicyConfigService : IAdminApiController
+public sealed class PlatformPasswordPolicyConfigService
 {
     private readonly SqlSugarRepository<SystemConfigEntity> _systemConfigRepository;
     private readonly PlatformPasswordPolicyConfigProvider _configProvider;
@@ -27,8 +25,6 @@ public sealed class PlatformPasswordPolicyConfigService : IAdminApiController
     /// 获取平台密码策略配置详情。仅返回 strongPassword/passwordStrengthValidation/passwordStrengthValidationMsg，
     /// 不包含任何 Cryptogram 密钥。
     /// </summary>
-    [ApiDescriptionSettings(Name = "Detail")]
-    [DisplayName("获取平台密码策略配置详情")]
     public async Task<PlatformPasswordPolicyConfigResponse> DetailAsync()
     {
         var config = await _systemConfigRepository.GetFirstAsync(u => u.Code == PlatformPasswordPolicyConfigConstants.ConfigCode);
@@ -44,10 +40,6 @@ public sealed class PlatformPasswordPolicyConfigService : IAdminApiController
     /// 保存平台密码策略配置。CAS 乐观锁冲突重试；成功后刷新同 Host 快照并镜像同步 CryptogramUtility 密码策略静态属性，
     /// 后续 UserService.ChangePwdAsync 立即按新规则校验。
     /// </summary>
-    [ApiDescriptionSettings(Name = "Update")]
-    [HttpPost]
-    [DisplayName("更新平台密码策略配置")]
-    [SqlSugarTransaction]
     public async Task UpdateAsync(PlatformPasswordPolicyConfigUpdateRequest input)
     {
         const int maxAttempts = 8;

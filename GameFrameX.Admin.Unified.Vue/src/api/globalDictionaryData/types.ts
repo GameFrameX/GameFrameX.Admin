@@ -208,7 +208,7 @@ export interface GlobalDictionaryDataDataListGetData {
   extras: object | null;
 }
 
-export interface GlobalDictionaryDataDataListGet2Data {
+export interface GlobalDictionaryDataListByCodeGetData {
   /**
    * 响应码，0 表示成功，失败时承载统一数字业务错误码（模块枚举 8 位数值，见 GameFrameX.Core/Enum/Errors 与 error-codes.json 码表）
    * @format int32

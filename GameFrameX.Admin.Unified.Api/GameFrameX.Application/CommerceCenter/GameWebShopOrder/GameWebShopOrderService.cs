@@ -14,7 +14,6 @@ namespace GameFrameX.Application.CommerceCenter.GameWebShopOrder;
 /// 页面商城订单（网页商城失败单）。失败单的补发不再直接请求游戏服：按关联订单调用与玩家订单履约页「重发」同一服务方法，
 /// 发货、重试、核对与累充全部由统一发货账本承担。
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameWebShopOrderService : GenericCrudSelectService<GameWebShopOrderEntity, AddGameWebShopOrderEntityRequest, UpdateGameWebShopOrderEntityRequest, GameWebShopOrderResponse, PageGameWebShopOrderEntityRequest>
 {
     private readonly GamePlayerOrderFulfillmentIntentService _intents;
@@ -64,8 +63,6 @@ public class GameWebShopOrderService : GenericCrudSelectService<GameWebShopOrder
     /// 指向玩家订单履约页处理。本方法不直接请求游戏服。
     /// </summary>
     /// <param name="input">失败单主键与版本。</param>
-    [HttpPost]
-    [ApiDescriptionSettings(Name = "Redo")]
     public async Task RedoAsync(BaseUpdateRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gameWebShopOrder/redo");

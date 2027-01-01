@@ -5,7 +5,6 @@ namespace GameFrameX.Application.CommerceCenter.GameRedeemCodeUseRecord;
 /// <summary>
 /// 兑换记录服务
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameRedeemCodeUseRecordService
     : GenericCrudService<GameRedeemCodeUseRecordEntity,
         AddGameRedeemCodeUseRecordEntityRequest, UpdateGameRedeemCodeUseRecordEntityRequest,
@@ -64,8 +63,6 @@ public class GameRedeemCodeUseRecordService
     /// <summary>
     /// 获取区服下拉列表（AreaId 外键关联）
     /// </summary>
-    [HttpGet]
-    [ApiDescriptionSettings(Name = "GameAreaEntityAreaIdDropdown")]
     public async Task<List<BaseSelectPageResponse>> GameAreaEntityAreaIdDropdownAsync()
     {
         var applicationId = await Core.Service.Application.ApplicationReadGuard.RequireAsync(Repository.Context, "api/gameRedeemCodeUseRecord/gameAreaEntityAreaIdDropdown", "GET");

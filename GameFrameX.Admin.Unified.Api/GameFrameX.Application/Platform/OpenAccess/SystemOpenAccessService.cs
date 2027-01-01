@@ -10,9 +10,7 @@ namespace GameFrameX.Application.Platform.OpenAccess;
 /// <summary>
 /// 开放接口身份服务
 /// </summary>
-[PlatformScoped]
-[ApiDescriptionSettings(Order = 244)]
-public class SystemOpenAccessService : IAdminApiController
+public class SystemOpenAccessService
 {
     private readonly SqlSugarRepository<SystemOpenAccessEntity> _systemOpenAccessRepository;
     private readonly SystemCacheService _systemCacheService;
@@ -35,8 +33,6 @@ public class SystemOpenAccessService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [DisplayName("获取开放接口身份分页列表")]
-    [ApiDescriptionSettings(Name = "Page")]
     public async Task<SqlSugarPagedList<OpenAccessResponse>> PageAsync(PageOpenAccessRequest input)
     {
         var accessKey = input.AccessKey?.Trim() ?? string.Empty;
@@ -54,9 +50,6 @@ public class SystemOpenAccessService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [ApiDescriptionSettings(Name = "Add")]
-    [HttpPost]
-    [DisplayName("增加开放接口身份")]
     public async Task AddOpenAccessAsync(AddOpenAccessRequest input)
     {
         if (await _systemOpenAccessRepository.AsQueryable().AnyAsync(u => u.AccessKey == input.AccessKey && u.Id != input.Id)) throw BusinessError.Oh(OpenAccessErrorCode.IdentityAlreadyExists);
@@ -72,9 +65,6 @@ public class SystemOpenAccessService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [ApiDescriptionSettings(Name = "Update")]
-    [HttpPost]
-    [DisplayName("更新开放接口身份")]
     public async Task UpdateOpenAccessAsync(UpdateOpenAccessRequest input)
     {
         if (await _systemOpenAccessRepository.AsQueryable().AnyAsync(u => u.AccessKey == input.AccessKey && u.Id != input.Id)) throw BusinessError.Oh(OpenAccessErrorCode.IdentityAlreadyExists);
@@ -92,9 +82,6 @@ public class SystemOpenAccessService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [ApiDescriptionSettings(Name = "Delete")]
-    [HttpPost]
-    [DisplayName("删除开放接口身份")]
     public async Task DeleteOpenAccessAsync(DeleteOpenAccessRequest input)
     {
         var openAccess = await _systemOpenAccessRepository.GetFirstAsync(u => u.Id == input.Id);
@@ -107,8 +94,6 @@ public class SystemOpenAccessService : IAdminApiController
     /// 创建密钥
     /// </summary>
     /// <returns></returns>
-    [DisplayName("创建密钥")]
-    [ApiDescriptionSettings(Name = "CreateSecret")]
     public Task<HttpJsonResultData<SecretCreateResponse>> CreateSecretAsync()
     {
         return Task.FromResult(HttpJsonResultData<SecretCreateResponse>.Success(new SecretCreateResponse { Secret = Convert.ToBase64String(Guid.NewGuid().ToByteArray())[..^2] }));
@@ -121,8 +106,7 @@ public class SystemOpenAccessService : IAdminApiController
     /// </summary>
     /// <param name="accessKey"></param>
     /// <returns></returns>
-    [NonAction]
-    public Task<SystemOpenAccessEntity> GetByKeyAsync([FromQuery] string accessKey)
+    public Task<SystemOpenAccessEntity> GetByKeyAsync(string accessKey)
     {
         return Task.FromResult(
             _systemCacheService.GetOrAdd(CacheConst.KeyOpenAccess + accessKey, _ =>
@@ -140,7 +124,6 @@ public class SystemOpenAccessService : IAdminApiController
     /// </summary>
     /// <param name="openAccess"></param>
     /// <returns></returns>
-    [NonAction]
     public BoundUser GetBoundUser(SystemOpenAccessEntity openAccess)
     {
         var mainDb = _dbConnectionProvider;

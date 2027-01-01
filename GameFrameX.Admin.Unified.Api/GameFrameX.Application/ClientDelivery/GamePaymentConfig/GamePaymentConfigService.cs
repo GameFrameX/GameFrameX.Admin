@@ -11,7 +11,6 @@ namespace GameFrameX.Application.ClientDelivery.GamePaymentConfig;
 /// <summary>
 /// 游戏支付配置管理服务
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GamePaymentConfigService
     : GenericCrudService<GamePaymentConfigEntity,
         AddGamePaymentConfigRequest, UpdateGamePaymentConfigRequest,
@@ -52,9 +51,6 @@ public class GamePaymentConfigService
     }
 
     /// <summary>移除前复核所有版本的订单引用，和分包模式变更串行化。</summary>
-    [DisplayName("移除支付配置")]
-    [HttpPost(CrudActionRoutes.Delete)]
-    [ApiDescriptionSettings(Name = "Delete")]
     public override async Task DeleteAsync(BaseDeleteRequest input)
     {
         var app = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePaymentConfig/delete");
@@ -85,7 +81,6 @@ public class GamePaymentConfigService
     /// <summary>
     /// 新增支付配置
     /// </summary>
-    [DisplayName("新增支付配置")]
     public override async Task<GamePaymentConfigResponse> AddAsync(AddGamePaymentConfigRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePaymentConfig/add");
@@ -133,7 +128,6 @@ public class GamePaymentConfigService
     /// <summary>
     /// 更新支付配置
     /// </summary>
-    [DisplayName("更新支付配置")]
     public override async Task UpdateAsync(UpdateGamePaymentConfigRequest input)
     {
         var applicationId = await ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePaymentConfig/update");
@@ -193,9 +187,7 @@ public class GamePaymentConfigService
     /// <summary>
     /// 取得支付渠道字段描述，返回元数据前实时验证当前应用和本入口动作权限。
     /// </summary>
-    [HttpGet]
-    [ApiDescriptionSettings(Name = "Schema")]
-    public async Task<PaymentConfigSchema> GetSchemaAsync([FromQuery] string payChannel)
+    public async Task<PaymentConfigSchema> GetSchemaAsync(string payChannel)
     {
         await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gamePaymentConfig/schema", "GET");
         var channel = NormalizeChannel(payChannel);
@@ -205,8 +197,6 @@ public class GamePaymentConfigService
     /// <summary>
     /// 取得支持的支付渠道；渠道清单使用独立应用动作授权。
     /// </summary>
-    [HttpGet]
-    [ApiDescriptionSettings(Name = "Channels")]
     public async Task<List<PaymentConfigChannel>> GetChannelsAsync()
     {
         await ApplicationReadGuard.RequireAsync(Repository.Context, "api/gamePaymentConfig/channels", "GET");

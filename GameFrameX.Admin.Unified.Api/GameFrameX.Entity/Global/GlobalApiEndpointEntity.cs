@@ -25,7 +25,7 @@ public class GlobalApiEndpointEntity : EntityBasic
     public string RoutePath { get; set; } = string.Empty;
 
     /// <summary>
-    /// 显示名（来自 [ApiDescriptionSettings(Name)] 或方法名），便于管理端展示。
+    /// 显示名（来自 [DisplayName] 或方法名），便于管理端展示。
     /// </summary>
     [SugarColumn(ColumnDescription = "显示名", Length = EntityStringLength.Length256)]
     public string? DisplayName { get; set; }

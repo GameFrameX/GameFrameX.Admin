@@ -12,8 +12,7 @@ namespace GameFrameX.Application.GmCenter.Console;
 /// 缺事件即空槽呈现——Admin 不构造事件、不推断分组归属、不本地补齐时间线空位（口径红线，守护测试守护范围之外的行为契约）。
 /// </para>
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 137)]
-public class OnlinePlayerTimelineQueryService : IAdminApiController
+public class OnlinePlayerTimelineQueryService
 {
     /// <summary>
     /// 玩家时间线查询 action 名（mock 先行，联调以 vault C9 详表为准）。
@@ -40,9 +39,6 @@ public class OnlinePlayerTimelineQueryService : IAdminApiController
     /// </summary>
     /// <param name="input">作用域（必填）+ 玩家 Id（必填）+ 分组过滤 + 时间窗 + 游标。</param>
     /// <returns>事件行（信封原值）+ 下一页游标；Online 无事件时返回空 Events（空槽语义，非错误）。</returns>
-    [HttpPost("query")]
-    [ApiDescriptionSettings(Name = "Query")]
-    [DisplayName("玩家时间线查询")]
     [Core.Authorization.ApplicationReadAction]
     public async Task<OnlinePlayerTimelineResponse> QueryAsync(OnlinePlayerTimelineRequest input)
     {

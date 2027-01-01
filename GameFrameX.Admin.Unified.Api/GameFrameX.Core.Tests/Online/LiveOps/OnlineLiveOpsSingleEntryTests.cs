@@ -15,7 +15,7 @@ namespace GameFrameX.Core.Tests.Online.LiveOps;
 //  / （vault: .7）：LiveOps 统一下发单一入口守护测试。
 // 覆盖：Application.Platform 业务层唯一 IOnlineServerClient 注入点 = OnlineLiveOpsDispatchService（旁路直连即失败）、
 // 七个 Online 命令名冻结、兄弟 Service 一律依赖 IOnlineLiveOpsDispatchService 转调、
-// LiveOpsSourceKind 五值契约、两个新 Service 可被动态 API 路由发现（IAdminApiController）、
+// LiveOpsSourceKind 五值契约、两个模块均通过原生 MVC 控制器公开、
 // 语义映射表边界与白名单唯一来源。纯反射无 DB。
 public sealed class OnlineLiveOpsSingleEntryTests
 {
@@ -109,13 +109,13 @@ public sealed class OnlineLiveOpsSingleEntryTests
     }
 
     /// <summary>
-    /// 新 Service 实现动态 API 路由标记（IAdminApiController），否则 AdminApiRouteRules 不会为其生成 /api/ 路由。
+    /// 运营服务由对应的原生 MVC 控制器公开。
     /// </summary>
     [Fact]
-    public void NewServices_AreAdminApiControllers()
+    public void OperationsControllers_InheritApiControllerMetadata()
     {
-        Assert.Contains(typeof(IAdminApiController), typeof(OnlineLiveOpsDispatchService).GetInterfaces());
-        Assert.Contains(typeof(IAdminApiController), typeof(GameOnlineConfigRolloutService).GetInterfaces());
+        Assert.True(typeof(OnlineLiveOpsDispatchController).IsDefined(typeof(Microsoft.AspNetCore.Mvc.ApiControllerAttribute), true));
+        Assert.True(typeof(GameOnlineConfigRolloutController).IsDefined(typeof(Microsoft.AspNetCore.Mvc.ApiControllerAttribute), true));
     }
 
     /// <summary>

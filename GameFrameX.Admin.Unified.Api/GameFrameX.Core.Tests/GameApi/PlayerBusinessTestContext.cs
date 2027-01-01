@@ -17,7 +17,7 @@ internal static class PlayerBusinessTestContext
     /// <param name="userId">玩家账号主键 / Player account primary key</param>
     /// <param name="applicationId">已验签应用，缺省为测试应用 / Verified application, defaults to the test application</param>
     /// <param name="packageId">登录分包，缺省不写会话绑定 / Login package; null leaves the session unbound</param>
-    internal static T Attach<T>(T controller, ClientApiTestDb db, long userId, long? applicationId = null, long? packageId = null) where T : Controller
+    internal static T Attach<T>(T controller, ClientApiTestDb db, long userId, long? applicationId = null, long? packageId = null) where T : ControllerBase
     {
         var app = applicationId ?? db.TestApplication.Id;
         db.InitBusinessTables(typeof(AppSignatureKeyEntity), typeof(GameUserEntity), typeof(GameAppPlayerProfileEntity), typeof(GamePenaltyEntity));

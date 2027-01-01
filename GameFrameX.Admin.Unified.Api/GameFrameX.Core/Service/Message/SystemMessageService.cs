@@ -11,9 +11,7 @@ namespace GameFrameX.Core.Service.Message;
 /// <para>本服务所有邮件发送均走 <see cref="ISystemEmailSender"/>，从主库 <c>SystemEmailProviderEntity</c> 读取配置；不再依赖启动期静态邮件 JSON / <c>IFluentEmail</c>。</para>
 /// <para>缺平台系统邮件配置时 <see cref="SendEmailAsync"/> 返回 <c>false</c> 并写日志，禁止静默成功。</para>
 /// </summary>
-[PlatformScoped]
-[ApiDescriptionSettings(Order = 370)]
-public class SystemMessageService : IAdminApiController
+public class SystemMessageService
 {
     private readonly SystemCacheService _systemCacheService;
     private readonly ISystemEmailSender _systemEmailSender;
@@ -33,8 +31,6 @@ public class SystemMessageService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [DisplayName("发送消息给所有人")]
-    [ApiDescriptionSettings(Name = "SendAllUser")]
     public async Task SendAllUserAsync(MessageRequest input)
     {
         await _chatHubContext.Clients.All.ReceiveMessageAsync(input);
@@ -45,8 +41,6 @@ public class SystemMessageService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [DisplayName("发送消息给除了发送人的其他人")]
-    [ApiDescriptionSettings(Name = "SendOtherUser")]
     public async Task SendOtherUserAsync(MessageRequest input)
     {
         var user = _systemCacheService.Get<OnlineUserEntity>(CacheConst.KeyUserOnline + input.UserId);
@@ -58,8 +52,6 @@ public class SystemMessageService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [DisplayName("发送消息给某个人")]
-    [ApiDescriptionSettings(Name = "SendUser")]
     public async Task SendUserAsync(MessageRequest input)
     {
         var user = _systemCacheService.Get<OnlineUserEntity>(CacheConst.KeyUserOnline + input.UserId);
@@ -73,8 +65,6 @@ public class SystemMessageService : IAdminApiController
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
-    [DisplayName("发送消息给某些人")]
-    [ApiDescriptionSettings(Name = "SendUsers")]
     public async Task SendUsersAsync(MessageRequest input)
     {
         if (input.UserIds == null || input.UserIds.Count == 0) return;
@@ -98,8 +88,6 @@ public class SystemMessageService : IAdminApiController
     /// <param name="title">邮件主题。</param>
     /// <param name="isHtml">是否 HTML 邮件；当前 <c>ISystemEmailSender</c> 实现按纯文本发送，HTML 标志位为预留扩展点。</param>
     /// <returns>是否发送成功。</returns>
-    [DisplayName("发送平台系统邮件")]
-    [ApiDescriptionSettings(Name = "SendEmail")]
     public async Task<bool> SendEmailAsync([Required] string message, string title = "系统邮件", bool isHtml = false)
     {
         if (string.IsNullOrWhiteSpace(message)) return false;

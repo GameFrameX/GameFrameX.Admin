@@ -6,7 +6,6 @@ namespace GameFrameX.Application.Audit.Logging;
 /// <summary>
 /// 应用差异日志服务，仅读取已授权应用且有来源读取权的事件。
 /// </summary>
-[ApiDescriptionSettings(Order = 330)]
 public class LogDiffService : BaseLogService<SystemLogDiffEntity, LogDiffEntity, LogDiffFields>
 {
     /// <summary>

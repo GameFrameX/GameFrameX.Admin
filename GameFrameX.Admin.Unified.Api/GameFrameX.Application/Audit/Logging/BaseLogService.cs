@@ -18,7 +18,7 @@ namespace GameFrameX.Application.Audit.Logging;
 /// <typeparam name="TSystemLog">平台日志实体</typeparam>
 /// <typeparam name="TLog">应用日志实体</typeparam>
 /// <typeparam name="TDto">日志投影 DTO，字段与实体共享基类一致</typeparam>
-public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiController
+public abstract class BaseLogService<TSystemLog, TLog, TDto>
     where TSystemLog : EntityBase, IApplicationScopedLog, new()
     where TLog : EntityBase, IApplicationScopedLog, new()
     where TDto : class, new()
@@ -110,9 +110,6 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
     /// </summary>
     /// <param name="input">分页查询参数</param>
     /// <returns>分页日志列表</returns>
-    [SuppressMonitor]
-    [DisplayName("获取日志分页列表")]
-    [ApiDescriptionSettings(Name = "Page")]
     public virtual async Task<SqlSugarPagedList<TDto>> PageAsync(PageLogRequest input)
     {
         var query = await ScopedQueryAsync<TDto>(input, "page");
@@ -128,9 +125,6 @@ public abstract class BaseLogService<TSystemLog, TLog, TDto> : IAdminApiControll
     /// 清空当前入口内有来源读取权的日志；未知和其他范围记录保留。
     /// </summary>
     /// <returns>清空结果</returns>
-    [ApiDescriptionSettings(Name = "Clear")]
-    [HttpPost]
-    [DisplayName("清空日志")]
     public virtual async Task<bool> ClearAsync()
     {
         if (PlatformAudit)

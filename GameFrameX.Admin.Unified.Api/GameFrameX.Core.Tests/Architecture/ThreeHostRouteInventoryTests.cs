@@ -17,7 +17,7 @@ public sealed class ThreeHostRouteInventoryTests
     public async Task PublishedAndProposedRoutesAreUniquePerHostAndVerb()
     {
         var endpoints = new List<Endpoint>();
-        await CollectAsync("Web.Api", endpoints, typeof(GameWebShopOrderService));
+        await CollectAsync("Web.Api", endpoints, typeof(GameWebShopOrderController));
         await CollectAsync("Client.Api", endpoints, typeof(GamePlayerController));
         await CollectAsync("Hub.Api", endpoints, typeof(PackageBuildReportController));
 

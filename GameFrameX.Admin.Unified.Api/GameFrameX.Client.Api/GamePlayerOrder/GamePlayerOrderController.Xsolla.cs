@@ -26,7 +26,7 @@ public partial class GamePlayerOrderController
     /// </summary>
     /// <returns></returns>
     [PublicCallbackEndpoint("xsolla", "payment")]
-    [HttpPost]
+    [HttpPost(PaymentCallbackRoute.Template)]
     public async Task<HttpJsonResultData<BaseOperationAckResponse>> NotifyXsolla()
     {
         using (var reader = new StreamReader(Request.Body, Encoding.UTF8))

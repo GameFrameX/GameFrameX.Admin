@@ -10,7 +10,6 @@ namespace GameFrameX.Application.PlayerCenter.GamePenaltyAppeal;
 /// <para>AddAsync：校验关联处罚生效中 + 同一处罚不存在待审申诉；服务端强制 Status=Pending。</para>
 /// <para>ReviewAsync：通过→同步撤销关联处罚（写 RevokeAsync* + SourceAppealId 审计链）；驳回→写 Rejected。同一申诉不可重复 ReviewAsync。</para>
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GamePenaltyAppealService
     : GenericCrudService<GamePenaltyAppealEntity,
         AddGamePenaltyAppealEntityRequest, UpdateGamePenaltyAppealEntityRequest,
@@ -31,7 +30,6 @@ public class GamePenaltyAppealService
     /// <summary>
     /// 提交申诉：在已授权应用的处罚父链快照确认内校验生效状态和待审重复（并发新增同一处罚的申诉在提交时冲突重试，重试后复查到重复即拒绝）；Status 服务端强制为 Pending。
     /// </summary>
-    [DisplayName("新增处罚申诉")]
     public override async Task<GamePenaltyAppealResponse> AddAsync(AddGamePenaltyAppealEntityRequest input)
     {
         var applicationId = await RequireMutationApplicationAsync(CrudActionRoutes.Add);
@@ -75,9 +73,6 @@ public class GamePenaltyAppealService
     /// 同事务读取原申诉与已授权应用的处罚父链，以版本条件确认未被并发修改后审核；仅 Pending 可审核。通过时同步撤销关联处罚并写 SourceAppealId，驳回时写 Rejected；审核人和时间取服务端。
     /// </summary>
     /// <param name="input"></param>
-    [HttpPost("review")]
-    [ApiDescriptionSettings(Name = "Review")]
-    [DisplayName("审核处罚申诉")]
     public async Task ReviewAsync(ReviewGamePenaltyAppealEntityRequest input)
     {
         var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(Repository.Context, "api/gamePenaltyAppeal/review");

@@ -24,8 +24,7 @@ namespace GameFrameX.Application.GmCenter.LiveOps.ConfigRollout;
 /// <para>下发经 <see cref="IOnlineLiveOpsDispatchService"/> 单一入口（publishConfigRollout / rollbackConfigRollout 通道）；
 /// Admin 只编排不解释（分群命中与百分比桶展开在 Online 侧）。</para>
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
-public class GameOnlineConfigRolloutService : IAdminApiController
+public class GameOnlineConfigRolloutService
 {
     private readonly SqlSugarRepository<GameOnlineConfigRolloutEntity> _repository;
     private readonly SqlSugarRepository<GameOnlinePlayerSegmentEntity> _segmentRepository;
@@ -58,9 +57,6 @@ public class GameOnlineConfigRolloutService : IAdminApiController
     /// <summary>
     /// 校验版本读取动作，先由有效父区服限定应用，再按版本条件筛选和分页计数。
     /// </summary>
-    [HttpPost(CrudActionRoutes.Page)]
-    [ApiDescriptionSettings(Name = "Page")]
-    [DisplayName("分页查询灰度版本行")]
     [Core.Authorization.ApplicationReadAction]
     public async Task<SqlSugarPagedList<GameOnlineConfigRolloutResponse>> PageAsync(PageGameOnlineConfigRolloutRequest input)
     {
@@ -79,9 +75,6 @@ public class GameOnlineConfigRolloutService : IAdminApiController
     /// 灰度发布：校验（Percent 边界 / 来源存在 / 分群已同步）→ 分配 ConfigVersion → 落版本行 → 经单一入口下发 Online → 回写确认版本并替代旧生效行。
     /// <para>短事务保存已授权父链及下发占位；远端结果不明保留待核对状态，禁止删除记录后盲重试。</para>
     /// </summary>
-    [HttpPost("publish")]
-    [ApiDescriptionSettings(Name = "Publish")]
-    [DisplayName("发布配置灰度版本")]
     public async Task<PublishConfigRolloutResponse> PublishAsync(PublishConfigRolloutRequest input)
     {
         var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(_repository.Context, "api/gameOnlineConfigRollout/publish");
@@ -125,9 +118,6 @@ public class GameOnlineConfigRolloutService : IAdminApiController
     /// 灰度回滚：版本化新下发——目标版本语义（SegmentId/Percent）恢复到新行，新行 TargetVersion 指向目标，经单一入口 rollbackConfigRollout 通道生效。
     /// <para>目标版本必须存在于该配置的版本序列（无论当前是否生效——恢复任一历史版本行为均合法）；成功后旧生效行置 RolledBack。</para>
     /// </summary>
-    [HttpPost("rollback")]
-    [ApiDescriptionSettings(Name = "Rollback")]
-    [DisplayName("回滚配置灰度版本")]
     public async Task<RollbackConfigRolloutResponse> RollbackAsync(RollbackConfigRolloutRequest input)
     {
         var applicationId = await Core.Service.Application.ApplicationMutationGuard.RequireAsync(_repository.Context, "api/gameOnlineConfigRollout/rollback");

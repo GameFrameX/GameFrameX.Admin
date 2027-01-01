@@ -6,7 +6,6 @@ namespace GameFrameX.Application.ServerCenter.GameDockerTag;
 /// <summary>
 /// 游戏镜像服务
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 100)]
 public class GameDockerTagService
     : GenericCrudSelectService<GameDockerTagEntity,
         AddGameDockerTagEntityRequest, UpdateGameDockerTagEntityRequest,

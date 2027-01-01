@@ -15,8 +15,7 @@ namespace GameFrameX.Application.GmCenter.Console;
 /// 及其依赖闭包对相关四个类型的零引用（类型名清单见守护测试内）。
 /// </para>
 /// </summary>
-[ApiDescriptionSettings(GameConst.GroupName, Order = 136)]
-public class OnlineOverviewQueryService : IAdminApiController
+public class OnlineOverviewQueryService
 {
     /// <summary>
     /// 在线总览快照查询 action 名（mock 先行，联调以 vault 详表为准）。
@@ -43,9 +42,6 @@ public class OnlineOverviewQueryService : IAdminApiController
     /// </summary>
     /// <param name="input">作用域（必填）。</param>
     /// <returns>玩家侧运行态快照 + 快照口径说明。</returns>
-    [HttpPost("snapshot")]
-    [ApiDescriptionSettings(Name = "Snapshot")]
-    [DisplayName("在线总览快照查询")]
     [Core.Authorization.ApplicationReadAction]
     public async Task<OnlineOverviewResponse> SnapshotAsync(OnlineOverviewRequest input)
     {

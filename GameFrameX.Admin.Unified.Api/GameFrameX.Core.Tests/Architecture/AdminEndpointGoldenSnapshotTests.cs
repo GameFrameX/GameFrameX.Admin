@@ -2,7 +2,6 @@ using GameFrameX.Core.Api;
 using GameFrameX.Web.Api.ApiRouting;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Mvc.ActionConstraints;
-using Microsoft.AspNetCore.Mvc.ApplicationParts;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -39,7 +38,9 @@ public sealed class AdminEndpointGoldenSnapshotTests
     {
         foreach (var action in Actions.Value)
         {
-            var permissionPath = AdminApiRouteNaming.BuildRoutePath(action.ControllerTypeInfo.AsType(), action.MethodInfo);
+            Assert.Empty(action.ControllerTypeInfo.GetCustomAttributes(typeof(Microsoft.AspNetCore.Mvc.RouteAttribute), false));
+            Assert.Empty(action.ControllerTypeInfo.GetCustomAttributes(typeof(Microsoft.AspNetCore.Mvc.ApiControllerAttribute), false));
+            var permissionPath = MenuSeedRouteName.Template(action.ControllerTypeInfo.AsType(), action.MethodInfo);
             Assert.Equal(permissionPath.TrimStart('/'), action.AttributeRouteInfo!.Template);
         }
     }
@@ -54,23 +55,48 @@ public sealed class AdminEndpointGoldenSnapshotTests
         }).Order(StringComparer.Ordinal);
     }
 
+    [Fact]
+    public void OpenApiOperationsHaveDistinctNamesAndCoverEveryAction()
+    {
+        using (var host = BuildHost())
+        {
+            var document = host.Services.GetRequiredService<Swashbuckle.AspNetCore.Swagger.ISwaggerProvider>()
+                .GetSwagger(AdminOpenApiGroups.Web);
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var path in document.Paths)
+            {
+                foreach (var operation in path.Value.Operations!)
+                {
+                    var name = operation.Value.OperationId;
+                    Assert.False(string.IsNullOrWhiteSpace(name));
+                    Assert.True(names.Add(name), $"重复的 operationId {name}，接口 {operation.Key} {path.Key}");
+                }
+            }
+
+            Assert.Equal(Actions.Value.Length, names.Count);
+        }
+    }
+
     internal static readonly Lazy<ControllerActionDescriptor[]> Actions = new(() =>
     {
-        var builder = WebApplication.CreateBuilder();
-        var controllers = builder.Services.AddControllersWithViews().AddAdminServiceControllers();
-        var parts = controllers.PartManager.ApplicationParts;
-        parts.Clear();
-        parts.Add(new AssemblyPart(typeof(GameFrameX.Application.Platform.Dictionary.GlobalDictionaryTypeService).Assembly));
-        parts.Add(new AssemblyPart(typeof(IAdminApiController).Assembly));
-        parts.Add(new AssemblyPart(typeof(AdminApiControllerConvention).Assembly));
-        using (var host = builder.Build())
+        using (var host = BuildHost())
         {
             return host.Services.GetRequiredService<IActionDescriptorCollectionProvider>().ActionDescriptors.Items
                 .OfType<ControllerActionDescriptor>()
-                .Where(action => typeof(IAdminApiController).IsAssignableFrom(action.ControllerTypeInfo))
                 .ToArray();
         }
     });
+
+    private static WebApplication BuildHost()
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            ApplicationName = typeof(Web.Api.Startup).Assembly.GetName().Name
+        });
+        builder.Services.AddAdminControllers();
+        Web.Api.Startup.AddAdminSwagger(builder.Services);
+        return builder.Build();
+    }
 
     private static string GetRepositoryRoot()
     {

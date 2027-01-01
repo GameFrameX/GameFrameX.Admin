@@ -11,8 +11,7 @@ namespace GameFrameX.Application.Platform.Job;
 /// <summary>
 /// 系统作业任务服务
 /// </summary>
-[ApiDescriptionSettings(Order = 320)]
-public class SystemJobService : IAdminApiController
+public class SystemJobService
 {
     private readonly SqlSugarRepository<SystemJobDetailEntity> _systemJobDetailRepository;
     private readonly SqlSugarRepository<SystemJobTriggerEntity> _systemJobTriggerRepository;
@@ -36,8 +35,6 @@ public class SystemJobService : IAdminApiController
     /// <summary>
     /// 获取作业分页列表
     /// </summary>
-    [DisplayName("获取作业分页列表")]
-    [ApiDescriptionSettings(Name = "PageJobDetail")]
     public async Task<SqlSugarPagedList<JobResponse>> PageJobDetailAsync(PageJobRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(_systemJobDetailRepository.Context, "api/systemJob/pageJobDetail");
@@ -66,10 +63,6 @@ public class SystemJobService : IAdminApiController
     /// 添加作业
     /// </summary>
     /// <returns></returns>
-    [ApiDescriptionSettings(Name = "AddJobDetail")]
-    [HttpPost]
-    [DisplayName("添加作业")]
-    [MixedScoped]
     public async Task AddJobDetailAsync(AddJobDetailRequest input)
     {
         RequirePlatformScheduler();
@@ -95,10 +88,6 @@ public class SystemJobService : IAdminApiController
     /// 更新作业
     /// </summary>
     /// <returns></returns>
-    [ApiDescriptionSettings(Name = "UpdateJobDetail")]
-    [HttpPost]
-    [DisplayName("更新作业")]
-    [MixedScoped]
     public async Task UpdateJobDetailAsync(UpdateJobDetailRequest input)
     {
         var authorizedJob = await RequireJobMutationAsync(input.JobId, "updateJobDetail");
@@ -119,10 +108,6 @@ public class SystemJobService : IAdminApiController
     /// 删除作业
     /// </summary>
     /// <returns></returns>
-    [ApiDescriptionSettings(Name = "DeleteJobDetail")]
-    [HttpPost]
-    [DisplayName("删除作业")]
-    [MixedScoped]
     public async Task DeleteJobDetailAsync(DeleteJobDetailRequest input)
     {
         await RequireJobMutationAsync(input.JobId, "deleteJobDetail");
@@ -136,9 +121,7 @@ public class SystemJobService : IAdminApiController
     /// <summary>
     /// 获取触发器列表
     /// </summary>
-    [DisplayName("获取触发器列表")]
-    [ApiDescriptionSettings(Name = "GetJobTriggerList")]
-    public async Task<List<SystemJobTriggerResponse>> GetJobTriggerListAsync([FromQuery] JobDetailRequest input)
+    public async Task<List<SystemJobTriggerResponse>> GetJobTriggerListAsync(JobDetailRequest input)
     {
         var applicationId = await ApplicationReadGuard.RequireAsync(_systemJobDetailRepository.Context, "api/systemJob/jobTriggerList", "GET");
         return await VisibleTriggers(applicationId)
@@ -151,10 +134,6 @@ public class SystemJobService : IAdminApiController
     /// 添加触发器
     /// </summary>
     /// <returns></returns>
-    [ApiDescriptionSettings(Name = "AddJobTrigger")]
-    [HttpPost]
-    [DisplayName("添加触发器")]
-    [MixedScoped]
     public async Task AddJobTriggerAsync(AddJobTriggerRequest input)
     {
         await RequireJobMutationAsync(input.JobId, "addJobTrigger");
@@ -173,10 +152,6 @@ public class SystemJobService : IAdminApiController
     /// 更新触发器
     /// </summary>
     /// <returns></returns>
-    [ApiDescriptionSettings(Name = "UpdateJobTrigger")]
-    [HttpPost]
-    [DisplayName("更新触发器")]
-    [MixedScoped]
     public async Task UpdateJobTriggerAsync(UpdateJobTriggerRequest input)
     {
         await RequireJobMutationAsync(input.JobId, "updateJobTrigger");
@@ -195,10 +170,6 @@ public class SystemJobService : IAdminApiController
     /// 删除触发器
     /// </summary>
     /// <returns></returns>
-    [ApiDescriptionSettings(Name = "DeleteJobTrigger")]
-    [HttpPost]
-    [DisplayName("删除触发器")]
-    [MixedScoped]
     public async Task DeleteJobTriggerAsync(DeleteJobTriggerRequest input)
     {
         await RequireTriggerMutationAsync(input.JobId, input.TriggerId, "deleteJobTrigger");
@@ -213,9 +184,6 @@ public class SystemJobService : IAdminApiController
     /// 暂停所有作业
     /// </summary>
     /// <returns></returns>
-    [DisplayName("暂停所有作业")]
-    [ApiDescriptionSettings(Name = "PauseAllJob")]
-    [MixedScoped]
     public async Task PauseAllJobAsync()
     {
         var jobs = await RequireScopedJobsAsync("pauseAllJob");
@@ -226,9 +194,6 @@ public class SystemJobService : IAdminApiController
     /// 启动所有作业
     /// </summary>
     /// <returns></returns>
-    [DisplayName("启动所有作业")]
-    [ApiDescriptionSettings(Name = "StartAllJob")]
-    [MixedScoped]
     public async Task StartAllJobAsync()
     {
         var jobs = await RequireScopedJobsAsync("startAllJob");
@@ -238,9 +203,6 @@ public class SystemJobService : IAdminApiController
     /// <summary>
     /// 暂停作业
     /// </summary>
-    [DisplayName("暂停作业")]
-    [ApiDescriptionSettings(Name = "PauseJob")]
-    [MixedScoped]
     public async Task PauseJobAsync(JobDetailRequest input)
     {
         await RequireJobMutationAsync(input.JobId, "pauseJob");
@@ -251,9 +213,6 @@ public class SystemJobService : IAdminApiController
     /// <summary>
     /// 启动作业
     /// </summary>
-    [DisplayName("启动作业")]
-    [ApiDescriptionSettings(Name = "StartJob")]
-    [MixedScoped]
     public async Task StartJobAsync(JobDetailRequest input)
     {
         await RequireJobMutationAsync(input.JobId, "startJob");
@@ -265,9 +224,6 @@ public class SystemJobService : IAdminApiController
     /// 执行作业
     /// </summary>
     /// <param name="input"></param>
-    [DisplayName("执行作业")]
-    [ApiDescriptionSettings(Name = "RunJob")]
-    [MixedScoped]
     public async Task RunJobAsync(JobDetailRequest input)
     {
         await RequireJobMutationAsync(input.JobId, "runJob");
@@ -277,9 +233,6 @@ public class SystemJobService : IAdminApiController
     /// <summary>
     /// 暂停触发器
     /// </summary>
-    [DisplayName("暂停触发器")]
-    [ApiDescriptionSettings(Name = "PauseTrigger")]
-    [MixedScoped]
     public async Task PauseTriggerAsync(JobTriggerRequest input)
     {
         await RequireTriggerMutationAsync(input.JobId, input.TriggerId, "pauseTrigger");
@@ -290,9 +243,6 @@ public class SystemJobService : IAdminApiController
     /// <summary>
     /// 启动触发器
     /// </summary>
-    [DisplayName("启动触发器")]
-    [ApiDescriptionSettings(Name = "StartTrigger")]
-    [MixedScoped]
     public async Task StartTriggerAsync(JobTriggerRequest input)
     {
         await RequireTriggerMutationAsync(input.JobId, input.TriggerId, "startTrigger");
@@ -303,8 +253,6 @@ public class SystemJobService : IAdminApiController
     /// <summary>
     /// 强制唤醒作业调度器
     /// </summary>
-    [PlatformScoped]
-    [DisplayName("强制唤醒作业调度器")]
     public void CancelSleep()
     {
         _schedulerFactory.CancelSleep();
@@ -313,8 +261,6 @@ public class SystemJobService : IAdminApiController
     /// <summary>
     /// 强制触发所有作业持久化
     /// </summary>
-    [DisplayName("强制触发所有作业持久化")]
-    [PlatformScoped]
     public void PersistAll()
     {
         _schedulerFactory.PersistAll();
@@ -323,9 +269,6 @@ public class SystemJobService : IAdminApiController
     /// <summary>
     /// 获取集群列表
     /// </summary>
-    [DisplayName("获取集群列表")]
-    [ApiDescriptionSettings(Name = "GetJobClusterList")]
-    [PlatformScoped]
     public async Task<List<SystemJobClusterResponse>> GetJobClusterListAsync()
     {
         return await _systemJobClusterRepository.AsQueryable()

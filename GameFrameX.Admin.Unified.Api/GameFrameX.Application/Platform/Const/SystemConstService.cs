@@ -9,8 +9,7 @@ namespace GameFrameX.Application.Platform.Const;
 /// <summary>
 /// 系统常量服务
 /// </summary>
-[ApiDescriptionSettings(Order = 280)]
-public class SystemConstService : IAdminApiController
+public class SystemConstService
 {
     private readonly SystemCacheService _systemCacheService;
 
@@ -23,9 +22,6 @@ public class SystemConstService : IAdminApiController
     /// 获取所有常量列表
     /// </summary>
     /// <returns></returns>
-    [AuthenticatedOnly]
-    [DisplayName("获取所有常量列表")]
-    [ApiDescriptionSettings(Name = "GetList")]
     public async Task<List<ConstResponse>> GetListAsync()
     {
         var key = $"{CacheConst.KeyConst}list";
@@ -50,9 +46,6 @@ public class SystemConstService : IAdminApiController
     /// </summary>
     /// <param name="typeName"></param>
     /// <returns></returns>
-    [AllowAnonymous]
-    [DisplayName("根据类名获取常量数据")]
-    [ApiDescriptionSettings(Name = "GetData")]
     public async Task<List<ConstResponse>> GetDataAsync([Required] string typeName)
     {
         var key = $"{CacheConst.KeyConst}{typeName.ToUpper()}";

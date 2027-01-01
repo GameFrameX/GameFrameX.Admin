@@ -38,7 +38,7 @@ internal sealed class AuditLogTestAuthorization : IDisposable
 
     public T For<T>(T service, string action) where T : class
     {
-        var controller = AdminApiRouteNaming.ControllerRouteSegment(service.GetType());
+        var controller = AdminServiceModule.Name(service.GetType());
         var route = $"api/{controller}/{action}";
         if (controller.StartsWith("globalLog", StringComparison.Ordinal))
             ReadServiceTestAuthorization.Enter(route, PlatformUser, 0, AccountTypeEnum.SuperAdmin);
