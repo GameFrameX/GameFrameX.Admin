@@ -44,14 +44,14 @@ export class User<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags user
+   * @tags User
    * @name UserAddPost
    * @summary 增加用户
-   * @request POST:/api/user/add
+   * @request POST:/api/User/Add
    */
   userAddPost = (data: AddUserRequest, params: RequestParams = {}) =>
     this.http.request<UserAddPostData, any>({
-      path: `/api/user/add`,
+      path: `/api/User/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -62,14 +62,14 @@ export class User<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags user
+   * @tags User
    * @name UserBaseInfoGet
    * @summary 查看用户基本信息。仅作用于当前登录账号本人。
-   * @request GET:/api/user/baseInfo
+   * @request GET:/api/User/BaseInfo
    */
   userBaseInfoGet = (params: RequestParams = {}) =>
     this.http.request<UserBaseInfoGetData, any>({
-      path: `/api/user/baseInfo`,
+      path: `/api/User/BaseInfo`,
       method: "GET",
       format: "json",
       ...params,
@@ -78,17 +78,17 @@ export class User<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags user
+   * @tags User
    * @name UserBaseInfoPost
    * @summary 更新用户基本信息。仅允许修改当前登录账号本人的资料，目标账号、启用状态与凭证列不接受入参。
-   * @request POST:/api/user/baseInfo
+   * @request POST:/api/User/BaseInfo
    */
   userBaseInfoPost = (
     data: UpdateBaseInfoRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<UserBaseInfoPostData, any>({
-      path: `/api/user/baseInfo`,
+      path: `/api/User/BaseInfo`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -99,14 +99,14 @@ export class User<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags user
+   * @tags User
    * @name UserChangePwdPost
    * @summary 修改用户密码
-   * @request POST:/api/user/changePwd
+   * @request POST:/api/User/ChangePwd
    */
   userChangePwdPost = (data: ChangePwdRequest, params: RequestParams = {}) =>
     this.http.request<UserChangePwdPostData, any>({
-      path: `/api/user/changePwd`,
+      path: `/api/User/ChangePwd`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -117,14 +117,14 @@ export class User<SecurityDataType = unknown> {
   /**
    * @description Deletes a back-office account. The account row, its platform roles, every active application membership of the account and the domain-separated audit trail are written in one transaction; any failure rolls everything back, so a partial revocation cannot remain. 留痕分域：全局操作日志只记一条最小删除事件（不含应用名称与成员关系）；该账号曾有授权的每个应用各记一条仅含本应用被作废角色的撤权记录。
    *
-   * @tags user
+   * @tags User
    * @name UserDeletePost
    * @summary 删除后台账号。账号本体、平台角色、该账号在全部应用的有效成员授权及分域留痕在同一事务内完成，任一步失败整体回滚，不存在部分撤权。
-   * @request POST:/api/user/delete
+   * @request POST:/api/User/Delete
    */
   userDeletePost = (data: DeleteUserRequest, params: RequestParams = {}) =>
     this.http.request<UserDeletePostData, any>({
-      path: `/api/user/delete`,
+      path: `/api/User/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -134,14 +134,14 @@ export class User<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags user
+   * @tags User
    * @name UserGrantRolePost
    * @summary 授权用户角色
-   * @request POST:/api/user/grantRole
+   * @request POST:/api/User/GrantRole
    */
   userGrantRolePost = (data: UserRoleRequest, params: RequestParams = {}) =>
     this.http.request<UserGrantRolePostData, any>({
-      path: `/api/user/grantRole`,
+      path: `/api/User/GrantRole`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -151,14 +151,14 @@ export class User<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags user
+   * @tags User
    * @name UserOwnRoleListGet
    * @summary 获取用户拥有角色集合
-   * @request GET:/api/user/ownRoleList/{userId}
+   * @request GET:/api/User/OwnRoleList/{userId}
    */
   userOwnRoleListGet = (userId: number, params: RequestParams = {}) =>
     this.http.request<UserOwnRoleListGetData, any>({
-      path: `/api/user/ownRoleList/${userId}`,
+      path: `/api/User/OwnRoleList/${userId}`,
       method: "GET",
       format: "json",
       ...params,
@@ -167,14 +167,14 @@ export class User<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags user
+   * @tags User
    * @name UserPagePost
    * @summary 获取用户分页列表
-   * @request POST:/api/user/page
+   * @request POST:/api/User/Page
    */
   userPagePost = (data: PageUserRequest, params: RequestParams = {}) =>
     this.http.request<UserPagePostData, any>({
-      path: `/api/user/page`,
+      path: `/api/User/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -185,14 +185,14 @@ export class User<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags user
+   * @tags User
    * @name UserResetPwdPost
    * @summary 重置用户密码
-   * @request POST:/api/user/resetPwd
+   * @request POST:/api/User/ResetPwd
    */
   userResetPwdPost = (data: ResetPwdUserRequest, params: RequestParams = {}) =>
     this.http.request<UserResetPwdPostData, any>({
-      path: `/api/user/resetPwd`,
+      path: `/api/User/ResetPwd`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -203,14 +203,14 @@ export class User<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags user
+   * @tags User
    * @name UserSetStatusPost
    * @summary 设置用户状态
-   * @request POST:/api/user/setStatus
+   * @request POST:/api/User/SetStatus
    */
   userSetStatusPost = (data: UserRequest, params: RequestParams = {}) =>
     this.http.request<UserSetStatusPostData, any>({
-      path: `/api/user/setStatus`,
+      path: `/api/User/SetStatus`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -221,14 +221,14 @@ export class User<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags user
+   * @tags User
    * @name UserUpdatePost
    * @summary 更新用户
-   * @request POST:/api/user/update
+   * @request POST:/api/User/Update
    */
   userUpdatePost = (data: UpdateUserRequest, params: RequestParams = {}) =>
     this.http.request<UserUpdatePostData, any>({
-      path: `/api/user/update`,
+      path: `/api/User/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

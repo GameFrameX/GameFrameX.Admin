@@ -26,17 +26,17 @@ export class OnlineMatchQueueQuery<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags onlineMatchQueueQuery
+   * @tags OnlineMatchQueueQuery
    * @name OnlineMatchQueueQueryOverviewPost
    * @summary 匹配队列总览查询：按 Mode/Region 维度返回队列深度、平均等待、吞吐快照，并标注 Online 侧 ServerTime。
-   * @request POST:/api/onlineMatchQueueQuery/overview
+   * @request POST:/api/OnlineMatchQueueQuery/Overview
    */
   onlineMatchQueueQueryOverviewPost = (
     data: OnlineMatchOverviewRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<OnlineMatchQueueQueryOverviewPostData, any>({
-      path: `/api/onlineMatchQueueQuery/overview`,
+      path: `/api/OnlineMatchQueueQuery/Overview`,
       method: "POST",
       body: data,
       type: ContentType.Json,

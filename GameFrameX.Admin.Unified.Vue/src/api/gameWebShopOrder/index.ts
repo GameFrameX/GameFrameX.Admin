@@ -40,17 +40,17 @@ export class GameWebShopOrder<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameWebShopOrder
+   * @tags GameWebShopOrder
    * @name GameWebShopOrderAddPost
    * @summary 新增
-   * @request POST:/api/gameWebShopOrder/add
+   * @request POST:/api/GameWebShopOrder/Add
    */
   gameWebShopOrderAddPost = (
     data: AddGameWebShopOrderEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameWebShopOrderAddPostData, any>({
-      path: `/api/gameWebShopOrder/add`,
+      path: `/api/GameWebShopOrder/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -61,17 +61,17 @@ export class GameWebShopOrder<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameWebShopOrder
+   * @tags GameWebShopOrder
    * @name GameWebShopOrderDeletePost
    * @summary 删除
-   * @request POST:/api/gameWebShopOrder/delete
+   * @request POST:/api/GameWebShopOrder/Delete
    */
   gameWebShopOrderDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameWebShopOrderDeletePostData, any>({
-      path: `/api/gameWebShopOrder/delete`,
+      path: `/api/GameWebShopOrder/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -81,10 +81,10 @@ export class GameWebShopOrder<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameWebShopOrder
+   * @tags GameWebShopOrder
    * @name GameWebShopOrderDetailGet
    * @summary 详情
-   * @request GET:/api/gameWebShopOrder/detail
+   * @request GET:/api/GameWebShopOrder/Detail
    */
   gameWebShopOrderDetailGet = (
     query: {
@@ -98,7 +98,7 @@ export class GameWebShopOrder<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameWebShopOrderDetailGetData, any>({
-      path: `/api/gameWebShopOrder/detail`,
+      path: `/api/GameWebShopOrder/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -108,17 +108,17 @@ export class GameWebShopOrder<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameWebShopOrder
+   * @tags GameWebShopOrder
    * @name GameWebShopOrderPagePost
    * @summary 分页查询
-   * @request POST:/api/gameWebShopOrder/page
+   * @request POST:/api/GameWebShopOrder/Page
    */
   gameWebShopOrderPagePost = (
     data: PageGameWebShopOrderEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameWebShopOrderPagePostData, any>({
-      path: `/api/gameWebShopOrder/page`,
+      path: `/api/GameWebShopOrder/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -129,17 +129,17 @@ export class GameWebShopOrder<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameWebShopOrder
+   * @tags GameWebShopOrder
    * @name GameWebShopOrderRedoPost
    * @summary 失败单补发的薄适配：事务内读取失败单、校验父链与版本，按侧表 `OrderId`（订单公开单号，应用内唯一）找到关联订单及其 采购发放账本行，再调用与账本页「重发」同一服务方法；成功后条件更新「已补发」。无关联订单或无采购账本行时返回稳定业务错误， 指向玩家订单履约页处理。本方法不直接请求游戏服。
-   * @request POST:/api/gameWebShopOrder/redo
+   * @request POST:/api/GameWebShopOrder/Redo
    */
   gameWebShopOrderRedoPost = (
     data: BaseUpdateRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameWebShopOrderRedoPostData, any>({
-      path: `/api/gameWebShopOrder/redo`,
+      path: `/api/GameWebShopOrder/Redo`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -149,17 +149,17 @@ export class GameWebShopOrder<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameWebShopOrder
+   * @tags GameWebShopOrder
    * @name GameWebShopOrderSelectPost
    * @summary 获取选择器列表
-   * @request POST:/api/gameWebShopOrder/select
+   * @request POST:/api/GameWebShopOrder/Select
    */
   gameWebShopOrderSelectPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameWebShopOrderSelectPostData, any>({
-      path: `/api/gameWebShopOrder/select`,
+      path: `/api/GameWebShopOrder/Select`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -170,17 +170,17 @@ export class GameWebShopOrder<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameWebShopOrder
+   * @tags GameWebShopOrder
    * @name GameWebShopOrderSelectStringPost
    * @summary 获取选择器列表（字符串 ID）
-   * @request POST:/api/gameWebShopOrder/selectString
+   * @request POST:/api/GameWebShopOrder/SelectString
    */
   gameWebShopOrderSelectStringPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameWebShopOrderSelectStringPostData, any>({
-      path: `/api/gameWebShopOrder/selectString`,
+      path: `/api/GameWebShopOrder/SelectString`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -191,17 +191,17 @@ export class GameWebShopOrder<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameWebShopOrder
+   * @tags GameWebShopOrder
    * @name GameWebShopOrderUpdatePost
    * @summary 更新
-   * @request POST:/api/gameWebShopOrder/update
+   * @request POST:/api/GameWebShopOrder/Update
    */
   gameWebShopOrderUpdatePost = (
     data: UpdateGameWebShopOrderEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameWebShopOrderUpdatePostData, any>({
-      path: `/api/gameWebShopOrder/update`,
+      path: `/api/GameWebShopOrder/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

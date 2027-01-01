@@ -26,17 +26,17 @@ export class OnlineAssetAuditQuery<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags onlineAssetAuditQuery
+   * @tags OnlineAssetAuditQuery
    * @name OnlineAssetAuditQueryPagePost
    * @summary 资产审计分页查询：操作者 / 命令类型 / 目标玩家 / 时间窗过滤，游标翻页往返透传 Online。
-   * @request POST:/api/onlineAssetAuditQuery/page
+   * @request POST:/api/OnlineAssetAuditQuery/Page
    */
   onlineAssetAuditQueryPagePost = (
     data: PageOnlineAssetAuditRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<OnlineAssetAuditQueryPagePostData, any>({
-      path: `/api/onlineAssetAuditQuery/page`,
+      path: `/api/OnlineAssetAuditQuery/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,

@@ -37,17 +37,17 @@ export class SystemEmailProvider<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemEmailProvider
+   * @tags SystemEmailProvider
    * @name SystemEmailProviderAddPost
    * @summary 新增
-   * @request POST:/api/systemEmailProvider/add
+   * @request POST:/api/SystemEmailProvider/Add
    */
   systemEmailProviderAddPost = (
     data: AddSystemEmailProviderRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemEmailProviderAddPostData, any>({
-      path: `/api/systemEmailProvider/add`,
+      path: `/api/SystemEmailProvider/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -58,17 +58,17 @@ export class SystemEmailProvider<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemEmailProvider
+   * @tags SystemEmailProvider
    * @name SystemEmailProviderDeletePost
    * @summary 删除
-   * @request POST:/api/systemEmailProvider/delete
+   * @request POST:/api/SystemEmailProvider/Delete
    */
   systemEmailProviderDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemEmailProviderDeletePostData, any>({
-      path: `/api/systemEmailProvider/delete`,
+      path: `/api/SystemEmailProvider/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -78,10 +78,10 @@ export class SystemEmailProvider<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemEmailProvider
+   * @tags SystemEmailProvider
    * @name SystemEmailProviderDetailGet
    * @summary 详情
-   * @request GET:/api/systemEmailProvider/detail
+   * @request GET:/api/SystemEmailProvider/Detail
    */
   systemEmailProviderDetailGet = (
     query: {
@@ -95,7 +95,7 @@ export class SystemEmailProvider<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<SystemEmailProviderDetailGetData, any>({
-      path: `/api/systemEmailProvider/detail`,
+      path: `/api/SystemEmailProvider/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -105,17 +105,17 @@ export class SystemEmailProvider<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemEmailProvider
+   * @tags SystemEmailProvider
    * @name SystemEmailProviderPagePost
    * @summary 分页查询
-   * @request POST:/api/systemEmailProvider/page
+   * @request POST:/api/SystemEmailProvider/Page
    */
   systemEmailProviderPagePost = (
     data: PageSystemEmailProviderRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemEmailProviderPagePostData, any>({
-      path: `/api/systemEmailProvider/page`,
+      path: `/api/SystemEmailProvider/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -126,17 +126,17 @@ export class SystemEmailProvider<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemEmailProvider
+   * @tags SystemEmailProvider
    * @name SystemEmailProviderSendTestPost
    * @summary 受权限控制的测试发送接口。 按当前 `Id` 读取配置，缺凭据或发送失败返回明确错误，不向 API 输出敏感字段。
-   * @request POST:/api/systemEmailProvider/sendTest
+   * @request POST:/api/SystemEmailProvider/SendTest
    */
   systemEmailProviderSendTestPost = (
     data: SystemEmailProviderTestSendRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemEmailProviderSendTestPostData, any>({
-      path: `/api/systemEmailProvider/sendTest`,
+      path: `/api/SystemEmailProvider/SendTest`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -147,17 +147,17 @@ export class SystemEmailProvider<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemEmailProvider
+   * @tags SystemEmailProvider
    * @name SystemEmailProviderUpdatePost
    * @summary 更新
-   * @request POST:/api/systemEmailProvider/update
+   * @request POST:/api/SystemEmailProvider/Update
    */
   systemEmailProviderUpdatePost = (
     data: UpdateSystemEmailProviderRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemEmailProviderUpdatePostData, any>({
-      path: `/api/systemEmailProvider/update`,
+      path: `/api/SystemEmailProvider/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

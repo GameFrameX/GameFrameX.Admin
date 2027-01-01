@@ -41,17 +41,17 @@ export class GamePlayer<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePlayer
+   * @tags GamePlayer
    * @name GamePlayerAddPost
    * @summary 新增
-   * @request POST:/api/gamePlayer/add
+   * @request POST:/api/GamePlayer/Add
    */
   gamePlayerAddPost = (
     data: GamePlayerCreateRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePlayerAddPostData, any>({
-      path: `/api/gamePlayer/add`,
+      path: `/api/GamePlayer/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -62,17 +62,17 @@ export class GamePlayer<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePlayer
+   * @tags GamePlayer
    * @name GamePlayerDeletePost
    * @summary 删除
-   * @request POST:/api/gamePlayer/delete
+   * @request POST:/api/GamePlayer/Delete
    */
   gamePlayerDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePlayerDeletePostData, any>({
-      path: `/api/gamePlayer/delete`,
+      path: `/api/GamePlayer/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -82,10 +82,10 @@ export class GamePlayer<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePlayer
+   * @tags GamePlayer
    * @name GamePlayerDetailGet
    * @summary 获取游戏角色
-   * @request GET:/api/gamePlayer/detail
+   * @request GET:/api/GamePlayer/Detail
    */
   gamePlayerDetailGet = (
     query: {
@@ -99,7 +99,7 @@ export class GamePlayer<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GamePlayerDetailGetData, any>({
-      path: `/api/gamePlayer/detail`,
+      path: `/api/GamePlayer/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -109,17 +109,17 @@ export class GamePlayer<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePlayer
+   * @tags GamePlayer
    * @name GamePlayerPagePost
    * @summary 分页查询游戏角色（含 PlayerId 回填）
-   * @request POST:/api/gamePlayer/page
+   * @request POST:/api/GamePlayer/Page
    */
   gamePlayerPagePost = (
     data: GamePlayerPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePlayerPagePostData, any>({
-      path: `/api/gamePlayer/page`,
+      path: `/api/GamePlayer/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -130,17 +130,17 @@ export class GamePlayer<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePlayer
+   * @tags GamePlayer
    * @name GamePlayerSelectPost
    * @summary 获取选择器列表
-   * @request POST:/api/gamePlayer/select
+   * @request POST:/api/GamePlayer/Select
    */
   gamePlayerSelectPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePlayerSelectPostData, any>({
-      path: `/api/gamePlayer/select`,
+      path: `/api/GamePlayer/Select`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -151,17 +151,17 @@ export class GamePlayer<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePlayer
+   * @tags GamePlayer
    * @name GamePlayerSelectStringPost
    * @summary 获取选择器列表（字符串 ID）
-   * @request POST:/api/gamePlayer/selectString
+   * @request POST:/api/GamePlayer/SelectString
    */
   gamePlayerSelectStringPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePlayerSelectStringPostData, any>({
-      path: `/api/gamePlayer/selectString`,
+      path: `/api/GamePlayer/SelectString`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -172,17 +172,17 @@ export class GamePlayer<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePlayer
+   * @tags GamePlayer
    * @name GamePlayerSyncPost
    * @summary 同步游戏角色
-   * @request POST:/api/gamePlayer/sync
+   * @request POST:/api/GamePlayer/Sync
    */
   gamePlayerSyncPost = (
     data: GamePlayerUpdateRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePlayerSyncPostData, any>({
-      path: `/api/gamePlayer/sync`,
+      path: `/api/GamePlayer/Sync`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -192,17 +192,17 @@ export class GamePlayer<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePlayer
+   * @tags GamePlayer
    * @name GamePlayerUpdatePost
    * @summary 更新游戏角色
-   * @request POST:/api/gamePlayer/update
+   * @request POST:/api/GamePlayer/Update
    */
   gamePlayerUpdatePost = (
     data: GamePlayerUpdateRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePlayerUpdatePostData, any>({
-      path: `/api/gamePlayer/update`,
+      path: `/api/GamePlayer/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -212,17 +212,17 @@ export class GamePlayer<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePlayer
+   * @tags GamePlayer
    * @name GamePlayerUpdateToSandBoxPost
    * @summary 更新游戏角色为沙盒用户
-   * @request POST:/api/gamePlayer/updateToSandBox
+   * @request POST:/api/GamePlayer/UpdateToSandBox
    */
   gamePlayerUpdateToSandBoxPost = (
     data: GamePlayerUpdateRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePlayerUpdateToSandBoxPostData, any>({
-      path: `/api/gamePlayer/updateToSandBox`,
+      path: `/api/GamePlayer/UpdateToSandBox`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -232,17 +232,17 @@ export class GamePlayer<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePlayer
+   * @tags GamePlayer
    * @name GamePlayerUpdateToUnSandBoxPost
    * @summary 更新游戏角色为非沙盒用户
-   * @request POST:/api/gamePlayer/updateToUnSandBox
+   * @request POST:/api/GamePlayer/UpdateToUnSandBox
    */
   gamePlayerUpdateToUnSandBoxPost = (
     data: GamePlayerUpdateRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePlayerUpdateToUnSandBoxPostData, any>({
-      path: `/api/gamePlayer/updateToUnSandBox`,
+      path: `/api/GamePlayer/UpdateToUnSandBox`,
       method: "POST",
       body: data,
       type: ContentType.Json,

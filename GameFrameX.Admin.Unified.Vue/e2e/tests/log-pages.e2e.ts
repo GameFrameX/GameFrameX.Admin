@@ -9,12 +9,12 @@ const CASES = [
   {
     name: 'oplog',
     menuItem: '操作日志',
-    api: /\/api\/logOperation\/page/,
+    api: /\/api\/LogOperation\/Page/,
   },
   {
     name: 'vislog',
     menuItem: '访问日志',
-    api: /\/api\/logVisit\/page/,
+    api: /\/api\/LogVisit\/Page/,
   },
 ] as const;
 
@@ -49,7 +49,7 @@ test('操作日志导出可下载 Excel 工作簿', async ({page}, testInfo) => 
   await expectOverview(page);
   await navigateApplicationAudit(page, '操作日志');
   await expect(page.locator('.p-datatable-tbody')).toContainText('admin');
-  const response = waitForApiResponse(page, 'logOperation/export');
+  const response = waitForApiResponse(page, 'LogOperation/Export');
   const download = page.waitForEvent('download');
   await page.getByRole('button', {name: /导出/}).click();
   expect((await response).ok()).toBe(true);

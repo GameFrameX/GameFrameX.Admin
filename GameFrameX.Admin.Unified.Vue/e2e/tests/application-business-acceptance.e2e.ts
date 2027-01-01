@@ -51,7 +51,7 @@ async function selectBusinessApplication(page: Page, application: 'A' | 'B', ide
   // 默认应用的按钮权限在登录时已经加载。只取本次操作范围内最后一份权限响应。
   const permissions: Response[] = [];
   const capture = (value: Response) => {
-    if (value.request().method() === 'GET' && new URL(value.url()).pathname === '/api/globalMenu/ownButtonPermList') {
+    if (value.request().method() === 'GET' && new URL(value.url()).pathname === '/api/GlobalMenu/OwnButtonPermList') {
       permissions.push(value);
     }
   };
@@ -71,14 +71,14 @@ async function selectBusinessApplication(page: Page, application: 'A' | 'B', ide
   }
 }
 async function mail(page: Page) {
-  const pending = response(page, 'gameMail/page');
+  const pending = response(page, 'GameMail/Page');
   await navigateByMenu(page, '邮件', '内容运营');
   await success(await pending);
   await expect(page.getByRole('row').filter({ hasText: 'Business mail A' })).toBeVisible();
   await expect(page.getByRole('row').filter({ hasText: 'Business mail B' })).toHaveCount(0);
 }
 async function orders(page: Page) {
-  const pending = response(page, 'gamePlayerOrder/page');
+  const pending = response(page, 'GamePlayerOrder/Page');
   await navigateByMenu(page, '玩家订单', '商业化');
   const value = await pending;
   await success(value);
@@ -97,8 +97,8 @@ async function withMembershipOwner(createAnonymousPage: CreateAnonymousPage, run
     await run(async roleName => {
       await navigateByMenu(owner, '应用成员', '系统');
       await row.getByRole('button', { name: `撤销 ${roleName}`, exact: true }).click();
-      const revoked = response(owner, 'applicationMember/revoke');
-      const refreshed = response(owner, 'application/myList');
+      const revoked = response(owner, 'ApplicationMember/Revoke');
+      const refreshed = response(owner, 'Application/MyList');
       await confirm(owner);
       const result = await revoked;
       await expectApiSuccess(result);
@@ -205,7 +205,7 @@ test('邮件查看含详情：无删除权限仍应可通过真实行按钮打�
   await selectBusinessApplication(page, 'A', 'operator');
   await mail(page);
   await shot(page, 'A-mail-detail-permission');
-  const detailResp = response(page, 'gameMail/detail', 'GET');
+  const detailResp = response(page, 'GameMail/Detail', 'GET');
   const row = page.getByRole('row').filter({ hasText: 'Business mail A' });
   await row.getByRole('button', { name: '详情', exact: true }).click();
   const detail = await detailResp;
@@ -223,7 +223,7 @@ test('邮件发送：A 本应用收件成功，引用 B 角色整批拒绝且不
   await selectBusinessApplication(page, 'A', 'operator');
   await mail(page);
   const before = snapshot();
-  const sent = response(page, 'gameMail/send');
+  const sent = response(page, 'GameMail/Send');
   await page.getByRole('row').filter({ hasText: 'Business mail A' }).getByRole('button', { name: '发送', exact: true }).click();
   await confirm(page);
   await success(await sent);
@@ -233,8 +233,8 @@ test('邮件发送：A 本应用收件成功，引用 B 角色整批拒绝且不
   expect(delivered.deliveries.filter(row => row.path === '/A/game/api/post_mail')).toEqual([{ path: '/A/game/api/post_mail', roles: [941500101], title: 'Business mail A' }]);
   await shot(page, 'A-mail-sent');
   const originalUrl = page.url();
-  const refreshed = response(page, 'globalMenu/ownButtonPermList', 'GET');
-  const refused = response(page, 'gameMail/send');
+  const refreshed = response(page, 'GlobalMenu/OwnButtonPermList', 'GET');
+  const refused = response(page, 'GameMail/Send');
   await page.getByRole('row').filter({ hasText: 'Business cross recipient' }).getByRole('button', { name: '发送', exact: true }).click();
   await confirm(page);
   const denied = await refused;
@@ -251,7 +251,7 @@ test('邮件发送：A 本应用收件成功，引用 B 角色整批拒绝且不
   expect(after.fulfillments).toEqual(before.fulfillments);
   await shot(page, 'A-cross-recipient-rejected');
   await test.info().attach('mail-queue-proof', { body: JSON.stringify(after), contentType: 'application/json' });
-  const followup = response(page, 'gameMail/send');
+  const followup = response(page, 'GameMail/Send');
   await page.getByRole('row').filter({ hasText: 'Business followup mail' }).getByRole('button', { name: '发送', exact: true }).click();
   await confirm(page);
   await success(await followup);
@@ -264,7 +264,7 @@ test('B 仅订单查看：表格与详情不依赖区服管理、渠道或平台
   await selectBusinessApplication(page, 'B', 'operator');
   await orders(page);
   await shot(page, 'B-order-table');
-  const pending = response(page, 'gamePlayerOrder/detail', 'GET');
+  const pending = response(page, 'GamePlayerOrder/Detail', 'GET');
   await page.getByRole('row').filter({ hasText: 'Business order B' }).getByRole('button', { name: '详情', exact: true }).click();
   const detail = await pending;
   await success(detail);
@@ -285,7 +285,7 @@ test('B 单独授予发货：页面执行成功且仅 B 发货账本及隔离游
     await expect(page.getByRole('button', { name: '导出', exact: true })).toHaveCount(0);
     const initial = snapshot();
     control('reject-next-shipment');
-    const failure = response(page, 'gamePlayerOrder/send');
+    const failure = response(page, 'GamePlayerOrder/Send');
     await page.getByRole('row').filter({ hasText: 'Business order B' }).getByRole('button', { name: '发货', exact: true }).click();
     await confirm(page);
     expect((await (await failure).json()).code).not.toBe(0);
@@ -299,7 +299,7 @@ test('B 单独授予发货：页面执行成功且仅 B 发货账本及隔离游
     expect(rejected.deliveries).toEqual(initial.deliveries);
     await shot(page, 'B-shipment-explicit-refusal');
     const before = snapshot();
-    const pending = response(page, 'gamePlayerOrder/send');
+    const pending = response(page, 'GamePlayerOrder/Send');
     await page.getByRole('row').filter({ hasText: 'Business order B' }).getByRole('button', { name: '发货', exact: true }).click();
     await confirm(page);
     await success(await pending);
@@ -325,7 +325,7 @@ test('B 导出正例后撤权：已下载对象重新访问拒绝，已有会话
     await orders(page);
     await shot(page, 'B-export-granted');
     const download = page.waitForEvent('download');
-    const exported = response(page, 'gamePlayerOrder/export');
+    const exported = response(page, 'GamePlayerOrder/Export');
     await page.getByRole('button', { name: '导出', exact: true }).click();
     const file = await download;
     const exportResp = await exported;
@@ -333,13 +333,13 @@ test('B 导出正例后撤权：已下载对象重新访问拒绝，已有会话
     const exportFileId = exportResp.headers()['x-export-file-id'];
     const exportDownloadPath = exportResp.headers()['x-export-download-path'];
     expect(exportFileId, '服务端必须持久化导出文件并返回 X-Export-File-Id').toMatch(/^\d+$/);
-    expect(exportDownloadPath, '服务端必须返回受控重取路径').toBe(`/api/file/exportDownload?id=${exportFileId}`);
+    expect(exportDownloadPath, '服务端必须返回受控重取路径').toBe(`/api/File/ExportDownload?id=${exportFileId}`);
     const headers = sessionHeaders(exportResp);
     const downloadUrl = new URL(exportDownloadPath, exportResp.url()).href;
     const legacy = snapshot().files.find(row => row.id === 941500601)!;
     expect(legacy).toMatchObject({ application_id: Number(headers['X-Application-Id']), file_scope: 'Application', source_module: 'gamePlayerOrder' });
     expect(legacy.url).toMatch(/^\/Upload\//);
-    const legacyUrl = new URL(`/api/file/exportDownload?id=${legacy.id}`, exportResp.url()).href;
+    const legacyUrl = new URL(`/api/File/ExportDownload?id=${legacy.id}`, exportResp.url()).href;
     const staticUrl = new URL(legacy.url, exportResp.url()).href;
     const reDownloadBefore = await page.request.get(downloadUrl, { headers });
     expect(reDownloadBefore.status()).toBe(200);
@@ -365,11 +365,11 @@ test('B 导出正例后撤权：已下载对象重新访问拒绝，已有会话
     for (const [url, status] of [[downloadUrl, 403], [legacyUrl, 403], [staticUrl, 404]] as const) {
       rejected.push(await rejectedFile(await page.request.get(url, { headers }), status));
     }
-    const legacyFileRoute = new URL('/api/file/downloadFile', exportResp.url()).href;
+    const legacyFileRoute = new URL('/api/File/DownloadFile', exportResp.url()).href;
     rejected.push(await rejectedFile(await page.request.post(legacyFileRoute, { headers, data: { id: legacy.id } }), 403));
     const originalUrl = page.url();
-    const refreshed = response(page, 'globalMenu/loginMenuTree', 'GET');
-    const listed = response(page, 'gamePlayerOrder/page');
+    const refreshed = response(page, 'GlobalMenu/LoginMenuTree', 'GET');
+    const listed = response(page, 'GamePlayerOrder/Page');
     await page.getByRole('button', { name: '查询', exact: true }).click();
     const legal = await listed;
     await success(legal);
@@ -385,7 +385,7 @@ test('B 导出正例后撤权：已下载对象重新访问拒绝，已有会话
     await expect(page.getByRole('row').filter({ hasText: 'Business order B' })).toBeVisible();
     await expect(page.getByRole('button', { name: '导出', exact: true })).toHaveCount(0);
     const before = snapshot();
-    const pending = response(page, 'gamePlayerOrder/send');
+    const pending = response(page, 'GamePlayerOrder/Send');
     await page.getByRole('row').filter({ hasText: 'Business order B' }).getByRole('button', { name: '发货', exact: true }).click();
     await confirm(page);
     const sent = await pending;
@@ -423,7 +423,7 @@ for (const first of ['business_order', 'business_export'] as const) {
       await orders(page);
       const row = page.getByRole('row').filter({ hasText: 'Business order B' });
       await expect(page.getByRole('button', { name: '导出', exact: true })).toBeVisible();
-      const details = response(page, 'gamePlayerOrder/detail', 'GET');
+      const details = response(page, 'GamePlayerOrder/Detail', 'GET');
       await row.getByRole('button', { name: '详情', exact: true }).click();
       const detail = await details;
       await success(detail);
@@ -439,13 +439,13 @@ for (const first of ['business_order', 'business_export'] as const) {
         const atMenu = new Promise<void>(done => { menuRequested = done; });
         let resume!: () => void;
         const secondCommitted = new Promise<void>(done => { resume = done; });
-        await page.route('**/api/globalMenu/loginMenuTree*', async route => {
+        await page.route('**/api/GlobalMenu/LoginMenuTree*', async route => {
           menuRequested();
           await secondCommitted;
           await route.continue();
         }, { times: 1 });
         try {
-          const legal = response(page, 'gamePlayerOrder/page');
+          const legal = response(page, 'GamePlayerOrder/Page');
           await page.getByRole('button', { name: '查询', exact: true, includeHidden: true }).evaluate(button => (button as HTMLButtonElement).click());
           await success(await legal);
           await atMenu;
@@ -459,7 +459,7 @@ for (const first of ['business_order', 'business_export'] as const) {
       await expect(page.getByRole('button', { name: '导出', exact: true })).toHaveCount(0);
       await expect(row.getByRole('button', { name: '发货', exact: true })).toBeEnabled();
       await expect(page.getByRole('combobox', { name: '选择应用', exact: true })).toContainText('Business B');
-      const list = response(page, 'gamePlayerOrder/page');
+      const list = response(page, 'GamePlayerOrder/Page');
       await page.getByRole('button', { name: '查询', exact: true }).click();
       await success(await list);
       const versions = events.filter(event => event.path.endsWith('/ownbuttonpermlist')).map(event => event.version);
@@ -474,7 +474,7 @@ for (const first of ['business_order', 'business_export'] as const) {
       const forbiddenDetail = await page.request.get(detail.url(), { headers });
       expect(forbiddenDetail.status()).toBe(403);
       expect((await forbiddenDetail.json()).data).toBeNull();
-      const deniedExport = await page.request.post(new URL('/api/gamePlayerOrder/export', detail.url()).href, { headers, data: {} });
+      const deniedExport = await page.request.post(new URL('/api/GamePlayerOrder/Export', detail.url()).href, { headers, data: {} });
       expect(deniedExport.status()).toBe(403);
       expect((await deniedExport.json()).data).toBeNull();
       await shot(page, 'consecutive-revocations-settled');
@@ -493,14 +493,14 @@ for (const closeFirst of [false, true]) {
     await selectBusinessApplication(page, 'B', 'operator');
     await orders(page);
     const row = page.getByRole('row').filter({ hasText: 'Business order B' });
-    const detail = response(page, 'gamePlayerOrder/detail', 'GET');
+    const detail = response(page, 'GamePlayerOrder/Detail', 'GET');
     await row.getByRole('button', { name: '详情', exact: true }).click();
     const detailResult = await detail;
     await success(detailResult);
     await expect(page.getByRole('dialog')).toBeVisible();
     await revokeInSecondSession(createAnonymousPage, 'business_order');
     if (closeFirst) await page.getByRole('dialog').getByRole('button', { name: '关闭', exact: true }).last().click();
-    const listed = response(page, 'gamePlayerOrder/page');
+    const listed = response(page, 'GamePlayerOrder/Page');
     // 模态详情遮住后台列表；触发同一已挂载查询按钮的原生点击，保留抽屉直至授权刷新。
     await page.getByRole('button', { name: '查询', exact: true, includeHidden: true }).evaluate(button => (button as HTMLButtonElement).click());
     await success(await listed);
@@ -531,7 +531,7 @@ test('运营员从玩家订单履约核对未知采购并保持零新发放', as
     await selectBusinessApplication(page, 'B', 'operator');
     await orders(page);
     control('seed-reconciliation');
-    const listed = response(page, 'gamePlayerOrderFulfillment/page');
+    const listed = response(page, 'GamePlayerOrderFulfillment/Page');
     await page.getByRole('link', { name: '玩家订单履约', exact: true }).click();
     await success(await listed);
     const row = page.getByRole('row').filter({ hasText: '941500405' });
@@ -539,7 +539,7 @@ test('运营员从玩家订单履约核对未知采购并保持零新发放', as
     await row.getByRole('button', { name: '核对状态', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: '核对状态', exact: true });
     await dialog.locator('textarea').fill('复核合成接收凭证');
-    const reconcile = response(page, 'gamePlayerOrderFulfillment/resend');
+    const reconcile = response(page, 'GamePlayerOrderFulfillment/Resend');
     await dialog.getByRole('button', { name: '核对状态', exact: true }).click();
     const result = await reconcile;
     expect(result.request().postDataJSON()).toMatchObject({ reason: '复核合成接收凭证' });
@@ -598,7 +598,7 @@ test('WebShop 订单进账本并发货：真实回调后账本出现网页支付
     control('seed-webshop-review');
     // 不复用 orders()：它断言 B 只有 1 笔订单，而本用例为 B 追加了两笔网页商城订单。
     await navigateByMenu(page, '玩家订单', '商业化');
-    const listed = response(page, 'gamePlayerOrderFulfillment/page');
+    const listed = response(page, 'GamePlayerOrderFulfillment/Page');
     await page.getByRole('link', { name: '玩家订单履约', exact: true }).click();
     await success(await listed);
     await expect(page.getByRole('row').filter({ hasText: '941500423' })).toContainText('订单快照摘要未验证');
@@ -612,7 +612,7 @@ test('WebShop 订单进账本并发货：真实回调后账本出现网页支付
     await expect(reviewRow).toContainText('网页支付');
     await expect(reviewRow).toContainText('待人工');
     await shot(page, 'webshop-rows-on-ledger');
-    const resend = response(page, 'gamePlayerOrderFulfillment/resend');
+    const resend = response(page, 'GamePlayerOrderFulfillment/Resend');
     await reviewRow.getByRole('button', { name: '重发', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: '重发发货', exact: true });
     await dialog.locator('textarea').fill('区服已恢复，补发网页商城订单');
@@ -642,7 +642,7 @@ test('否定回执跨尝试重放不能再次解锁重发', async ({ page }) => 
     const grants = (state: Snapshot) => state.deliveries.filter(item => item.path === '/B/game/api/req_player_send_item').length;
     control('seed-webshop-unknown', 'replay');
     await navigateByMenu(page, '玩家订单', '商业化');
-    const listed = response(page, 'gamePlayerOrderFulfillment/page');
+    const listed = response(page, 'GamePlayerOrderFulfillment/Page');
     await page.getByRole('link', { name: '玩家订单履约', exact: true }).click();
     const listing = await listed;
     await success(listing);
@@ -659,7 +659,7 @@ test('否定回执跨尝试重放不能再次解锁重发', async ({ page }) => 
     await expect(row.getByRole('button', { name: '重发', exact: true })).toHaveCount(0);
     const dialog = page.getByRole('dialog', { name: '核对状态', exact: true });
     const resendUrl = new URL(listing.url());
-    resendUrl.pathname = '/api/gamePlayerOrderFulfillment/resend';
+    resendUrl.pathname = '/api/GamePlayerOrderFulfillment/Resend';
     resendUrl.search = '';
     const mixed = snapshot();
     const denied = await page.request.post(resendUrl.href, { headers: sessionHeaders(listing), data: { id: '941500913', reason: '核对前尝试重发混合历史' } });
@@ -669,7 +669,7 @@ test('否定回执跨尝试重放不能再次解锁重发', async ({ page }) => 
     for (let check = 0; check < 2; check++) {
       await row.getByRole('button', { name: '核对状态', exact: true }).click();
       await dialog.locator('textarea').fill('核对补发后的历史否定回执');
-      const result = response(page, 'gamePlayerOrderFulfillment/resend');
+      const result = response(page, 'GamePlayerOrderFulfillment/Resend');
       await dialog.getByRole('button', { name: '核对状态', exact: true }).click();
       expect((await (await result).json()).code).toBe(70100004);
       await dialog.getByRole('button', { name: '取消', exact: true }).click();
@@ -700,7 +700,7 @@ test('结果不明禁止再投：overdue 行在账本页只能核对、重发接
     expect(unknown.fulfillments.find(row => row.order_id === 941500408)).toMatchObject({ type: 1, status: 8, failure_reason: 'overdue', attempt_count: 1 });
     expect(grants(unknown)).toBe(grants(before) + 1);
     await navigateByMenu(page, '玩家订单', '商业化');
-    const listed = response(page, 'gamePlayerOrderFulfillment/page');
+    const listed = response(page, 'GamePlayerOrderFulfillment/Page');
     await page.getByRole('link', { name: '玩家订单履约', exact: true }).click();
     const listing = await listed;
     await success(listing);
@@ -713,7 +713,7 @@ test('结果不明禁止再投：overdue 行在账本页只能核对、重发接
     await shot(page, 'unknown-overdue-reconcile-only');
     // 重发接口（不带 reconcileOnly）对结果不明的行返回 70100004，不改任何状态、不再发放。
     const resendUrl = new URL(listing.url());
-    resendUrl.pathname = '/api/gamePlayerOrderFulfillment/resend';
+    resendUrl.pathname = '/api/GamePlayerOrderFulfillment/Resend';
     resendUrl.search = '';
     const rejected = await page.request.post(resendUrl.href, { headers: sessionHeaders(listing), data: { id: '941500907', reason: '尝试重发结果不明的行' } });
     expect((await rejected.json()).code).toBe(70100004);
@@ -721,7 +721,7 @@ test('结果不明禁止再投：overdue 行在账本页只能核对、重发接
     expect(afterReject.fulfillments.find(row => row.order_id === 941500408)).toMatchObject({ status: 8, failure_reason: 'overdue', attempt_count: 1 });
     expect(grants(afterReject)).toBe(grants(before) + 1);
     // 核对只查回执：替身回传丢回执那次的回执，结算一次，发放次数不变。
-    const reconciled = response(page, 'gamePlayerOrderFulfillment/resend');
+    const reconciled = response(page, 'GamePlayerOrderFulfillment/Resend');
     await row.getByRole('button', { name: '核对状态', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: '核对状态', exact: true });
     await dialog.locator('textarea').fill('核对丢回执的发放');
@@ -742,7 +742,7 @@ test('结果不明禁止再投：overdue 行在账本页只能核对、重发接
     await expect(missing).toContainText('只能核对');
     await missing.getByRole('button', { name: '核对状态', exact: true }).click();
     await dialog.locator('textarea').fill('核对尚无回执的发放');
-    const stillUnknown = response(page, 'gamePlayerOrderFulfillment/resend');
+    const stillUnknown = response(page, 'GamePlayerOrderFulfillment/Resend');
     await dialog.getByRole('button', { name: '核对状态', exact: true }).click();
     expect((await (await stillUnknown).json()).code).toBe(70100004);
     await expect(page.locator('.p-toast-message').filter({ hasText: '只能核对' })).toBeVisible();
@@ -761,7 +761,7 @@ test('结果不明禁止再投：overdue 行在账本页只能核对、重发接
     await expect(exhausted.getByRole('button', { name: '核对状态', exact: true })).toHaveCount(0);
     const initialRecharge = snapshot().recharge[0].amount;
     await shot(page, 'unsent-only-before');
-    const resend = response(page, 'gamePlayerOrderFulfillment/resend');
+    const resend = response(page, 'GamePlayerOrderFulfillment/Resend');
     await exhausted.getByRole('button', { name: '重发', exact: true }).click();
     const resendDialog = page.getByRole('dialog', { name: '重发发货', exact: true });
     await resendDialog.locator('textarea').fill('未发送重试耗尽后人工补发');
@@ -795,7 +795,7 @@ test('结果不明禁止再投：overdue 行在账本页只能核对、重发接
 
 /** 账本页点击「查询」重新拉取列表，等待页面自身的分页请求成功。 */
 async function requery(page: Page) {
-  const listed = response(page, 'gamePlayerOrderFulfillment/page');
+  const listed = response(page, 'GamePlayerOrderFulfillment/Page');
   await page.getByRole('button', { name: '查询', exact: true }).click();
   await success(await listed);
 }
@@ -810,9 +810,9 @@ test('账本导出仅包含当前应用的授权列并保留长标识', async ({
   try {
     await loginBusinessOwner(page);
     await orders(page);
-    for (const [service, marker, count] of [['gamePlayerOrderFulfillment', 'delivery-ledger-', 13], ['gameAdvertisementReward', 'reward-ledger-', 12]] as const) {
-      const listed = response(page, service + '/page');
-      if (service === 'gamePlayerOrderFulfillment') {
+    for (const [service, marker, count] of [['GamePlayerOrderFulfillment', 'delivery-ledger-', 13], ['GameAdvertisementReward', 'reward-ledger-', 12]] as const) {
+      const listed = response(page, service + '/Page');
+      if (service === 'GamePlayerOrderFulfillment') {
         await page.getByRole('link', { name: '玩家订单履约', exact: true }).click();
       } else {
         // 广告奖励账本是隐藏路由，无侧栏菜单。
@@ -824,13 +824,13 @@ test('账本导出仅包含当前应用的授权列并保留长标识', async ({
       const role = page.getByPlaceholder('请输入角色ID', { exact: true });
       const search = page.getByRole('button', { name: /^(查询|搜索)$/ });
       await role.fill('941500102');
-      const filtered = response(page, service + '/page');
+      const filtered = response(page, service + '/Page');
       await search.click();
       await success(await filtered);
       const button = page.getByRole('button', { name: '导出', exact: true });
       await button.click();
       await expect(page.locator('.p-confirmdialog')).toContainText('1000');
-      const exported = response(page, service + '/export');
+      const exported = response(page, service + '/Export');
       const download = page.waitForEvent('download');
       await confirm(page);
       const result = await exported;
@@ -846,14 +846,14 @@ test('账本导出仅包含当前应用的授权列并保留长标识', async ({
       expect(rows[0]).toEqual(request.columns.map((column: { header: string }) => column.header));
       expect(rows.flat()).toContain(marker + 'B');
       expect(rows.flat()).not.toContain(marker + 'A');
-      if (service === 'gameAdvertisementReward') expect(rows.flat()).toContain('9007199254740993');
+      if (service === 'GameAdvertisementReward') expect(rows.flat()).toContain('9007199254740993');
       await shot(page, service + '-export');
       await role.fill('941599999');
-      const empty = response(page, service + '/page');
+      const empty = response(page, service + '/Page');
       await search.click();
       await success(await empty);
       await button.click();
-      const emptyExport = response(page, service + '/export');
+      const emptyExport = response(page, service + '/Export');
       await confirm(page);
       expect((await emptyExport).status()).toBe(204);
       await expect(page.getByText('没有数据可以导出', { exact: true })).toBeVisible();
@@ -874,14 +874,14 @@ test('订单与渠道导出按服务端授权过滤并保留客户端列序', as
   try {
     await loginBusinessOwner(page);
     await orders(page);
-    for (const [service, marker] of [['gamePlayerOrder', 'Business order '], ['channelDefinition', 'Export channel ']] as const) {
-      if (service === 'channelDefinition') {
-        const listed = response(page, 'channelDefinition/page');
+    for (const [service, marker] of [['GamePlayerOrder', 'Business order '], ['ChannelDefinition', 'Export channel ']] as const) {
+      if (service === 'ChannelDefinition') {
+        const listed = response(page, 'ChannelDefinition/Page');
         await navigateByMenu(page, '渠道定义', 'C 端交付');
         await success(await listed);
       }
       await expect(page.getByRole('row').filter({ hasText: marker + 'B' })).toBeVisible();
-      const exported = response(page, service + '/export');
+      const exported = response(page, service + '/Export');
       const download = page.waitForEvent('download');
       await page.getByRole('button', { name: '导出', exact: true }).click();
       const result = await exported;
@@ -891,7 +891,7 @@ test('订单与渠道导出按服务端授权过滤并保留客户端列序', as
       const workbook = XLSX.read(readFileSync(file), { type: 'buffer' });
       const rows = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[workbook.SheetNames[0]], { header: 1 });
       const requested: { field: string; header: string }[] = result.request().postDataJSON().columns;
-      const excluded = service === 'gamePlayerOrder' ? ['sourcePackageId', 'effectivePackageId', 'platform'] : [];
+      const excluded = service === 'GamePlayerOrder' ? ['sourcePackageId', 'effectivePackageId', 'platform'] : [];
       expect(rows[0]).toEqual(requested.filter(column => !excluded.includes(column.field)).map(column => column.header));
       expect(rows.flat()).toContain(marker + 'B');
       expect(rows.flat()).not.toContain(marker + 'A');

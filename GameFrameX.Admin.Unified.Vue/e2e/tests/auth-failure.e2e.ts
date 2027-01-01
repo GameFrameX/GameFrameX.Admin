@@ -14,7 +14,7 @@ test('错误密码登录失败并停留在登录页', async ({ page }) => {
   await page.locator('#login-account').fill(ACCOUNT);
   await page.locator('#login-password').fill(WRONG_PASSWORD);
 
-  const pending = waitForApiResponse(page, 'systemAuth/login');
+  const pending = waitForApiResponse(page, 'SystemAuth/Login');
   await page.locator('.login-submit').click();
   const response = await pending;
   expect(response.status()).toBe(400);

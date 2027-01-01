@@ -18,11 +18,10 @@ public sealed class GameAreaController : BaseController
     }
 
     /// <summary>详情：绕过全局过滤器读取（禁用区服 IsEnabled=false 会被 ISafeEnabledFilter 隐藏，详情页必须可见）。</summary>
-    [ActionName("detail")]
     [HttpGet]
     [DisplayName("区服详情")]
     [ApplicationReadAction]
-    public Task<GameAreaResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public Task<GameAreaResponse> DetailAsync([FromQuery] BaseIdRequest input)
     {
         return _service.GetAsync(input);
     }

@@ -5,13 +5,13 @@ import { installApiRecorder, readApiRecords, apiAnomalies } from './module-cover
 import { pageServerSelector, restoreServerPreference, selectServerOption } from './server-selection';
 import { readField } from './admin-stack';
 
-// 区服选项来自真实页面发出的 gameArea/page；只 mock 在线业务响应，避免依赖游戏服在线状态。
+// 区服选项来自真实页面发出的 GameArea/Page；只 mock 在线业务响应，避免依赖游戏服在线状态。
 // mock 不发请求也不改变 serverId，记录器与 DOM 指标共同验证页面实际使用的上下文。
 test('既有区服偏好、页内切换隔离与刷新持久化', async ({ page }) => {
   const servers = new Map<string, string>();
   let applicationId = '';
   page.on('response', response => {
-    if (!/\/api\/gameArea\/page(?:\?|$)/.test(response.url()) || response.request().method() !== 'POST') return;
+    if (!/\/api\/GameArea\/Page(?:\?|$)/.test(response.url()) || response.request().method() !== 'POST') return;
     void response.json().then((payload: unknown) => {
       if (readField(payload, 'code') !== 0) return;
       const items = readField(readField(payload, 'data'), 'items');
@@ -27,7 +27,7 @@ test('既有区服偏好、页内切换隔离与刷新持久化', async ({ page 
   let delayFirstServer = false;
   let delayedRoute: Route | undefined;
   await installApiRecorder(page);
-  await page.route('**/api/onlineOverviewQuery/snapshot', async route => {
+  await page.route('**/api/OnlineOverviewQuery/Snapshot', async route => {
     const serverId: unknown = route.request().postDataJSON()?.serverId;
     const index = [...servers.keys()].indexOf(String(serverId));
     if (delayFirstServer && index === 0) {
@@ -37,7 +37,7 @@ test('既有区服偏好、页内切换隔离与刷新持久化', async ({ page 
     await route.fulfill({ json: { code: 0, data: { onlinePlayerCount: index + 101, sessionCount: 0,
       matchCount: 0, reconnectRate: 0, queueSummaries: [], serverTime: 1793808000 } } });
   });
-  await page.route('**/api/onlineAssetLedgerQuery/page', route => route.fulfill({
+  await page.route('**/api/OnlineAssetLedgerQuery/Page', route => route.fulfill({
     json: { code: 0, data: { items: [], hasNextPage: false, nextCursor: null } },
   }));
   await page.goto('/');
@@ -60,35 +60,35 @@ test('既有区服偏好、页内切换隔离与刷新持久化', async ({ page 
     expect(matching.every(record => record.body && readField(JSON.parse(record.body), 'serverId') === serverId),
       '本阶段不能发出空区服或串服请求').toBe(true);
   };
-  await expectServerPayload('/onlineOverviewQuery/snapshot', first[0]);
+  await expectServerPayload('/OnlineOverviewQuery/Snapshot', first[0]);
   await expect(page.locator('[data-metric="onlinePlayerCount"]')).toHaveText('101');
   await shot(page, 'server-global-payload');
 
   const recordCount = (await readApiRecords(page)).length;
   const localSelector = page.locator('.onlineDashboard-container .server-selector');
   await selectServerOption(page, localSelector, second[1]);
-  await expectServerPayload('/onlineOverviewQuery/snapshot', second[0], recordCount);
+  await expectServerPayload('/OnlineOverviewQuery/Snapshot', second[0], recordCount);
   await expect(page.locator('[data-metric="onlinePlayerCount"]')).toHaveText('102');
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!), preference)).toBe(first[0]);
   await shot(page, 'server-local-override');
 
   const beforeOtherPage = (await readApiRecords(page)).length;
   await navigateByMenu(page, '资产流水', '在线运维');
-  await expectServerPayload('/onlineAssetLedgerQuery/page', first[0], beforeOtherPage);
+  await expectServerPayload('/OnlineAssetLedgerQuery/Page', first[0], beforeOtherPage);
   await expect(pageServerSelector(page).getByRole('combobox')).toContainText(first[1]);
   expect(apiAnomalies(await readApiRecords(page))).toEqual([]);
   await shot(page, 'server-other-page-inherits-global');
   const beforeOverride = (await readApiRecords(page)).length;
   await selectServerOption(page, pageServerSelector(page), second[1]);
-  await expectServerPayload('/onlineAssetLedgerQuery/page', second[0], beforeOverride);
+  await expectServerPayload('/OnlineAssetLedgerQuery/Page', second[0], beforeOverride);
 
   await page.reload();
   await expect(pageServerSelector(page).getByRole('combobox')).toContainText(first[1]);
-  await expectServerPayload('/onlineAssetLedgerQuery/page', first[0]);
+  await expectServerPayload('/OnlineAssetLedgerQuery/Page', first[0]);
   expect(apiAnomalies(await readApiRecords(page))).toEqual([]);
   // 新文档内的局部覆盖退场；返回在线总览也继承持久化的全局服。
   await navigateByMenu(page, '在线总览', '在线运维');
-  await expectServerPayload('/onlineOverviewQuery/snapshot', first[0]);
+  await expectServerPayload('/OnlineOverviewQuery/Snapshot', first[0]);
   await expect(page.locator('[data-metric="onlinePlayerCount"]')).toHaveText('101');
   await shot(page, 'server-persisted-after-reload');
 
@@ -101,7 +101,7 @@ test('既有区服偏好、页内切换隔离与刷新持久化', async ({ page 
   await expect.poll(() => Boolean(delayedRoute)).toBe(true);
   await selectServerOption(page, refreshedLocalSelector, second[1]);
   await expect(page.locator('[data-metric="onlinePlayerCount"]')).toHaveText('102');
-  const oldResponse = waitForApiResponse(page, 'onlineOverviewQuery/snapshot', 'POST',
+  const oldResponse = waitForApiResponse(page, 'OnlineOverviewQuery/Snapshot', 'POST',
     response => String(response.request().postDataJSON()?.serverId) === first[0]);
   await delayedRoute!.fulfill({ json: { code: 0, data: { onlinePlayerCount: 999, sessionCount: 0,
     matchCount: 0, reconnectRate: 0, queueSummaries: [], serverTime: 1793808000 } } });
@@ -119,7 +119,7 @@ for (const role of ['admin', 'superadmin'] as const) {
       const page = await context.newPage();
       const errors: string[] = [];
       page.on('pageerror', error => errors.push(error.message));
-      const areas = waitForApiResponse(page, 'gameArea/page');
+      const areas = waitForApiResponse(page, 'GameArea/Page');
       await page.goto('/');
       const result = await (await areas).json();
       expect(result.code).toBe(0);

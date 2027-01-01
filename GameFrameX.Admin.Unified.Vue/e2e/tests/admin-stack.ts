@@ -113,7 +113,7 @@ export async function readMergeReviewerCredentials(): Promise<{ account: string;
 export async function findAccountId(page: Page, account: string): Promise<string> {
   await navigateByMenu(page, '账号管理', '系统');
   await page.locator('label:has-text("账号")').locator('..').locator('input').fill(account);
-  const pending = waitForApiResponse(page, 'user/page');
+  const pending = waitForApiResponse(page, 'User/Page');
   await page.getByRole('button', { name: '查询', exact: true }).click();
   const response = await pending;
   expect(response.ok()).toBe(true);
@@ -128,7 +128,7 @@ export async function findAccountId(page: Page, account: string): Promise<string
 
 export async function grantTestApplicationAdministrator(page: Page, userId: string, account: string): Promise<void> {
   await navigateByMenu(page, '应用成员', '系统');
-  const pendingRoles = waitForApiResponse(page, 'applicationMember/grantableRoles');
+  const pendingRoles = waitForApiResponse(page, 'ApplicationMember/GrantableRoles');
   await page.getByRole('button', { name: '授予角色', exact: true }).first().click();
   const rolesResponse = await pendingRoles;
   expect(rolesResponse.ok()).toBe(true);
@@ -141,7 +141,7 @@ export async function grantTestApplicationAdministrator(page: Page, userId: stri
   await page.getByRole('option', { name: String(readField(administrator, 'name')), exact: true }).click();
   await dialog.locator('.p-multiselect-dropdown').click();
   await expect(page.locator('.p-multiselect-overlay:visible')).toHaveCount(0);
-  const pending = waitForApiResponse(page, 'applicationMember/grant');
+  const pending = waitForApiResponse(page, 'ApplicationMember/Grant');
   await dialog.getByRole('button', { name: '保存', exact: true }).click();
   const response = await pending;
   expect(response.ok()).toBe(true);
@@ -165,7 +165,7 @@ export async function createTestApplication(page: Page): Promise<void> {
     const dialog = page.getByRole('dialog', { name: '创建应用', exact: true });
     await dialog.getByLabel('应用名称', { exact: true }).fill(name);
     await dialog.getByLabel('应用编码', { exact: true }).fill('C415_HARNESS_A');
-    const pending = waitForApiResponse(page, 'application/add');
+    const pending = waitForApiResponse(page, 'Application/Add');
     await dialog.getByRole('button', { name: '保存', exact: true }).click();
     const response = await pending;
     expect(response.ok()).toBe(true);

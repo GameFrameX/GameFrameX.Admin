@@ -38,17 +38,17 @@ export class GameDockerTag<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameDockerTag
+   * @tags GameDockerTag
    * @name GameDockerTagAddPost
    * @summary 新增
-   * @request POST:/api/gameDockerTag/add
+   * @request POST:/api/GameDockerTag/Add
    */
   gameDockerTagAddPost = (
     data: AddGameDockerTagEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameDockerTagAddPostData, any>({
-      path: `/api/gameDockerTag/add`,
+      path: `/api/GameDockerTag/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -59,17 +59,17 @@ export class GameDockerTag<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameDockerTag
+   * @tags GameDockerTag
    * @name GameDockerTagDeletePost
    * @summary 删除
-   * @request POST:/api/gameDockerTag/delete
+   * @request POST:/api/GameDockerTag/Delete
    */
   gameDockerTagDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameDockerTagDeletePostData, any>({
-      path: `/api/gameDockerTag/delete`,
+      path: `/api/GameDockerTag/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -79,10 +79,10 @@ export class GameDockerTag<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameDockerTag
+   * @tags GameDockerTag
    * @name GameDockerTagDetailGet
    * @summary 详情
-   * @request GET:/api/gameDockerTag/detail
+   * @request GET:/api/GameDockerTag/Detail
    */
   gameDockerTagDetailGet = (
     query: {
@@ -96,7 +96,7 @@ export class GameDockerTag<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameDockerTagDetailGetData, any>({
-      path: `/api/gameDockerTag/detail`,
+      path: `/api/GameDockerTag/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -106,17 +106,17 @@ export class GameDockerTag<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameDockerTag
+   * @tags GameDockerTag
    * @name GameDockerTagPagePost
    * @summary 分页查询
-   * @request POST:/api/gameDockerTag/page
+   * @request POST:/api/GameDockerTag/Page
    */
   gameDockerTagPagePost = (
     data: PageGameDockerTagEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameDockerTagPagePostData, any>({
-      path: `/api/gameDockerTag/page`,
+      path: `/api/GameDockerTag/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -127,17 +127,17 @@ export class GameDockerTag<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameDockerTag
+   * @tags GameDockerTag
    * @name GameDockerTagSelectPost
    * @summary 获取选择器列表
-   * @request POST:/api/gameDockerTag/select
+   * @request POST:/api/GameDockerTag/Select
    */
   gameDockerTagSelectPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameDockerTagSelectPostData, any>({
-      path: `/api/gameDockerTag/select`,
+      path: `/api/GameDockerTag/Select`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -148,17 +148,17 @@ export class GameDockerTag<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameDockerTag
+   * @tags GameDockerTag
    * @name GameDockerTagSelectStringPost
    * @summary 获取选择器列表（字符串 ID）
-   * @request POST:/api/gameDockerTag/selectString
+   * @request POST:/api/GameDockerTag/SelectString
    */
   gameDockerTagSelectStringPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameDockerTagSelectStringPostData, any>({
-      path: `/api/gameDockerTag/selectString`,
+      path: `/api/GameDockerTag/SelectString`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -169,17 +169,17 @@ export class GameDockerTag<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameDockerTag
+   * @tags GameDockerTag
    * @name GameDockerTagUpdatePost
    * @summary 更新
-   * @request POST:/api/gameDockerTag/update
+   * @request POST:/api/GameDockerTag/Update
    */
   gameDockerTagUpdatePost = (
     data: UpdateGameDockerTagEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameDockerTagUpdatePostData, any>({
-      path: `/api/gameDockerTag/update`,
+      path: `/api/GameDockerTag/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

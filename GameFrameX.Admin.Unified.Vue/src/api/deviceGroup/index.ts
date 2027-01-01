@@ -38,17 +38,17 @@ export class DeviceGroup<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags deviceGroup
+   * @tags DeviceGroup
    * @name DeviceGroupAddPost
    * @summary 增加设备码分组
-   * @request POST:/api/deviceGroup/add
+   * @request POST:/api/DeviceGroup/Add
    */
   deviceGroupAddPost = (
     data: AddDeviceGroupRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<DeviceGroupAddPostData, any>({
-      path: `/api/deviceGroup/add`,
+      path: `/api/DeviceGroup/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -59,17 +59,17 @@ export class DeviceGroup<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags deviceGroup
+   * @tags DeviceGroup
    * @name DeviceGroupDeletePost
    * @summary 删除
-   * @request POST:/api/deviceGroup/delete
+   * @request POST:/api/DeviceGroup/Delete
    */
   deviceGroupDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<DeviceGroupDeletePostData, any>({
-      path: `/api/deviceGroup/delete`,
+      path: `/api/DeviceGroup/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -79,10 +79,10 @@ export class DeviceGroup<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags deviceGroup
+   * @tags DeviceGroup
    * @name DeviceGroupDetailGet
    * @summary 详情
-   * @request GET:/api/deviceGroup/detail
+   * @request GET:/api/DeviceGroup/Detail
    */
   deviceGroupDetailGet = (
     query: {
@@ -96,7 +96,7 @@ export class DeviceGroup<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<DeviceGroupDetailGetData, any>({
-      path: `/api/deviceGroup/detail`,
+      path: `/api/DeviceGroup/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -106,17 +106,17 @@ export class DeviceGroup<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags deviceGroup
+   * @tags DeviceGroup
    * @name DeviceGroupPagePost
    * @summary 分页查询
-   * @request POST:/api/deviceGroup/page
+   * @request POST:/api/DeviceGroup/Page
    */
   deviceGroupPagePost = (
     data: DeviceGroupRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<DeviceGroupPagePostData, any>({
-      path: `/api/deviceGroup/page`,
+      path: `/api/DeviceGroup/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -127,17 +127,17 @@ export class DeviceGroup<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags deviceGroup
+   * @tags DeviceGroup
    * @name DeviceGroupSelectPost
    * @summary 获取主库选择器列表。
-   * @request POST:/api/deviceGroup/select
+   * @request POST:/api/DeviceGroup/Select
    */
   deviceGroupSelectPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<DeviceGroupSelectPostData, any>({
-      path: `/api/deviceGroup/select`,
+      path: `/api/DeviceGroup/Select`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -148,17 +148,17 @@ export class DeviceGroup<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags deviceGroup
+   * @tags DeviceGroup
    * @name DeviceGroupSelectStringPost
    * @summary 获取选择器列表（字符串 ID）
-   * @request POST:/api/deviceGroup/selectString
+   * @request POST:/api/DeviceGroup/SelectString
    */
   deviceGroupSelectStringPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<DeviceGroupSelectStringPostData, any>({
-      path: `/api/deviceGroup/selectString`,
+      path: `/api/DeviceGroup/SelectString`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -169,17 +169,17 @@ export class DeviceGroup<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags deviceGroup
+   * @tags DeviceGroup
    * @name DeviceGroupUpdatePost
    * @summary 更新
-   * @request POST:/api/deviceGroup/update
+   * @request POST:/api/DeviceGroup/Update
    */
   deviceGroupUpdatePost = (
     data: UpdateDeviceGroupRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<DeviceGroupUpdatePostData, any>({
-      path: `/api/deviceGroup/update`,
+      path: `/api/DeviceGroup/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

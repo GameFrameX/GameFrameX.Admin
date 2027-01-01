@@ -43,17 +43,17 @@ export class GameMailCampaign<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMailCampaign
+   * @tags GameMailCampaign
    * @name GameMailCampaignAddPost
    * @summary 新增
-   * @request POST:/api/gameMailCampaign/add
+   * @request POST:/api/GameMailCampaign/Add
    */
   gameMailCampaignAddPost = (
     data: AddGameMailCampaignEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameMailCampaignAddPostData, any>({
-      path: `/api/gameMailCampaign/add`,
+      path: `/api/GameMailCampaign/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -64,17 +64,17 @@ export class GameMailCampaign<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMailCampaign
+   * @tags GameMailCampaign
    * @name GameMailCampaignDeletePost
    * @summary 删除：仅 Draft/Failed 可删除（Published/Revoked 主体不可删）。
-   * @request POST:/api/gameMailCampaign/delete
+   * @request POST:/api/GameMailCampaign/Delete
    */
   gameMailCampaignDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameMailCampaignDeletePostData, any>({
-      path: `/api/gameMailCampaign/delete`,
+      path: `/api/GameMailCampaign/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -84,10 +84,10 @@ export class GameMailCampaign<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMailCampaign
+   * @tags GameMailCampaign
    * @name GameMailCampaignDetailGet
    * @summary 运营邮件活动详情与列表共享有效区服归属判定，跨应用、无归属或父区服已跨应用/软删的记录均按不存在返回 404。
-   * @request GET:/api/gameMailCampaign/detail
+   * @request GET:/api/GameMailCampaign/Detail
    */
   gameMailCampaignDetailGet = (
     query: {
@@ -101,7 +101,7 @@ export class GameMailCampaign<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameMailCampaignDetailGetData, any>({
-      path: `/api/gameMailCampaign/detail`,
+      path: `/api/GameMailCampaign/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -111,17 +111,17 @@ export class GameMailCampaign<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMailCampaign
+   * @tags GameMailCampaign
    * @name GameMailCampaignDispatchOnlinePost
    * @summary 经 Online 统一下发当前 Campaign（来源 change / vault: .7，方案C）：转调 OnlineLiveOpsDispatchService 单一入口（publish_mail_campaign 通道）。 邮件不重复下发：单一入口只收 Published（同目标 ServerId==AreaId 合并返回首次发布回执）；Draft/Failed/Revoked 拒绝并指引走本服务 publish 链路。
-   * @request POST:/api/gameMailCampaign/dispatchOnline
+   * @request POST:/api/GameMailCampaign/DispatchOnline
    */
   gameMailCampaignDispatchOnlinePost = (
     data: OnlineLiveOpsSourceDispatchRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameMailCampaignDispatchOnlinePostData, any>({
-      path: `/api/gameMailCampaign/dispatchOnline`,
+      path: `/api/GameMailCampaign/DispatchOnline`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -132,17 +132,17 @@ export class GameMailCampaign<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMailCampaign
+   * @tags GameMailCampaign
    * @name GameMailCampaignPagePost
    * @summary 分页查询
-   * @request POST:/api/gameMailCampaign/page
+   * @request POST:/api/GameMailCampaign/Page
    */
   gameMailCampaignPagePost = (
     data: PageGameMailCampaignEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameMailCampaignPagePostData, any>({
-      path: `/api/gameMailCampaign/page`,
+      path: `/api/GameMailCampaign/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -153,17 +153,17 @@ export class GameMailCampaign<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMailCampaign
+   * @tags GameMailCampaign
    * @name GameMailCampaignPreviewPost
    * @summary 预览前校验当前应用、独立预览动作及全部收件关联；调用 Server preview，不落库、不改状态。
-   * @request POST:/api/gameMailCampaign/preview
+   * @request POST:/api/GameMailCampaign/Preview
    */
   gameMailCampaignPreviewPost = (
     data: PreviewMailCampaignEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameMailCampaignPreviewPostData, any>({
-      path: `/api/gameMailCampaign/preview`,
+      path: `/api/GameMailCampaign/Preview`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -174,17 +174,17 @@ export class GameMailCampaign<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMailCampaign
+   * @tags GameMailCampaign
    * @name GameMailCampaignPublishPost
    * @summary 发布前原子占位；成功保留游戏服回执，明确参数拒绝可修正重试，网络或未知结果保留 Publishing 待核对。 仅 Draft/Failed 可发布；进程中断或本地回写失败不释放发送权。
-   * @request POST:/api/gameMailCampaign/publish
+   * @request POST:/api/GameMailCampaign/Publish
    */
   gameMailCampaignPublishPost = (
     data: PublishMailCampaignEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameMailCampaignPublishPostData, any>({
-      path: `/api/gameMailCampaign/publish`,
+      path: `/api/GameMailCampaign/Publish`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -195,17 +195,17 @@ export class GameMailCampaign<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMailCampaign
+   * @tags GameMailCampaign
    * @name GameMailCampaignRevokePost
    * @summary 撤回 Campaign：调用 Server revoke。仅 Published 可撤回（撤回不可逆，已发放资产不回滚）。Ok 时回写 RevokedTime/RevokeOperator 并置 Revoked。
-   * @request POST:/api/gameMailCampaign/revoke
+   * @request POST:/api/GameMailCampaign/Revoke
    */
   gameMailCampaignRevokePost = (
     data: RevokeMailCampaignEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameMailCampaignRevokePostData, any>({
-      path: `/api/gameMailCampaign/revoke`,
+      path: `/api/GameMailCampaign/Revoke`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -216,17 +216,17 @@ export class GameMailCampaign<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMailCampaign
+   * @tags GameMailCampaign
    * @name GameMailCampaignUpdatePost
    * @summary 更新
-   * @request POST:/api/gameMailCampaign/update
+   * @request POST:/api/GameMailCampaign/Update
    */
   gameMailCampaignUpdatePost = (
     data: UpdateGameMailCampaignEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameMailCampaignUpdatePostData, any>({
-      path: `/api/gameMailCampaign/update`,
+      path: `/api/GameMailCampaign/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

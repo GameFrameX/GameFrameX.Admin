@@ -29,17 +29,17 @@ export class GlobalLanguage<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalLanguage
+   * @tags GlobalLanguage
    * @name GlobalLanguageSelectPost
    * @summary 获取语言选择器列表
-   * @request POST:/api/globalLanguage/select
+   * @request POST:/api/GlobalLanguage/Select
    */
   globalLanguageSelectPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalLanguageSelectPostData, any>({
-      path: `/api/globalLanguage/select`,
+      path: `/api/GlobalLanguage/Select`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -50,17 +50,17 @@ export class GlobalLanguage<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalLanguage
+   * @tags GlobalLanguage
    * @name GlobalLanguageSelectStringPost
    * @summary 获取语言选择器列表（字符串 ID）
-   * @request POST:/api/globalLanguage/selectString
+   * @request POST:/api/GlobalLanguage/SelectString
    */
   globalLanguageSelectStringPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalLanguageSelectStringPostData, any>({
-      path: `/api/globalLanguage/selectString`,
+      path: `/api/GlobalLanguage/SelectString`,
       method: "POST",
       body: data,
       type: ContentType.Json,

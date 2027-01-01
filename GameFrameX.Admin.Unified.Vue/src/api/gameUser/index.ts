@@ -42,17 +42,17 @@ export class GameUser<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameUser
+   * @tags GameUser
    * @name GameUserAddPost
    * @summary 应用运营不得创建或枚举共享玩家身份；身份注册由可信登录入口处理。
-   * @request POST:/api/gameUser/add
+   * @request POST:/api/GameUser/Add
    */
   gameUserAddPost = (
     data: AddGameUserEntityByMailRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameUserAddPostData, any>({
-      path: `/api/gameUser/add`,
+      path: `/api/GameUser/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -63,17 +63,17 @@ export class GameUser<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameUser
+   * @tags GameUser
    * @name GameUserAddByMailPost
    * @summary 通过邮箱增加账号
-   * @request POST:/api/gameUser/addByMail
+   * @request POST:/api/GameUser/AddByMail
    */
   gameUserAddByMailPost = (
     data: AddGameUserEntityByMailRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameUserAddByMailPostData, any>({
-      path: `/api/gameUser/addByMail`,
+      path: `/api/GameUser/AddByMail`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -84,17 +84,17 @@ export class GameUser<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameUser
+   * @tags GameUser
    * @name GameUserBanPost
    * @summary 封禁仅修改目标应用玩家档案，不改写共享账号状态。
-   * @request POST:/api/gameUser/ban
+   * @request POST:/api/GameUser/Ban
    */
   gameUserBanPost = (
     data: DeleteGameUserEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameUserBanPostData, any>({
-      path: `/api/gameUser/ban`,
+      path: `/api/GameUser/Ban`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -104,14 +104,14 @@ export class GameUser<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameUser
+   * @tags GameUser
    * @name GameUserDeletePost
    * @summary 原子停用当前应用档案，保留唯一关联与封禁证据；仅首次停用记录时间和主体。
-   * @request POST:/api/gameUser/delete
+   * @request POST:/api/GameUser/Delete
    */
   gameUserDeletePost = (data: BaseDeleteRequest, params: RequestParams = {}) =>
     this.http.request<GameUserDeletePostData, any>({
-      path: `/api/gameUser/delete`,
+      path: `/api/GameUser/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -121,10 +121,10 @@ export class GameUser<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameUser
+   * @tags GameUser
    * @name GameUserDetailGet
    * @summary 按当前应用的有效档案读取共享身份展示字段，停用档案按不存在处理。
-   * @request GET:/api/gameUser/detail
+   * @request GET:/api/GameUser/Detail
    */
   gameUserDetailGet = (
     query: {
@@ -138,7 +138,7 @@ export class GameUser<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameUserDetailGetData, any>({
-      path: `/api/gameUser/detail`,
+      path: `/api/GameUser/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -148,17 +148,17 @@ export class GameUser<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameUser
+   * @tags GameUser
    * @name GameUserPagePost
    * @summary 分页查询
-   * @request POST:/api/gameUser/page
+   * @request POST:/api/GameUser/Page
    */
   gameUserPagePost = (
     data: PageGameUserEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameUserPagePostData, any>({
-      path: `/api/gameUser/page`,
+      path: `/api/GameUser/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -169,17 +169,17 @@ export class GameUser<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameUser
+   * @tags GameUser
    * @name GameUserSelectPost
    * @summary 玩家选择器只提供当前应用未停用的已有档案。
-   * @request POST:/api/gameUser/select
+   * @request POST:/api/GameUser/Select
    */
   gameUserSelectPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameUserSelectPostData, any>({
-      path: `/api/gameUser/select`,
+      path: `/api/GameUser/Select`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -190,17 +190,17 @@ export class GameUser<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameUser
+   * @tags GameUser
    * @name GameUserSelectStringPost
    * @summary 字符串玩家选择器沿用当前应用有效档案集合。
-   * @request POST:/api/gameUser/selectString
+   * @request POST:/api/GameUser/SelectString
    */
   gameUserSelectStringPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameUserSelectStringPostData, any>({
-      path: `/api/gameUser/selectString`,
+      path: `/api/GameUser/SelectString`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -211,17 +211,17 @@ export class GameUser<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameUser
+   * @tags GameUser
    * @name GameUserUnsealPost
    * @summary 解除目标应用档案的运营封禁，不解除其他应用或全局身份限制。
-   * @request POST:/api/gameUser/unseal
+   * @request POST:/api/GameUser/Unseal
    */
   gameUserUnsealPost = (
     data: DeleteGameUserEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameUserUnsealPostData, any>({
-      path: `/api/gameUser/unseal`,
+      path: `/api/GameUser/Unseal`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -231,17 +231,17 @@ export class GameUser<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameUser
+   * @tags GameUser
    * @name GameUserUpdatePost
    * @summary 共享凭证、绑定与全局状态不允许经应用运营整行更新。
-   * @request POST:/api/gameUser/update
+   * @request POST:/api/GameUser/Update
    */
   gameUserUpdatePost = (
     data: UpdateGameUserEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameUserUpdatePostData, any>({
-      path: `/api/gameUser/update`,
+      path: `/api/GameUser/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

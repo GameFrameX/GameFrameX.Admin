@@ -4,7 +4,6 @@ using GameFrameX.Core.Localization.Errors;
 using System.Net;
 using System.Threading.RateLimiting;
 using GameFrameX.Application.Platform.Job;
-using GameFrameX.Core.Api;
 using GameFrameX.Application.ServerCenter.Mail;
 using GameFrameX.Application.GmCenter.LiveOps.Dispatch;
 using GameFrameX.Application.ServerCenter.Online;
@@ -377,8 +376,6 @@ public class Startup
             var directoryInfo = new DirectoryInfo(AppContext.BaseDirectory);
             foreach (var fileInfo in directoryInfo.GetFiles("*.xml", SearchOption.AllDirectories)) options.IncludeXmlComments(fileInfo.FullName, true);
 
-            var transformer = new AdminRouteTokenTransformer();
-            options.TagActionsBy(description => new[] { transformer.TransformOutbound(description.ActionDescriptor.RouteValues["controller"])! });
             options.OrderActionsBy(apiDescription => apiDescription.RelativePath);
             // 让 schema 反映 AdminResultFilter 的运行时包装（AdminResult<T>），并补全 operationId。
             // 否则 schema 只反映方法签名返回类型 T，与实际 {code,result,...} 响应脱节，前端按 openapi 生成的客户端类型错误。

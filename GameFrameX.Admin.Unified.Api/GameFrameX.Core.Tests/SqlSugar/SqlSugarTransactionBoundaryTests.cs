@@ -32,9 +32,9 @@ public sealed class SqlSugarTransactionBoundaryTests
             .SelectMany(u => u.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
             .Where(u => u.GetCustomAttributes<SqlSugarTransactionAttribute>(true).Any())
             .ToList();
-        Assert.Contains(localTransactionMethods, u => u.DeclaringType == typeof(UserController) && u.Name == nameof(UserController.AddUserAsync));
-        Assert.Contains(localTransactionMethods, u => u.DeclaringType == typeof(RoleController) && u.Name == nameof(RoleController.DeleteRoleAsync));
-        Assert.Contains(localTransactionMethods, u => u.DeclaringType == typeof(GlobalMenuController) && u.Name == nameof(GlobalMenuController.DeleteMenuAsync));
+        Assert.Contains(localTransactionMethods, u => u.DeclaringType == typeof(UserController) && u.Name == nameof(UserController.AddAsync));
+        Assert.Contains(localTransactionMethods, u => u.DeclaringType == typeof(RoleController) && u.Name == nameof(RoleController.DeleteAsync));
+        Assert.Contains(localTransactionMethods, u => u.DeclaringType == typeof(GlobalMenuController) && u.Name == nameof(GlobalMenuController.DeleteAsync));
         Assert.Contains(localTransactionMethods, u => u.DeclaringType == typeof(PlatformCaptchaConfigController) && u.Name == nameof(PlatformCaptchaConfigController.UpdateAsync));
         Assert.Contains(localTransactionMethods, u => u.DeclaringType == typeof(PlatformJwtConfigController) && u.Name == nameof(PlatformJwtConfigController.UpdateAsync));
     }

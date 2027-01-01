@@ -31,14 +31,14 @@ export class LogOperation<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags logOperation
+   * @tags LogOperation
    * @name LogOperationClearPost
    * @summary 清空当前入口内有来源读取权的日志；未知和其他范围记录保留。
-   * @request POST:/api/logOperation/clear
+   * @request POST:/api/LogOperation/Clear
    */
   logOperationClearPost = (params: RequestParams = {}) =>
     this.http.request<LogOperationClearPostData, any>({
-      path: `/api/logOperation/clear`,
+      path: `/api/LogOperation/Clear`,
       method: "POST",
       format: "json",
       ...params,
@@ -47,14 +47,14 @@ export class LogOperation<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags logOperation
+   * @tags LogOperation
    * @name LogOperationExportPost
    * @summary 导出操作日志
-   * @request POST:/api/logOperation/export
+   * @request POST:/api/LogOperation/Export
    */
   logOperationExportPost = (data: LogRequest, params: RequestParams = {}) =>
     this.http.request<LogOperationExportPostData, any>({
-      path: `/api/logOperation/export`,
+      path: `/api/LogOperation/Export`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -64,14 +64,14 @@ export class LogOperation<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags logOperation
+   * @tags LogOperation
    * @name LogOperationPagePost
    * @summary 获取日志分页列表
-   * @request POST:/api/logOperation/page
+   * @request POST:/api/LogOperation/Page
    */
   logOperationPagePost = (data: PageLogRequest, params: RequestParams = {}) =>
     this.http.request<LogOperationPagePostData, any>({
-      path: `/api/logOperation/page`,
+      path: `/api/LogOperation/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,

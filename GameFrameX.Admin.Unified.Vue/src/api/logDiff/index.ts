@@ -29,14 +29,14 @@ export class LogDiff<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags logDiff
+   * @tags LogDiff
    * @name LogDiffClearPost
    * @summary 清空当前入口内有来源读取权的日志；未知和其他范围记录保留。
-   * @request POST:/api/logDiff/clear
+   * @request POST:/api/LogDiff/Clear
    */
   logDiffClearPost = (params: RequestParams = {}) =>
     this.http.request<LogDiffClearPostData, any>({
-      path: `/api/logDiff/clear`,
+      path: `/api/LogDiff/Clear`,
       method: "POST",
       format: "json",
       ...params,
@@ -45,14 +45,14 @@ export class LogDiff<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags logDiff
+   * @tags LogDiff
    * @name LogDiffPagePost
    * @summary 获取日志分页列表
-   * @request POST:/api/logDiff/page
+   * @request POST:/api/LogDiff/Page
    */
   logDiffPagePost = (data: PageLogRequest, params: RequestParams = {}) =>
     this.http.request<LogDiffPagePostData, any>({
-      path: `/api/logDiff/page`,
+      path: `/api/LogDiff/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,

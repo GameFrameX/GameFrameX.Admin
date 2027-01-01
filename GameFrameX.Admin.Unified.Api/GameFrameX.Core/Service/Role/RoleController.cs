@@ -27,10 +27,9 @@ public sealed class RoleController : BaseController
     }
 
     /// <summary>获取角色列表</summary>
-    [ActionName("list")]
     [HttpGet]
     [DisplayName("获取角色列表")]
-    public Task<List<RoleResponse>> GetListAsync()
+    public Task<List<RoleResponse>> ListAsync()
     {
         return _service.GetListAsync();
     }
@@ -40,10 +39,9 @@ public sealed class RoleController : BaseController
     /// 应用管理员标识只对应用角色模板有意义，平台角色携带该标识时直接拒绝，不做静默丢弃。
     /// </summary>
     /// <param name="input"></param>
-    [ActionName("add")]
     [HttpPost]
     [DisplayName("增加角色")]
-    public Task AddRoleAsync([FromBody] AddRoleRequest input)
+    public Task AddAsync([FromBody] AddRoleRequest input)
     {
         return _service.AddRoleAsync(input);
     }
@@ -54,10 +52,9 @@ public sealed class RoleController : BaseController
     /// 管理员模板仍被任一应用成员持有时，不允许取消管理员标识或停用；须先在每个应用授予替代管理员并撤销旧模板成员，再维护模板。
     /// </summary>
     /// <param name="input"></param>
-    [ActionName("update")]
     [HttpPost]
     [DisplayName("更新角色")]
-    public Task UpdateRoleAsync([FromBody] UpdateRoleRequest input)
+    public Task UpdateAsync([FromBody] UpdateRoleRequest input)
     {
         return _service.UpdateRoleAsync(input);
     }
@@ -67,11 +64,10 @@ public sealed class RoleController : BaseController
     /// 内置应用管理员模板是创建应用的前提，同样禁止删除。平台角色沿用级联清理账号绑定。
     /// </summary>
     /// <param name="input"></param>
-    [ActionName("delete")]
     [HttpPost]
     [DisplayName("删除角色")]
     [SqlSugarTransaction]
-    public Task DeleteRoleAsync([FromBody] DeleteRoleRequest input)
+    public Task DeleteAsync([FromBody] DeleteRoleRequest input)
     {
         return _service.DeleteRoleAsync(input);
     }
@@ -86,10 +82,9 @@ public sealed class RoleController : BaseController
     }
 
     /// <summary>根据角色Id获取菜单Id集合。只返回该角色自身定义的菜单，不返回也不推断任何账号在应用内的成员关系。</summary>
-    [ActionName("ownMenuList")]
     [HttpGet]
     [DisplayName("根据角色Id获取菜单Id集合")]
-    public Task<List<long>> GetOwnMenuListAsync([FromQuery] RoleRequest input)
+    public Task<List<long>> OwnMenuListAsync([FromQuery] RoleRequest input)
     {
         return _service.GetOwnMenuListAsync(input);
     }

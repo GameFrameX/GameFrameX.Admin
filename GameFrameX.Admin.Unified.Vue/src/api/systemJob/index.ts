@@ -53,17 +53,17 @@ export class SystemJob<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemJob
+   * @tags SystemJob
    * @name SystemJobAddJobDetailPost
    * @summary 添加作业
-   * @request POST:/api/systemJob/addJobDetail
+   * @request POST:/api/SystemJob/AddJobDetail
    */
   systemJobAddJobDetailPost = (
     data: AddJobDetailRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemJobAddJobDetailPostData, any>({
-      path: `/api/systemJob/addJobDetail`,
+      path: `/api/SystemJob/AddJobDetail`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -73,17 +73,17 @@ export class SystemJob<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemJob
+   * @tags SystemJob
    * @name SystemJobAddJobTriggerPost
    * @summary 添加触发器
-   * @request POST:/api/systemJob/addJobTrigger
+   * @request POST:/api/SystemJob/AddJobTrigger
    */
   systemJobAddJobTriggerPost = (
     data: AddJobTriggerRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemJobAddJobTriggerPostData, any>({
-      path: `/api/systemJob/addJobTrigger`,
+      path: `/api/SystemJob/AddJobTrigger`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -93,14 +93,14 @@ export class SystemJob<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemJob
+   * @tags SystemJob
    * @name SystemJobCancelSleepPost
    * @summary 强制唤醒作业调度器
-   * @request POST:/api/systemJob/cancelSleep
+   * @request POST:/api/SystemJob/CancelSleep
    */
   systemJobCancelSleepPost = (params: RequestParams = {}) =>
     this.http.request<SystemJobCancelSleepPostData, any>({
-      path: `/api/systemJob/cancelSleep`,
+      path: `/api/SystemJob/CancelSleep`,
       method: "POST",
       ...params,
       applicationHeader: "none",
@@ -108,17 +108,17 @@ export class SystemJob<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemJob
+   * @tags SystemJob
    * @name SystemJobDeleteJobDetailPost
    * @summary 删除作业
-   * @request POST:/api/systemJob/deleteJobDetail
+   * @request POST:/api/SystemJob/DeleteJobDetail
    */
   systemJobDeleteJobDetailPost = (
     data: DeleteJobDetailRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemJobDeleteJobDetailPostData, any>({
-      path: `/api/systemJob/deleteJobDetail`,
+      path: `/api/SystemJob/DeleteJobDetail`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -128,17 +128,17 @@ export class SystemJob<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemJob
+   * @tags SystemJob
    * @name SystemJobDeleteJobTriggerPost
    * @summary 删除触发器
-   * @request POST:/api/systemJob/deleteJobTrigger
+   * @request POST:/api/SystemJob/DeleteJobTrigger
    */
   systemJobDeleteJobTriggerPost = (
     data: DeleteJobTriggerRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemJobDeleteJobTriggerPostData, any>({
-      path: `/api/systemJob/deleteJobTrigger`,
+      path: `/api/SystemJob/DeleteJobTrigger`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -148,14 +148,14 @@ export class SystemJob<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemJob
+   * @tags SystemJob
    * @name SystemJobJobClusterListGet
    * @summary 获取集群列表
-   * @request GET:/api/systemJob/jobClusterList
+   * @request GET:/api/SystemJob/JobClusterList
    */
   systemJobJobClusterListGet = (params: RequestParams = {}) =>
     this.http.request<SystemJobJobClusterListGetData, any>({
-      path: `/api/systemJob/jobClusterList`,
+      path: `/api/SystemJob/JobClusterList`,
       method: "GET",
       format: "json",
       ...params,
@@ -164,10 +164,10 @@ export class SystemJob<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemJob
+   * @tags SystemJob
    * @name SystemJobJobTriggerListGet
    * @summary 获取触发器列表
-   * @request GET:/api/systemJob/jobTriggerList
+   * @request GET:/api/SystemJob/JobTriggerList
    */
   systemJobJobTriggerListGet = (
     query?: {
@@ -177,7 +177,7 @@ export class SystemJob<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<SystemJobJobTriggerListGetData, any>({
-      path: `/api/systemJob/jobTriggerList`,
+      path: `/api/SystemJob/JobTriggerList`,
       method: "GET",
       query: query,
       format: "json",
@@ -187,17 +187,17 @@ export class SystemJob<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemJob
+   * @tags SystemJob
    * @name SystemJobPageJobDetailPost
    * @summary 获取作业分页列表
-   * @request POST:/api/systemJob/pageJobDetail
+   * @request POST:/api/SystemJob/PageJobDetail
    */
   systemJobPageJobDetailPost = (
     data: PageJobRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemJobPageJobDetailPostData, any>({
-      path: `/api/systemJob/pageJobDetail`,
+      path: `/api/SystemJob/PageJobDetail`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -208,14 +208,14 @@ export class SystemJob<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemJob
+   * @tags SystemJob
    * @name SystemJobPauseAllJobPost
    * @summary 暂停所有作业
-   * @request POST:/api/systemJob/pauseAllJob
+   * @request POST:/api/SystemJob/PauseAllJob
    */
   systemJobPauseAllJobPost = (params: RequestParams = {}) =>
     this.http.request<SystemJobPauseAllJobPostData, any>({
-      path: `/api/systemJob/pauseAllJob`,
+      path: `/api/SystemJob/PauseAllJob`,
       method: "POST",
       ...params,
       applicationHeader: "optional",
@@ -223,17 +223,17 @@ export class SystemJob<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemJob
+   * @tags SystemJob
    * @name SystemJobPauseJobPost
    * @summary 暂停作业
-   * @request POST:/api/systemJob/pauseJob
+   * @request POST:/api/SystemJob/PauseJob
    */
   systemJobPauseJobPost = (
     data: JobDetailRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemJobPauseJobPostData, any>({
-      path: `/api/systemJob/pauseJob`,
+      path: `/api/SystemJob/PauseJob`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -243,17 +243,17 @@ export class SystemJob<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemJob
+   * @tags SystemJob
    * @name SystemJobPauseTriggerPost
    * @summary 暂停触发器
-   * @request POST:/api/systemJob/pauseTrigger
+   * @request POST:/api/SystemJob/PauseTrigger
    */
   systemJobPauseTriggerPost = (
     data: JobTriggerRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemJobPauseTriggerPostData, any>({
-      path: `/api/systemJob/pauseTrigger`,
+      path: `/api/SystemJob/PauseTrigger`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -263,14 +263,14 @@ export class SystemJob<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemJob
+   * @tags SystemJob
    * @name SystemJobPersistAllPost
    * @summary 强制触发所有作业持久化
-   * @request POST:/api/systemJob/persistAll
+   * @request POST:/api/SystemJob/PersistAll
    */
   systemJobPersistAllPost = (params: RequestParams = {}) =>
     this.http.request<SystemJobPersistAllPostData, any>({
-      path: `/api/systemJob/persistAll`,
+      path: `/api/SystemJob/PersistAll`,
       method: "POST",
       ...params,
       applicationHeader: "none",
@@ -278,14 +278,14 @@ export class SystemJob<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemJob
+   * @tags SystemJob
    * @name SystemJobRunJobPost
    * @summary 执行作业
-   * @request POST:/api/systemJob/runJob
+   * @request POST:/api/SystemJob/RunJob
    */
   systemJobRunJobPost = (data: JobDetailRequest, params: RequestParams = {}) =>
     this.http.request<SystemJobRunJobPostData, any>({
-      path: `/api/systemJob/runJob`,
+      path: `/api/SystemJob/RunJob`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -295,14 +295,14 @@ export class SystemJob<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemJob
+   * @tags SystemJob
    * @name SystemJobStartAllJobPost
    * @summary 启动所有作业
-   * @request POST:/api/systemJob/startAllJob
+   * @request POST:/api/SystemJob/StartAllJob
    */
   systemJobStartAllJobPost = (params: RequestParams = {}) =>
     this.http.request<SystemJobStartAllJobPostData, any>({
-      path: `/api/systemJob/startAllJob`,
+      path: `/api/SystemJob/StartAllJob`,
       method: "POST",
       ...params,
       applicationHeader: "optional",
@@ -310,17 +310,17 @@ export class SystemJob<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemJob
+   * @tags SystemJob
    * @name SystemJobStartJobPost
    * @summary 启动作业
-   * @request POST:/api/systemJob/startJob
+   * @request POST:/api/SystemJob/StartJob
    */
   systemJobStartJobPost = (
     data: JobDetailRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemJobStartJobPostData, any>({
-      path: `/api/systemJob/startJob`,
+      path: `/api/SystemJob/StartJob`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -330,17 +330,17 @@ export class SystemJob<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemJob
+   * @tags SystemJob
    * @name SystemJobStartTriggerPost
    * @summary 启动触发器
-   * @request POST:/api/systemJob/startTrigger
+   * @request POST:/api/SystemJob/StartTrigger
    */
   systemJobStartTriggerPost = (
     data: JobTriggerRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemJobStartTriggerPostData, any>({
-      path: `/api/systemJob/startTrigger`,
+      path: `/api/SystemJob/StartTrigger`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -350,17 +350,17 @@ export class SystemJob<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemJob
+   * @tags SystemJob
    * @name SystemJobUpdateJobDetailPost
    * @summary 更新作业
-   * @request POST:/api/systemJob/updateJobDetail
+   * @request POST:/api/SystemJob/UpdateJobDetail
    */
   systemJobUpdateJobDetailPost = (
     data: UpdateJobDetailRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemJobUpdateJobDetailPostData, any>({
-      path: `/api/systemJob/updateJobDetail`,
+      path: `/api/SystemJob/UpdateJobDetail`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -370,17 +370,17 @@ export class SystemJob<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemJob
+   * @tags SystemJob
    * @name SystemJobUpdateJobTriggerPost
    * @summary 更新触发器
-   * @request POST:/api/systemJob/updateJobTrigger
+   * @request POST:/api/SystemJob/UpdateJobTrigger
    */
   systemJobUpdateJobTriggerPost = (
     data: UpdateJobTriggerRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemJobUpdateJobTriggerPostData, any>({
-      path: `/api/systemJob/updateJobTrigger`,
+      path: `/api/SystemJob/UpdateJobTrigger`,
       method: "POST",
       body: data,
       type: ContentType.Json,

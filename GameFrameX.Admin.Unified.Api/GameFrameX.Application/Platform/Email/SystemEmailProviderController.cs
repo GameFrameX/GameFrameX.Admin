@@ -23,10 +23,9 @@ public sealed class SystemEmailProviderController : BaseController
     ///
     /// 按当前 `Id` 读取配置，缺凭据或发送失败返回明确错误，不向 API 输出敏感字段。
     /// </summary>
-    [ActionName("sendTest")]
     [HttpPost]
     [DisplayName("受权限控制的测试发送接口。\n\n按当前 `Id` 读取配置，缺凭据或发送失败返回明确错误，不向 API 输出敏感字段。")]
-    public Task<bool> SendTestEmailAsync([FromBody] SystemEmailProviderTestSendRequest input)
+    public Task<bool> SendTestAsync([FromBody] SystemEmailProviderTestSendRequest input)
     {
         return _service.SendTestEmailAsync(input);
     }
@@ -65,11 +64,10 @@ public sealed class SystemEmailProviderController : BaseController
     }
 
     /// <summary>详情</summary>
-    [ActionName("detail")]
     [HttpGet]
     [DisplayName("详情")]
     [ApplicationReadAction]
-    public Task<SystemEmailProviderResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public Task<SystemEmailProviderResponse> DetailAsync([FromQuery] BaseIdRequest input)
     {
         return _service.GetAsync(input);
     }

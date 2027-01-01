@@ -35,17 +35,17 @@ export class GameCommodity<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameCommodity
+   * @tags GameCommodity
    * @name GameCommodityAddPost
    * @summary 新增
-   * @request POST:/api/gameCommodity/add
+   * @request POST:/api/GameCommodity/Add
    */
   gameCommodityAddPost = (
     data: AddGameCommodityEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameCommodityAddPostData, any>({
-      path: `/api/gameCommodity/add`,
+      path: `/api/GameCommodity/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -56,17 +56,17 @@ export class GameCommodity<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameCommodity
+   * @tags GameCommodity
    * @name GameCommodityDeletePost
    * @summary 删除
-   * @request POST:/api/gameCommodity/delete
+   * @request POST:/api/GameCommodity/Delete
    */
   gameCommodityDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameCommodityDeletePostData, any>({
-      path: `/api/gameCommodity/delete`,
+      path: `/api/GameCommodity/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -76,10 +76,10 @@ export class GameCommodity<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameCommodity
+   * @tags GameCommodity
    * @name GameCommodityDetailGet
    * @summary 详情
-   * @request GET:/api/gameCommodity/detail
+   * @request GET:/api/GameCommodity/Detail
    */
   gameCommodityDetailGet = (
     query: {
@@ -93,7 +93,7 @@ export class GameCommodity<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameCommodityDetailGetData, any>({
-      path: `/api/gameCommodity/detail`,
+      path: `/api/GameCommodity/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -103,17 +103,17 @@ export class GameCommodity<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameCommodity
+   * @tags GameCommodity
    * @name GameCommodityPagePost
    * @summary 分页查询
-   * @request POST:/api/gameCommodity/page
+   * @request POST:/api/GameCommodity/Page
    */
   gameCommodityPagePost = (
     data: PageGameCommodityEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameCommodityPagePostData, any>({
-      path: `/api/gameCommodity/page`,
+      path: `/api/GameCommodity/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -124,17 +124,17 @@ export class GameCommodity<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameCommodity
+   * @tags GameCommodity
    * @name GameCommodityUpdatePost
    * @summary 更新
-   * @request POST:/api/gameCommodity/update
+   * @request POST:/api/GameCommodity/Update
    */
   gameCommodityUpdatePost = (
     data: UpdateGameCommodityEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameCommodityUpdatePostData, any>({
-      path: `/api/gameCommodity/update`,
+      path: `/api/GameCommodity/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

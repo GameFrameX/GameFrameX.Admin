@@ -10,7 +10,7 @@ const application = (page: Page) => page.getByRole('combobox', { name: '选择�
 const orders = '.gamePlayerOrder-container';
 const oldContent = /operations-edge-A|Operations A2|operations-order-[01]/;
 const scenarios = ['back', 'forward', 'tab', 'reload', 'navigate', 'allowed', 'failure'] as const;
-const myList = '**/api/application/myList*';
+const myList = '**/api/Application/MyList*';
 
 interface MembershipProbe {
   checking: boolean;
@@ -48,7 +48,7 @@ function observeMembershipRequest() {
   }, true);
   XMLHttpRequest.prototype.open = new Proxy(XMLHttpRequest.prototype.open, {
     apply(open, xhr, args) {
-      if (new URL(String(args[1]), location.href).pathname === '/api/application/myList') window.historyMembershipProbe = sample();
+      if (new URL(String(args[1]), location.href).pathname === '/api/Application/MyList') window.historyMembershipProbe = sample();
       return Reflect.apply(open, xhr, args);
     },
   });
@@ -57,7 +57,7 @@ function observeMembershipRequest() {
 async function openWithServerPreference(page: Page, app: string, name: string, login?: () => Promise<string>) {
   // 默认应用会在登录过程中加载区服，不能等登录结束才开始监听。
   const applicationId = login ? process.env.E2E_OPERATIONS_APPLICATION_ID : undefined;
-  const listing = waitForApiResponse(page, 'gameArea/page', 'POST',
+  const listing = waitForApiResponse(page, 'GameArea/Page', 'POST',
     response => !applicationId || response.request().headers()['x-application-id'] === applicationId);
   if (login) await login();
   await selectTestApplication(page, app, applicationId);
@@ -77,7 +77,7 @@ async function verifyMember(createAnonymousPage: CreateAnonymousPage, scenario: 
   try {
     const token = await signIn(owner, process.env.E2E_SUPERADMIN_ACCOUNT!, process.env.E2E_SUPERADMIN_PASSWORD!);
     const app = process.env.E2E_OPERATIONS_APPLICATION_ID!;
-    const path = '/api/applicationMember/' + (withdraw ? 'revoke' : 'page');
+    const path = '/api/ApplicationMember/' + (withdraw ? 'Revoke' : 'Page');
     const result = await owner.request.post(process.env.E2E_ADMIN_API_URL + path, {
       headers: { Authorization: 'Bearer ' + token, 'X-Application-Id': app },
       data: withdraw ? { applicationId: app, userId, roleIds: [] } : { applicationId: app, account: 'history_' + scenario, page: 1, pageSize: 20 },
@@ -118,7 +118,7 @@ for (const scenario of scenarios) {
       });
       const finish = (type: string, req: Request) => {
         const path = new URL(req.url()).pathname;
-        if (path.includes('/api/gamePlayerOrder/summary')) events.push({ tab: tab === page ? 'source' : 'newtab', event: type, path, error: req.failure()?.errorText });
+        if (path.includes('/api/GamePlayerOrder/Summary')) events.push({ tab: tab === page ? 'source' : 'newtab', event: type, path, error: req.failure()?.errorText });
       };
       tab.on('requestfailed', req => finish('requestfailed', req));
       tab.on('requestfinished', req => finish('requestfinished', req));
@@ -147,7 +147,7 @@ for (const scenario of scenarios) {
       const saved = page.url();
       if (scenario === 'back' || scenario === 'tab') {
         const queued = latch();
-        await page.route('**/api/gamePlayerOrder/summary*', async route => {
+        await page.route('**/api/GamePlayerOrder/Summary*', async route => {
           const response = await route.fetch();
           events.push({ event: 'held-summary', status: response.status(), version: response.headers()['x-authorization-version'] });
           queued.release();
@@ -168,7 +168,7 @@ for (const scenario of scenarios) {
       await expect(page.getByRole('dialog')).toBeVisible();
       await snapshot(page, 'authorized-order-detail');
       if (['back', 'forward', 'allowed', 'failure'].includes(scenario)) {
-        const trend = waitForApiResponse(page, 'gameHome/onlineTrend');
+        const trend = waitForApiResponse(page, 'GameHome/OnlineTrend');
         await page.evaluate(() => { window.location.hash = '/dashboard/home'; });
         await trend;
         await page.waitForLoadState('networkidle');
@@ -215,7 +215,7 @@ for (const scenario of scenarios) {
           snapshots.push({ phase: 'before-membership-release', frames });
         }
         const firstRequest = events.slice(phases).find(e => 'event' in e && e.event === 'request');
-        if (scenario !== 'tab' && scenario !== 'reload') expect(firstRequest).toMatchObject({ path: '/api/application/myList' });
+        if (scenario !== 'tab' && scenario !== 'reload') expect(firstRequest).toMatchObject({ path: '/api/Application/MyList' });
       } finally {
         membership.release();
       }
@@ -233,8 +233,8 @@ for (const scenario of scenarios) {
         if (scenario === 'allowed') {
           // 管理员核对成员、有权后退和下一次前进使用相同的回环 IP。
           await new Promise(resolve => setTimeout(resolve, 1100));
-          const nextCheck = waitForApiResponse(page, 'application/myList');
-          const trend = waitForApiResponse(page, 'gameHome/onlineTrend');
+          const nextCheck = waitForApiResponse(page, 'Application/MyList');
+          const trend = waitForApiResponse(page, 'GameHome/OnlineTrend');
           await page.goForward();
           expect((await nextCheck).ok()).toBe(true);
           await trend;
@@ -250,7 +250,7 @@ for (const scenario of scenarios) {
             await resumeRefresh.promise;
             await route.continue();
           }, { times: 1 });
-          const refresh = waitForApiResponse(page, 'gameHome/overview');
+          const refresh = waitForApiResponse(page, 'GameHome/Overview');
           try {
             await activeTab.getByRole('button', { name: '刷新', exact: true }).click();
             await atRefresh.promise;
@@ -271,7 +271,7 @@ for (const scenario of scenarios) {
         if (scenario === 'back') {
           await oldResponseSettled.promise;
           expect(events).toContainEqual(expect.objectContaining({ event: 'held-summary', status: 200 }));
-          expect(events).toContainEqual(expect.objectContaining({ event: 'requestfailed', path: '/api/gamePlayerOrder/summary' }));
+          expect(events).toContainEqual(expect.objectContaining({ event: 'requestfailed', path: '/api/GamePlayerOrder/Summary' }));
           await expect(target.locator(orders + ', .p-dialog')).toHaveCount(0);
           await expect(target.locator('body')).not.toContainText(oldContent);
           await snapshot(target, 'old-response-released');
@@ -283,7 +283,7 @@ for (const scenario of scenarios) {
         await expect(target.locator('body')).not.toContainText(oldContent);
         expect(await target.evaluate(key => JSON.parse(localStorage.getItem(key)!), bPreference.key)).toBe(bPreference.id);
         if (scenario === 'tab') {
-          const finished = page.waitForEvent('requestfinished', { predicate: req => req.url().includes('/api/gamePlayerOrder/summary') });
+          const finished = page.waitForEvent('requestfinished', { predicate: req => req.url().includes('/api/GamePlayerOrder/Summary') });
           delayed.release();
           await finished;
           await oldResponseSettled.promise;
@@ -291,7 +291,7 @@ for (const scenario of scenarios) {
           await expect(target.getByRole('row').filter({ hasText: 'operations-order-hidden' })).toHaveCount(1);
           await expect(target.locator('body')).not.toContainText(oldContent);
           await snapshot(target, 'new-tab-after-original-response');
-          const recheck = waitForApiResponse(page, 'application/myList');
+          const recheck = waitForApiResponse(page, 'Application/MyList');
           await page.evaluate(() => { location.hash = '/dashboard/home'; });
           expect((await recheck).ok()).toBe(true);
           await expect(page).toHaveURL(/#\/application-context$/);
@@ -304,7 +304,7 @@ for (const scenario of scenarios) {
         // B 的订单页之前是选择页，再前一项来自 A 的模板分类；同一账号在 B 也有该菜单。
         await target.goBack();
         await expect(target).toHaveURL(/#\/application-context$/);
-        const rechecked = waitForApiResponse(target, 'application/myList');
+        const rechecked = waitForApiResponse(target, 'Application/MyList');
         await target.goBack();
         expect((await rechecked).ok()).toBe(true);
         await expect(target).toHaveURL(/#\/application-context$/);
@@ -312,7 +312,7 @@ for (const scenario of scenarios) {
         await expect(target.locator('body')).not.toContainText(/operations-A-marker|operations-B-marker/);
         await snapshot(target, 'old-entry-after-B');
       }
-      for (const path of ['/api/application/myList', '/api/globalMenu/ownButtonPermList', '/api/globalMenu/loginMenuTree']) {
+      for (const path of ['/api/Application/MyList', '/api/GlobalMenu/OwnButtonPermList', '/api/GlobalMenu/LoginMenuTree']) {
         expect(events.slice(phases)).toContainEqual(expect.objectContaining({ event: 'response', path, status: 200 }));
       }
     } finally {

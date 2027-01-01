@@ -22,11 +22,10 @@ public sealed class GlobalLogExceptionController : BaseController
 
     /// <summary>导出异常日志</summary>
     /// <param name="input">导出参数</param>
-    [ActionName("export")]
     [HttpPost]
     [DisplayName("导出异常日志")]
     [NonUnify]
-    public Task<IActionResult> ExportLogExAsync([FromBody] LogRequest input)
+    public Task<IActionResult> ExportAsync([FromBody] LogRequest input)
     {
         return _service.ExportLogExAsync(input);
     }

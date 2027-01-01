@@ -69,11 +69,10 @@ public sealed class GameDockerTagController : BaseController
     }
 
     /// <summary>详情</summary>
-    [ActionName("detail")]
     [HttpGet]
     [DisplayName("详情")]
     [ApplicationReadAction]
-    public Task<GameDockerTagResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public Task<GameDockerTagResponse> DetailAsync([FromQuery] BaseIdRequest input)
     {
         return _service.GetAsync(input);
     }

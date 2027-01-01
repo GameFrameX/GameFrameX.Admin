@@ -27,14 +27,14 @@ export class PlatformLoggingConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags platformLoggingConfig
+   * @tags PlatformLoggingConfig
    * @name PlatformLoggingConfigDetailPost
    * @summary 获取平台日志配置详情。ES ServerUris 元素统一掩码为 `"***"`，仅保留数量。
-   * @request POST:/api/platformLoggingConfig/detail
+   * @request POST:/api/PlatformLoggingConfig/Detail
    */
   platformLoggingConfigDetailPost = (params: RequestParams = {}) =>
     this.http.request<PlatformLoggingConfigDetailPostData, any>({
-      path: `/api/platformLoggingConfig/detail`,
+      path: `/api/PlatformLoggingConfig/Detail`,
       method: "POST",
       format: "json",
       ...params,
@@ -43,17 +43,17 @@ export class PlatformLoggingConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags platformLoggingConfig
+   * @tags PlatformLoggingConfig
    * @name PlatformLoggingConfigUpdatePost
    * @summary 保存平台日志配置。ES ServerUris 全为掩码占位时保留库内原值；CAS 乐观锁冲突重试；成功后刷新同 Host 快照。
-   * @request POST:/api/platformLoggingConfig/update
+   * @request POST:/api/PlatformLoggingConfig/Update
    */
   platformLoggingConfigUpdatePost = (
     data: PlatformLoggingConfigUpdateRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<PlatformLoggingConfigUpdatePostData, any>({
-      path: `/api/platformLoggingConfig/update`,
+      path: `/api/PlatformLoggingConfig/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

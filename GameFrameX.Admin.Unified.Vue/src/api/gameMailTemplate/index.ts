@@ -38,17 +38,17 @@ export class GameMailTemplate<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMailTemplate
+   * @tags GameMailTemplate
    * @name GameMailTemplateAddPost
    * @summary 新增
-   * @request POST:/api/gameMailTemplate/add
+   * @request POST:/api/GameMailTemplate/Add
    */
   gameMailTemplateAddPost = (
     data: AddGameMailTemplateEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameMailTemplateAddPostData, any>({
-      path: `/api/gameMailTemplate/add`,
+      path: `/api/GameMailTemplate/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -59,17 +59,17 @@ export class GameMailTemplate<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMailTemplate
+   * @tags GameMailTemplate
    * @name GameMailTemplateDeletePost
    * @summary 删除
-   * @request POST:/api/gameMailTemplate/delete
+   * @request POST:/api/GameMailTemplate/Delete
    */
   gameMailTemplateDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameMailTemplateDeletePostData, any>({
-      path: `/api/gameMailTemplate/delete`,
+      path: `/api/GameMailTemplate/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -79,10 +79,10 @@ export class GameMailTemplate<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMailTemplate
+   * @tags GameMailTemplate
    * @name GameMailTemplateDetailGet
    * @summary 详情
-   * @request GET:/api/gameMailTemplate/detail
+   * @request GET:/api/GameMailTemplate/Detail
    */
   gameMailTemplateDetailGet = (
     query: {
@@ -96,7 +96,7 @@ export class GameMailTemplate<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameMailTemplateDetailGetData, any>({
-      path: `/api/gameMailTemplate/detail`,
+      path: `/api/GameMailTemplate/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -106,17 +106,17 @@ export class GameMailTemplate<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMailTemplate
+   * @tags GameMailTemplate
    * @name GameMailTemplatePagePost
    * @summary 分页查询
-   * @request POST:/api/gameMailTemplate/page
+   * @request POST:/api/GameMailTemplate/Page
    */
   gameMailTemplatePagePost = (
     data: PageGameMailTemplateEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameMailTemplatePagePostData, any>({
-      path: `/api/gameMailTemplate/page`,
+      path: `/api/GameMailTemplate/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -127,17 +127,17 @@ export class GameMailTemplate<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMailTemplate
+   * @tags GameMailTemplate
    * @name GameMailTemplateSelectPost
    * @summary 获取选择器列表
-   * @request POST:/api/gameMailTemplate/select
+   * @request POST:/api/GameMailTemplate/Select
    */
   gameMailTemplateSelectPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameMailTemplateSelectPostData, any>({
-      path: `/api/gameMailTemplate/select`,
+      path: `/api/GameMailTemplate/Select`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -148,17 +148,17 @@ export class GameMailTemplate<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMailTemplate
+   * @tags GameMailTemplate
    * @name GameMailTemplateSelectStringPost
    * @summary 获取选择器列表（字符串 ID）
-   * @request POST:/api/gameMailTemplate/selectString
+   * @request POST:/api/GameMailTemplate/SelectString
    */
   gameMailTemplateSelectStringPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameMailTemplateSelectStringPostData, any>({
-      path: `/api/gameMailTemplate/selectString`,
+      path: `/api/GameMailTemplate/SelectString`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -169,17 +169,17 @@ export class GameMailTemplate<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMailTemplate
+   * @tags GameMailTemplate
    * @name GameMailTemplateUpdatePost
    * @summary 更新
-   * @request POST:/api/gameMailTemplate/update
+   * @request POST:/api/GameMailTemplate/Update
    */
   gameMailTemplateUpdatePost = (
     data: UpdateGameMailTemplateEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameMailTemplateUpdatePostData, any>({
-      path: `/api/gameMailTemplate/update`,
+      path: `/api/GameMailTemplate/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

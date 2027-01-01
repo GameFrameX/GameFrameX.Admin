@@ -29,7 +29,7 @@ public class GameAppPackageTests
 
         Assert.NotNull(method);
         Assert.NotNull(method.GetCustomAttributes(typeof(HttpPostAttribute), false).SingleOrDefault());
-        Assert.Equal("api/gameAppPackage/select", Core.Api.MenuSeedRouteName.Template(typeof(GameAppPackageController), method));
+        Assert.Equal("api/GameAppPackage/Select", Core.Api.MenuSeedRouteName.Template(typeof(GameAppPackageController), method));
     }
 
     [Fact]

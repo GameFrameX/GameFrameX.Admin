@@ -13,7 +13,7 @@ test(`${identity} 本人签名经认证 Blob 展示，上传与重载不暴露�
   const file = await verifySignatureUpload(page, 'private-signature-upload', 'private-signature-reload');
   const anonymous = await playwright.request.newContext();
   try {
-    expect((await anonymous.get(`${api}/api/file/selfSignature`)).status()).toBe(401);
+    expect((await anonymous.get(`${api}/api/File/SelfSignature`)).status()).toBe(401);
     expect((await anonymous.get(`${api}/Upload/Signature/${readField(file, 'name')}`)).status()).toBe(404);
   } finally {
     await anonymous.dispose();

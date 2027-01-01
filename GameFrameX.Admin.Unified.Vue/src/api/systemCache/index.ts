@@ -29,10 +29,10 @@ export class SystemCache<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemCache
+   * @tags SystemCache
    * @name SystemCacheDeletePost
    * @summary 管理端只允许显式应用及来源模块命名空间，不暴露会话、授权和未知历史缓存。
-   * @request POST:/api/systemCache/delete
+   * @request POST:/api/SystemCache/Delete
    */
   systemCacheDeletePost = (
     query?: {
@@ -41,7 +41,7 @@ export class SystemCache<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<SystemCacheDeletePostData, any>({
-      path: `/api/systemCache/delete`,
+      path: `/api/SystemCache/Delete`,
       method: "POST",
       query: query,
       format: "json",
@@ -51,10 +51,10 @@ export class SystemCache<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemCache
+   * @tags SystemCache
    * @name SystemCacheDeleteByPreKeyPost
    * @summary 前缀清理仅删除当前应用仍有来源读权的缓存，不能越过应用边界。
-   * @request POST:/api/systemCache/deleteByPreKey
+   * @request POST:/api/SystemCache/DeleteByPreKey
    */
   systemCacheDeleteByPreKeyPost = (
     query?: {
@@ -63,7 +63,7 @@ export class SystemCache<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<SystemCacheDeleteByPreKeyPostData, any>({
-      path: `/api/systemCache/deleteByPreKey`,
+      path: `/api/SystemCache/DeleteByPreKey`,
       method: "POST",
       query: query,
       format: "json",
@@ -73,14 +73,14 @@ export class SystemCache<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemCache
+   * @tags SystemCache
    * @name SystemCacheKeyListGet
    * @summary 获取缓存键名集合
-   * @request GET:/api/systemCache/keyList
+   * @request GET:/api/SystemCache/KeyList
    */
   systemCacheKeyListGet = (params: RequestParams = {}) =>
     this.http.request<SystemCacheKeyListGetData, any>({
-      path: `/api/systemCache/keyList`,
+      path: `/api/SystemCache/KeyList`,
       method: "GET",
       format: "json",
       ...params,
@@ -89,17 +89,17 @@ export class SystemCache<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemCache
+   * @tags SystemCache
    * @name SystemCacheKeysByPrefixKeyGet
    * @summary 根据键名前缀获取键名集合
-   * @request GET:/api/systemCache/keysByPrefixKey/{prefixKey}
+   * @request GET:/api/SystemCache/KeysByPrefixKey/{prefixKey}
    */
   systemCacheKeysByPrefixKeyGet = (
     prefixKey: string,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemCacheKeysByPrefixKeyGetData, any>({
-      path: `/api/systemCache/keysByPrefixKey/${prefixKey}`,
+      path: `/api/SystemCache/KeysByPrefixKey/${prefixKey}`,
       method: "GET",
       format: "json",
       ...params,
@@ -108,14 +108,14 @@ export class SystemCache<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemCache
+   * @tags SystemCache
    * @name SystemCacheValueGet
    * @summary 获取缓存值
-   * @request GET:/api/systemCache/value/{key}
+   * @request GET:/api/SystemCache/Value/{key}
    */
   systemCacheValueGet = (key: string, params: RequestParams = {}) =>
     this.http.request<SystemCacheValueGetData, any>({
-      path: `/api/systemCache/value/${key}`,
+      path: `/api/SystemCache/Value/${key}`,
       method: "GET",
       format: "json",
       ...params,

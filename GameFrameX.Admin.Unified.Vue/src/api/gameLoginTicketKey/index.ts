@@ -36,17 +36,17 @@ export class GameLoginTicketKey<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameLoginTicketKey
+   * @tags GameLoginTicketKey
    * @name GameLoginTicketKeyDeletePost
    * @summary 禁止删除签名密钥：历史 key 是 Server 验签在途票据的依据，删除会导致验签失败；请改用禁用或轮换。
-   * @request POST:/api/gameLoginTicketKey/delete
+   * @request POST:/api/GameLoginTicketKey/Delete
    */
   gameLoginTicketKeyDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameLoginTicketKeyDeletePostData, any>({
-      path: `/api/gameLoginTicketKey/delete`,
+      path: `/api/GameLoginTicketKey/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -56,10 +56,10 @@ export class GameLoginTicketKey<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameLoginTicketKey
+   * @tags GameLoginTicketKey
    * @name GameLoginTicketKeyDetailGet
    * @summary 密钥详情（仅公钥与元数据，私钥永不回显）。
-   * @request GET:/api/gameLoginTicketKey/detail
+   * @request GET:/api/GameLoginTicketKey/Detail
    */
   gameLoginTicketKeyDetailGet = (
     query: {
@@ -73,7 +73,7 @@ export class GameLoginTicketKey<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameLoginTicketKeyDetailGetData, any>({
-      path: `/api/gameLoginTicketKey/detail`,
+      path: `/api/GameLoginTicketKey/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -83,17 +83,17 @@ export class GameLoginTicketKey<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameLoginTicketKey
+   * @tags GameLoginTicketKey
    * @name GameLoginTicketKeyDisablePost
    * @summary 禁用密钥。
-   * @request POST:/api/gameLoginTicketKey/disable
+   * @request POST:/api/GameLoginTicketKey/Disable
    */
   gameLoginTicketKeyDisablePost = (
     data: BaseIdRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameLoginTicketKeyDisablePostData, any>({
-      path: `/api/gameLoginTicketKey/disable`,
+      path: `/api/GameLoginTicketKey/Disable`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -103,17 +103,17 @@ export class GameLoginTicketKey<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameLoginTicketKey
+   * @tags GameLoginTicketKey
    * @name GameLoginTicketKeyEnablePost
    * @summary 启用密钥。
-   * @request POST:/api/gameLoginTicketKey/enable
+   * @request POST:/api/GameLoginTicketKey/Enable
    */
   gameLoginTicketKeyEnablePost = (
     data: BaseIdRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameLoginTicketKeyEnablePostData, any>({
-      path: `/api/gameLoginTicketKey/enable`,
+      path: `/api/GameLoginTicketKey/Enable`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -123,17 +123,17 @@ export class GameLoginTicketKey<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameLoginTicketKey
+   * @tags GameLoginTicketKey
    * @name GameLoginTicketKeyPagePost
    * @summary 分页查询签名密钥（仅公钥与元数据，私钥永不回显）。
-   * @request POST:/api/gameLoginTicketKey/page
+   * @request POST:/api/GameLoginTicketKey/Page
    */
   gameLoginTicketKeyPagePost = (
     data: PageGameLoginTicketKeyRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameLoginTicketKeyPagePostData, any>({
-      path: `/api/gameLoginTicketKey/page`,
+      path: `/api/GameLoginTicketKey/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -144,17 +144,17 @@ export class GameLoginTicketKey<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameLoginTicketKey
+   * @tags GameLoginTicketKey
    * @name GameLoginTicketKeyRotatePost
    * @summary 手动轮换：立即生成新 key（ExpireTime 为 null 则永不过期）； 旧 key 打 RotatedTime 标记并收窄到期时间到退场时刻（默认 now + 7 天、上限 now + 30 天）， 到点被生效查询自然排除——轮换后旧公钥在退场窗口内仍可验签在途票据，窗口外自然退场。
-   * @request POST:/api/gameLoginTicketKey/rotate
+   * @request POST:/api/GameLoginTicketKey/Rotate
    */
   gameLoginTicketKeyRotatePost = (
     data: GameLoginTicketKeyRotateRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameLoginTicketKeyRotatePostData, any>({
-      path: `/api/gameLoginTicketKey/rotate`,
+      path: `/api/GameLoginTicketKey/Rotate`,
       method: "POST",
       body: data,
       type: ContentType.Json,

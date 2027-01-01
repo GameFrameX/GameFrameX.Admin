@@ -11,7 +11,7 @@ test('应用邮件模板分类：真实菜单新增、修改、删除闭环', as
   expect(applicationId, '隔离验收目标应用必须显式提供').toMatch(/^[1-9]\d*$/);
   await signIn(page, process.env.E2E_ACCOUNT!, process.env.E2E_PASSWORD!);
   if (process.env.E2E_APPLICATION_NAME) await selectTestApplication(page, process.env.E2E_APPLICATION_NAME, applicationId);
-  const pageApi = waitForApiResponse(page, 'gameMailTemplateCategory/page');
+  const pageApi = waitForApiResponse(page, 'GameMailTemplateCategory/Page');
   await navigateByMenu(page, '模板分类', '内容运营');
   const listing = await pageApi;
   expect(listing.request().headers()['x-application-id']).toBe(applicationId);
@@ -20,7 +20,7 @@ test('应用邮件模板分类：真实菜单新增、修改、删除闭环', as
   await page.getByRole('button', { name: '新增', exact: true }).click();
   const dialog = page.locator('.p-dialog:visible').last();
   await dialog.locator('input[type="text"]').first().fill(name);
-  const created = waitForApiResponse(page, 'gameMailTemplateCategory/add');
+  const created = waitForApiResponse(page, 'GameMailTemplateCategory/Add');
   await dialog.getByRole('button', { name: /确定|保存/ }).click();
   const createResponse = await created;
   expect(createResponse.request().headers()['x-application-id']).toBe(applicationId);
@@ -31,7 +31,7 @@ test('应用邮件模板分类：真实菜单新增、修改、删除闭环', as
   await row.getByRole('button', { name: '编辑', exact: true }).click();
   await expect(dialog.locator('input[type="text"]').first()).toHaveValue(name);
   await dialog.locator('input[type="text"]').first().fill(name + '-updated');
-  const updated = waitForApiResponse(page, 'gameMailTemplateCategory/update');
+  const updated = waitForApiResponse(page, 'GameMailTemplateCategory/Update');
   await dialog.getByRole('button', { name: /确定|保存/ }).click();
   const updateResponse = await updated;
   await expectApiSuccess(updateResponse);
@@ -39,7 +39,7 @@ test('应用邮件模板分类：真实菜单新增、修改、删除闭环', as
   await expect(changed).toBeVisible();
   await shot(page, 'application-category-updated');
   await changed.getByRole('button', { name: '删除', exact: true }).click();
-  const deleted = waitForApiResponse(page, 'gameMailTemplateCategory/delete');
+  const deleted = waitForApiResponse(page, 'GameMailTemplateCategory/Delete');
   await page.locator('.p-confirmdialog:visible').getByRole('button', { name: /确定|确认|是/ }).click();
   const deleteResponse = await deleted;
   await expectApiSuccess(deleteResponse);

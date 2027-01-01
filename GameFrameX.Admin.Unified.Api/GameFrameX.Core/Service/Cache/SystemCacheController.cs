@@ -15,30 +15,27 @@ public sealed class SystemCacheController : BaseController
     }
 
     /// <summary>获取缓存键名集合</summary>
-    [ActionName("keyList")]
     [HttpGet]
     [DisplayName("获取缓存键名集合")]
-    public Task<List<string>> GetKeyListAsync()
+    public Task<List<string>> KeyListAsync()
     {
         return _service.GetKeyListAsync();
     }
 
     /// <summary>根据键名前缀获取键名集合</summary>
     /// <param name="prefixKey">键名前缀</param>
-    [ActionName("keysByPrefixKey")]
     [HttpGet("{prefixKey}")]
     [DisplayName("根据键名前缀获取键名集合")]
-    public Task<List<string>> GetKeysByPrefixKeyAsync([FromRoute] string prefixKey)
+    public Task<List<string>> KeysByPrefixKeyAsync([FromRoute] string prefixKey)
     {
         return _service.GetKeysByPrefixKeyAsync(prefixKey);
     }
 
     /// <summary>获取缓存值</summary>
     /// <param name="key"></param>
-    [ActionName("value")]
     [HttpGet("{key}")]
     [DisplayName("获取缓存值")]
-    public Task<CacheEntryResponse> GetValueAsync([FromRoute] string key)
+    public Task<CacheEntryResponse> ValueAsync([FromRoute] string key)
     {
         return _service.GetValueAsync(key);
     }
@@ -52,10 +49,9 @@ public sealed class SystemCacheController : BaseController
     }
 
     /// <summary>前缀清理仅删除当前应用仍有来源读权的缓存，不能越过应用边界。</summary>
-    [ActionName("deleteByPreKey")]
     [HttpPost]
     [DisplayName("按前缀删除应用缓存")]
-    public Task<int> DeleteByPrefixAsync([FromQuery] string prefixKey)
+    public Task<int> DeleteByPreKeyAsync([FromQuery] string prefixKey)
     {
         return _service.DeleteByPrefixAsync(prefixKey);
     }

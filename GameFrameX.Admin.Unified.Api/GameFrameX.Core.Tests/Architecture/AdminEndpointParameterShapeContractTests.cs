@@ -21,7 +21,7 @@ public sealed class AdminEndpointParameterShapeContractTests
     private static readonly HashSet<string> ParameterShapeLegacy = new(StringComparer.Ordinal)
     {
         // 裸 List<long> 入参（批量删除参数配置；整改须收敛 BatchDeleteConfigRequest 并同步前端）
-        "SystemConfigController.BatchDeleteConfigAsync",
+        "SystemConfigController.BatchDeleteAsync",
         // 文件 + query 元数据混合绑定（文件上传特例；整改需配套前端 multipart 适配）
         "FileController.UploadFileAsync",
         // 3 散参（message/title/isHtml，平台系统邮件发送）

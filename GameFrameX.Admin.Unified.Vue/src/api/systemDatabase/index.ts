@@ -40,17 +40,17 @@ export class SystemDatabase<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemDatabase
+   * @tags SystemDatabase
    * @name SystemDatabaseAddColumnPost
    * @summary 增加列
-   * @request POST:/api/systemDatabase/addColumn
+   * @request POST:/api/SystemDatabase/AddColumn
    */
   systemDatabaseAddColumnPost = (
     data: DbColumnRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemDatabaseAddColumnPostData, any>({
-      path: `/api/systemDatabase/addColumn`,
+      path: `/api/SystemDatabase/AddColumn`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -60,17 +60,17 @@ export class SystemDatabase<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemDatabase
+   * @tags SystemDatabase
    * @name SystemDatabaseAddTablePost
    * @summary 增加表
-   * @request POST:/api/systemDatabase/addTable
+   * @request POST:/api/SystemDatabase/AddTable
    */
   systemDatabaseAddTablePost = (
     data: DbTableRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemDatabaseAddTablePostData, any>({
-      path: `/api/systemDatabase/addTable`,
+      path: `/api/SystemDatabase/AddTable`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -80,10 +80,10 @@ export class SystemDatabase<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemDatabase
+   * @tags SystemDatabase
    * @name SystemDatabaseColumnListGet
    * @summary 获取字段列表
-   * @request GET:/api/systemDatabase/columnList
+   * @request GET:/api/SystemDatabase/ColumnList
    */
   systemDatabaseColumnListGet = (
     query?: {
@@ -95,7 +95,7 @@ export class SystemDatabase<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<SystemDatabaseColumnListGetData, any>({
-      path: `/api/systemDatabase/columnList`,
+      path: `/api/SystemDatabase/ColumnList`,
       method: "GET",
       query: query,
       format: "json",
@@ -105,17 +105,17 @@ export class SystemDatabase<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemDatabase
+   * @tags SystemDatabase
    * @name SystemDatabaseDbTypeListGet
    * @summary 获取数据库数据类型列表
-   * @request GET:/api/systemDatabase/dbTypeList/{configId}
+   * @request GET:/api/SystemDatabase/DbTypeList/{configId}
    */
   systemDatabaseDbTypeListGet = (
     configId: string,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemDatabaseDbTypeListGetData, any>({
-      path: `/api/systemDatabase/dbTypeList/${configId}`,
+      path: `/api/SystemDatabase/DbTypeList/${configId}`,
       method: "GET",
       format: "json",
       ...params,
@@ -124,17 +124,17 @@ export class SystemDatabase<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemDatabase
+   * @tags SystemDatabase
    * @name SystemDatabaseDeleteColumnPost
    * @summary 删除列
-   * @request POST:/api/systemDatabase/deleteColumn
+   * @request POST:/api/SystemDatabase/DeleteColumn
    */
   systemDatabaseDeleteColumnPost = (
     data: DeleteDbColumnRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemDatabaseDeleteColumnPostData, any>({
-      path: `/api/systemDatabase/deleteColumn`,
+      path: `/api/SystemDatabase/DeleteColumn`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -144,17 +144,17 @@ export class SystemDatabase<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemDatabase
+   * @tags SystemDatabase
    * @name SystemDatabaseDeleteTablePost
    * @summary 删除表
-   * @request POST:/api/systemDatabase/deleteTable
+   * @request POST:/api/SystemDatabase/DeleteTable
    */
   systemDatabaseDeleteTablePost = (
     data: DeleteDbTableRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemDatabaseDeleteTablePostData, any>({
-      path: `/api/systemDatabase/deleteTable`,
+      path: `/api/SystemDatabase/DeleteTable`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -164,14 +164,14 @@ export class SystemDatabase<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemDatabase
+   * @tags SystemDatabase
    * @name SystemDatabaseListGet
    * @summary 获取库列表
-   * @request GET:/api/systemDatabase/list
+   * @request GET:/api/SystemDatabase/List
    */
   systemDatabaseListGet = (params: RequestParams = {}) =>
     this.http.request<SystemDatabaseListGetData, any>({
-      path: `/api/systemDatabase/list`,
+      path: `/api/SystemDatabase/List`,
       method: "GET",
       format: "json",
       ...params,
@@ -180,14 +180,14 @@ export class SystemDatabase<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemDatabase
+   * @tags SystemDatabase
    * @name SystemDatabaseTableListGet
    * @summary 获取表列表
-   * @request GET:/api/systemDatabase/tableList/{configId}
+   * @request GET:/api/SystemDatabase/TableList/{configId}
    */
   systemDatabaseTableListGet = (configId: string, params: RequestParams = {}) =>
     this.http.request<SystemDatabaseTableListGetData, any>({
-      path: `/api/systemDatabase/tableList/${configId}`,
+      path: `/api/SystemDatabase/TableList/${configId}`,
       method: "GET",
       format: "json",
       ...params,
@@ -196,17 +196,17 @@ export class SystemDatabase<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemDatabase
+   * @tags SystemDatabase
    * @name SystemDatabaseUpdateColumnPost
    * @summary 编辑列
-   * @request POST:/api/systemDatabase/updateColumn
+   * @request POST:/api/SystemDatabase/UpdateColumn
    */
   systemDatabaseUpdateColumnPost = (
     data: UpdateDbColumnRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemDatabaseUpdateColumnPostData, any>({
-      path: `/api/systemDatabase/updateColumn`,
+      path: `/api/SystemDatabase/UpdateColumn`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -216,17 +216,17 @@ export class SystemDatabase<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemDatabase
+   * @tags SystemDatabase
    * @name SystemDatabaseUpdateTablePost
    * @summary 编辑表
-   * @request POST:/api/systemDatabase/updateTable
+   * @request POST:/api/SystemDatabase/UpdateTable
    */
   systemDatabaseUpdateTablePost = (
     data: UpdateDbTableRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemDatabaseUpdateTablePostData, any>({
-      path: `/api/systemDatabase/updateTable`,
+      path: `/api/SystemDatabase/UpdateTable`,
       method: "POST",
       body: data,
       type: ContentType.Json,

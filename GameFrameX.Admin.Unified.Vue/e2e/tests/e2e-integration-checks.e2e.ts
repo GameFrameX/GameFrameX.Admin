@@ -44,16 +44,16 @@ anonymousTest('a 登录表单无租户字段且双身份表单登录', async ({ 
 
 // —— (c) 改名后的 8 个页面经真实菜单打开、请求改名后的接口、表格渲染 ——
 const RENAMED_PAGES = [
-  { leaf: '广告回调验签', root: 'C 端交付', urlPart: /#\/clientDelivery\/advertisementCallbackConfigEntity/, api: '/api/advertisementCallbackConfig/page' },
-  { leaf: '传输签名密钥', root: 'C 端交付', urlPart: /#\/clientDelivery\/appSignatureKeyEntity/, api: '/api/appSignatureKey/page' },
-  { leaf: '渠道定义', root: 'C 端交付', urlPart: /#\/clientDelivery\/channelDefinition/, api: '/api/channelDefinition/page' },
-  { leaf: 'Client API 策略', root: 'C 端交付', urlPart: /#\/clientDelivery\/clientApiPolicyEntity/, api: '/api/clientApiPolicy/page' },
-  { leaf: '登录票据密钥', root: 'C 端交付', urlPart: /#\/clientDelivery\/gameLoginTicketKeyEntity/, api: '/api/gameLoginTicketKey/page' },
-  { leaf: '会话密钥', root: 'C 端交付', urlPart: /#\/clientDelivery\/sessionKeyEntity/, api: '/api/sessionKey/page' },
-  { leaf: '对象存储配置', root: '系统', urlPart: /#\/system\/objectStorageConfigEntity/, api: '/api/objectStorageConfig/page' },
+  { leaf: '广告回调验签', root: 'C 端交付', urlPart: /#\/clientDelivery\/advertisementCallbackConfigEntity/, api: '/api/AdvertisementCallbackConfig/Page' },
+  { leaf: '传输签名密钥', root: 'C 端交付', urlPart: /#\/clientDelivery\/appSignatureKeyEntity/, api: '/api/AppSignatureKey/Page' },
+  { leaf: '渠道定义', root: 'C 端交付', urlPart: /#\/clientDelivery\/channelDefinition/, api: '/api/ChannelDefinition/Page' },
+  { leaf: 'Client API 策略', root: 'C 端交付', urlPart: /#\/clientDelivery\/clientApiPolicyEntity/, api: '/api/ClientApiPolicy/Page' },
+  { leaf: '登录票据密钥', root: 'C 端交付', urlPart: /#\/clientDelivery\/gameLoginTicketKeyEntity/, api: '/api/GameLoginTicketKey/Page' },
+  { leaf: '会话密钥', root: 'C 端交付', urlPart: /#\/clientDelivery\/sessionKeyEntity/, api: '/api/SessionKey/Page' },
+  { leaf: '对象存储配置', root: '系统', urlPart: /#\/system\/objectStorageConfigEntity/, api: '/api/ObjectStorageConfig/Page' },
 ] as const;
 // 广告奖励账本为设计内隐藏页（种子 IsHide=true，与玩家订单履约同款先例，侧边栏不露出）——URL 直达验证
-const HIDDEN_RENAMED_PAGE = { urlPart: /#\/clientDelivery\/gameAdvertisementRewardEntity/, api: '/api/gameAdvertisementReward/page' };
+const HIDDEN_RENAMED_PAGE = { urlPart: /#\/clientDelivery\/gameAdvertisementRewardEntity/, api: '/api/GameAdvertisementReward/Page' };
 
 test('c 改名页面经真实菜单请求改名接口并渲染表格', async ({ page }) => {
   // 所有路由拦截在导航前注册：SPA hash 导航与页面挂载时序不定，后注册可能漏掉首个请求
@@ -238,7 +238,7 @@ paymentTest('f 支付配置回调地址为应用和分包固定路径', async ({
       await expect(page.getByText(packageName, { exact: true }).first()).toBeVisible();
     }
   }
-  const loaded = waitForApiResponse(page, 'gamePaymentConfig/page', 'POST', response => response.ok());
+  const loaded = waitForApiResponse(page, 'GamePaymentConfig/Page', 'POST', response => response.ok());
   await navigateByMenu(page, '支付配置', 'C 端交付');
   await expect(page).toHaveURL(/#\/clientDelivery\/gamePaymentConfigEntity/);
   await expect(page.locator('.p-datatable')).toBeVisible();
@@ -268,7 +268,7 @@ paymentTest('f 支付配置回调地址为应用和分包固定路径', async ({
   await page.waitForTimeout(300);
   await shot(page, 'c424-payment-dialog');
   await checkPaymentWidths(page, 'c424-payment-dialog', '.p-dialog:visible');
-  const created = waitForApiResponse(page, 'gamePaymentConfig/add', 'POST', response => response.ok());
+  const created = waitForApiResponse(page, 'GamePaymentConfig/Add', 'POST', response => response.ok());
   await page.locator('.p-dialog-footer button', { hasText: '确定' }).first().click();
   await expect(paymentDialog).toBeHidden({ timeout: 20_000 });
   await expect(page.locator('.p-datatable-tbody tr:not(:has-text("暂无数据"))').first()).toBeVisible({ timeout: 20_000 });
@@ -301,7 +301,7 @@ paymentTest('f 支付配置回调地址为应用和分包固定路径', async ({
   await checkPaymentWidths(page, 'c424-payment-matrix', '.payment-matrix');
   await page.keyboard.press('Escape');
   await expect(matrix).toBeHidden();
-  const detail = waitForApiResponse(page, 'gamePaymentConfig/detail', 'GET', response => response.ok());
+  const detail = waitForApiResponse(page, 'GamePaymentConfig/Detail', 'GET', response => response.ok());
   await page.locator('.p-datatable-tbody tr').first().getByText('编辑', {exact: true}).click();
   const metadata = (await (await detail).json()).data;
   expect(readField(metadata, 'configJson')).toMatch(/^\*+$/);
@@ -318,7 +318,7 @@ paymentTest('f 支付配置回调地址为应用和分包固定路径', async ({
   if (process.env.E2E_C424_PLAYER_FIXTURES) {
     await page.getByRole('button', { name: '新增' }).first().click();
     await paymentDialog.getByRole('combobox').nth(1).click();
-    const schema = waitForApiResponse(page, 'gamePaymentConfig/schema', 'GET', response => response.ok());
+    const schema = waitForApiResponse(page, 'GamePaymentConfig/Schema', 'GET', response => response.ok());
     await page.getByRole('option', { name: '微信小游戏', exact: true }).click();
     await schema;
     const secrets = paymentDialog.locator('input[type="password"]:visible');
@@ -334,7 +334,7 @@ paymentTest('f 支付配置回调地址为应用和分包固定路径', async ({
     };
     await fillMini('one');
     await shot(page, 'c424-mini-credentials');
-    const saved = waitForApiResponse(page, 'gamePaymentConfig/add', 'POST', response => response.ok());
+    const saved = waitForApiResponse(page, 'GamePaymentConfig/Add', 'POST', response => response.ok());
     await submit.click();
     expect(JSON.stringify(await (await saved).json())).not.toContain('test-secret');
     await expect(paymentDialog).toBeHidden();
@@ -343,7 +343,7 @@ paymentTest('f 支付配置回调地址为应用和分包固定路径', async ({
     await expect(paymentDialog).toContainText('V1');
     await expect(secrets.first()).toHaveValue('');
     await fillMini('two');
-    const updated = waitForApiResponse(page, 'gamePaymentConfig/update', 'POST', response => response.ok());
+    const updated = waitForApiResponse(page, 'GamePaymentConfig/Update', 'POST', response => response.ok());
     await submit.click();
     await updated;
     await expect(paymentDialog).toBeHidden();
@@ -612,7 +612,7 @@ test('j 广告回调跨包密钥被拒且缺分包 404', async ({ page, request 
 paymentTest('C424 玩家订单按来源分包汇总，在明暗主题保留数字对齐', async ({ page }) => {
   await page.goto('/');
   await expectOverview(page);
-  const pending = waitForApiResponse(page, 'gamePlayerOrder/summary', 'POST', response => response.ok());
+  const pending = waitForApiResponse(page, 'GamePlayerOrder/Summary', 'POST', response => response.ok());
   await navigateByMenu(page, '玩家订单', '商业化');
   const summary = (await (await pending).json()).data;
   const rows = readField(summary, 'packageBreakdown') as unknown[];
@@ -653,7 +653,7 @@ paymentTest('C424 窄屏从抽屉菜单进入玩家订单', async ({ page }) => 
   const drawer = page.locator('.mobile-menu-drawer');
   await expect(drawer).toBeVisible();
   await shot(page, 'c424-menu-768');
-  const pending = waitForApiResponse(page, 'gamePlayerOrder/page', 'POST', response => response.ok());
+  const pending = waitForApiResponse(page, 'GamePlayerOrder/Page', 'POST', response => response.ok());
   await navigateByMenu(page, '玩家订单', '商业化');
   const orders = page.locator('.gamePlayerOrder-container');
   const result = await (await pending).json();
@@ -670,7 +670,7 @@ paymentTest('C424 游戏角色沙盒标记与原订单提示', async ({ page }) 
   test.skip(!process.env.E2E_C424_PLAYER_FIXTURES, '需同一区服两个角色 C424-visible 和 C424-release，分别为沙盒与正式');
   await page.goto('/');
   await expectOverview(page);
-  const pending = waitForApiResponse(page, 'gamePlayer/page', 'POST', response => response.ok());
+  const pending = waitForApiResponse(page, 'GamePlayer/Page', 'POST', response => response.ok());
   await navigateByMenu(page, '游戏角色', '玩家');
   const result = (await (await pending).json()).data;
   const items = readField(result, 'items') as unknown[];
@@ -691,7 +691,7 @@ paymentTest('C424 游戏角色沙盒标记与原订单提示', async ({ page }) 
   expect(readField(player, 'roleId')).toBeUndefined();
   const view = page.locator('.gamePlayerEntity-container');
   await view.getByPlaceholder('请输入角色ID').fill(playerId);
-  const filtered = waitForApiResponse(page, 'gamePlayer/page', 'POST', response => response.ok());
+  const filtered = waitForApiResponse(page, 'GamePlayer/Page', 'POST', response => response.ok());
   await view.getByRole('button', { name: '查询', exact: true }).click();
   const response = await filtered;
   expect(String(readField(response.request().postDataJSON(), 'playerId'))).toBe(playerId);
@@ -710,14 +710,14 @@ paymentTest('C424 游戏角色沙盒标记与原订单提示', async ({ page }) 
 paymentTest('玩家订单和玩家订单履约只展示允许的写入入口', async ({ page }) => {
   await page.goto('/');
   await expectOverview(page);
-  const orders = waitForApiResponse(page, 'gamePlayerOrder/page');
+  const orders = waitForApiResponse(page, 'GamePlayerOrder/Page');
   await navigateByMenu(page, '玩家订单', '商业化');
   expect((await (await orders).json()).code).toBe(0);
   const orderPage = page.locator('.gamePlayerOrder-container');
   await expect(orderPage).toBeVisible();
   await expect(orderPage.getByRole('button', { name: /新增|创建订单/ })).toHaveCount(0);
 
-  const ledger = waitForApiResponse(page, 'gamePlayerOrderFulfillment/page');
+  const ledger = waitForApiResponse(page, 'GamePlayerOrderFulfillment/Page');
   await page.getByRole('link', { name: '玩家订单履约', exact: true }).click();
   const result = await (await ledger).json();
   expect(result.code).toBe(0);
@@ -734,7 +734,7 @@ paymentTest('C424 权益发货仅重试耗尽后允许重发，未知只核对',
   await page.goto('/');
   await expectOverview(page);
   await navigateByMenu(page, '玩家订单', '商业化');
-  const pending = waitForApiResponse(page, 'gamePlayerOrderFulfillment/page');
+  const pending = waitForApiResponse(page, 'GamePlayerOrderFulfillment/Page');
   await page.getByRole('link', { name: '玩家订单履约', exact: true }).click();
   const listed = await pending;
   expect(listed.status(), listed.request().postData() ?? '').toBe(200);
@@ -764,13 +764,13 @@ paymentTest('C424 分包整包继承须确认删除自有配置，取消不写�
   test.skip(!process.env.E2E_C424_MATRIX_FIXTURES, '需隔离母包和冲突子包');
   await page.goto('/');
   await expectOverview(page);
-  const loaded = waitForApiResponse(page, 'gameAppPackage/page', 'POST', response => response.ok());
+  const loaded = waitForApiResponse(page, 'GameAppPackage/Page', 'POST', response => response.ok());
   await navigateByMenu(page, '分包管理', 'C 端交付');
   await loaded;
   await page.getByRole('textbox', { name: '包名', exact: true }).fill('c424.conflict');
   await page.getByRole('button', { name: '查询', exact: true }).click();
   let writes = 0;
-  page.on('request', r => { if (r.url().includes('/gameAppPackage/update')) writes++; });
+  page.on('request', r => { if (r.url().includes('/GameAppPackage/Update')) writes++; });
   const row = page.locator('.p-datatable-tbody tr').filter({ hasText: 'c424.conflict' });
   await row.getByText('编辑', { exact: true }).click();
   const dialog = page.locator('.p-dialog:visible').first();
@@ -803,7 +803,7 @@ paymentTest('C424 切换应用丢弃玩家订单迟到响应', async ({ page }) 
   const gate = new Promise<void>(resolve => { release = resolve; });
   let original = '';
   let oldOrder = '';
-  await page.route('**/api/gamePlayerOrder/page', async route => {
+  await page.route('**/api/GamePlayerOrder/Page', async route => {
     const response = await route.fetch();
     original = await route.request().headerValue('x-application-id') ?? '';
     const rows = readField((await response.json()).data, 'items') as unknown[];
@@ -819,7 +819,7 @@ paymentTest('C424 切换应用丢弃玩家订单迟到响应', async ({ page }) 
   } finally {
     release();
   }
-  const pending = waitForApiResponse(page, 'gamePlayerOrder/page', 'POST', r => r.ok()
+  const pending = waitForApiResponse(page, 'GamePlayerOrder/Page', 'POST', r => r.ok()
     && r.request().headers()['x-application-id'] !== original);
   await navigateByMenu(page, '玩家订单', '商业化');
   const current = await pending;

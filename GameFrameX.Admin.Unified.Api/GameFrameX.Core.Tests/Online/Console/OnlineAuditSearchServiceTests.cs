@@ -224,7 +224,7 @@ public sealed class OnlineAuditSearchServiceTests : IDisposable
             Id = 1,
             ApplicationId = ReadServiceTestAuthorization.ApplicationId, EventScope = "Application", SourceModule = "gameMail", IsDeleted = false,
             HttpMethod = "POST",
-            RequestUrl = "/api/onlinePenaltyLinkCommand/execute",
+            RequestUrl = "/api/OnlinePenaltyLinkCommand/Execute",
             RequestParam = $"{{\"input\":{{\"serverId\":{OnlineAssetTestSupport.Area1001},\"playerId\":\"player-9\",\"ticketId\":\"t-77\"}}}}",
             ControllerName = "OnlinePenaltyLinkCommand",
             ActionName = "Execute",

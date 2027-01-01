@@ -33,17 +33,17 @@ export class GameAreaProvision<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAreaProvision
+   * @tags GameAreaProvision
    * @name GameAreaProvisionCreatePost
    * @summary 以新区服编号为幂等键创建禁用行；同编号但参数不同的请求拒绝覆盖。
-   * @request POST:/api/gameAreaProvision/create
+   * @request POST:/api/GameAreaProvision/Create
    */
   gameAreaProvisionCreatePost = (
     data: GameAreaProvisionCreateRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAreaProvisionCreatePostData, any>({
-      path: `/api/gameAreaProvision/create`,
+      path: `/api/GameAreaProvision/Create`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -54,17 +54,17 @@ export class GameAreaProvision<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAreaProvision
+   * @tags GameAreaProvision
    * @name GameAreaProvisionExecutePost
    * @summary 从尚未完成的步骤继续，失败保留已有事实，绝不提前启用。
-   * @request POST:/api/gameAreaProvision/execute
+   * @request POST:/api/GameAreaProvision/Execute
    */
   gameAreaProvisionExecutePost = (
     data: BaseIdRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAreaProvisionExecutePostData, any>({
-      path: `/api/gameAreaProvision/execute`,
+      path: `/api/GameAreaProvision/Execute`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -75,10 +75,10 @@ export class GameAreaProvision<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAreaProvision
+   * @tags GameAreaProvision
    * @name GameAreaProvisionPreviewGet
    * @summary 预览显式克隆字段及必须填写的差异字段，不复制状态与运行时标识。
-   * @request GET:/api/gameAreaProvision/preview
+   * @request GET:/api/GameAreaProvision/Preview
    */
   gameAreaProvisionPreviewGet = (
     query: {
@@ -92,7 +92,7 @@ export class GameAreaProvision<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameAreaProvisionPreviewGetData, any>({
-      path: `/api/gameAreaProvision/preview`,
+      path: `/api/GameAreaProvision/Preview`,
       method: "GET",
       query: query,
       format: "json",
@@ -102,10 +102,10 @@ export class GameAreaProvision<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAreaProvision
+   * @tags GameAreaProvision
    * @name GameAreaProvisionStatusGet
    * @summary 从区服记录和 Online 日历查询四个步骤的事实状态。
-   * @request GET:/api/gameAreaProvision/status
+   * @request GET:/api/GameAreaProvision/Status
    */
   gameAreaProvisionStatusGet = (
     query: {
@@ -119,7 +119,7 @@ export class GameAreaProvision<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameAreaProvisionStatusGetData, any>({
-      path: `/api/gameAreaProvision/status`,
+      path: `/api/GameAreaProvision/Status`,
       method: "GET",
       query: query,
       format: "json",
@@ -129,14 +129,14 @@ export class GameAreaProvision<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAreaProvision
+   * @tags GameAreaProvision
    * @name GameAreaProvisionTemplatesGet
    * @summary 获取可选模板（包含禁用行，但不包含已软删行）。
-   * @request GET:/api/gameAreaProvision/templates
+   * @request GET:/api/GameAreaProvision/Templates
    */
   gameAreaProvisionTemplatesGet = (params: RequestParams = {}) =>
     this.http.request<GameAreaProvisionTemplatesGetData, any>({
-      path: `/api/gameAreaProvision/templates`,
+      path: `/api/GameAreaProvision/Templates`,
       method: "GET",
       format: "json",
       ...params,

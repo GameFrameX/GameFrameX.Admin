@@ -26,11 +26,11 @@ namespace GameFrameX.Core.Tests.Architecture;
 public sealed class ThreeHostApiRoutingContractTests
 {
     [Theory]
-    [InlineData(typeof(GlobalDictionaryTypeController), nameof(GlobalDictionaryTypeController.PageAsync), "api/globalDictionaryType/page", "POST")]
-    [InlineData(typeof(GlobalDictionaryTypeController), nameof(GlobalDictionaryTypeController.GetListAsync), "api/globalDictionaryType/list", "GET")]
-    [InlineData(typeof(SystemCacheController), nameof(SystemCacheController.GetKeysByPrefixKeyAsync), "api/systemCache/keysByPrefixKey/{prefixKey}", "GET")]
-    [InlineData(typeof(GlobalDictionaryTypeController), nameof(GlobalDictionaryTypeController.AddDictionaryTypeAsync), "api/globalDictionaryType/add", "POST")]
-    [InlineData(typeof(GamePenaltyController), nameof(GamePenaltyController.RevokeAsync), "api/gamePenalty/revoke", "POST")]
+    [InlineData(typeof(GlobalDictionaryTypeController), nameof(GlobalDictionaryTypeController.PageAsync), "api/GlobalDictionaryType/Page", "POST")]
+    [InlineData(typeof(GlobalDictionaryTypeController), nameof(GlobalDictionaryTypeController.ListAsync), "api/GlobalDictionaryType/List", "GET")]
+    [InlineData(typeof(SystemCacheController), nameof(SystemCacheController.KeysByPrefixKeyAsync), "api/SystemCache/KeysByPrefixKey/{prefixKey}", "GET")]
+    [InlineData(typeof(GlobalDictionaryTypeController), nameof(GlobalDictionaryTypeController.AddAsync), "api/GlobalDictionaryType/Add", "POST")]
+    [InlineData(typeof(GamePenaltyController), nameof(GamePenaltyController.RevokeAsync), "api/GamePenalty/Revoke", "POST")]
     public void AdminControllers_SampleEndpoints_MatchContractedRouteAndVerb(Type controllerType, string methodName, string expectedTemplate, string expectedVerb)
     {
         var action = Assert.Single(AdminEndpointGoldenSnapshotTests.Actions.Value,

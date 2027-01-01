@@ -15,7 +15,7 @@ public sealed class AuthenticatedOnlyRouteWhitelistTests
         new()
         {
             { typeof(SystemAuthController), nameof(SystemAuthController.Logout) },
-            { typeof(SystemAuthController), nameof(SystemAuthController.GetRefreshTokenAsync) }
+            { typeof(SystemAuthController), nameof(SystemAuthController.RefreshTokenAsync) }
         };
 
     /// <summary>

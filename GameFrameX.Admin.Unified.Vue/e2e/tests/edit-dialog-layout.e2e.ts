@@ -6,7 +6,7 @@ import { navigateByMenu, shot } from './helpers';
 const dialogFor = (page: Page) => page.locator('.base-edit-dialog:visible');
 
 async function openList(page: Page, menu: string, group: string, endpoint: string) {
-  const loaded = waitForApiResponse(page, `${endpoint}/page`);
+  const loaded = waitForApiResponse(page, `${endpoint}/Page`);
   await navigateByMenu(page, menu, group);
   const response = await loaded;
   expect(response.ok()).toBe(true);
@@ -51,7 +51,7 @@ async function expectDialogFits(dialog: Locator, expectedColumns: number) {
 
 test('桌面新增区服时长标签换行，长内容可以完整编辑', async ({ page }) => {
   await page.goto('/');
-  await openList(page, '游戏区服', '区服', 'gameArea');
+  await openList(page, '游戏区服', '区服', 'GameArea');
   await page.getByRole('button', { name: '新增', exact: true }).click();
   const dialog = dialogFor(page);
   const url = dialog.locator('input[name="httpManageUrl"]');
@@ -91,7 +91,7 @@ test('桌面新增区服时长标签换行，长内容可以完整编辑', async
 
 test('390 像素视口编辑区服时标签在输入框上方，弹框两侧完整', async ({ page }) => {
   await page.goto('/');
-  await openList(page, '游戏区服', '区服', 'gameArea');
+  await openList(page, '游戏区服', '区服', 'GameArea');
   await page.setViewportSize({ width: 390, height: 750 });
   await page.getByRole('button', { name: '编辑', exact: true }).first().click();
   const dialog = dialogFor(page);
@@ -112,7 +112,7 @@ test('390 像素视口编辑区服时标签在输入框上方，弹框两侧完�
 
 test('分组表单随弹框一起切换为单列，密码、数字和日期控件留在可见区域', async ({ page }) => {
   await page.goto('/');
-  await openList(page, 'Client API 策略', 'C 端交付', 'clientApiPolicy');
+  await openList(page, 'Client API 策略', 'C 端交付', 'ClientApiPolicy');
   await page.getByRole('button', { name: '新增', exact: true }).click();
   const dialog = dialogFor(page);
   await expect(dialog.locator('input[name="signingKey"]')).toBeVisible();
@@ -129,7 +129,7 @@ test('分组表单随弹框一起切换为单列，密码、数字和日期控�
 
 test('新增奖励模板的明细字段在窄屏可以独立展开说明', async ({ page }) => {
   await page.goto('/');
-  await openList(page, '奖励模板', '内容运营', 'gameRewardTemplate');
+  await openList(page, '奖励模板', '内容运营', 'GameRewardTemplate');
   await page.setViewportSize({ width: 390, height: 750 });
   await page.getByRole('button', { name: '新增', exact: true }).click();
   const dialog = dialogFor(page);
@@ -145,7 +145,7 @@ test('新增奖励模板的明细字段在窄屏可以独立展开说明', async
 
 test('移动抽屉的开关不会改变桌面侧边栏的展开状态', async ({ page }) => {
   await page.goto('/');
-  await openList(page, '游戏区服', '区服', 'gameArea');
+  await openList(page, '游戏区服', '区服', 'GameArea');
   const sidebar = page.locator('.aside-panel');
   const menuButton = page.locator('.layout-header .collapse-btn');
   const drawer = page.locator('.mobile-menu-drawer');

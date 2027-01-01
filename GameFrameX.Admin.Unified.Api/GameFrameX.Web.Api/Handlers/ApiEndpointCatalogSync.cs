@@ -404,7 +404,7 @@ public sealed class ApiEndpointCatalogSync : IHostedService
         ["api/gameredeemcodeuserecord/gameareaentityareaiddropdown"] = "api/gameredeemcodeuserecord/page",
         ["api/globaldictionarytype/list"] = "api/globaldictionarytype/page",
         ["api/globaldictionarydata/list"] = "api/globaldictionarydata/page",
-        ["api/globalmenu/endpointpermissionmapasync"] = "api/globalmenu/list",
+        ["api/globalmenu/endpointpermissionmap"] = "api/globalmenu/list",
         ["api/systemconfig/list"] = "api/systemconfig/page",
         ["api/systemconfig/grouplist"] = "api/systemconfig/page",
         ["api/systemdatabase/columnlist"] = "api/systemdatabase/list",

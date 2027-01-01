@@ -15,7 +15,7 @@ import { expectOverview, navigateByMenu, pickDateTime, shot, sleep, superadminPa
 // - 渠道软删问题、邮件 Vue#198 等历史项不能因标题迁移直接视为修复。
 
 // 2026-10-20 补编辑半边：闭环升级为 新增 → 行回显 → 编辑提交（回显断言 + 改值）→ 行回显新值 → 删除 → 行消失。
-// update 路由按约定由 create 路由派生（xxx/add → xxx/update， 权限码对齐约定），不逐实体重复登记。
+// update 路由按约定由 create 路由派生（xxx/Add → xxx/Update， 权限码对齐约定），不逐实体重复登记。
 type EntitySpec = {
   name: string;
   menuTitle: string;
@@ -34,8 +34,8 @@ const ENTITIES: EntitySpec[] = [
     menuTitle: '版本定义',
     menuRoot: 'C 端交付',
     fields: ['text', 'text'],
-    createApi: /gameAppVersionDefinition\/add/,
-    deleteApi: /gameAppVersionDefinition\/delete/,
+    createApi: /GameAppVersionDefinition\/Add/,
+    deleteApi: /GameAppVersionDefinition\/Delete/,
   },
   {
     name: '资源包定义',
@@ -44,128 +44,128 @@ const ENTITIES: EntitySpec[] = [
     menuTitle: '资源包',
     menuRoot: 'C 端交付',
     fields: ['text', 'text'],
-    createApi: /gameAppAssetPackage\/add/,
-    deleteApi: /gameAppAssetPackage\/delete/,
+    createApi: /GameAppAssetPackage\/Add/,
+    deleteApi: /GameAppAssetPackage\/Delete/,
   },
   {
     name: '配置字段定义',
     menuTitle: '内容元数据', // configKey 的 zh-cn 渲染标签（树 Title「配置字段定义」已漂移）
     menuRoot: 'C 端交付',
     fields: ['text', 'text', 'select'],
-    createApi: /gameAppRemoteConfigKey\/add/,
-    deleteApi: /gameAppRemoteConfigKey\/delete/,
+    createApi: /GameAppRemoteConfigKey\/Add/,
+    deleteApi: /GameAppRemoteConfigKey\/Delete/,
   },
   {
     name: '配置模式定义',
     menuTitle: '模式配置', // configMode 的 zh-cn 渲染标签（树 Title「配置模式定义」已漂移）
     menuRoot: 'C 端交付',
     fields: ['text', 'text'],
-    createApi: /gameAppRemoteConfigMode\/add/,
-    deleteApi: /gameAppRemoteConfigMode\/delete/,
+    createApi: /GameAppRemoteConfigMode\/Add/,
+    deleteApi: /GameAppRemoteConfigMode\/Delete/,
   },
   {
     name: '设备定义',
     menuTitle: '设备', // device 的 zh-cn 渲染标签（树 Title「设备定义」已漂移）
     menuRoot: 'C 端交付',
     fields: ['text', 'text', 'text'],
-    createApi: /gameAppDevice\/add/,
-    deleteApi: /gameAppDevice\/delete/,
+    createApi: /GameAppDevice\/Add/,
+    deleteApi: /GameAppDevice\/Delete/,
   },
   {
     name: '邮件模板分类',
     menuTitle: '模板分类',
     menuRoot: '内容运营',
     fields: ['text'],
-    createApi: /gameMailTemplateCategory\/add/,
-    deleteApi: /gameMailTemplateCategory\/delete/,
+    createApi: /GameMailTemplateCategory\/Add/,
+    deleteApi: /GameMailTemplateCategory\/Delete/,
   },
   {
     name: '物品目录',
     menuTitle: '物品目录',
     menuRoot: '商业化',
     fields: ['text', 'text'],
-    createApi: /gameGoodsCatalogue\/add/,
-    deleteApi: /gameGoodsCatalogue\/delete/,
+    createApi: /GameGoodsCatalogue\/Add/,
+    deleteApi: /GameGoodsCatalogue\/Delete/,
   },
   {
     name: '游区分类',
     menuTitle: '游区分类',
     menuRoot: '区服',
     fields: ['text', 'text'],
-    createApi: /gameAreaClassify\/add/,
-    deleteApi: /gameAreaClassify\/delete/,
+    createApi: /GameAreaClassify\/Add/,
+    deleteApi: /GameAreaClassify\/Delete/,
   },
   {
     name: '兑换码渠道',
     menuTitle: '兑换码渠道',
     menuRoot: '商业化',
     fields: ['text', 'text', 'number'],
-    createApi: /gameRedeemCodeChannel\/add/,
-    deleteApi: /gameRedeemCodeChannel\/delete/,
+    createApi: /GameRedeemCodeChannel\/Add/,
+    deleteApi: /GameRedeemCodeChannel\/Delete/,
   },
   {
     name: '定时任务',
     menuTitle: '定时任务',
     menuRoot: '系统',
     fields: ['text', 'text', 'text'],
-    createApi: /gameTimeJob\/add/,
-    deleteApi: /gameTimeJob\/delete/,
+    createApi: /GameTimeJob\/Add/,
+    deleteApi: /GameTimeJob\/Delete/,
   },
   {
     name: '奖励模板分组',
     menuTitle: '奖励模板分组',
     menuRoot: '内容运营',
     fields: ['text'],
-    createApi: /gameRewardTemplateGroup\/add/,
-    deleteApi: /gameRewardTemplateGroup\/delete/,
+    createApi: /GameRewardTemplateGroup\/Add/,
+    deleteApi: /GameRewardTemplateGroup\/Delete/,
   },
   {
     name: '游戏公告',
     menuTitle: '游戏公告',
     menuRoot: '内容运营',
     fields: ['select', 'select', 'date', 'date', 'number', 'text', 'text'],
-    createApi: /gameAnnouncement\/add/,
-    deleteApi: /gameAnnouncement\/delete/,
+    createApi: /GameAnnouncement\/Add/,
+    deleteApi: /GameAnnouncement\/Delete/,
   },
   {
     name: '游戏物品',
     menuTitle: '游戏物品',
     menuRoot: '商业化',
     fields: ['unique-number', 'select', 'text', 'text'],
-    createApi: /gameGoods\/add/,
-    deleteApi: /gameGoods\/delete/,
+    createApi: /GameGoods\/Add/,
+    deleteApi: /GameGoods\/Delete/,
   },
   {
     name: '游戏运营配置',
     menuTitle: '游戏运营配置',
     menuRoot: 'C 端交付',
     fields: ['text', 'json', 'text'],
-    createApi: /gameAppServerConfig\/add/,
-    deleteApi: /gameAppServerConfig\/delete/,
+    createApi: /GameAppServerConfig\/Add/,
+    deleteApi: /GameAppServerConfig\/Delete/,
   },
   {
     name: '分包管理',
     menuTitle: '分包管理',
     menuRoot: 'C 端交付',
     fields: ['skip-select', 'text', 'select', 'select', 'text', 'text'],
-    createApi: /gameAppPackage\/add/,
-    deleteApi: /gameAppPackage\/delete/,
+    createApi: /GameAppPackage\/Add/,
+    deleteApi: /GameAppPackage\/Delete/,
   },
   {
     name: '渠道定义',
     menuTitle: '渠道定义',
     menuRoot: 'C 端交付',
     fields: ['text', 'text', 'text', 'select', 'text'],
-    createApi: /channelDefinition\/add/,
-    deleteApi: /channelDefinition\/delete/,
+    createApi: /ChannelDefinition\/Add/,
+    deleteApi: /ChannelDefinition\/Delete/,
   },
   {
     name: '奖励模板',
     menuTitle: '奖励模板',
     menuRoot: '内容运营',
     fields: ['text', 'select', 'number', 'reward-items', 'text'],
-    createApi: /gameRewardTemplate\/add/,
-    deleteApi: /gameRewardTemplate\/delete/,
+    createApi: /GameRewardTemplate\/Add/,
+    deleteApi: /GameRewardTemplate\/Delete/,
   },
   {
     name: '兑换码',
@@ -173,8 +173,8 @@ rowEdit: false, // 动作列仅删除（盘点同源）；编辑复用新增弹�
     menuTitle: '兑换码',
     menuRoot: '商业化',
     fields: ['select', 'text', 'date', 'select', 'text', 'number', 'date', 'skip-select', 'reward-items'],
-    createApi: /gameRedeemCode\/add/,
-    deleteApi: /gameRedeemCode\/delete/,
+    createApi: /GameRedeemCode\/Add/,
+    deleteApi: /GameRedeemCode\/Delete/,
   },
   // 游戏内商品：级联 v2 已验证可用（前置目录数据已 seed），但 add 稳定 500 NRE——
   // （AddRequest CategoryId:string/Number:long 与前端契约错位 → 绑定失败 input=null）。
@@ -186,8 +186,8 @@ rowEdit: false, // 动作列仅删除（盘点同源）；编辑复用新增弹�
     menuRoot: '系统',
     session: 'superadmin',
     fields: ['text', 'text'],
-    createApi: /globalDictionaryType\/add/,
-    deleteApi: /globalDictionaryType\/delete/,
+    createApi: /GlobalDictionaryType\/Add/,
+    deleteApi: /GlobalDictionaryType\/Delete/,
   },
   {
     name: '参数配置',
@@ -195,8 +195,8 @@ rowEdit: false, // 动作列仅删除（盘点同源）；编辑复用新增弹�
     menuRoot: '系统',
     session: 'superadmin',
     fields: ['text', 'text', 'text', 'text'],
-    createApi: /systemConfig\/add/,
-    deleteApi: /systemConfig\/delete/,
+    createApi: /SystemConfig\/Add/,
+    deleteApi: /SystemConfig\/Delete/,
   },
 ];
 
@@ -216,7 +216,7 @@ test.describe('CRUD 功能闭环（首批）', () => {
         created = true;
         await route.continue();
       });
-      await page.route(new RegExp(entity.createApi.source.replace('add', 'update')), async (route) => {
+      await page.route(new RegExp(entity.createApi.source.replace('Add', 'Update')), async (route) => {
         updated = true;
         await route.continue();
       });
@@ -403,15 +403,15 @@ test.describe('广告回调配置分包闭环（F2）', () => {
     let created = false;
     let updated = false;
     let deleted = false;
-    await page.route(/advertisementCallbackConfig\/add/, async (route) => {
+    await page.route(/AdvertisementCallbackConfig\/Add/, async (route) => {
       created = true;
       await route.continue();
     });
-    await page.route(/advertisementCallbackConfig\/update/, async (route) => {
+    await page.route(/AdvertisementCallbackConfig\/Update/, async (route) => {
       updated = true;
       await route.continue();
     });
-    await page.route(/advertisementCallbackConfig\/delete/, async (route) => {
+    await page.route(/AdvertisementCallbackConfig\/Delete/, async (route) => {
       deleted = true;
       await route.continue();
     });

@@ -6,9 +6,9 @@ import { expectOverview, navigateByMenu, shot } from './helpers';
 test('玩家订单与履约账本通过各自的列表接口展示玩家归属', async ({ page }) => {
   await page.goto('/');
   await expectOverview(page);
-  for (const [title, moduleName] of [['玩家订单', 'gamePlayerOrder'], ['玩家订单履约', 'gamePlayerOrderFulfillment']]) {
-    const pending = waitForApiResponse(page, moduleName + '/page');
-    if (moduleName === 'gamePlayerOrder') {
+  for (const [title, moduleName] of [['玩家订单', 'GamePlayerOrder'], ['玩家订单履约', 'GamePlayerOrderFulfillment']]) {
+    const pending = waitForApiResponse(page, moduleName + '/Page');
+    if (moduleName === 'GamePlayerOrder') {
       await navigateByMenu(page, title, '商业化');
     } else {
       await page.locator('.gamePlayerOrder-container').getByRole('link', { name: title }).click();

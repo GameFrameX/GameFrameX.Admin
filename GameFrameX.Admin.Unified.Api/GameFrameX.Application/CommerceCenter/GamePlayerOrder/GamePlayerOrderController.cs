@@ -29,11 +29,10 @@ public sealed class GamePlayerOrderController : BaseController
     }
 
     /// <summary>详情与列表采用相同的有效区服归属，损坏父链、跨应用与不存在的订单统一隐藏。</summary>
-    [ActionName("detail")]
     [HttpGet]
     [DisplayName("获取玩家订单详情")]
     [ApplicationReadAction]
-    public Task<GamePlayerOrderDetailResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public Task<GamePlayerOrderDetailResponse> DetailAsync([FromQuery] BaseIdRequest input)
     {
         return _service.GetAsync(input);
     }

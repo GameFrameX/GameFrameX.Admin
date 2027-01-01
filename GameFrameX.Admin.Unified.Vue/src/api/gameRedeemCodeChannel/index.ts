@@ -38,17 +38,17 @@ export class GameRedeemCodeChannel<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameRedeemCodeChannel
+   * @tags GameRedeemCodeChannel
    * @name GameRedeemCodeChannelAddPost
    * @summary 新增
-   * @request POST:/api/gameRedeemCodeChannel/add
+   * @request POST:/api/GameRedeemCodeChannel/Add
    */
   gameRedeemCodeChannelAddPost = (
     data: AddGameRedeemCodeChannelEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameRedeemCodeChannelAddPostData, any>({
-      path: `/api/gameRedeemCodeChannel/add`,
+      path: `/api/GameRedeemCodeChannel/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -59,17 +59,17 @@ export class GameRedeemCodeChannel<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameRedeemCodeChannel
+   * @tags GameRedeemCodeChannel
    * @name GameRedeemCodeChannelDeletePost
    * @summary 删除
-   * @request POST:/api/gameRedeemCodeChannel/delete
+   * @request POST:/api/GameRedeemCodeChannel/Delete
    */
   gameRedeemCodeChannelDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameRedeemCodeChannelDeletePostData, any>({
-      path: `/api/gameRedeemCodeChannel/delete`,
+      path: `/api/GameRedeemCodeChannel/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -79,10 +79,10 @@ export class GameRedeemCodeChannel<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameRedeemCodeChannel
+   * @tags GameRedeemCodeChannel
    * @name GameRedeemCodeChannelDetailGet
    * @summary 详情
-   * @request GET:/api/gameRedeemCodeChannel/detail
+   * @request GET:/api/GameRedeemCodeChannel/Detail
    */
   gameRedeemCodeChannelDetailGet = (
     query: {
@@ -96,7 +96,7 @@ export class GameRedeemCodeChannel<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameRedeemCodeChannelDetailGetData, any>({
-      path: `/api/gameRedeemCodeChannel/detail`,
+      path: `/api/GameRedeemCodeChannel/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -106,17 +106,17 @@ export class GameRedeemCodeChannel<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameRedeemCodeChannel
+   * @tags GameRedeemCodeChannel
    * @name GameRedeemCodeChannelPagePost
    * @summary 分页查询
-   * @request POST:/api/gameRedeemCodeChannel/page
+   * @request POST:/api/GameRedeemCodeChannel/Page
    */
   gameRedeemCodeChannelPagePost = (
     data: PageGameRedeemCodeChannelEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameRedeemCodeChannelPagePostData, any>({
-      path: `/api/gameRedeemCodeChannel/page`,
+      path: `/api/GameRedeemCodeChannel/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -127,17 +127,17 @@ export class GameRedeemCodeChannel<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameRedeemCodeChannel
+   * @tags GameRedeemCodeChannel
    * @name GameRedeemCodeChannelSelectPost
    * @summary 获取选择器列表
-   * @request POST:/api/gameRedeemCodeChannel/select
+   * @request POST:/api/GameRedeemCodeChannel/Select
    */
   gameRedeemCodeChannelSelectPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameRedeemCodeChannelSelectPostData, any>({
-      path: `/api/gameRedeemCodeChannel/select`,
+      path: `/api/GameRedeemCodeChannel/Select`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -148,17 +148,17 @@ export class GameRedeemCodeChannel<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameRedeemCodeChannel
+   * @tags GameRedeemCodeChannel
    * @name GameRedeemCodeChannelSelectStringPost
    * @summary 获取选择器列表（字符串 ID）
-   * @request POST:/api/gameRedeemCodeChannel/selectString
+   * @request POST:/api/GameRedeemCodeChannel/SelectString
    */
   gameRedeemCodeChannelSelectStringPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameRedeemCodeChannelSelectStringPostData, any>({
-      path: `/api/gameRedeemCodeChannel/selectString`,
+      path: `/api/GameRedeemCodeChannel/SelectString`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -169,17 +169,17 @@ export class GameRedeemCodeChannel<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameRedeemCodeChannel
+   * @tags GameRedeemCodeChannel
    * @name GameRedeemCodeChannelUpdatePost
    * @summary 更新
-   * @request POST:/api/gameRedeemCodeChannel/update
+   * @request POST:/api/GameRedeemCodeChannel/Update
    */
   gameRedeemCodeChannelUpdatePost = (
     data: UpdateGameRedeemCodeChannelEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameRedeemCodeChannelUpdatePostData, any>({
-      path: `/api/gameRedeemCodeChannel/update`,
+      path: `/api/GameRedeemCodeChannel/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

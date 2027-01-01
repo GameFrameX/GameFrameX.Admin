@@ -64,10 +64,10 @@ public sealed class ThreeHostRouteInventoryTests
     }
 
     [Theory]
-    [InlineData("Web.Api", "api/gameAppFeatureSwitch/page", "api/GameFeatureSwitch/Page")]
-    [InlineData("Web.Api", "api/gameAppRemoteConfigKey/detail", "api/GameRemoteConfigKey/Detail")]
-    [InlineData("Web.Api", "api/gameUser/add", "api/GameAccount/Create")]
-    [InlineData("Web.Api", "api/systemCache/value/{key}", "api/SystemCache/Value/{key}")]
+    [InlineData("Web.Api", "api/GameAppFeatureSwitch/Page", "api/GameFeatureSwitch/Page")]
+    [InlineData("Web.Api", "api/GameAppRemoteConfigKey/Detail", "api/GameRemoteConfigKey/Detail")]
+    [InlineData("Web.Api", "api/GameUser/Add", "api/GameAccount/Create")]
+    [InlineData("Web.Api", "api/SystemCache/Value/{key}", "api/SystemCache/Value/{key}")]
     [InlineData("Client.Api", "api/GameUserMisc/RandomRobots", "api/GamePlayerRobot/Random")]
     [InlineData("Client.Api", "api/GameAdWebHook/AdMobNotify/{packageId:long}", "api/GameAdWebHook/AdMobNotify/{packageId:long}")]
     [InlineData("Hub.Api", "api/FeatureSwitchSync/Sync", "api/GameFeatureSwitch/Sync")]

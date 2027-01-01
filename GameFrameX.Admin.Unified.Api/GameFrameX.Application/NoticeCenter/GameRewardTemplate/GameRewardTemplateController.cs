@@ -77,11 +77,10 @@ public sealed class GameRewardTemplateController : BaseController
     }
 
     /// <summary>详情</summary>
-    [ActionName("detail")]
     [HttpGet]
     [DisplayName("详情")]
     [ApplicationReadAction]
-    public Task<GameRewardTemplateResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public Task<GameRewardTemplateResponse> DetailAsync([FromQuery] BaseIdRequest input)
     {
         return _service.GetAsync(input);
     }

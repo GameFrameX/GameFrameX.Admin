@@ -19,19 +19,17 @@ public sealed class AdvertisementCallbackConfigController : BaseController
     }
 
     /// <summary>取得当前应用已授权广告配置动作的字段描述，返回元数据前实时验证该独立入口权限。</summary>
-    [ActionName("schema")]
     [HttpGet]
     [DisplayName("取得当前应用已授权广告配置动作的字段描述，返回元数据前实时验证该独立入口权限。")]
-    public Task<AdvertisementCallbackConfigSchema?> GetSchemaAsync([FromQuery] string provider)
+    public Task<AdvertisementCallbackConfigSchema?> SchemaAsync([FromQuery] string provider)
     {
         return _service.GetSchemaAsync(provider);
     }
 
     /// <summary>取得广告 Provider 清单；平台身份不能代替当前应用的清单动作授权。</summary>
-    [ActionName("providers")]
     [HttpGet]
     [DisplayName("取得广告 Provider 清单；平台身份不能代替当前应用的清单动作授权。")]
-    public Task<List<AdvertisementCallbackProviderItem>> GetProvidersAsync()
+    public Task<List<AdvertisementCallbackProviderItem>> ProvidersAsync()
     {
         return _service.GetProvidersAsync();
     }
@@ -70,11 +68,10 @@ public sealed class AdvertisementCallbackConfigController : BaseController
     }
 
     /// <summary>详情</summary>
-    [ActionName("detail")]
     [HttpGet]
     [DisplayName("详情")]
     [ApplicationReadAction]
-    public Task<AdvertisementCallbackConfigResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public Task<AdvertisementCallbackConfigResponse> DetailAsync([FromQuery] BaseIdRequest input)
     {
         return _service.GetAsync(input);
     }

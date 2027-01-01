@@ -51,7 +51,7 @@ async function requestStartupEndpoint(
 
 test('Client.Api 旧作用域头被忽略', async ({ page }) => {
   let policyPageRequested = false;
-  await page.route(/\/api\/clientApiPolicy\/page/, async route => {
+  await page.route(/\/api\/ClientApiPolicy\/Page/, async route => {
     if (route.request().method() === 'POST') policyPageRequested = true;
     await route.continue();
   });

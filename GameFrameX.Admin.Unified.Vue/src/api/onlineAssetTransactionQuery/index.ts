@@ -25,10 +25,10 @@ export class OnlineAssetTransactionQuery<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags onlineAssetTransactionQuery
+   * @tags OnlineAssetTransactionQuery
    * @name OnlineAssetTransactionQueryDetailGet
    * @summary 交易详情查询：按 TransactionId 返回交易/Grant 全字段（变更来源完整可查的 Admin 展示半边）。
-   * @request GET:/api/onlineAssetTransactionQuery/detail
+   * @request GET:/api/OnlineAssetTransactionQuery/Detail
    */
   onlineAssetTransactionQueryDetailGet = (
     query: {
@@ -48,7 +48,7 @@ export class OnlineAssetTransactionQuery<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<OnlineAssetTransactionQueryDetailGetData, any>({
-      path: `/api/onlineAssetTransactionQuery/detail`,
+      path: `/api/OnlineAssetTransactionQuery/Detail`,
       method: "GET",
       query: query,
       format: "json",

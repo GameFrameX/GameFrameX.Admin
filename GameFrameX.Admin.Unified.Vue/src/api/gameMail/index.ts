@@ -37,17 +37,17 @@ export class GameMail<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMail
+   * @tags GameMail
    * @name GameMailAddPost
    * @summary 新增
-   * @request POST:/api/gameMail/add
+   * @request POST:/api/GameMail/Add
    */
   gameMailAddPost = (
     data: AddGameMailEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameMailAddPostData, any>({
-      path: `/api/gameMail/add`,
+      path: `/api/GameMail/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -58,14 +58,14 @@ export class GameMail<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMail
+   * @tags GameMail
    * @name GameMailDeletePost
    * @summary 删除
-   * @request POST:/api/gameMail/delete
+   * @request POST:/api/GameMail/Delete
    */
   gameMailDeletePost = (data: BaseDeleteRequest, params: RequestParams = {}) =>
     this.http.request<GameMailDeletePostData, any>({
-      path: `/api/gameMail/delete`,
+      path: `/api/GameMail/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -75,10 +75,10 @@ export class GameMail<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMail
+   * @tags GameMail
    * @name GameMailDetailGet
    * @summary 邮件详情与列表采用一致的有效区服归属约束：跨应用、无归属或父区服损坏的历史邮件统一返回不存在， 防止通过直查详情探测其他应用或遗留数据是否存在。
-   * @request GET:/api/gameMail/detail
+   * @request GET:/api/GameMail/Detail
    */
   gameMailDetailGet = (
     query: {
@@ -92,7 +92,7 @@ export class GameMail<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameMailDetailGetData, any>({
-      path: `/api/gameMail/detail`,
+      path: `/api/GameMail/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -102,17 +102,17 @@ export class GameMail<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMail
+   * @tags GameMail
    * @name GameMailPagePost
    * @summary 分页查询
-   * @request POST:/api/gameMail/page
+   * @request POST:/api/GameMail/Page
    */
   gameMailPagePost = (
     data: PageGameMailEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameMailPagePostData, any>({
-      path: `/api/gameMail/page`,
+      path: `/api/GameMail/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -123,14 +123,14 @@ export class GameMail<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMail
+   * @tags GameMail
    * @name GameMailSendPost
    * @summary 发送游戏邮件
-   * @request POST:/api/gameMail/send
+   * @request POST:/api/GameMail/Send
    */
   gameMailSendPost = (data: BaseIdRequest, params: RequestParams = {}) =>
     this.http.request<GameMailSendPostData, any>({
-      path: `/api/gameMail/send`,
+      path: `/api/GameMail/Send`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -140,17 +140,17 @@ export class GameMail<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMail
+   * @tags GameMail
    * @name GameMailUpdatePost
    * @summary 更新
-   * @request POST:/api/gameMail/update
+   * @request POST:/api/GameMail/Update
    */
   gameMailUpdatePost = (
     data: UpdateGameMailEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameMailUpdatePostData, any>({
-      path: `/api/gameMail/update`,
+      path: `/api/GameMail/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

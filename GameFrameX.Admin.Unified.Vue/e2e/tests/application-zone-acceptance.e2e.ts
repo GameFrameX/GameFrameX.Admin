@@ -21,7 +21,7 @@ test.beforeEach(() => {
 });
 
 async function areas(page: Page, application: string, names: string[]): Promise<void> {
-  const pending = waitForApiResponse(page, 'gameArea/page');
+  const pending = waitForApiResponse(page, 'GameArea/Page');
   if (await page.locator('.gameAreaEntity-container').isVisible()) {
     await page.locator('.gameAreaEntity-container').getByRole('button', { name: /^(查询|搜索)$/ }).click();
   } else {
@@ -44,7 +44,7 @@ async function areas(page: Page, application: string, names: string[]): Promise<
 
 for (const kind of ['ZERO', 'PLATFORM'] as const) {
   test(`${kind}：零应用授权不泄露应用、区服名称或旧地址数据`, async ({ page }) => {
-    const listed = waitForApiResponse(page, 'application/myList');
+    const listed = waitForApiResponse(page, 'Application/MyList');
     await signIn(page, setting(kind === 'ZERO' ? 'E2E_ZONES_ZERO_ACCOUNT' : 'E2E_ACCOUNT'), setting(kind === 'ZERO' ? 'E2E_ZONES_ZERO_PASSWORD' : 'E2E_PASSWORD'), 'application');
     const empty = (await (await listed).json()).data;
     expect(readField(empty, 'items')).toEqual([]);
@@ -54,7 +54,7 @@ for (const kind of ['ZERO', 'PLATFORM'] as const) {
     await expect(page.locator('.p-panelmenu a').filter({ hasText: '游戏区服' })).toHaveCount(0);
     await shot(page, `${kind.toLowerCase()}-no-application-names`);
     if (kind === 'PLATFORM') {
-      const accounts = waitForApiResponse(page, 'user/page');
+      const accounts = waitForApiResponse(page, 'User/Page');
       await navigateByMenu(page, '账号管理', '系统');
       expect((await (await accounts).json()).code).toBe(0);
       await expect(page.getByRole('row').filter({ hasText: setting('E2E_ZONES_OPERATOR_ACCOUNT') })).toBeVisible();
@@ -74,7 +74,7 @@ test('区服运维：A 两服、开服模板与合服源目标均不出现 B', a
   await page.reload();
   await expect(page.getByRole('combobox', { name: '选择应用', exact: true })).toContainText('Zones A');
   await areas(page, setting('E2E_ZONES_A'), ['Zones A1', 'Zones A2']);
-  const templates = waitForApiResponse(page, 'gameAreaProvision/templates', 'GET');
+  const templates = waitForApiResponse(page, 'GameAreaProvision/Templates', 'GET');
   await navigateByMenu(page, '开服向导', '区服');
   const actual = await templates;
   expect(actual.request().headers()['x-application-id']).toBe(setting('E2E_ZONES_A'));
@@ -87,7 +87,7 @@ test('区服运维：A 两服、开服模板与合服源目标均不出现 B', a
   await expect(page.getByRole('option', { name: 'Zones B1', exact: true })).toHaveCount(0);
   await shot(page, 'A-provision-template-options');
   await page.keyboard.press('Escape');
-  const plans = waitForApiResponse(page, 'gameAreaMerge/page');
+  const plans = waitForApiResponse(page, 'GameAreaMerge/Page');
   await navigateByMenu(page, '合服', '区服');
   const planResponse = await plans;
   expect((await planResponse.json()).code).toBe(0);
@@ -110,7 +110,7 @@ test('区服运维：A 两服、开服模板与合服源目标均不出现 B', a
   const before = snapshot();
   const area = (name: string) => before.areas.find((row: { name: string }) => row.name === name).id;
   const headers = planResponse.request().headers();
-  const denied = await page.request.post(new URL('/api/gameAreaMerge/add', planResponse.url()).href, {
+  const denied = await page.request.post(new URL('/api/GameAreaMerge/Add', planResponse.url()).href, {
     headers: { Authorization: headers.authorization, 'X-Application-Id': setting('E2E_ZONES_A') },
     data: { targetServerId: area('Zones A1'), sourceServerIds: [area('Zones B1')], reason: 'Isolated cross-application check' },
   });
@@ -129,7 +129,7 @@ test('双应用切换：真实响应晚到不可恢复 A 列表或总数，刷�
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
   let captured = false;
-  await page.route('**/api/gameArea/page', async route => {
+  await page.route('**/api/GameArea/Page', async route => {
     if (route.request().headers()['x-application-id'] !== setting('E2E_ZONES_A')) return route.continue();
     const actual = await route.fetch();
     captured = true;
@@ -146,7 +146,7 @@ test('双应用切换：真实响应晚到不可恢复 A 列表或总数，刷�
     await expect(page.getByRole('combobox', { name: '选择应用', exact: true })).toContainText('Zones B');
     await areas(page, setting('E2E_ZONES_B'), ['Zones B1']);
     await shot(page, 'B-after-refresh-and-late-A-response');
-  } finally { release(); await page.unroute('**/api/gameArea/page'); }
+  } finally { release(); await page.unroute('**/api/GameArea/Page'); }
 });
 
 test('撤权：已打开区服页的下一次查询与旧链接失效，清空列表和计数', async ({ page, createAnonymousPage }) => {
@@ -160,12 +160,12 @@ test('撤权：已打开区服页的下一次查询与旧链接失效，清空�
   await navigateByMenu(owner, '应用成员', '系统');
   const row = owner.getByRole('row').filter({ hasText: setting('E2E_ZONES_OPERATOR_ACCOUNT') });
   await row.getByRole('button', { name: '撤销成员授权', exact: true }).click();
-  const revoked = waitForApiResponse(owner, 'applicationMember/revoke');
+  const revoked = waitForApiResponse(owner, 'ApplicationMember/Revoke');
   await owner.locator('.p-confirmdialog:visible').getByRole('button', { name: /确定|确认/ }).click();
   expect((await (await revoked).json()).code).toBe(0);
   await expect(owner.getByRole('row').filter({ hasText: setting('E2E_ZONES_OPERATOR_ACCOUNT') })).toHaveCount(0);
   await shot(owner, 'owner-revoked-A-operator');
-  const denied = waitForApiResponse(page, 'gameArea/page');
+  const denied = waitForApiResponse(page, 'GameArea/Page');
   await page.locator('.gameAreaEntity-container').getByRole('button', { name: /^(查询|搜索)$/ }).click();
   const denial = await denied;
   expect(denial.status()).toBe(404);

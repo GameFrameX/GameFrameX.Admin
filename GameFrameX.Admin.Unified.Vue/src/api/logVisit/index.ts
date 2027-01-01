@@ -29,14 +29,14 @@ export class LogVisit<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags logVisit
+   * @tags LogVisit
    * @name LogVisitClearPost
    * @summary 清空当前入口内有来源读取权的日志；未知和其他范围记录保留。
-   * @request POST:/api/logVisit/clear
+   * @request POST:/api/LogVisit/Clear
    */
   logVisitClearPost = (params: RequestParams = {}) =>
     this.http.request<LogVisitClearPostData, any>({
-      path: `/api/logVisit/clear`,
+      path: `/api/LogVisit/Clear`,
       method: "POST",
       format: "json",
       ...params,
@@ -45,14 +45,14 @@ export class LogVisit<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags logVisit
+   * @tags LogVisit
    * @name LogVisitPagePost
    * @summary 获取日志分页列表
-   * @request POST:/api/logVisit/page
+   * @request POST:/api/LogVisit/Page
    */
   logVisitPagePost = (data: PageLogRequest, params: RequestParams = {}) =>
     this.http.request<LogVisitPagePostData, any>({
-      path: `/api/logVisit/page`,
+      path: `/api/LogVisit/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,

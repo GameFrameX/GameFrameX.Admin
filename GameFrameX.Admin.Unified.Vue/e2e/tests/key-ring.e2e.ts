@@ -8,22 +8,22 @@ import { isolatedAdminOrigin } from './admin-stack';
 test.use({ trace: 'off' });
 
 for (const [menu, route, prefix, rejectionCode] of [
-  ['传输签名密钥', 'appSignatureKey', 'signature-', '20300003'],
-  ['会话密钥', 'sessionKey', 'session-', '20300005'],
+  ['传输签名密钥', 'AppSignatureKey', 'signature-', '20300003'],
+  ['会话密钥', 'SessionKey', 'session-', '20300005'],
 ]) {
   test(menu + '管理与一次性回显', async ({ page }) => {
     isolatedAdminOrigin();
     await signIn(page, process.env.E2E_ACCOUNT!, process.env.E2E_PASSWORD!);
     await selectTestApplication(page);
     const responseFor = (action: string) => waitForApiResponse(page, route + '/' + action);
-    const initial = responseFor('page');
+    const initial = responseFor('Page');
     await navigateByMenu(page, menu, 'C 端交付');
     expect((await (await initial).json()).code).toBe(0);
     const dialog = page.getByRole('dialog');
     const submit = async (action: string) => {
       const response = responseFor(action);
-      const refresh = responseFor('page');
-      if (action === 'add' && route === 'sessionKey') {
+      const refresh = responseFor('Page');
+      if (action === 'Add' && route === 'SessionKey') {
         await dialog.getByLabel('备注', { exact: true }).press('Enter');
       } else {
         await dialog.getByRole('button', { name: '确定', exact: true }).click();
@@ -49,7 +49,7 @@ for (const [menu, route, prefix, rejectionCode] of [
     await expect(dialog).toHaveCSS('opacity', '1');
     await shot(page, route + '-add');
     // 只延迟放行，不读取或记录含一次性密钥的响应。
-    const endpoint = '**/api/' + route + '/add';
+    const endpoint = '**/api/' + route + '/Add';
     let release!: () => void;
     const pending = new Promise<void>(resolve => { release = resolve; });
     let attempts = 0;
@@ -58,7 +58,7 @@ for (const [menu, route, prefix, rejectionCode] of [
       await pending;
       await request.continue();
     });
-    const submission = submit('add');
+    const submission = submit('Add');
     try {
       await expect.poll(() => attempts).toBe(1);
       await expect(dialog.getByRole('button', { name: '取消', exact: true })).toBeDisabled();
@@ -79,20 +79,20 @@ for (const [menu, route, prefix, rejectionCode] of [
     await expect(page.locator('thead th').first()).toHaveCSS('text-align', 'right');
     await shot(page, route + '-masked');
     await row.getByRole('button', { name: '续租密钥' }).click();
-    await submit('renew');
+    await submit('Renew');
     await row.getByRole('button', { name: '禁用' }).click();
     await expect(page.locator('.p-confirmdialog')).toContainText(prefix);
     await expect(page.locator('.p-confirmdialog')).toContainText(rejectionCode);
     await shot(page, route + '-disable-error-code');
-    const disabled = responseFor('disable');
+    const disabled = responseFor('Disable');
     await page.locator('.p-confirmdialog').getByRole('button', { name: '确定' }).click();
     expect((await (await disabled).json()).code).toBe(0);
-    const enabled = responseFor('enable');
+    const enabled = responseFor('Enable');
     await row.getByRole('button', { name: '启用' }).click();
     expect((await (await enabled).json()).code).toBe(0);
     await expect(row.getByRole('button', { name: '禁用' })).toBeVisible();
     await row.getByRole('button', { name: '轮换密钥' }).click();
-    await submit('rotate');
+    await submit('Rotate');
     await readOnce();
     await expect(row).toContainText('******');
     await page.getByRole('button', { name: '深色模式' }).click();

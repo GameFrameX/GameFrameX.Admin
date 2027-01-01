@@ -35,17 +35,17 @@ export class GameAppRemoteConfigKey<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppRemoteConfigKey
+   * @tags GameAppRemoteConfigKey
    * @name GameAppRemoteConfigKeyAddPost
    * @summary 新增
-   * @request POST:/api/gameAppRemoteConfigKey/add
+   * @request POST:/api/GameAppRemoteConfigKey/Add
    */
   gameAppRemoteConfigKeyAddPost = (
     data: AddGameAppRemoteConfigKeyRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppRemoteConfigKeyAddPostData, any>({
-      path: `/api/gameAppRemoteConfigKey/add`,
+      path: `/api/GameAppRemoteConfigKey/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -56,17 +56,17 @@ export class GameAppRemoteConfigKey<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppRemoteConfigKey
+   * @tags GameAppRemoteConfigKey
    * @name GameAppRemoteConfigKeyDeletePost
    * @summary 删除
-   * @request POST:/api/gameAppRemoteConfigKey/delete
+   * @request POST:/api/GameAppRemoteConfigKey/Delete
    */
   gameAppRemoteConfigKeyDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppRemoteConfigKeyDeletePostData, any>({
-      path: `/api/gameAppRemoteConfigKey/delete`,
+      path: `/api/GameAppRemoteConfigKey/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -76,10 +76,10 @@ export class GameAppRemoteConfigKey<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppRemoteConfigKey
+   * @tags GameAppRemoteConfigKey
    * @name GameAppRemoteConfigKeyDetailGet
    * @summary 详情
-   * @request GET:/api/gameAppRemoteConfigKey/detail
+   * @request GET:/api/GameAppRemoteConfigKey/Detail
    */
   gameAppRemoteConfigKeyDetailGet = (
     query: {
@@ -93,7 +93,7 @@ export class GameAppRemoteConfigKey<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppRemoteConfigKeyDetailGetData, any>({
-      path: `/api/gameAppRemoteConfigKey/detail`,
+      path: `/api/GameAppRemoteConfigKey/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -103,17 +103,17 @@ export class GameAppRemoteConfigKey<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppRemoteConfigKey
+   * @tags GameAppRemoteConfigKey
    * @name GameAppRemoteConfigKeyPagePost
    * @summary 分页查询
-   * @request POST:/api/gameAppRemoteConfigKey/page
+   * @request POST:/api/GameAppRemoteConfigKey/Page
    */
   gameAppRemoteConfigKeyPagePost = (
     data: PageGameAppRemoteConfigKeyRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppRemoteConfigKeyPagePostData, any>({
-      path: `/api/gameAppRemoteConfigKey/page`,
+      path: `/api/GameAppRemoteConfigKey/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -124,17 +124,17 @@ export class GameAppRemoteConfigKey<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppRemoteConfigKey
+   * @tags GameAppRemoteConfigKey
    * @name GameAppRemoteConfigKeyUpdatePost
    * @summary 更新
-   * @request POST:/api/gameAppRemoteConfigKey/update
+   * @request POST:/api/GameAppRemoteConfigKey/Update
    */
   gameAppRemoteConfigKeyUpdatePost = (
     data: UpdateGameAppRemoteConfigKeyRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppRemoteConfigKeyUpdatePostData, any>({
-      path: `/api/gameAppRemoteConfigKey/update`,
+      path: `/api/GameAppRemoteConfigKey/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

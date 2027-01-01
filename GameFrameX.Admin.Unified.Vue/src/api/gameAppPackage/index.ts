@@ -43,17 +43,17 @@ export class GameAppPackage<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppPackage
+   * @tags GameAppPackage
    * @name GameAppPackageAddPost
    * @summary 新增分包
-   * @request POST:/api/gameAppPackage/add
+   * @request POST:/api/GameAppPackage/Add
    */
   gameAppPackageAddPost = (
     data: AddGameAppPackageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppPackageAddPostData, any>({
-      path: `/api/gameAppPackage/add`,
+      path: `/api/GameAppPackage/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -64,17 +64,17 @@ export class GameAppPackage<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppPackage
+   * @tags GameAppPackage
    * @name GameAppPackageDeletePost
    * @summary 删除分包
-   * @request POST:/api/gameAppPackage/delete
+   * @request POST:/api/GameAppPackage/Delete
    */
   gameAppPackageDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppPackageDeletePostData, any>({
-      path: `/api/gameAppPackage/delete`,
+      path: `/api/GameAppPackage/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -84,10 +84,10 @@ export class GameAppPackage<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppPackage
+   * @tags GameAppPackage
    * @name GameAppPackageDetailGet
    * @summary 详情
-   * @request GET:/api/gameAppPackage/detail
+   * @request GET:/api/GameAppPackage/Detail
    */
   gameAppPackageDetailGet = (
     query: {
@@ -101,7 +101,7 @@ export class GameAppPackage<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppPackageDetailGetData, any>({
-      path: `/api/gameAppPackage/detail`,
+      path: `/api/GameAppPackage/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -111,14 +111,14 @@ export class GameAppPackage<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppPackage
+   * @tags GameAppPackage
    * @name GameAppPackageListGet
    * @summary 获取主库启用分包列表
-   * @request GET:/api/gameAppPackage/list
+   * @request GET:/api/GameAppPackage/List
    */
   gameAppPackageListGet = (params: RequestParams = {}) =>
     this.http.request<GameAppPackageListGetData, any>({
-      path: `/api/gameAppPackage/list`,
+      path: `/api/GameAppPackage/List`,
       method: "GET",
       format: "json",
       ...params,
@@ -127,17 +127,17 @@ export class GameAppPackage<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppPackage
+   * @tags GameAppPackage
    * @name GameAppPackagePagePost
    * @summary 分页查询
-   * @request POST:/api/gameAppPackage/page
+   * @request POST:/api/GameAppPackage/Page
    */
   gameAppPackagePagePost = (
     data: PageGameAppPackageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppPackagePagePostData, any>({
-      path: `/api/gameAppPackage/page`,
+      path: `/api/GameAppPackage/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -148,17 +148,17 @@ export class GameAppPackage<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppPackage
+   * @tags GameAppPackage
    * @name GameAppPackageSelectPost
    * @summary 获取分包选择器列表。
-   * @request POST:/api/gameAppPackage/select
+   * @request POST:/api/GameAppPackage/Select
    */
   gameAppPackageSelectPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppPackageSelectPostData, any>({
-      path: `/api/gameAppPackage/select`,
+      path: `/api/GameAppPackage/Select`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -169,17 +169,17 @@ export class GameAppPackage<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppPackage
+   * @tags GameAppPackage
    * @name GameAppPackageSelectStringPost
    * @summary 获取选择器列表（字符串 ID）
-   * @request POST:/api/gameAppPackage/selectString
+   * @request POST:/api/GameAppPackage/SelectString
    */
   gameAppPackageSelectStringPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppPackageSelectStringPostData, any>({
-      path: `/api/gameAppPackage/selectString`,
+      path: `/api/GameAppPackage/SelectString`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -190,17 +190,17 @@ export class GameAppPackage<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppPackage
+   * @tags GameAppPackage
    * @name GameAppPackageSetDefaultPost
    * @summary 设置默认分包
-   * @request POST:/api/gameAppPackage/setDefault
+   * @request POST:/api/GameAppPackage/SetDefault
    */
   gameAppPackageSetDefaultPost = (
     data: BaseIdRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppPackageSetDefaultPostData, any>({
-      path: `/api/gameAppPackage/setDefault`,
+      path: `/api/GameAppPackage/SetDefault`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -210,17 +210,17 @@ export class GameAppPackage<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppPackage
+   * @tags GameAppPackage
    * @name GameAppPackageSetStatusPost
    * @summary 启用或停用分包
-   * @request POST:/api/gameAppPackage/setStatus
+   * @request POST:/api/GameAppPackage/SetStatus
    */
   gameAppPackageSetStatusPost = (
     data: SetGameAppPackageStatusRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppPackageSetStatusPostData, any>({
-      path: `/api/gameAppPackage/setStatus`,
+      path: `/api/GameAppPackage/SetStatus`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -230,17 +230,17 @@ export class GameAppPackage<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppPackage
+   * @tags GameAppPackage
    * @name GameAppPackageUpdatePost
    * @summary 更新分包
-   * @request POST:/api/gameAppPackage/update
+   * @request POST:/api/GameAppPackage/Update
    */
   gameAppPackageUpdatePost = (
     data: UpdateGameAppPackageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppPackageUpdatePostData, any>({
-      path: `/api/gameAppPackage/update`,
+      path: `/api/GameAppPackage/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

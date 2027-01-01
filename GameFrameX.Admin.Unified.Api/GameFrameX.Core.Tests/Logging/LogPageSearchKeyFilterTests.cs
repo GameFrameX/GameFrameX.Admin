@@ -113,8 +113,8 @@ public sealed class LogPageSearchKeyFilterTests : IDisposable
     [Fact]
     public async Task OperationLog_SearchKey_MatchesRequestUrlAndMessage()
     {
-        await SeedOperationAsync("GET", "/api/user/page", "user list", "ok");
-        await SeedOperationAsync("POST", "/api/user/add", "user create", "ok");
+        await SeedOperationAsync("GET", "/api/User/Page", "user list", "ok");
+        await SeedOperationAsync("POST", "/api/User/Add", "user create", "ok");
         await SeedOperationAsync("GET", "/api/globalDictionary/page", "dict list", "ok");
 
         var service = BuildOperationService();

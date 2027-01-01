@@ -46,7 +46,7 @@ public sealed class ApiEndpointIdentityTests
     [Theory]
     [InlineData("/api/systemUser/page", "api/systemuser/page")]
     [InlineData(null, "")]
-    [InlineData("/api/role/list", "api/role/list")]
+    [InlineData("/api/Role/List", "api/role/list")]
     public void FromRequestPath_EqualsNormalize(string? requestPath, string expected)
     {
         Assert.Equal(expected, ApiEndpointIdentity.FromRequestPath(requestPath));

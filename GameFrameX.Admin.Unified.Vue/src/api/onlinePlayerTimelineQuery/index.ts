@@ -26,17 +26,17 @@ export class OnlinePlayerTimelineQuery<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags onlinePlayerTimelineQuery
+   * @tags OnlinePlayerTimelineQuery
    * @name OnlinePlayerTimelineQueryQueryPost
    * @summary 玩家时间线查询：按 PlayerId 拉取跨域事件链（Session/匹配/对局/资产/社交/处罚）， 支持事件分组过滤 + 时间窗 + 游标翻页；事件行与游标原值往返透传 Online。
-   * @request POST:/api/onlinePlayerTimelineQuery/query
+   * @request POST:/api/OnlinePlayerTimelineQuery/Query
    */
   onlinePlayerTimelineQueryQueryPost = (
     data: OnlinePlayerTimelineRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<OnlinePlayerTimelineQueryQueryPostData, any>({
-      path: `/api/onlinePlayerTimelineQuery/query`,
+      path: `/api/OnlinePlayerTimelineQuery/Query`,
       method: "POST",
       body: data,
       type: ContentType.Json,

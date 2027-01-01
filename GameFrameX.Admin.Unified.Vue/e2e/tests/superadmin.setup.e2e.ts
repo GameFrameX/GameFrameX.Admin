@@ -6,7 +6,7 @@ import { createTestApplication, findAccountId, grantTestApplicationAdministrator
 
 test('sign in as superadmin', async ({ page }) => {
   isolatedAdminOrigin();
-  const pendingApplications = waitForApiResponse(page, 'application/myList');
+  const pendingApplications = waitForApiResponse(page, 'Application/MyList');
   await signIn(page, process.env.E2E_SUPERADMIN_ACCOUNT ?? 'superadmin', process.env.E2E_SUPERADMIN_PASSWORD ?? '123456');
   const initialApplications = await (await pendingApplications).json();
   expect(initialApplications.code).toBe(0);

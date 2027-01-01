@@ -27,10 +27,10 @@ export class GameAppAssetPackageVersionHistory<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppAssetPackageVersionHistory
+   * @tags GameAppAssetPackageVersionHistory
    * @name GameAppAssetPackageVersionHistoryDetailGet
    * @summary 详情
-   * @request GET:/api/gameAppAssetPackageVersionHistory/detail
+   * @request GET:/api/GameAppAssetPackageVersionHistory/Detail
    */
   gameAppAssetPackageVersionHistoryDetailGet = (
     query: {
@@ -44,7 +44,7 @@ export class GameAppAssetPackageVersionHistory<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppAssetPackageVersionHistoryDetailGetData, any>({
-      path: `/api/gameAppAssetPackageVersionHistory/detail`,
+      path: `/api/GameAppAssetPackageVersionHistory/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -54,17 +54,17 @@ export class GameAppAssetPackageVersionHistory<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppAssetPackageVersionHistory
+   * @tags GameAppAssetPackageVersionHistory
    * @name GameAppAssetPackageVersionHistoryPagePost
    * @summary 分页查询
-   * @request POST:/api/gameAppAssetPackageVersionHistory/page
+   * @request POST:/api/GameAppAssetPackageVersionHistory/Page
    */
   gameAppAssetPackageVersionHistoryPagePost = (
     data: PageGameAppAssetPackageVersionHistoryRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppAssetPackageVersionHistoryPagePostData, any>({
-      path: `/api/gameAppAssetPackageVersionHistory/page`,
+      path: `/api/GameAppAssetPackageVersionHistory/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,

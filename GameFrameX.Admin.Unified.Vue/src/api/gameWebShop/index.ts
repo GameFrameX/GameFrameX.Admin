@@ -38,17 +38,17 @@ export class GameWebShop<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameWebShop
+   * @tags GameWebShop
    * @name GameWebShopAddPost
    * @summary 新增
-   * @request POST:/api/gameWebShop/add
+   * @request POST:/api/GameWebShop/Add
    */
   gameWebShopAddPost = (
     data: AddGameWebShopEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameWebShopAddPostData, any>({
-      path: `/api/gameWebShop/add`,
+      path: `/api/GameWebShop/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -59,17 +59,17 @@ export class GameWebShop<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameWebShop
+   * @tags GameWebShop
    * @name GameWebShopDeletePost
    * @summary 删除
-   * @request POST:/api/gameWebShop/delete
+   * @request POST:/api/GameWebShop/Delete
    */
   gameWebShopDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameWebShopDeletePostData, any>({
-      path: `/api/gameWebShop/delete`,
+      path: `/api/GameWebShop/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -79,10 +79,10 @@ export class GameWebShop<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameWebShop
+   * @tags GameWebShop
    * @name GameWebShopDetailGet
    * @summary 详情
-   * @request GET:/api/gameWebShop/detail
+   * @request GET:/api/GameWebShop/Detail
    */
   gameWebShopDetailGet = (
     query: {
@@ -96,7 +96,7 @@ export class GameWebShop<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameWebShopDetailGetData, any>({
-      path: `/api/gameWebShop/detail`,
+      path: `/api/GameWebShop/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -106,17 +106,17 @@ export class GameWebShop<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameWebShop
+   * @tags GameWebShop
    * @name GameWebShopPagePost
    * @summary 分页查询
-   * @request POST:/api/gameWebShop/page
+   * @request POST:/api/GameWebShop/Page
    */
   gameWebShopPagePost = (
     data: PageGameWebShopEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameWebShopPagePostData, any>({
-      path: `/api/gameWebShop/page`,
+      path: `/api/GameWebShop/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -127,17 +127,17 @@ export class GameWebShop<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameWebShop
+   * @tags GameWebShop
    * @name GameWebShopSelectPost
    * @summary 获取选择器列表
-   * @request POST:/api/gameWebShop/select
+   * @request POST:/api/GameWebShop/Select
    */
   gameWebShopSelectPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameWebShopSelectPostData, any>({
-      path: `/api/gameWebShop/select`,
+      path: `/api/GameWebShop/Select`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -148,17 +148,17 @@ export class GameWebShop<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameWebShop
+   * @tags GameWebShop
    * @name GameWebShopSelectStringPost
    * @summary 获取选择器列表（字符串 ID）
-   * @request POST:/api/gameWebShop/selectString
+   * @request POST:/api/GameWebShop/SelectString
    */
   gameWebShopSelectStringPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameWebShopSelectStringPostData, any>({
-      path: `/api/gameWebShop/selectString`,
+      path: `/api/GameWebShop/SelectString`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -169,17 +169,17 @@ export class GameWebShop<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameWebShop
+   * @tags GameWebShop
    * @name GameWebShopUpdatePost
    * @summary 更新
-   * @request POST:/api/gameWebShop/update
+   * @request POST:/api/GameWebShop/Update
    */
   gameWebShopUpdatePost = (
     data: UpdateGameWebShopEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameWebShopUpdatePostData, any>({
-      path: `/api/gameWebShop/update`,
+      path: `/api/GameWebShop/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

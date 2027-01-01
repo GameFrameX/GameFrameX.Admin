@@ -137,12 +137,12 @@ test('普通管理员在系统下仍可管理业务定时任务', async ({ page 
   let updated = false;
   let deleted = false;
   const onRequest = (record: { url: string; method: string }): void => {
-    if (/gameTimeJob\/add/.test(record.url)) created = true;
-    if (/gameTimeJob\/update/.test(record.url)) updated = true;
-    if (/gameTimeJob\/delete/.test(record.url)) deleted = true;
+    if (/GameTimeJob\/Add/.test(record.url)) created = true;
+    if (/GameTimeJob\/Update/.test(record.url)) updated = true;
+    if (/GameTimeJob\/Delete/.test(record.url)) deleted = true;
   };
   page.on('request', request => {
-    if (/api\/gameTimeJob/.test(request.url())) {
+    if (/api\/GameTimeJob/.test(request.url())) {
       onRequest({ url: request.url(), method: request.method() });
     }
   });

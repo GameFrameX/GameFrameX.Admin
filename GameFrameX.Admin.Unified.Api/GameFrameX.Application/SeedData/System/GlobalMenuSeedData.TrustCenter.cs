@@ -261,7 +261,7 @@ public partial class GlobalMenuSeedData
                 Path = null,
                 Component = null,
                 Redirect = null,
-                Permission = MenuSeedRouteName.Of<GamePenaltyController>(nameof(GamePenaltyController.GetAsync)),
+                Permission = MenuSeedRouteName.Of<GamePenaltyController>(nameof(GamePenaltyController.DetailAsync)),
                 Title = "详情",
                 TitleCode = null,
                 Icon = null,

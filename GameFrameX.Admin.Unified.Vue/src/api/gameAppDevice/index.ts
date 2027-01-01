@@ -38,17 +38,17 @@ export class GameAppDevice<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppDevice
+   * @tags GameAppDevice
    * @name GameAppDeviceAddPost
    * @summary 新增
-   * @request POST:/api/gameAppDevice/add
+   * @request POST:/api/GameAppDevice/Add
    */
   gameAppDeviceAddPost = (
     data: AddGameAppDeviceRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppDeviceAddPostData, any>({
-      path: `/api/gameAppDevice/add`,
+      path: `/api/GameAppDevice/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -59,17 +59,17 @@ export class GameAppDevice<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppDevice
+   * @tags GameAppDevice
    * @name GameAppDeviceDeletePost
    * @summary 删除
-   * @request POST:/api/gameAppDevice/delete
+   * @request POST:/api/GameAppDevice/Delete
    */
   gameAppDeviceDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppDeviceDeletePostData, any>({
-      path: `/api/gameAppDevice/delete`,
+      path: `/api/GameAppDevice/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -79,10 +79,10 @@ export class GameAppDevice<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppDevice
+   * @tags GameAppDevice
    * @name GameAppDeviceDetailGet
    * @summary 详情
-   * @request GET:/api/gameAppDevice/detail
+   * @request GET:/api/GameAppDevice/Detail
    */
   gameAppDeviceDetailGet = (
     query: {
@@ -96,7 +96,7 @@ export class GameAppDevice<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppDeviceDetailGetData, any>({
-      path: `/api/gameAppDevice/detail`,
+      path: `/api/GameAppDevice/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -106,17 +106,17 @@ export class GameAppDevice<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppDevice
+   * @tags GameAppDevice
    * @name GameAppDevicePagePost
    * @summary 分页查询
-   * @request POST:/api/gameAppDevice/page
+   * @request POST:/api/GameAppDevice/Page
    */
   gameAppDevicePagePost = (
     data: GameAppDeviceRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppDevicePagePostData, any>({
-      path: `/api/gameAppDevice/page`,
+      path: `/api/GameAppDevice/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -127,17 +127,17 @@ export class GameAppDevice<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppDevice
+   * @tags GameAppDevice
    * @name GameAppDeviceSelectPost
    * @summary 获取主库选择器列表。
-   * @request POST:/api/gameAppDevice/select
+   * @request POST:/api/GameAppDevice/Select
    */
   gameAppDeviceSelectPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppDeviceSelectPostData, any>({
-      path: `/api/gameAppDevice/select`,
+      path: `/api/GameAppDevice/Select`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -148,17 +148,17 @@ export class GameAppDevice<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppDevice
+   * @tags GameAppDevice
    * @name GameAppDeviceSelectStringPost
    * @summary 获取选择器列表（字符串 ID）
-   * @request POST:/api/gameAppDevice/selectString
+   * @request POST:/api/GameAppDevice/SelectString
    */
   gameAppDeviceSelectStringPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppDeviceSelectStringPostData, any>({
-      path: `/api/gameAppDevice/selectString`,
+      path: `/api/GameAppDevice/SelectString`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -169,17 +169,17 @@ export class GameAppDevice<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppDevice
+   * @tags GameAppDevice
    * @name GameAppDeviceUpdatePost
    * @summary 更新
-   * @request POST:/api/gameAppDevice/update
+   * @request POST:/api/GameAppDevice/Update
    */
   gameAppDeviceUpdatePost = (
     data: UpdateGameAppDeviceRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppDeviceUpdatePostData, any>({
-      path: `/api/gameAppDevice/update`,
+      path: `/api/GameAppDevice/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

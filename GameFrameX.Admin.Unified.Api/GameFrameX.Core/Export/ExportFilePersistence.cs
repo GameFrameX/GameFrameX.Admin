@@ -11,7 +11,7 @@ namespace GameFrameX.Core.Export;
 /// 受控导出文件持久化助手。
 /// <para>业务导出在完成应用归属与动作授权后，将生成的 Excel 落盘并登记为 <c>FileScope=Application</c> 的
 /// <see cref="FileEntity"/>（不生成公开静态 URL），通过响应头返回受控文件标识与受控下载路径；
-/// 后续重取统一由 <c>GET /api/file/exportDownload</c> 实时复验账号状态、应用归属与来源导出权限。</para>
+/// 后续重取统一由 <c>GET /api/File/ExportDownload</c> 实时复验账号状态、应用归属与来源导出权限。</para>
 /// </summary>
 public static class ExportFilePersistence
 {
@@ -105,7 +105,7 @@ public static class ExportFilePersistence
                 }
 
                 httpContext.Response.Headers[ExportFileIdHeader] = fileId.ToString();
-                httpContext.Response.Headers[ExportDownloadPathHeader] = $"/api/file/exportDownload?id={fileId}";
+                httpContext.Response.Headers[ExportDownloadPathHeader] = $"/api/File/ExportDownload?id={fileId}";
                 return fileId;
             }
         }

@@ -110,7 +110,7 @@ public sealed class DispatchPostgresWebHost : IAsyncLifetime
 
     internal async Task<HttpResponseMessage> AddConfigAsync(Dictionary<string, object> fields)
     {
-        using (var request = new HttpRequestMessage(HttpMethod.Post, "/api/gameAppRemoteConfig/add"))
+        using (var request = new HttpRequestMessage(HttpMethod.Post, "/api/GameAppRemoteConfig/Add"))
         {
             request.Headers.Add("X-Application-Id", ApplicationA.ToString());
             request.Content = JsonContent.Create(fields);

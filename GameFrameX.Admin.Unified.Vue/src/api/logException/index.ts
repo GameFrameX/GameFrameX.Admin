@@ -31,14 +31,14 @@ export class LogException<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags logException
+   * @tags LogException
    * @name LogExceptionClearPost
    * @summary 清空当前入口内有来源读取权的日志；未知和其他范围记录保留。
-   * @request POST:/api/logException/clear
+   * @request POST:/api/LogException/Clear
    */
   logExceptionClearPost = (params: RequestParams = {}) =>
     this.http.request<LogExceptionClearPostData, any>({
-      path: `/api/logException/clear`,
+      path: `/api/LogException/Clear`,
       method: "POST",
       format: "json",
       ...params,
@@ -47,14 +47,14 @@ export class LogException<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags logException
+   * @tags LogException
    * @name LogExceptionExportPost
    * @summary 导出异常日志
-   * @request POST:/api/logException/export
+   * @request POST:/api/LogException/Export
    */
   logExceptionExportPost = (data: LogRequest, params: RequestParams = {}) =>
     this.http.request<LogExceptionExportPostData, any>({
-      path: `/api/logException/export`,
+      path: `/api/LogException/Export`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -64,14 +64,14 @@ export class LogException<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags logException
+   * @tags LogException
    * @name LogExceptionPagePost
    * @summary 获取日志分页列表
-   * @request POST:/api/logException/page
+   * @request POST:/api/LogException/Page
    */
   logExceptionPagePost = (data: PageLogRequest, params: RequestParams = {}) =>
     this.http.request<LogExceptionPagePostData, any>({
-      path: `/api/logException/page`,
+      path: `/api/LogException/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,

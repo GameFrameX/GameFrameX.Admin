@@ -35,17 +35,17 @@ export class GameAppServerConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppServerConfig
+   * @tags GameAppServerConfig
    * @name GameAppServerConfigAddPost
    * @summary 新增
-   * @request POST:/api/gameAppServerConfig/add
+   * @request POST:/api/GameAppServerConfig/Add
    */
   gameAppServerConfigAddPost = (
     data: AddGameAppServerConfigRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppServerConfigAddPostData, any>({
-      path: `/api/gameAppServerConfig/add`,
+      path: `/api/GameAppServerConfig/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -56,17 +56,17 @@ export class GameAppServerConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppServerConfig
+   * @tags GameAppServerConfig
    * @name GameAppServerConfigDeletePost
    * @summary 删除
-   * @request POST:/api/gameAppServerConfig/delete
+   * @request POST:/api/GameAppServerConfig/Delete
    */
   gameAppServerConfigDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppServerConfigDeletePostData, any>({
-      path: `/api/gameAppServerConfig/delete`,
+      path: `/api/GameAppServerConfig/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -76,10 +76,10 @@ export class GameAppServerConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppServerConfig
+   * @tags GameAppServerConfig
    * @name GameAppServerConfigDetailGet
    * @summary 详情
-   * @request GET:/api/gameAppServerConfig/detail
+   * @request GET:/api/GameAppServerConfig/Detail
    */
   gameAppServerConfigDetailGet = (
     query: {
@@ -93,7 +93,7 @@ export class GameAppServerConfig<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppServerConfigDetailGetData, any>({
-      path: `/api/gameAppServerConfig/detail`,
+      path: `/api/GameAppServerConfig/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -103,17 +103,17 @@ export class GameAppServerConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppServerConfig
+   * @tags GameAppServerConfig
    * @name GameAppServerConfigPagePost
    * @summary 分页查询
-   * @request POST:/api/gameAppServerConfig/page
+   * @request POST:/api/GameAppServerConfig/Page
    */
   gameAppServerConfigPagePost = (
     data: PageGameAppServerConfigRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppServerConfigPagePostData, any>({
-      path: `/api/gameAppServerConfig/page`,
+      path: `/api/GameAppServerConfig/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -124,17 +124,17 @@ export class GameAppServerConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppServerConfig
+   * @tags GameAppServerConfig
    * @name GameAppServerConfigUpdatePost
    * @summary 更新
-   * @request POST:/api/gameAppServerConfig/update
+   * @request POST:/api/GameAppServerConfig/Update
    */
   gameAppServerConfigUpdatePost = (
     data: UpdateGameAppServerConfigRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppServerConfigUpdatePostData, any>({
-      path: `/api/gameAppServerConfig/update`,
+      path: `/api/GameAppServerConfig/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

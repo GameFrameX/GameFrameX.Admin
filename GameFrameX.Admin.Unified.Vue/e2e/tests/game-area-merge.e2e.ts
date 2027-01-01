@@ -52,8 +52,8 @@ test('合服向导：取消计划释放区服并允许同范围再次建计划',
       await page.locator('.p-dialog:visible').first().getByRole('button', { name: /close|关闭/i }).click();
     }
     const records = await readApiRecords(page);
-    for (const endpoint of ['add', 'cancel']) {
-      expect(records.some(record => record.url.includes(`/api/gameAreaMerge/${endpoint}`)), `页面真实请求 ${endpoint}`).toBe(true);
+    for (const endpoint of ['Add', 'Cancel']) {
+      expect(records.some(record => record.url.includes(`/api/GameAreaMerge/${endpoint}`)), `页面真实请求 ${endpoint}`).toBe(true);
     }
   } finally {
     await page.context().storageState({ path: ADMIN_STATE });
@@ -97,7 +97,7 @@ test('合服向导：真实登录、预演、双人复核、执行与源服退�
     }
     await applicant.getByRole('dialog').getByText('源服执行成功后退场。请先确认范围，再生成计划。').click();
     await applicant.locator('#merge-create-reason').fill('C404 合服浏览器演练');
-    const createdResponse = waitForApiResponse(applicant, 'gameAreaMerge/add');
+    const createdResponse = waitForApiResponse(applicant, 'GameAreaMerge/Add');
     await applicant.getByRole('button', { name: '生成计划', exact: true }).click();
     const created = readField(await (await createdResponse).json(), 'data');
     const planId = String(readField(created, 'planId'));
@@ -161,10 +161,10 @@ test('合服向导：真实登录、预演、双人复核、执行与源服退�
     }
     await shot(reviewerPage, 'merge-management-retains-retired-sources');
     const records = [...await readApiRecords(applicant), ...await readApiRecords(reviewerPage)];
-    for (const endpoint of ['add', 'page', 'detail', 'dryRun', 'approve', 'execute']) {
-      expect(records.some(record => record.url.includes(`/api/gameAreaMerge/${endpoint}`)), `页面真实请求 ${endpoint}`).toBe(true);
+    for (const endpoint of ['Add', 'Page', 'Detail', 'DryRun', 'Approve', 'Execute']) {
+      expect(records.some(record => record.url.includes(`/api/GameAreaMerge/${endpoint}`)), `页面真实请求 ${endpoint}`).toBe(true);
     }
-    expect(records.some(record => record.url.includes('/api/gameArea/page'))).toBe(true);
+    expect(records.some(record => record.url.includes('/api/GameArea/Page'))).toBe(true);
   } finally {
     await applicant.context().storageState({ path: ADMIN_STATE });
     await reviewerPage.context().close();

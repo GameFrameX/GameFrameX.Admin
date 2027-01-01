@@ -27,14 +27,14 @@ export class GameHome<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameHome
+   * @tags GameHome
    * @name GameHomeGetOnlinePost
    * @summary 获取在线玩家信息
-   * @request POST:/api/gameHome/getOnline
+   * @request POST:/api/GameHome/GetOnline
    */
   gameHomeGetOnlinePost = (params: RequestParams = {}) =>
     this.http.request<GameHomeGetOnlinePostData, any>({
-      path: `/api/gameHome/getOnline`,
+      path: `/api/GameHome/GetOnline`,
       method: "POST",
       format: "json",
       ...params,
@@ -43,14 +43,14 @@ export class GameHome<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameHome
+   * @tags GameHome
    * @name GameHomeOnlineTrendPost
    * @summary 首页 24h 在线人数时序：最近 24 个整点桶回读采样表，桶内取最后一次采样，缺桶为 null
-   * @request POST:/api/gameHome/onlineTrend
+   * @request POST:/api/GameHome/OnlineTrend
    */
   gameHomeOnlineTrendPost = (params: RequestParams = {}) =>
     this.http.request<GameHomeOnlineTrendPostData, any>({
-      path: `/api/gameHome/onlineTrend`,
+      path: `/api/GameHome/OnlineTrend`,
       method: "POST",
       format: "json",
       ...params,
@@ -59,14 +59,14 @@ export class GameHome<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameHome
+   * @tags GameHome
    * @name GameHomeOverviewPost
    * @summary 首页运营驾驶舱仅读取当前应用，各订单、玩家与区服卡片分别检查来源模块读取权限。
-   * @request POST:/api/gameHome/overview
+   * @request POST:/api/GameHome/Overview
    */
   gameHomeOverviewPost = (params: RequestParams = {}) =>
     this.http.request<GameHomeOverviewPostData, any>({
-      path: `/api/gameHome/overview`,
+      path: `/api/GameHome/Overview`,
       method: "POST",
       format: "json",
       ...params,

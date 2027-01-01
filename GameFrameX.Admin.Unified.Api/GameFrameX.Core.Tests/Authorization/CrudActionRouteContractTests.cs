@@ -12,13 +12,13 @@ namespace GameFrameX.Core.Tests.Authorization;
 public sealed class CrudActionRouteContractTests
 {
     [Theory]
-    [InlineData(typeof(GameAppDeviceController), nameof(GameAppDeviceController.PageAsync), CrudActionRoutes.Page, "POST")]
-    [InlineData(typeof(GameAppDeviceController), nameof(GameAppDeviceController.AddAsync), CrudActionRoutes.Add, "POST")]
-    [InlineData(typeof(GameAppDeviceController), nameof(GameAppDeviceController.UpdateAsync), CrudActionRoutes.Update, "POST")]
-    [InlineData(typeof(GameAppDeviceController), nameof(GameAppDeviceController.GetAsync), CrudActionRoutes.Detail, "GET")]
-    [InlineData(typeof(GameAppDeviceController), nameof(GameAppDeviceController.DeleteAsync), CrudActionRoutes.Delete, "POST")]
-    [InlineData(typeof(GameAppDeviceController), nameof(GameAppDeviceController.SelectAsync), CrudActionRoutes.Select, "POST")]
-    [InlineData(typeof(GameAppDeviceController), nameof(GameAppDeviceController.SelectStringAsync), CrudActionRoutes.SelectString, "POST")]
+    [InlineData(typeof(GameAppDeviceController), nameof(GameAppDeviceController.PageAsync), nameof(CrudActionRoutes.Page), "POST")]
+    [InlineData(typeof(GameAppDeviceController), nameof(GameAppDeviceController.AddAsync), nameof(CrudActionRoutes.Add), "POST")]
+    [InlineData(typeof(GameAppDeviceController), nameof(GameAppDeviceController.UpdateAsync), nameof(CrudActionRoutes.Update), "POST")]
+    [InlineData(typeof(GameAppDeviceController), nameof(GameAppDeviceController.DetailAsync), nameof(CrudActionRoutes.Detail), "GET")]
+    [InlineData(typeof(GameAppDeviceController), nameof(GameAppDeviceController.DeleteAsync), nameof(CrudActionRoutes.Delete), "POST")]
+    [InlineData(typeof(GameAppDeviceController), nameof(GameAppDeviceController.SelectAsync), nameof(CrudActionRoutes.Select), "POST")]
+    [InlineData(typeof(GameAppDeviceController), nameof(GameAppDeviceController.SelectStringAsync), nameof(CrudActionRoutes.SelectString), "POST")]
     public void CrudBaseActions_DeclareStableRouteTemplates(Type serviceType, string methodName, string routeTemplate, string httpMethod)
     {
         var method = serviceType.GetMethod(methodName);

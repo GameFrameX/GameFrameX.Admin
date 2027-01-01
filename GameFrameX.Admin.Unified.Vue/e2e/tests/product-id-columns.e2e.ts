@@ -7,8 +7,8 @@ import { expectOverview, navigateByMenu, shot } from './helpers';
 // 1920 宽桌面视口：订单页列多，默认 1280 视口下 ProductId 列被右侧冻结的操作列遮住一半，截图无法完整证明列头。
 test.use({ viewport: { width: 1920, height: 1000 } });
 const TARGETS = [
-  { key: 'order', leaf: '玩家订单', header: /商品 ProductId/, pagePath: 'gamePlayerOrder/page' },
-  { key: 'ledger', leaf: '玩家订单履约', header: /^ProductId$/, pagePath: 'gamePlayerOrderFulfillment/page' },
+  { key: 'order', leaf: '玩家订单', header: /商品 ProductId/, pagePath: 'GamePlayerOrder/Page' },
+  { key: 'ledger', leaf: '玩家订单履约', header: /^ProductId$/, pagePath: 'GamePlayerOrderFulfillment/Page' },
 ] as const;
 
 const KEYWORD = '941500501';

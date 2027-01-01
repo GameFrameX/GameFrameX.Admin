@@ -99,7 +99,7 @@ public sealed class DeliveryReadIsolationTests
             {
                 app.Use(async (context, run) =>
                 {
-                    if (context.Request.Path == "/api/gameAppPackage/page" || context.Request.Path == "/api/gameArea/page")
+                    if (context.Request.Path == "/api/GameAppPackage/Page" || context.Request.Path == "/api/GameArea/Page")
                     {
                         var db = context.RequestServices.GetRequiredService<ISqlSugarClient>().GetMainDatabaseScope();
                         db.Aop.OnLogExecuting = (sql, parameters) =>

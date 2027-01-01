@@ -35,17 +35,17 @@ export class GameAppFeatureSwitch<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppFeatureSwitch
+   * @tags GameAppFeatureSwitch
    * @name GameAppFeatureSwitchAddPost
    * @summary 新增
-   * @request POST:/api/gameAppFeatureSwitch/add
+   * @request POST:/api/GameAppFeatureSwitch/Add
    */
   gameAppFeatureSwitchAddPost = (
     data: AddGameAppFeatureSwitchRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppFeatureSwitchAddPostData, any>({
-      path: `/api/gameAppFeatureSwitch/add`,
+      path: `/api/GameAppFeatureSwitch/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -56,17 +56,17 @@ export class GameAppFeatureSwitch<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppFeatureSwitch
+   * @tags GameAppFeatureSwitch
    * @name GameAppFeatureSwitchDeletePost
    * @summary 删除
-   * @request POST:/api/gameAppFeatureSwitch/delete
+   * @request POST:/api/GameAppFeatureSwitch/Delete
    */
   gameAppFeatureSwitchDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppFeatureSwitchDeletePostData, any>({
-      path: `/api/gameAppFeatureSwitch/delete`,
+      path: `/api/GameAppFeatureSwitch/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -76,10 +76,10 @@ export class GameAppFeatureSwitch<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppFeatureSwitch
+   * @tags GameAppFeatureSwitch
    * @name GameAppFeatureSwitchDetailGet
    * @summary 详情
-   * @request GET:/api/gameAppFeatureSwitch/detail
+   * @request GET:/api/GameAppFeatureSwitch/Detail
    */
   gameAppFeatureSwitchDetailGet = (
     query: {
@@ -93,7 +93,7 @@ export class GameAppFeatureSwitch<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppFeatureSwitchDetailGetData, any>({
-      path: `/api/gameAppFeatureSwitch/detail`,
+      path: `/api/GameAppFeatureSwitch/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -103,17 +103,17 @@ export class GameAppFeatureSwitch<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppFeatureSwitch
+   * @tags GameAppFeatureSwitch
    * @name GameAppFeatureSwitchPagePost
    * @summary 分页查询
-   * @request POST:/api/gameAppFeatureSwitch/page
+   * @request POST:/api/GameAppFeatureSwitch/Page
    */
   gameAppFeatureSwitchPagePost = (
     data: PageGameAppFeatureSwitchRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppFeatureSwitchPagePostData, any>({
-      path: `/api/gameAppFeatureSwitch/page`,
+      path: `/api/GameAppFeatureSwitch/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -124,17 +124,17 @@ export class GameAppFeatureSwitch<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppFeatureSwitch
+   * @tags GameAppFeatureSwitch
    * @name GameAppFeatureSwitchUpdatePost
    * @summary 更新
-   * @request POST:/api/gameAppFeatureSwitch/update
+   * @request POST:/api/GameAppFeatureSwitch/Update
    */
   gameAppFeatureSwitchUpdatePost = (
     data: UpdateGameAppFeatureSwitchRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppFeatureSwitchUpdatePostData, any>({
-      path: `/api/gameAppFeatureSwitch/update`,
+      path: `/api/GameAppFeatureSwitch/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

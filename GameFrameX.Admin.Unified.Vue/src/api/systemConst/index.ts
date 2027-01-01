@@ -26,14 +26,14 @@ export class SystemConst<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemConst
+   * @tags SystemConst
    * @name SystemConstDataGet
    * @summary 根据类名获取常量数据
-   * @request GET:/api/systemConst/data/{typeName}
+   * @request GET:/api/SystemConst/Data/{typeName}
    */
   systemConstDataGet = (typeName: string, params: RequestParams = {}) =>
     this.http.request<SystemConstDataGetData, any>({
-      path: `/api/systemConst/data/${typeName}`,
+      path: `/api/SystemConst/Data/${typeName}`,
       method: "GET",
       format: "json",
       ...params,
@@ -42,14 +42,14 @@ export class SystemConst<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemConst
+   * @tags SystemConst
    * @name SystemConstListGet
    * @summary 获取所有常量列表
-   * @request GET:/api/systemConst/list
+   * @request GET:/api/SystemConst/List
    */
   systemConstListGet = (params: RequestParams = {}) =>
     this.http.request<SystemConstListGetData, any>({
-      path: `/api/systemConst/list`,
+      path: `/api/SystemConst/List`,
       method: "GET",
       format: "json",
       ...params,

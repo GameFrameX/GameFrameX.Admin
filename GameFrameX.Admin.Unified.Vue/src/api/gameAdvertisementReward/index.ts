@@ -29,10 +29,10 @@ export class GameAdvertisementReward<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAdvertisementReward
+   * @tags GameAdvertisementReward
    * @name GameAdvertisementRewardDetailGet
    * @summary 详情
-   * @request GET:/api/gameAdvertisementReward/detail
+   * @request GET:/api/GameAdvertisementReward/Detail
    */
   gameAdvertisementRewardDetailGet = (
     query: {
@@ -46,7 +46,7 @@ export class GameAdvertisementReward<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameAdvertisementRewardDetailGetData, any>({
-      path: `/api/gameAdvertisementReward/detail`,
+      path: `/api/GameAdvertisementReward/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -56,17 +56,17 @@ export class GameAdvertisementReward<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAdvertisementReward
+   * @tags GameAdvertisementReward
    * @name GameAdvertisementRewardExportPost
    * @summary 导出当前过滤条件下的账本列表（上限 1000 行；生成 Excel 文件）。
-   * @request POST:/api/gameAdvertisementReward/export
+   * @request POST:/api/GameAdvertisementReward/Export
    */
   gameAdvertisementRewardExportPost = (
     data: PageGameAdvertisementRewardEntityRequestDataExportRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAdvertisementRewardExportPostData, any>({
-      path: `/api/gameAdvertisementReward/export`,
+      path: `/api/GameAdvertisementReward/Export`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -76,17 +76,17 @@ export class GameAdvertisementReward<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAdvertisementReward
+   * @tags GameAdvertisementReward
    * @name GameAdvertisementRewardPagePost
    * @summary 分页查询
-   * @request POST:/api/gameAdvertisementReward/page
+   * @request POST:/api/GameAdvertisementReward/Page
    */
   gameAdvertisementRewardPagePost = (
     data: PageGameAdvertisementRewardEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAdvertisementRewardPagePostData, any>({
-      path: `/api/gameAdvertisementReward/page`,
+      path: `/api/GameAdvertisementReward/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,

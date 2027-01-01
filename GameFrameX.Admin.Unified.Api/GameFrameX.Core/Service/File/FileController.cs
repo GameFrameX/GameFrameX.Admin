@@ -91,22 +91,20 @@ public sealed class FileController : BaseController
 
     /// <summary>删除文件</summary>
     /// <param name="input"></param>
-    [ActionName("delete")]
     [HttpPost]
     [DisplayName("删除文件")]
     [MixedScoped]
-    public Task DeleteFileAsync([FromBody] DeleteFileRequest input)
+    public Task DeleteAsync([FromBody] DeleteFileRequest input)
     {
         return _service.DeleteFileAsync(input);
     }
 
     /// <summary>更新文件</summary>
     /// <param name="input"></param>
-    [ActionName("update")]
     [HttpPost]
     [DisplayName("更新文件")]
     [MixedScoped]
-    public Task UpdateFileAsync([FromBody] FileRequest input)
+    public Task UpdateAsync([FromBody] FileRequest input)
     {
         return _service.UpdateFileAsync(input);
     }

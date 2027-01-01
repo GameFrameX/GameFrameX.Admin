@@ -55,11 +55,10 @@ public sealed class GameAppRemoteConfigModeController : BaseController
     }
 
     /// <summary>详情</summary>
-    [ActionName("detail")]
     [HttpGet]
     [DisplayName("详情")]
     [ApplicationReadAction]
-    public Task<GameAppRemoteConfigModeResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public Task<GameAppRemoteConfigModeResponse> DetailAsync([FromQuery] BaseIdRequest input)
     {
         return _service.GetAsync(input);
     }

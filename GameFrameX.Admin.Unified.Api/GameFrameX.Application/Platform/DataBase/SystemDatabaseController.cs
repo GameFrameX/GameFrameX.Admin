@@ -18,29 +18,26 @@ public sealed class SystemDatabaseController : BaseController
     }
 
     /// <summary>获取库列表</summary>
-    [ActionName("list")]
     [HttpGet]
     [DisplayName("获取库列表")]
-    public List<string> GetList()
+    public List<string> List()
     {
         return _service.GetList();
     }
 
     /// <summary>获取字段列表</summary>
-    [ActionName("columnList")]
     [HttpGet]
     [DisplayName("获取字段列表")]
-    public List<DbColumnResponse> GetColumnList([FromQuery] GetColumnListRequest input)
+    public List<DbColumnResponse> ColumnList([FromQuery] GetColumnListRequest input)
     {
         return _service.GetColumnList(input);
     }
 
     /// <summary>获取数据库数据类型列表</summary>
     /// <param name="configId"></param>
-    [ActionName("dbTypeList")]
     [HttpGet("{configId}")]
     [DisplayName("获取数据库数据类型列表")]
-    public List<string> GetDbTypeList([FromRoute] string configId = "main")
+    public List<string> DbTypeList([FromRoute] string configId = "main")
     {
         return _service.GetDbTypeList(configId);
     }
@@ -74,10 +71,9 @@ public sealed class SystemDatabaseController : BaseController
 
     /// <summary>获取表列表</summary>
     /// <param name="configId">ConfigId</param>
-    [ActionName("tableList")]
     [HttpGet("{configId}")]
     [DisplayName("获取表列表")]
-    public List<DbTableInfo> GetTableList([FromRoute] string configId = "main")
+    public List<DbTableInfo> TableList([FromRoute] string configId = "main")
     {
         return _service.GetTableList(configId);
     }

@@ -31,14 +31,14 @@ export class GlobalLogException<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalLogException
+   * @tags GlobalLogException
    * @name GlobalLogExceptionClearPost
    * @summary 清空当前入口内有来源读取权的日志；未知和其他范围记录保留。
-   * @request POST:/api/globalLogException/clear
+   * @request POST:/api/GlobalLogException/Clear
    */
   globalLogExceptionClearPost = (params: RequestParams = {}) =>
     this.http.request<GlobalLogExceptionClearPostData, any>({
-      path: `/api/globalLogException/clear`,
+      path: `/api/GlobalLogException/Clear`,
       method: "POST",
       format: "json",
       ...params,
@@ -47,17 +47,17 @@ export class GlobalLogException<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalLogException
+   * @tags GlobalLogException
    * @name GlobalLogExceptionExportPost
    * @summary 导出异常日志
-   * @request POST:/api/globalLogException/export
+   * @request POST:/api/GlobalLogException/Export
    */
   globalLogExceptionExportPost = (
     data: LogRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalLogExceptionExportPostData, any>({
-      path: `/api/globalLogException/export`,
+      path: `/api/GlobalLogException/Export`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -67,17 +67,17 @@ export class GlobalLogException<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalLogException
+   * @tags GlobalLogException
    * @name GlobalLogExceptionPagePost
    * @summary 获取日志分页列表
-   * @request POST:/api/globalLogException/page
+   * @request POST:/api/GlobalLogException/Page
    */
   globalLogExceptionPagePost = (
     data: PageLogRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalLogExceptionPagePostData, any>({
-      path: `/api/globalLogException/page`,
+      path: `/api/GlobalLogException/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,

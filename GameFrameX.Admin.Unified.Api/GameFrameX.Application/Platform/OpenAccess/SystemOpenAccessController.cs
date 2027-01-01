@@ -29,30 +29,27 @@ public sealed class SystemOpenAccessController : BaseController
 
     /// <summary>增加开放接口身份</summary>
     /// <param name="input"></param>
-    [ActionName("add")]
     [HttpPost]
     [DisplayName("增加开放接口身份")]
-    public Task AddOpenAccessAsync([FromBody] AddOpenAccessRequest input)
+    public Task AddAsync([FromBody] AddOpenAccessRequest input)
     {
         return _service.AddOpenAccessAsync(input);
     }
 
     /// <summary>更新开放接口身份</summary>
     /// <param name="input"></param>
-    [ActionName("update")]
     [HttpPost]
     [DisplayName("更新开放接口身份")]
-    public Task UpdateOpenAccessAsync([FromBody] UpdateOpenAccessRequest input)
+    public Task UpdateAsync([FromBody] UpdateOpenAccessRequest input)
     {
         return _service.UpdateOpenAccessAsync(input);
     }
 
     /// <summary>删除开放接口身份</summary>
     /// <param name="input"></param>
-    [ActionName("delete")]
     [HttpPost]
     [DisplayName("删除开放接口身份")]
-    public Task DeleteOpenAccessAsync([FromBody] DeleteOpenAccessRequest input)
+    public Task DeleteAsync([FromBody] DeleteOpenAccessRequest input)
     {
         return _service.DeleteOpenAccessAsync(input);
     }

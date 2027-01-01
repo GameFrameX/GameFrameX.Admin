@@ -40,6 +40,7 @@ public sealed class AdminEndpointGoldenSnapshotTests
         {
             Assert.Empty(action.ControllerTypeInfo.GetCustomAttributes(typeof(Microsoft.AspNetCore.Mvc.RouteAttribute), false));
             Assert.Empty(action.ControllerTypeInfo.GetCustomAttributes(typeof(Microsoft.AspNetCore.Mvc.ApiControllerAttribute), false));
+            Assert.Empty(action.MethodInfo.GetCustomAttributes(typeof(Microsoft.AspNetCore.Mvc.ActionNameAttribute), false));
             var permissionPath = MenuSeedRouteName.Template(action.ControllerTypeInfo.AsType(), action.MethodInfo);
             Assert.Equal(permissionPath.TrimStart('/'), action.AttributeRouteInfo!.Template);
         }

@@ -26,17 +26,17 @@ export class OnlineLiveOpsDispatch<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags onlineLiveOpsDispatch
+   * @tags OnlineLiveOpsDispatch
    * @name OnlineLiveOpsDispatchDispatchPost
    * @summary 统一下发运营事件（五类来源单一入口）。校验序与来源路由表见类注释。
-   * @request POST:/api/onlineLiveOpsDispatch/dispatch
+   * @request POST:/api/OnlineLiveOpsDispatch/Dispatch
    */
   onlineLiveOpsDispatchDispatchPost = (
     data: OnlineLiveOpsDispatchRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<OnlineLiveOpsDispatchDispatchPostData, any>({
-      path: `/api/onlineLiveOpsDispatch/dispatch`,
+      path: `/api/OnlineLiveOpsDispatch/Dispatch`,
       method: "POST",
       body: data,
       type: ContentType.Json,

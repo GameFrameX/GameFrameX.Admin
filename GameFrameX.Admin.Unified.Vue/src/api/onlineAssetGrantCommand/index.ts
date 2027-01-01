@@ -28,17 +28,17 @@ export class OnlineAssetGrantCommand<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags onlineAssetGrantCommand
+   * @tags OnlineAssetGrantCommand
    * @name OnlineAssetGrantCommandGrantPost
    * @summary 人工发放资产（高危端点）：明细 + 必填理由经 Online Grant API 执行，响应透传 Online 首次结果。
-   * @request POST:/api/onlineAssetGrantCommand/grant
+   * @request POST:/api/OnlineAssetGrantCommand/Grant
    */
   onlineAssetGrantCommandGrantPost = (
     data: OnlineAssetGrantRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<OnlineAssetGrantCommandGrantPostData, any>({
-      path: `/api/onlineAssetGrantCommand/grant`,
+      path: `/api/OnlineAssetGrantCommand/Grant`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -49,17 +49,17 @@ export class OnlineAssetGrantCommand<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags onlineAssetGrantCommand
+   * @tags OnlineAssetGrantCommand
    * @name OnlineAssetGrantCommandRevokePost
    * @summary 人工撤销资产（高危端点）：按目标交易 Id 撤销已生效变更，经 Online Grant/Transaction API 执行。
-   * @request POST:/api/onlineAssetGrantCommand/revoke
+   * @request POST:/api/OnlineAssetGrantCommand/Revoke
    */
   onlineAssetGrantCommandRevokePost = (
     data: OnlineAssetRevokeRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<OnlineAssetGrantCommandRevokePostData, any>({
-      path: `/api/onlineAssetGrantCommand/revoke`,
+      path: `/api/OnlineAssetGrantCommand/Revoke`,
       method: "POST",
       body: data,
       type: ContentType.Json,

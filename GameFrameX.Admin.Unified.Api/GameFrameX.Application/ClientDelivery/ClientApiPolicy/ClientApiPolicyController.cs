@@ -64,11 +64,10 @@ public sealed class ClientApiPolicyController : BaseController
     }
 
     /// <summary>详情</summary>
-    [ActionName("detail")]
     [HttpGet]
     [DisplayName("详情")]
     [ApplicationReadAction]
-    public Task<ClientApiPolicyResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public Task<ClientApiPolicyResponse> DetailAsync([FromQuery] BaseIdRequest input)
     {
         return _service.GetAsync(input);
     }

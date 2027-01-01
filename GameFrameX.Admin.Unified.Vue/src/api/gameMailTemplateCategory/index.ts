@@ -38,17 +38,17 @@ export class GameMailTemplateCategory<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMailTemplateCategory
+   * @tags GameMailTemplateCategory
    * @name GameMailTemplateCategoryAddPost
    * @summary 新增
-   * @request POST:/api/gameMailTemplateCategory/add
+   * @request POST:/api/GameMailTemplateCategory/Add
    */
   gameMailTemplateCategoryAddPost = (
     data: AddGameMailTemplateCategoryEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameMailTemplateCategoryAddPostData, any>({
-      path: `/api/gameMailTemplateCategory/add`,
+      path: `/api/GameMailTemplateCategory/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -59,17 +59,17 @@ export class GameMailTemplateCategory<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMailTemplateCategory
+   * @tags GameMailTemplateCategory
    * @name GameMailTemplateCategoryDeletePost
    * @summary 删除
-   * @request POST:/api/gameMailTemplateCategory/delete
+   * @request POST:/api/GameMailTemplateCategory/Delete
    */
   gameMailTemplateCategoryDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameMailTemplateCategoryDeletePostData, any>({
-      path: `/api/gameMailTemplateCategory/delete`,
+      path: `/api/GameMailTemplateCategory/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -79,10 +79,10 @@ export class GameMailTemplateCategory<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMailTemplateCategory
+   * @tags GameMailTemplateCategory
    * @name GameMailTemplateCategoryDetailGet
    * @summary 详情
-   * @request GET:/api/gameMailTemplateCategory/detail
+   * @request GET:/api/GameMailTemplateCategory/Detail
    */
   gameMailTemplateCategoryDetailGet = (
     query: {
@@ -96,7 +96,7 @@ export class GameMailTemplateCategory<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameMailTemplateCategoryDetailGetData, any>({
-      path: `/api/gameMailTemplateCategory/detail`,
+      path: `/api/GameMailTemplateCategory/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -106,17 +106,17 @@ export class GameMailTemplateCategory<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMailTemplateCategory
+   * @tags GameMailTemplateCategory
    * @name GameMailTemplateCategoryPagePost
    * @summary 分页查询
-   * @request POST:/api/gameMailTemplateCategory/page
+   * @request POST:/api/GameMailTemplateCategory/Page
    */
   gameMailTemplateCategoryPagePost = (
     data: PageGameMailTemplateCategoryEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameMailTemplateCategoryPagePostData, any>({
-      path: `/api/gameMailTemplateCategory/page`,
+      path: `/api/GameMailTemplateCategory/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -127,17 +127,17 @@ export class GameMailTemplateCategory<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMailTemplateCategory
+   * @tags GameMailTemplateCategory
    * @name GameMailTemplateCategorySelectPost
    * @summary 获取选择器列表
-   * @request POST:/api/gameMailTemplateCategory/select
+   * @request POST:/api/GameMailTemplateCategory/Select
    */
   gameMailTemplateCategorySelectPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameMailTemplateCategorySelectPostData, any>({
-      path: `/api/gameMailTemplateCategory/select`,
+      path: `/api/GameMailTemplateCategory/Select`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -148,17 +148,17 @@ export class GameMailTemplateCategory<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMailTemplateCategory
+   * @tags GameMailTemplateCategory
    * @name GameMailTemplateCategorySelectStringPost
    * @summary 获取选择器列表（字符串 ID）
-   * @request POST:/api/gameMailTemplateCategory/selectString
+   * @request POST:/api/GameMailTemplateCategory/SelectString
    */
   gameMailTemplateCategorySelectStringPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameMailTemplateCategorySelectStringPostData, any>({
-      path: `/api/gameMailTemplateCategory/selectString`,
+      path: `/api/GameMailTemplateCategory/SelectString`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -169,17 +169,17 @@ export class GameMailTemplateCategory<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameMailTemplateCategory
+   * @tags GameMailTemplateCategory
    * @name GameMailTemplateCategoryUpdatePost
    * @summary 更新
-   * @request POST:/api/gameMailTemplateCategory/update
+   * @request POST:/api/GameMailTemplateCategory/Update
    */
   gameMailTemplateCategoryUpdatePost = (
     data: UpdateGameMailTemplateCategoryEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameMailTemplateCategoryUpdatePostData, any>({
-      path: `/api/gameMailTemplateCategory/update`,
+      path: `/api/GameMailTemplateCategory/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

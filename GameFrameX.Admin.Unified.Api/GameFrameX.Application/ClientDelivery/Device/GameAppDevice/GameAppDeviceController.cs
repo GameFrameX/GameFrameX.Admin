@@ -69,11 +69,10 @@ public sealed class GameAppDeviceController : BaseController
     }
 
     /// <summary>详情</summary>
-    [ActionName("detail")]
     [HttpGet]
     [DisplayName("详情")]
     [ApplicationReadAction]
-    public Task<GameAppDeviceResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public Task<GameAppDeviceResponse> DetailAsync([FromQuery] BaseIdRequest input)
     {
         return _service.GetAsync(input);
     }

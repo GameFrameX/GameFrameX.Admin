@@ -27,14 +27,14 @@ export class PlatformJwtConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags platformJwtConfig
+   * @tags PlatformJwtConfig
    * @name PlatformJwtConfigDetailPost
    * @summary 获取平台 JWT 配置详情。签名密钥只返回掩码，不返回明文。
-   * @request POST:/api/platformJwtConfig/detail
+   * @request POST:/api/PlatformJwtConfig/Detail
    */
   platformJwtConfigDetailPost = (params: RequestParams = {}) =>
     this.http.request<PlatformJwtConfigDetailPostData, any>({
-      path: `/api/platformJwtConfig/detail`,
+      path: `/api/PlatformJwtConfig/Detail`,
       method: "POST",
       format: "json",
       ...params,
@@ -43,17 +43,17 @@ export class PlatformJwtConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags platformJwtConfig
+   * @tags PlatformJwtConfig
    * @name PlatformJwtConfigUpdatePost
    * @summary 保存平台 JWT 配置。每次成功保存都会递增全局令牌版本，使所有旧 AccessToken 和 RefreshToken 立即失效。
-   * @request POST:/api/platformJwtConfig/update
+   * @request POST:/api/PlatformJwtConfig/Update
    */
   platformJwtConfigUpdatePost = (
     data: PlatformJwtConfigUpdateRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<PlatformJwtConfigUpdatePostData, any>({
-      path: `/api/platformJwtConfig/update`,
+      path: `/api/PlatformJwtConfig/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

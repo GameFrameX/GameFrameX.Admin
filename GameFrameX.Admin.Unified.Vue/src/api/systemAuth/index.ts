@@ -37,14 +37,14 @@ export class SystemAuth<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemAuth
+   * @tags SystemAuth
    * @name SystemAuthCaptchaGet
    * @summary 获取验证码
-   * @request GET:/api/systemAuth/captcha
+   * @request GET:/api/SystemAuth/Captcha
    */
   systemAuthCaptchaGet = (params: RequestParams = {}) =>
     this.http.request<SystemAuthCaptchaGetData, any>({
-      path: `/api/systemAuth/captcha`,
+      path: `/api/SystemAuth/Captcha`,
       method: "GET",
       format: "json",
       ...params,
@@ -53,14 +53,14 @@ export class SystemAuth<SecurityDataType = unknown> {
   /**
    * @description 首次安装时通过初始化配置或首装向导设置超级管理员密码。
    *
-   * @tags systemAuth
+   * @tags SystemAuth
    * @name SystemAuthLoginPost
    * @summary 账号密码登录
-   * @request POST:/api/systemAuth/login
+   * @request POST:/api/SystemAuth/Login
    */
   systemAuthLoginPost = (data: LoginRequest, params: RequestParams = {}) =>
     this.http.request<SystemAuthLoginPostData, any>({
-      path: `/api/systemAuth/login`,
+      path: `/api/SystemAuth/Login`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -71,14 +71,14 @@ export class SystemAuth<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemAuth
+   * @tags SystemAuth
    * @name SystemAuthLoginConfigGet
    * @summary 获取登录配置
-   * @request GET:/api/systemAuth/loginConfig
+   * @request GET:/api/SystemAuth/LoginConfig
    */
   systemAuthLoginConfigGet = (params: RequestParams = {}) =>
     this.http.request<SystemAuthLoginConfigGetData, any>({
-      path: `/api/systemAuth/loginConfig`,
+      path: `/api/SystemAuth/LoginConfig`,
       method: "GET",
       format: "json",
       ...params,
@@ -87,14 +87,14 @@ export class SystemAuth<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemAuth
+   * @tags SystemAuth
    * @name SystemAuthLogoutPost
    * @summary 退出系统
-   * @request POST:/api/systemAuth/logout
+   * @request POST:/api/SystemAuth/Logout
    */
   systemAuthLogoutPost = (params: RequestParams = {}) =>
     this.http.request<SystemAuthLogoutPostData, any>({
-      path: `/api/systemAuth/logout`,
+      path: `/api/SystemAuth/Logout`,
       method: "POST",
       ...params,
       applicationHeader: "none",
@@ -102,10 +102,10 @@ export class SystemAuth<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemAuth
+   * @tags SystemAuth
    * @name SystemAuthRefreshTokenGet
    * @summary 获取刷新Token
-   * @request GET:/api/systemAuth/refreshToken
+   * @request GET:/api/SystemAuth/RefreshToken
    */
   systemAuthRefreshTokenGet = (
     query?: {
@@ -114,7 +114,7 @@ export class SystemAuth<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<SystemAuthRefreshTokenGetData, any>({
-      path: `/api/systemAuth/refreshToken`,
+      path: `/api/SystemAuth/RefreshToken`,
       method: "GET",
       query: query,
       format: "json",
@@ -124,17 +124,17 @@ export class SystemAuth<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemAuth
+   * @tags SystemAuth
    * @name SystemAuthSetupSuperAdminPasswordPost
    * @summary 平台超管首装密码初始化：仅在密码未配置窗口内可用，设置成功即自动登录。 fail-closed：密码一旦配置（向导设置或环境变量注入）该端点永久拒绝； 条件更新（WHERE password_configured = false）保证并发竞速只有一票生效。
-   * @request POST:/api/systemAuth/setupSuperAdminPassword
+   * @request POST:/api/SystemAuth/SetupSuperAdminPassword
    */
   systemAuthSetupSuperAdminPasswordPost = (
     data: SetupSuperAdminPasswordRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemAuthSetupSuperAdminPasswordPostData, any>({
-      path: `/api/systemAuth/setupSuperAdminPassword`,
+      path: `/api/SystemAuth/SetupSuperAdminPassword`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -145,14 +145,14 @@ export class SystemAuth<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemAuth
+   * @tags SystemAuth
    * @name SystemAuthUserInfoGet
    * @summary 获取登录账号
-   * @request GET:/api/systemAuth/userInfo
+   * @request GET:/api/SystemAuth/UserInfo
    */
   systemAuthUserInfoGet = (params: RequestParams = {}) =>
     this.http.request<SystemAuthUserInfoGetData, any>({
-      path: `/api/systemAuth/userInfo`,
+      path: `/api/SystemAuth/UserInfo`,
       method: "GET",
       format: "json",
       ...params,
@@ -161,14 +161,14 @@ export class SystemAuth<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemAuth
+   * @tags SystemAuth
    * @name SystemAuthWatermarkConfigGet
    * @summary 获取水印配置
-   * @request GET:/api/systemAuth/watermarkConfig
+   * @request GET:/api/SystemAuth/WatermarkConfig
    */
   systemAuthWatermarkConfigGet = (params: RequestParams = {}) =>
     this.http.request<SystemAuthWatermarkConfigGetData, any>({
-      path: `/api/systemAuth/watermarkConfig`,
+      path: `/api/SystemAuth/WatermarkConfig`,
       method: "GET",
       format: "json",
       ...params,
@@ -177,7 +177,7 @@ export class SystemAuth<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemAuth
+   * @tags SystemAuth
    * @name SwaggerCheckUrlPost
    * @summary Swagger登录检查
    * @request POST:/swagger/checkUrl
@@ -193,7 +193,7 @@ export class SystemAuth<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemAuth
+   * @tags SystemAuth
    * @name SwaggerSubmitUrlPost
    * @summary Swagger登录提交
    * @request POST:/swagger/submitUrl

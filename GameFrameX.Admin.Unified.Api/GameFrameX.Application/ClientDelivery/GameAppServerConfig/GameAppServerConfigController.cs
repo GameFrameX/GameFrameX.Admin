@@ -51,11 +51,10 @@ public sealed class GameAppServerConfigController : BaseController
     }
 
     /// <summary>详情</summary>
-    [ActionName("detail")]
     [HttpGet]
     [DisplayName("详情")]
     [ApplicationReadAction]
-    public Task<GameAppServerConfigResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public Task<GameAppServerConfigResponse> DetailAsync([FromQuery] BaseIdRequest input)
     {
         return _service.GetAsync(input);
     }

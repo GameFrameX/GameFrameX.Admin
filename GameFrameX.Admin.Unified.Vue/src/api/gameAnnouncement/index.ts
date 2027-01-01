@@ -37,17 +37,17 @@ export class GameAnnouncement<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAnnouncement
+   * @tags GameAnnouncement
    * @name GameAnnouncementAddPost
    * @summary 新增
-   * @request POST:/api/gameAnnouncement/add
+   * @request POST:/api/GameAnnouncement/Add
    */
   gameAnnouncementAddPost = (
     data: AddGameAnnouncementEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAnnouncementAddPostData, any>({
-      path: `/api/gameAnnouncement/add`,
+      path: `/api/GameAnnouncement/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -58,17 +58,17 @@ export class GameAnnouncement<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAnnouncement
+   * @tags GameAnnouncement
    * @name GameAnnouncementDeletePost
    * @summary 删除
-   * @request POST:/api/gameAnnouncement/delete
+   * @request POST:/api/GameAnnouncement/Delete
    */
   gameAnnouncementDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAnnouncementDeletePostData, any>({
-      path: `/api/gameAnnouncement/delete`,
+      path: `/api/GameAnnouncement/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -78,10 +78,10 @@ export class GameAnnouncement<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAnnouncement
+   * @tags GameAnnouncement
    * @name GameAnnouncementDetailGet
    * @summary 详情
-   * @request GET:/api/gameAnnouncement/detail
+   * @request GET:/api/GameAnnouncement/Detail
    */
   gameAnnouncementDetailGet = (
     query: {
@@ -95,7 +95,7 @@ export class GameAnnouncement<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameAnnouncementDetailGetData, any>({
-      path: `/api/gameAnnouncement/detail`,
+      path: `/api/GameAnnouncement/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -105,17 +105,17 @@ export class GameAnnouncement<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAnnouncement
+   * @tags GameAnnouncement
    * @name GameAnnouncementDispatchOnlinePost
    * @summary 经 Online 统一下发当前公告（来源 change C343 / vault:C8 S7.7）：转调 OnlineLiveOpsDispatchService 单一入口（pushAnnouncement 通道）， 来源类型固定注入 Announcement，存在性 / 应用归属 / 作用域校验在单一入口完成。
-   * @request POST:/api/gameAnnouncement/dispatchOnline
+   * @request POST:/api/GameAnnouncement/DispatchOnline
    */
   gameAnnouncementDispatchOnlinePost = (
     data: OnlineLiveOpsSourceDispatchRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAnnouncementDispatchOnlinePostData, any>({
-      path: `/api/gameAnnouncement/dispatchOnline`,
+      path: `/api/GameAnnouncement/DispatchOnline`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -126,17 +126,17 @@ export class GameAnnouncement<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAnnouncement
+   * @tags GameAnnouncement
    * @name GameAnnouncementPagePost
    * @summary 分页查询
-   * @request POST:/api/gameAnnouncement/page
+   * @request POST:/api/GameAnnouncement/Page
    */
   gameAnnouncementPagePost = (
     data: PageGameAnnouncementEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAnnouncementPagePostData, any>({
-      path: `/api/gameAnnouncement/page`,
+      path: `/api/GameAnnouncement/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -147,17 +147,17 @@ export class GameAnnouncement<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAnnouncement
+   * @tags GameAnnouncement
    * @name GameAnnouncementUpdatePost
    * @summary 更新
-   * @request POST:/api/gameAnnouncement/update
+   * @request POST:/api/GameAnnouncement/Update
    */
   gameAnnouncementUpdatePost = (
     data: UpdateGameAnnouncementEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAnnouncementUpdatePostData, any>({
-      path: `/api/gameAnnouncement/update`,
+      path: `/api/GameAnnouncement/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

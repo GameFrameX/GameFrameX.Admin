@@ -36,17 +36,17 @@ export class GameRedeemCodeUseRecord<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameRedeemCodeUseRecord
+   * @tags GameRedeemCodeUseRecord
    * @name GameRedeemCodeUseRecordAddPost
    * @summary 新增
-   * @request POST:/api/gameRedeemCodeUseRecord/add
+   * @request POST:/api/GameRedeemCodeUseRecord/Add
    */
   gameRedeemCodeUseRecordAddPost = (
     data: AddGameRedeemCodeUseRecordEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameRedeemCodeUseRecordAddPostData, any>({
-      path: `/api/gameRedeemCodeUseRecord/add`,
+      path: `/api/GameRedeemCodeUseRecord/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -57,17 +57,17 @@ export class GameRedeemCodeUseRecord<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameRedeemCodeUseRecord
+   * @tags GameRedeemCodeUseRecord
    * @name GameRedeemCodeUseRecordDeletePost
    * @summary 删除
-   * @request POST:/api/gameRedeemCodeUseRecord/delete
+   * @request POST:/api/GameRedeemCodeUseRecord/Delete
    */
   gameRedeemCodeUseRecordDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameRedeemCodeUseRecordDeletePostData, any>({
-      path: `/api/gameRedeemCodeUseRecord/delete`,
+      path: `/api/GameRedeemCodeUseRecord/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -77,10 +77,10 @@ export class GameRedeemCodeUseRecord<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameRedeemCodeUseRecord
+   * @tags GameRedeemCodeUseRecord
    * @name GameRedeemCodeUseRecordDetailGet
    * @summary 详情
-   * @request GET:/api/gameRedeemCodeUseRecord/detail
+   * @request GET:/api/GameRedeemCodeUseRecord/Detail
    */
   gameRedeemCodeUseRecordDetailGet = (
     query: {
@@ -94,7 +94,7 @@ export class GameRedeemCodeUseRecord<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameRedeemCodeUseRecordDetailGetData, any>({
-      path: `/api/gameRedeemCodeUseRecord/detail`,
+      path: `/api/GameRedeemCodeUseRecord/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -104,10 +104,10 @@ export class GameRedeemCodeUseRecord<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameRedeemCodeUseRecord
+   * @tags GameRedeemCodeUseRecord
    * @name GameRedeemCodeUseRecordGameAreaEntityAreaIdDropdownGet
    * @summary 获取区服下拉列表（AreaId 外键关联）
-   * @request GET:/api/gameRedeemCodeUseRecord/gameAreaEntityAreaIdDropdown
+   * @request GET:/api/GameRedeemCodeUseRecord/GameAreaEntityAreaIdDropdown
    */
   gameRedeemCodeUseRecordGameAreaEntityAreaIdDropdownGet = (
     params: RequestParams = {},
@@ -116,7 +116,7 @@ export class GameRedeemCodeUseRecord<SecurityDataType = unknown> {
       GameRedeemCodeUseRecordGameAreaEntityAreaIdDropdownGetData,
       any
     >({
-      path: `/api/gameRedeemCodeUseRecord/gameAreaEntityAreaIdDropdown`,
+      path: `/api/GameRedeemCodeUseRecord/GameAreaEntityAreaIdDropdown`,
       method: "GET",
       format: "json",
       ...params,
@@ -125,17 +125,17 @@ export class GameRedeemCodeUseRecord<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameRedeemCodeUseRecord
+   * @tags GameRedeemCodeUseRecord
    * @name GameRedeemCodeUseRecordPagePost
    * @summary 分页查询
-   * @request POST:/api/gameRedeemCodeUseRecord/page
+   * @request POST:/api/GameRedeemCodeUseRecord/Page
    */
   gameRedeemCodeUseRecordPagePost = (
     data: PageGameRedeemCodeUseRecordEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameRedeemCodeUseRecordPagePostData, any>({
-      path: `/api/gameRedeemCodeUseRecord/page`,
+      path: `/api/GameRedeemCodeUseRecord/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -146,17 +146,17 @@ export class GameRedeemCodeUseRecord<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameRedeemCodeUseRecord
+   * @tags GameRedeemCodeUseRecord
    * @name GameRedeemCodeUseRecordUpdatePost
    * @summary 更新
-   * @request POST:/api/gameRedeemCodeUseRecord/update
+   * @request POST:/api/GameRedeemCodeUseRecord/Update
    */
   gameRedeemCodeUseRecordUpdatePost = (
     data: UpdateGameRedeemCodeUseRecordEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameRedeemCodeUseRecordUpdatePostData, any>({
-      path: `/api/gameRedeemCodeUseRecord/update`,
+      path: `/api/GameRedeemCodeUseRecord/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

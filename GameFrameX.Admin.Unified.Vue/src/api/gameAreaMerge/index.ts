@@ -39,17 +39,17 @@ export class GameAreaMerge<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAreaMerge
+   * @tags GameAreaMerge
    * @name GameAreaMergeAddPost
    * @summary 验证区服及占用关系，在目标服生成合服计划。
-   * @request POST:/api/gameAreaMerge/add
+   * @request POST:/api/GameAreaMerge/Add
    */
   gameAreaMergeAddPost = (
     data: CreateGameAreaMergePlanRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAreaMergeAddPostData, any>({
-      path: `/api/gameAreaMerge/add`,
+      path: `/api/GameAreaMerge/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -60,17 +60,17 @@ export class GameAreaMerge<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAreaMerge
+   * @tags GameAreaMerge
    * @name GameAreaMergeApprovePost
    * @summary 当前登录复核人确认零全局域写入；申请人不得自批。
-   * @request POST:/api/gameAreaMerge/approve
+   * @request POST:/api/GameAreaMerge/Approve
    */
   gameAreaMergeApprovePost = (
     data: ApproveGameAreaMergePlanRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAreaMergeApprovePostData, any>({
-      path: `/api/gameAreaMerge/approve`,
+      path: `/api/GameAreaMerge/Approve`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -81,17 +81,17 @@ export class GameAreaMerge<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAreaMerge
+   * @tags GameAreaMerge
    * @name GameAreaMergeCancelPost
    * @summary 取消尚未进入执行阶段的合服计划，释放参与区服。
-   * @request POST:/api/gameAreaMerge/cancel
+   * @request POST:/api/GameAreaMerge/Cancel
    */
   gameAreaMergeCancelPost = (
     data: CancelGameAreaMergePlanRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAreaMergeCancelPostData, any>({
-      path: `/api/gameAreaMerge/cancel`,
+      path: `/api/GameAreaMerge/Cancel`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -102,10 +102,10 @@ export class GameAreaMerge<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAreaMerge
+   * @tags GameAreaMerge
    * @name GameAreaMergeDetailGet
    * @summary 读取计划与两个阶段的完整报告快照。
-   * @request GET:/api/gameAreaMerge/detail
+   * @request GET:/api/GameAreaMerge/Detail
    */
   gameAreaMergeDetailGet = (
     query: {
@@ -119,7 +119,7 @@ export class GameAreaMerge<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameAreaMergeDetailGetData, any>({
-      path: `/api/gameAreaMerge/detail`,
+      path: `/api/GameAreaMerge/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -129,14 +129,14 @@ export class GameAreaMerge<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAreaMerge
+   * @tags GameAreaMerge
    * @name GameAreaMergeDryRunPost
    * @summary 仅草稿或失败计划可重新预演；保存报告供复核。
-   * @request POST:/api/gameAreaMerge/dryRun
+   * @request POST:/api/GameAreaMerge/DryRun
    */
   gameAreaMergeDryRunPost = (data: BaseIdRequest, params: RequestParams = {}) =>
     this.http.request<GameAreaMergeDryRunPostData, any>({
-      path: `/api/gameAreaMerge/dryRun`,
+      path: `/api/GameAreaMerge/DryRun`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -147,17 +147,17 @@ export class GameAreaMerge<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAreaMerge
+   * @tags GameAreaMerge
    * @name GameAreaMergeExecutePost
    * @summary 备份确认后同步执行；成功或幂等回放时原子完成计划与源服退场。
-   * @request POST:/api/gameAreaMerge/execute
+   * @request POST:/api/GameAreaMerge/Execute
    */
   gameAreaMergeExecutePost = (
     data: ExecuteGameAreaMergePlanRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAreaMergeExecutePostData, any>({
-      path: `/api/gameAreaMerge/execute`,
+      path: `/api/GameAreaMerge/Execute`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -168,14 +168,14 @@ export class GameAreaMerge<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAreaMerge
+   * @tags GameAreaMerge
    * @name GameAreaMergePagePost
    * @summary 查询合服计划，最新计划优先。
-   * @request POST:/api/gameAreaMerge/page
+   * @request POST:/api/GameAreaMerge/Page
    */
   gameAreaMergePagePost = (data: BasePageRequest, params: RequestParams = {}) =>
     this.http.request<GameAreaMergePagePostData, any>({
-      path: `/api/gameAreaMerge/page`,
+      path: `/api/GameAreaMerge/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,

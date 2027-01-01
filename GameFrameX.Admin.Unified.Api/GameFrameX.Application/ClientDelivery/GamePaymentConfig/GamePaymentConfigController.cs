@@ -43,19 +43,17 @@ public sealed class GamePaymentConfigController : BaseController
     }
 
     /// <summary>取得支付渠道字段描述，返回元数据前实时验证当前应用和本入口动作权限。</summary>
-    [ActionName("schema")]
     [HttpGet]
     [DisplayName("取得支付渠道字段描述，返回元数据前实时验证当前应用和本入口动作权限。")]
-    public Task<PaymentConfigSchema> GetSchemaAsync([FromQuery] string payChannel)
+    public Task<PaymentConfigSchema> SchemaAsync([FromQuery] string payChannel)
     {
         return _service.GetSchemaAsync(payChannel);
     }
 
     /// <summary>取得支持的支付渠道；渠道清单使用独立应用动作授权。</summary>
-    [ActionName("channels")]
     [HttpGet]
     [DisplayName("取得支持的支付渠道；渠道清单使用独立应用动作授权。")]
-    public Task<List<PaymentConfigChannel>> GetChannelsAsync()
+    public Task<List<PaymentConfigChannel>> ChannelsAsync()
     {
         return _service.GetChannelsAsync();
     }
@@ -70,11 +68,10 @@ public sealed class GamePaymentConfigController : BaseController
     }
 
     /// <summary>详情</summary>
-    [ActionName("detail")]
     [HttpGet]
     [DisplayName("详情")]
     [ApplicationReadAction]
-    public Task<GamePaymentConfigResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public Task<GamePaymentConfigResponse> DetailAsync([FromQuery] BaseIdRequest input)
     {
         return _service.GetAsync(input);
     }

@@ -35,17 +35,17 @@ export class GameBannerAnnouncement<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameBannerAnnouncement
+   * @tags GameBannerAnnouncement
    * @name GameBannerAnnouncementAddPost
    * @summary 新增
-   * @request POST:/api/gameBannerAnnouncement/add
+   * @request POST:/api/GameBannerAnnouncement/Add
    */
   gameBannerAnnouncementAddPost = (
     data: AddGameBannerAnnouncementEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameBannerAnnouncementAddPostData, any>({
-      path: `/api/gameBannerAnnouncement/add`,
+      path: `/api/GameBannerAnnouncement/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -56,17 +56,17 @@ export class GameBannerAnnouncement<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameBannerAnnouncement
+   * @tags GameBannerAnnouncement
    * @name GameBannerAnnouncementDeletePost
    * @summary 删除
-   * @request POST:/api/gameBannerAnnouncement/delete
+   * @request POST:/api/GameBannerAnnouncement/Delete
    */
   gameBannerAnnouncementDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameBannerAnnouncementDeletePostData, any>({
-      path: `/api/gameBannerAnnouncement/delete`,
+      path: `/api/GameBannerAnnouncement/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -76,10 +76,10 @@ export class GameBannerAnnouncement<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameBannerAnnouncement
+   * @tags GameBannerAnnouncement
    * @name GameBannerAnnouncementDetailGet
    * @summary 详情
-   * @request GET:/api/gameBannerAnnouncement/detail
+   * @request GET:/api/GameBannerAnnouncement/Detail
    */
   gameBannerAnnouncementDetailGet = (
     query: {
@@ -93,7 +93,7 @@ export class GameBannerAnnouncement<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameBannerAnnouncementDetailGetData, any>({
-      path: `/api/gameBannerAnnouncement/detail`,
+      path: `/api/GameBannerAnnouncement/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -103,17 +103,17 @@ export class GameBannerAnnouncement<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameBannerAnnouncement
+   * @tags GameBannerAnnouncement
    * @name GameBannerAnnouncementPagePost
    * @summary 分页查询
-   * @request POST:/api/gameBannerAnnouncement/page
+   * @request POST:/api/GameBannerAnnouncement/Page
    */
   gameBannerAnnouncementPagePost = (
     data: PageGameBannerAnnouncementEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameBannerAnnouncementPagePostData, any>({
-      path: `/api/gameBannerAnnouncement/page`,
+      path: `/api/GameBannerAnnouncement/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -124,17 +124,17 @@ export class GameBannerAnnouncement<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameBannerAnnouncement
+   * @tags GameBannerAnnouncement
    * @name GameBannerAnnouncementUpdatePost
    * @summary 更新
-   * @request POST:/api/gameBannerAnnouncement/update
+   * @request POST:/api/GameBannerAnnouncement/Update
    */
   gameBannerAnnouncementUpdatePost = (
     data: UpdateGameBannerAnnouncementEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameBannerAnnouncementUpdatePostData, any>({
-      path: `/api/gameBannerAnnouncement/update`,
+      path: `/api/GameBannerAnnouncement/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

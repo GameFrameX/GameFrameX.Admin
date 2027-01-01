@@ -27,14 +27,14 @@ export class PlatformRateLimitConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags platformRateLimitConfig
+   * @tags PlatformRateLimitConfig
    * @name PlatformRateLimitConfigDetailPost
    * @summary 获取平台限流配置详情。
-   * @request POST:/api/platformRateLimitConfig/detail
+   * @request POST:/api/PlatformRateLimitConfig/Detail
    */
   platformRateLimitConfigDetailPost = (params: RequestParams = {}) =>
     this.http.request<PlatformRateLimitConfigDetailPostData, any>({
-      path: `/api/platformRateLimitConfig/detail`,
+      path: `/api/PlatformRateLimitConfig/Detail`,
       method: "POST",
       format: "json",
       ...params,
@@ -43,17 +43,17 @@ export class PlatformRateLimitConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags platformRateLimitConfig
+   * @tags PlatformRateLimitConfig
    * @name PlatformRateLimitConfigUpdatePost
    * @summary 保存平台限流配置。每次成功保存都会递增版本，使后续请求切换到新的 limiter 分区。
-   * @request POST:/api/platformRateLimitConfig/update
+   * @request POST:/api/PlatformRateLimitConfig/Update
    */
   platformRateLimitConfigUpdatePost = (
     data: PlatformRateLimitConfigUpdateRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<PlatformRateLimitConfigUpdatePostData, any>({
-      path: `/api/platformRateLimitConfig/update`,
+      path: `/api/PlatformRateLimitConfig/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

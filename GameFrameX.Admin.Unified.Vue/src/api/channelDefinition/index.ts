@@ -41,17 +41,17 @@ export class ChannelDefinition<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags channelDefinition
+   * @tags ChannelDefinition
    * @name ChannelDefinitionAddPost
    * @summary 新增
-   * @request POST:/api/channelDefinition/add
+   * @request POST:/api/ChannelDefinition/Add
    */
   channelDefinitionAddPost = (
     data: AddChannelDefinitionRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<ChannelDefinitionAddPostData, any>({
-      path: `/api/channelDefinition/add`,
+      path: `/api/ChannelDefinition/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -62,10 +62,10 @@ export class ChannelDefinition<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags channelDefinition
+   * @tags ChannelDefinition
    * @name ChannelDefinitionAvailableGet
    * @summary 获取当前用户可用渠道
-   * @request GET:/api/channelDefinition/available
+   * @request GET:/api/ChannelDefinition/Available
    */
   channelDefinitionAvailableGet = (
     query?: {
@@ -80,7 +80,7 @@ export class ChannelDefinition<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<ChannelDefinitionAvailableGetData, any>({
-      path: `/api/channelDefinition/available`,
+      path: `/api/ChannelDefinition/Available`,
       method: "GET",
       query: query,
       format: "json",
@@ -90,17 +90,17 @@ export class ChannelDefinition<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags channelDefinition
+   * @tags ChannelDefinition
    * @name ChannelDefinitionDeletePost
    * @summary 删除渠道
-   * @request POST:/api/channelDefinition/delete
+   * @request POST:/api/ChannelDefinition/Delete
    */
   channelDefinitionDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<ChannelDefinitionDeletePostData, any>({
-      path: `/api/channelDefinition/delete`,
+      path: `/api/ChannelDefinition/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -110,10 +110,10 @@ export class ChannelDefinition<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags channelDefinition
+   * @tags ChannelDefinition
    * @name ChannelDefinitionDetailGet
    * @summary 详情
-   * @request GET:/api/channelDefinition/detail
+   * @request GET:/api/ChannelDefinition/Detail
    */
   channelDefinitionDetailGet = (
     query: {
@@ -127,7 +127,7 @@ export class ChannelDefinition<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<ChannelDefinitionDetailGetData, any>({
-      path: `/api/channelDefinition/detail`,
+      path: `/api/ChannelDefinition/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -137,17 +137,17 @@ export class ChannelDefinition<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags channelDefinition
+   * @tags ChannelDefinition
    * @name ChannelDefinitionExportPost
    * @summary 导出主库渠道定义。复用既有 BuildPageQuery， 仅导出请求列白名单中、未标记 GameFrameX.Core.Export.ExportSensitiveAttribute 的字段， 保留现有权限校验与导出行数限制。
-   * @request POST:/api/channelDefinition/export
+   * @request POST:/api/ChannelDefinition/Export
    */
   channelDefinitionExportPost = (
     data: PageChannelDefinitionRequestDataExportRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<ChannelDefinitionExportPostData, any>({
-      path: `/api/channelDefinition/export`,
+      path: `/api/ChannelDefinition/Export`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -157,17 +157,17 @@ export class ChannelDefinition<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags channelDefinition
+   * @tags ChannelDefinition
    * @name ChannelDefinitionPagePost
    * @summary 分页查询
-   * @request POST:/api/channelDefinition/page
+   * @request POST:/api/ChannelDefinition/Page
    */
   channelDefinitionPagePost = (
     data: PageChannelDefinitionRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<ChannelDefinitionPagePostData, any>({
-      path: `/api/channelDefinition/page`,
+      path: `/api/ChannelDefinition/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -178,17 +178,17 @@ export class ChannelDefinition<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags channelDefinition
+   * @tags ChannelDefinition
    * @name ChannelDefinitionSelectPost
    * @summary 获取选择器列表
-   * @request POST:/api/channelDefinition/select
+   * @request POST:/api/ChannelDefinition/Select
    */
   channelDefinitionSelectPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<ChannelDefinitionSelectPostData, any>({
-      path: `/api/channelDefinition/select`,
+      path: `/api/ChannelDefinition/Select`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -199,17 +199,17 @@ export class ChannelDefinition<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags channelDefinition
+   * @tags ChannelDefinition
    * @name ChannelDefinitionSelectStringPost
    * @summary 获取选择器列表（字符串 ID）
-   * @request POST:/api/channelDefinition/selectString
+   * @request POST:/api/ChannelDefinition/SelectString
    */
   channelDefinitionSelectStringPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<ChannelDefinitionSelectStringPostData, any>({
-      path: `/api/channelDefinition/selectString`,
+      path: `/api/ChannelDefinition/SelectString`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -220,17 +220,17 @@ export class ChannelDefinition<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags channelDefinition
+   * @tags ChannelDefinition
    * @name ChannelDefinitionUpdatePost
    * @summary 更新
-   * @request POST:/api/channelDefinition/update
+   * @request POST:/api/ChannelDefinition/Update
    */
   channelDefinitionUpdatePost = (
     data: UpdateChannelDefinitionRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<ChannelDefinitionUpdatePostData, any>({
-      path: `/api/channelDefinition/update`,
+      path: `/api/ChannelDefinition/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

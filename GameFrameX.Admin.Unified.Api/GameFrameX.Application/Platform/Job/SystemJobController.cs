@@ -52,10 +52,9 @@ public sealed class SystemJobController : BaseController
     }
 
     /// <summary>获取触发器列表</summary>
-    [ActionName("jobTriggerList")]
     [HttpGet]
     [DisplayName("获取触发器列表")]
-    public Task<List<SystemJobTriggerResponse>> GetJobTriggerListAsync([FromQuery] JobDetailRequest input)
+    public Task<List<SystemJobTriggerResponse>> JobTriggerListAsync([FromQuery] JobDetailRequest input)
     {
         return _service.GetJobTriggerListAsync(input);
     }
@@ -170,11 +169,10 @@ public sealed class SystemJobController : BaseController
     }
 
     /// <summary>获取集群列表</summary>
-    [ActionName("jobClusterList")]
     [HttpGet]
     [DisplayName("获取集群列表")]
     [PlatformScoped]
-    public Task<List<SystemJobClusterResponse>> GetJobClusterListAsync()
+    public Task<List<SystemJobClusterResponse>> JobClusterListAsync()
     {
         return _service.GetJobClusterListAsync();
     }

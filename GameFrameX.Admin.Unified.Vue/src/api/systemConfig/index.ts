@@ -37,14 +37,14 @@ export class SystemConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemConfig
+   * @tags SystemConfig
    * @name SystemConfigAddPost
    * @summary 增加参数配置
-   * @request POST:/api/systemConfig/add
+   * @request POST:/api/SystemConfig/Add
    */
   systemConfigAddPost = (data: AddConfigRequest, params: RequestParams = {}) =>
     this.http.request<SystemConfigAddPostData, any>({
-      path: `/api/systemConfig/add`,
+      path: `/api/SystemConfig/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -54,17 +54,17 @@ export class SystemConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemConfig
+   * @tags SystemConfig
    * @name SystemConfigBatchDeletePost
    * @summary 批量删除参数配置
-   * @request POST:/api/systemConfig/batchDelete
+   * @request POST:/api/SystemConfig/BatchDelete
    */
   systemConfigBatchDeletePost = (
     data: SystemConfigBatchDeletePostPayload,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemConfigBatchDeletePostData, any>({
-      path: `/api/systemConfig/batchDelete`,
+      path: `/api/SystemConfig/BatchDelete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -74,17 +74,17 @@ export class SystemConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemConfig
+   * @tags SystemConfig
    * @name SystemConfigDeletePost
    * @summary 删除参数配置
-   * @request POST:/api/systemConfig/delete
+   * @request POST:/api/SystemConfig/Delete
    */
   systemConfigDeletePost = (
     data: DeleteConfigRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemConfigDeletePostData, any>({
-      path: `/api/systemConfig/delete`,
+      path: `/api/SystemConfig/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -94,10 +94,10 @@ export class SystemConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemConfig
+   * @tags SystemConfig
    * @name SystemConfigDetailGet
    * @summary 获取参数配置详情
-   * @request GET:/api/systemConfig/detail
+   * @request GET:/api/SystemConfig/Detail
    */
   systemConfigDetailGet = (
     query: {
@@ -111,7 +111,7 @@ export class SystemConfig<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<SystemConfigDetailGetData, any>({
-      path: `/api/systemConfig/detail`,
+      path: `/api/SystemConfig/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -121,14 +121,14 @@ export class SystemConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemConfig
+   * @tags SystemConfig
    * @name SystemConfigGroupListGet
    * @summary 获取分组列表
-   * @request GET:/api/systemConfig/groupList
+   * @request GET:/api/SystemConfig/GroupList
    */
   systemConfigGroupListGet = (params: RequestParams = {}) =>
     this.http.request<SystemConfigGroupListGetData, any>({
-      path: `/api/systemConfig/groupList`,
+      path: `/api/SystemConfig/GroupList`,
       method: "GET",
       format: "json",
       ...params,
@@ -137,14 +137,14 @@ export class SystemConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemConfig
+   * @tags SystemConfig
    * @name SystemConfigListGet
    * @summary 获取参数配置列表
-   * @request GET:/api/systemConfig/list
+   * @request GET:/api/SystemConfig/List
    */
   systemConfigListGet = (params: RequestParams = {}) =>
     this.http.request<SystemConfigListGetData, any>({
-      path: `/api/systemConfig/list`,
+      path: `/api/SystemConfig/List`,
       method: "GET",
       format: "json",
       ...params,
@@ -153,17 +153,17 @@ export class SystemConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemConfig
+   * @tags SystemConfig
    * @name SystemConfigPagePost
    * @summary 获取参数配置分页列表
-   * @request POST:/api/systemConfig/page
+   * @request POST:/api/SystemConfig/Page
    */
   systemConfigPagePost = (
     data: PageConfigRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemConfigPagePostData, any>({
-      path: `/api/systemConfig/page`,
+      path: `/api/SystemConfig/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -174,17 +174,17 @@ export class SystemConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemConfig
+   * @tags SystemConfig
    * @name SystemConfigUpdatePost
    * @summary 更新参数配置
-   * @request POST:/api/systemConfig/update
+   * @request POST:/api/SystemConfig/Update
    */
   systemConfigUpdatePost = (
     data: UpdateConfigRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemConfigUpdatePostData, any>({
-      path: `/api/systemConfig/update`,
+      path: `/api/SystemConfig/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

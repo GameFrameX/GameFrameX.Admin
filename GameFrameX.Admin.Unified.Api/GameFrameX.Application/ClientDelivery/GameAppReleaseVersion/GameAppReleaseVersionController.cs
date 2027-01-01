@@ -51,11 +51,10 @@ public sealed class GameAppReleaseVersionController : BaseController
     }
 
     /// <summary>详情</summary>
-    [ActionName("detail")]
     [HttpGet]
     [DisplayName("详情")]
     [ApplicationReadAction]
-    public Task<GameAppReleaseVersionResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public Task<GameAppReleaseVersionResponse> DetailAsync([FromQuery] BaseIdRequest input)
     {
         return _service.GetAsync(input);
     }

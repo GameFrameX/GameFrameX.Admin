@@ -38,17 +38,17 @@ export class GameAreaClassify<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAreaClassify
+   * @tags GameAreaClassify
    * @name GameAreaClassifyAddPost
    * @summary 新增
-   * @request POST:/api/gameAreaClassify/add
+   * @request POST:/api/GameAreaClassify/Add
    */
   gameAreaClassifyAddPost = (
     data: AddGameAreaClassifyEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAreaClassifyAddPostData, any>({
-      path: `/api/gameAreaClassify/add`,
+      path: `/api/GameAreaClassify/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -59,17 +59,17 @@ export class GameAreaClassify<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAreaClassify
+   * @tags GameAreaClassify
    * @name GameAreaClassifyDeletePost
    * @summary 删除
-   * @request POST:/api/gameAreaClassify/delete
+   * @request POST:/api/GameAreaClassify/Delete
    */
   gameAreaClassifyDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAreaClassifyDeletePostData, any>({
-      path: `/api/gameAreaClassify/delete`,
+      path: `/api/GameAreaClassify/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -79,10 +79,10 @@ export class GameAreaClassify<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAreaClassify
+   * @tags GameAreaClassify
    * @name GameAreaClassifyDetailGet
    * @summary 详情
-   * @request GET:/api/gameAreaClassify/detail
+   * @request GET:/api/GameAreaClassify/Detail
    */
   gameAreaClassifyDetailGet = (
     query: {
@@ -96,7 +96,7 @@ export class GameAreaClassify<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameAreaClassifyDetailGetData, any>({
-      path: `/api/gameAreaClassify/detail`,
+      path: `/api/GameAreaClassify/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -106,17 +106,17 @@ export class GameAreaClassify<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAreaClassify
+   * @tags GameAreaClassify
    * @name GameAreaClassifyPagePost
    * @summary 分页查询
-   * @request POST:/api/gameAreaClassify/page
+   * @request POST:/api/GameAreaClassify/Page
    */
   gameAreaClassifyPagePost = (
     data: PageGameAreaClassifyEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAreaClassifyPagePostData, any>({
-      path: `/api/gameAreaClassify/page`,
+      path: `/api/GameAreaClassify/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -127,17 +127,17 @@ export class GameAreaClassify<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAreaClassify
+   * @tags GameAreaClassify
    * @name GameAreaClassifySelectPost
    * @summary 获取选择器列表
-   * @request POST:/api/gameAreaClassify/select
+   * @request POST:/api/GameAreaClassify/Select
    */
   gameAreaClassifySelectPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAreaClassifySelectPostData, any>({
-      path: `/api/gameAreaClassify/select`,
+      path: `/api/GameAreaClassify/Select`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -148,17 +148,17 @@ export class GameAreaClassify<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAreaClassify
+   * @tags GameAreaClassify
    * @name GameAreaClassifySelectStringPost
    * @summary 获取选择器列表（字符串 ID）
-   * @request POST:/api/gameAreaClassify/selectString
+   * @request POST:/api/GameAreaClassify/SelectString
    */
   gameAreaClassifySelectStringPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAreaClassifySelectStringPostData, any>({
-      path: `/api/gameAreaClassify/selectString`,
+      path: `/api/GameAreaClassify/SelectString`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -169,17 +169,17 @@ export class GameAreaClassify<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAreaClassify
+   * @tags GameAreaClassify
    * @name GameAreaClassifyUpdatePost
    * @summary 更新
-   * @request POST:/api/gameAreaClassify/update
+   * @request POST:/api/GameAreaClassify/Update
    */
   gameAreaClassifyUpdatePost = (
     data: UpdateGameAreaClassifyEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAreaClassifyUpdatePostData, any>({
-      path: `/api/gameAreaClassify/update`,
+      path: `/api/GameAreaClassify/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

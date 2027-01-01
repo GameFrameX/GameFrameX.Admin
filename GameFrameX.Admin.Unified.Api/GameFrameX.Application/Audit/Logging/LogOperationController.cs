@@ -20,11 +20,10 @@ public sealed class LogOperationController : BaseController
 
     /// <summary>导出操作日志</summary>
     /// <param name="input">导出参数</param>
-    [ActionName("export")]
     [HttpPost]
     [DisplayName("导出操作日志")]
     [NonUnify]
-    public Task<IActionResult> ExportLogOpAsync([FromBody] LogRequest input)
+    public Task<IActionResult> ExportAsync([FromBody] LogRequest input)
     {
         return _service.ExportLogOpAsync(input);
     }

@@ -171,7 +171,7 @@ public partial class GlobalMenuSeedData
                 Path = null,
                 Component = null,
                 Redirect = null,
-                Permission = MenuSeedRouteName.Of<GamePlayerController>(nameof(GamePlayerController.GetAsync)),
+                Permission = MenuSeedRouteName.Of<GamePlayerController>(nameof(GamePlayerController.DetailAsync)),
                 Title = "详情",
                 TitleCode = null,
                 Icon = null,
@@ -227,7 +227,7 @@ public partial class GlobalMenuSeedData
                 Path = null,
                 Component = null,
                 Redirect = null,
-                Permission = MenuSeedRouteName.Of<GameUserController>(nameof(GameUserController.GetAsync)),
+                Permission = MenuSeedRouteName.Of<GameUserController>(nameof(GameUserController.DetailAsync)),
                 Title = "详情",
                 TitleCode = null,
                 Icon = null,
@@ -275,7 +275,7 @@ public partial class GlobalMenuSeedData
             },
             new()
             {
-                // : 邮箱新增用户按钮权限。原先缺失该 Button 种子，/api/gameUser/addByMail 无显式绑定 → 管理员 403。
+                // : 邮箱新增用户按钮权限。原先缺失该 Button 种子，/api/GameUser/AddByMail 无显式绑定 → 管理员 403。
                 // 父菜单 route:gameUserEntity 已含 Admin，按钮经 ShouldSyncToRole 自动授予管理员角色（与 :add 一致）。
                 Id = StableSeedId.Menu("gameUserEntity:addByMail"),
                 Key = "gameUserEntity:addByMail",
@@ -397,7 +397,7 @@ public partial class GlobalMenuSeedData
                 Path = null,
                 Component = null,
                 Redirect = null,
-                Permission = MenuSeedRouteName.Of<GamePlayerOrderController>(nameof(GamePlayerOrderController.GetAsync)),
+                Permission = MenuSeedRouteName.Of<GamePlayerOrderController>(nameof(GamePlayerOrderController.DetailAsync)),
                 Title = "详情",
                 TitleCode = null,
                 Icon = null,
@@ -538,7 +538,7 @@ public partial class GlobalMenuSeedData
                 Path = null,
                 Component = null,
                 Redirect = null,
-                Permission = MenuSeedRouteName.Of<GamePlayerOrderFulfillmentController>(nameof(GamePlayerOrderFulfillmentController.GetAsync)),
+                Permission = MenuSeedRouteName.Of<GamePlayerOrderFulfillmentController>(nameof(GamePlayerOrderFulfillmentController.DetailAsync)),
                 Title = "详情",
                 TitleCode = null,
                 Icon = null,

@@ -69,11 +69,10 @@ public sealed class GameTimeJobController : BaseController
     }
 
     /// <summary>详情</summary>
-    [ActionName("detail")]
     [HttpGet]
     [DisplayName("详情")]
     [ApplicationReadAction]
-    public Task<GameTimeJobResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public Task<GameTimeJobResponse> DetailAsync([FromQuery] BaseIdRequest input)
     {
         return _service.GetAsync(input);
     }

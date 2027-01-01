@@ -327,7 +327,7 @@ const saveUploadSign = async () => {
   if (isEmpty) return;
 
   var res = await fileUploadSignaturePost({file: base64ToFile(data, userInfos.value.account + '.png')});
-  userInfos.value.signature = res.data.data?.url || '/api/file/selfSignature';
+  userInfos.value.signature = res.data.data?.url || '/api/File/SelfSignature';
   await refreshSignature();
 
   clearSign();
@@ -346,7 +346,7 @@ const onSignFileSelect = async (event: any) => {
   const file = event.files?.[0]
   if (!file) return
   var res = await fileUploadSignaturePost({file: file});
-  userInfos.value.signature = res.data.data?.url || '/api/file/selfSignature';
+  userInfos.value.signature = res.data.data?.url || '/api/File/SelfSignature';
   await refreshSignature();
 };
 

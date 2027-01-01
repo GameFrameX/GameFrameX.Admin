@@ -37,17 +37,17 @@ export class GameOnlinePlayerSegment<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameOnlinePlayerSegment
+   * @tags GameOnlinePlayerSegment
    * @name GameOnlinePlayerSegmentAddPost
    * @summary 新增
-   * @request POST:/api/gameOnlinePlayerSegment/add
+   * @request POST:/api/GameOnlinePlayerSegment/Add
    */
   gameOnlinePlayerSegmentAddPost = (
     data: AddGameOnlinePlayerSegmentRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameOnlinePlayerSegmentAddPostData, any>({
-      path: `/api/gameOnlinePlayerSegment/add`,
+      path: `/api/GameOnlinePlayerSegment/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -58,17 +58,17 @@ export class GameOnlinePlayerSegment<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameOnlinePlayerSegment
+   * @tags GameOnlinePlayerSegment
    * @name GameOnlinePlayerSegmentDeletePost
    * @summary 删除：已被灰度版本行引用（任一状态）的分群不可删除——版本行是不可变审计历史，引用悬空会破坏回溯。
-   * @request POST:/api/gameOnlinePlayerSegment/delete
+   * @request POST:/api/GameOnlinePlayerSegment/Delete
    */
   gameOnlinePlayerSegmentDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameOnlinePlayerSegmentDeletePostData, any>({
-      path: `/api/gameOnlinePlayerSegment/delete`,
+      path: `/api/GameOnlinePlayerSegment/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -78,10 +78,10 @@ export class GameOnlinePlayerSegment<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameOnlinePlayerSegment
+   * @tags GameOnlinePlayerSegment
    * @name GameOnlinePlayerSegmentDetailGet
    * @summary 详情
-   * @request GET:/api/gameOnlinePlayerSegment/detail
+   * @request GET:/api/GameOnlinePlayerSegment/Detail
    */
   gameOnlinePlayerSegmentDetailGet = (
     query: {
@@ -95,7 +95,7 @@ export class GameOnlinePlayerSegment<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameOnlinePlayerSegmentDetailGetData, any>({
-      path: `/api/gameOnlinePlayerSegment/detail`,
+      path: `/api/GameOnlinePlayerSegment/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -105,17 +105,17 @@ export class GameOnlinePlayerSegment<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameOnlinePlayerSegment
+   * @tags GameOnlinePlayerSegment
    * @name GameOnlinePlayerSegmentPagePost
    * @summary 分页查询
-   * @request POST:/api/gameOnlinePlayerSegment/page
+   * @request POST:/api/GameOnlinePlayerSegment/Page
    */
   gameOnlinePlayerSegmentPagePost = (
     data: PageGameOnlinePlayerSegmentRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameOnlinePlayerSegmentPagePostData, any>({
-      path: `/api/gameOnlinePlayerSegment/page`,
+      path: `/api/GameOnlinePlayerSegment/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -126,17 +126,17 @@ export class GameOnlinePlayerSegment<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameOnlinePlayerSegment
+   * @tags GameOnlinePlayerSegment
    * @name GameOnlinePlayerSegmentSyncOnlinePost
    * @summary 分群同步 Online：定义快照经统一下发入口（syncPlayerSegment 通道）送达 Online，Online 分配分群标识回写本行。 成功置 Synced 并回写回执；失败（含 Online 非 0 协议码镜像异常）置 Failed 落库可见后原样抛出，可重试。
-   * @request POST:/api/gameOnlinePlayerSegment/syncOnline
+   * @request POST:/api/GameOnlinePlayerSegment/SyncOnline
    */
   gameOnlinePlayerSegmentSyncOnlinePost = (
     data: SyncPlayerSegmentOnlineRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameOnlinePlayerSegmentSyncOnlinePostData, any>({
-      path: `/api/gameOnlinePlayerSegment/syncOnline`,
+      path: `/api/GameOnlinePlayerSegment/SyncOnline`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -147,17 +147,17 @@ export class GameOnlinePlayerSegment<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameOnlinePlayerSegment
+   * @tags GameOnlinePlayerSegment
    * @name GameOnlinePlayerSegmentUpdatePost
    * @summary 更新
-   * @request POST:/api/gameOnlinePlayerSegment/update
+   * @request POST:/api/GameOnlinePlayerSegment/Update
    */
   gameOnlinePlayerSegmentUpdatePost = (
     data: UpdateGameOnlinePlayerSegmentRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameOnlinePlayerSegmentUpdatePostData, any>({
-      path: `/api/gameOnlinePlayerSegment/update`,
+      path: `/api/GameOnlinePlayerSegment/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

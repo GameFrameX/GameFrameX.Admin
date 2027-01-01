@@ -25,13 +25,13 @@ const threadIds = (rows: unknown[]): number[] =>
   });
 // 首次进入路由时 Vite 按需编译页面，分页响应可能晚于默认 15s
 const PAGE_RESPONSE_TIMEOUT = 60_000;
-const OPERATION_PAGE_URL = '**/api/logOperation/page';
+const OPERATION_PAGE_URL = '**/api/LogOperation/Page';
 
 test.describe('分页排序统一实现', () => {
   test('应用审计操作日志按服务端默认顺序渲染：创建时间降序，同时间按主键降序', async ({ page }) => {
     await page.goto('/');
     await expectOverview(page);
-    const pending = waitForApiResponse(page, 'logOperation/page', 'POST', undefined, PAGE_RESPONSE_TIMEOUT);
+    const pending = waitForApiResponse(page, 'LogOperation/Page', 'POST', undefined, PAGE_RESPONSE_TIMEOUT);
     await navigateApplicationAudit(page, '操作日志');
     const response = await pending;
     expect(response.ok()).toBe(true);
@@ -61,7 +61,7 @@ test.describe('分页排序统一实现', () => {
     const firstRow = page.locator('.p-datatable-tbody tr').first();
 
     await rewriteSort('threadId', false);
-    const ascendingPending = waitForApiResponse(page, 'logOperation/page', 'POST', undefined, PAGE_RESPONSE_TIMEOUT);
+    const ascendingPending = waitForApiResponse(page, 'LogOperation/Page', 'POST', undefined, PAGE_RESPONSE_TIMEOUT);
     await navigateApplicationAudit(page, '操作日志');
     const ascending = await ascendingPending;
     expect(ascending.request().postDataJSON()).toMatchObject({ orderBy: 'threadId', isDescending: false });
@@ -74,7 +74,7 @@ test.describe('分页排序统一实现', () => {
     await shot(page, 'audit-operation-log-thread-id-ascending');
 
     await rewriteSort('threadId', true);
-    const descendingPending = waitForApiResponse(page, 'logOperation/page', 'POST', undefined, PAGE_RESPONSE_TIMEOUT);
+    const descendingPending = waitForApiResponse(page, 'LogOperation/Page', 'POST', undefined, PAGE_RESPONSE_TIMEOUT);
     await page.getByRole('button', { name: '查询', exact: true }).click();
     const descending = await descendingPending;
     expect(descending.request().postDataJSON()).toMatchObject({ orderBy: 'threadId', isDescending: true });
@@ -85,7 +85,7 @@ test.describe('分页排序统一实现', () => {
     await expect(firstRow).toContainText(String(readField(descendingRows[0], 'displayTitle')), { timeout: 20_000 });
 
     await rewriteSort('1; --', false);
-    const fallbackPending = waitForApiResponse(page, 'logOperation/page', 'POST', undefined, PAGE_RESPONSE_TIMEOUT);
+    const fallbackPending = waitForApiResponse(page, 'LogOperation/Page', 'POST', undefined, PAGE_RESPONSE_TIMEOUT);
     await page.getByRole('button', { name: '查询', exact: true }).click();
     const fallback = await fallbackPending;
     expect(fallback.ok()).toBe(true);
@@ -102,7 +102,7 @@ test.describe('分页排序统一实现', () => {
     const page = await superadminPage(browser);
     await page.goto('/');
     await expectOverview(page);
-    const pending = waitForApiResponse(page, 'systemConfig/page', 'POST', undefined, PAGE_RESPONSE_TIMEOUT);
+    const pending = waitForApiResponse(page, 'SystemConfig/Page', 'POST', undefined, PAGE_RESPONSE_TIMEOUT);
     await navigateByMenu(page, '参数配置', '系统');
     const response = await pending;
     expect(response.ok()).toBe(true);

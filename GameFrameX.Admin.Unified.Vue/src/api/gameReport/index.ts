@@ -37,17 +37,17 @@ export class GameReport<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameReport
+   * @tags GameReport
    * @name GameReportAddPost
    * @summary 录入举报：Status/HandlerId 服务端强制。
-   * @request POST:/api/gameReport/add
+   * @request POST:/api/GameReport/Add
    */
   gameReportAddPost = (
     data: AddGameReportEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameReportAddPostData, any>({
-      path: `/api/gameReport/add`,
+      path: `/api/GameReport/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -58,17 +58,17 @@ export class GameReport<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameReport
+   * @tags GameReport
    * @name GameReportDeletePost
    * @summary 删除
-   * @request POST:/api/gameReport/delete
+   * @request POST:/api/GameReport/Delete
    */
   gameReportDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameReportDeletePostData, any>({
-      path: `/api/gameReport/delete`,
+      path: `/api/GameReport/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -78,10 +78,10 @@ export class GameReport<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameReport
+   * @tags GameReport
    * @name GameReportDetailGet
    * @summary 详情
-   * @request GET:/api/gameReport/detail
+   * @request GET:/api/GameReport/Detail
    */
   gameReportDetailGet = (
     query: {
@@ -95,7 +95,7 @@ export class GameReport<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameReportDetailGetData, any>({
-      path: `/api/gameReport/detail`,
+      path: `/api/GameReport/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -105,17 +105,17 @@ export class GameReport<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameReport
+   * @tags GameReport
    * @name GameReportLinkPenaltyPost
    * @summary 关联处罚：仅 Confirmed 举报可关联；处罚必须存在；写 ResultPenaltyId + HandlerId，不自动创建处罚。
-   * @request POST:/api/gameReport/linkPenalty
+   * @request POST:/api/GameReport/LinkPenalty
    */
   gameReportLinkPenaltyPost = (
     data: LinkPenaltyGameReportEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameReportLinkPenaltyPostData, any>({
-      path: `/api/gameReport/linkPenalty`,
+      path: `/api/GameReport/LinkPenalty`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -125,17 +125,17 @@ export class GameReport<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameReport
+   * @tags GameReport
    * @name GameReportPagePost
    * @summary 分页查询
-   * @request POST:/api/gameReport/page
+   * @request POST:/api/GameReport/Page
    */
   gameReportPagePost = (
     data: PageGameReportEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameReportPagePostData, any>({
-      path: `/api/gameReport/page`,
+      path: `/api/GameReport/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -146,17 +146,17 @@ export class GameReport<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameReport
+   * @tags GameReport
    * @name GameReportUpdatePost
    * @summary 更新
-   * @request POST:/api/gameReport/update
+   * @request POST:/api/GameReport/Update
    */
   gameReportUpdatePost = (
     data: UpdateGameReportEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameReportUpdatePostData, any>({
-      path: `/api/gameReport/update`,
+      path: `/api/GameReport/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

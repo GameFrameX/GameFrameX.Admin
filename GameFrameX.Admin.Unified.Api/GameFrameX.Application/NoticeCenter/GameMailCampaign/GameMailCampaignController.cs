@@ -19,11 +19,10 @@ public sealed class GameMailCampaignController : BaseController
     }
 
     /// <summary>运营邮件活动详情与列表共享有效区服归属判定，跨应用、无归属或父区服已跨应用/软删的记录均按不存在返回 404。</summary>
-    [ActionName("detail")]
     [HttpGet]
     [DisplayName("获取运营邮件活动详情")]
     [ApplicationReadAction]
-    public Task<GameMailCampaignResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public Task<GameMailCampaignResponse> DetailAsync([FromQuery] BaseIdRequest input)
     {
         return _service.GetAsync(input);
     }

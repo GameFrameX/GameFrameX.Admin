@@ -60,11 +60,10 @@ public sealed class GamePenaltyAppealController : BaseController
     }
 
     /// <summary>详情</summary>
-    [ActionName("detail")]
     [HttpGet]
     [DisplayName("详情")]
     [ApplicationReadAction]
-    public Task<GamePenaltyAppealResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public Task<GamePenaltyAppealResponse> DetailAsync([FromQuery] BaseIdRequest input)
     {
         return _service.GetAsync(input);
     }

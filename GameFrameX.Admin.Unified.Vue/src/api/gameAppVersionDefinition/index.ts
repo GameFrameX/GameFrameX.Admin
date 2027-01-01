@@ -38,17 +38,17 @@ export class GameAppVersionDefinition<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppVersionDefinition
+   * @tags GameAppVersionDefinition
    * @name GameAppVersionDefinitionAddPost
    * @summary 新增
-   * @request POST:/api/gameAppVersionDefinition/add
+   * @request POST:/api/GameAppVersionDefinition/Add
    */
   gameAppVersionDefinitionAddPost = (
     data: AddGameAppVersionDefinitionRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppVersionDefinitionAddPostData, any>({
-      path: `/api/gameAppVersionDefinition/add`,
+      path: `/api/GameAppVersionDefinition/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -59,17 +59,17 @@ export class GameAppVersionDefinition<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppVersionDefinition
+   * @tags GameAppVersionDefinition
    * @name GameAppVersionDefinitionDeletePost
    * @summary 删除
-   * @request POST:/api/gameAppVersionDefinition/delete
+   * @request POST:/api/GameAppVersionDefinition/Delete
    */
   gameAppVersionDefinitionDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppVersionDefinitionDeletePostData, any>({
-      path: `/api/gameAppVersionDefinition/delete`,
+      path: `/api/GameAppVersionDefinition/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -79,10 +79,10 @@ export class GameAppVersionDefinition<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppVersionDefinition
+   * @tags GameAppVersionDefinition
    * @name GameAppVersionDefinitionDetailGet
    * @summary 详情
-   * @request GET:/api/gameAppVersionDefinition/detail
+   * @request GET:/api/GameAppVersionDefinition/Detail
    */
   gameAppVersionDefinitionDetailGet = (
     query: {
@@ -96,7 +96,7 @@ export class GameAppVersionDefinition<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppVersionDefinitionDetailGetData, any>({
-      path: `/api/gameAppVersionDefinition/detail`,
+      path: `/api/GameAppVersionDefinition/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -106,17 +106,17 @@ export class GameAppVersionDefinition<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppVersionDefinition
+   * @tags GameAppVersionDefinition
    * @name GameAppVersionDefinitionPagePost
    * @summary 分页查询
-   * @request POST:/api/gameAppVersionDefinition/page
+   * @request POST:/api/GameAppVersionDefinition/Page
    */
   gameAppVersionDefinitionPagePost = (
     data: PageGameAppVersionDefinitionRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppVersionDefinitionPagePostData, any>({
-      path: `/api/gameAppVersionDefinition/page`,
+      path: `/api/GameAppVersionDefinition/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -127,17 +127,17 @@ export class GameAppVersionDefinition<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppVersionDefinition
+   * @tags GameAppVersionDefinition
    * @name GameAppVersionDefinitionSelectPost
    * @summary 获取主库版本定义选择器列表。
-   * @request POST:/api/gameAppVersionDefinition/select
+   * @request POST:/api/GameAppVersionDefinition/Select
    */
   gameAppVersionDefinitionSelectPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppVersionDefinitionSelectPostData, any>({
-      path: `/api/gameAppVersionDefinition/select`,
+      path: `/api/GameAppVersionDefinition/Select`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -148,17 +148,17 @@ export class GameAppVersionDefinition<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppVersionDefinition
+   * @tags GameAppVersionDefinition
    * @name GameAppVersionDefinitionSelectStringPost
    * @summary 获取选择器列表（字符串 ID）
-   * @request POST:/api/gameAppVersionDefinition/selectString
+   * @request POST:/api/GameAppVersionDefinition/SelectString
    */
   gameAppVersionDefinitionSelectStringPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppVersionDefinitionSelectStringPostData, any>({
-      path: `/api/gameAppVersionDefinition/selectString`,
+      path: `/api/GameAppVersionDefinition/SelectString`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -169,17 +169,17 @@ export class GameAppVersionDefinition<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppVersionDefinition
+   * @tags GameAppVersionDefinition
    * @name GameAppVersionDefinitionUpdatePost
    * @summary 更新
-   * @request POST:/api/gameAppVersionDefinition/update
+   * @request POST:/api/GameAppVersionDefinition/Update
    */
   gameAppVersionDefinitionUpdatePost = (
     data: UpdateGameAppVersionDefinitionRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppVersionDefinitionUpdatePostData, any>({
-      path: `/api/gameAppVersionDefinition/update`,
+      path: `/api/GameAppVersionDefinition/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

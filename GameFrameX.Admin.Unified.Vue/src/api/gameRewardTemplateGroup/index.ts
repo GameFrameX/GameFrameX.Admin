@@ -38,17 +38,17 @@ export class GameRewardTemplateGroup<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameRewardTemplateGroup
+   * @tags GameRewardTemplateGroup
    * @name GameRewardTemplateGroupAddPost
    * @summary 新增
-   * @request POST:/api/gameRewardTemplateGroup/add
+   * @request POST:/api/GameRewardTemplateGroup/Add
    */
   gameRewardTemplateGroupAddPost = (
     data: AddGameRewardTemplateGroupEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameRewardTemplateGroupAddPostData, any>({
-      path: `/api/gameRewardTemplateGroup/add`,
+      path: `/api/GameRewardTemplateGroup/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -59,17 +59,17 @@ export class GameRewardTemplateGroup<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameRewardTemplateGroup
+   * @tags GameRewardTemplateGroup
    * @name GameRewardTemplateGroupDeletePost
    * @summary 删除
-   * @request POST:/api/gameRewardTemplateGroup/delete
+   * @request POST:/api/GameRewardTemplateGroup/Delete
    */
   gameRewardTemplateGroupDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameRewardTemplateGroupDeletePostData, any>({
-      path: `/api/gameRewardTemplateGroup/delete`,
+      path: `/api/GameRewardTemplateGroup/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -79,10 +79,10 @@ export class GameRewardTemplateGroup<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameRewardTemplateGroup
+   * @tags GameRewardTemplateGroup
    * @name GameRewardTemplateGroupDetailGet
    * @summary 详情
-   * @request GET:/api/gameRewardTemplateGroup/detail
+   * @request GET:/api/GameRewardTemplateGroup/Detail
    */
   gameRewardTemplateGroupDetailGet = (
     query: {
@@ -96,7 +96,7 @@ export class GameRewardTemplateGroup<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameRewardTemplateGroupDetailGetData, any>({
-      path: `/api/gameRewardTemplateGroup/detail`,
+      path: `/api/GameRewardTemplateGroup/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -106,17 +106,17 @@ export class GameRewardTemplateGroup<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameRewardTemplateGroup
+   * @tags GameRewardTemplateGroup
    * @name GameRewardTemplateGroupPagePost
    * @summary 分页查询
-   * @request POST:/api/gameRewardTemplateGroup/page
+   * @request POST:/api/GameRewardTemplateGroup/Page
    */
   gameRewardTemplateGroupPagePost = (
     data: PageGameRewardTemplateGroupEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameRewardTemplateGroupPagePostData, any>({
-      path: `/api/gameRewardTemplateGroup/page`,
+      path: `/api/GameRewardTemplateGroup/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -127,16 +127,16 @@ export class GameRewardTemplateGroup<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameRewardTemplateGroup
+   * @tags GameRewardTemplateGroup
    * @name GameRewardTemplateGroupSelectPost
-   * @request POST:/api/gameRewardTemplateGroup/select
+   * @request POST:/api/GameRewardTemplateGroup/Select
    */
   gameRewardTemplateGroupSelectPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameRewardTemplateGroupSelectPostData, any>({
-      path: `/api/gameRewardTemplateGroup/select`,
+      path: `/api/GameRewardTemplateGroup/Select`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -147,17 +147,17 @@ export class GameRewardTemplateGroup<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameRewardTemplateGroup
+   * @tags GameRewardTemplateGroup
    * @name GameRewardTemplateGroupSelectStringPost
    * @summary 获取选择器列表（字符串 ID）
-   * @request POST:/api/gameRewardTemplateGroup/selectString
+   * @request POST:/api/GameRewardTemplateGroup/SelectString
    */
   gameRewardTemplateGroupSelectStringPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameRewardTemplateGroupSelectStringPostData, any>({
-      path: `/api/gameRewardTemplateGroup/selectString`,
+      path: `/api/GameRewardTemplateGroup/SelectString`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -168,17 +168,17 @@ export class GameRewardTemplateGroup<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameRewardTemplateGroup
+   * @tags GameRewardTemplateGroup
    * @name GameRewardTemplateGroupUpdatePost
    * @summary 更新
-   * @request POST:/api/gameRewardTemplateGroup/update
+   * @request POST:/api/GameRewardTemplateGroup/Update
    */
   gameRewardTemplateGroupUpdatePost = (
     data: UpdateGameRewardTemplateGroupEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameRewardTemplateGroupUpdatePostData, any>({
-      path: `/api/gameRewardTemplateGroup/update`,
+      path: `/api/GameRewardTemplateGroup/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

@@ -14,7 +14,7 @@ import {
   DeleteMenuRequest,
   GlobalMenuAddPostData,
   GlobalMenuDeletePostData,
-  GlobalMenuEndpointPermissionMapAsyncGetData,
+  GlobalMenuEndpointPermissionMapGetData,
   GlobalMenuListGetData,
   GlobalMenuLoginMenuTreeGetData,
   GlobalMenuOwnButtonPermListGetData,
@@ -39,14 +39,14 @@ export class GlobalMenu<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalMenu
+   * @tags GlobalMenu
    * @name GlobalMenuAddPost
    * @summary 增加菜单
-   * @request POST:/api/globalMenu/add
+   * @request POST:/api/GlobalMenu/Add
    */
   globalMenuAddPost = (data: AddMenuRequest, params: RequestParams = {}) =>
     this.http.request<GlobalMenuAddPostData, any>({
-      path: `/api/globalMenu/add`,
+      path: `/api/GlobalMenu/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -56,17 +56,17 @@ export class GlobalMenu<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalMenu
+   * @tags GlobalMenu
    * @name GlobalMenuDeletePost
    * @summary 删除菜单
-   * @request POST:/api/globalMenu/delete
+   * @request POST:/api/GlobalMenu/Delete
    */
   globalMenuDeletePost = (
     data: DeleteMenuRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalMenuDeletePostData, any>({
-      path: `/api/globalMenu/delete`,
+      path: `/api/GlobalMenu/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -76,14 +76,14 @@ export class GlobalMenu<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalMenu
-   * @name GlobalMenuEndpointPermissionMapAsyncGet
+   * @tags GlobalMenu
+   * @name GlobalMenuEndpointPermissionMapGet
    * @summary 获取端点权限目录：(HttpMethod, RoutePath) → GameFrameX.Core.Authorization.EndpointPermissionEntry。 由 `ApiEndpointCatalogSync` 启动时构建并预热；此处请求期按需返回缓存，缓存缺失则即时重建。
-   * @request GET:/api/globalMenu/endpointPermissionMapAsync
+   * @request GET:/api/GlobalMenu/EndpointPermissionMap
    */
-  globalMenuEndpointPermissionMapAsyncGet = (params: RequestParams = {}) =>
-    this.http.request<GlobalMenuEndpointPermissionMapAsyncGetData, any>({
-      path: `/api/globalMenu/endpointPermissionMapAsync`,
+  globalMenuEndpointPermissionMapGet = (params: RequestParams = {}) =>
+    this.http.request<GlobalMenuEndpointPermissionMapGetData, any>({
+      path: `/api/GlobalMenu/EndpointPermissionMap`,
       method: "GET",
       format: "json",
       ...params,
@@ -92,10 +92,10 @@ export class GlobalMenu<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalMenu
+   * @tags GlobalMenu
    * @name GlobalMenuListGet
    * @summary 获取菜单列表
-   * @request GET:/api/globalMenu/list
+   * @request GET:/api/GlobalMenu/List
    */
   globalMenuListGet = (
     query?: {
@@ -107,7 +107,7 @@ export class GlobalMenu<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalMenuListGetData, any>({
-      path: `/api/globalMenu/list`,
+      path: `/api/GlobalMenu/List`,
       method: "GET",
       query: query,
       format: "json",
@@ -117,10 +117,10 @@ export class GlobalMenu<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalMenu
+   * @tags GlobalMenu
    * @name GlobalMenuLoginMenuTreeGet
    * @summary 获取登录菜单树；角色编辑器可请求指定用途下本人已持有的动作。
-   * @request GET:/api/globalMenu/loginMenuTree
+   * @request GET:/api/GlobalMenu/LoginMenuTree
    */
   globalMenuLoginMenuTreeGet = (
     query?: {
@@ -130,7 +130,7 @@ export class GlobalMenu<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalMenuLoginMenuTreeGetData, any>({
-      path: `/api/globalMenu/loginMenuTree`,
+      path: `/api/GlobalMenu/LoginMenuTree`,
       method: "GET",
       query: query,
       format: "json",
@@ -140,14 +140,14 @@ export class GlobalMenu<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalMenu
+   * @tags GlobalMenu
    * @name GlobalMenuOwnButtonPermListGet
    * @summary 获取当前应用与平台的实时按钮集合，不跨应用复用账号缓存。
-   * @request GET:/api/globalMenu/ownButtonPermList
+   * @request GET:/api/GlobalMenu/OwnButtonPermList
    */
   globalMenuOwnButtonPermListGet = (params: RequestParams = {}) =>
     this.http.request<GlobalMenuOwnButtonPermListGetData, any>({
-      path: `/api/globalMenu/ownButtonPermList`,
+      path: `/api/GlobalMenu/OwnButtonPermList`,
       method: "GET",
       format: "json",
       ...params,
@@ -156,14 +156,14 @@ export class GlobalMenu<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalMenu
+   * @tags GlobalMenu
    * @name GlobalMenuOwnMenuIdListGet
    * @summary 获取本人当前应用及平台的实时合法菜单Id集合；成员撤权在下一次请求生效。
-   * @request GET:/api/globalMenu/ownMenuIdList
+   * @request GET:/api/GlobalMenu/OwnMenuIdList
    */
   globalMenuOwnMenuIdListGet = (params: RequestParams = {}) =>
     this.http.request<GlobalMenuOwnMenuIdListGetData, any>({
-      path: `/api/globalMenu/ownMenuIdList`,
+      path: `/api/GlobalMenu/OwnMenuIdList`,
       method: "GET",
       format: "json",
       ...params,
@@ -172,17 +172,17 @@ export class GlobalMenu<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalMenu
+   * @tags GlobalMenu
    * @name GlobalMenuUpdatePost
    * @summary 更新菜单
-   * @request POST:/api/globalMenu/update
+   * @request POST:/api/GlobalMenu/Update
    */
   globalMenuUpdatePost = (
     data: UpdateMenuRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalMenuUpdatePostData, any>({
-      path: `/api/globalMenu/update`,
+      path: `/api/GlobalMenu/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -193,7 +193,7 @@ export class GlobalMenu<SecurityDataType = unknown> {
 
 export const globalMenuAddPost = (...args: Parameters<InstanceType<typeof GlobalMenu>['globalMenuAddPost']>) => getAPI(GlobalMenu).globalMenuAddPost(...args);
 export const globalMenuDeletePost = (...args: Parameters<InstanceType<typeof GlobalMenu>['globalMenuDeletePost']>) => getAPI(GlobalMenu).globalMenuDeletePost(...args);
-export const globalMenuEndpointPermissionMapAsyncGet = (...args: Parameters<InstanceType<typeof GlobalMenu>['globalMenuEndpointPermissionMapAsyncGet']>) => getAPI(GlobalMenu).globalMenuEndpointPermissionMapAsyncGet(...args);
+export const globalMenuEndpointPermissionMapGet = (...args: Parameters<InstanceType<typeof GlobalMenu>['globalMenuEndpointPermissionMapGet']>) => getAPI(GlobalMenu).globalMenuEndpointPermissionMapGet(...args);
 export const globalMenuListGet = (...args: Parameters<InstanceType<typeof GlobalMenu>['globalMenuListGet']>) => getAPI(GlobalMenu).globalMenuListGet(...args);
 export const globalMenuLoginMenuTreeGet = (...args: Parameters<InstanceType<typeof GlobalMenu>['globalMenuLoginMenuTreeGet']>) => getAPI(GlobalMenu).globalMenuLoginMenuTreeGet(...args);
 export const globalMenuOwnButtonPermListGet = (...args: Parameters<InstanceType<typeof GlobalMenu>['globalMenuOwnButtonPermListGet']>) => getAPI(GlobalMenu).globalMenuOwnButtonPermListGet(...args);

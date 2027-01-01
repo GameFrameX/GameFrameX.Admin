@@ -29,17 +29,17 @@ export class GlobalPlatform<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalPlatform
+   * @tags GlobalPlatform
    * @name GlobalPlatformSelectPost
    * @summary 获取平台选择器列表
-   * @request POST:/api/globalPlatform/select
+   * @request POST:/api/GlobalPlatform/Select
    */
   globalPlatformSelectPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalPlatformSelectPostData, any>({
-      path: `/api/globalPlatform/select`,
+      path: `/api/GlobalPlatform/Select`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -50,17 +50,17 @@ export class GlobalPlatform<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalPlatform
+   * @tags GlobalPlatform
    * @name GlobalPlatformSelectStringPost
    * @summary 获取平台选择器列表（字符串 ID）
-   * @request POST:/api/globalPlatform/selectString
+   * @request POST:/api/GlobalPlatform/SelectString
    */
   globalPlatformSelectStringPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalPlatformSelectStringPostData, any>({
-      path: `/api/globalPlatform/selectString`,
+      path: `/api/GlobalPlatform/SelectString`,
       method: "POST",
       body: data,
       type: ContentType.Json,

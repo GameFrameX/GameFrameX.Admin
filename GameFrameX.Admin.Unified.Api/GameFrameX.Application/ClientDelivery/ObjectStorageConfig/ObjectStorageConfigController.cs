@@ -35,19 +35,17 @@ public sealed class ObjectStorageConfigController : BaseController
     }
 
     /// <summary>获取所有支持的存储提供商清单。</summary>
-    [ActionName("providers")]
     [HttpGet]
     [DisplayName("获取所有支持的存储提供商清单。")]
-    public List<ObjectStorageProviderItem> GetProviders()
+    public List<ObjectStorageProviderItem> Providers()
     {
         return _service.GetProviders();
     }
 
     /// <summary>获取指定提供商的配置字段 Schema。</summary>
-    [ActionName("schema")]
     [HttpGet]
     [DisplayName("获取指定提供商的配置字段 Schema。")]
-    public ObjectStorageConfigSchema GetSchema([FromQuery] string provider)
+    public ObjectStorageConfigSchema Schema([FromQuery] string provider)
     {
         return _service.GetSchema(provider);
     }
@@ -78,11 +76,10 @@ public sealed class ObjectStorageConfigController : BaseController
     }
 
     /// <summary>详情</summary>
-    [ActionName("detail")]
     [HttpGet]
     [DisplayName("详情")]
     [ApplicationReadAction]
-    public Task<ObjectStorageConfigResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public Task<ObjectStorageConfigResponse> DetailAsync([FromQuery] BaseIdRequest input)
     {
         return _service.GetAsync(input);
     }

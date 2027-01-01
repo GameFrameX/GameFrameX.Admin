@@ -214,7 +214,7 @@ export async function signIn(page: Page, account: string, password: string, land
   await page.goto('/#/login');
   await page.locator('#login-account').fill(account);
   await page.locator('#login-password').fill(password);
-  const pending = waitForApiResponse(page, 'systemAuth/login');
+  const pending = waitForApiResponse(page, 'SystemAuth/Login');
   await page.locator('.login-submit').click();
   const envelope = await expectApiSuccess(await pending);
   const token: unknown = envelope.data?.accessToken ?? envelope.data?.AccessToken;
@@ -236,7 +236,7 @@ export async function selectTestApplication(page: Page, name = process.env.E2E_A
   await expect(selector).toBeEnabled({ timeout: 30_000 });
   if ((await selector.innerText()).trim() !== name) {
     await selector.click();
-    const pending = waitForApiResponse(page, 'globalMenu/loginMenuTree', 'GET', async response =>
+    const pending = waitForApiResponse(page, 'GlobalMenu/LoginMenuTree', 'GET', async response =>
       !!(await response.request().headerValue('x-application-id')));
     await page.getByRole('option', { name, exact: true }).click();
     const response = await pending;
@@ -256,7 +256,7 @@ export async function navigateApplicationAudit(page: Page, kind: string): Promis
 export async function openPlatformJobs(page: Page): Promise<void> {
   await navigateByMenu(page, '任务调度', '系统');
   const platform = page.getByRole('button', { name: '查看平台作业', exact: true });
-  const response = waitForApiResponse(page, 'globalSystemJob/page');
+  const response = waitForApiResponse(page, 'GlobalSystemJob/Page');
   await platform.click();
   const result = await response;
   expect(result.status()).toBe(200);

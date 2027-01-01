@@ -29,14 +29,14 @@ export class GlobalLogVisit<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalLogVisit
+   * @tags GlobalLogVisit
    * @name GlobalLogVisitClearPost
    * @summary 清空当前入口内有来源读取权的日志；未知和其他范围记录保留。
-   * @request POST:/api/globalLogVisit/clear
+   * @request POST:/api/GlobalLogVisit/Clear
    */
   globalLogVisitClearPost = (params: RequestParams = {}) =>
     this.http.request<GlobalLogVisitClearPostData, any>({
-      path: `/api/globalLogVisit/clear`,
+      path: `/api/GlobalLogVisit/Clear`,
       method: "POST",
       format: "json",
       ...params,
@@ -45,14 +45,14 @@ export class GlobalLogVisit<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalLogVisit
+   * @tags GlobalLogVisit
    * @name GlobalLogVisitPagePost
    * @summary 获取日志分页列表
-   * @request POST:/api/globalLogVisit/page
+   * @request POST:/api/GlobalLogVisit/Page
    */
   globalLogVisitPagePost = (data: PageLogRequest, params: RequestParams = {}) =>
     this.http.request<GlobalLogVisitPagePostData, any>({
-      path: `/api/globalLogVisit/page`,
+      path: `/api/GlobalLogVisit/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,

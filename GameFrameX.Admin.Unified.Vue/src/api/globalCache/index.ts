@@ -29,10 +29,10 @@ export class GlobalCache<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalCache
+   * @tags GlobalCache
    * @name GlobalCacheDeletePost
    * @summary 删除仅限平台命名空间，不允许空前缀扩大范围。
-   * @request POST:/api/globalCache/delete
+   * @request POST:/api/GlobalCache/Delete
    */
   globalCacheDeletePost = (
     query?: {
@@ -41,7 +41,7 @@ export class GlobalCache<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalCacheDeletePostData, any>({
-      path: `/api/globalCache/delete`,
+      path: `/api/GlobalCache/Delete`,
       method: "POST",
       query: query,
       format: "json",
@@ -51,10 +51,10 @@ export class GlobalCache<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalCache
+   * @tags GlobalCache
    * @name GlobalCacheDeleteByPreKeyPost
    * @summary 按前缀清理时先限定平台范围。
-   * @request POST:/api/globalCache/deleteByPreKey
+   * @request POST:/api/GlobalCache/DeleteByPreKey
    */
   globalCacheDeleteByPreKeyPost = (
     query?: {
@@ -63,7 +63,7 @@ export class GlobalCache<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalCacheDeleteByPreKeyPostData, any>({
-      path: `/api/globalCache/deleteByPreKey`,
+      path: `/api/GlobalCache/DeleteByPreKey`,
       method: "POST",
       query: query,
       format: "json",
@@ -73,14 +73,14 @@ export class GlobalCache<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalCache
+   * @tags GlobalCache
    * @name GlobalCacheKeyListGet
    * @summary 键名检索不包括应用、会话或未分类缓存。
-   * @request GET:/api/globalCache/keyList
+   * @request GET:/api/GlobalCache/KeyList
    */
   globalCacheKeyListGet = (params: RequestParams = {}) =>
     this.http.request<GlobalCacheKeyListGetData, any>({
-      path: `/api/globalCache/keyList`,
+      path: `/api/GlobalCache/KeyList`,
       method: "GET",
       format: "json",
       ...params,
@@ -89,17 +89,17 @@ export class GlobalCache<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalCache
+   * @tags GlobalCache
    * @name GlobalCacheKeysByPrefixKeyGet
    * @summary 指定前缀必须保留完整平台命名空间。
-   * @request GET:/api/globalCache/keysByPrefixKey/{prefixKey}
+   * @request GET:/api/GlobalCache/KeysByPrefixKey/{prefixKey}
    */
   globalCacheKeysByPrefixKeyGet = (
     prefixKey: string,
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalCacheKeysByPrefixKeyGetData, any>({
-      path: `/api/globalCache/keysByPrefixKey/${prefixKey}`,
+      path: `/api/GlobalCache/KeysByPrefixKey/${prefixKey}`,
       method: "GET",
       format: "json",
       ...params,
@@ -108,14 +108,14 @@ export class GlobalCache<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalCache
+   * @tags GlobalCache
    * @name GlobalCacheValueGet
    * @summary 平台权限不能下载应用缓存的值。
-   * @request GET:/api/globalCache/value/{key}
+   * @request GET:/api/GlobalCache/Value/{key}
    */
   globalCacheValueGet = (key: string, params: RequestParams = {}) =>
     this.http.request<GlobalCacheValueGetData, any>({
-      path: `/api/globalCache/value/${key}`,
+      path: `/api/GlobalCache/Value/${key}`,
       method: "GET",
       format: "json",
       ...params,

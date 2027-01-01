@@ -103,8 +103,8 @@ export async function readApiRecords(page: Page): Promise<ApiRecord[]> {
 export function apiAnomalies(records: ApiRecord[]): ApiRecord[] {
   return records.filter(
     (record) =>
-      !record.url.includes('sysAuth') &&
-      !record.url.includes('loginMenuTree') &&
+      !record.url.includes('SystemAuth') &&
+      !record.url.includes('LoginMenuTree') &&
       (record.status >= 400 || (record.code !== null && record.code !== 0)),
   );
 }
@@ -256,12 +256,12 @@ async function probeAddDialog(page: Page, report: LeafReport, issues: string[]):
       await sleep(900);
       const newRecords = (await readApiRecords(page)).slice(recordsBefore);
       const writeFired = newRecords.some(
-        (record) => /\/(add|update|edit|save)/.test(record.url) && !/page|select|list|detail/.test(record.url),
+        (record) => /\/(Add|Update|Edit|Save)/.test(record.url) && !/Page|Select|List|Detail/.test(record.url),
       );
       const stillOpen = await dialog.isVisible().catch(() => false);
       report.addValidationBlocked = !writeFired && stillOpen;
       if (!report.addValidationBlocked) {
-        const accepted = newRecords.some((record) => record.code === 0 && /\/(add|update)/.test(record.url));
+        const accepted = newRecords.some((record) => record.code === 0 && /\/(Add|Update)/.test(record.url));
         issues.push(
           `${report.leaf}: 新增空表单提交未被拦截（${writeFired ? '发出了写请求' : '弹窗被关闭'}${accepted ? '且后端接受了空数据' : ''}）`,
         );
@@ -322,7 +322,7 @@ async function probeEditFormValidation(page: Page, report: LeafReport, issues: s
   await sleep(900);
   const newRecords = (await readApiRecords(page)).slice(recordsBefore);
   const writeFired = newRecords.some(
-    (record) => /\/(add|update|edit|save)/.test(record.url) && !/page|select|list|detail/.test(record.url),
+    (record) => /\/(Add|Update|Edit|Save)/.test(record.url) && !/Page|Select|List|Detail/.test(record.url),
   );
   const stillOpen = await dialog.isVisible().catch(() => false);
   report.editValidationBlocked = !writeFired && stillOpen;

@@ -16,16 +16,16 @@ async function signInAsAuditor(page: Page, kind: string) {
 }
 
 async function auditPage(page: Page, scope: 'application' | 'global') {
-  const endpoint = scope === 'application' ? 'logOperation' : 'globalLogOperation';
-  const response = waitForApiResponse(page, `${endpoint}/page`);
+  const endpoint = scope === 'application' ? 'LogOperation' : 'GlobalLogOperation';
+  const response = waitForApiResponse(page, `${endpoint}/Page`);
   await navigateByMenu(page, scope === 'application' ? '应用审计' : '全局审计', '审计');
   expect((await response).status()).toBe(200);
   await expect(page.getByRole('heading', { name: scope === 'application' ? '应用审计' : '全局审计', exact: true })).toBeVisible();
 }
 async function filter(page: Page, scope: 'application' | 'global', keyword = 'AUDITUI-') {
   await page.locator('.audit-page input').first().fill(keyword);
-  const endpoint = scope === 'application' ? 'logOperation' : 'globalLogOperation';
-  const response = waitForApiResponse(page, `${endpoint}/page`);
+  const endpoint = scope === 'application' ? 'LogOperation' : 'GlobalLogOperation';
+  const response = waitForApiResponse(page, `${endpoint}/Page`);
   await page.getByRole('button', { name: '查询', exact: true }).click();
   const result = await response;
   expect(result.status()).toBe(200);
@@ -33,8 +33,8 @@ async function filter(page: Page, scope: 'application' | 'global', keyword = 'AU
   return result;
 }
 async function exportScope(page: Page, scope: 'application' | 'global', visible: string, hidden: string[], output: string) {
-  const endpoint = scope === 'application' ? 'logOperation' : 'globalLogOperation';
-  const response = waitForApiResponse(page, `${endpoint}/export`);
+  const endpoint = scope === 'application' ? 'LogOperation' : 'GlobalLogOperation';
+  const response = waitForApiResponse(page, `${endpoint}/Export`);
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: '导出', exact: true }).click();
   const result = await response;
@@ -158,17 +158,17 @@ test('应用审计：A 的真实响应延迟至 B 查询后返回，不覆盖 B'
   await selectTestApplication(page, 'Audit UI A', required('A'));
   await auditPage(page, 'application');
   await filter(page, 'application');
-  const bLoaded = waitForApiResponse(page, 'logOperation/page', 'POST', response =>
+  const bLoaded = waitForApiResponse(page, 'LogOperation/Page', 'POST', response =>
     response.request().headers()['x-application-id'] === required('B')
     && response.request().postDataJSON().searchKey === 'AUDITUI-');
-  await page.route('**/api/logOperation/page', async route => {
+  await page.route('**/api/LogOperation/Page', async route => {
     if (route.request().headers()['x-application-id'] !== required('A')) { await route.continue(); return; }
     const response = await route.fetch();
     expect(response.status()).toBe(200);
     await bLoaded;
     await route.fulfill({ response });
   });
-  const requested = page.waitForRequest(request => request.url().includes('/api/logOperation/page') && request.headers()['x-application-id'] === required('A'));
+  const requested = page.waitForRequest(request => request.url().includes('/api/LogOperation/Page') && request.headers()['x-application-id'] === required('A'));
   await page.getByRole('button', { name: '查询', exact: true }).click();
   await requested;
   await selectTestApplication(page, 'Audit UI B', required('B'));
@@ -190,15 +190,15 @@ test('撤权：第二会话真实成员菜单撤销 A，既有审计会话拒绝
   await selectTestApplication(owner, 'Audit UI A', required('A'));
   await navigateByMenu(owner, '应用成员', '系统');
   await owner.getByLabel('后台账号', { exact: true }).fill(required('APP_ACCOUNT'));
-  const loaded = waitForApiResponse(owner, 'applicationMember/page');
+  const loaded = waitForApiResponse(owner, 'ApplicationMember/Page');
   await owner.getByRole('button', { name: '查询', exact: true }).click();
   expect((await loaded).status()).toBe(200);
   await owner.getByRole('row').filter({ hasText: required('APP_ACCOUNT') }).getByRole('button', { name: '撤销成员授权', exact: true }).click();
-  const revoked = waitForApiResponse(owner, 'applicationMember/revoke');
+  const revoked = waitForApiResponse(owner, 'ApplicationMember/Revoke');
   await owner.locator('.p-confirmdialog:visible').getByRole('button', { name: /确定|确认/ }).click();
   expect((await revoked).status()).toBe(200);
   await shot(owner, 'audit-membership-revoked-through-menu');
-  const denied = waitForApiResponse(page, 'logOperation/page');
+  const denied = waitForApiResponse(page, 'LogOperation/Page');
   await page.getByRole('button', { name: '查询', exact: true }).click();
   expect((await denied).status()).toBe(404);
   await expect(page.locator('.audit-page .p-datatable-tbody')).toHaveCount(0);

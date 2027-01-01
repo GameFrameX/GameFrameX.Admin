@@ -26,17 +26,17 @@ export class OnlineAuditSearch<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags onlineAuditSearch
+   * @tags OnlineAuditSearch
    * @name OnlineAuditSearchPagePost
    * @summary 本地按时间倒序、主键升序在数据库续读。远端声明跨页时间降序时，读过归并窗口的末秒即可停止；未声明时读取至耗尽。
-   * @request POST:/api/onlineAuditSearch/page
+   * @request POST:/api/OnlineAuditSearch/Page
    */
   onlineAuditSearchPagePost = (
     data: PageOnlineAuditSearchRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<OnlineAuditSearchPagePostData, any>({
-      path: `/api/onlineAuditSearch/page`,
+      path: `/api/OnlineAuditSearch/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,

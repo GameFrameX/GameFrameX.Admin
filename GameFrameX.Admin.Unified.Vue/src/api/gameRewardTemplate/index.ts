@@ -40,17 +40,17 @@ export class GameRewardTemplate<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameRewardTemplate
+   * @tags GameRewardTemplate
    * @name GameRewardTemplateAddPost
    * @summary 新增
-   * @request POST:/api/gameRewardTemplate/add
+   * @request POST:/api/GameRewardTemplate/Add
    */
   gameRewardTemplateAddPost = (
     data: AddGameRewardTemplateEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameRewardTemplateAddPostData, any>({
-      path: `/api/gameRewardTemplate/add`,
+      path: `/api/GameRewardTemplate/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -61,17 +61,17 @@ export class GameRewardTemplate<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameRewardTemplate
+   * @tags GameRewardTemplate
    * @name GameRewardTemplateCopySnapshotPost
    * @summary 复制当前模板奖励快照。业务侧应保存返回的 JSON 快照，而不是运行时引用模板。
-   * @request POST:/api/gameRewardTemplate/copySnapshot
+   * @request POST:/api/GameRewardTemplate/CopySnapshot
    */
   gameRewardTemplateCopySnapshotPost = (
     data: GameRewardTemplateSnapshotRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameRewardTemplateCopySnapshotPostData, any>({
-      path: `/api/gameRewardTemplate/copySnapshot`,
+      path: `/api/GameRewardTemplate/CopySnapshot`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -82,17 +82,17 @@ export class GameRewardTemplate<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameRewardTemplate
+   * @tags GameRewardTemplate
    * @name GameRewardTemplateDeletePost
    * @summary 删除
-   * @request POST:/api/gameRewardTemplate/delete
+   * @request POST:/api/GameRewardTemplate/Delete
    */
   gameRewardTemplateDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameRewardTemplateDeletePostData, any>({
-      path: `/api/gameRewardTemplate/delete`,
+      path: `/api/GameRewardTemplate/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -102,10 +102,10 @@ export class GameRewardTemplate<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameRewardTemplate
+   * @tags GameRewardTemplate
    * @name GameRewardTemplateDetailGet
    * @summary 详情
-   * @request GET:/api/gameRewardTemplate/detail
+   * @request GET:/api/GameRewardTemplate/Detail
    */
   gameRewardTemplateDetailGet = (
     query: {
@@ -119,7 +119,7 @@ export class GameRewardTemplate<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameRewardTemplateDetailGetData, any>({
-      path: `/api/gameRewardTemplate/detail`,
+      path: `/api/GameRewardTemplate/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -129,17 +129,17 @@ export class GameRewardTemplate<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameRewardTemplate
+   * @tags GameRewardTemplate
    * @name GameRewardTemplatePagePost
    * @summary 分页查询
-   * @request POST:/api/gameRewardTemplate/page
+   * @request POST:/api/GameRewardTemplate/Page
    */
   gameRewardTemplatePagePost = (
     data: PageGameRewardTemplateEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameRewardTemplatePagePostData, any>({
-      path: `/api/gameRewardTemplate/page`,
+      path: `/api/GameRewardTemplate/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -150,17 +150,17 @@ export class GameRewardTemplate<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameRewardTemplate
+   * @tags GameRewardTemplate
    * @name GameRewardTemplateSelectPost
    * @summary 获取主库中启用的奖励模板。
-   * @request POST:/api/gameRewardTemplate/select
+   * @request POST:/api/GameRewardTemplate/Select
    */
   gameRewardTemplateSelectPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameRewardTemplateSelectPostData, any>({
-      path: `/api/gameRewardTemplate/select`,
+      path: `/api/GameRewardTemplate/Select`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -171,17 +171,17 @@ export class GameRewardTemplate<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameRewardTemplate
+   * @tags GameRewardTemplate
    * @name GameRewardTemplateSelectStringPost
    * @summary 获取选择器列表（字符串 ID）
-   * @request POST:/api/gameRewardTemplate/selectString
+   * @request POST:/api/GameRewardTemplate/SelectString
    */
   gameRewardTemplateSelectStringPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameRewardTemplateSelectStringPostData, any>({
-      path: `/api/gameRewardTemplate/selectString`,
+      path: `/api/GameRewardTemplate/SelectString`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -192,17 +192,17 @@ export class GameRewardTemplate<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameRewardTemplate
+   * @tags GameRewardTemplate
    * @name GameRewardTemplateUpdatePost
    * @summary 更新
-   * @request POST:/api/gameRewardTemplate/update
+   * @request POST:/api/GameRewardTemplate/Update
    */
   gameRewardTemplateUpdatePost = (
     data: UpdateGameRewardTemplateEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameRewardTemplateUpdatePostData, any>({
-      path: `/api/gameRewardTemplate/update`,
+      path: `/api/GameRewardTemplate/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

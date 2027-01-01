@@ -27,14 +27,14 @@ export class PlatformPasswordPolicyConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags platformPasswordPolicyConfig
+   * @tags PlatformPasswordPolicyConfig
    * @name PlatformPasswordPolicyConfigDetailPost
    * @summary 获取平台密码策略配置详情。仅返回 strongPassword/passwordStrengthValidation/passwordStrengthValidationMsg， 不包含任何 Cryptogram 密钥。
-   * @request POST:/api/platformPasswordPolicyConfig/detail
+   * @request POST:/api/PlatformPasswordPolicyConfig/Detail
    */
   platformPasswordPolicyConfigDetailPost = (params: RequestParams = {}) =>
     this.http.request<PlatformPasswordPolicyConfigDetailPostData, any>({
-      path: `/api/platformPasswordPolicyConfig/detail`,
+      path: `/api/PlatformPasswordPolicyConfig/Detail`,
       method: "POST",
       format: "json",
       ...params,
@@ -43,17 +43,17 @@ export class PlatformPasswordPolicyConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags platformPasswordPolicyConfig
+   * @tags PlatformPasswordPolicyConfig
    * @name PlatformPasswordPolicyConfigUpdatePost
    * @summary 保存平台密码策略配置。CAS 乐观锁冲突重试；成功后刷新同 Host 快照并镜像同步 CryptogramUtility 密码策略静态属性， 后续 UserService.ChangePwdAsync 立即按新规则校验。
-   * @request POST:/api/platformPasswordPolicyConfig/update
+   * @request POST:/api/PlatformPasswordPolicyConfig/Update
    */
   platformPasswordPolicyConfigUpdatePost = (
     data: PlatformPasswordPolicyConfigUpdateRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<PlatformPasswordPolicyConfigUpdatePostData, any>({
-      path: `/api/platformPasswordPolicyConfig/update`,
+      path: `/api/PlatformPasswordPolicyConfig/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

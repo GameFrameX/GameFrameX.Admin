@@ -37,17 +37,17 @@ export class ClientApiPolicy<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags clientApiPolicy
+   * @tags ClientApiPolicy
    * @name ClientApiPolicyAddPost
    * @summary 新增
-   * @request POST:/api/clientApiPolicy/add
+   * @request POST:/api/ClientApiPolicy/Add
    */
   clientApiPolicyAddPost = (
     data: AddClientApiPolicyRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<ClientApiPolicyAddPostData, any>({
-      path: `/api/clientApiPolicy/add`,
+      path: `/api/ClientApiPolicy/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -58,17 +58,17 @@ export class ClientApiPolicy<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags clientApiPolicy
+   * @tags ClientApiPolicy
    * @name ClientApiPolicyDeletePost
    * @summary 删除
-   * @request POST:/api/clientApiPolicy/delete
+   * @request POST:/api/ClientApiPolicy/Delete
    */
   clientApiPolicyDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<ClientApiPolicyDeletePostData, any>({
-      path: `/api/clientApiPolicy/delete`,
+      path: `/api/ClientApiPolicy/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -78,10 +78,10 @@ export class ClientApiPolicy<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags clientApiPolicy
+   * @tags ClientApiPolicy
    * @name ClientApiPolicyDetailGet
    * @summary 详情
-   * @request GET:/api/clientApiPolicy/detail
+   * @request GET:/api/ClientApiPolicy/Detail
    */
   clientApiPolicyDetailGet = (
     query: {
@@ -95,7 +95,7 @@ export class ClientApiPolicy<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<ClientApiPolicyDetailGetData, any>({
-      path: `/api/clientApiPolicy/detail`,
+      path: `/api/ClientApiPolicy/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -105,17 +105,17 @@ export class ClientApiPolicy<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags clientApiPolicy
+   * @tags ClientApiPolicy
    * @name ClientApiPolicyPagePost
    * @summary 分页查询
-   * @request POST:/api/clientApiPolicy/page
+   * @request POST:/api/ClientApiPolicy/Page
    */
   clientApiPolicyPagePost = (
     data: PageClientApiPolicyRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<ClientApiPolicyPagePostData, any>({
-      path: `/api/clientApiPolicy/page`,
+      path: `/api/ClientApiPolicy/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -126,17 +126,17 @@ export class ClientApiPolicy<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags clientApiPolicy
+   * @tags ClientApiPolicy
    * @name ClientApiPolicyRotatePost
    * @summary 轮换策略签名密钥：生成新 64-hex 加密落库，旧值即刻作废——该密钥纯服务端内部使用， 无双轨需求（区别于 HMAC 密钥环/票据 RSA 的租约退场模型）。 响应不回显密钥（背景已论证：任何响应均不回显明文/密文）。
-   * @request POST:/api/clientApiPolicy/rotate
+   * @request POST:/api/ClientApiPolicy/Rotate
    */
   clientApiPolicyRotatePost = (
     data: BaseIdRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<ClientApiPolicyRotatePostData, any>({
-      path: `/api/clientApiPolicy/rotate`,
+      path: `/api/ClientApiPolicy/Rotate`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -146,17 +146,17 @@ export class ClientApiPolicy<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags clientApiPolicy
+   * @tags ClientApiPolicy
    * @name ClientApiPolicyUpdatePost
    * @summary 更新
-   * @request POST:/api/clientApiPolicy/update
+   * @request POST:/api/ClientApiPolicy/Update
    */
   clientApiPolicyUpdatePost = (
     data: UpdateClientApiPolicyRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<ClientApiPolicyUpdatePostData, any>({
-      path: `/api/clientApiPolicy/update`,
+      path: `/api/ClientApiPolicy/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

@@ -69,11 +69,10 @@ public sealed class GameAppAssetPackageController : BaseController
     }
 
     /// <summary>详情</summary>
-    [ActionName("detail")]
     [HttpGet]
     [DisplayName("详情")]
     [ApplicationReadAction]
-    public Task<GameAppAssetPackageResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public Task<GameAppAssetPackageResponse> DetailAsync([FromQuery] BaseIdRequest input)
     {
         return _service.GetAsync(input);
     }

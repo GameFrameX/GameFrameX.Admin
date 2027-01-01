@@ -28,17 +28,17 @@ export class OnlineMatchTicketQuery<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags onlineMatchTicketQuery
+   * @tags OnlineMatchTicketQuery
    * @name OnlineMatchTicketQueryAbnormalPagePost
    * @summary 异常 Ticket 分页查询：按异常类别（长时间未分配/重复取消/孤儿）检索，游标翻页往返透传 Online。
-   * @request POST:/api/onlineMatchTicketQuery/abnormalPage
+   * @request POST:/api/OnlineMatchTicketQuery/AbnormalPage
    */
   onlineMatchTicketQueryAbnormalPagePost = (
     data: PageOnlineMatchAbnormalTicketRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<OnlineMatchTicketQueryAbnormalPagePostData, any>({
-      path: `/api/onlineMatchTicketQuery/abnormalPage`,
+      path: `/api/OnlineMatchTicketQuery/AbnormalPage`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -49,17 +49,17 @@ export class OnlineMatchTicketQuery<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags onlineMatchTicketQuery
+   * @tags OnlineMatchTicketQuery
    * @name OnlineMatchTicketQueryFailurePagePost
    * @summary 匹配失败原因分页查询：原因码/时间窗过滤 + 按原因码聚合摘要，游标翻页往返透传 Online。
-   * @request POST:/api/onlineMatchTicketQuery/failurePage
+   * @request POST:/api/OnlineMatchTicketQuery/FailurePage
    */
   onlineMatchTicketQueryFailurePagePost = (
     data: PageOnlineMatchFailureRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<OnlineMatchTicketQueryFailurePagePostData, any>({
-      path: `/api/onlineMatchTicketQuery/failurePage`,
+      path: `/api/OnlineMatchTicketQuery/FailurePage`,
       method: "POST",
       body: data,
       type: ContentType.Json,

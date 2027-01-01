@@ -38,17 +38,17 @@ export class GlobalDictionaryType<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalDictionaryType
+   * @tags GlobalDictionaryType
    * @name GlobalDictionaryTypeAddPost
    * @summary 添加字典类型
-   * @request POST:/api/globalDictionaryType/add
+   * @request POST:/api/GlobalDictionaryType/Add
    */
   globalDictionaryTypeAddPost = (
     data: AddDictionaryTypeRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalDictionaryTypeAddPostData, any>({
-      path: `/api/globalDictionaryType/add`,
+      path: `/api/GlobalDictionaryType/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -58,14 +58,14 @@ export class GlobalDictionaryType<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalDictionaryType
+   * @tags GlobalDictionaryType
    * @name GlobalDictionaryTypeAllDictionaryListGet
    * @summary 获取所有字典集合
-   * @request GET:/api/globalDictionaryType/allDictionaryList
+   * @request GET:/api/GlobalDictionaryType/AllDictionaryList
    */
   globalDictionaryTypeAllDictionaryListGet = (params: RequestParams = {}) =>
     this.http.request<GlobalDictionaryTypeAllDictionaryListGetData, any>({
-      path: `/api/globalDictionaryType/allDictionaryList`,
+      path: `/api/GlobalDictionaryType/AllDictionaryList`,
       method: "GET",
       format: "json",
       ...params,
@@ -74,10 +74,10 @@ export class GlobalDictionaryType<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalDictionaryType
+   * @tags GlobalDictionaryType
    * @name GlobalDictionaryTypeDataListGet
    * @summary 获取字典类型-值列表
-   * @request GET:/api/globalDictionaryType/dataList
+   * @request GET:/api/GlobalDictionaryType/DataList
    */
   globalDictionaryTypeDataListGet = (
     query: {
@@ -87,7 +87,7 @@ export class GlobalDictionaryType<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalDictionaryTypeDataListGetData, any>({
-      path: `/api/globalDictionaryType/dataList`,
+      path: `/api/GlobalDictionaryType/DataList`,
       method: "GET",
       query: query,
       format: "json",
@@ -97,17 +97,17 @@ export class GlobalDictionaryType<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalDictionaryType
+   * @tags GlobalDictionaryType
    * @name GlobalDictionaryTypeDeletePost
    * @summary 删除字典类型
-   * @request POST:/api/globalDictionaryType/delete
+   * @request POST:/api/GlobalDictionaryType/Delete
    */
   globalDictionaryTypeDeletePost = (
     data: DeleteDictionaryTypeRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalDictionaryTypeDeletePostData, any>({
-      path: `/api/globalDictionaryType/delete`,
+      path: `/api/GlobalDictionaryType/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -117,10 +117,10 @@ export class GlobalDictionaryType<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalDictionaryType
+   * @tags GlobalDictionaryType
    * @name GlobalDictionaryTypeDetailGet
    * @summary 获取字典类型详情
-   * @request GET:/api/globalDictionaryType/detail
+   * @request GET:/api/GlobalDictionaryType/Detail
    */
   globalDictionaryTypeDetailGet = (
     query: {
@@ -136,7 +136,7 @@ export class GlobalDictionaryType<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalDictionaryTypeDetailGetData, any>({
-      path: `/api/globalDictionaryType/detail`,
+      path: `/api/GlobalDictionaryType/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -146,14 +146,14 @@ export class GlobalDictionaryType<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalDictionaryType
+   * @tags GlobalDictionaryType
    * @name GlobalDictionaryTypeListGet
    * @summary 获取字典类型列表
-   * @request GET:/api/globalDictionaryType/list
+   * @request GET:/api/GlobalDictionaryType/List
    */
   globalDictionaryTypeListGet = (params: RequestParams = {}) =>
     this.http.request<GlobalDictionaryTypeListGetData, any>({
-      path: `/api/globalDictionaryType/list`,
+      path: `/api/GlobalDictionaryType/List`,
       method: "GET",
       format: "json",
       ...params,
@@ -162,17 +162,17 @@ export class GlobalDictionaryType<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalDictionaryType
+   * @tags GlobalDictionaryType
    * @name GlobalDictionaryTypePagePost
    * @summary 获取字典类型分页列表
-   * @request POST:/api/globalDictionaryType/page
+   * @request POST:/api/GlobalDictionaryType/Page
    */
   globalDictionaryTypePagePost = (
     data: PageDictionaryTypeRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalDictionaryTypePagePostData, any>({
-      path: `/api/globalDictionaryType/page`,
+      path: `/api/GlobalDictionaryType/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -183,17 +183,17 @@ export class GlobalDictionaryType<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalDictionaryType
+   * @tags GlobalDictionaryType
    * @name GlobalDictionaryTypeSetStatusPost
    * @summary 修改字典类型状态
-   * @request POST:/api/globalDictionaryType/setStatus
+   * @request POST:/api/GlobalDictionaryType/SetStatus
    */
   globalDictionaryTypeSetStatusPost = (
     data: DictionaryTypeRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalDictionaryTypeSetStatusPostData, any>({
-      path: `/api/globalDictionaryType/setStatus`,
+      path: `/api/GlobalDictionaryType/SetStatus`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -203,17 +203,17 @@ export class GlobalDictionaryType<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalDictionaryType
+   * @tags GlobalDictionaryType
    * @name GlobalDictionaryTypeUpdatePost
    * @summary 更新字典类型
-   * @request POST:/api/globalDictionaryType/update
+   * @request POST:/api/GlobalDictionaryType/Update
    */
   globalDictionaryTypeUpdatePost = (
     data: UpdateDictionaryTypeRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalDictionaryTypeUpdatePostData, any>({
-      path: `/api/globalDictionaryType/update`,
+      path: `/api/GlobalDictionaryType/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

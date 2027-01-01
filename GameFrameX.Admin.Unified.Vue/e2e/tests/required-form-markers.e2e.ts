@@ -77,7 +77,7 @@ test('编辑游戏物品时清空名称会显示校验错误且不发送更新�
 
   const updateRequests: string[] = [];
   page.on('request', request => {
-    if (new URL(request.url()).pathname.endsWith('/gameGoods/update')) {
+    if (new URL(request.url()).pathname.endsWith('/GameGoods/Update')) {
       updateRequests.push(request.method());
     }
   });
@@ -342,7 +342,7 @@ async function assertProviderMarkers(dialog: Locator, response: Response) {
 test('广告、支付和对象存储按真实字段定义显示必填星标', async ({ page }) => {
   await page.goto('/');
   await navigateByMenu(page, '广告回调验签', 'C 端交付');
-  let response = waitForApiResponse(page, 'advertisementCallbackConfig/schema', 'GET');
+  let response = waitForApiResponse(page, 'AdvertisementCallbackConfig/Schema', 'GET');
   await page.getByRole('button', { name: '新增', exact: true }).click();
   let dialog = formDialog(page);
   await assertProviderMarkers(dialog, await response);
@@ -353,14 +353,14 @@ test('广告、支付和对象存储按真实字段定义显示必填星标', as
   await page.getByRole('button', { name: '新增', exact: true }).click();
   dialog = formDialog(page);
   await dialog.getByRole('combobox', { name: '请选择支付渠道', exact: true }).click();
-  response = waitForApiResponse(page, 'gamePaymentConfig/schema', 'GET');
+  response = waitForApiResponse(page, 'GamePaymentConfig/Schema', 'GET');
   await page.getByRole('option').first().click();
   await assertProviderMarkers(dialog, await response);
   await shot(page, 'payment-provider-required-fields');
   await dialog.getByRole('button', { name: '取消', exact: true }).click();
 
   await navigateByMenu(page, '对象存储配置', '系统');
-  response = waitForApiResponse(page, 'objectStorageConfig/schema', 'GET');
+  response = waitForApiResponse(page, 'ObjectStorageConfig/Schema', 'GET');
   await page.locator('.p-datatable-tbody tr').filter({ hasText: '默认本地存储' })
     .getByRole('button', { name: '编辑', exact: true }).click();
   dialog = formDialog(page);
@@ -372,7 +372,7 @@ test('广告、支付和对象存储按真实字段定义显示必填星标', as
   await page.getByRole('button', { name: '新增', exact: true }).click();
   dialog = formDialog(page);
   await dialog.getByRole('combobox').first().click();
-  response = waitForApiResponse(page, 'objectStorageConfig/schema', 'GET',
+  response = waitForApiResponse(page, 'ObjectStorageConfig/Schema', 'GET',
     result => new URL(result.url()).searchParams.get('provider') === 'qiniu');
   await page.getByRole('option', { name: /七牛|Qiniu/i }).click();
   await assertProviderMarkers(dialog, await response);

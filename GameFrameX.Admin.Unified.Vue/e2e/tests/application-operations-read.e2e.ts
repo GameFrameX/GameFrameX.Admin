@@ -12,7 +12,7 @@ test('应用运营读取：真实邮件菜单只呈现当前应用，分页响�
   const visible = process.env.E2E_OPERATIONS_VISIBLE_MARKER!;
   const hidden = process.env.E2E_OPERATIONS_HIDDEN_MARKER!;
   await signIn(page, process.env.E2E_ACCOUNT!, process.env.E2E_PASSWORD!, 'application');
-  const overview = waitForApiResponse(page, 'gameHome/overview');
+  const overview = waitForApiResponse(page, 'GameHome/Overview');
   await selectTestApplication(page, 'operations-edge-A', applicationId);
   await navigateByMenu(page, '运营首页', '总览');
   const overviewResponse = await overview;
@@ -24,7 +24,7 @@ test('应用运营读取：真实邮件菜单只呈现当前应用，分页响�
   await expect(page.locator('.home-kpi').filter({ hasText: '应用区服' }).locator('.kpi-value')).toHaveText('2');
   await expect(page.locator('.home-kpi').filter({ hasText: '今日订单' }).locator('.kpi-foot')).toContainText('待发货 2');
   await shot(page, 'operations-home-application-counts');
-  const request = waitForApiResponse(page, 'gameMailTemplateCategory/page');
+  const request = waitForApiResponse(page, 'GameMailTemplateCategory/Page');
   await navigateByMenu(page, '模板分类', '内容运营');
   const response = await request;
   expect(response.status()).toBe(200);
@@ -36,8 +36,8 @@ test('应用运营读取：真实邮件菜单只呈现当前应用，分页响�
   await expect(page.locator('.p-datatable-tbody tr').filter({ hasText: visible })).toBeVisible();
   await expect(page.locator('.p-datatable-tbody tr').filter({ hasText: hidden })).toHaveCount(0);
   await shot(page, 'operations-application-read-isolation');
-  const summaryRequest = waitForApiResponse(page, 'gamePlayerOrder/summary');
-  const orderPage = waitForApiResponse(page, 'gamePlayerOrder/page');
+  const summaryRequest = waitForApiResponse(page, 'GamePlayerOrder/Summary');
+  const orderPage = waitForApiResponse(page, 'GamePlayerOrder/Page');
   await navigateByMenu(page, '玩家订单', '商业化');
   const summaryResponse = await summaryRequest;
   expect(summaryResponse.status()).toBe(200);

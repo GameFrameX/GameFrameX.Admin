@@ -69,11 +69,10 @@ public sealed class GameMailTemplateController : BaseController
     }
 
     /// <summary>详情</summary>
-    [ActionName("detail")]
     [HttpGet]
     [DisplayName("详情")]
     [ApplicationReadAction]
-    public Task<GameMailTemplateResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public Task<GameMailTemplateResponse> DetailAsync([FromQuery] BaseIdRequest input)
     {
         return _service.GetAsync(input);
     }

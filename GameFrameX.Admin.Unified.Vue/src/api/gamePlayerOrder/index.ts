@@ -38,17 +38,17 @@ export class GamePlayerOrder<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePlayerOrder
+   * @tags GamePlayerOrder
    * @name GamePlayerOrderDeletePost
    * @summary 删除
-   * @request POST:/api/gamePlayerOrder/delete
+   * @request POST:/api/GamePlayerOrder/Delete
    */
   gamePlayerOrderDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePlayerOrderDeletePostData, any>({
-      path: `/api/gamePlayerOrder/delete`,
+      path: `/api/GamePlayerOrder/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -58,10 +58,10 @@ export class GamePlayerOrder<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePlayerOrder
+   * @tags GamePlayerOrder
    * @name GamePlayerOrderDetailGet
    * @summary 详情与列表采用相同的有效区服归属，损坏父链、跨应用与不存在的订单统一隐藏。
-   * @request GET:/api/gamePlayerOrder/detail
+   * @request GET:/api/GamePlayerOrder/Detail
    */
   gamePlayerOrderDetailGet = (
     query: {
@@ -75,7 +75,7 @@ export class GamePlayerOrder<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GamePlayerOrderDetailGetData, any>({
-      path: `/api/gamePlayerOrder/detail`,
+      path: `/api/GamePlayerOrder/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -85,17 +85,17 @@ export class GamePlayerOrder<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePlayerOrder
+   * @tags GamePlayerOrder
    * @name GamePlayerOrderExportPost
    * @summary 按当前应用的订单查看权与独立导出权生成受控 Excel 导出文件并持久化文件记录（不提供静态直链）。
-   * @request POST:/api/gamePlayerOrder/export
+   * @request POST:/api/GamePlayerOrder/Export
    */
   gamePlayerOrderExportPost = (
     data: GamePlayerOrderPageRequestDataExportRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePlayerOrderExportPostData, any>({
-      path: `/api/gamePlayerOrder/export`,
+      path: `/api/GamePlayerOrder/Export`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -105,17 +105,17 @@ export class GamePlayerOrder<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePlayerOrder
+   * @tags GamePlayerOrder
    * @name GamePlayerOrderPagePost
    * @summary 分页查询
-   * @request POST:/api/gamePlayerOrder/page
+   * @request POST:/api/GamePlayerOrder/Page
    */
   gamePlayerOrderPagePost = (
     data: GamePlayerOrderPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePlayerOrderPagePostData, any>({
-      path: `/api/gamePlayerOrder/page`,
+      path: `/api/GamePlayerOrder/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -126,17 +126,17 @@ export class GamePlayerOrder<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePlayerOrder
+   * @tags GamePlayerOrder
    * @name GamePlayerOrderSendPost
    * @summary 游戏支付订单人工补发（高风险）。在订单上新建一条独立的补偿意图并立即投递，必须带操作人（当前登录 Admin）： 独立幂等键 + OperatorId 落账，不改动订单状态、不重复累加角色累充。采购意图在途或重试耗尽时拒绝。
-   * @request POST:/api/gamePlayerOrder/send
+   * @request POST:/api/GamePlayerOrder/Send
    */
   gamePlayerOrderSendPost = (
     data: GamePlayerOrderSendRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePlayerOrderSendPostData, any>({
-      path: `/api/gamePlayerOrder/send`,
+      path: `/api/GamePlayerOrder/Send`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -146,17 +146,17 @@ export class GamePlayerOrder<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePlayerOrder
+   * @tags GamePlayerOrder
    * @name GamePlayerOrderSummaryPost
    * @summary 独立校验统计动作后，仅汇总当前应用有效区服的订单；区服筛选不扩大应用范围。
-   * @request POST:/api/gamePlayerOrder/summary
+   * @request POST:/api/GamePlayerOrder/Summary
    */
   gamePlayerOrderSummaryPost = (
     data: GamePlayerOrderPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePlayerOrderSummaryPostData, any>({
-      path: `/api/gamePlayerOrder/summary`,
+      path: `/api/GamePlayerOrder/Summary`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -167,17 +167,17 @@ export class GamePlayerOrder<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePlayerOrder
+   * @tags GamePlayerOrder
    * @name GamePlayerOrderUpdatePost
    * @summary 更新
-   * @request POST:/api/gamePlayerOrder/update
+   * @request POST:/api/GamePlayerOrder/Update
    */
   gamePlayerOrderUpdatePost = (
     data: GamePlayerOrderUpdateRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePlayerOrderUpdatePostData, any>({
-      path: `/api/gamePlayerOrder/update`,
+      path: `/api/GamePlayerOrder/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

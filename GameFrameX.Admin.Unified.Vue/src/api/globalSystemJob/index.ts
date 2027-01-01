@@ -29,10 +29,10 @@ export class GlobalSystemJob<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalSystemJob
+   * @tags GlobalSystemJob
    * @name GlobalSystemJobJobTriggerListGet
    * @summary 平台触发器必须有同范围父任务，孤儿及未知归属记录不可读。
-   * @request GET:/api/globalSystemJob/jobTriggerList
+   * @request GET:/api/GlobalSystemJob/JobTriggerList
    */
   globalSystemJobJobTriggerListGet = (
     query?: {
@@ -42,7 +42,7 @@ export class GlobalSystemJob<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalSystemJobJobTriggerListGetData, any>({
-      path: `/api/globalSystemJob/jobTriggerList`,
+      path: `/api/GlobalSystemJob/JobTriggerList`,
       method: "GET",
       query: query,
       format: "json",
@@ -52,17 +52,17 @@ export class GlobalSystemJob<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalSystemJob
+   * @tags GlobalSystemJob
    * @name GlobalSystemJobPagePost
    * @summary 平台任务的检索和总数均在明确归属内计算。
-   * @request POST:/api/globalSystemJob/page
+   * @request POST:/api/GlobalSystemJob/Page
    */
   globalSystemJobPagePost = (
     data: PageJobRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalSystemJobPagePostData, any>({
-      path: `/api/globalSystemJob/page`,
+      path: `/api/GlobalSystemJob/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,

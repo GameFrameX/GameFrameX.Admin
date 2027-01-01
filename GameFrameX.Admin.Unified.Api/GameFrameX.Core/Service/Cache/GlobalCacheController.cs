@@ -49,10 +49,9 @@ public sealed class GlobalCacheController : BaseController
     }
 
     /// <summary>按前缀清理时先限定平台范围。</summary>
-    [ActionName("deleteByPreKey")]
     [HttpPost]
     [DisplayName("按前缀删除平台缓存")]
-    public Task<int> DeleteByPrefixAsync([FromQuery] string prefixKey)
+    public Task<int> DeleteByPreKeyAsync([FromQuery] string prefixKey)
     {
         return _service.DeleteByPrefixAsync(prefixKey);
     }

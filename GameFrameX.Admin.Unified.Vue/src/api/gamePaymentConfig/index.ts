@@ -37,17 +37,17 @@ export class GamePaymentConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePaymentConfig
+   * @tags GamePaymentConfig
    * @name GamePaymentConfigAddPost
    * @summary 新增支付配置
-   * @request POST:/api/gamePaymentConfig/add
+   * @request POST:/api/GamePaymentConfig/Add
    */
   gamePaymentConfigAddPost = (
     data: AddGamePaymentConfigRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePaymentConfigAddPostData, any>({
-      path: `/api/gamePaymentConfig/add`,
+      path: `/api/GamePaymentConfig/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -58,14 +58,14 @@ export class GamePaymentConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePaymentConfig
+   * @tags GamePaymentConfig
    * @name GamePaymentConfigChannelsGet
    * @summary 取得支持的支付渠道；渠道清单使用独立应用动作授权。
-   * @request GET:/api/gamePaymentConfig/channels
+   * @request GET:/api/GamePaymentConfig/Channels
    */
   gamePaymentConfigChannelsGet = (params: RequestParams = {}) =>
     this.http.request<GamePaymentConfigChannelsGetData, any>({
-      path: `/api/gamePaymentConfig/channels`,
+      path: `/api/GamePaymentConfig/Channels`,
       method: "GET",
       format: "json",
       ...params,
@@ -74,17 +74,17 @@ export class GamePaymentConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePaymentConfig
+   * @tags GamePaymentConfig
    * @name GamePaymentConfigDeletePost
    * @summary 移除前复核所有版本的订单引用，和分包模式变更串行化。
-   * @request POST:/api/gamePaymentConfig/delete
+   * @request POST:/api/GamePaymentConfig/Delete
    */
   gamePaymentConfigDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePaymentConfigDeletePostData, any>({
-      path: `/api/gamePaymentConfig/delete`,
+      path: `/api/GamePaymentConfig/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -94,10 +94,10 @@ export class GamePaymentConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePaymentConfig
+   * @tags GamePaymentConfig
    * @name GamePaymentConfigDetailGet
    * @summary 详情
-   * @request GET:/api/gamePaymentConfig/detail
+   * @request GET:/api/GamePaymentConfig/Detail
    */
   gamePaymentConfigDetailGet = (
     query: {
@@ -111,7 +111,7 @@ export class GamePaymentConfig<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GamePaymentConfigDetailGetData, any>({
-      path: `/api/gamePaymentConfig/detail`,
+      path: `/api/GamePaymentConfig/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -121,17 +121,17 @@ export class GamePaymentConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePaymentConfig
+   * @tags GamePaymentConfig
    * @name GamePaymentConfigPagePost
    * @summary 分页查询
-   * @request POST:/api/gamePaymentConfig/page
+   * @request POST:/api/GamePaymentConfig/Page
    */
   gamePaymentConfigPagePost = (
     data: PageGamePaymentConfigRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePaymentConfigPagePostData, any>({
-      path: `/api/gamePaymentConfig/page`,
+      path: `/api/GamePaymentConfig/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -142,10 +142,10 @@ export class GamePaymentConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePaymentConfig
+   * @tags GamePaymentConfig
    * @name GamePaymentConfigSchemaGet
    * @summary 取得支付渠道字段描述，返回元数据前实时验证当前应用和本入口动作权限。
-   * @request GET:/api/gamePaymentConfig/schema
+   * @request GET:/api/GamePaymentConfig/Schema
    */
   gamePaymentConfigSchemaGet = (
     query?: {
@@ -154,7 +154,7 @@ export class GamePaymentConfig<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GamePaymentConfigSchemaGetData, any>({
-      path: `/api/gamePaymentConfig/schema`,
+      path: `/api/GamePaymentConfig/Schema`,
       method: "GET",
       query: query,
       format: "json",
@@ -164,17 +164,17 @@ export class GamePaymentConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePaymentConfig
+   * @tags GamePaymentConfig
    * @name GamePaymentConfigUpdatePost
    * @summary 更新支付配置
-   * @request POST:/api/gamePaymentConfig/update
+   * @request POST:/api/GamePaymentConfig/Update
    */
   gamePaymentConfigUpdatePost = (
     data: UpdateGamePaymentConfigRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePaymentConfigUpdatePostData, any>({
-      path: `/api/gamePaymentConfig/update`,
+      path: `/api/GamePaymentConfig/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

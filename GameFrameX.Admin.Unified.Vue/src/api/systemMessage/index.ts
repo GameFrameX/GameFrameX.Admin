@@ -30,17 +30,17 @@ export class SystemMessage<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemMessage
+   * @tags SystemMessage
    * @name SystemMessageSendAllUserPost
    * @summary 发送消息给所有人
-   * @request POST:/api/systemMessage/sendAllUser
+   * @request POST:/api/SystemMessage/SendAllUser
    */
   systemMessageSendAllUserPost = (
     data: MessageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemMessageSendAllUserPostData, any>({
-      path: `/api/systemMessage/sendAllUser`,
+      path: `/api/SystemMessage/SendAllUser`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -50,10 +50,10 @@ export class SystemMessage<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemMessage
+   * @tags SystemMessage
    * @name SystemMessageSendEmailPost
    * @summary 发送平台系统邮件。 从主库 `SystemEmailProviderEntity` 读取配置（按 `SystemEmailPurpose.PlatformOps` 默认）；缺配置返回 `false`，禁止静默成功或 fallback 到玩家邮件。 缺省收件人：使用当前命中的 `SystemEmailProviderEntity` 配置的 `DefaultToEmail`；若配置也未提供则发送失败。
-   * @request POST:/api/systemMessage/sendEmail
+   * @request POST:/api/SystemMessage/SendEmail
    */
   systemMessageSendEmailPost = (
     query: {
@@ -73,7 +73,7 @@ export class SystemMessage<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<SystemMessageSendEmailPostData, any>({
-      path: `/api/systemMessage/sendEmail`,
+      path: `/api/SystemMessage/SendEmail`,
       method: "POST",
       query: query,
       format: "json",
@@ -83,17 +83,17 @@ export class SystemMessage<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemMessage
+   * @tags SystemMessage
    * @name SystemMessageSendOtherUserPost
    * @summary 发送消息给除了发送人的其他人
-   * @request POST:/api/systemMessage/sendOtherUser
+   * @request POST:/api/SystemMessage/SendOtherUser
    */
   systemMessageSendOtherUserPost = (
     data: MessageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemMessageSendOtherUserPostData, any>({
-      path: `/api/systemMessage/sendOtherUser`,
+      path: `/api/SystemMessage/SendOtherUser`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -103,17 +103,17 @@ export class SystemMessage<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemMessage
+   * @tags SystemMessage
    * @name SystemMessageSendUserPost
    * @summary 发送消息给某个人
-   * @request POST:/api/systemMessage/sendUser
+   * @request POST:/api/SystemMessage/SendUser
    */
   systemMessageSendUserPost = (
     data: MessageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemMessageSendUserPostData, any>({
-      path: `/api/systemMessage/sendUser`,
+      path: `/api/SystemMessage/SendUser`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -123,17 +123,17 @@ export class SystemMessage<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemMessage
+   * @tags SystemMessage
    * @name SystemMessageSendUsersPost
    * @summary 发送消息给某些人
-   * @request POST:/api/systemMessage/sendUsers
+   * @request POST:/api/SystemMessage/SendUsers
    */
   systemMessageSendUsersPost = (
     data: MessageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<SystemMessageSendUsersPostData, any>({
-      path: `/api/systemMessage/sendUsers`,
+      path: `/api/SystemMessage/SendUsers`,
       method: "POST",
       body: data,
       type: ContentType.Json,

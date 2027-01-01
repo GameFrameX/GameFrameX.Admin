@@ -43,17 +43,17 @@ export class GameArea<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameArea
+   * @tags GameArea
    * @name GameAreaAddPost
    * @summary 新增
-   * @request POST:/api/gameArea/add
+   * @request POST:/api/GameArea/Add
    */
   gameAreaAddPost = (
     data: AddGameAreaEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAreaAddPostData, any>({
-      path: `/api/gameArea/add`,
+      path: `/api/GameArea/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -64,14 +64,14 @@ export class GameArea<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameArea
+   * @tags GameArea
    * @name GameAreaDeletePost
    * @summary 删除
-   * @request POST:/api/gameArea/delete
+   * @request POST:/api/GameArea/Delete
    */
   gameAreaDeletePost = (data: BaseDeleteRequest, params: RequestParams = {}) =>
     this.http.request<GameAreaDeletePostData, any>({
-      path: `/api/gameArea/delete`,
+      path: `/api/GameArea/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -81,10 +81,10 @@ export class GameArea<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameArea
+   * @tags GameArea
    * @name GameAreaDetailGet
    * @summary 详情：绕过全局过滤器读取（禁用区服 IsEnabled=false 会被 ISafeEnabledFilter 隐藏，详情页必须可见）。
-   * @request GET:/api/gameArea/detail
+   * @request GET:/api/GameArea/Detail
    */
   gameAreaDetailGet = (
     query: {
@@ -98,7 +98,7 @@ export class GameArea<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameAreaDetailGetData, any>({
-      path: `/api/gameArea/detail`,
+      path: `/api/GameArea/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -108,17 +108,17 @@ export class GameArea<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameArea
+   * @tags GameArea
    * @name GameAreaDisableDeletePost
    * @summary 删除游戏区服
-   * @request POST:/api/gameArea/disableDelete
+   * @request POST:/api/GameArea/DisableDelete
    */
   gameAreaDisableDeletePost = (
     data: BaseIdRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAreaDisableDeletePostData, any>({
-      path: `/api/gameArea/disableDelete`,
+      path: `/api/GameArea/DisableDelete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -128,14 +128,14 @@ export class GameArea<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameArea
+   * @tags GameArea
    * @name GameAreaOpenPost
    * @summary 游戏区服开服
-   * @request POST:/api/gameArea/open
+   * @request POST:/api/GameArea/Open
    */
   gameAreaOpenPost = (data: BaseIdRequest, params: RequestParams = {}) =>
     this.http.request<GameAreaOpenPostData, any>({
-      path: `/api/gameArea/open`,
+      path: `/api/GameArea/Open`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -145,17 +145,17 @@ export class GameArea<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameArea
+   * @tags GameArea
    * @name GameAreaPagePost
    * @summary 分页查询
-   * @request POST:/api/gameArea/page
+   * @request POST:/api/GameArea/Page
    */
   gameAreaPagePost = (
     data: PageGameAreaEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAreaPagePostData, any>({
-      path: `/api/gameArea/page`,
+      path: `/api/GameArea/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -166,14 +166,14 @@ export class GameArea<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameArea
+   * @tags GameArea
    * @name GameAreaRestartPost
    * @summary 重启游戏区服
-   * @request POST:/api/gameArea/restart
+   * @request POST:/api/GameArea/Restart
    */
   gameAreaRestartPost = (data: BaseIdRequest, params: RequestParams = {}) =>
     this.http.request<GameAreaRestartPostData, any>({
-      path: `/api/gameArea/restart`,
+      path: `/api/GameArea/Restart`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -183,17 +183,17 @@ export class GameArea<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameArea
+   * @tags GameArea
    * @name GameAreaSelectPost
    * @summary 获取选择器列表
-   * @request POST:/api/gameArea/select
+   * @request POST:/api/GameArea/Select
    */
   gameAreaSelectPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAreaSelectPostData, any>({
-      path: `/api/gameArea/select`,
+      path: `/api/GameArea/Select`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -204,17 +204,17 @@ export class GameArea<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameArea
+   * @tags GameArea
    * @name GameAreaSelectStringPost
    * @summary 获取选择器列表（字符串 ID）
-   * @request POST:/api/gameArea/selectString
+   * @request POST:/api/GameArea/SelectString
    */
   gameAreaSelectStringPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAreaSelectStringPostData, any>({
-      path: `/api/gameArea/selectString`,
+      path: `/api/GameArea/SelectString`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -225,14 +225,14 @@ export class GameArea<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameArea
+   * @tags GameArea
    * @name GameAreaStopPost
    * @summary 停止游戏区服
-   * @request POST:/api/gameArea/stop
+   * @request POST:/api/GameArea/Stop
    */
   gameAreaStopPost = (data: BaseIdRequest, params: RequestParams = {}) =>
     this.http.request<GameAreaStopPostData, any>({
-      path: `/api/gameArea/stop`,
+      path: `/api/GameArea/Stop`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -242,17 +242,17 @@ export class GameArea<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameArea
+   * @tags GameArea
    * @name GameAreaUpdatePost
    * @summary 更新
-   * @request POST:/api/gameArea/update
+   * @request POST:/api/GameArea/Update
    */
   gameAreaUpdatePost = (
     data: UpdateGameAreaEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAreaUpdatePostData, any>({
-      path: `/api/gameArea/update`,
+      path: `/api/GameArea/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

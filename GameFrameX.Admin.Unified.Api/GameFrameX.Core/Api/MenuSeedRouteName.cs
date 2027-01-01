@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Reflection;
 using Microsoft.AspNetCore.Mvc.ApplicationModels;
 using Microsoft.AspNetCore.Mvc.Routing;
@@ -20,23 +21,23 @@ public static class MenuSeedRouteName
             throw new InvalidOperationException($"菜单权限必须指向管理接口 {path}");
         }
 
-        return path[prefix.Length..].Replace("/", ":");
+        // 按钮权限码沿用已有的存储格式，不参与 MVC 路由生成。
+        var segments = path[prefix.Length..].Split('/');
+        segments[0] = JsonNamingPolicy.CamelCase.ConvertName(segments[0]);
+        segments[1] = JsonNamingPolicy.CamelCase.ConvertName(segments[1]);
+        return string.Join(':', segments);
     }
 
     public static string Template(Type controller, MethodInfo method)
     {
         var template = AttributeRouteModel.CombineTemplates(controller.GetCustomAttribute<RouteAttribute>()!.Template,
             method.GetCustomAttribute<HttpMethodAttribute>()!.Template)!;
-        var action = method.GetCustomAttribute<ActionNameAttribute>()?.Name;
-        if (action == null)
-        {
-            action = method.Name.EndsWith("Async", StringComparison.Ordinal) ? method.Name[..^5] : method.Name;
-        }
+        var action = method.Name.EndsWith("Async", StringComparison.Ordinal) ? method.Name[..^5] : method.Name;
 
         return AttributeRouteModel.ReplaceTokens(template, new Dictionary<string, string?>
         {
             ["controller"] = controller.Name[..^"Controller".Length],
             ["action"] = action
-        }, new AdminRouteTokenTransformer());
+        });
     }
 }

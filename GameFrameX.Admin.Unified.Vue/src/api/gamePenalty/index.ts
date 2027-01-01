@@ -39,17 +39,17 @@ export class GamePenalty<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePenalty
+   * @tags GamePenalty
    * @name GamePenaltyAddPost
    * @summary 新增处罚。审计字段服务端强制。
-   * @request POST:/api/gamePenalty/add
+   * @request POST:/api/GamePenalty/Add
    */
   gamePenaltyAddPost = (
     data: AddGamePenaltyEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePenaltyAddPostData, any>({
-      path: `/api/gamePenalty/add`,
+      path: `/api/GamePenalty/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -60,17 +60,17 @@ export class GamePenalty<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePenalty
+   * @tags GamePenalty
    * @name GamePenaltyDeletePost
    * @summary 删除
-   * @request POST:/api/gamePenalty/delete
+   * @request POST:/api/GamePenalty/Delete
    */
   gamePenaltyDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePenaltyDeletePostData, any>({
-      path: `/api/gamePenalty/delete`,
+      path: `/api/GamePenalty/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -80,10 +80,10 @@ export class GamePenalty<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePenalty
+   * @tags GamePenalty
    * @name GamePenaltyDetailGet
    * @summary 详情
-   * @request GET:/api/gamePenalty/detail
+   * @request GET:/api/GamePenalty/Detail
    */
   gamePenaltyDetailGet = (
     query: {
@@ -97,7 +97,7 @@ export class GamePenalty<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GamePenaltyDetailGetData, any>({
-      path: `/api/gamePenalty/detail`,
+      path: `/api/GamePenalty/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -107,17 +107,17 @@ export class GamePenalty<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePenalty
+   * @tags GamePenalty
    * @name GamePenaltyPagePost
    * @summary 分页查询
-   * @request POST:/api/gamePenalty/page
+   * @request POST:/api/GamePenalty/Page
    */
   gamePenaltyPagePost = (
     data: PageGamePenaltyEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePenaltyPagePostData, any>({
-      path: `/api/gamePenalty/page`,
+      path: `/api/GamePenalty/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -128,17 +128,17 @@ export class GamePenalty<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePenalty
+   * @tags GamePenalty
    * @name GamePenaltyRevokePost
    * @summary 撤销生效中处罚。仅 Active 可撤销；写撤销审计三元组。Enforcement 直读库无缓存，撤销后即时生效。
-   * @request POST:/api/gamePenalty/revoke
+   * @request POST:/api/GamePenalty/Revoke
    */
   gamePenaltyRevokePost = (
     data: RevokeGamePenaltyEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePenaltyRevokePostData, any>({
-      path: `/api/gamePenalty/revoke`,
+      path: `/api/GamePenalty/Revoke`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -148,17 +148,17 @@ export class GamePenalty<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePenalty
+   * @tags GamePenalty
    * @name GamePenaltySyncOnlineRuntimePost
    * @summary 把生效中处罚同步到 Online 运行时（手动补发联动；Add/Revoke 语义不变）。联动命令按 ActionType 服务端推导， 经 GameFrameX.Application.GmCenter.Social.OnlinePenaltyLinkCommandService 唯一入口下发——事实源先行、联动可重试（同 IdempotencyKey 重试幂等）。
-   * @request POST:/api/gamePenalty/syncOnlineRuntime
+   * @request POST:/api/GamePenalty/SyncOnlineRuntime
    */
   gamePenaltySyncOnlineRuntimePost = (
     data: SyncOnlineRuntimeGamePenaltyRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePenaltySyncOnlineRuntimePostData, any>({
-      path: `/api/gamePenalty/syncOnlineRuntime`,
+      path: `/api/GamePenalty/SyncOnlineRuntime`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -169,17 +169,17 @@ export class GamePenalty<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePenalty
+   * @tags GamePenalty
    * @name GamePenaltyUpdatePost
    * @summary 更新
-   * @request POST:/api/gamePenalty/update
+   * @request POST:/api/GamePenalty/Update
    */
   gamePenaltyUpdatePost = (
     data: UpdateGamePenaltyEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePenaltyUpdatePostData, any>({
-      path: `/api/gamePenalty/update`,
+      path: `/api/GamePenalty/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

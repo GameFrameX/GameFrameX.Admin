@@ -38,17 +38,17 @@ export class GameTimeJob<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameTimeJob
+   * @tags GameTimeJob
    * @name GameTimeJobAddPost
    * @summary 手动任务显式写入已授权应用与发起账号，关联邮件必须同应用。
-   * @request POST:/api/gameTimeJob/add
+   * @request POST:/api/GameTimeJob/Add
    */
   gameTimeJobAddPost = (
     data: AddGameTimeJobEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameTimeJobAddPostData, any>({
-      path: `/api/gameTimeJob/add`,
+      path: `/api/GameTimeJob/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -59,17 +59,17 @@ export class GameTimeJob<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameTimeJob
+   * @tags GameTimeJob
    * @name GameTimeJobDeletePost
    * @summary 删除前核对持久化归属，跨应用不会影响调度行。
-   * @request POST:/api/gameTimeJob/delete
+   * @request POST:/api/GameTimeJob/Delete
    */
   gameTimeJobDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameTimeJobDeletePostData, any>({
-      path: `/api/gameTimeJob/delete`,
+      path: `/api/GameTimeJob/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -79,10 +79,10 @@ export class GameTimeJob<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameTimeJob
+   * @tags GameTimeJob
    * @name GameTimeJobDetailGet
    * @summary 详情
-   * @request GET:/api/gameTimeJob/detail
+   * @request GET:/api/GameTimeJob/Detail
    */
   gameTimeJobDetailGet = (
     query: {
@@ -96,7 +96,7 @@ export class GameTimeJob<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameTimeJobDetailGetData, any>({
-      path: `/api/gameTimeJob/detail`,
+      path: `/api/GameTimeJob/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -106,17 +106,17 @@ export class GameTimeJob<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameTimeJob
+   * @tags GameTimeJob
    * @name GameTimeJobPagePost
    * @summary 分页查询
-   * @request POST:/api/gameTimeJob/page
+   * @request POST:/api/GameTimeJob/Page
    */
   gameTimeJobPagePost = (
     data: PageGameTimeJobEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameTimeJobPagePostData, any>({
-      path: `/api/gameTimeJob/page`,
+      path: `/api/GameTimeJob/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -127,17 +127,17 @@ export class GameTimeJob<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameTimeJob
+   * @tags GameTimeJob
    * @name GameTimeJobSelectPost
    * @summary 获取选择器列表
-   * @request POST:/api/gameTimeJob/select
+   * @request POST:/api/GameTimeJob/Select
    */
   gameTimeJobSelectPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameTimeJobSelectPostData, any>({
-      path: `/api/gameTimeJob/select`,
+      path: `/api/GameTimeJob/Select`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -148,17 +148,17 @@ export class GameTimeJob<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameTimeJob
+   * @tags GameTimeJob
    * @name GameTimeJobSelectStringPost
    * @summary 获取选择器列表（字符串 ID）
-   * @request POST:/api/gameTimeJob/selectString
+   * @request POST:/api/GameTimeJob/SelectString
    */
   gameTimeJobSelectStringPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameTimeJobSelectStringPostData, any>({
-      path: `/api/gameTimeJob/selectString`,
+      path: `/api/GameTimeJob/SelectString`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -169,17 +169,17 @@ export class GameTimeJob<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameTimeJob
+   * @tags GameTimeJob
    * @name GameTimeJobUpdatePost
    * @summary 修改仅限已授权应用；指令行按乐观锁更新，递增版本以更新后的最新行为准随新指令一起提交。
-   * @request POST:/api/gameTimeJob/update
+   * @request POST:/api/GameTimeJob/Update
    */
   gameTimeJobUpdatePost = (
     data: UpdateGameTimeJobEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameTimeJobUpdatePostData, any>({
-      path: `/api/gameTimeJob/update`,
+      path: `/api/GameTimeJob/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

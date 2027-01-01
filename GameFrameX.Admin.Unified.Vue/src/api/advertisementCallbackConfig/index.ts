@@ -37,17 +37,17 @@ export class AdvertisementCallbackConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags advertisementCallbackConfig
+   * @tags AdvertisementCallbackConfig
    * @name AdvertisementCallbackConfigAddPost
    * @summary 新增
-   * @request POST:/api/advertisementCallbackConfig/add
+   * @request POST:/api/AdvertisementCallbackConfig/Add
    */
   advertisementCallbackConfigAddPost = (
     data: AddAdvertisementCallbackConfigRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<AdvertisementCallbackConfigAddPostData, any>({
-      path: `/api/advertisementCallbackConfig/add`,
+      path: `/api/AdvertisementCallbackConfig/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -58,17 +58,17 @@ export class AdvertisementCallbackConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags advertisementCallbackConfig
+   * @tags AdvertisementCallbackConfig
    * @name AdvertisementCallbackConfigDeletePost
    * @summary 删除
-   * @request POST:/api/advertisementCallbackConfig/delete
+   * @request POST:/api/AdvertisementCallbackConfig/Delete
    */
   advertisementCallbackConfigDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<AdvertisementCallbackConfigDeletePostData, any>({
-      path: `/api/advertisementCallbackConfig/delete`,
+      path: `/api/AdvertisementCallbackConfig/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -78,10 +78,10 @@ export class AdvertisementCallbackConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags advertisementCallbackConfig
+   * @tags AdvertisementCallbackConfig
    * @name AdvertisementCallbackConfigDetailGet
    * @summary 详情
-   * @request GET:/api/advertisementCallbackConfig/detail
+   * @request GET:/api/AdvertisementCallbackConfig/Detail
    */
   advertisementCallbackConfigDetailGet = (
     query: {
@@ -95,7 +95,7 @@ export class AdvertisementCallbackConfig<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<AdvertisementCallbackConfigDetailGetData, any>({
-      path: `/api/advertisementCallbackConfig/detail`,
+      path: `/api/AdvertisementCallbackConfig/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -105,17 +105,17 @@ export class AdvertisementCallbackConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags advertisementCallbackConfig
+   * @tags AdvertisementCallbackConfig
    * @name AdvertisementCallbackConfigPagePost
    * @summary 分页查询
-   * @request POST:/api/advertisementCallbackConfig/page
+   * @request POST:/api/AdvertisementCallbackConfig/Page
    */
   advertisementCallbackConfigPagePost = (
     data: PageAdvertisementCallbackConfigRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<AdvertisementCallbackConfigPagePostData, any>({
-      path: `/api/advertisementCallbackConfig/page`,
+      path: `/api/AdvertisementCallbackConfig/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -126,14 +126,14 @@ export class AdvertisementCallbackConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags advertisementCallbackConfig
+   * @tags AdvertisementCallbackConfig
    * @name AdvertisementCallbackConfigProvidersGet
    * @summary 取得广告 Provider 清单；平台身份不能代替当前应用的清单动作授权。
-   * @request GET:/api/advertisementCallbackConfig/providers
+   * @request GET:/api/AdvertisementCallbackConfig/Providers
    */
   advertisementCallbackConfigProvidersGet = (params: RequestParams = {}) =>
     this.http.request<AdvertisementCallbackConfigProvidersGetData, any>({
-      path: `/api/advertisementCallbackConfig/providers`,
+      path: `/api/AdvertisementCallbackConfig/Providers`,
       method: "GET",
       format: "json",
       ...params,
@@ -142,10 +142,10 @@ export class AdvertisementCallbackConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags advertisementCallbackConfig
+   * @tags AdvertisementCallbackConfig
    * @name AdvertisementCallbackConfigSchemaGet
    * @summary 取得当前应用已授权广告配置动作的字段描述，返回元数据前实时验证该独立入口权限。
-   * @request GET:/api/advertisementCallbackConfig/schema
+   * @request GET:/api/AdvertisementCallbackConfig/Schema
    */
   advertisementCallbackConfigSchemaGet = (
     query?: {
@@ -154,7 +154,7 @@ export class AdvertisementCallbackConfig<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<AdvertisementCallbackConfigSchemaGetData, any>({
-      path: `/api/advertisementCallbackConfig/schema`,
+      path: `/api/AdvertisementCallbackConfig/Schema`,
       method: "GET",
       query: query,
       format: "json",
@@ -164,17 +164,17 @@ export class AdvertisementCallbackConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags advertisementCallbackConfig
+   * @tags AdvertisementCallbackConfig
    * @name AdvertisementCallbackConfigUpdatePost
    * @summary 更新
-   * @request POST:/api/advertisementCallbackConfig/update
+   * @request POST:/api/AdvertisementCallbackConfig/Update
    */
   advertisementCallbackConfigUpdatePost = (
     data: UpdateAdvertisementCallbackConfigRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<AdvertisementCallbackConfigUpdatePostData, any>({
-      path: `/api/advertisementCallbackConfig/update`,
+      path: `/api/AdvertisementCallbackConfig/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

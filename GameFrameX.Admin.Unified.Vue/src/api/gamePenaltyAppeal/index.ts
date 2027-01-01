@@ -37,17 +37,17 @@ export class GamePenaltyAppeal<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePenaltyAppeal
+   * @tags GamePenaltyAppeal
    * @name GamePenaltyAppealAddPost
    * @summary 提交申诉：在已授权应用的处罚父链快照确认内校验生效状态和待审重复（并发新增同一处罚的申诉在提交时冲突重试，重试后复查到重复即拒绝）；Status 服务端强制为 Pending。
-   * @request POST:/api/gamePenaltyAppeal/add
+   * @request POST:/api/GamePenaltyAppeal/Add
    */
   gamePenaltyAppealAddPost = (
     data: AddGamePenaltyAppealEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePenaltyAppealAddPostData, any>({
-      path: `/api/gamePenaltyAppeal/add`,
+      path: `/api/GamePenaltyAppeal/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -58,17 +58,17 @@ export class GamePenaltyAppeal<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePenaltyAppeal
+   * @tags GamePenaltyAppeal
    * @name GamePenaltyAppealDeletePost
    * @summary 删除
-   * @request POST:/api/gamePenaltyAppeal/delete
+   * @request POST:/api/GamePenaltyAppeal/Delete
    */
   gamePenaltyAppealDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePenaltyAppealDeletePostData, any>({
-      path: `/api/gamePenaltyAppeal/delete`,
+      path: `/api/GamePenaltyAppeal/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -78,10 +78,10 @@ export class GamePenaltyAppeal<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePenaltyAppeal
+   * @tags GamePenaltyAppeal
    * @name GamePenaltyAppealDetailGet
    * @summary 详情
-   * @request GET:/api/gamePenaltyAppeal/detail
+   * @request GET:/api/GamePenaltyAppeal/Detail
    */
   gamePenaltyAppealDetailGet = (
     query: {
@@ -95,7 +95,7 @@ export class GamePenaltyAppeal<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GamePenaltyAppealDetailGetData, any>({
-      path: `/api/gamePenaltyAppeal/detail`,
+      path: `/api/GamePenaltyAppeal/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -105,17 +105,17 @@ export class GamePenaltyAppeal<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePenaltyAppeal
+   * @tags GamePenaltyAppeal
    * @name GamePenaltyAppealPagePost
    * @summary 分页查询
-   * @request POST:/api/gamePenaltyAppeal/page
+   * @request POST:/api/GamePenaltyAppeal/Page
    */
   gamePenaltyAppealPagePost = (
     data: PageGamePenaltyAppealEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePenaltyAppealPagePostData, any>({
-      path: `/api/gamePenaltyAppeal/page`,
+      path: `/api/GamePenaltyAppeal/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -126,17 +126,17 @@ export class GamePenaltyAppeal<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePenaltyAppeal
+   * @tags GamePenaltyAppeal
    * @name GamePenaltyAppealReviewPost
    * @summary 同事务读取原申诉与已授权应用的处罚父链，以版本条件确认未被并发修改后审核；仅 Pending 可审核。通过时同步撤销关联处罚并写 SourceAppealId，驳回时写 Rejected；审核人和时间取服务端。
-   * @request POST:/api/gamePenaltyAppeal/review
+   * @request POST:/api/GamePenaltyAppeal/Review
    */
   gamePenaltyAppealReviewPost = (
     data: ReviewGamePenaltyAppealEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePenaltyAppealReviewPostData, any>({
-      path: `/api/gamePenaltyAppeal/review`,
+      path: `/api/GamePenaltyAppeal/Review`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -146,17 +146,17 @@ export class GamePenaltyAppeal<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gamePenaltyAppeal
+   * @tags GamePenaltyAppeal
    * @name GamePenaltyAppealUpdatePost
    * @summary 更新
-   * @request POST:/api/gamePenaltyAppeal/update
+   * @request POST:/api/GamePenaltyAppeal/Update
    */
   gamePenaltyAppealUpdatePost = (
     data: UpdateGamePenaltyAppealEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GamePenaltyAppealUpdatePostData, any>({
-      path: `/api/gamePenaltyAppeal/update`,
+      path: `/api/GamePenaltyAppeal/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

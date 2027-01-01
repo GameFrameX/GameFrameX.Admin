@@ -21,11 +21,10 @@ public sealed class GameMailController : BaseController
     /// 邮件详情与列表采用一致的有效区服归属约束：跨应用、无归属或父区服损坏的历史邮件统一返回不存在，
     /// 防止通过直查详情探测其他应用或遗留数据是否存在。
     /// </summary>
-    [ActionName("detail")]
     [HttpGet]
     [DisplayName("获取游戏邮件详情")]
     [ApplicationReadAction]
-    public Task<GameMailResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public Task<GameMailResponse> DetailAsync([FromQuery] BaseIdRequest input)
     {
         return _service.GetAsync(input);
     }

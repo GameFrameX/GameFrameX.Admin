@@ -76,7 +76,7 @@ public sealed class AuthorizationPipelinePostgresTests : AuthorizationPipelineTe
             }).ExecuteCommandAsync();
         using (var client = Fixture.CreateClient())
         {
-            const string select = "/api/gameDockerTag/select";
+            const string select = "/api/GameDockerTag/Select";
             using (var response = await Fixture.SendAsync(client, select, user, new { pageSize = 10 }, applicationId: Fixture.ApplicationA))
             {
                 Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -97,7 +97,7 @@ public sealed class AuthorizationPipelinePostgresTests : AuthorizationPipelineTe
                 Assert.Equal(HttpStatusCode.Forbidden, withoutKey.StatusCode);
             }
 
-            using (var delete = await Fixture.SendAsync(client, "/api/gameDockerTag/delete", user, new { id = Fixture.ApplicationA }, applicationId: Fixture.ApplicationA))
+            using (var delete = await Fixture.SendAsync(client, "/api/GameDockerTag/Delete", user, new { id = Fixture.ApplicationA }, applicationId: Fixture.ApplicationA))
             {
                 Assert.Equal(HttpStatusCode.Forbidden, delete.StatusCode);
             }
@@ -168,7 +168,7 @@ public sealed class AuthorizationPipelinePostgresTests : AuthorizationPipelineTe
 
                     if (scenario == 5) await database.GrantPlatformRoleAsync(user, exact);
                     var allowed = scenario == 5;
-                    using (var buttons = await Fixture.SendAsync(client, HttpMethod.Get, "/api/globalMenu/ownButtonPermList", user,
+                    using (var buttons = await Fixture.SendAsync(client, HttpMethod.Get, "/api/GlobalMenu/OwnButtonPermList", user,
                                superAdministrator: scenario != 0, applicationId: Fixture.ApplicationA))
                     {
                         Assert.Equal(HttpStatusCode.OK, buttons.StatusCode);

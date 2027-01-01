@@ -28,11 +28,11 @@ describe('application request isolation', () => {
         const adapter = async (config: InternalAxiosRequestConfig) => ({
             data: { code: 0 }, status: 200, statusText: 'OK', headers: {}, config, code: 0, message: '',
         });
-        const generated = await sharedHttpClient.request({ path: '/api/gamePlayerOrder/page', method: 'POST', adapter });
+        const generated = await sharedHttpClient.request({ path: '/api/GamePlayerOrder/Page', method: 'POST', adapter });
         expect(generated.config.timeout).toBe(30_000);
-        expect((await sharedHttpClient.instance.get('/api/user/baseInfo', { adapter })).config.timeout).toBe(30_000);
-        expect((await sharedHttpClient.instance.get('/api/application/myList', { adapter })).config.timeout).toBe(30_000);
-        expect((await sharedHttpClient.instance.get('/api/application/myList', { adapter, timeout: 50_000 })).config.timeout).toBe(50_000);
+        expect((await sharedHttpClient.instance.get('/api/User/BaseInfo', { adapter })).config.timeout).toBe(30_000);
+        expect((await sharedHttpClient.instance.get('/api/Application/MyList', { adapter })).config.timeout).toBe(30_000);
+        expect((await sharedHttpClient.instance.get('/api/Application/MyList', { adapter, timeout: 50_000 })).config.timeout).toBe(50_000);
     });
 
     it('uses generated metadata for required, optional, and independent operations', async () => {

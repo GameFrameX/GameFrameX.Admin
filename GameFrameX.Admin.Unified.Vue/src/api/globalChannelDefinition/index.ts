@@ -38,17 +38,17 @@ export class GlobalChannelDefinition<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalChannelDefinition
+   * @tags GlobalChannelDefinition
    * @name GlobalChannelDefinitionAddPost
    * @summary 新增
-   * @request POST:/api/globalChannelDefinition/add
+   * @request POST:/api/GlobalChannelDefinition/Add
    */
   globalChannelDefinitionAddPost = (
     data: AddChannelDefinitionRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalChannelDefinitionAddPostData, any>({
-      path: `/api/globalChannelDefinition/add`,
+      path: `/api/GlobalChannelDefinition/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -59,17 +59,17 @@ export class GlobalChannelDefinition<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalChannelDefinition
+   * @tags GlobalChannelDefinition
    * @name GlobalChannelDefinitionDeletePost
    * @summary 删除渠道
-   * @request POST:/api/globalChannelDefinition/delete
+   * @request POST:/api/GlobalChannelDefinition/Delete
    */
   globalChannelDefinitionDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalChannelDefinitionDeletePostData, any>({
-      path: `/api/globalChannelDefinition/delete`,
+      path: `/api/GlobalChannelDefinition/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -79,10 +79,10 @@ export class GlobalChannelDefinition<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalChannelDefinition
+   * @tags GlobalChannelDefinition
    * @name GlobalChannelDefinitionDetailGet
    * @summary 详情
-   * @request GET:/api/globalChannelDefinition/detail
+   * @request GET:/api/GlobalChannelDefinition/Detail
    */
   globalChannelDefinitionDetailGet = (
     query: {
@@ -96,7 +96,7 @@ export class GlobalChannelDefinition<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalChannelDefinitionDetailGetData, any>({
-      path: `/api/globalChannelDefinition/detail`,
+      path: `/api/GlobalChannelDefinition/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -106,17 +106,17 @@ export class GlobalChannelDefinition<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalChannelDefinition
+   * @tags GlobalChannelDefinition
    * @name GlobalChannelDefinitionPagePost
    * @summary 分页查询
-   * @request POST:/api/globalChannelDefinition/page
+   * @request POST:/api/GlobalChannelDefinition/Page
    */
   globalChannelDefinitionPagePost = (
     data: PageChannelDefinitionRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalChannelDefinitionPagePostData, any>({
-      path: `/api/globalChannelDefinition/page`,
+      path: `/api/GlobalChannelDefinition/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -127,17 +127,17 @@ export class GlobalChannelDefinition<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalChannelDefinition
+   * @tags GlobalChannelDefinition
    * @name GlobalChannelDefinitionSelectPost
    * @summary 获取选择器列表
-   * @request POST:/api/globalChannelDefinition/select
+   * @request POST:/api/GlobalChannelDefinition/Select
    */
   globalChannelDefinitionSelectPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalChannelDefinitionSelectPostData, any>({
-      path: `/api/globalChannelDefinition/select`,
+      path: `/api/GlobalChannelDefinition/Select`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -148,17 +148,17 @@ export class GlobalChannelDefinition<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalChannelDefinition
+   * @tags GlobalChannelDefinition
    * @name GlobalChannelDefinitionSelectStringPost
    * @summary 获取选择器列表（字符串 ID）
-   * @request POST:/api/globalChannelDefinition/selectString
+   * @request POST:/api/GlobalChannelDefinition/SelectString
    */
   globalChannelDefinitionSelectStringPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalChannelDefinitionSelectStringPostData, any>({
-      path: `/api/globalChannelDefinition/selectString`,
+      path: `/api/GlobalChannelDefinition/SelectString`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -169,17 +169,17 @@ export class GlobalChannelDefinition<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalChannelDefinition
+   * @tags GlobalChannelDefinition
    * @name GlobalChannelDefinitionUpdatePost
    * @summary 更新
-   * @request POST:/api/globalChannelDefinition/update
+   * @request POST:/api/GlobalChannelDefinition/Update
    */
   globalChannelDefinitionUpdatePost = (
     data: UpdateChannelDefinitionRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalChannelDefinitionUpdatePostData, any>({
-      path: `/api/globalChannelDefinition/update`,
+      path: `/api/GlobalChannelDefinition/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

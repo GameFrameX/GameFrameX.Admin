@@ -31,14 +31,14 @@ export class GlobalLogOperation<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalLogOperation
+   * @tags GlobalLogOperation
    * @name GlobalLogOperationClearPost
    * @summary 清空当前入口内有来源读取权的日志；未知和其他范围记录保留。
-   * @request POST:/api/globalLogOperation/clear
+   * @request POST:/api/GlobalLogOperation/Clear
    */
   globalLogOperationClearPost = (params: RequestParams = {}) =>
     this.http.request<GlobalLogOperationClearPostData, any>({
-      path: `/api/globalLogOperation/clear`,
+      path: `/api/GlobalLogOperation/Clear`,
       method: "POST",
       format: "json",
       ...params,
@@ -47,17 +47,17 @@ export class GlobalLogOperation<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalLogOperation
+   * @tags GlobalLogOperation
    * @name GlobalLogOperationExportPost
    * @summary 导出操作日志
-   * @request POST:/api/globalLogOperation/export
+   * @request POST:/api/GlobalLogOperation/Export
    */
   globalLogOperationExportPost = (
     data: LogRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalLogOperationExportPostData, any>({
-      path: `/api/globalLogOperation/export`,
+      path: `/api/GlobalLogOperation/Export`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -67,17 +67,17 @@ export class GlobalLogOperation<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalLogOperation
+   * @tags GlobalLogOperation
    * @name GlobalLogOperationPagePost
    * @summary 获取日志分页列表
-   * @request POST:/api/globalLogOperation/page
+   * @request POST:/api/GlobalLogOperation/Page
    */
   globalLogOperationPagePost = (
     data: PageLogRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GlobalLogOperationPagePostData, any>({
-      path: `/api/globalLogOperation/page`,
+      path: `/api/GlobalLogOperation/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,

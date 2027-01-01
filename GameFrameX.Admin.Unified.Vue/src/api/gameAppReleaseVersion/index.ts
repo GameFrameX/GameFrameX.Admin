@@ -35,17 +35,17 @@ export class GameAppReleaseVersion<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppReleaseVersion
+   * @tags GameAppReleaseVersion
    * @name GameAppReleaseVersionAddPost
    * @summary 新增
-   * @request POST:/api/gameAppReleaseVersion/add
+   * @request POST:/api/GameAppReleaseVersion/Add
    */
   gameAppReleaseVersionAddPost = (
     data: AddGameAppReleaseVersionRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppReleaseVersionAddPostData, any>({
-      path: `/api/gameAppReleaseVersion/add`,
+      path: `/api/GameAppReleaseVersion/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -56,17 +56,17 @@ export class GameAppReleaseVersion<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppReleaseVersion
+   * @tags GameAppReleaseVersion
    * @name GameAppReleaseVersionDeletePost
    * @summary 删除
-   * @request POST:/api/gameAppReleaseVersion/delete
+   * @request POST:/api/GameAppReleaseVersion/Delete
    */
   gameAppReleaseVersionDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppReleaseVersionDeletePostData, any>({
-      path: `/api/gameAppReleaseVersion/delete`,
+      path: `/api/GameAppReleaseVersion/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -76,10 +76,10 @@ export class GameAppReleaseVersion<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppReleaseVersion
+   * @tags GameAppReleaseVersion
    * @name GameAppReleaseVersionDetailGet
    * @summary 详情
-   * @request GET:/api/gameAppReleaseVersion/detail
+   * @request GET:/api/GameAppReleaseVersion/Detail
    */
   gameAppReleaseVersionDetailGet = (
     query: {
@@ -93,7 +93,7 @@ export class GameAppReleaseVersion<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppReleaseVersionDetailGetData, any>({
-      path: `/api/gameAppReleaseVersion/detail`,
+      path: `/api/GameAppReleaseVersion/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -103,17 +103,17 @@ export class GameAppReleaseVersion<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppReleaseVersion
+   * @tags GameAppReleaseVersion
    * @name GameAppReleaseVersionPagePost
    * @summary 分页查询
-   * @request POST:/api/gameAppReleaseVersion/page
+   * @request POST:/api/GameAppReleaseVersion/Page
    */
   gameAppReleaseVersionPagePost = (
     data: PageGameAppReleaseVersionRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppReleaseVersionPagePostData, any>({
-      path: `/api/gameAppReleaseVersion/page`,
+      path: `/api/GameAppReleaseVersion/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -124,17 +124,17 @@ export class GameAppReleaseVersion<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppReleaseVersion
+   * @tags GameAppReleaseVersion
    * @name GameAppReleaseVersionUpdatePost
    * @summary 更新
-   * @request POST:/api/gameAppReleaseVersion/update
+   * @request POST:/api/GameAppReleaseVersion/Update
    */
   gameAppReleaseVersionUpdatePost = (
     data: UpdateGameAppReleaseVersionRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppReleaseVersionUpdatePostData, any>({
-      path: `/api/gameAppReleaseVersion/update`,
+      path: `/api/GameAppReleaseVersion/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

@@ -29,22 +29,20 @@ public sealed class UserController : BaseController
 
     /// <summary>增加用户</summary>
     /// <param name="input"></param>
-    [ActionName("add")]
     [HttpPost]
     [DisplayName("增加用户")]
     [SqlSugarTransaction]
-    public Task<long> AddUserAsync([FromBody] AddUserRequest input)
+    public Task<long> AddAsync([FromBody] AddUserRequest input)
     {
         return _service.AddUserAsync(input);
     }
 
     /// <summary>更新用户</summary>
     /// <param name="input"></param>
-    [ActionName("update")]
     [HttpPost]
     [DisplayName("更新用户")]
     [SqlSugarTransaction]
-    public Task UpdateUserAsync([FromBody] UpdateUserRequest input)
+    public Task UpdateAsync([FromBody] UpdateUserRequest input)
     {
         return _service.UpdateUserAsync(input);
     }
@@ -56,32 +54,29 @@ public sealed class UserController : BaseController
     /// 留痕分域：全局操作日志只记一条最小删除事件（不含应用名称与成员关系）；该账号曾有授权的每个应用各记一条仅含本应用被作废角色的撤权记录。
     /// </remarks>
     /// <param name="input">目标账号 / Target account</param>
-    [ActionName("delete")]
     [HttpPost]
     [DisplayName("删除用户")]
     [SqlSugarTransaction]
-    public Task DeleteUserAsync([FromBody] DeleteUserRequest input)
+    public Task DeleteAsync([FromBody] DeleteUserRequest input)
     {
         return _service.DeleteUserAsync(input);
     }
 
     /// <summary>查看用户基本信息。仅作用于当前登录账号本人。</summary>
-    [ActionName("baseInfo")]
     [HttpGet]
     [DisplayName("查看用户基本信息")]
     [AuthenticatedOnly]
-    public Task<UserResponse> GetBaseInfoAsync()
+    public Task<UserResponse> BaseInfoAsync()
     {
         return _service.GetBaseInfoAsync();
     }
 
     /// <summary>更新用户基本信息。仅允许修改当前登录账号本人的资料，目标账号、启用状态与凭证列不接受入参。</summary>
     /// <param name="input">本人资料的可修改字段 / Editable profile fields of the current account</param>
-    [ActionName("baseInfo")]
     [HttpPost]
     [DisplayName("更新用户基本信息")]
     [AuthenticatedOnly]
-    public Task<int> UpdateBaseInfoAsync([FromBody] UpdateBaseInfoRequest input)
+    public Task<int> BaseInfoAsync([FromBody] UpdateBaseInfoRequest input)
     {
         return _service.UpdateBaseInfoAsync(input);
     }
@@ -125,10 +120,9 @@ public sealed class UserController : BaseController
 
     /// <summary>获取用户拥有角色集合</summary>
     /// <param name="userId"></param>
-    [ActionName("ownRoleList")]
     [HttpGet("{userId}")]
     [DisplayName("获取用户拥有角色集合")]
-    public Task<List<long>> GetOwnRoleListAsync([FromRoute] long userId)
+    public Task<List<long>> OwnRoleListAsync([FromRoute] long userId)
     {
         return _service.GetOwnRoleListAsync(userId);
     }

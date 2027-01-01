@@ -39,17 +39,17 @@ export class GameAppAssetPackageVersion<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppAssetPackageVersion
+   * @tags GameAppAssetPackageVersion
    * @name GameAppAssetPackageVersionAddPost
    * @summary 新增
-   * @request POST:/api/gameAppAssetPackageVersion/add
+   * @request POST:/api/GameAppAssetPackageVersion/Add
    */
   gameAppAssetPackageVersionAddPost = (
     data: AddGameAppAssetPackageVersionRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppAssetPackageVersionAddPostData, any>({
-      path: `/api/gameAppAssetPackageVersion/add`,
+      path: `/api/GameAppAssetPackageVersion/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -60,17 +60,17 @@ export class GameAppAssetPackageVersion<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppAssetPackageVersion
+   * @tags GameAppAssetPackageVersion
    * @name GameAppAssetPackageVersionDeletePost
    * @summary 删除
-   * @request POST:/api/gameAppAssetPackageVersion/delete
+   * @request POST:/api/GameAppAssetPackageVersion/Delete
    */
   gameAppAssetPackageVersionDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppAssetPackageVersionDeletePostData, any>({
-      path: `/api/gameAppAssetPackageVersion/delete`,
+      path: `/api/GameAppAssetPackageVersion/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -80,10 +80,10 @@ export class GameAppAssetPackageVersion<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppAssetPackageVersion
+   * @tags GameAppAssetPackageVersion
    * @name GameAppAssetPackageVersionDetailGet
    * @summary 详情
-   * @request GET:/api/gameAppAssetPackageVersion/detail
+   * @request GET:/api/GameAppAssetPackageVersion/Detail
    */
   gameAppAssetPackageVersionDetailGet = (
     query: {
@@ -97,7 +97,7 @@ export class GameAppAssetPackageVersion<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppAssetPackageVersionDetailGetData, any>({
-      path: `/api/gameAppAssetPackageVersion/detail`,
+      path: `/api/GameAppAssetPackageVersion/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -107,17 +107,17 @@ export class GameAppAssetPackageVersion<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppAssetPackageVersion
+   * @tags GameAppAssetPackageVersion
    * @name GameAppAssetPackageVersionPagePost
    * @summary 分页查询
-   * @request POST:/api/gameAppAssetPackageVersion/page
+   * @request POST:/api/GameAppAssetPackageVersion/Page
    */
   gameAppAssetPackageVersionPagePost = (
     data: PageGameAppAssetPackageVersionRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppAssetPackageVersionPagePostData, any>({
-      path: `/api/gameAppAssetPackageVersion/page`,
+      path: `/api/GameAppAssetPackageVersion/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -128,17 +128,17 @@ export class GameAppAssetPackageVersion<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppAssetPackageVersion
+   * @tags GameAppAssetPackageVersion
    * @name GameAppAssetPackageVersionReturnPost
    * @summary 回退资源包版本
-   * @request POST:/api/gameAppAssetPackageVersion/return
+   * @request POST:/api/GameAppAssetPackageVersion/Return
    */
   gameAppAssetPackageVersionReturnPost = (
     data: GameAppAssetPackageVersionReturnByIdRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppAssetPackageVersionReturnPostData, any>({
-      path: `/api/gameAppAssetPackageVersion/return`,
+      path: `/api/GameAppAssetPackageVersion/Return`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -148,17 +148,17 @@ export class GameAppAssetPackageVersion<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppAssetPackageVersion
+   * @tags GameAppAssetPackageVersion
    * @name GameAppAssetPackageVersionSelectPost
    * @summary 获取当前分包下可选的资源版本列表。
-   * @request POST:/api/gameAppAssetPackageVersion/select
+   * @request POST:/api/GameAppAssetPackageVersion/Select
    */
   gameAppAssetPackageVersionSelectPost = (
     data: PageGameAppAssetPackageVersionSelectRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppAssetPackageVersionSelectPostData, any>({
-      path: `/api/gameAppAssetPackageVersion/select`,
+      path: `/api/GameAppAssetPackageVersion/Select`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -169,17 +169,17 @@ export class GameAppAssetPackageVersion<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppAssetPackageVersion
+   * @tags GameAppAssetPackageVersion
    * @name GameAppAssetPackageVersionUpdatePost
    * @summary 更新
-   * @request POST:/api/gameAppAssetPackageVersion/update
+   * @request POST:/api/GameAppAssetPackageVersion/Update
    */
   gameAppAssetPackageVersionUpdatePost = (
     data: UpdateGameAppAssetPackageVersionRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppAssetPackageVersionUpdatePostData, any>({
-      path: `/api/gameAppAssetPackageVersion/update`,
+      path: `/api/GameAppAssetPackageVersion/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

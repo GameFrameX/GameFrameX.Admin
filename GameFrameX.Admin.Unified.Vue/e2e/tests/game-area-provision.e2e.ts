@@ -49,7 +49,7 @@ test('开服向导加载模板并渲染四个步骤', async ({ page }) => {
   await selectTestApplication(page);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  const templates = waitForApiResponse(page, 'gameAreaProvision/templates', 'GET');
+  const templates = waitForApiResponse(page, 'GameAreaProvision/Templates', 'GET');
   await navigateByMenu(page, '开服向导', '区服');
   expect(readField(await (await templates).json(), 'code')).toBe(0);
   const wizard = page.locator('.gameAreaProvision-container');
@@ -76,7 +76,7 @@ for (const registrationFailures of [0, 1]) {
     const wizard = page.locator('.gameAreaProvision-container');
     // 模板下拉的 label 未做 aria 关联（无 accessible name），按容器内首个 combobox 定位。
     await wizard.getByRole('combobox').first().click();
-    const previewResponse = waitForApiResponse(page, 'gameAreaProvision/preview', 'GET');
+    const previewResponse = waitForApiResponse(page, 'GameAreaProvision/Preview', 'GET');
     await page.getByRole('option', { name: process.env.E2E_PROVISION_TEMPLATE_NAME ?? 'E2E 开服模板', exact: true }).click();
     expect(readField(await (await previewResponse).json(), 'code')).toBe(0);
     await expect(wizard.getByText('将从模板复制的配置', { exact: true })).toBeVisible();
@@ -89,7 +89,7 @@ for (const registrationFailures of [0, 1]) {
     await wizard.getByRole('textbox', { name: 'TCP 连接地址', exact: true }).fill('tcp://127.0.0.1:22241');
     await wizard.getByRole('textbox', { name: 'WebSocket 连接地址', exact: true }).fill('ws://127.0.0.1:22242');
     await wizard.getByRole('textbox', { name: '容器环境变量覆盖项（JSON 字符串字典）', exact: true }).fill(JSON.stringify({ ServerId: identifier }));
-    const executeResponse = waitForApiResponse(page, 'gameAreaProvision/execute');
+    const executeResponse = waitForApiResponse(page, 'GameAreaProvision/Execute');
     await wizard.getByRole('button', { name: '创建并开服', exact: true }).click();
     const envelope: unknown = await (await executeResponse).json();
     if (registrationFailures) {
@@ -98,7 +98,7 @@ for (const registrationFailures of [0, 1]) {
       await expect(wizard.getByTestId('provision-result')).toContainText('游戏容器: 已完成');
       await expect(wizard.getByTestId('provision-result')).toContainText('启用区服: 待完成');
       await shot(page, 'provision-registration-failed');
-      const retryResponse = waitForApiResponse(page, 'gameAreaProvision/execute');
+      const retryResponse = waitForApiResponse(page, 'GameAreaProvision/Execute');
       await wizard.getByRole('button', { name: '重试未完成步骤', exact: true }).click();
       expect(readField(await (await retryResponse).json(), 'code')).toBe(0);
     } else { expect(readField(envelope, 'code')).toBe(0); }
@@ -111,7 +111,7 @@ for (const registrationFailures of [0, 1]) {
     const listing = page.locator('.gameAreaEntity-container');
     await listing.getByRole('button', { name: '高级', exact: true }).click();
     await listing.getByPlaceholder('请输入名称', { exact: true }).fill(name);
-    const listResponse = waitForApiResponse(page, 'gameArea/page');
+    const listResponse = waitForApiResponse(page, 'GameArea/Page');
     await listing.getByRole('button', { name: /^(查询|搜索)$/ }).click();
     expect(readField(await (await listResponse).json(), 'code')).toBe(0);
     await expect(listing.locator('tbody tr').filter({ hasText: name })).toContainText(identifier);
@@ -119,7 +119,7 @@ for (const registrationFailures of [0, 1]) {
     for (const action of ['templates', 'preview', 'create', 'execute']) {
       expect(records.some(record => record.url.includes(`/gameAreaProvision/${action}`)), `页面发出 ${action}`).toBe(true);
     }
-    const create = records.find(record => record.url.includes('/gameAreaProvision/create'));
+    const create = records.find(record => record.url.includes('/GameAreaProvision/Create'));
     expect(readField(JSON.parse(create?.body ?? '{}'), 'serverId')).toBe(Number(identifier));
     await shot(page, 'provision-visible-in-area-list');
   });

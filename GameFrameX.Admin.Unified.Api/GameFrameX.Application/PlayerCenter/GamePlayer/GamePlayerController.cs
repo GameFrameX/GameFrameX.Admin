@@ -63,11 +63,10 @@ public sealed class GamePlayerController : BaseController
     }
 
     /// <summary>获取游戏角色</summary>
-    [ActionName("detail")]
     [HttpGet]
     [DisplayName("查看游戏角色详情")]
     [ApplicationReadAction]
-    public Task<GamePlayerPageResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public Task<GamePlayerPageResponse> DetailAsync([FromQuery] BaseIdRequest input)
     {
         return _service.GetAsync(input);
     }

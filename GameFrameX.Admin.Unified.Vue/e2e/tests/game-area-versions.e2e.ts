@@ -64,18 +64,18 @@ test('游戏区服版本号可独立填写、留空或清空', async ({ page }) 
     let revision = 0;
     let latestRowVersion: string | undefined;
     let packageIdentifier: string | null = null;
-    const saveAndReopen = async (action: 'add' | 'update', serverValue: string, clientValue: string) => {
+    const saveAndReopen = async (action: 'Add' | 'Update', serverValue: string, clientValue: string) => {
       if (await server.inputValue() !== serverValue) await server.fill(serverValue);
       if (await client.inputValue() !== clientValue) await client.fill(clientValue);
-      const mutation = page.waitForResponse(origin + '/api/gameArea/' + action);
-      const listing = page.waitForResponse(origin + '/api/gameArea/page');
+      const mutation = page.waitForResponse(origin + '/api/GameArea/' + action);
+      const listing = page.waitForResponse(origin + '/api/GameArea/Page');
       await save.click();
       const response = await mutation;
       const expected = { serverVersion: serverValue, appVersion: clientValue };
       const payload = response.request().postDataJSON();
       expect(payload).toMatchObject(expected);
-      if (action === 'update') expect(payload.rowVersion).toBe(latestRowVersion);
-      if (action === 'add' && bound) {
+      if (action === 'Update') expect(payload.rowVersion).toBe(latestRowVersion);
+      if (action === 'Add' && bound) {
         expect(payload.packageId).toMatch(/^[1-9]\d*$/);
         packageIdentifier = payload.packageId;
       }
@@ -108,14 +108,14 @@ test('游戏区服版本号可独立填写、留空或清空', async ({ page }) 
         await shot(page, 'versions-mobile');
       }
     };
-    await saveAndReopen('add', serverVersion, appVersion);
+    await saveAndReopen('Add', serverVersion, appVersion);
     if (serverVersion && appVersion) {
-      await saveAndReopen('update', serverVersion, appVersion);
-      await saveAndReopen('update', '', appVersion);
-      await saveAndReopen('update', '7.8.9', appVersion);
-      await saveAndReopen('update', '7.8.9', '');
-      await saveAndReopen('update', '7.8.9', '9.8.7');
-      await saveAndReopen('update', '', '');
+      await saveAndReopen('Update', serverVersion, appVersion);
+      await saveAndReopen('Update', '', appVersion);
+      await saveAndReopen('Update', '7.8.9', appVersion);
+      await saveAndReopen('Update', '7.8.9', '');
+      await saveAndReopen('Update', '7.8.9', '9.8.7');
+      await saveAndReopen('Update', '', '');
     }
     await dialog.getByRole('button', { name: '取消', exact: true }).click();
     await expect(dialog).toBeHidden();

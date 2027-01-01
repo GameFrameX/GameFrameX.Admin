@@ -20,11 +20,10 @@ public sealed class GamePlayerOrderFulfillmentController : BaseController
     }
 
     /// <summary>账本详情：强制校验当前应用成员身份、详情动作权限及有效区服归属，跨应用与损坏关联均按不存在返回 404。</summary>
-    [ActionName("detail")]
     [HttpGet]
     [DisplayName("获取发货账本详情")]
     [ApplicationReadAction]
-    public Task<GamePlayerOrderFulfillmentDetailResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public Task<GamePlayerOrderFulfillmentDetailResponse> DetailAsync([FromQuery] BaseIdRequest input)
     {
         return _service.GetAsync(input);
     }

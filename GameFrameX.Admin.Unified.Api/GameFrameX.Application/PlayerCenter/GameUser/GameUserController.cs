@@ -18,11 +18,10 @@ public sealed class GameUserController : BaseController
     }
 
     /// <summary>按当前应用的有效档案读取共享身份展示字段，停用档案按不存在处理。</summary>
-    [ActionName("detail")]
     [HttpGet]
     [DisplayName("账号详情")]
     [ApplicationReadAction]
-    public Task<GameUserResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public Task<GameUserResponse> DetailAsync([FromQuery] BaseIdRequest input)
     {
         return _service.GetAsync(input);
     }

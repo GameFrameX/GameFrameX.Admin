@@ -29,14 +29,14 @@ export class GlobalLogDiff<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalLogDiff
+   * @tags GlobalLogDiff
    * @name GlobalLogDiffClearPost
    * @summary 清空当前入口内有来源读取权的日志；未知和其他范围记录保留。
-   * @request POST:/api/globalLogDiff/clear
+   * @request POST:/api/GlobalLogDiff/Clear
    */
   globalLogDiffClearPost = (params: RequestParams = {}) =>
     this.http.request<GlobalLogDiffClearPostData, any>({
-      path: `/api/globalLogDiff/clear`,
+      path: `/api/GlobalLogDiff/Clear`,
       method: "POST",
       format: "json",
       ...params,
@@ -45,14 +45,14 @@ export class GlobalLogDiff<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags globalLogDiff
+   * @tags GlobalLogDiff
    * @name GlobalLogDiffPagePost
    * @summary 获取日志分页列表
-   * @request POST:/api/globalLogDiff/page
+   * @request POST:/api/GlobalLogDiff/Page
    */
   globalLogDiffPagePost = (data: PageLogRequest, params: RequestParams = {}) =>
     this.http.request<GlobalLogDiffPagePostData, any>({
-      path: `/api/globalLogDiff/page`,
+      path: `/api/GlobalLogDiff/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,

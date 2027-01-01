@@ -26,17 +26,17 @@ export class OnlinePenaltyLinkCommand<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags onlinePenaltyLinkCommand
+   * @tags OnlinePenaltyLinkCommand
    * @name OnlinePenaltyLinkCommandExecutePost
    * @summary 执行处罚联动命令（高危端点）：按处罚事实源行推导作用域并下发 Online 命令。
-   * @request POST:/api/onlinePenaltyLinkCommand/execute
+   * @request POST:/api/OnlinePenaltyLinkCommand/Execute
    */
   onlinePenaltyLinkCommandExecutePost = (
     data: OnlinePenaltyLinkRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<OnlinePenaltyLinkCommandExecutePostData, any>({
-      path: `/api/onlinePenaltyLinkCommand/execute`,
+      path: `/api/OnlinePenaltyLinkCommand/Execute`,
       method: "POST",
       body: data,
       type: ContentType.Json,

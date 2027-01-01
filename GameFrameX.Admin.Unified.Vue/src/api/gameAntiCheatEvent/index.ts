@@ -31,10 +31,10 @@ export class GameAntiCheatEvent<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAntiCheatEvent
+   * @tags GameAntiCheatEvent
    * @name GameAntiCheatEventDetailGet
    * @summary 逐次验证详情动作；跨应用、未知归属与不存在的事件统一按不存在处理。
-   * @request GET:/api/gameAntiCheatEvent/detail
+   * @request GET:/api/GameAntiCheatEvent/Detail
    */
   gameAntiCheatEventDetailGet = (
     query: {
@@ -48,7 +48,7 @@ export class GameAntiCheatEvent<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameAntiCheatEventDetailGetData, any>({
-      path: `/api/gameAntiCheatEvent/detail`,
+      path: `/api/GameAntiCheatEvent/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -58,17 +58,17 @@ export class GameAntiCheatEvent<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAntiCheatEvent
+   * @tags GameAntiCheatEvent
    * @name GameAntiCheatEventPagePost
    * @summary 逐次验证事件读取动作，在分页计数前限定当前应用与业务筛选条件。
-   * @request POST:/api/gameAntiCheatEvent/page
+   * @request POST:/api/GameAntiCheatEvent/Page
    */
   gameAntiCheatEventPagePost = (
     data: PageGameAntiCheatEventRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAntiCheatEventPagePostData, any>({
-      path: `/api/gameAntiCheatEvent/page`,
+      path: `/api/GameAntiCheatEvent/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -79,17 +79,17 @@ export class GameAntiCheatEvent<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAntiCheatEvent
+   * @tags GameAntiCheatEvent
    * @name GameAntiCheatEventReviewPost
    * @summary 人工复核动作。 <strong>合法状态迁移</strong>：仅 Pending → Approved/Rejected/Escalated；非 Pending 拒绝重审，目标状态非法拒绝。 <strong>不写处罚表</strong>：本方法只更新事件自身的复核状态与审计字段；是否据此创建处罚属 -C与 -D-followup。
-   * @request POST:/api/gameAntiCheatEvent/review
+   * @request POST:/api/GameAntiCheatEvent/Review
    */
   gameAntiCheatEventReviewPost = (
     data: UpdateGameAntiCheatEventReviewRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAntiCheatEventReviewPostData, any>({
-      path: `/api/gameAntiCheatEvent/review`,
+      path: `/api/GameAntiCheatEvent/Review`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -99,17 +99,17 @@ export class GameAntiCheatEvent<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAntiCheatEvent
+   * @tags GameAntiCheatEvent
    * @name GameAntiCheatEventSubmitPost
    * @summary 反作弊事件上报接入（幂等）。 <strong>幂等策略</strong>：统一走 Foundation 协调器 + 事件表即 Store（GameFrameX.Application.GmCenter.GameAntiCheatEvent.AntiCheatEventIdempotencyStore）—— 占位即入账（本站点执行 == 持久化，无外部副作用），并发同键由 `ux_anticheat_idempotency` 唯一索引仲裁， 输家按 Replay 口径返回既有事件（不重复入账、不抛错）；ManualReviewState 固定为 Pending。 <strong>建议不自动生效</strong>：SuggestedAction 仅落字段，本方法不创建任何处罚记录； 处罚创建/撤销属 -C职责，复核通过后的映射由 -D-followup 承接。
-   * @request POST:/api/gameAntiCheatEvent/submit
+   * @request POST:/api/GameAntiCheatEvent/Submit
    */
   gameAntiCheatEventSubmitPost = (
     data: AddGameAntiCheatEventRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAntiCheatEventSubmitPostData, any>({
-      path: `/api/gameAntiCheatEvent/submit`,
+      path: `/api/GameAntiCheatEvent/Submit`,
       method: "POST",
       body: data,
       type: ContentType.Json,

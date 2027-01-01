@@ -105,7 +105,7 @@ public sealed class OnlineLiveOpsDispatchPostgresTests
             {
                 receipts.Clear();
                 effective = 0;
-                using (var request = new HttpRequestMessage(HttpMethod.Post, "/api/onlineLiveOpsDispatch/dispatch"))
+                using (var request = new HttpRequestMessage(HttpMethod.Post, "/api/OnlineLiveOpsDispatch/Dispatch"))
                 {
                     request.Headers.Add("X-Application-Id", host.ApplicationA.ToString());
                     request.Content = JsonContent.Create(new { source, businessKey, serverId, reason = Reason, unlistedMarker = "must-stay-local" });

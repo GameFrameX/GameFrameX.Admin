@@ -28,17 +28,17 @@ export class OnlineReportCase<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags onlineReportCase
+   * @tags OnlineReportCase
    * @name OnlineReportCaseHandlePost
    * @summary 处置举报案件：按决策分派三步流（事实源 → 联动 → 通知/回写），任一步失败不静默——落审计并在响应中呈现。 决策语义：Dismiss（驳回，不写事实源）/ Warn（警告通知，不写事实源）/ Mute / Ban（写处罚事实源并联动 Online 运行时）/ ForwardPenalty（转交处罚流程人工跟进，案件转 Handling，不自动写事实源）。
-   * @request POST:/api/onlineReportCase/handle
+   * @request POST:/api/OnlineReportCase/Handle
    */
   onlineReportCaseHandlePost = (
     data: OnlineReportHandleRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<OnlineReportCaseHandlePostData, any>({
-      path: `/api/onlineReportCase/handle`,
+      path: `/api/OnlineReportCase/Handle`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -49,17 +49,17 @@ export class OnlineReportCase<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags onlineReportCase
+   * @tags OnlineReportCase
    * @name OnlineReportCasePagePost
    * @summary 举报案件分页查询：过滤条件透传 Online，游标分页往返。
-   * @request POST:/api/onlineReportCase/page
+   * @request POST:/api/OnlineReportCase/Page
    */
   onlineReportCasePagePost = (
     data: PageOnlineReportCaseRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<OnlineReportCasePagePostData, any>({
-      path: `/api/onlineReportCase/page`,
+      path: `/api/OnlineReportCase/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,

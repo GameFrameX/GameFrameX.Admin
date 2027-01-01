@@ -83,7 +83,7 @@ public partial class GlobalMenuSeedData
                 Path = null,
                 Component = null,
                 Redirect = null,
-                Permission = MenuSeedRouteName.Of<GameTimeJobController>(nameof(GameTimeJobController.GetAsync)),
+                Permission = MenuSeedRouteName.Of<GameTimeJobController>(nameof(GameTimeJobController.DetailAsync)),
                 Title = "详情",
                 TitleCode = null,
                 Icon = null,

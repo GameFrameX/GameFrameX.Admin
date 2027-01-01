@@ -179,11 +179,11 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
 
                         async Task Verify(long actor, bool visible, bool super = false)
                         {
-                            var page = await DataAsync(await _fixture.SendAsync(client, "/api/file/page", actor, new { page = 1, pageSize = 100, fileName = workbook.FileName }, super, app));
+                            var page = await DataAsync(await _fixture.SendAsync(client, "/api/File/Page", actor, new { page = 1, pageSize = 100, fileName = workbook.FileName }, super, app));
                             Assert.Equal(visible, page.GetProperty("items").EnumerateArray().Any(row => row.GetProperty("id").GetInt64() == fileId));
-                            using (var download = await _fixture.SendAsync(client, "/api/file/downloadFile", actor, new { id = fileId }, super, app))
+                            using (var download = await _fixture.SendAsync(client, "/api/File/DownloadFile", actor, new { id = fileId }, super, app))
                             {
-                                using (var exportDownload = await _fixture.SendAsync(client, HttpMethod.Get, $"/api/file/exportDownload?id={fileId}", actor, superAdministrator: super, applicationId: app))
+                                using (var exportDownload = await _fixture.SendAsync(client, HttpMethod.Get, $"/api/File/ExportDownload?id={fileId}", actor, superAdministrator: super, applicationId: app))
                                 {
                                     foreach (var result in new[] { download, exportDownload })
                                     {
@@ -300,26 +300,26 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
                 new FileEntity { FileScope = "Platform", SourceModule = "file", FileName = "platform-visible", Url = "private-platform" }
             };
             await db.Insertable(files).ExecuteCommandAsync();
-            var data = await DataAsync(await _fixture.SendAsync(client, "/api/file/page", Fixture.MailAuditor, new { Page = 1, PageSize = 100 }, applicationId: _fixture.ApplicationA));
+            var data = await DataAsync(await _fixture.SendAsync(client, "/api/File/Page", Fixture.MailAuditor, new { Page = 1, PageSize = 100 }, applicationId: _fixture.ApplicationA));
             var ids = data.GetProperty("items").EnumerateArray().Select(row => row.GetProperty("id").GetInt64()).ToArray();
             Assert.Equal(new[] { files[0].Id }, ids);
             foreach (var file in files.Skip(1))
             {
-                var byId = await _fixture.SendAsync(client, "/api/file/downloadFile", Fixture.MailAuditor, new { Id = file.Id }, applicationId: _fixture.ApplicationA);
-                var byUrl = await _fixture.SendAsync(client, "/api/file/downloadFile", Fixture.MailAuditor, new { Url = file.Url }, applicationId: _fixture.ApplicationA);
+                var byId = await _fixture.SendAsync(client, "/api/File/DownloadFile", Fixture.MailAuditor, new { Id = file.Id }, applicationId: _fixture.ApplicationA);
+                var byUrl = await _fixture.SendAsync(client, "/api/File/DownloadFile", Fixture.MailAuditor, new { Url = file.Url }, applicationId: _fixture.ApplicationA);
                 Assert.Equal(HttpStatusCode.NotFound, byId.StatusCode);
                 Assert.Equal(HttpStatusCode.NotFound, byUrl.StatusCode);
             }
 
-            var forbiddenExport = await _fixture.SendAsync(client, "/api/file/downloadFile", Fixture.MailAuditor, new { Id = files[0].Id }, applicationId: _fixture.ApplicationA);
+            var forbiddenExport = await _fixture.SendAsync(client, "/api/File/DownloadFile", Fixture.MailAuditor, new { Id = files[0].Id }, applicationId: _fixture.ApplicationA);
             Assert.Equal(HttpStatusCode.Forbidden, forbiddenExport.StatusCode);
-            var absent = await _fixture.SendAsync(client, "/api/file/downloadFile", Fixture.MailAuditor, new { Id = long.MaxValue }, applicationId: _fixture.ApplicationA);
+            var absent = await _fixture.SendAsync(client, "/api/File/DownloadFile", Fixture.MailAuditor, new { Id = long.MaxValue }, applicationId: _fixture.ApplicationA);
             Assert.Equal(HttpStatusCode.NotFound, absent.StatusCode);
-            var global = await DataAsync(await _fixture.SendAsync(client, "/api/file/platformPage", SuperAdministrator, new { Page = 1, PageSize = 100 }, true));
+            var global = await DataAsync(await _fixture.SendAsync(client, "/api/File/PlatformPage", SuperAdministrator, new { Page = 1, PageSize = 100 }, true));
             Assert.Equal(new[] { files[4].Id }, global.GetProperty("items").EnumerateArray().Select(row => row.GetProperty("id").GetInt64()));
-            Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, "/api/file/platformDownload", SuperAdministrator, new { Id = files[0].Id }, true)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, "/api/File/PlatformDownload", SuperAdministrator, new { Id = files[0].Id }, true)).StatusCode);
             await _fixture.Database.RevokeMembershipAsync(_fixture.ApplicationA, Fixture.MailAuditor);
-            Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, "/api/file/downloadFile", Fixture.MailAuditor, new { Id = files[0].Id }, applicationId: _fixture.ApplicationA)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, "/api/File/DownloadFile", Fixture.MailAuditor, new { Id = files[0].Id }, applicationId: _fixture.ApplicationA)).StatusCode);
             await _fixture.Database.SeedMembershipAsync(_fixture.ApplicationA, Fixture.MailAuditor, _fixture.MailAuditorRole);
         }
     }
@@ -343,12 +343,12 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
                 new SystemJobTriggerEntity { JobId = platform.JobId, TriggerId = "read-trigger-platform" }
             };
             await db.Insertable(triggers).ExecuteCommandAsync();
-            var data = await DataAsync(await _fixture.SendAsync(client, "/api/systemJob/pageJobDetail", OperatorA, new { Page = 1, PageSize = 100 }, applicationId: _fixture.ApplicationA));
+            var data = await DataAsync(await _fixture.SendAsync(client, "/api/SystemJob/PageJobDetail", OperatorA, new { Page = 1, PageSize = 100 }, applicationId: _fixture.ApplicationA));
             Assert.Equal(1, data.GetProperty("total").GetInt32());
             Assert.Equal("read-a", data.GetProperty("items")[0].GetProperty("jobDetail").GetProperty("jobId").GetString());
-            var triggerData = await DataAsync(await _fixture.SendAsync(client, HttpMethod.Get, "/api/systemJob/jobTriggerList", OperatorA, applicationId: _fixture.ApplicationA));
+            var triggerData = await DataAsync(await _fixture.SendAsync(client, HttpMethod.Get, "/api/SystemJob/JobTriggerList", OperatorA, applicationId: _fixture.ApplicationA));
             Assert.Equal(new[] { "read-trigger-a" }, triggerData.EnumerateArray().Select(row => row.GetProperty("triggerId").GetString()));
-            var platformData = await DataAsync(await _fixture.SendAsync(client, "/api/globalSystemJob/page", SuperAdministrator, new { Page = 1, PageSize = 100 }, true));
+            var platformData = await DataAsync(await _fixture.SendAsync(client, "/api/GlobalSystemJob/Page", SuperAdministrator, new { Page = 1, PageSize = 100 }, true));
             Assert.Equal(1, platformData.GetProperty("total").GetInt32());
             Assert.Equal("read-platform", platformData.GetProperty("items")[0].GetProperty("jobDetail").GetProperty("jobId").GetString());
         }
@@ -388,16 +388,16 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
                     {
                         Assert.Equal(HttpStatusCode.NotFound, (await staticClient.GetAsync(file.Url)).StatusCode);
                         Assert.Equal(HttpStatusCode.NotFound, (await staticClient.GetAsync(platform.Url)).StatusCode);
-                        var platformDownload = await _fixture.SendAsync(client, "/api/file/platformDownload", SuperAdministrator, new { Id = platform.Id }, true);
+                        var platformDownload = await _fixture.SendAsync(client, "/api/File/PlatformDownload", SuperAdministrator, new { Id = platform.Id }, true);
                         Assert.Equal(HttpStatusCode.OK, platformDownload.StatusCode);
                         Assert.Equal("platform-file-bytes", await platformDownload.Content.ReadAsStringAsync());
-                        var positive = await _fixture.SendAsync(client, "/api/file/downloadFile", OperatorA, new { Id = file.Id }, applicationId: _fixture.ApplicationA);
+                        var positive = await _fixture.SendAsync(client, "/api/File/DownloadFile", OperatorA, new { Id = file.Id }, applicationId: _fixture.ApplicationA);
                         Assert.Equal(HttpStatusCode.OK, positive.StatusCode);
                         Assert.Equal("authorized-file-bytes", await positive.Content.ReadAsStringAsync());
-                        var positiveUrl = await _fixture.SendAsync(client, "/api/file/downloadFile", OperatorA, new { Url = file.Url }, applicationId: _fixture.ApplicationA);
+                        var positiveUrl = await _fixture.SendAsync(client, "/api/File/DownloadFile", OperatorA, new { Url = file.Url }, applicationId: _fixture.ApplicationA);
                         Assert.Equal("authorized-file-bytes", await positiveUrl.Content.ReadAsStringAsync());
                         await _fixture.Database.RevokeMembershipAsync(_fixture.ApplicationA, OperatorA);
-                        Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, "/api/file/downloadFile", OperatorA, new { Id = file.Id }, applicationId: _fixture.ApplicationA)).StatusCode);
+                        Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, "/api/File/DownloadFile", OperatorA, new { Id = file.Id }, applicationId: _fixture.ApplicationA)).StatusCode);
                         Assert.Equal(HttpStatusCode.NotFound, (await staticClient.GetAsync(file.Url)).StatusCode);
                     }
                 }
@@ -427,32 +427,32 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
             cache.Set(restricted, "restricted");
             cache.Set(platform, "platform");
             cache.Set("legacy-private", "secret");
-            var data = await DataAsync(await _fixture.SendAsync(client, HttpMethod.Get, "/api/systemCache/keyList", OperatorA, applicationId: _fixture.ApplicationA));
+            var data = await DataAsync(await _fixture.SendAsync(client, HttpMethod.Get, "/api/SystemCache/KeyList", OperatorA, applicationId: _fixture.ApplicationA));
             Assert.Contains(a, data.EnumerateArray().Select(row => row.GetString()));
             Assert.DoesNotContain(b, data.EnumerateArray().Select(row => row.GetString()));
             Assert.DoesNotContain(platform, data.EnumerateArray().Select(row => row.GetString()));
             Assert.DoesNotContain("legacy-private", data.EnumerateArray().Select(row => row.GetString()));
-            var value = await DataAsync(await _fixture.SendAsync(client, HttpMethod.Get, "/api/systemCache/value/" + Uri.EscapeDataString(a), OperatorA, applicationId: _fixture.ApplicationA));
+            var value = await DataAsync(await _fixture.SendAsync(client, HttpMethod.Get, "/api/SystemCache/Value/" + Uri.EscapeDataString(a), OperatorA, applicationId: _fixture.ApplicationA));
             Assert.Equal("a", value.GetProperty("value").GetString());
-            var routeValue = await DataAsync(await _fixture.SendAsync(client, HttpMethod.Get, "/api/systemCache/value/" + Uri.EscapeDataString(a) + "?key=" + Uri.EscapeDataString(b), OperatorA, applicationId: _fixture.ApplicationA));
+            var routeValue = await DataAsync(await _fixture.SendAsync(client, HttpMethod.Get, "/api/SystemCache/Value/" + Uri.EscapeDataString(a) + "?key=" + Uri.EscapeDataString(b), OperatorA, applicationId: _fixture.ApplicationA));
             Assert.Equal("a", routeValue.GetProperty("value").GetString());
-            Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, "/api/systemCache/value/" + Uri.EscapeDataString(b), OperatorA, applicationId: _fixture.ApplicationA)).StatusCode);
-            Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, "/api/systemCache/delete?key=" + Uri.EscapeDataString(b), OperatorA, applicationId: _fixture.ApplicationA)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, "/api/SystemCache/Value/" + Uri.EscapeDataString(b), OperatorA, applicationId: _fixture.ApplicationA)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, "/api/SystemCache/Delete?key=" + Uri.EscapeDataString(b), OperatorA, applicationId: _fixture.ApplicationA)).StatusCode);
             Assert.True(cache.ExistKey(b));
-            var global = await DataAsync(await _fixture.SendAsync(client, HttpMethod.Get, "/api/globalCache/keyList", SuperAdministrator, superAdministrator: true));
+            var global = await DataAsync(await _fixture.SendAsync(client, HttpMethod.Get, "/api/GlobalCache/KeyList", SuperAdministrator, superAdministrator: true));
             Assert.Equal(new[] { platform }, global.EnumerateArray().Select(row => row.GetString()));
-            var globalValue = await DataAsync(await _fixture.SendAsync(client, HttpMethod.Get, "/api/globalCache/value/" + Uri.EscapeDataString(platform), SuperAdministrator, superAdministrator: true));
+            var globalValue = await DataAsync(await _fixture.SendAsync(client, HttpMethod.Get, "/api/GlobalCache/Value/" + Uri.EscapeDataString(platform), SuperAdministrator, superAdministrator: true));
             Assert.Equal("platform", globalValue.GetProperty("value").GetString());
-            var globalPrefix = await DataAsync(await _fixture.SendAsync(client, HttpMethod.Get, "/api/globalCache/keysByPrefixKey/" + Uri.EscapeDataString("cache:platform:diagnostic:"), SuperAdministrator, superAdministrator: true));
+            var globalPrefix = await DataAsync(await _fixture.SendAsync(client, HttpMethod.Get, "/api/GlobalCache/KeysByPrefixKey/" + Uri.EscapeDataString("cache:platform:diagnostic:"), SuperAdministrator, superAdministrator: true));
             Assert.Equal(new[] { platform }, globalPrefix.EnumerateArray().Select(row => row.GetString()));
-            Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, "/api/globalCache/value/" + Uri.EscapeDataString(a), SuperAdministrator, superAdministrator: true)).StatusCode);
-            var deleted = await _fixture.SendAsync(client, "/api/systemCache/delete?key=" + Uri.EscapeDataString(a), OperatorA, applicationId: _fixture.ApplicationA);
+            Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, "/api/GlobalCache/Value/" + Uri.EscapeDataString(a), SuperAdministrator, superAdministrator: true)).StatusCode);
+            var deleted = await _fixture.SendAsync(client, "/api/SystemCache/Delete?key=" + Uri.EscapeDataString(a), OperatorA, applicationId: _fixture.ApplicationA);
             Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
             Assert.False(cache.ExistKey(a));
             Assert.True(cache.ExistKey(b));
-            var prefixed = await DataAsync(await _fixture.SendAsync(client, HttpMethod.Get, "/api/systemCache/keysByPrefixKey/" + Uri.EscapeDataString($"cache:app:{_fixture.ApplicationA}:"), OperatorA, applicationId: _fixture.ApplicationA));
+            var prefixed = await DataAsync(await _fixture.SendAsync(client, HttpMethod.Get, "/api/SystemCache/KeysByPrefixKey/" + Uri.EscapeDataString($"cache:app:{_fixture.ApplicationA}:"), OperatorA, applicationId: _fixture.ApplicationA));
             Assert.Contains(restricted, prefixed.EnumerateArray().Select(row => row.GetString()));
-            var prefixDeleted = await _fixture.SendAsync(client, "/api/systemCache/deleteByPreKey?prefixKey=" + Uri.EscapeDataString($"cache:app:{_fixture.ApplicationA}:"), OperatorA, applicationId: _fixture.ApplicationA);
+            var prefixDeleted = await _fixture.SendAsync(client, "/api/SystemCache/DeleteByPreKey?prefixKey=" + Uri.EscapeDataString($"cache:app:{_fixture.ApplicationA}:"), OperatorA, applicationId: _fixture.ApplicationA);
             Assert.Equal(HttpStatusCode.OK, prefixDeleted.StatusCode);
             Assert.False(cache.ExistKey(restricted));
             Assert.True(cache.ExistKey(b));
@@ -477,7 +477,7 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
                 await db.Insertable(credential).ExecuteCommandAsync();
             }
 
-            var credentials = await DataAsync(await _fixture.SendAsync(client, "/api/gameAppOpenAccess/page", OperatorA, new { Page = 1, PageSize = 100 }, applicationId: _fixture.ApplicationA));
+            var credentials = await DataAsync(await _fixture.SendAsync(client, "/api/GameAppOpenAccess/Page", OperatorA, new { Page = 1, PageSize = 100 }, applicationId: _fixture.ApplicationA));
             Assert.Equal(1, credentials.GetProperty("total").GetInt32());
             Assert.Contains("credential-a", credentials.ToString());
             Assert.DoesNotContain("credential-b", credentials.ToString());
@@ -489,8 +489,8 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
                 new GameFrameX.Entity.Business.Game.GameTimeJobEntity { ApplicationId = _fixture.ApplicationB, Source = "Manual", Name = "job-b-hidden", Cron = "0 0 0 * * ?" }
             };
             await db.Insertable(tasks).ExecuteCommandAsync();
-            var first = await DataAsync(await _fixture.SendAsync(client, "/api/gameTimeJob/page", OperatorA, new { Page = 1, PageSize = 1 }, applicationId: _fixture.ApplicationA));
-            var second = await DataAsync(await _fixture.SendAsync(client, "/api/gameTimeJob/page", OperatorA, new { Page = 2, PageSize = 1 }, applicationId: _fixture.ApplicationA));
+            var first = await DataAsync(await _fixture.SendAsync(client, "/api/GameTimeJob/Page", OperatorA, new { Page = 1, PageSize = 1 }, applicationId: _fixture.ApplicationA));
+            var second = await DataAsync(await _fixture.SendAsync(client, "/api/GameTimeJob/Page", OperatorA, new { Page = 2, PageSize = 1 }, applicationId: _fixture.ApplicationA));
             Assert.Equal(2, first.GetProperty("total").GetInt32());
             Assert.NotEqual(first.GetProperty("items")[0].GetProperty("id").GetInt64(), second.GetProperty("items")[0].GetProperty("id").GetInt64());
             foreach (var action in new[] { "select", "selectString" })
@@ -499,10 +499,10 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
                 Assert.Equal(new[] { "job-a-one", "job-a-two" }, rows.EnumerateArray().Select(row => row.GetProperty("value").GetString()).Order());
             }
 
-            var detail = await DataAsync(await _fixture.SendAsync(client, HttpMethod.Get, "/api/gameTimeJob/detail?id=" + tasks[0].Id, OperatorA, applicationId: _fixture.ApplicationA));
+            var detail = await DataAsync(await _fixture.SendAsync(client, HttpMethod.Get, "/api/GameTimeJob/Detail?id=" + tasks[0].Id, OperatorA, applicationId: _fixture.ApplicationA));
             Assert.Equal("job-a-one", detail.GetProperty("name").GetString());
-            Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, "/api/gameTimeJob/detail?id=" + tasks[2].Id, OperatorA, applicationId: _fixture.ApplicationA)).StatusCode);
-            Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, "/api/gameTimeJob/detail?id=" + long.MaxValue, OperatorA, applicationId: _fixture.ApplicationA)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, "/api/GameTimeJob/Detail?id=" + tasks[2].Id, OperatorA, applicationId: _fixture.ApplicationA)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, "/api/GameTimeJob/Detail?id=" + long.MaxValue, OperatorA, applicationId: _fixture.ApplicationA)).StatusCode);
         }
     }
 

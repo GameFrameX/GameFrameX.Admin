@@ -272,13 +272,13 @@ public sealed class FoundationMutationPostgresTests : IClassFixture<FoundationMu
             var role = await _fixture.Database.SeedRoleAsync("editor-" + editor, RoleUsageEnum.ApplicationTemplate, false, 89111);
             await _fixture.Database.SeedMembershipAsync(app, editor, role);
             var body = new { job.Id, job.Name, job.Cron, MailId = newMail.Id, RowVersion = 0 };
-            Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, "/api/gameTimeJob/update", editor, body, applicationId: app)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, "/api/GameTimeJob/Update", editor, body, applicationId: app)).StatusCode);
             var retained = await db.Queryable<GameTimeJobEntity>().InSingleAsync(job.Id);
             Assert.Equal(oldMail.Id, retained.MailId);
             Assert.Equal(Member, retained.SubmittedBy);
             Assert.Equal(1, retained.InstructionVersion);
             await db.Insertable(new RoleMenuEntity { MenuId = MailButton, RoleId = role }).ExecuteCommandAsync();
-            using (var edited = await _fixture.SendAsync(client, "/api/gameTimeJob/update", editor, body, applicationId: app))
+            using (var edited = await _fixture.SendAsync(client, "/api/GameTimeJob/Update", editor, body, applicationId: app))
             {
                 Assert.True(edited.StatusCode == HttpStatusCode.OK, await edited.Content.ReadAsStringAsync());
                 var updated = await db.Queryable<GameTimeJobEntity>().InSingleAsync(job.Id);
@@ -355,7 +355,7 @@ public sealed class FoundationMutationPostgresTests : IClassFixture<FoundationMu
             if (personal)
             {
                 Assert.Equal(Outsider, stored.OwnerUserId);
-                var forgedOwner = await _fixture.SendAsync(client, "/api/file/delete", Member, new { Id = id, OwnerUserId = Outsider });
+                var forgedOwner = await _fixture.SendAsync(client, "/api/File/Delete", Member, new { Id = id, OwnerUserId = Outsider });
                 Assert.Equal(HttpStatusCode.Forbidden, forgedOwner.StatusCode);
                 Assert.True(await _fixture.Database.Db.Queryable<FileEntity>().AnyAsync(row => row.Id == id));
             }
@@ -390,7 +390,7 @@ public sealed class FoundationMutationPostgresTests : IClassFixture<FoundationMu
     {
         using (var client = _fixture.CreateClient())
         {
-            var granted = await _fixture.SendAsync(client, "/api/role/grantMenu", SuperAdministrator,
+            var granted = await _fixture.SendAsync(client, "/api/Role/GrantMenu", SuperAdministrator,
                 new { Id = _fixture.MutationRole, MenuIdList = new[] { 89111L } }, true);
             Assert.True(granted.StatusCode == HttpStatusCode.OK, await granted.Content.ReadAsStringAsync());
             var endpoint = await _fixture.Database.Db.Queryable<GlobalApiEndpointEntity>()
@@ -425,10 +425,10 @@ public sealed class FoundationMutationPostgresTests : IClassFixture<FoundationMu
     {
         using (var client = _fixture.CreateClient())
         {
-            Assert.Equal(HttpStatusCode.OK, (await _fixture.SendAsync(client, "/api/role/page", SuperAdministrator, superAdministrator: true)).StatusCode);
-            Assert.Equal(HttpStatusCode.OK, (await _fixture.SendAsync(client, "/api/application/myList", Outsider)).StatusCode);
-            Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, "/api/gameAppOpenAccess/disable", SuperAdministrator, new { Id = 1 }, true, _fixture.ApplicationA)).StatusCode);
-            using (var anonymous = await client.PostAsJsonAsync("/api/gameAppOpenAccess/disable", new { Id = 1 }))
+            Assert.Equal(HttpStatusCode.OK, (await _fixture.SendAsync(client, "/api/Role/Page", SuperAdministrator, superAdministrator: true)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await _fixture.SendAsync(client, "/api/Application/MyList", Outsider)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, "/api/GameAppOpenAccess/Disable", SuperAdministrator, new { Id = 1 }, true, _fixture.ApplicationA)).StatusCode);
+            using (var anonymous = await client.PostAsJsonAsync("/api/GameAppOpenAccess/Disable", new { Id = 1 }))
             {
                 Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
                 var dispatcher = new SystemJobDetailEntity
@@ -438,12 +438,12 @@ public sealed class FoundationMutationPostgresTests : IClassFixture<FoundationMu
                 };
                 await _fixture.Database.Db.Insertable(dispatcher).ExecuteCommandAsync();
                 var dispatcherBody = new { dispatcher.JobId };
-                Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, "/api/systemJob/pauseJob", Member, dispatcherBody, applicationId: _fixture.ApplicationA)).StatusCode);
-                Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, "/api/systemJob/pauseJob", SuperAdministrator, dispatcherBody, true)).StatusCode);
+                Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, "/api/SystemJob/PauseJob", Member, dispatcherBody, applicationId: _fixture.ApplicationA)).StatusCode);
+                Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, "/api/SystemJob/PauseJob", SuperAdministrator, dispatcherBody, true)).StatusCode);
                 await _fixture.Database.Db.Ado.ExecuteCommandAsync("UPDATE system_job_detail_entity SET job_scope='Platform', application_id=NULL WHERE id=@id", new { id = dispatcher.Id });
                 var factory = _fixture.App.Services.GetRequiredService<ISchedulerFactory>();
                 factory.AddJob(JobBuilder.Create(typeof(GameTimeJobDispatchJob)).LoadFrom(dispatcher));
-                var platformDispatcher = await _fixture.SendAsync(client, "/api/systemJob/pauseJob", SuperAdministrator, dispatcherBody, true);
+                var platformDispatcher = await _fixture.SendAsync(client, "/api/SystemJob/PauseJob", SuperAdministrator, dispatcherBody, true);
                 Assert.True(platformDispatcher.StatusCode == HttpStatusCode.OK, await platformDispatcher.Content.ReadAsStringAsync());
                 Assert.True(factory.GetJob(dispatcher.JobId)!.IsPaused());
             }
@@ -466,7 +466,7 @@ public sealed class FoundationMutationPostgresTests : IClassFixture<FoundationMu
                 AssemblyName = typeof(HttpJob).Assembly.GetName().Name, ScriptCode = createType == JobCreateTypeEnum.Script ? "not executable C#" : null, Properties = "{}"
             };
             var before = await db.Queryable<SystemJobDetailEntity>().CountAsync();
-            var create = await _fixture.SendAsync(client, "/api/systemJob/addJobDetail", SuperAdministrator, job, true);
+            var create = await _fixture.SendAsync(client, "/api/SystemJob/AddJobDetail", SuperAdministrator, job, true);
             Assert.Equal(HttpStatusCode.Forbidden, create.StatusCode);
             Assert.Equal(before, await db.Queryable<SystemJobDetailEntity>().CountAsync());
             await db.Insertable(job).ExecuteCommandAsync();
@@ -600,7 +600,7 @@ public sealed class FoundationMutationPostgresTests : IClassFixture<FoundationMu
             await _fixture.Database.SeedBusinessUserAsync(deletedUser, "foundation-delete-target");
             await _fixture.Database.SeedMembershipAsync(_fixture.ApplicationA, deletedUser, _fixture.MailRole);
             await _fixture.Database.SeedMembershipAsync(_fixture.ApplicationB, deletedUser, _fixture.ReaderRole);
-            var response = await _fixture.SendAsync(client, "/api/user/delete", SuperAdministrator, new { Id = deletedUser }, true);
+            var response = await _fixture.SendAsync(client, "/api/User/Delete", SuperAdministrator, new { Id = deletedUser }, true);
             Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
             Assert.False(await db.Queryable<ApplicationMemberEntity>().AnyAsync(row => row.UserId == deletedUser));
             var rows = await db.Queryable<LogOperationEntity>().Where(row => row.SourceModule == "applicationMember" && row.Message.Contains("foundation-delete-target")).ToListAsync();
@@ -662,8 +662,8 @@ public sealed class FoundationMutationPostgresTests : IClassFixture<FoundationMu
             await _fixture.ReloadEndpointCatalogAsync();
             await db.Insertable(new LogOperationEntity { ApplicationId = _fixture.ApplicationA, SourceModule = "gameMail", EventScope = "Application", Message = "source-permission-proof" }).ExecuteCommandAsync();
             var before = await db.Queryable<LogOperationEntity>().Where(row => row.ApplicationId == _fixture.ApplicationA).CountAsync();
-            Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, "/api/logOperation/clear", auditOnlyUser, applicationId: _fixture.ApplicationA)).StatusCode);
-            Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, "/api/logOperation/clear", viewer, applicationId: _fixture.ApplicationA)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, "/api/LogOperation/Clear", auditOnlyUser, applicationId: _fixture.ApplicationA)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.SendAsync(client, "/api/LogOperation/Clear", viewer, applicationId: _fixture.ApplicationA)).StatusCode);
             Assert.Equal(before, await db.Queryable<LogOperationEntity>().Where(row => row.ApplicationId == _fixture.ApplicationA).CountAsync());
         }
     }

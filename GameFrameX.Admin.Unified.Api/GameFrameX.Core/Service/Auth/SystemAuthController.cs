@@ -32,22 +32,20 @@ public sealed class SystemAuthController : BaseController
     }
 
     /// <summary>获取登录账号</summary>
-    [ActionName("userInfo")]
     [HttpGet]
     [DisplayName("获取登录账号")]
     [AuthenticatedOnly(ApplicationHeader = ApplicationHeaderRequirement.Optional)]
-    public Task<LoginUserResponse> GetUserInfoAsync()
+    public Task<LoginUserResponse> UserInfoAsync()
     {
         return _service.GetUserInfoAsync();
     }
 
     /// <summary>获取刷新Token</summary>
     /// <param name="accessToken"></param>
-    [ActionName("refreshToken")]
     [HttpGet]
     [DisplayName("获取刷新Token")]
     [AuthenticatedOnly]
-    public Task<HttpJsonResultData<RefreshTokenResponse>> GetRefreshTokenAsync([FromQuery] string accessToken)
+    public Task<HttpJsonResultData<RefreshTokenResponse>> RefreshTokenAsync([FromQuery] string accessToken)
     {
         return _service.GetRefreshTokenAsync(accessToken);
     }
@@ -62,34 +60,31 @@ public sealed class SystemAuthController : BaseController
     }
 
     /// <summary>获取登录配置</summary>
-    [ActionName("loginConfig")]
     [HttpGet]
     [DisplayName("获取登录配置")]
     [AllowAnonymous]
     [SuppressMonitor]
-    public Task<HttpJsonResultData<LoginConfigResponse>> GetLoginConfigAsync()
+    public Task<HttpJsonResultData<LoginConfigResponse>> LoginConfigAsync()
     {
         return _service.GetLoginConfigAsync();
     }
 
     /// <summary>获取水印配置</summary>
-    [ActionName("watermarkConfig")]
     [HttpGet]
     [DisplayName("获取水印配置")]
     [AuthenticatedOnly]
     [SuppressMonitor]
-    public Task<HttpJsonResultData<WatermarkConfigResponse>> GetWatermarkConfigAsync()
+    public Task<HttpJsonResultData<WatermarkConfigResponse>> WatermarkConfigAsync()
     {
         return _service.GetWatermarkConfigAsync();
     }
 
     /// <summary>获取验证码</summary>
-    [ActionName("captcha")]
     [HttpGet]
     [DisplayName("获取验证码")]
     [AllowAnonymous]
     [SuppressMonitor]
-    public Task<HttpJsonResultData<CaptchaResponse>> GetCaptchaAsync()
+    public Task<HttpJsonResultData<CaptchaResponse>> CaptchaAsync()
     {
         return _service.GetCaptchaAsync();
     }

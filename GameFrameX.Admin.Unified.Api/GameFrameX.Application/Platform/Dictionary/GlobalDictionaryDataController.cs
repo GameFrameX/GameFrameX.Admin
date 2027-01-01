@@ -28,49 +28,44 @@ public sealed class GlobalDictionaryDataController : BaseController
     }
 
     /// <summary>获取字典值列表</summary>
-    [ActionName("list")]
     [HttpGet]
     [DisplayName("获取字典值列表")]
-    public Task<List<GlobalDictionaryDataResponse>> GetListAsync([FromQuery] GetDataDictionaryDataRequest input)
+    public Task<List<GlobalDictionaryDataResponse>> ListAsync([FromQuery] GetDataDictionaryDataRequest input)
     {
         return _service.GetListAsync(input);
     }
 
     /// <summary>增加字典值</summary>
     /// <param name="input"></param>
-    [ActionName("add")]
     [HttpPost]
     [DisplayName("增加字典值")]
-    public Task AddDictionaryDataAsync([FromBody] AddDictionaryDataRequest input)
+    public Task AddAsync([FromBody] AddDictionaryDataRequest input)
     {
         return _service.AddDictionaryDataAsync(input);
     }
 
     /// <summary>更新字典值</summary>
     /// <param name="input"></param>
-    [ActionName("update")]
     [HttpPost]
     [DisplayName("更新字典值")]
-    public Task UpdateDictionaryDataAsync([FromBody] UpdateDictionaryDataRequest input)
+    public Task UpdateAsync([FromBody] UpdateDictionaryDataRequest input)
     {
         return _service.UpdateDictionaryDataAsync(input);
     }
 
     /// <summary>删除字典值</summary>
     /// <param name="input"></param>
-    [ActionName("delete")]
     [HttpPost]
     [DisplayName("删除字典值")]
-    public Task DeleteDictionaryDataAsync([FromBody] DeleteDictionaryDataRequest input)
+    public Task DeleteAsync([FromBody] DeleteDictionaryDataRequest input)
     {
         return _service.DeleteDictionaryDataAsync(input);
     }
 
     /// <summary>获取字典值详情</summary>
-    [ActionName("detail")]
     [HttpGet]
     [DisplayName("获取字典值详情")]
-    public Task<GlobalDictionaryDataResponse> GetDetailAsync([FromQuery] DictionaryDataRequest input)
+    public Task<GlobalDictionaryDataResponse> DetailAsync([FromQuery] DictionaryDataRequest input)
     {
         return _service.GetDetailAsync(input);
     }
@@ -86,21 +81,19 @@ public sealed class GlobalDictionaryDataController : BaseController
 
     /// <summary>根据字典类型编码获取字典值集合</summary>
     /// <param name="code"></param>
-    [ActionName("dataList")]
     [HttpGet("{code}", Name = "GlobalDictionaryDataListByCodeGet")]
     [DisplayName("根据字典类型编码获取字典值集合")]
     [AllowAnonymous]
-    public Task<List<GlobalDictionaryDataResponse>> GetDataListAsync([FromRoute] string code)
+    public Task<List<GlobalDictionaryDataResponse>> DataListAsync([FromRoute] string code)
     {
         return _service.GetDataListAsync(code);
     }
 
     /// <summary>根据查询条件获取字典值集合</summary>
-    [ActionName("dataList")]
     [HttpGet]
     [DisplayName("根据查询条件获取字典值集合")]
     [AllowAnonymous]
-    public Task<List<GlobalDictionaryDataResponse>> GetDataListAsync([FromQuery] QueryDictionaryDataRequest input)
+    public Task<List<GlobalDictionaryDataResponse>> DataListAsync([FromQuery] QueryDictionaryDataRequest input)
     {
         return _service.GetDataListAsync(input);
     }

@@ -38,17 +38,17 @@ export class GameGoods<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameGoods
+   * @tags GameGoods
    * @name GameGoodsAddPost
    * @summary 新增
-   * @request POST:/api/gameGoods/add
+   * @request POST:/api/GameGoods/Add
    */
   gameGoodsAddPost = (
     data: AddGameGoodsEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameGoodsAddPostData, any>({
-      path: `/api/gameGoods/add`,
+      path: `/api/GameGoods/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -59,14 +59,14 @@ export class GameGoods<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameGoods
+   * @tags GameGoods
    * @name GameGoodsDeletePost
    * @summary 删除
-   * @request POST:/api/gameGoods/delete
+   * @request POST:/api/GameGoods/Delete
    */
   gameGoodsDeletePost = (data: BaseDeleteRequest, params: RequestParams = {}) =>
     this.http.request<GameGoodsDeletePostData, any>({
-      path: `/api/gameGoods/delete`,
+      path: `/api/GameGoods/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -76,10 +76,10 @@ export class GameGoods<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameGoods
+   * @tags GameGoods
    * @name GameGoodsDetailGet
    * @summary 详情
-   * @request GET:/api/gameGoods/detail
+   * @request GET:/api/GameGoods/Detail
    */
   gameGoodsDetailGet = (
     query: {
@@ -93,7 +93,7 @@ export class GameGoods<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameGoodsDetailGetData, any>({
-      path: `/api/gameGoods/detail`,
+      path: `/api/GameGoods/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -103,17 +103,17 @@ export class GameGoods<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameGoods
+   * @tags GameGoods
    * @name GameGoodsPagePost
    * @summary 分页查询
-   * @request POST:/api/gameGoods/page
+   * @request POST:/api/GameGoods/Page
    */
   gameGoodsPagePost = (
     data: PageGameGoodsEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameGoodsPagePostData, any>({
-      path: `/api/gameGoods/page`,
+      path: `/api/GameGoods/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -124,17 +124,17 @@ export class GameGoods<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameGoods
+   * @tags GameGoods
    * @name GameGoodsSelectPost
    * @summary 获取选择器列表
-   * @request POST:/api/gameGoods/select
+   * @request POST:/api/GameGoods/Select
    */
   gameGoodsSelectPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameGoodsSelectPostData, any>({
-      path: `/api/gameGoods/select`,
+      path: `/api/GameGoods/Select`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -145,17 +145,17 @@ export class GameGoods<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameGoods
+   * @tags GameGoods
    * @name GameGoodsSelectStringPost
    * @summary 获取物品选择列表（含分类信息）
-   * @request POST:/api/gameGoods/selectString
+   * @request POST:/api/GameGoods/SelectString
    */
   gameGoodsSelectStringPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameGoodsSelectStringPostData, any>({
-      path: `/api/gameGoods/selectString`,
+      path: `/api/GameGoods/SelectString`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -166,17 +166,17 @@ export class GameGoods<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameGoods
+   * @tags GameGoods
    * @name GameGoodsUpdatePost
    * @summary 更新
-   * @request POST:/api/gameGoods/update
+   * @request POST:/api/GameGoods/Update
    */
   gameGoodsUpdatePost = (
     data: UpdateGameGoodsEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameGoodsUpdatePostData, any>({
-      path: `/api/gameGoods/update`,
+      path: `/api/GameGoods/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

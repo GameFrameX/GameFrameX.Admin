@@ -27,7 +27,7 @@ export async function restoreServerPreference(page: Page, serverId: string, appl
     localStorage.setItem(key, JSON.stringify(serverId));
     return key;
   }, { serverId, applicationId });
-  const authorized = waitForApiResponse(page, 'gameArea/page', 'POST',
+  const authorized = waitForApiResponse(page, 'GameArea/Page', 'POST',
     response => response.request().headers()['x-application-id'] === applicationId);
   await page.reload();
   expect((await (await authorized).json()).code).toBe(0);

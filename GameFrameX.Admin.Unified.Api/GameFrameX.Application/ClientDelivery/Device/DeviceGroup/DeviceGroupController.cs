@@ -70,11 +70,10 @@ public sealed class DeviceGroupController : BaseController
     }
 
     /// <summary>详情</summary>
-    [ActionName("detail")]
     [HttpGet]
     [DisplayName("详情")]
     [ApplicationReadAction]
-    public Task<DeviceGroupResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public Task<DeviceGroupResponse> DetailAsync([FromQuery] BaseIdRequest input)
     {
         return _service.GetAsync(input);
     }

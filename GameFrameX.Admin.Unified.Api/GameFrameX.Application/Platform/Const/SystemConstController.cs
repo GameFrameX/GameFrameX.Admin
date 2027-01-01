@@ -18,22 +18,20 @@ public sealed class SystemConstController : BaseController
     }
 
     /// <summary>获取所有常量列表</summary>
-    [ActionName("list")]
     [HttpGet]
     [DisplayName("获取所有常量列表")]
     [AuthenticatedOnly]
-    public Task<List<ConstResponse>> GetListAsync()
+    public Task<List<ConstResponse>> ListAsync()
     {
         return _service.GetListAsync();
     }
 
     /// <summary>根据类名获取常量数据</summary>
     /// <param name="typeName"></param>
-    [ActionName("data")]
     [HttpGet("{typeName}")]
     [DisplayName("根据类名获取常量数据")]
     [AllowAnonymous]
-    public Task<List<ConstResponse>> GetDataAsync([FromRoute] [Required] string typeName)
+    public Task<List<ConstResponse>> DataAsync([FromRoute] [Required] string typeName)
     {
         return _service.GetDataAsync(typeName);
     }

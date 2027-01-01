@@ -38,17 +38,17 @@ export class GameGoodsCatalogue<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameGoodsCatalogue
+   * @tags GameGoodsCatalogue
    * @name GameGoodsCatalogueAddPost
    * @summary 新增
-   * @request POST:/api/gameGoodsCatalogue/add
+   * @request POST:/api/GameGoodsCatalogue/Add
    */
   gameGoodsCatalogueAddPost = (
     data: AddGameGoodsCatalogueEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameGoodsCatalogueAddPostData, any>({
-      path: `/api/gameGoodsCatalogue/add`,
+      path: `/api/GameGoodsCatalogue/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -59,17 +59,17 @@ export class GameGoodsCatalogue<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameGoodsCatalogue
+   * @tags GameGoodsCatalogue
    * @name GameGoodsCatalogueDeletePost
    * @summary 删除
-   * @request POST:/api/gameGoodsCatalogue/delete
+   * @request POST:/api/GameGoodsCatalogue/Delete
    */
   gameGoodsCatalogueDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameGoodsCatalogueDeletePostData, any>({
-      path: `/api/gameGoodsCatalogue/delete`,
+      path: `/api/GameGoodsCatalogue/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -79,10 +79,10 @@ export class GameGoodsCatalogue<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameGoodsCatalogue
+   * @tags GameGoodsCatalogue
    * @name GameGoodsCatalogueDetailGet
    * @summary 详情
-   * @request GET:/api/gameGoodsCatalogue/detail
+   * @request GET:/api/GameGoodsCatalogue/Detail
    */
   gameGoodsCatalogueDetailGet = (
     query: {
@@ -96,7 +96,7 @@ export class GameGoodsCatalogue<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameGoodsCatalogueDetailGetData, any>({
-      path: `/api/gameGoodsCatalogue/detail`,
+      path: `/api/GameGoodsCatalogue/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -106,17 +106,17 @@ export class GameGoodsCatalogue<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameGoodsCatalogue
+   * @tags GameGoodsCatalogue
    * @name GameGoodsCataloguePagePost
    * @summary 分页查询
-   * @request POST:/api/gameGoodsCatalogue/page
+   * @request POST:/api/GameGoodsCatalogue/Page
    */
   gameGoodsCataloguePagePost = (
     data: PageGameGoodsCatalogueEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameGoodsCataloguePagePostData, any>({
-      path: `/api/gameGoodsCatalogue/page`,
+      path: `/api/GameGoodsCatalogue/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -127,17 +127,17 @@ export class GameGoodsCatalogue<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameGoodsCatalogue
+   * @tags GameGoodsCatalogue
    * @name GameGoodsCatalogueSelectPost
    * @summary 获取选择器列表
-   * @request POST:/api/gameGoodsCatalogue/select
+   * @request POST:/api/GameGoodsCatalogue/Select
    */
   gameGoodsCatalogueSelectPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameGoodsCatalogueSelectPostData, any>({
-      path: `/api/gameGoodsCatalogue/select`,
+      path: `/api/GameGoodsCatalogue/Select`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -148,17 +148,17 @@ export class GameGoodsCatalogue<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameGoodsCatalogue
+   * @tags GameGoodsCatalogue
    * @name GameGoodsCatalogueSelectStringPost
    * @summary 获取选择器列表（字符串 ID）
-   * @request POST:/api/gameGoodsCatalogue/selectString
+   * @request POST:/api/GameGoodsCatalogue/SelectString
    */
   gameGoodsCatalogueSelectStringPost = (
     data: BaseSelectPageRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameGoodsCatalogueSelectStringPostData, any>({
-      path: `/api/gameGoodsCatalogue/selectString`,
+      path: `/api/GameGoodsCatalogue/SelectString`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -169,17 +169,17 @@ export class GameGoodsCatalogue<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameGoodsCatalogue
+   * @tags GameGoodsCatalogue
    * @name GameGoodsCatalogueUpdatePost
    * @summary 更新
-   * @request POST:/api/gameGoodsCatalogue/update
+   * @request POST:/api/GameGoodsCatalogue/Update
    */
   gameGoodsCatalogueUpdatePost = (
     data: UpdateGameGoodsCatalogueEntityRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameGoodsCatalogueUpdatePostData, any>({
-      path: `/api/gameGoodsCatalogue/update`,
+      path: `/api/GameGoodsCatalogue/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

@@ -26,17 +26,17 @@ export class OnlineAssetLedgerQuery<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags onlineAssetLedgerQuery
+   * @tags OnlineAssetLedgerQuery
    * @name OnlineAssetLedgerQueryPagePost
    * @summary 资产流水分页查询：玩家 + 货币/道具类型 + 时间窗过滤，游标翻页往返透传 Online。
-   * @request POST:/api/onlineAssetLedgerQuery/page
+   * @request POST:/api/OnlineAssetLedgerQuery/Page
    */
   onlineAssetLedgerQueryPagePost = (
     data: PageOnlineAssetLedgerRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<OnlineAssetLedgerQueryPagePostData, any>({
-      path: `/api/onlineAssetLedgerQuery/page`,
+      path: `/api/OnlineAssetLedgerQuery/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,

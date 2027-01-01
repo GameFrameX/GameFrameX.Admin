@@ -7,7 +7,7 @@ import { shot, navigateApplicationAudit, expectOverview } from './helpers';
 test('操作日志搜索关键词随查询请求发出', async ({ page }) => {
   let pageRequested = false;
   let requestBody = '';
-  await page.route(/\/api\/logOperation\/page/, async (route) => {
+  await page.route(/\/api\/LogOperation\/Page/, async (route) => {
     if (route.request().method() === 'POST') {
       pageRequested = true;
       requestBody = route.request().postData() ?? '';

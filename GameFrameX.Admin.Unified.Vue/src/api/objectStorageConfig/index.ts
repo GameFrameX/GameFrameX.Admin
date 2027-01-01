@@ -38,17 +38,17 @@ export class ObjectStorageConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags objectStorageConfig
+   * @tags ObjectStorageConfig
    * @name ObjectStorageConfigAddPost
    * @summary 新增配置。校验 Provider 已注册、规范化 ConfigJson；若启用则在事务内停用其它配置。
-   * @request POST:/api/objectStorageConfig/add
+   * @request POST:/api/ObjectStorageConfig/Add
    */
   objectStorageConfigAddPost = (
     data: AddObjectStorageConfigRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<ObjectStorageConfigAddPostData, any>({
-      path: `/api/objectStorageConfig/add`,
+      path: `/api/ObjectStorageConfig/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -59,17 +59,17 @@ export class ObjectStorageConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags objectStorageConfig
+   * @tags ObjectStorageConfig
    * @name ObjectStorageConfigDeletePost
    * @summary 删除
-   * @request POST:/api/objectStorageConfig/delete
+   * @request POST:/api/ObjectStorageConfig/Delete
    */
   objectStorageConfigDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<ObjectStorageConfigDeletePostData, any>({
-      path: `/api/objectStorageConfig/delete`,
+      path: `/api/ObjectStorageConfig/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -79,10 +79,10 @@ export class ObjectStorageConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags objectStorageConfig
+   * @tags ObjectStorageConfig
    * @name ObjectStorageConfigDetailGet
    * @summary 详情
-   * @request GET:/api/objectStorageConfig/detail
+   * @request GET:/api/ObjectStorageConfig/Detail
    */
   objectStorageConfigDetailGet = (
     query: {
@@ -96,7 +96,7 @@ export class ObjectStorageConfig<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<ObjectStorageConfigDetailGetData, any>({
-      path: `/api/objectStorageConfig/detail`,
+      path: `/api/ObjectStorageConfig/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -106,17 +106,17 @@ export class ObjectStorageConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags objectStorageConfig
+   * @tags ObjectStorageConfig
    * @name ObjectStorageConfigPagePost
    * @summary 分页查询
-   * @request POST:/api/objectStorageConfig/page
+   * @request POST:/api/ObjectStorageConfig/Page
    */
   objectStorageConfigPagePost = (
     data: PageObjectStorageConfigRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<ObjectStorageConfigPagePostData, any>({
-      path: `/api/objectStorageConfig/page`,
+      path: `/api/ObjectStorageConfig/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -127,14 +127,14 @@ export class ObjectStorageConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags objectStorageConfig
+   * @tags ObjectStorageConfig
    * @name ObjectStorageConfigProvidersGet
    * @summary 获取所有支持的存储提供商清单。
-   * @request GET:/api/objectStorageConfig/providers
+   * @request GET:/api/ObjectStorageConfig/Providers
    */
   objectStorageConfigProvidersGet = (params: RequestParams = {}) =>
     this.http.request<ObjectStorageConfigProvidersGetData, any>({
-      path: `/api/objectStorageConfig/providers`,
+      path: `/api/ObjectStorageConfig/Providers`,
       method: "GET",
       format: "json",
       ...params,
@@ -143,10 +143,10 @@ export class ObjectStorageConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags objectStorageConfig
+   * @tags ObjectStorageConfig
    * @name ObjectStorageConfigSchemaGet
    * @summary 获取指定提供商的配置字段 Schema。
-   * @request GET:/api/objectStorageConfig/schema
+   * @request GET:/api/ObjectStorageConfig/Schema
    */
   objectStorageConfigSchemaGet = (
     query?: {
@@ -155,7 +155,7 @@ export class ObjectStorageConfig<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<ObjectStorageConfigSchemaGetData, any>({
-      path: `/api/objectStorageConfig/schema`,
+      path: `/api/ObjectStorageConfig/Schema`,
       method: "GET",
       query: query,
       format: "json",
@@ -165,10 +165,10 @@ export class ObjectStorageConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags objectStorageConfig
+   * @tags ObjectStorageConfig
    * @name ObjectStorageConfigTestConnectionGet
    * @summary 使用已保存配置测试连通性（不回显凭证）。
-   * @request GET:/api/objectStorageConfig/testConnection
+   * @request GET:/api/ObjectStorageConfig/TestConnection
    */
   objectStorageConfigTestConnectionGet = (
     query: {
@@ -182,7 +182,7 @@ export class ObjectStorageConfig<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<ObjectStorageConfigTestConnectionGetData, any>({
-      path: `/api/objectStorageConfig/testConnection`,
+      path: `/api/ObjectStorageConfig/TestConnection`,
       method: "GET",
       query: query,
       format: "json",
@@ -192,17 +192,17 @@ export class ObjectStorageConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags objectStorageConfig
+   * @tags ObjectStorageConfig
    * @name ObjectStorageConfigUpdatePost
    * @summary 更新配置。Provider 必须与既有记录一致；ConfigJson 规范化（****** 沿用旧值）；启用时事务停用其它。
-   * @request POST:/api/objectStorageConfig/update
+   * @request POST:/api/ObjectStorageConfig/Update
    */
   objectStorageConfigUpdatePost = (
     data: UpdateObjectStorageConfigRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<ObjectStorageConfigUpdatePostData, any>({
-      path: `/api/objectStorageConfig/update`,
+      path: `/api/ObjectStorageConfig/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

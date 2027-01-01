@@ -69,8 +69,8 @@ public class MenuSeedPermissionRouteReconciliationTests
     [Fact]
     public void MenuSeedRouteNameOfProducesCanonicalRouteNames()
     {
-        Assert.Equal("gamePenalty:detail", MenuSeedRouteName.Of<GamePenaltyController>(nameof(GamePenaltyController.GetAsync)));
-        Assert.Equal("user:ownRoleList:{userId}", MenuSeedRouteName.Of<UserController>(nameof(UserController.GetOwnRoleListAsync)));
+        Assert.Equal("gamePenalty:detail", MenuSeedRouteName.Of<GamePenaltyController>(nameof(GamePenaltyController.DetailAsync)));
+        Assert.Equal("user:ownRoleList:{userId}", MenuSeedRouteName.Of<UserController>(nameof(UserController.OwnRoleListAsync)));
     }
 
     private static HashSet<string> BuildLiveRoutes()

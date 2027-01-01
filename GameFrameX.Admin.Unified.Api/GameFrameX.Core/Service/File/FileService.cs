@@ -119,7 +119,7 @@ public class FileService
             StorageConfigId = systemFile.StorageConfigId,
             BucketName = systemFile.BucketName,
             Url = systemFile.FileScope == "Self" && systemFile.SourceModule == "avatar" ? systemFile.Url ?? string.Empty
-                : systemFile.FileScope == "Self" && systemFile.SourceModule == "signature" ? "/api/file/selfSignature" : string.Empty,
+                : systemFile.FileScope == "Self" && systemFile.SourceModule == "signature" ? "/api/File/SelfSignature" : string.Empty,
             SizeKb = systemFile.SizeKb ?? string.Empty,
             Suffix = systemFile.Suffix ?? string.Empty,
             FilePath = systemFile.FilePath ?? string.Empty,
@@ -428,7 +428,7 @@ public class FileService
 
         newFile.BucketName = context.Bucket;
         newFile.Url = fileScope == "Self" && sourceModule == "signature"
-            ? "/api/file/selfSignature"
+            ? "/api/File/SelfSignature"
             : adapter.BuildPublicUrl(context, objectKey);
 
         // DB 插入若在 Provider 上传成功后失败，必须补偿删除已上传对象，避免孤儿数据（spec-review 执行提示）。

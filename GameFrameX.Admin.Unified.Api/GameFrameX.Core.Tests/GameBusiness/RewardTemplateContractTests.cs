@@ -46,9 +46,9 @@ public class RewardTemplateContractTests
     [Fact]
     public void RewardTemplateService_ExposesSelectorAndSnapshotActions()
     {
-        AssertAction<GameRewardTemplateGroupController>("SelectAsync", "Select", CrudActionRoutes.Select);
-        AssertAction<GameRewardTemplateController>("SelectAsync", "Select", CrudActionRoutes.Select);
-        AssertAction<GameRewardTemplateController>("CopySnapshotAsync", "CopySnapshot", "copySnapshot");
+        AssertAction<GameRewardTemplateGroupController>(nameof(GameRewardTemplateGroupController.SelectAsync), "Select");
+        AssertAction<GameRewardTemplateController>(nameof(GameRewardTemplateController.SelectAsync), "Select");
+        AssertAction<GameRewardTemplateController>(nameof(GameRewardTemplateController.CopySnapshotAsync), "CopySnapshot");
     }
 
     [Fact]
@@ -103,13 +103,13 @@ public class RewardTemplateContractTests
         Assert.NotNull(property.GetCustomAttribute<RequiredAttribute>());
     }
 
-    private static void AssertAction<T>(string methodName, string expectedApiName, string expectedTemplate)
+    private static void AssertAction<T>(string methodName, string expectedApiName)
     {
         var method = typeof(T).GetMethod(methodName);
 
         Assert.NotNull(method);
-        var post = Assert.IsType<HttpPostAttribute>(method.GetCustomAttributes(typeof(HttpPostAttribute), false).Single());
-        Assert.Equal(expectedTemplate, Core.Api.MenuSeedRouteName.Template(typeof(T), method).Split('/')[2]);
+        Assert.IsType<HttpPostAttribute>(method.GetCustomAttributes(typeof(HttpPostAttribute), false).Single());
+        Assert.Equal(expectedApiName, Core.Api.MenuSeedRouteName.Template(typeof(T), method).Split('/')[2]);
         Assert.Equal(expectedApiName + "Async", method.Name);
     }
 

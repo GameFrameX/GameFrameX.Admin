@@ -27,10 +27,10 @@ export class SystemEnum<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemEnum
+   * @tags SystemEnum
    * @name SystemEnumEnumDataListGet
    * @summary 通过枚举类型获取枚举值集合。仅允许读取带 GameFrameX.Entity.Enum.AdminEnumAttribute 标记的枚举， 未标记的枚举按 GameFrameX.Core.Enum.Errors.ProtocolErrorCode.NoEnumType 拒绝，避免按名绕过公开边界。
-   * @request GET:/api/systemEnum/enumDataList
+   * @request GET:/api/SystemEnum/EnumDataList
    */
   systemEnumEnumDataListGet = (
     query: {
@@ -43,7 +43,7 @@ export class SystemEnum<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<SystemEnumEnumDataListGetData, any>({
-      path: `/api/systemEnum/enumDataList`,
+      path: `/api/SystemEnum/EnumDataList`,
       method: "GET",
       query: query,
       format: "json",
@@ -53,10 +53,10 @@ export class SystemEnum<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemEnum
+   * @tags SystemEnum
    * @name SystemEnumEnumDataListByFieldGet
    * @summary 通过实体的字段名获取相关枚举值集合（目前仅支持枚举类型）。 字段枚举类型必须带 GameFrameX.Entity.Enum.AdminEnumAttribute 标记，否则按 GameFrameX.Core.Enum.Errors.ProtocolErrorCode.NoEnumType 拒绝。
-   * @request GET:/api/systemEnum/enumDataListByField
+   * @request GET:/api/SystemEnum/EnumDataListByField
    */
   systemEnumEnumDataListByFieldGet = (
     query: {
@@ -74,7 +74,7 @@ export class SystemEnum<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<SystemEnumEnumDataListByFieldGetData, any>({
-      path: `/api/systemEnum/enumDataListByField`,
+      path: `/api/SystemEnum/EnumDataListByField`,
       method: "GET",
       query: query,
       format: "json",
@@ -84,14 +84,14 @@ export class SystemEnum<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags systemEnum
+   * @tags SystemEnum
    * @name SystemEnumEnumTypeListGet
    * @summary 获取所有枚举类型（仅返回带 GameFrameX.Entity.Enum.AdminEnumAttribute 标记的枚举）。
-   * @request GET:/api/systemEnum/enumTypeList
+   * @request GET:/api/SystemEnum/EnumTypeList
    */
   systemEnumEnumTypeListGet = (params: RequestParams = {}) =>
     this.http.request<SystemEnumEnumTypeListGetData, any>({
-      path: `/api/systemEnum/enumTypeList`,
+      path: `/api/SystemEnum/EnumTypeList`,
       method: "GET",
       format: "json",
       ...params,

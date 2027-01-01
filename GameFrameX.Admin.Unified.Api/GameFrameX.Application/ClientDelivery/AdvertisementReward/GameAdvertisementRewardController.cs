@@ -39,11 +39,10 @@ public sealed class GameAdvertisementRewardController : BaseController
     }
 
     /// <summary>详情</summary>
-    [ActionName("detail")]
     [HttpGet]
     [DisplayName("详情")]
     [ApplicationReadAction]
-    public Task<GameAdvertisementRewardResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public Task<GameAdvertisementRewardResponse> DetailAsync([FromQuery] BaseIdRequest input)
     {
         return _service.GetAsync(input);
     }

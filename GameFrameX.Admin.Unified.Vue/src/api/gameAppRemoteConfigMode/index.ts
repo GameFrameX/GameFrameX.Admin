@@ -35,17 +35,17 @@ export class GameAppRemoteConfigMode<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppRemoteConfigMode
+   * @tags GameAppRemoteConfigMode
    * @name GameAppRemoteConfigModeAddPost
    * @summary 新增模式定义。 显式声明 AddAsync 方法，确保 Admin API 约定以强类型 GameFrameX.Application.ClientDelivery.GameAppRemoteConfigMode.Dto.AddGameAppRemoteConfigModeRequest 绑定参数， 避免继承的泛型 AddAsync 方法被解析为 dynamic/ExpandoObject 后在基类 (BaseAddRequest) 强转时抛 InvalidCastException。
-   * @request POST:/api/gameAppRemoteConfigMode/add
+   * @request POST:/api/GameAppRemoteConfigMode/Add
    */
   gameAppRemoteConfigModeAddPost = (
     data: AddGameAppRemoteConfigModeRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppRemoteConfigModeAddPostData, any>({
-      path: `/api/gameAppRemoteConfigMode/add`,
+      path: `/api/GameAppRemoteConfigMode/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -56,17 +56,17 @@ export class GameAppRemoteConfigMode<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppRemoteConfigMode
+   * @tags GameAppRemoteConfigMode
    * @name GameAppRemoteConfigModeDeletePost
    * @summary 删除
-   * @request POST:/api/gameAppRemoteConfigMode/delete
+   * @request POST:/api/GameAppRemoteConfigMode/Delete
    */
   gameAppRemoteConfigModeDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppRemoteConfigModeDeletePostData, any>({
-      path: `/api/gameAppRemoteConfigMode/delete`,
+      path: `/api/GameAppRemoteConfigMode/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -76,10 +76,10 @@ export class GameAppRemoteConfigMode<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppRemoteConfigMode
+   * @tags GameAppRemoteConfigMode
    * @name GameAppRemoteConfigModeDetailGet
    * @summary 详情
-   * @request GET:/api/gameAppRemoteConfigMode/detail
+   * @request GET:/api/GameAppRemoteConfigMode/Detail
    */
   gameAppRemoteConfigModeDetailGet = (
     query: {
@@ -93,7 +93,7 @@ export class GameAppRemoteConfigMode<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppRemoteConfigModeDetailGetData, any>({
-      path: `/api/gameAppRemoteConfigMode/detail`,
+      path: `/api/GameAppRemoteConfigMode/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -103,17 +103,17 @@ export class GameAppRemoteConfigMode<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppRemoteConfigMode
+   * @tags GameAppRemoteConfigMode
    * @name GameAppRemoteConfigModePagePost
    * @summary 分页查询
-   * @request POST:/api/gameAppRemoteConfigMode/page
+   * @request POST:/api/GameAppRemoteConfigMode/Page
    */
   gameAppRemoteConfigModePagePost = (
     data: PageGameAppRemoteConfigModeRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppRemoteConfigModePagePostData, any>({
-      path: `/api/gameAppRemoteConfigMode/page`,
+      path: `/api/GameAppRemoteConfigMode/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -124,17 +124,17 @@ export class GameAppRemoteConfigMode<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppRemoteConfigMode
+   * @tags GameAppRemoteConfigMode
    * @name GameAppRemoteConfigModeUpdatePost
    * @summary 更新
-   * @request POST:/api/gameAppRemoteConfigMode/update
+   * @request POST:/api/GameAppRemoteConfigMode/Update
    */
   gameAppRemoteConfigModeUpdatePost = (
     data: UpdateGameAppRemoteConfigModeRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppRemoteConfigModeUpdatePostData, any>({
-      path: `/api/gameAppRemoteConfigMode/update`,
+      path: `/api/GameAppRemoteConfigMode/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

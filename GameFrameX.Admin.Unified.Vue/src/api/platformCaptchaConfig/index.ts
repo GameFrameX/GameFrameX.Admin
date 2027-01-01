@@ -27,14 +27,14 @@ export class PlatformCaptchaConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags platformCaptchaConfig
+   * @tags PlatformCaptchaConfig
    * @name PlatformCaptchaConfigDetailPost
    * @summary 获取平台图形验证码配置详情。
-   * @request POST:/api/platformCaptchaConfig/detail
+   * @request POST:/api/PlatformCaptchaConfig/Detail
    */
   platformCaptchaConfigDetailPost = (params: RequestParams = {}) =>
     this.http.request<PlatformCaptchaConfigDetailPostData, any>({
-      path: `/api/platformCaptchaConfig/detail`,
+      path: `/api/PlatformCaptchaConfig/Detail`,
       method: "POST",
       format: "json",
       ...params,
@@ -43,17 +43,17 @@ export class PlatformCaptchaConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags platformCaptchaConfig
+   * @tags PlatformCaptchaConfig
    * @name PlatformCaptchaConfigUpdatePost
    * @summary 保存平台图形验证码配置。每次保存原子递增版本，使旧验证码立即失效。 采用乐观并发：以读取时的完整 !:SystemConfigEntity.Value 作为比较基准执行条件更新， 受影响行数为 0 表示期间有并发写入，重读后重算版本并重试，保证版本号在并发下严格单调递增。
-   * @request POST:/api/platformCaptchaConfig/update
+   * @request POST:/api/PlatformCaptchaConfig/Update
    */
   platformCaptchaConfigUpdatePost = (
     data: PlatformCaptchaConfigUpdateRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<PlatformCaptchaConfigUpdatePostData, any>({
-      path: `/api/platformCaptchaConfig/update`,
+      path: `/api/PlatformCaptchaConfig/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

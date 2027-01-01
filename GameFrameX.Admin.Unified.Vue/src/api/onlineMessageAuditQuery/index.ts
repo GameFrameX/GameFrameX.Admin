@@ -26,17 +26,17 @@ export class OnlineMessageAuditQuery<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags onlineMessageAuditQuery
+   * @tags OnlineMessageAuditQuery
    * @name OnlineMessageAuditQueryPagePost
    * @summary 消息审计分页查询：过滤条件透传 Online，游标分页往返，展示前集中脱敏。
-   * @request POST:/api/onlineMessageAuditQuery/page
+   * @request POST:/api/OnlineMessageAuditQuery/Page
    */
   onlineMessageAuditQueryPagePost = (
     data: PageOnlineMessageAuditRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<OnlineMessageAuditQueryPagePostData, any>({
-      path: `/api/onlineMessageAuditQuery/page`,
+      path: `/api/OnlineMessageAuditQuery/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,

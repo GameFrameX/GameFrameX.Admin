@@ -18,7 +18,7 @@ namespace GameFrameX.Core.Tests.Architecture;
 //  禁类级 [AllowAnonymous]（匿名写可达收口； 落地后例外清零，死条目断言强制清理）
 //  declared public action 必须带 [DisplayName]（Swagger 展示名；inherit:true 继承基类的算数）
 //  服务文件禁止使用纯文本抛出业务错误（错误抛出唯一标准 BusinessError.Oh(XxxErrorCode.X)，见规范）
-//  试点 GlobalDictionaryTypeController URL 冻结端到端断言（显式模板重写前后 api/globalDictionaryType/* 路由与谓词逐条一致）
+//  试点 GlobalDictionaryTypeController URL 冻结端到端断言（显式模板重写前后 api/GlobalDictionaryType/* 路由与谓词逐条一致）
 // 双向断言：新增违规失败（防回潮）；例外清单出现死条目也失败（防僵尸例外，参照 DtoNamingConventionTests 模式）。
 // 例外清单随按模块清零批次（notes.md 批次 A1→）只减不增；试点服务 GlobalDictionaryTypeController 重写完成后即从 例外移除。
 public sealed class AdminActionStyleContractTests
@@ -32,14 +32,6 @@ public sealed class AdminActionStyleContractTests
         // SystemAuthController swagger 集成专用端点（规范 唯一长期豁免）
         "SystemAuthController.SwaggerCheckUrl",
         "SystemAuthController.SwaggerSubmitUrlAsync"
-    };
-
-    // ============ Async 后缀：TypeName.MethodName 粒度 ============
-
-    private static readonly HashSet<string> AsyncRouteSegmentLegacy = new(StringComparer.Ordinal)
-    {
-        // 保留现有菜单权限接口的公开路径。
-        "GlobalMenuController.GetEndpointPermissionMapAsync"
     };
 
     // ============ 类级 [AllowAnonymous]：落地后本清单必须清零 ============
@@ -91,19 +83,20 @@ public sealed class AdminActionStyleContractTests
     [Fact]
     public void S3_ActionRouteSegments_MustNotEndWithAsync()
     {
-        var actual = new HashSet<string>(StringComparer.Ordinal);
         foreach (var type in EnumerateAdminControllerTypes())
-        foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
         {
-            if (method.IsSpecialName || method.IsDefined(typeof(NonActionAttribute), false)) continue;
+            foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            {
+                if (method.IsSpecialName || method.IsDefined(typeof(NonActionAttribute), false))
+                {
+                    continue;
+                }
 
-            Assert.Single(method.GetCustomAttributes<HttpMethodAttribute>());
-            var segmentSource = MenuSeedRouteName.Template(type, method).Split('/').Take(3).Last();
-            if (segmentSource != null && segmentSource.EndsWith("Async", StringComparison.Ordinal)) actual.Add(type.Name + "." + method.Name);
+                Assert.Single(method.GetCustomAttributes<HttpMethodAttribute>());
+                var action = MenuSeedRouteName.Template(type, method).Split('/').Take(3).Last();
+                Assert.False(action.EndsWith("Async", StringComparison.Ordinal), action);
+            }
         }
-
-        AssertNoNewAndNoStale("S3", actual, AsyncRouteSegmentLegacy,
-            "action 路由段来源（Name 特性 / 无模板时方法名）禁止 Async 后缀（C289 起方法名 Async 后缀由 AsyncSuffixContractTests 强制，URL 段契约独立守护）；URL 冻结期存量走例外。");
     }
 
     [Fact]
@@ -151,15 +144,15 @@ public sealed class AdminActionStyleContractTests
     // ============ 试点 URL 冻结：GlobalDictionaryTypeController 显式模板重写前后路由逐条一致 ============
 
     [Theory]
-    [InlineData(nameof(GlobalDictionaryTypeController.PageAsync), "api/globalDictionaryType/page", "POST")]
-    [InlineData(nameof(GlobalDictionaryTypeController.GetListAsync), "api/globalDictionaryType/list", "GET")]
-    [InlineData(nameof(GlobalDictionaryTypeController.GetDataListAsync), "api/globalDictionaryType/dataList", "GET")]
-    [InlineData(nameof(GlobalDictionaryTypeController.AddDictionaryTypeAsync), "api/globalDictionaryType/add", "POST")]
-    [InlineData(nameof(GlobalDictionaryTypeController.UpdateDictionaryTypeAsync), "api/globalDictionaryType/update", "POST")]
-    [InlineData(nameof(GlobalDictionaryTypeController.DeleteDictionaryTypeAsync), "api/globalDictionaryType/delete", "POST")]
-    [InlineData(nameof(GlobalDictionaryTypeController.GetDetailAsync), "api/globalDictionaryType/detail", "GET")]
-    [InlineData(nameof(GlobalDictionaryTypeController.SetStatusAsync), "api/globalDictionaryType/setStatus", "POST")]
-    [InlineData(nameof(GlobalDictionaryTypeController.GetAllDictionaryListAsync), "api/globalDictionaryType/allDictionaryList", "GET")]
+    [InlineData(nameof(GlobalDictionaryTypeController.PageAsync), "api/GlobalDictionaryType/Page", "POST")]
+    [InlineData(nameof(GlobalDictionaryTypeController.ListAsync), "api/GlobalDictionaryType/List", "GET")]
+    [InlineData(nameof(GlobalDictionaryTypeController.DataListAsync), "api/GlobalDictionaryType/DataList", "GET")]
+    [InlineData(nameof(GlobalDictionaryTypeController.AddAsync), "api/GlobalDictionaryType/Add", "POST")]
+    [InlineData(nameof(GlobalDictionaryTypeController.UpdateAsync), "api/GlobalDictionaryType/Update", "POST")]
+    [InlineData(nameof(GlobalDictionaryTypeController.DeleteAsync), "api/GlobalDictionaryType/Delete", "POST")]
+    [InlineData(nameof(GlobalDictionaryTypeController.DetailAsync), "api/GlobalDictionaryType/Detail", "GET")]
+    [InlineData(nameof(GlobalDictionaryTypeController.SetStatusAsync), "api/GlobalDictionaryType/SetStatus", "POST")]
+    [InlineData(nameof(GlobalDictionaryTypeController.AllDictionaryListAsync), "api/GlobalDictionaryType/AllDictionaryList", "GET")]
     public void S7_PilotGlobalDictionaryType_RouteAndVerbFrozenAfterExplicitTemplateRewrite(string methodName, string expectedTemplate, string expectedVerb)
     {
         var action = Assert.Single(AdminEndpointGoldenSnapshotTests.Actions.Value,

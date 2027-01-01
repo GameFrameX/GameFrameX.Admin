@@ -59,11 +59,10 @@ public sealed class GameRedeemCodeUseRecordController : BaseController
     }
 
     /// <summary>详情</summary>
-    [ActionName("detail")]
     [HttpGet]
     [DisplayName("详情")]
     [ApplicationReadAction]
-    public Task<GameRedeemCodeUseRecordResponse> GetAsync([FromQuery] BaseIdRequest input)
+    public Task<GameRedeemCodeUseRecordResponse> DetailAsync([FromQuery] BaseIdRequest input)
     {
         return _service.GetAsync(input);
     }

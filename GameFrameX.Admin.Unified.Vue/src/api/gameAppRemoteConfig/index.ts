@@ -37,17 +37,17 @@ export class GameAppRemoteConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppRemoteConfig
+   * @tags GameAppRemoteConfig
    * @name GameAppRemoteConfigAddPost
    * @summary 新增
-   * @request POST:/api/gameAppRemoteConfig/add
+   * @request POST:/api/GameAppRemoteConfig/Add
    */
   gameAppRemoteConfigAddPost = (
     data: AddGameAppRemoteConfigRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppRemoteConfigAddPostData, any>({
-      path: `/api/gameAppRemoteConfig/add`,
+      path: `/api/GameAppRemoteConfig/Add`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -58,17 +58,17 @@ export class GameAppRemoteConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppRemoteConfig
+   * @tags GameAppRemoteConfig
    * @name GameAppRemoteConfigDeletePost
    * @summary 删除
-   * @request POST:/api/gameAppRemoteConfig/delete
+   * @request POST:/api/GameAppRemoteConfig/Delete
    */
   gameAppRemoteConfigDeletePost = (
     data: BaseDeleteRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppRemoteConfigDeletePostData, any>({
-      path: `/api/gameAppRemoteConfig/delete`,
+      path: `/api/GameAppRemoteConfig/Delete`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -78,10 +78,10 @@ export class GameAppRemoteConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppRemoteConfig
+   * @tags GameAppRemoteConfig
    * @name GameAppRemoteConfigDetailGet
    * @summary 详情
-   * @request GET:/api/gameAppRemoteConfig/detail
+   * @request GET:/api/GameAppRemoteConfig/Detail
    */
   gameAppRemoteConfigDetailGet = (
     query: {
@@ -95,7 +95,7 @@ export class GameAppRemoteConfig<SecurityDataType = unknown> {
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppRemoteConfigDetailGetData, any>({
-      path: `/api/gameAppRemoteConfig/detail`,
+      path: `/api/GameAppRemoteConfig/Detail`,
       method: "GET",
       query: query,
       format: "json",
@@ -105,17 +105,17 @@ export class GameAppRemoteConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppRemoteConfig
+   * @tags GameAppRemoteConfig
    * @name GameAppRemoteConfigDispatchOnlinePost
    * @summary 经 Online 统一下发当前远程配置（来源 change C343 / vault:C8 S7.7）：转调 OnlineLiveOpsDispatchService 单一入口（publishRemoteConfig 通道）， 来源类型固定注入 RemoteConfig，存在性 / 区服校验在单一入口完成。
-   * @request POST:/api/gameAppRemoteConfig/dispatchOnline
+   * @request POST:/api/GameAppRemoteConfig/DispatchOnline
    */
   gameAppRemoteConfigDispatchOnlinePost = (
     data: OnlineLiveOpsSourceDispatchRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppRemoteConfigDispatchOnlinePostData, any>({
-      path: `/api/gameAppRemoteConfig/dispatchOnline`,
+      path: `/api/GameAppRemoteConfig/DispatchOnline`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -126,17 +126,17 @@ export class GameAppRemoteConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppRemoteConfig
+   * @tags GameAppRemoteConfig
    * @name GameAppRemoteConfigPagePost
    * @summary 分页查询
-   * @request POST:/api/gameAppRemoteConfig/page
+   * @request POST:/api/GameAppRemoteConfig/Page
    */
   gameAppRemoteConfigPagePost = (
     data: PageGameAppRemoteConfigRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppRemoteConfigPagePostData, any>({
-      path: `/api/gameAppRemoteConfig/page`,
+      path: `/api/GameAppRemoteConfig/Page`,
       method: "POST",
       body: data,
       type: ContentType.Json,
@@ -147,17 +147,17 @@ export class GameAppRemoteConfig<SecurityDataType = unknown> {
   /**
    * No description
    *
-   * @tags gameAppRemoteConfig
+   * @tags GameAppRemoteConfig
    * @name GameAppRemoteConfigUpdatePost
    * @summary 更新
-   * @request POST:/api/gameAppRemoteConfig/update
+   * @request POST:/api/GameAppRemoteConfig/Update
    */
   gameAppRemoteConfigUpdatePost = (
     data: UpdateGameAppRemoteConfigRequest,
     params: RequestParams = {},
   ) =>
     this.http.request<GameAppRemoteConfigUpdatePostData, any>({
-      path: `/api/gameAppRemoteConfig/update`,
+      path: `/api/GameAppRemoteConfig/Update`,
       method: "POST",
       body: data,
       type: ContentType.Json,

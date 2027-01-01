@@ -20,7 +20,7 @@ public class LogFieldSerializationGuardTests
     ""actionTypeName"": ""Login"",
     ""displayTitle"": ""登录"",
     ""httpMethod"": ""POST"",
-    ""requestUrl"": ""/api/systemAuth/login"",
+    ""requestUrl"": ""/api/SystemAuth/Login"",
     ""remoteIPv4"": ""127.0.0.1"",
     ""userAgent"": ""Mozilla/5.0"",
     ""timeOperationElapsedMilliseconds"": 42,

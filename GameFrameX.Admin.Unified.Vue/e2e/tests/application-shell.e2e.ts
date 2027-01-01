@@ -31,7 +31,7 @@ test('真实创建与授权选择、A/B 数据隔离、晚到响应、刷新恢�
         await page.getByRole('button', {name: '创建应用', exact: true}).click();
         await page.getByLabel('应用名称', {exact: true}).fill(name);
         await page.getByLabel('应用编码', {exact: true}).fill(`shell${Date.now()}${index}`);
-        const created = waitForApiResponse(page, 'application/add');
+        const created = waitForApiResponse(page, 'Application/Add');
         await page.getByRole('dialog').getByRole('button', {name: '保存', exact: true}).click();
         const envelope = await (await created).json();
         expect(envelope.code).toBe(0);
@@ -44,19 +44,19 @@ test('真实创建与授权选择、A/B 数据隔离、晚到响应、刷新恢�
         await expect(page).toHaveURL(/#\/application-context$/);
     }
     await switchApplication(page, names[0], ids[0]);
-    const mailPage = waitForApiResponse(page, 'gameMailTemplateCategory/page');
+    const mailPage = waitForApiResponse(page, 'GameMailTemplateCategory/Page');
     await navigateByMenu(page, '模板分类', '内容运营');
     expect((await mailPage).request().headers()['x-application-id']).toBe(ids[0]);
     await page.getByRole('button', {name: '新增', exact: true}).click();
     await page.getByRole('dialog').getByRole('textbox').first().fill(`${marker}-private-A`);
-    const saved = waitForApiResponse(page, 'gameMailTemplateCategory/add');
+    const saved = waitForApiResponse(page, 'GameMailTemplateCategory/Add');
     await page.getByRole('dialog').getByRole('button', {name: '确定', exact: true}).click();
     expect((await (await saved).json()).code).toBe(0);
     await expect(page.getByRole('row').filter({hasText: `${marker}-private-A`})).toBeVisible();
     await shot(page, 'authorized-A-real-record');
 
     await switchApplication(page, names[1], ids[1]);
-    const readB = waitForApiResponse(page, 'gameMailTemplateCategory/page');
+    const readB = waitForApiResponse(page, 'GameMailTemplateCategory/Page');
     await navigateByMenu(page, '模板分类', '内容运营');
     expect((await readB).request().headers()['x-application-id']).toBe(ids[1]);
     await expect(page.getByRole('row').filter({hasText: `${marker}-private-A`})).toHaveCount(0);
@@ -70,7 +70,7 @@ test('真实创建与授权选择、A/B 数据隔离、晚到响应、刷新恢�
     let release!: () => void;
     const gate = new Promise<void>(resolve => { release = resolve; });
     let captured = false;
-    await page.route('**/api/gameMailTemplateCategory/page', async route => {
+    await page.route('**/api/GameMailTemplateCategory/Page', async route => {
         if (route.request().headers()['x-application-id'] !== ids[0]) { await route.continue(); return; }
         const response = await route.fetch();
         captured = true;
@@ -84,16 +84,16 @@ test('真实创建与授权选择、A/B 数据隔离、晚到响应、刷新恢�
     await navigateByMenu(page, '模板分类', '内容运营');
     await expect(page.getByRole('row').filter({hasText: `${marker}-private-A`})).toHaveCount(0);
     await shot(page, 'late-A-response-cannot-repopulate-B');
-    await page.unroute('**/api/gameMailTemplateCategory/page');
+    await page.unroute('**/api/GameMailTemplateCategory/Page');
 
-    expect(paths.filter(item => item.path === '/api/application/myList').every(item => item.applicationId === null)).toBe(true);
-    expect(paths.filter(item => item.path === '/api/application/add').every(item => item.applicationId === null)).toBe(true);
+    expect(paths.filter(item => item.path === '/api/Application/MyList').every(item => item.applicationId === null)).toBe(true);
+    expect(paths.filter(item => item.path === '/api/Application/Add').every(item => item.applicationId === null)).toBe(true);
     await test.info().attach('actual-request-contexts', {body: JSON.stringify(paths, null, 2), contentType: 'application/json'});
 
     const emptyAccount = `e2e0${Date.now()}`;
     const emptyPassword = await preparePlatformAccount(page, emptyAccount, '零应用授权用例');
     const empty = await createAnonymousPage();
-    const emptyList = waitForApiResponse(empty, 'application/myList');
+    const emptyList = waitForApiResponse(empty, 'Application/MyList');
     await signInToApplicationContext(empty, emptyAccount, emptyPassword);
     const emptyData = (await (await emptyList).json()).data;
     expect({items: readField(emptyData, 'items'), total: readField(emptyData, 'total')}).toEqual({items: [], total: 0});

@@ -355,7 +355,7 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                                 var newFileId = long.Parse(idHeaders.Single());
                                 var downloadPath = pathHeaders.Single();
                                 createdFileIds.Add(newFileId);
-                                Assert.Equal($"/api/file/exportDownload?id={newFileId}", downloadPath);
+                                Assert.Equal($"/api/File/ExportDownload?id={newFileId}", downloadPath);
                                 var exportText = ReadXlsxText(await exportResp.Content.ReadAsByteArrayAsync());
                                 Assert.Contains($"EXPORT-VISIBLE-B-{marker}", exportText);
                                 Assert.DoesNotContain($"EXPORT-SECRET-A-{marker}", exportText);

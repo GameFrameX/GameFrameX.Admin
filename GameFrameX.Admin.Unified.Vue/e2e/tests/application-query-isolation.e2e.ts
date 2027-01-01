@@ -24,19 +24,19 @@ test('应用邮件分类读取：真实菜单仅渲染当前应用两条记录�
     expect(result.code, route).toBe(0);
     return result.data;
   };
-  const own = await post('application/add', { name: `query-A-${suffix}`, code: `queryA${suffix}` });
-  const other = await post('application/add', { name: `query-B-${suffix}`, code: `queryB${suffix}` });
+  const own = await post('Application/Add', { name: `query-A-${suffix}`, code: `queryA${suffix}` });
+  const other = await post('Application/Add', { name: `query-B-${suffix}`, code: `queryB${suffix}` });
   const ownId: number = own.id ?? own.Id;
   const otherId: number = other.id ?? other.Id;
   const expected = [`query-A-one-${suffix}`, `query-A-two-${suffix}`];
   const secret = `query-B-secret-${suffix}`;
   for (const name of expected) {
-    await post('gameMailTemplateCategory/add', { name, description: '隔离读取验收', icon: 'mail', isEnabled: true }, ownId);
+    await post('GameMailTemplateCategory/Add', { name, description: '隔离读取验收', icon: 'mail', isEnabled: true }, ownId);
   }
-  await post('gameMailTemplateCategory/add', { name: secret, description: '其他应用不可见', icon: 'mail', isEnabled: true }, otherId);
+  await post('GameMailTemplateCategory/Add', { name: secret, description: '其他应用不可见', icon: 'mail', isEnabled: true }, otherId);
   await page.reload();
   await selectTestApplication(page, `query-A-${suffix}`, String(ownId));
-  const requested = waitForApiResponse(page, 'gameMailTemplateCategory/page');
+  const requested = waitForApiResponse(page, 'GameMailTemplateCategory/Page');
   await navigateByMenu(page, '模板分类', '内容运营');
   const response = await requested;
   expect(response.request().headers()['x-application-id']).toBe(String(ownId));
@@ -59,15 +59,15 @@ test('应用邮件分类读取：真实菜单仅渲染当前应用两条记录�
   await shot(page, 'application-query-two-visible-rows');
   test.info().annotations.push({ type: 'scope-proof', description: '实际页面 POST、目标应用头、分页 total=2、两个 A 标记在 DOM，B 标记不在 DOM' });
 
-  const channel = async (name: string, application: number, enabled: boolean) => post('channelDefinition/add', {
+  const channel = async (name: string, application: number, enabled: boolean) => post('ChannelDefinition/Add', {
     name, code: name, description: '渠道可见性验收', platformCode: 'all', isEnabled: enabled,
   }, application);
   await channel(expected[0], ownId, true);
   await channel(expected[1], ownId, false);
   await channel(secret, otherId, false);
   const removed = await channel('removed-' + suffix, ownId, true);
-  await post('channelDefinition/delete', { id: readField(removed, 'id'), rowVersion: readField(removed, 'rowVersion') }, ownId);
-  const channelReply = (action: string) => waitForApiResponse(page, 'channelDefinition/' + action);
+  await post('ChannelDefinition/Delete', { id: readField(removed, 'id'), rowVersion: readField(removed, 'rowVersion') }, ownId);
+  const channelReply = (action: string) => waitForApiResponse(page, 'ChannelDefinition/' + action);
   const readChannels = async (reply: ReturnType<typeof channelReply>) => {
     const response = await reply;
     expect(response.status()).toBe(200);
@@ -79,7 +79,7 @@ test('应用邮件分类读取：真实菜单仅渲染当前应用两条记录�
     expect(rows.map(r => readField(r, 'name')).sort()).toEqual(expected);
     return rows.find(r => readField(r, 'name') === expected[1]);
   };
-  const initial = channelReply('page');
+  const initial = channelReply('Page');
   await navigateByMenu(page, '渠道定义', 'C 端交付');
   expect(readField(await readChannels(initial), 'isEnabled')).toBe(false);
   const disabled = table.getByRole('row').filter({ hasText: expected[1] });
@@ -93,8 +93,8 @@ test('应用邮件分类读取：真实菜单仅渲染当前应用两条记录�
   const toggle = dialog.locator('.p-toggleswitch').last();
   await expect(toggle.locator('input')).not.toBeChecked();
   await toggle.click();
-  const update = channelReply('update');
-  const refresh = channelReply('page');
+  const update = channelReply('Update');
+  const refresh = channelReply('Page');
   await dialog.getByRole('button', { name: '确定', exact: true }).click();
   const updated = await update;
   expect(updated.status()).toBe(200);
