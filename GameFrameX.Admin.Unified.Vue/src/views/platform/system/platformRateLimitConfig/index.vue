@@ -94,7 +94,7 @@ const loadConfig = async () => {
     const res = await platformRateLimitConfigDetailPost()
     const data = res.data.data || {}
     Object.assign(form, {
-      enabled: data.enabled ?? true,
+      enabled: data.isEnabled ?? true,
       permitLimit: data.permitLimit ?? 20,
       windowSeconds: data.windowSeconds ?? 1,
       queueLimit: data.queueLimit ?? 0,

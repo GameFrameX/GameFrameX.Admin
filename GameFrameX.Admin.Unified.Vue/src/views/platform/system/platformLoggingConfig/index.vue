@@ -246,7 +246,7 @@ const buildUpdatePayload = (): PlatformLoggingConfigUpdateRequest => {
     file: {...form.file},
     database: {...form.database},
     elasticSearch: {
-      enabled: form.elasticSearch.enabled,
+      isEnabled: form.elasticSearch.enabled,
       serverUris,
       defaultIndex: form.elasticSearch.defaultIndex,
     },
