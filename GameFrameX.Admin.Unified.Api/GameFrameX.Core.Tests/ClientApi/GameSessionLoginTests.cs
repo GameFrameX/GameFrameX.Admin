@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using GameFrameX.Core.Service.GameLoginConfiguration;
 using GameFrameX.Core.Service.Business;
 using GameFrameX.Entity.Business.Game.App;
@@ -81,12 +82,49 @@ public sealed class GameSessionLoginTests
     /// <summary>会话存储的定位键：应用、分包、小程序与玩家；记录类型保证按值相等。</summary>
     private sealed record StoredSession(long ApplicationId, long PackageId, string MiniProgram, long UserId);
 
+    private sealed class LoginLogger : ILogger<GameSessionLogin>
+    {
+        public List<string> Errors { get; } = new();
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull
+        {
+            return null;
+        }
+
+        public bool IsEnabled(LogLevel logLevel)
+        {
+            return true;
+        }
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == LogLevel.Error)
+            {
+                Assert.Null(exception);
+                Errors.Add(formatter(state, exception));
+            }
+        }
+    }
+
     private sealed class Provider : IWeChatMiniGameIdentityClient
     {
         private readonly HashSet<string> consumed = new();
 
         public Task<WeChatMiniGameIdentityResult> CodeToSessionAsync(WeChatMiniGameOptions options, string code, CancellationToken cancellationToken)
         {
+            if (code == "invalid")
+            {
+                var handler = new ClientApiRecordingHttpHandler();
+                handler.SetJson("/sns/jscode2session", "{\"errcode\":40029,\"errmsg\":\"invalid private-code\"}");
+                var client = new WeChatMiniGameHttpIdentityClient(new ClientApiTestHttpClientFactory(handler), "https://identity.invalid");
+                return client.CodeToSessionAsync(options, code, cancellationToken);
+            }
+
+            if (code == "private-code")
+            {
+                throw new HttpRequestException($"secret={options.AppSecret}&js_code={code}");
+            }
+
             if (code == "independent")
             {
                 Assert.Equal("standalone", options.AppId);
@@ -94,7 +132,7 @@ public sealed class GameSessionLoginTests
             }
             return Task.FromResult(new WeChatMiniGameIdentityResult
             {
-                Success = code != "invalid" && consumed.Add(code),
+                Success = consumed.Add(code),
                 OpenId = code == "new" ? "new-player" : "existing-player", SessionKey = "private-session"
             });
         }
@@ -215,6 +253,8 @@ public sealed class GameSessionLoginTests
             builder.Services.AddSingleton<IGameLoginTicketKeyResolver>(new Keys(signing));
             var testKey = Guid.NewGuid().ToString("N");
             builder.Services.AddSingleton(new ClientApiTokenIssuer(FakeOptionsProvider.WithTokenPolicy(testKey, 60)));
+            var loginLogger = new LoginLogger();
+            builder.Services.AddSingleton<ILogger<GameSessionLogin>>(loginLogger);
             builder.Services.AddSingleton<IWeChatMiniGameIdentityClient>(new Provider());
             builder.Services.AddSingleton<IWeChatMiniGameOptionsProvider>(new WeChatMiniGameDeliveryTests.StubOptionsProvider(
                 new WeChatMiniGameOptions
@@ -355,6 +395,27 @@ public sealed class GameSessionLoginTests
                     await Submit("fixture", "accepted", "device", HttpStatusCode.Forbidden);
                     await Submit("fixture", "accepted", "missing", HttpStatusCode.Forbidden);
                     Assert.Equal(0, additional.Attempts);
+                    using (var failure = await client.PostAsJsonAsync("/api/GameAccount/Login", new
+                           {
+                               PackageId = 701, Channel = "wechatminigame", Provider = "wechatminigame",
+                               Credential = new { Code = "private-code" }
+                           }, new JsonSerializerOptions()))
+                    {
+                        Assert.Equal(HttpStatusCode.ServiceUnavailable, failure.StatusCode);
+                        var body = await failure.Content.ReadAsStringAsync();
+                        using (var document = JsonDocument.Parse(body))
+                        {
+                            Assert.Equal(10000001, document.RootElement.GetProperty("code").GetInt32());
+                        }
+
+                        var diagnostic = Assert.Single(loginLogger.Errors);
+                        Assert.Contains("701", diagnostic);
+                        Assert.Contains("微信登录换取会话", diagnostic);
+                        Assert.Contains(nameof(HttpRequestException), diagnostic);
+                        Assert.DoesNotContain("private-code", diagnostic + body);
+                        Assert.DoesNotContain("fixture-only", diagnostic + body);
+                    }
+
                     await Login("invalid", rejected: true);
                     Assert.Equal(0, database.MainDb.Queryable<GameUserEntity>().Count());
                     // 同应用另一分包复用 701 的微信身份，撤销共享后不得继续登录或续登。

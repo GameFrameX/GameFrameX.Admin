@@ -1,3 +1,4 @@
+using GameFrameX.Core.Logging;
 using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text;
@@ -49,8 +50,11 @@ public sealed class WeChatMiniGameHttpIdentityClient : IWeChatMiniGameIdentityCl
         {
             // 请求 URL 携带 AppSecret，只能在服务端发起。
             var url = $"{_baseAddress}/sns/jscode2session?appid={Uri.EscapeDataString(options.AppId)}&secret={Uri.EscapeDataString(options.AppSecret)}&js_code={Uri.EscapeDataString(code)}&grant_type=authorization_code";
+            var trace = GameLoginTrace.Current;
+            trace?.Step("等待微信 HTTP 响应", $"目标主机={new Uri(_baseAddress).Host}");
             using (var response = await client.GetAsync(url, cancellationToken))
             {
+                trace?.Step("读取微信响应", $"HTTP={(int)response.StatusCode} ContentLength={response.Content.Headers.ContentLength} ContentType={response.Content.Headers.ContentType?.MediaType}");
                 var body = await response.Content.ReadAsStringAsync(cancellationToken);
                 // 非 2xx 一律视为失败：默认结果的 Success 为 false、错误码为 0。
                 if (!response.IsSuccessStatusCode)
@@ -58,6 +62,7 @@ public sealed class WeChatMiniGameHttpIdentityClient : IWeChatMiniGameIdentityCl
                     return new WeChatMiniGameIdentityResult();
                 }
 
+                trace?.Step("解析微信响应", $"响应字符数={body.Length}");
                 using (var document = JsonDocument.Parse(body))
                 {
                     var root = document.RootElement;

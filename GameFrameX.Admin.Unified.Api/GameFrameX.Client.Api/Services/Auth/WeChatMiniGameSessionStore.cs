@@ -1,3 +1,4 @@
+using GameFrameX.Core.Logging;
 using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Core.Service.Business;
 using GameFrameX.Entity.Business.Game;
@@ -53,6 +54,7 @@ public sealed class WeChatMiniGameSessionStore : IWeChatMiniGameSessionStore
     public async Task SaveAsync(long applicationId, long packageId, string wechatApplicationId, long userId, string openId, string sessionKey, string unionId, long expiresAt,
         CancellationToken cancellationToken)
     {
+        GameLoginTrace.Current?.Step("加密微信支付会话");
         var cipherText = SecretCrypto.Encrypt(sessionKey) ?? string.Empty;
         if (!SecretCrypto.IsEncrypted(cipherText) || cipherText == sessionKey)
         {
@@ -66,6 +68,7 @@ public sealed class WeChatMiniGameSessionStore : IWeChatMiniGameSessionStore
                 .FirstAsync(cancellationToken);
         }
 
+        GameLoginTrace.Current?.Step("查询微信支付会话");
         var existing = await FindAsync();
         if (existing != null)
         {
@@ -78,12 +81,14 @@ public sealed class WeChatMiniGameSessionStore : IWeChatMiniGameSessionStore
             existing.UnionId = string.IsNullOrEmpty(unionId) ? null : unionId;
             existing.ExpiresAt = expiresAt;
             existing.UpdateTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            GameLoginTrace.Current?.Step("更新微信支付会话");
             await _database.Updateable(existing).ExecuteCommandAsync(cancellationToken);
             return;
         }
 
         try
         {
+            GameLoginTrace.Current?.Step("新增微信支付会话");
             await _database.Insertable(new GameWeChatMiniGameSessionEntity
             {
                 ApplicationId = applicationId,
@@ -98,12 +103,14 @@ public sealed class WeChatMiniGameSessionStore : IWeChatMiniGameSessionStore
         }
         catch (Exception ex) when (GamePlayerOrderStorage.IsUniqueViolation(ex))
         {
+            GameLoginTrace.Current?.Step("读取并发写入的微信支付会话");
             var winner = await FindAsync();
             if (winner == null || winner.UserId != userId)
             {
                 throw new InvalidOperationException("渠道会话绑定冲突", ex);
             }
 
+            GameLoginTrace.Current?.Step("合并微信支付会话");
             await _database.Updateable<GameWeChatMiniGameSessionEntity>()
                 .SetColumns(row => new GameWeChatMiniGameSessionEntity { SessionKeyCipherText = cipherText, UnionId = unionId, ExpiresAt = expiresAt })
                 .Where(row => row.Id == winner.Id && row.UserId == userId && row.ExpiresAt <= expiresAt)

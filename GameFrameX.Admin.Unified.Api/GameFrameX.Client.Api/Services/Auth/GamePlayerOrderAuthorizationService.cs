@@ -1,3 +1,4 @@
+using GameFrameX.Core.Logging;
 using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Client.Api.GamePlayerOrder.Dto;
 using GameFrameX.Core.Localization.Errors;
@@ -75,6 +76,7 @@ public sealed class GamePlayerOrderAuthorizationService
 
         try
         {
+            GameLoginTrace.Current?.Step("解析订单应用");
             applicationId = await new ApplicationRuntimeResolver(_users.AsSugarClient())
                 .RequireAsync(context, packageId, null);
         }
@@ -90,6 +92,7 @@ public sealed class GamePlayerOrderAuthorizationService
             return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error(PaymentErrorCode.PackageIdentityRequired, ErrorLocalizer.Localize(PaymentErrorCode.PackageIdentityRequired));
         }
 
+        GameLoginTrace.Current?.Step("查询订单微信配置");
         var options = _optionsProvider.FindForPackage(applicationId, packageId);
         if (options == null || options.RequirePurchaseEnvelope || string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(Core.Service.Business.SecretCrypto.KeyEnvironmentVariable)))
         {
@@ -118,10 +121,12 @@ public sealed class GamePlayerOrderAuthorizationService
         }
 
         var payer = identity.PayerDigest;
+        GameLoginTrace.Current?.Step("查询订单微信绑定");
         var binding = await db.Queryable<GameWeChatMiniGameBindingEntity>().FirstAsync(row => row.ApplicationId == applicationId &&
                                                                                               row.WeChatApplicationId == options.AppId && row.PayerDigest == payer && row.IsEnabled == true && row.IsDeleted == false);
         if (request.BindVerifiedAccount)
         {
+            GameLoginTrace.Current?.Step("验证订单账号会话");
             var bearer = context.Request.Headers.Authorization.ToString();
             var account = bearer.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
                 ? await _tokenIssuer.ValidateAsync(bearer[7..].Trim())
@@ -163,6 +168,7 @@ public sealed class GamePlayerOrderAuthorizationService
             {
                 try
                 {
+                    GameLoginTrace.Current?.Step("新增订单微信绑定");
                     binding = await db.Insertable(new GameWeChatMiniGameBindingEntity
                     {
                         ApplicationId = applicationId, UserId = account.UserId,
@@ -183,6 +189,7 @@ public sealed class GamePlayerOrderAuthorizationService
             }
         }
 
+        GameLoginTrace.Current?.Step("查询订单账号");
         var user = binding == null ? null : await _users.AsQueryable().FirstAsync(row => row.Id == binding.UserId);
         if (user == null)
         {
@@ -201,7 +208,9 @@ public sealed class GamePlayerOrderAuthorizationService
 
         var sessionKeyId = "u2-session-" + Guid.NewGuid().ToString("N");
         context.Response.Headers.CacheControl = "no-store";
+        GameLoginTrace.Current?.Step("签发订单令牌");
         var token = await _tokenIssuer.IssueAsync(user, "WeChatPurchase", applicationId, sessionKeyId, packageId);
+        GameLoginTrace.Current?.Step("签发订单会话密钥");
         var sessionKey = await _sessionKeyIssuer.IssueAsync(token.ExpireTime, applicationId, sessionKeyId, packageId);
         // 微信不告知 session_key 的确切有效期：按官方说明取保守值，过期后必须重新登录才能继续支付。
         await identity.SavePaymentSessionAsync(user.Id, token.ExpireTime, context.RequestAborted);
@@ -221,9 +230,11 @@ public sealed class GamePlayerOrderAuthorizationService
     private async Task<List<GamePlayerOrderPlayerOptionResponse>> PlayerOptionsAsync(long userId, long applicationId)
     {
         var db = _users.AsSugarClient();
+        GameLoginTrace.Current?.Step("查询订单玩家");
         var players = await db.Queryable<GamePlayerEntity>().Where(player => player.UserId == userId && player.IsEnabled == true && player.IsDeleted == false &&
                                                                              SqlFunc.Subqueryable<GameAreaEntity>().Where(area => area.Id == player.AreaId && area.ApplicationId == applicationId &&
                                                                                                                                   area.IsDeleted == false && area.IsEnabled == true).Any()).OrderBy(player => player.Id).ToListAsync();
+        GameLoginTrace.Current?.Step("查询订单策略");
         var policies = await db.Queryable<GamePlayerOrderPolicyEntity>().Where(policy => policy.ApplicationId == applicationId).ToListAsync();
         var result = new List<GamePlayerOrderPlayerOptionResponse>();
         foreach (var player in players)

@@ -1,3 +1,4 @@
+using GameFrameX.Core.Logging;
 using GameFrameX.Core.Service.Business;
 using GameFrameX.Core.Service.GameLoginConfiguration;
 using GameFrameX.Payment.WechatMiniGame;
@@ -25,11 +26,15 @@ public sealed class WeChatMiniGameLoginProvider : GameLoginProvider<WeChatMiniGa
 
     internal WeChatMiniGameLoginProvider ForCredentials(long applicationId, long packageId, LoginConfigurationEntry entry)
     {
+        var trace = GameLoginTrace.Current;
+        trace?.Step("读取独立微信凭据", $"ApplicationId={applicationId} PackageId={packageId} 含AppId={entry.Fields.ContainsKey(LoginProviderCatalog.ApplicationIdentifier)} 含AppSecret={entry.Fields.ContainsKey(LoginProviderCatalog.ApplicationSecret)}");
         var secret = entry.Fields[LoginProviderCatalog.ApplicationSecret];
+        trace?.Write($"密文格式有效={SecretCrypto.IsEncrypted(secret)} 密钥已配置={!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable))}");
         if (!SecretCrypto.IsEncrypted(secret))
         {
             throw new InvalidOperationException("微信登录凭据未加密");
         }
+        trace?.Step("解密微信登录凭据");
         return new WeChatMiniGameLoginProvider(options, client, sessions)
         {
             Credentials = new WeChatMiniGameOptions
@@ -52,7 +57,10 @@ public sealed class WeChatMiniGameLoginProvider : GameLoginProvider<WeChatMiniGa
     private WeChatMiniGameOptions RequireSettings(long applicationId, long packageId)
     {
         var source = LoginSourceId ?? packageId;
+        var trace = GameLoginTrace.Current;
+        trace?.Step("获取微信配置", $"ApplicationId={applicationId} 来源分包={source} 独立配置={Credentials != null} 共享来源={LoginSourceId != null}");
         var settings = Credentials ?? options.FindForPackage(applicationId, source);
+        trace?.Write($"命中={settings != null} ApplicationId={settings?.ApplicationId} 来源分包={settings?.PackageId} ConfigId={settings?.ConfigId} VersionId={settings?.VersionId} Environment={settings?.Environment} Enabled={settings?.Enabled} AppId={settings?.AppId} AppSecret已配置={!string.IsNullOrWhiteSpace(settings?.AppSecret)} RequirePurchaseEnvelope={settings?.RequirePurchaseEnvelope}");
         if (settings == null || settings.ApplicationId != applicationId || settings.PackageId != source ||
             string.IsNullOrWhiteSpace(settings.AppId) || string.IsNullOrWhiteSpace(settings.AppSecret))
         {
@@ -93,7 +101,10 @@ public sealed class WeChatMiniGameLoginProvider : GameLoginProvider<WeChatMiniGa
         using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation))
         {
             timeout.CancelAfter(TimeSpan.FromSeconds(7));
+            var trace = GameLoginTrace.Current;
+            trace?.Step("微信登录换取会话", $"GET /sns/jscode2session AppId={settings.AppId} grant_type=authorization_code js_code长度={credential.Length} 超时=7000ms");
             var verified = await client.CodeToSessionAsync(settings, credential, timeout.Token);
+            trace?.Step("校验微信响应", $"Success={verified.Success} errcode={verified.ErrorCode} OpenId长度={verified.OpenId?.Length} UnionId长度={verified.UnionId?.Length} SessionKey长度={verified.SessionKey?.Length}");
             if (!verified.Success || string.IsNullOrWhiteSpace(verified.OpenId) || string.IsNullOrWhiteSpace(verified.SessionKey))
             {
                 return null;
