@@ -27,4 +27,18 @@ public sealed class HostBootstrapMvcOptionsTests
                 "隐式 required 必须保持关闭：客户端（含存量老包）会对 string 字段发 null/空串");
         }
     }
+
+    [Fact]
+    public void AdminControllers_KeepImplicitValidationAndExcludeGameFilters()
+    {
+        var services = new ServiceCollection();
+        services.AddHostControllers(isAdmin: true);
+        using (var provider = services.BuildServiceProvider())
+        {
+            var options = provider.GetRequiredService<IOptions<MvcOptions>>().Value;
+            Assert.False(options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes);
+            Assert.DoesNotContain(options.Filters.OfType<TypeFilterAttribute>(),
+                filter => filter.ImplementationType == typeof(GameFrameX.Core.Filter.GlobalRequestHandlerFilter));
+        }
+    }
 }

@@ -41,7 +41,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using GameFrameX.ObjectStorage.Local;
-using GameFrameX.Core.Serialization;
 
 namespace GameFrameX.Web.Api;
 
@@ -162,9 +161,6 @@ public class Startup
         }
 
         services.AddAdminControllers()
-            .AddJsonOptions(options => JsonSerializerOptionsProvider.Configure(options.JsonSerializerOptions))
-            //.AddXmlSerializerFormatters()
-            //.AddXmlDataContractSerializerFormatters()
             .AddMvcOptions(options =>
             {
                 // 全局授权：所有 MVC action 默认需登录，[AllowAnonymous] 放行。
@@ -173,11 +169,6 @@ public class Startup
                 options.Filters.Add(new AuthorizeFilter());
                 options.Filters.Add<AdminResultFilter>();
             });
-        services.Configure<ApiBehaviorOptions>(options =>
-        {
-            options.InvalidModelStateResponseFactory = context =>
-                ModelStateErrorResponseFactory.Create(context, includeFieldErrors: false);
-        });
         AddAdminSwagger(services);
 
         // ElasticSearch（配置由 PlatformLoggingConfigProvider 快照驱动，不再读 Logging.json）
