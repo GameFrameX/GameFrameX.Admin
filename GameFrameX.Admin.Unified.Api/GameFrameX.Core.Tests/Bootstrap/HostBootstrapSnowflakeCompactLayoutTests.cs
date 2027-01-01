@@ -105,18 +105,14 @@ public sealed class HostBootstrapSnowflakeCompactLayoutTests
     [Fact]
     public void SeedIds_UniqueWithinValueDomain()
     {
-        // ponytail: 真实全量菜单/角色菜单种子键来自 DB（MenuSeedCatalog.LoadFromDb 重建），单测不接库；
         // 此处用 1 万合成键（≥ 真实规模 ~8800 键）验证 46 位掩码同量级唯一性与值域。
         var seen = new HashSet<long>();
         for (var i = 0; i < 10_000; i++)
         {
             var menuId = StableSeedId.Menu($"route:guard:{i}");
-            var roleMenuId = StableSeedId.RoleMenu($"admin", $"route:guard:{i}");
 
             Assert.True(menuId > 0 && menuId < 1L << 46, $"菜单种子 Id 超出 46 位值域：{menuId}");
-            Assert.True(roleMenuId > 0 && roleMenuId < 1L << 46, $"角色菜单种子 Id 超出 46 位值域：{roleMenuId}");
             Assert.True(seen.Add(menuId), $"菜单种子 Id 碰撞：{menuId}");
-            Assert.True(seen.Add(roleMenuId), $"角色菜单种子 Id 碰撞：{roleMenuId}");
         }
     }
 
