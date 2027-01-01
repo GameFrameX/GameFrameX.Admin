@@ -1,3 +1,4 @@
+using GameFrameX.Application.ClientDelivery.AdvertisementCallbackConfig.Dto;
 using GameFrameX.Core.Service.Business;
 using System.Net;
 using System.Net.Http.Json;
@@ -291,7 +292,7 @@ public sealed class DeliveryParentMutationTests
     {
         await Success(response);
         var json = await response.Content.ReadFromJsonAsync<JsonElement>();
-        return json.GetProperty("data").GetProperty("id").GetInt64();
+        return json.GetProperty("data").GetProperty(nameof(EntityBase.Id)).GetInt64();
     }
 
     private static async Task Success(HttpResponseMessage response)
@@ -335,8 +336,8 @@ public sealed class DeliveryParentMutationTests
         using (var document = JsonDocument.Parse(wire))
         {
             var data = document.RootElement.GetProperty("data");
-            Assert.True(data.GetProperty("signingSecret").GetString() == "******");
-            using (var config = JsonDocument.Parse(data.GetProperty("configJson").GetString()!))
+            Assert.True(data.GetProperty(nameof(AdvertisementCallbackConfigResponse.SigningSecret)).GetString() == "******");
+            using (var config = JsonDocument.Parse(data.GetProperty(nameof(AdvertisementCallbackConfigResponse.ConfigJson)).GetString()!))
             {
                 Assert.True(config.RootElement.GetProperty("signingSecret").GetString() == "******");
             }

@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Orm.Entity;
 using GameFrameX.Core.Tests.HttpTesting;
 using System.Net;
 using System.Net.Http.Json;
@@ -164,7 +165,7 @@ public sealed class DeliveryMergeMutationTests
                 using (var added = await fixture.SendAsync(client, "api/gameAreaMerge/add", Member,
                            new { targetServerId = participants[0].Id, sourceServerIds = participants.Skip(1).Select(row => row.Id).ToArray(), reason = "normal merge" }, applicationId: fixture.ApplicationA))
                 {
-                    var id = (await Data(added)).GetProperty("id").GetInt64();
+                    var id = (await Data(added)).GetProperty(nameof(EntityBase.Id)).GetInt64();
                     using (var dryRun = await fixture.SendAsync(client, "api/gameAreaMerge/dryRun", Member, new { id }, applicationId: fixture.ApplicationA))
                     {
                         await Data(dryRun);

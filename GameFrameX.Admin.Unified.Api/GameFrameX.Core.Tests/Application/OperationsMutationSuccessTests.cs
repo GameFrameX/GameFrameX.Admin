@@ -1,3 +1,4 @@
+using GameFrameX.Application.NoticeCenter.GameRewardTemplate.Dto;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -100,7 +101,7 @@ public sealed class OperationsMutationSuccessTests : IClassFixture<OperationsMut
         {
             await Success(add);
             var envelope = await add.Content.ReadFromJsonAsync<JsonElement>();
-            var id = long.Parse(envelope.GetProperty("data").GetProperty("id").ToString());
+            var id = long.Parse(envelope.GetProperty("data").GetProperty(nameof(EntityBase.Id)).ToString());
             var stored = await _host.Db.Queryable<T>().InSingleAsync(id);
             Assert.NotNull(stored);
             Assert.Equal(_host.A, typeof(T).GetProperty(GameFrameX.Core.SqlSugar.ApplicationOwnedEntities.ApplicationIdentifierMember)!.GetValue(stored));
@@ -162,7 +163,7 @@ public sealed class OperationsMutationSuccessTests : IClassFixture<OperationsMut
         {
             await Success(add);
             var body = await add.Content.ReadFromJsonAsync<JsonElement>();
-            var id = long.Parse(body.GetProperty("data").GetProperty("id").ToString());
+            var id = long.Parse(body.GetProperty("data").GetProperty(nameof(EntityBase.Id)).ToString());
             using (var review = await _host.Post("api/gamePenaltyAppeal/review", ApplicationTestHost.Member, _host.A, new { id, approve = true, remark = "approved" }))
             {
                 await Success(review);
@@ -263,7 +264,7 @@ public sealed class OperationsMutationSuccessTests : IClassFixture<OperationsMut
         {
             await Success(copy);
             var body = await copy.Content.ReadFromJsonAsync<JsonElement>();
-            Assert.Equal(items, body.GetProperty("data").GetProperty("rewardItemsJson").GetString());
+            Assert.Equal(items, body.GetProperty("data").GetProperty(nameof(GameRewardTemplateSnapshotResponse.RewardItemsJson)).GetString());
             using (var foreign = await _host.Post("api/gameRewardTemplate/copySnapshot", ApplicationTestHost.OperatorA, _host.B, new { id = template.Id }))
             {
                 Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);

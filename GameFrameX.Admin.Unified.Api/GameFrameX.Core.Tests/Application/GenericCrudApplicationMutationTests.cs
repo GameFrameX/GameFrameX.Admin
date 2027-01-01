@@ -101,7 +101,7 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
                 Assert.Equal(HttpStatusCode.OK, created.StatusCode);
                 var response = JsonSerializer.Deserialize<JsonElement>(await created.Content.ReadAsStringAsync());
                 Assert.Equal(0, response.GetProperty("code").GetInt32());
-                var id = response.GetProperty("data").GetProperty("id").GetInt64();
+                var id = response.GetProperty("data").GetProperty(nameof(GameMailTemplateCategoryResponse.Id)).GetInt64();
                 var initial = await Row(id);
                 Assert.Equal(_fixture.ApplicationA, initial.ApplicationId);
                 Assert.True(initial.CreatedTime > 0);
@@ -317,7 +317,7 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
         var other = await Seed(_fixture.ApplicationB);
         var service = new GameMailTemplateCategoryService(new SqlSugarRepository<GameMailTemplateCategoryEntity>(db));
         var endpoints = _fixture.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
-            .Where(endpoint => endpoint.Metadata.GetMetadata<ControllerActionDescriptor>()?.ControllerTypeInfo.AsType() == typeof(GameMailTemplateCategoryService)).ToList();
+            .Where(endpoint => endpoint.Metadata.GetMetadata<ControllerActionDescriptor>()?.ControllerTypeInfo.AsType() == typeof(GameMailTemplateCategoryController)).ToList();
 
         void SetAction(string action)
         {
@@ -329,7 +329,7 @@ public sealed class GenericCrudApplicationMutationTests : IClassFixture<GenericC
             context.Request.Method = "POST";
             context.Request.Path = "/" + Prefix + action;
             context.Request.Headers[Service.Application.ApplicationAuthorizationService.ApplicationIdHeaderName] = _fixture.ApplicationA.ToString();
-            context.SetEndpoint(endpoints.Single(endpoint => endpoint.RoutePattern.RawText == Prefix + action));
+            context.SetEndpoint(endpoints.Single(endpoint => string.Equals(endpoint.RoutePattern.RawText?.TrimStart('/'), Prefix + action, StringComparison.OrdinalIgnoreCase)));
             accessor.HttpContext = context;
         }
 

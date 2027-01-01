@@ -1,3 +1,7 @@
+using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Dto;
+using GameFrameX.Application.Dashboard.GameHome.Dto;
+using GameFrameX.Application.GmCenter.Console.Dto;
+using GameFrameX.Application.PlayerCenter.GameUser.Dto;
 using GameFrameX.Application.ServerCenter.Mail;
 using GameFrameX.Application.ServerCenter.GameAreaMerge;
 using GameFrameX.Application.GmCenter.LiveOps.Dispatch;
@@ -59,23 +63,23 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
                 {
                     Assert.Equal(HttpStatusCode.NotFound, brokenDetail.StatusCode);
                     var summary = await Read(client, "gamePlayerOrder/summary", new { });
-                    Assert.Equal(39, summary.GetProperty("totalAmount").GetInt64());
-                    Assert.Equal(3, summary.GetProperty("totalCount").GetInt32());
-                    Assert.Equal(34, summary.GetProperty("paidAmount").GetInt64());
-                    Assert.Equal(39, summary.GetProperty("payChannelBreakdown").EnumerateArray().Sum(row => row.GetProperty("amount").GetInt64()));
-                    Assert.Equal(39, summary.GetProperty("packageBreakdown").EnumerateArray().Sum(row => row.GetProperty("amount").GetInt64()));
-                    Assert.All(summary.GetProperty("packageBreakdown").EnumerateArray(), row => Assert.True(long.Parse(row.GetProperty("sourcePackageId").ToString()) > 0));
+                    Assert.Equal(39, summary.GetProperty(nameof(GamePlayerOrderSummaryResponse.TotalAmount)).GetInt64());
+                    Assert.Equal(3, summary.GetProperty(nameof(GamePlayerOrderSummaryResponse.TotalCount)).GetInt32());
+                    Assert.Equal(34, summary.GetProperty(nameof(GamePlayerOrderSummaryResponse.PaidAmount)).GetInt64());
+                    Assert.Equal(39, summary.GetProperty(nameof(GamePlayerOrderSummaryResponse.PayChannelBreakdown)).EnumerateArray().Sum(row => row.GetProperty(nameof(GamePlayerOrderChannelBreakdownResponse.Amount)).GetInt64()));
+                    Assert.Equal(39, summary.GetProperty(nameof(GamePlayerOrderSummaryResponse.PackageBreakdown)).EnumerateArray().Sum(row => row.GetProperty(nameof(GamePlayerOrderPackageBreakdownResponse.Amount)).GetInt64()));
+                    Assert.All(summary.GetProperty(nameof(GamePlayerOrderSummaryResponse.PackageBreakdown)).EnumerateArray(), row => Assert.True(long.Parse(row.GetProperty(nameof(GamePlayerOrderPackageBreakdownResponse.SourcePackageId)).ToString()) > 0));
                     var orderPage = await Read(client, "gamePlayerOrder/page", new { page = 1, pageSize = 10 });
-                    Assert.Equal(3, orderPage.GetProperty("total").GetInt32());
-                    Assert.Equal(39, orderPage.GetProperty("items").EnumerateArray().Sum(row => row.GetProperty("amount").GetInt64()));
-                    Assert.Equal(39, summary.GetProperty("statusBreakdown").EnumerateArray().Sum(row => row.GetProperty("amount").GetInt64()));
+                    Assert.Equal(3, orderPage.GetProperty(nameof(SqlSugarPagedList<object>.Total)).GetInt32());
+                    Assert.Equal(39, orderPage.GetProperty(nameof(SqlSugarPagedList<object>.Items)).EnumerateArray().Sum(row => row.GetProperty(nameof(GamePlayerOrderDetailResponse.Amount)).GetInt64()));
+                    Assert.Equal(39, summary.GetProperty(nameof(GamePlayerOrderSummaryResponse.StatusBreakdown)).EnumerateArray().Sum(row => row.GetProperty(nameof(GamePlayerOrderStatusBreakdownResponse.Amount)).GetInt64()));
                     var filtered = await Read(client, "gamePlayerOrder/summary", new { areaId = two.Id });
-                    Assert.Equal(23, filtered.GetProperty("totalAmount").GetInt64());
+                    Assert.Equal(23, filtered.GetProperty(nameof(GamePlayerOrderSummaryResponse.TotalAmount)).GetInt64());
                     var hidden = await Read(client, "gamePlayerOrder/summary", new { areaId = foreign.Id });
-                    Assert.Equal(0, hidden.GetProperty("totalCount").GetInt32());
+                    Assert.Equal(0, hidden.GetProperty(nameof(GamePlayerOrderSummaryResponse.TotalCount)).GetInt32());
                     var home = await Read(client, "gameHome/overview", new { });
-                    Assert.Equal(2, home.GetProperty("pendingShipmentCount").GetInt32());
-                    Assert.Equal(existingAreas + 2, home.GetProperty("areaTotalCount").GetInt32());
+                    Assert.Equal(2, home.GetProperty(nameof(GameHomeOverviewResponse.PendingShipmentCount)).GetInt32());
+                    Assert.Equal(existingAreas + 2, home.GetProperty(nameof(GameHomeOverviewResponse.AreaTotalCount)).GetInt32());
                 }
             }
         }
@@ -93,9 +97,9 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
         using (var client = _host.CreateClient())
         {
             var home = await Read(client, "gameHome/overview", new { }, Member);
-            Assert.Equal(0, home.GetProperty("todayOrderCount").GetInt32());
-            Assert.Equal(0, home.GetProperty("pendingShipmentCount").GetInt32());
-            Assert.Equal(0, home.GetProperty("refundingCount").GetInt32());
+            Assert.Equal(0, home.GetProperty(nameof(GameHomeOverviewResponse.TodayOrderCount)).GetInt32());
+            Assert.Equal(0, home.GetProperty(nameof(GameHomeOverviewResponse.PendingShipmentCount)).GetInt32());
+            Assert.Equal(0, home.GetProperty(nameof(GameHomeOverviewResponse.RefundingCount)).GetInt32());
             using (var denied = await _host.SendAsync(client, "api/gamePlayerOrder/summary", Member, new { }, applicationId: _host.ApplicationA))
             {
                 Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
@@ -136,12 +140,12 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
             {
                 var items = await Read(client, $"{service}/{action}", new { searchKey = ids.Marker, pageSize = 1 });
                 var item = Assert.Single(items.EnumerateArray());
-                Assert.Equal(ids.Own.ToString(), item.GetProperty("id").ToString());
+                Assert.Equal(ids.Own.ToString(), item.GetProperty(nameof(EntityBase.Id)).ToString());
             }
 
             var page = await Read(client, $"{service}/page", new { searchKey = ids.Marker, name = ids.Marker, page = 1, pageSize = 1 });
-            Assert.Equal(1, page.GetProperty("total").GetInt32());
-            Assert.Equal(ids.Own.ToString(), Assert.Single(page.GetProperty("items").EnumerateArray()).GetProperty("id").ToString());
+            Assert.Equal(1, page.GetProperty(nameof(SqlSugarPagedList<object>.Total)).GetInt32());
+            Assert.Equal(ids.Own.ToString(), Assert.Single(page.GetProperty(nameof(SqlSugarPagedList<object>.Items)).EnumerateArray()).GetProperty(nameof(EntityBase.Id)).ToString());
             using (var own = await _host.SendAsync(client, HttpMethod.Get, $"api/{service}/detail?id={ids.Own}", OperatorA, applicationId: _host.ApplicationA))
             {
                 Assert.Equal(HttpStatusCode.OK, own.StatusCode);
@@ -173,11 +177,11 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
         using (var client = _host.CreateClient())
         {
             var page = await Read(client, "gameUser/page", new { id = user.Id, status = (int)GameUserStatus.Banned, page = 1, pageSize = 10 });
-            var row = Assert.Single(page.GetProperty("items").EnumerateArray());
-            Assert.Equal((int)GameUserStatus.Banned, row.GetProperty("status").GetInt32());
+            var row = Assert.Single(page.GetProperty(nameof(SqlSugarPagedList<object>.Items)).EnumerateArray());
+            Assert.Equal((int)GameUserStatus.Banned, row.GetProperty(nameof(GameUserResponse.Status)).GetInt32());
             await _host.Database.Db.Updateable<GameAppPlayerProfileEntity>().SetColumns(p => p.IsDeleted == true).Where(p => p.Id == profile.Id).ExecuteCommandAsync();
             var hidden = await Read(client, "gameUser/page", new { id = user.Id, page = 1, pageSize = 10 });
-            Assert.Empty(hidden.GetProperty("items").EnumerateArray());
+            Assert.Empty(hidden.GetProperty(nameof(SqlSugarPagedList<object>.Items)).EnumerateArray());
             var choices = await Read(client, "gameUser/select", new { searchKey = "profile-read" });
             Assert.Empty(choices.EnumerateArray());
             using (var missing = await _host.SendAsync(client, HttpMethod.Get, $"api/gameUser/detail?id={user.Id}", OperatorA, applicationId: _host.ApplicationA))
@@ -245,9 +249,9 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
         {
             await Insert(new Entity.Log.LogOperationEntity { ApplicationId = _host.ApplicationA, EventScope = "Application", SourceModule = "gameMail", Account = "superadmin", RealName = marker, LogDateTime = 600, Message = "private-root-action" });
             var result = await Read(client, "onlineAuditSearch/page", new { @operator = marker, pageSize = 1 }, Member);
-            var row = Assert.Single(result.GetProperty("items").EnumerateArray());
-            Assert.Equal("visible-mail", row.GetProperty("summary").GetString());
-            Assert.False(result.GetProperty("hasMore").GetBoolean());
+            var row = Assert.Single(result.GetProperty(nameof(PageOnlineAuditSearchResponse.Items)).EnumerateArray());
+            Assert.Equal("visible-mail", row.GetProperty(nameof(OnlineAuditSearchEntryResponse.Summary)).GetString());
+            Assert.False(result.GetProperty(nameof(PageOnlineAuditSearchResponse.HasMore)).GetBoolean());
         }
     }
 
@@ -301,8 +305,8 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
         using (var client = _host.CreateClient())
         {
             var events = await Read(client, "gameAntiCheatEvent/page", new { targetId = marker, page = 1, pageSize = 10 });
-            Assert.Equal(1, events.GetProperty("total").GetInt32());
-            Assert.Equal(ownEvent.Id.ToString(), Assert.Single(events.GetProperty("items").EnumerateArray()).GetProperty("id").ToString());
+            Assert.Equal(1, events.GetProperty(nameof(SqlSugarPagedList<object>.Total)).GetInt32());
+            Assert.Equal(ownEvent.Id.ToString(), Assert.Single(events.GetProperty(nameof(SqlSugarPagedList<object>.Items)).EnumerateArray()).GetProperty(nameof(EntityBase.Id)).ToString());
             using (var detail = await _host.SendAsync(client, HttpMethod.Get, $"api/gameAntiCheatEvent/detail?id={ownEvent.Id}", OperatorA, applicationId: _host.ApplicationA))
             {
                 Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
@@ -310,13 +314,13 @@ public sealed class OperationsReadIsolationTests : IClassFixture<OperationsReadI
                 {
                     Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
                     var rollouts = await Read(client, "gameOnlineConfigRollout/page", new { configKey = marker, page = 1, pageSize = 10 });
-                    Assert.Equal(1, rollouts.GetProperty("total").GetInt32());
-                    Assert.Equal(rollout.Id.ToString(), Assert.Single(rollouts.GetProperty("items").EnumerateArray()).GetProperty("id").ToString());
+                    Assert.Equal(1, rollouts.GetProperty(nameof(SqlSugarPagedList<object>.Total)).GetInt32());
+                    Assert.Equal(rollout.Id.ToString(), Assert.Single(rollouts.GetProperty(nameof(SqlSugarPagedList<object>.Items)).EnumerateArray()).GetProperty(nameof(EntityBase.Id)).ToString());
                     using (var dropdown = await _host.SendAsync(client, HttpMethod.Get, "api/gameRedeemCodeUseRecord/gameAreaEntityAreaIdDropdown", OperatorA, applicationId: _host.ApplicationA))
                     {
                         Assert.Equal(HttpStatusCode.OK, dropdown.StatusCode);
                         var choices = (await dropdown.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
-                        Assert.Contains(choices.EnumerateArray(), row => row.GetProperty("id").ToString() == area.Id.ToString());
+                        Assert.Contains(choices.EnumerateArray(), row => row.GetProperty(nameof(EntityBase.Id)).ToString() == area.Id.ToString());
                     }
                 }
             }

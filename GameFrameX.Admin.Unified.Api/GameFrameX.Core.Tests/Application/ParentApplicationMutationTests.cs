@@ -1,3 +1,4 @@
+using GameFrameX.Application.PlayerCenter.GamePlayer.Dto;
 using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Text.Json;
@@ -131,7 +132,7 @@ public sealed class ParentApplicationMutationTests
                     {
                         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
                         var payload = JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsStringAsync());
-                        var row = await RowAsync<GamePlayerEntity>(db, payload.GetProperty("data").GetProperty("id").GetInt64());
+                        var row = await RowAsync<GamePlayerEntity>(db, payload.GetProperty("data").GetProperty(nameof(GamePlayerPageResponse.Id)).GetInt64());
                         Assert.Equal(pair.Id, row.AreaId);
                         Assert.Equal("created-player", row.Name);
                     }

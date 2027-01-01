@@ -1,3 +1,4 @@
+using GameFrameX.Foundation.Orm.Entity;
 using GameFrameX.Core.Const.MenuSeed;
 using GameFrameX.Core.Authorization;
 using GameFrameX.Entity.Global;
@@ -183,7 +184,7 @@ public sealed class FoundationMutationPostgresTests : IClassFixture<FoundationMu
             if (action == "add")
             {
                 var response = await positive.Content.ReadFromJsonAsync<JsonElement>();
-                var id = response.GetProperty("data").GetProperty("id").GetInt64();
+                var id = response.GetProperty("data").GetProperty(nameof(EntityBase.Id)).GetInt64();
                 Assert.Equal(_fixture.ApplicationA, (await _fixture.Database.Db.Queryable<GameAppOpenAccessEntity>().FirstAsync(row => row.Id == id)).ApplicationId);
             }
             else
@@ -258,7 +259,7 @@ public sealed class FoundationMutationPostgresTests : IClassFixture<FoundationMu
             if (action == "add")
             {
                 var payload = await positive.Content.ReadFromJsonAsync<JsonElement>();
-                var createdId = payload.GetProperty("data").GetProperty("id").GetInt64();
+                var createdId = payload.GetProperty("data").GetProperty(nameof(EntityBase.Id)).GetInt64();
                 var created = await db.Queryable<GameTimeJobEntity>().FirstAsync(row => row.Id == createdId);
                 Assert.Equal(_fixture.ApplicationA, created.ApplicationId);
                 Assert.Equal(Member, created.CreatedId);
@@ -377,7 +378,7 @@ public sealed class FoundationMutationPostgresTests : IClassFixture<FoundationMu
             Assert.True(positive.StatusCode == HttpStatusCode.OK, await positive.Content.ReadAsStringAsync());
             var payload = await positive.Content.ReadFromJsonAsync<JsonElement>();
             var data = payload.GetProperty("data");
-            var id = (data.ValueKind == JsonValueKind.Array ? data[0] : data).GetProperty("id").GetInt64();
+            var id = (data.ValueKind == JsonValueKind.Array ? data[0] : data).GetProperty(nameof(EntityBase.Id)).GetInt64();
             var stored = await _fixture.Database.Db.Queryable<FileEntity>().FirstAsync(row => row.Id == id);
             Assert.Equal(personal ? "Self" : "Application", stored.FileScope);
             Assert.Equal(personal ? (long?)null : _fixture.ApplicationA, stored.ApplicationId);
@@ -398,7 +399,7 @@ public sealed class FoundationMutationPostgresTests : IClassFixture<FoundationMu
                 Assert.True(second.StatusCode == HttpStatusCode.OK, await second.Content.ReadAsStringAsync());
                 var secondPayload = await second.Content.ReadFromJsonAsync<JsonElement>();
                 var secondData = secondPayload.GetProperty("data");
-                var secondId = (secondData.ValueKind == JsonValueKind.Array ? secondData[0] : secondData).GetProperty("id").GetInt64();
+                var secondId = (secondData.ValueKind == JsonValueKind.Array ? secondData[0] : secondData).GetProperty(nameof(EntityBase.Id)).GetInt64();
                 Assert.NotEqual(id, secondId);
                 Assert.Equal(HttpStatusCode.NotFound, (await _fixture.UploadAsync(client, action, SuperAdministrator, null, superAdministrator: true)).StatusCode);
                 Assert.Equal(HttpStatusCode.Forbidden, (await _fixture.UploadAsync(client, action, Member, null, "Platform")).StatusCode);
@@ -406,7 +407,7 @@ public sealed class FoundationMutationPostgresTests : IClassFixture<FoundationMu
                 Assert.True(platform.StatusCode == HttpStatusCode.OK, await platform.Content.ReadAsStringAsync());
                 var platformPayload = await platform.Content.ReadFromJsonAsync<JsonElement>();
                 var platformData = platformPayload.GetProperty("data");
-                var platformId = (platformData.ValueKind == JsonValueKind.Array ? platformData[0] : platformData).GetProperty("id").GetInt64();
+                var platformId = (platformData.ValueKind == JsonValueKind.Array ? platformData[0] : platformData).GetProperty(nameof(EntityBase.Id)).GetInt64();
                 var platformFile = await _fixture.Database.Db.Queryable<FileEntity>().FirstAsync(row => row.Id == platformId);
                 Assert.Equal("Platform", platformFile.FileScope);
                 Assert.Null(platformFile.ApplicationId);

@@ -1,3 +1,9 @@
+using GameFrameX.Application.NoticeCenter.GameMailTemplateCategory;
+using GameFrameX.Core.Api;
+using GameFrameX.Core.Const.MenuSeed;
+using GameFrameX.Application.NoticeCenter.GameMailTemplateCategory.Dto;
+using GameFrameX.Core.BaseInputOutput;
+using GameFrameX.Core.SqlSugar;
 using System.Net;
 using System.Text.Json;
 using GameFrameX.Core.Service.Application;
@@ -147,8 +153,8 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
                            new { Page = page, PageSize = 1, OrderBy = "Name", IsDescending = false }, applicationId: _fixture.ApplicationA))
                 {
                     var data = await Data(response);
-                    Assert.Equal(2, data.GetProperty("total").GetInt32());
-                    names.Add(Assert.Single(data.GetProperty("items").EnumerateArray()).GetProperty("name").GetString()!);
+                    Assert.Equal(2, data.GetProperty(nameof(SqlSugarPagedList<object>.Total)).GetInt32());
+                    names.Add(Assert.Single(data.GetProperty(nameof(SqlSugarPagedList<object>.Items)).EnumerateArray()).GetProperty(nameof(GameMailTemplateCategoryResponse.Name)).GetString()!);
                 }
             }
 
@@ -179,7 +185,7 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
             using (var response = await _fixture.SendAsync(client, Category + action, AuthorizationPipelineDatabase.Member, new { PageSize = 20 }, applicationId: _fixture.ApplicationA))
             {
                 var data = await Data(response);
-                Assert.Equal(new[] { "A-one", "A-two" }, data.EnumerateArray().Select(row => row.GetProperty("value").GetString()).Order().ToArray());
+                Assert.Equal(new[] { "A-one", "A-two" }, data.EnumerateArray().Select(row => row.GetProperty(nameof(BaseSelectPageResponse.Value)).GetString()).Order().ToArray());
             }
         }
     }
@@ -193,7 +199,7 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
             var other = await _fixture.Database.Db.Queryable<GameMailTemplateCategoryEntity>().Where(row => row.ApplicationId == _fixture.ApplicationB).FirstAsync();
             using (var response = await _fixture.SendAsync(client, HttpMethod.Get, Category + "detail?id=" + own.Id, AuthorizationPipelineDatabase.Member, applicationId: _fixture.ApplicationA))
             {
-                Assert.Equal(own.Id, (await Data(response)).GetProperty("id").GetInt64());
+                Assert.Equal(own.Id, (await Data(response)).GetProperty(nameof(GameMailTemplateCategoryResponse.Id)).GetInt64());
                 using (var hidden = await _fixture.SendAsync(client, HttpMethod.Get, Category + "detail?id=" + other.Id, AuthorizationPipelineDatabase.Member, applicationId: _fixture.ApplicationA))
                 {
                     using (var missing = await _fixture.SendAsync(client, HttpMethod.Get, Category + "detail?id=9223372036854775806", AuthorizationPipelineDatabase.Member, applicationId: _fixture.ApplicationA))
@@ -244,7 +250,7 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
         {
             using (var page = await _fixture.SendAsync(client, Channel + "page", AuthorizationPipelineDatabase.Member, new { Page = 1, PageSize = 20 }, applicationId: _fixture.ApplicationA))
             {
-                var names = (await Data(page)).GetProperty("items").EnumerateArray().Select(row => row.GetProperty("name").GetString()).Order().ToArray();
+                var names = (await Data(page)).GetProperty(nameof(SqlSugarPagedList<object>.Items)).EnumerateArray().Select(row => row.GetProperty(nameof(GameMailTemplateCategoryResponse.Name)).GetString()).Order().ToArray();
                 Assert.Equal(new[] { "A-one", "A-two" }, names);
                 var body = new { Query = new { Page = 1, PageSize = 20 }, Columns = new[] { new { Field = "Name", Header = "Name" } }, Range = 0 };
                 using (var denied = await _fixture.SendAsync(client, Channel + "export", AuthorizationPipelineDatabase.Member, body, applicationId: _fixture.ApplicationA))
@@ -283,7 +289,7 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
             await _fixture.Database.SeedMembershipAsync(_fixture.ApplicationA, userId, _fixture.MailRole);
             using (var before = await _fixture.SendAsync(client, Category + "page", userId, applicationId: _fixture.ApplicationA))
             {
-                Assert.Equal(2, (await Data(before)).GetProperty("total").GetInt32());
+                Assert.Equal(2, (await Data(before)).GetProperty(nameof(SqlSugarPagedList<object>.Total)).GetInt32());
                 await _fixture.Database.RevokeMembershipAsync(_fixture.ApplicationA, userId);
                 using (var after = await _fixture.SendAsync(client, Category + "page", userId, applicationId: _fixture.ApplicationA))
                 {
@@ -303,14 +309,10 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
     {
         using (var client = _fixture.CreateClient())
         {
-            const long userId = 412002, pageId = 412101, detailId = 412102;
+            const long userId = 412002, pageId = 412101;
+            var detailId = StableSeedId.Menu("gameMailTemplateCategoryEntity:detail");
             await _fixture.Database.SeedBusinessUserAsync(userId, "page-only-reader");
             await _fixture.Database.SeedButtonAsync(pageId, "readProof:page");
-            await _fixture.Database.Db.Insertable(new Entity.Global.GlobalMenuEntity
-            {
-                Id = detailId, Pid = pageId, Type = MenuTypeEnum.Button, Key = "readProof:detail",
-                Title = "只读详情独立动作", IsHide = true, IsEnabled = true, IsDeleted = false
-            }).ExecuteCommandAsync();
             var pageRole = await _fixture.Database.SeedRoleAsync("PAGE_ONLY_READ", RoleUsageEnum.ApplicationTemplate, false, pageId);
             await _fixture.Database.SeedMembershipAsync(_fixture.ApplicationA, userId, pageRole);
             await _fixture.Database.BindEndpointAsync("POST", (Category + "page").ToLowerInvariant(), pageId);
@@ -318,7 +320,7 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
             await _fixture.ReloadEndpointCatalogAsync();
             using (var page = await _fixture.SendAsync(client, Category + "page", userId, applicationId: _fixture.ApplicationA))
             {
-                Assert.Equal(2, (await Data(page)).GetProperty("total").GetInt32());
+                Assert.Equal(2, (await Data(page)).GetProperty(nameof(SqlSugarPagedList<object>.Total)).GetInt32());
                 var row = await _fixture.Database.Db.Queryable<GameMailTemplateCategoryEntity>().Where(item => item.ApplicationId == _fixture.ApplicationA).FirstAsync();
                 using (var denied = await _fixture.SendAsync(client, HttpMethod.Get, Category + "detail?id=" + row.Id, userId, applicationId: _fixture.ApplicationA))
                 {
@@ -327,11 +329,12 @@ public sealed class GenericApplicationReadTests : IClassFixture<GenericApplicati
                     await _fixture.Database.SeedMembershipAsync(_fixture.ApplicationA, userId, detailRole);
                     using (var allowed = await _fixture.SendAsync(client, HttpMethod.Get, Category + "detail?id=" + row.Id, userId, applicationId: _fixture.ApplicationA))
                     {
-                        Assert.Equal(row.Id, (await Data(allowed)).GetProperty("id").GetInt64());
+                        Assert.Equal(row.Id, (await Data(allowed)).GetProperty(nameof(GameMailTemplateCategoryResponse.Id)).GetInt64());
                         const long selectorId = 412103;
                         await _fixture.Database.Db.Insertable(new Entity.Global.GlobalMenuEntity
                         {
                             Id = selectorId, Pid = pageId, Type = MenuTypeEnum.Button, Key = "readProof:selector",
+                            Permission = MenuSeedRouteName.Of<GameMailTemplateCategoryController>(nameof(GameMailTemplateCategoryController.SelectStringAsync)),
                             Title = "只读选择器独立动作", IsHide = true, IsEnabled = true, IsDeleted = false
                         }).ExecuteCommandAsync();
                         await _fixture.Database.BindEndpointAsync("POST", (Category + "selectString").ToLowerInvariant(), selectorId);

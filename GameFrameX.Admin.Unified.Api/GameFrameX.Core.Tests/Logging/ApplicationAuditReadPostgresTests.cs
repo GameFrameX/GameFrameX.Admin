@@ -1,3 +1,9 @@
+using GameFrameX.Application.Platform.Job.Dto;
+using GameFrameX.Application.Platform.TimeJob.GameTimeJob.Dto;
+using GameFrameX.Core.BaseInputOutput;
+using GameFrameX.Core.Service.Cache.Dto;
+using GameFrameX.Core.SqlSugar;
+using GameFrameX.Foundation.Orm.Entity;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Builder;
 using System.Net;
@@ -111,15 +117,15 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
             var body = new { Page = 1, PageSize = 100 };
             var response = await _fixture.SendAsync(client, $"/api/{controller}/page", Fixture.MailAuditor, body, applicationId: _fixture.ApplicationA);
             var data = await DataAsync(response);
-            var ids = data.GetProperty("items").EnumerateArray().Select(row => row.GetProperty("id").GetInt64()).ToArray();
+            var ids = data.GetProperty(nameof(SqlSugarPagedList<object>.Items)).EnumerateArray().Select(row => row.GetProperty(nameof(EntityBase.Id)).GetInt64()).ToArray();
             Assert.Contains(idA, ids);
             Assert.DoesNotContain(idB, ids);
             Assert.DoesNotContain(idUnknown, ids);
             Assert.DoesNotContain(idRestricted, ids);
-            Assert.Equal(ids.Length, data.GetProperty("total").GetInt32());
+            Assert.Equal(ids.Length, data.GetProperty(nameof(SqlSugarPagedList<object>.Total)).GetInt32());
             var empty = await DataAsync(await _fixture.SendAsync(client, $"/api/{controller}/page", Fixture.AuditOnly, body, applicationId: _fixture.ApplicationA));
-            Assert.Empty(empty.GetProperty("items").EnumerateArray());
-            Assert.Equal(0, empty.GetProperty("total").GetInt32());
+            Assert.Empty(empty.GetProperty(nameof(SqlSugarPagedList<object>.Items)).EnumerateArray());
+            Assert.Equal(0, empty.GetProperty(nameof(SqlSugarPagedList<object>.Total)).GetInt32());
             Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, $"/api/{controller}/page", Outsider, body, applicationId: _fixture.ApplicationA)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, $"/api/{controller}/page", SuperAdministrator, body, true, _fixture.ApplicationA)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, $"/api/{controller}/page", Fixture.MailAuditor, body, applicationId: _fixture.ApplicationB)).StatusCode);
@@ -182,7 +188,7 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
                         async Task Verify(long actor, bool visible, bool super = false)
                         {
                             var page = await DataAsync(await _fixture.SendAsync(client, "/api/File/Page", actor, new { page = 1, pageSize = 100, fileName = workbook.FileName }, super, app));
-                            Assert.Equal(visible, page.GetProperty("items").EnumerateArray().Any(row => row.GetProperty("id").GetInt64() == fileId));
+                            Assert.Equal(visible, page.GetProperty(nameof(SqlSugarPagedList<object>.Items)).EnumerateArray().Any(row => row.GetProperty(nameof(EntityBase.Id)).GetInt64() == fileId));
                             using (var download = await _fixture.SendAsync(client, "/api/File/DownloadFile", actor, new { id = fileId }, super, app))
                             {
                                 using (var exportDownload = await _fixture.SendAsync(client, HttpMethod.Get, $"/api/File/ExportDownload?id={fileId}", actor, superAdministrator: super, applicationId: app))
@@ -271,7 +277,7 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
             await db.Ado.ExecuteCommandAsync($"INSERT INTO {appTable}(id,event_scope,application_id,source_module,created_time,is_deleted) VALUES(@id,'Application',@application,'gameMail',1797100000,false)", new { id = applicationId, application = _fixture.ApplicationB });
             var route = $"/api/globalLog{kind}/";
             var data = await DataAsync(await _fixture.SendAsync(client, route + "page", PlatformOperator, new { Page = 1, PageSize = 100, ApplicationId = _fixture.ApplicationB }, applicationId: _fixture.ApplicationB));
-            var ids = data.GetProperty("items").EnumerateArray().Select(row => row.GetProperty("id").GetInt64()).ToArray();
+            var ids = data.GetProperty(nameof(SqlSugarPagedList<object>.Items)).EnumerateArray().Select(row => row.GetProperty(nameof(EntityBase.Id)).GetInt64()).ToArray();
             Assert.Contains(globalId, ids);
             Assert.DoesNotContain(unknownId, ids);
             Assert.DoesNotContain(applicationId, ids);
@@ -307,7 +313,7 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
             };
             await db.Insertable(files).ExecuteCommandAsync();
             var data = await DataAsync(await _fixture.SendAsync(client, "/api/File/Page", Fixture.MailAuditor, new { Page = 1, PageSize = 100 }, applicationId: _fixture.ApplicationA));
-            var ids = data.GetProperty("items").EnumerateArray().Select(row => row.GetProperty("id").GetInt64()).ToArray();
+            var ids = data.GetProperty(nameof(SqlSugarPagedList<object>.Items)).EnumerateArray().Select(row => row.GetProperty(nameof(EntityBase.Id)).GetInt64()).ToArray();
             Assert.Equal(new[] { files[0].Id }, ids);
             foreach (var file in files.Skip(1))
             {
@@ -322,7 +328,7 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
             var absent = await _fixture.SendAsync(client, "/api/File/DownloadFile", Fixture.MailAuditor, new { Id = long.MaxValue }, applicationId: _fixture.ApplicationA);
             Assert.Equal(HttpStatusCode.NotFound, absent.StatusCode);
             var global = await DataAsync(await _fixture.SendAsync(client, "/api/File/PlatformPage", SuperAdministrator, new { Page = 1, PageSize = 100 }, true));
-            Assert.Equal(new[] { files[4].Id }, global.GetProperty("items").EnumerateArray().Select(row => row.GetProperty("id").GetInt64()));
+            Assert.Equal(new[] { files[4].Id }, global.GetProperty(nameof(SqlSugarPagedList<object>.Items)).EnumerateArray().Select(row => row.GetProperty(nameof(EntityBase.Id)).GetInt64()));
             Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, "/api/File/PlatformDownload", SuperAdministrator, new { Id = files[0].Id }, true)).StatusCode);
             await _fixture.Database.RevokeMembershipAsync(_fixture.ApplicationA, Fixture.MailAuditor);
             Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, "/api/File/DownloadFile", Fixture.MailAuditor, new { Id = files[0].Id }, applicationId: _fixture.ApplicationA)).StatusCode);
@@ -350,13 +356,13 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
             };
             await db.Insertable(triggers).ExecuteCommandAsync();
             var data = await DataAsync(await _fixture.SendAsync(client, "/api/SystemJob/PageJobDetail", OperatorA, new { Page = 1, PageSize = 100 }, applicationId: _fixture.ApplicationA));
-            Assert.Equal(1, data.GetProperty("total").GetInt32());
-            Assert.Equal("read-a", data.GetProperty("items")[0].GetProperty("jobDetail").GetProperty("jobId").GetString());
+            Assert.Equal(1, data.GetProperty(nameof(SqlSugarPagedList<object>.Total)).GetInt32());
+            Assert.Equal("read-a", data.GetProperty(nameof(SqlSugarPagedList<object>.Items))[0].GetProperty(nameof(JobResponse.JobDetail)).GetProperty(nameof(SystemJobDetailEntity.JobId)).GetString());
             var triggerData = await DataAsync(await _fixture.SendAsync(client, HttpMethod.Get, "/api/SystemJob/JobTriggerList", OperatorA, applicationId: _fixture.ApplicationA));
-            Assert.Equal(new[] { "read-trigger-a" }, triggerData.EnumerateArray().Select(row => row.GetProperty("triggerId").GetString()));
+            Assert.Equal(new[] { "read-trigger-a" }, triggerData.EnumerateArray().Select(row => row.GetProperty(nameof(SystemJobTriggerResponse.TriggerId)).GetString()));
             var platformData = await DataAsync(await _fixture.SendAsync(client, "/api/GlobalSystemJob/Page", SuperAdministrator, new { Page = 1, PageSize = 100 }, true));
-            Assert.Equal(1, platformData.GetProperty("total").GetInt32());
-            Assert.Equal("read-platform", platformData.GetProperty("items")[0].GetProperty("jobDetail").GetProperty("jobId").GetString());
+            Assert.Equal(1, platformData.GetProperty(nameof(SqlSugarPagedList<object>.Total)).GetInt32());
+            Assert.Equal("read-platform", platformData.GetProperty(nameof(SqlSugarPagedList<object>.Items))[0].GetProperty(nameof(JobResponse.JobDetail)).GetProperty(nameof(SystemJobDetailEntity.JobId)).GetString());
         }
     }
 
@@ -376,8 +382,8 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
                 Service.File.ManagedFileStaticAccess.UseManagedFileStaticAccess(staticApp);
                 StaticFileExtensions.UseStaticFiles(staticApp);
                 GameFrameX.ObjectStorage.Local.LocalObjectStorageAdapter.Configure(staticApp.Environment);
-                var file = new FileEntity { ApplicationId = _fixture.ApplicationA, FileScope = "Application", SourceModule = "file", FileName = "private-download", Suffix = ".txt", FilePath = "protected" };
-                var platform = new FileEntity { FileScope = "Platform", SourceModule = "file", FileName = "platform", Suffix = ".txt", FilePath = "protected" };
+                var file = new FileEntity { ApplicationId = _fixture.ApplicationA, FileScope = "Application", SourceModule = "file", FileName = "private-download", Suffix = ".txt", FilePath = "protected", Provider = "local" };
+                var platform = new FileEntity { FileScope = "Platform", SourceModule = "file", FileName = "platform", Suffix = ".txt", FilePath = "protected", Provider = "local" };
                 await db.Insertable(new[] { file, platform }).ExecuteCommandAsync();
                 Directory.CreateDirectory(Path.Combine(root, "protected"));
                 foreach (var row in new[] { file, platform })
@@ -387,6 +393,7 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
                     await File.WriteAllTextAsync(root + row.Url, row.Id == file.Id ? "authorized-file-bytes" : "platform-file-bytes");
                 }
 
+                var membershipRevoked = false;
                 await staticApp.StartAsync();
                 try
                 {
@@ -403,13 +410,18 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
                         var positiveUrl = await _fixture.SendAsync(client, "/api/File/DownloadFile", OperatorA, new { Url = file.Url }, applicationId: _fixture.ApplicationA);
                         Assert.Equal("authorized-file-bytes", await positiveUrl.Content.ReadAsStringAsync());
                         await _fixture.Database.RevokeMembershipAsync(_fixture.ApplicationA, OperatorA);
+                        membershipRevoked = true;
                         Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, "/api/File/DownloadFile", OperatorA, new { Id = file.Id }, applicationId: _fixture.ApplicationA)).StatusCode);
                         Assert.Equal(HttpStatusCode.NotFound, (await staticClient.GetAsync(file.Url)).StatusCode);
                     }
                 }
                 finally
                 {
-                    await _fixture.Database.SeedMembershipAsync(_fixture.ApplicationA, OperatorA, await _fixture.AdministratorTemplateIdAsync());
+                    if (membershipRevoked)
+                    {
+                        await _fixture.Database.SeedMembershipAsync(_fixture.ApplicationA, OperatorA, await _fixture.AdministratorTemplateIdAsync());
+                    }
+
                     await db.Deleteable<FileEntity>().Where(row => row.Id == file.Id || row.Id == platform.Id).ExecuteCommandAsync();
                     await staticApp.StopAsync();
                     Directory.Delete(root, true);
@@ -439,16 +451,16 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
             Assert.DoesNotContain(platform, data.EnumerateArray().Select(row => row.GetString()));
             Assert.DoesNotContain("legacy-private", data.EnumerateArray().Select(row => row.GetString()));
             var value = await DataAsync(await _fixture.SendAsync(client, HttpMethod.Get, "/api/SystemCache/Value/" + Uri.EscapeDataString(a), OperatorA, applicationId: _fixture.ApplicationA));
-            Assert.Equal("a", value.GetProperty("value").GetString());
+            Assert.Equal("a", value.GetProperty(nameof(CacheEntryResponse.Value)).GetString());
             var routeValue = await DataAsync(await _fixture.SendAsync(client, HttpMethod.Get, "/api/SystemCache/Value/" + Uri.EscapeDataString(a) + "?key=" + Uri.EscapeDataString(b), OperatorA, applicationId: _fixture.ApplicationA));
-            Assert.Equal("a", routeValue.GetProperty("value").GetString());
+            Assert.Equal("a", routeValue.GetProperty(nameof(CacheEntryResponse.Value)).GetString());
             Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, "/api/SystemCache/Value/" + Uri.EscapeDataString(b), OperatorA, applicationId: _fixture.ApplicationA)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, "/api/SystemCache/Delete?key=" + Uri.EscapeDataString(b), OperatorA, applicationId: _fixture.ApplicationA)).StatusCode);
             Assert.True(cache.ExistKey(b));
             var global = await DataAsync(await _fixture.SendAsync(client, HttpMethod.Get, "/api/GlobalCache/KeyList", SuperAdministrator, superAdministrator: true));
             Assert.Equal(new[] { platform }, global.EnumerateArray().Select(row => row.GetString()));
             var globalValue = await DataAsync(await _fixture.SendAsync(client, HttpMethod.Get, "/api/GlobalCache/Value/" + Uri.EscapeDataString(platform), SuperAdministrator, superAdministrator: true));
-            Assert.Equal("platform", globalValue.GetProperty("value").GetString());
+            Assert.Equal("platform", globalValue.GetProperty(nameof(CacheEntryResponse.Value)).GetString());
             var globalPrefix = await DataAsync(await _fixture.SendAsync(client, HttpMethod.Get, "/api/GlobalCache/KeysByPrefixKey/" + Uri.EscapeDataString("cache:platform:diagnostic:"), SuperAdministrator, superAdministrator: true));
             Assert.Equal(new[] { platform }, globalPrefix.EnumerateArray().Select(row => row.GetString()));
             Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, "/api/GlobalCache/Value/" + Uri.EscapeDataString(a), SuperAdministrator, superAdministrator: true)).StatusCode);
@@ -488,7 +500,7 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
             }
 
             var credentials = await DataAsync(await _fixture.SendAsync(client, "/api/GameAppOpenAccess/Page", OperatorA, new { Page = 1, PageSize = 100 }, applicationId: _fixture.ApplicationA));
-            Assert.Equal(1, credentials.GetProperty("total").GetInt32());
+            Assert.Equal(1, credentials.GetProperty(nameof(SqlSugarPagedList<object>.Total)).GetInt32());
             Assert.Contains("credential-a", credentials.ToString());
             Assert.DoesNotContain("credential-b", credentials.ToString());
             Assert.DoesNotContain("stored-not-visible", credentials.ToString());
@@ -501,16 +513,16 @@ public sealed class ApplicationAuditReadPostgresTests : IClassFixture<Applicatio
             await db.Insertable(tasks).ExecuteCommandAsync();
             var first = await DataAsync(await _fixture.SendAsync(client, "/api/GameTimeJob/Page", OperatorA, new { Page = 1, PageSize = 1 }, applicationId: _fixture.ApplicationA));
             var second = await DataAsync(await _fixture.SendAsync(client, "/api/GameTimeJob/Page", OperatorA, new { Page = 2, PageSize = 1 }, applicationId: _fixture.ApplicationA));
-            Assert.Equal(2, first.GetProperty("total").GetInt32());
-            Assert.NotEqual(first.GetProperty("items")[0].GetProperty("id").GetInt64(), second.GetProperty("items")[0].GetProperty("id").GetInt64());
+            Assert.Equal(2, first.GetProperty(nameof(SqlSugarPagedList<object>.Total)).GetInt32());
+            Assert.NotEqual(first.GetProperty(nameof(SqlSugarPagedList<object>.Items))[0].GetProperty(nameof(EntityBase.Id)).GetInt64(), second.GetProperty(nameof(SqlSugarPagedList<object>.Items))[0].GetProperty(nameof(EntityBase.Id)).GetInt64());
             foreach (var action in new[] { "select", "selectString" })
             {
                 var rows = await DataAsync(await _fixture.SendAsync(client, "/api/gameTimeJob/" + action, OperatorA, new { PageSize = 100 }, applicationId: _fixture.ApplicationA));
-                Assert.Equal(new[] { "job-a-one", "job-a-two" }, rows.EnumerateArray().Select(row => row.GetProperty("value").GetString()).Order());
+                Assert.Equal(new[] { "job-a-one", "job-a-two" }, rows.EnumerateArray().Select(row => row.GetProperty(nameof(BaseSelectPageResponse.Value)).GetString()).Order());
             }
 
             var detail = await DataAsync(await _fixture.SendAsync(client, HttpMethod.Get, "/api/GameTimeJob/Detail?id=" + tasks[0].Id, OperatorA, applicationId: _fixture.ApplicationA));
-            Assert.Equal("job-a-one", detail.GetProperty("name").GetString());
+            Assert.Equal("job-a-one", detail.GetProperty(nameof(GameTimeJobResponse.Name)).GetString());
             Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, "/api/GameTimeJob/Detail?id=" + tasks[2].Id, OperatorA, applicationId: _fixture.ApplicationA)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, "/api/GameTimeJob/Detail?id=" + long.MaxValue, OperatorA, applicationId: _fixture.ApplicationA)).StatusCode);
         }

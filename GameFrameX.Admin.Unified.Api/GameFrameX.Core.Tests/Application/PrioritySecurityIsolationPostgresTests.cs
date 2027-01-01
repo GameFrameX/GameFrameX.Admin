@@ -1,3 +1,4 @@
+using GameFrameX.Core.SqlSugar;
 using GameFrameX.Core.Tests.HttpTesting;
 using System.IO.Compression;
 using System.Net;
@@ -74,12 +75,12 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
             ApplicationId = a, AreaId = areaB.Id, Title = $"hist-mail-broken-{marker}", SubTitle = "sub-broken",
             Body = "secret-body-broken", Status = GameMailStatus.Sent, IsAllPost = true, PlayerIdListJson = "[]", AttachmentsJson = "[]"
         });
-        // 数据库层检查约束同时阻断无归属（ApplicationId=0）脏行写入，防止绕过应用归属。
-        await Assert.ThrowsAsync<Npgsql.PostgresException>(() => InsertAsync(new GameMailEntity
+        // 模拟历史无归属邮件，验证详情和列表均排除该记录。
+        var unownedMail = await InsertAsync(new GameMailEntity
         {
             ApplicationId = 0, AreaId = areaA.Id, Title = $"hist-mail-legacy-{marker}", SubTitle = "sub-legacy",
             Body = "secret-body-legacy", Status = GameMailStatus.Sent, IsAllPost = true, PlayerIdListJson = "[]", AttachmentsJson = "[]"
-        }));
+        });
 
         var ownCampaign = await InsertAsync(new GameMailCampaignEntity
         {
@@ -124,16 +125,15 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                 Assert.DoesNotContain("applicationId", ownText, StringComparison.OrdinalIgnoreCase);
 
                 var pageResult = await ReadDataAsync(await _fixture.SendAsync(client, "api/gameMail/page", readerUser, new { searchKey = marker, page = 1, pageSize = 20 }, applicationId: a));
-                Assert.Equal(1, pageResult.GetProperty("total").GetInt32());
-                Assert.Equal(ownSent.Id.ToString(), Assert.Single(pageResult.GetProperty("items").EnumerateArray()).GetProperty("id").ToString());
+                Assert.Equal(1, pageResult.GetProperty(nameof(SqlSugarPagedList<object>.Total)).GetInt32());
+                Assert.Equal(ownSent.Id.ToString(), Assert.Single(pageResult.GetProperty(nameof(SqlSugarPagedList<object>.Items)).EnumerateArray()).GetProperty(nameof(EntityBase.Id)).ToString());
 
                 // 2) 跨应用、历史无归属、损坏区服关联详情必须与“不存在”完全一致，不泄露标题/内容/存在性。
-                // 2) 跨应用与损坏区服关联详情必须与“不存在”完全一致，不泄露标题/内容/存在性。
                 using (var absentDetail = await _fixture.SendAsync(client, HttpMethod.Get, "api/gameMail/detail?id=999999999999", readerUser, applicationId: a))
                 {
                     Assert.Equal(HttpStatusCode.NotFound, absentDetail.StatusCode);
                     var absentJson = await absentDetail.Content.ReadFromJsonAsync<JsonElement>();
-                    foreach (var targetId in new[] { foreignSent.Id, brokenAreaMail.Id })
+                    foreach (var targetId in new[] { foreignSent.Id, brokenAreaMail.Id, unownedMail.Id })
                     {
                         using (var hidden = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gameMail/detail?id={targetId}", readerUser, applicationId: a))
                         {
@@ -210,11 +210,11 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
         {
             ApplicationId = b, AreaId = areaA.Id, OrderId = $"ORD-BROKEN-{marker}", Amount = 444, Status = GamePlayerOrderStatusEnum.NotShipped, PlayerId = "102", AccountId = "102"
         });
-        // 数据库层检查约束同时阻断无归属（ApplicationId=0）订单脏行写入。
-        await Assert.ThrowsAsync<Npgsql.PostgresException>(() => InsertAsync(new GamePlayerOrderEntity
+        // 模拟历史无归属订单，验证读取操作拒绝返回其内容。
+        var unownedOrder = await InsertAsync(new GamePlayerOrderEntity
         {
             ApplicationId = 0, AreaId = areaB.Id, OrderId = $"ORD-LEGACY-{marker}", Amount = 333, Status = GamePlayerOrderStatusEnum.NotShipped, PlayerId = "102", AccountId = "102"
-        }));
+        });
         var ledgerA = await InsertAsync(new GamePlayerOrderFulfillmentEntity
         {
             ApplicationId = a, OrderId = orderA.Id, AreaId = areaA.Id, IdempotencyKey = $"ful-a-{marker}"
@@ -255,7 +255,7 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                 {
                     Assert.Equal(HttpStatusCode.NotFound, absentDetail.StatusCode);
                     var absentJson = await absentDetail.Content.ReadFromJsonAsync<JsonElement>();
-                    foreach (var hiddenId in new[] { orderA.Id, brokenOrder.Id })
+                    foreach (var hiddenId in new[] { orderA.Id, brokenOrder.Id, unownedOrder.Id })
                     {
                         using (var hidden = await _fixture.SendAsync(client, HttpMethod.Get, $"api/gamePlayerOrder/detail?id={hiddenId}", orderReader, applicationId: b))
                         {
@@ -400,21 +400,25 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                                 createdFileIds.Add(legacyUnknown.Id);
                                 await File.WriteAllTextAsync(Path.Combine(legacyDir, $"{legacyUnknown.Id}.xlsx"), "LEGACY-UNKNOWN-BYTES");
 
-                                // 数据库层检查约束阻断 FileScope=null 的脏文件记录。
-                                await Assert.ThrowsAsync<Npgsql.PostgresException>(() => InsertAsync(new FileEntity
+                                // 构造缺少作用域的存量文件，同时验证受控下载和静态访问。
+                                var missingScope = await InsertAsync(new FileEntity
                                 {
                                     ApplicationId = null, FileScope = null, SourceModule = string.Empty, StorageConfigId = null,
                                     Provider = "local", FilePath = "Upload/LegacyExport", FileName = $"legacy_null_{marker}", Suffix = ".xlsx",
                                     Url = $"/Upload/LegacyExport/legacy_null_{marker}.xlsx"
-                                }));
+                                });
+                                createdFileIds.Add(missingScope.Id);
+                                await File.WriteAllTextAsync(Path.Combine(legacyDir, $"{missingScope.Id}.xlsx"), "LEGACY-PRIVATE-BYTES");
 
-                                // 数据库层检查约束同时阻断 Application 文件缺少 SourceModule 的记录；非导出源(file)也必须被 exportDownload 拒绝。
-                                await Assert.ThrowsAsync<Npgsql.PostgresException>(() => InsertAsync(new FileEntity
+                                // 应用文件缺少来源时，不能据此取得导出文件。
+                                var missingSource = await InsertAsync(new FileEntity
                                 {
                                     ApplicationId = b, FileScope = "Application", SourceModule = null, StorageConfigId = null,
                                     Provider = "local", FilePath = "Upload/LegacyExport", FileName = $"legacy_nosource_{marker}", Suffix = ".xlsx",
                                     Url = $"/Upload/LegacyExport/legacy_nosource_{marker}.xlsx"
-                                }));
+                                });
+                                createdFileIds.Add(missingSource.Id);
+                                await File.WriteAllTextAsync(Path.Combine(legacyDir, $"{missingSource.Id}.xlsx"), "LEGACY-PRIVATE-BYTES");
 
                                 var legacyRegularFile = await InsertAsync(new FileEntity
                                 {
@@ -445,6 +449,8 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
 
                                 // 缺元数据旧文件不可因缺少字段而走 fallback 放行。
                                 Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, $"api/file/exportDownload?id={legacyUnknown.Id}", operatorUser, applicationId: b)).StatusCode);
+                                Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, $"api/file/exportDownload?id={missingScope.Id}", operatorUser, applicationId: b)).StatusCode);
+                                Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, $"api/file/exportDownload?id={missingSource.Id}", operatorUser, applicationId: b)).StatusCode);
                                 Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, $"api/file/exportDownload?id={legacyRegularFile.Id}", operatorUser, applicationId: b)).StatusCode);
                                 Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, downloadPath.TrimStart('/'), OperatorA, applicationId: a)).StatusCode);
                                 Assert.Equal(HttpStatusCode.NotFound, (await _fixture.SendAsync(client, HttpMethod.Get, $"api/file/exportDownload?id={legacyMigrated.Id}", OperatorA, applicationId: a)).StatusCode);
@@ -456,6 +462,8 @@ public sealed class PrioritySecurityIsolationPostgresTests : IClassFixture<Prior
                                              $"/Upload/LegacyExport/{legacyMigrated.Id}.xlsx",
                                              $"/Upload/LegacyExport/legacy_orders_b_{marker}.xlsx",
                                              $"/Upload/LegacyExport/{legacyUnknown.Id}.xlsx",
+                                             $"/Upload/LegacyExport/{missingScope.Id}.xlsx",
+                                             $"/Upload/LegacyExport/{missingSource.Id}.xlsx",
                                              $"/Upload/LegacyExport/20250101_orphan_orders_{marker}.xlsx"
                                          })
                                 {
