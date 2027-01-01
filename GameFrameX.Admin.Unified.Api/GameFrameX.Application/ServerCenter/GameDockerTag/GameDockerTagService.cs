@@ -9,7 +9,7 @@ namespace GameFrameX.Application.ServerCenter.GameDockerTag;
 public class GameDockerTagService
     : GenericCrudSelectService<GameDockerTagEntity,
         AddGameDockerTagEntityRequest, UpdateGameDockerTagEntityRequest,
-        GameDockerTagResponse, PageGameDockerTagEntityRequest>
+        GameDockerTagResponse, PageGameDockerTagEntityRequest>, ITransientDependency
 {
     public GameDockerTagService(SqlSugarRepository<GameDockerTagEntity> repository)
         : base(repository)

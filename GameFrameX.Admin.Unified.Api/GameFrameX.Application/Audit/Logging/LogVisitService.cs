@@ -6,7 +6,7 @@ namespace GameFrameX.Application.Audit.Logging;
 /// <summary>
 /// 应用访问日志服务，仅读取已授权应用且有来源读取权的事件。
 /// </summary>
-public class LogVisitService : BaseLogService<SystemLogVisitEntity, LogVisitEntity, LogVisitFields>
+public class LogVisitService : BaseLogService<SystemLogVisitEntity, LogVisitEntity, LogVisitFields>, ITransientDependency
 {
     /// <summary>
     /// 构造函数

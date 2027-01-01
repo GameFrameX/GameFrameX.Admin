@@ -3,7 +3,7 @@ using SqlSugar;
 
 namespace GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 
-public sealed class GamePlayerOrderPolicyService
+public sealed class GamePlayerOrderPolicyService : ITransientDependency
 {
     private readonly ISqlSugarClient database;
 

@@ -19,7 +19,7 @@ namespace GameFrameX.Application.ClientDelivery.AdvertisementCallbackConfig;
 public class AdvertisementCallbackConfigService
     : GenericCrudService<Entity.Business.ClientApiConfig.AdvertisementCallbackConfigEntity,
         AddAdvertisementCallbackConfigRequest, UpdateAdvertisementCallbackConfigRequest,
-        AdvertisementCallbackConfigResponse, PageAdvertisementCallbackConfigRequest>
+        AdvertisementCallbackConfigResponse, PageAdvertisementCallbackConfigRequest>, ITransientDependency
 {
     private readonly IAdvertisementCallbackConfigSchemaProvider _schemaProvider;
     private readonly SqlSugarRepository<GameAppPackageEntity> _packageRepository;

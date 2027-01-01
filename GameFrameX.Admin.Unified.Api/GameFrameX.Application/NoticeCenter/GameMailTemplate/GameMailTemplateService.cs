@@ -9,7 +9,7 @@ namespace GameFrameX.Application.NoticeCenter.GameMailTemplate;
 public class GameMailTemplateService
     : GenericCrudSelectService<GameMailTemplateEntity,
         AddGameMailTemplateEntityRequest, UpdateGameMailTemplateEntityRequest,
-        GameMailTemplateResponse, PageGameMailTemplateEntityRequest>
+        GameMailTemplateResponse, PageGameMailTemplateEntityRequest>, ITransientDependency
 {
     private readonly SqlSugarRepository<GameMailTemplateCategoryEntity> _categoryRepository;
 

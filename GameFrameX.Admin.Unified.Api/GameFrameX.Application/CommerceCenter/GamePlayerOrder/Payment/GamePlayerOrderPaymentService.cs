@@ -21,7 +21,7 @@ namespace GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 /// (a fractional minor amount is rejected, never truncated or rounded), and that product id and payer digest match for direct orders.
 /// Any mismatch is a rejection with zero side effects and a stable reason code; only an empty order currency additionally leaves a ledger row for review.
 /// </remarks>
-public sealed class GamePlayerOrderPaymentService
+public sealed class GamePlayerOrderPaymentService : ITransientDependency
 {
     private readonly ISqlSugarClient _database;
     private readonly TimeProvider _clock;

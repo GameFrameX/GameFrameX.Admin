@@ -9,7 +9,7 @@ namespace GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 /// 账本行的唯一写入口（投递器推进状态除外）。支付确认、回调认领、人工发货与退款登记都先在这里占位，
 /// 再交给投递器；同一订单同一类型的意图按唯一索引保证只有一行。
 /// </summary>
-public sealed class GamePlayerOrderFulfillmentIntentService
+public sealed class GamePlayerOrderFulfillmentIntentService : ITransientDependency
 {
     private readonly ISqlSugarClient _db;
     private readonly TimeProvider _clock;

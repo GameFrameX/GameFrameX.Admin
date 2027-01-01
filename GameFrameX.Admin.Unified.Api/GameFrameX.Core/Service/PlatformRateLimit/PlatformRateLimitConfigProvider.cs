@@ -7,7 +7,7 @@ namespace GameFrameX.Core.Service.PlatformRateLimit;
 /// <summary>
 /// 平台限流运行时配置提供器。
 /// </summary>
-public sealed class PlatformRateLimitConfigProvider
+public sealed class PlatformRateLimitConfigProvider : ISingletonDependency
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private PlatformRateLimitSettings _snapshot = CreateDefaultSettings();

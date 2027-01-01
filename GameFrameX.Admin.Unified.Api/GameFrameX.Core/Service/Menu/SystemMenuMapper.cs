@@ -6,7 +6,7 @@ namespace GameFrameX.Core.Service.Menu;
 /// <summary>
 /// 配置菜单对象映射
 /// </summary>
-public class SystemMenuMapper : IRegister
+public class SystemMenuMapper : IRegister, ITransientDependency
 {
     public void Register(TypeAdapterConfig config)
     {

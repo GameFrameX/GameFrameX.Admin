@@ -6,7 +6,7 @@ namespace GameFrameX.Application.NoticeCenter.GameBannerAnnouncement;
 /// <summary>
 /// 游戏内横幅公告服务
 /// </summary>
-public class GameBannerAnnouncementService : GenericCrudService<Entity.Business.Game.Announcement.GameBannerAnnouncementEntity, AddGameBannerAnnouncementEntityRequest, UpdateGameBannerAnnouncementEntityRequest, GameBannerAnnouncementResponse, PageGameBannerAnnouncementEntityRequest>
+public class GameBannerAnnouncementService : GenericCrudService<Entity.Business.Game.Announcement.GameBannerAnnouncementEntity, AddGameBannerAnnouncementEntityRequest, UpdateGameBannerAnnouncementEntityRequest, GameBannerAnnouncementResponse, PageGameBannerAnnouncementEntityRequest>, ITransientDependency
 {
     public GameBannerAnnouncementService(
         SqlSugarRepository<Entity.Business.Game.Announcement.GameBannerAnnouncementEntity> repository) : base(repository)

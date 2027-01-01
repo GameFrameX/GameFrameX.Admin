@@ -11,7 +11,7 @@ namespace GameFrameX.Application.ServerCenter.GameArea;
 /// <summary>
 /// 游戏区服服务
 /// </summary>
-public class GameAreaService : GenericCrudSelectService<GameAreaEntity, AddGameAreaEntityRequest, UpdateGameAreaEntityRequest, GameAreaResponse, PageGameAreaEntityRequest>
+public class GameAreaService : GenericCrudSelectService<GameAreaEntity, AddGameAreaEntityRequest, UpdateGameAreaEntityRequest, GameAreaResponse, PageGameAreaEntityRequest>, ITransientDependency
 {
     private readonly SqlSugarRepository<GameAreaClassifyEntity> _classifyRepository;
     private readonly HttpClient _httpClient;

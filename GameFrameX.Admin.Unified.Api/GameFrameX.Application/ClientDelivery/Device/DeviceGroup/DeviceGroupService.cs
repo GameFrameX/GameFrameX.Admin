@@ -8,7 +8,7 @@ namespace GameFrameX.Application.ClientDelivery.Device.DeviceGroup;
 /// 设备码分组服务。
 /// <para>分组绑定主库中真实存在的设备。</para>
 /// </summary>
-public class DeviceGroupService : GenericCrudSelectService<GameAppDeviceGroupEntity, AddDeviceGroupRequest, UpdateDeviceGroupRequest, DeviceGroupResponse, DeviceGroupRequest>
+public class DeviceGroupService : GenericCrudSelectService<GameAppDeviceGroupEntity, AddDeviceGroupRequest, UpdateDeviceGroupRequest, DeviceGroupResponse, DeviceGroupRequest>, ITransientDependency
 {
     /// <summary>
     /// 设备码分组服务

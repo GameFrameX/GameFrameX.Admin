@@ -17,7 +17,7 @@ namespace GameFrameX.Application.PlayerCenter.GamePenalty;
 public class GamePenaltyService
     : GenericCrudService<GamePenaltyEntity,
         AddGamePenaltyEntityRequest, UpdateGamePenaltyEntityRequest,
-        GamePenaltyResponse, PageGamePenaltyEntityRequest>
+        GamePenaltyResponse, PageGamePenaltyEntityRequest>, ITransientDependency
 {
     private readonly CurrentUserContext _currentUserContext;
     private readonly OnlinePenaltyLinkCommandService _penaltyLinkCommandService;

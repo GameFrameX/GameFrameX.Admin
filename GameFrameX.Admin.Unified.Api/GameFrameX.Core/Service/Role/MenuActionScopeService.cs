@@ -11,7 +11,7 @@ namespace GameFrameX.Core.Service.Role;
 /// Menu action scope service: derives from endpoint authorization whether each menu (including pages and directories) is a platform action or an application action, and verifies that a role usage matches a menu set.
 /// <para>应用隔离启用后才强制校验：尚未创建任何应用时系统按单应用运行，存量角色的混合授权维持既有行为。</para>
 /// </remarks>
-public class MenuActionScopeService
+public class MenuActionScopeService : ITransientDependency
 {
     private readonly SqlSugarRepository<GlobalApiEndpointEntity> _endpoints;
     private readonly SqlSugarRepository<GlobalMenuEndpointEntity> _bindings;

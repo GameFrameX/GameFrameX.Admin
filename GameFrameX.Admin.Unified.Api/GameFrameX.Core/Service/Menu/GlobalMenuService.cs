@@ -16,7 +16,7 @@ namespace GameFrameX.Core.Service.Menu;
 /// <summary>
 /// 系统菜单服务
 /// </summary>
-public class GlobalMenuService
+public class GlobalMenuService : ITransientDependency
 {
     private readonly CurrentUserContext _currentUserContext;
     private readonly SqlSugarRepository<GlobalMenuEntity> _systemMenuRepository;

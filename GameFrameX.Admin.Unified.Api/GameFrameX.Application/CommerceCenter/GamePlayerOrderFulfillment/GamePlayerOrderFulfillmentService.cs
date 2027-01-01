@@ -18,7 +18,7 @@ namespace GameFrameX.Application.CommerceCenter.GamePlayerOrderFulfillment;
 public class GamePlayerOrderFulfillmentService
     : GenericReadOnlyService<GamePlayerOrderFulfillmentEntity,
         GamePlayerOrderFulfillmentDetailResponse,
-        GamePlayerOrderFulfillmentPageRequest>
+        GamePlayerOrderFulfillmentPageRequest>, ITransientDependency
 {
     private readonly GamePlayerOrderFulfillmentIntentService _intents;
     private readonly GamePlayerOrderFulfillmentDispatcher _dispatcher;

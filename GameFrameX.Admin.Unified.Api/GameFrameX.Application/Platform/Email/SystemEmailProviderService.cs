@@ -17,7 +17,7 @@ namespace GameFrameX.Application.Platform.Email;
 public class SystemEmailProviderService
     : GenericCrudService<SystemEmailProviderEntity,
         AddSystemEmailProviderRequest, UpdateSystemEmailProviderRequest,
-        SystemEmailProviderResponse, PageSystemEmailProviderRequest>
+        SystemEmailProviderResponse, PageSystemEmailProviderRequest>, ITransientDependency
 {
     private readonly ILogger<SystemEmailProviderService> _logger;
 

@@ -7,7 +7,7 @@ using GameFrameX.Core.Service.Application;
 namespace GameFrameX.Core.Service.Cache;
 
 /// <summary>平台缓存诊断仅管理明确的平台命名空间，不读取应用或会话、授权等未知历史键。</summary>
-public sealed class GlobalCacheService
+public sealed class GlobalCacheService : ITransientDependency
 {
     private const string NamespacePrefix = "cache:platform:";
     private readonly ICache _cache;

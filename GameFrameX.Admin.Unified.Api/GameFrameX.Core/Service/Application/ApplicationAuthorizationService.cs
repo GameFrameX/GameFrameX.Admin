@@ -11,7 +11,7 @@ namespace GameFrameX.Core.Service.Application;
 /// Application authorization service: the single entry for membership and in-application action checks.
 /// <para>成员关系每次请求直查数据库，不做进程内缓存：授权变更提交后，已有会话的下一次请求即按新授权判定，多节点部署下同样成立。</para>
 /// </remarks>
-public class ApplicationAuthorizationService
+public class ApplicationAuthorizationService : ITransientDependency
 {
     /// <summary>
     /// 请求头名称，前台以它声明本次操作的目标应用。

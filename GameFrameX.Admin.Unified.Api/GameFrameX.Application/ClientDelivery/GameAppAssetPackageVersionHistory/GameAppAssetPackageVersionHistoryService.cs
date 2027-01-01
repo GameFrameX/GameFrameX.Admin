@@ -5,7 +5,7 @@ namespace GameFrameX.Application.ClientDelivery.GameAppAssetPackageVersionHistor
 /// <summary>
 /// 资源包版本历史查询。历史记录由版本操作产生。
 /// </summary>
-public class GameAppAssetPackageVersionHistoryService : GenericReadOnlyService<Entity.Business.Game.Release.GameAppAssetPackageVersionHistoryEntity, GameAppAssetPackageVersionHistoryResponse, PageGameAppAssetPackageVersionHistoryRequest>
+public class GameAppAssetPackageVersionHistoryService : GenericReadOnlyService<Entity.Business.Game.Release.GameAppAssetPackageVersionHistoryEntity, GameAppAssetPackageVersionHistoryResponse, PageGameAppAssetPackageVersionHistoryRequest>, ITransientDependency
 {
     public GameAppAssetPackageVersionHistoryService(SqlSugarRepository<Entity.Business.Game.Release.GameAppAssetPackageVersionHistoryEntity> repository) : base(repository)
     {

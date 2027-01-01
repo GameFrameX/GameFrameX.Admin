@@ -3,7 +3,7 @@
 /// <summary>
 /// 动态作业编译
 /// </summary>
-public class DynamicJobCompiler
+public class DynamicJobCompiler : ISingletonDependency
 {
     /// <summary>
     /// 编译代码并返回其中实现 IJob 的类型

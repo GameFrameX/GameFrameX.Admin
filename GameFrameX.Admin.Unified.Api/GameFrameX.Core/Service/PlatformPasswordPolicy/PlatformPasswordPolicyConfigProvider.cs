@@ -11,7 +11,7 @@ namespace GameFrameX.Core.Service.PlatformPasswordPolicy;
 /// 刷新快照并镜像同步 <see cref="CryptogramUtility"/> 密码策略静态属性，使后续 <c>UserService.ChangePwdAsync</c>
 /// 读到最新密码强度规则。密钥（CryptoType/PublicKey/PrivateKey）不在此处管理，保持启动期 Secret。
 /// </summary>
-public sealed class PlatformPasswordPolicyConfigProvider
+public sealed class PlatformPasswordPolicyConfigProvider : ITransientDependency
 {
     private static readonly RegexOptions RegexCompileOptions = RegexOptions.Compiled | RegexOptions.CultureInvariant;
     private readonly IServiceScopeFactory _scopeFactory;

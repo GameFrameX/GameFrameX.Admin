@@ -7,7 +7,7 @@ namespace GameFrameX.Application.Platform.Dictionary;
 /// <summary>
 /// 系统字典值服务
 /// </summary>
-public class GlobalDictionaryDataService : BaseService<GlobalDictionaryDataEntity>
+public class GlobalDictionaryDataService : BaseService<GlobalDictionaryDataEntity>, ITransientDependency
 {
     public GlobalDictionaryDataService(SqlSugarRepository<GlobalDictionaryDataEntity> globalDictionaryDataRepository)
         : base(globalDictionaryDataRepository)

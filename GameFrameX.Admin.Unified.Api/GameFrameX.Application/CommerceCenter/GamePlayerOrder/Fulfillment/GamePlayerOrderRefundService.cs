@@ -9,7 +9,7 @@ namespace GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 /// 已发放订单按订单来源处理——旧渠道订单经投递器按键扣回，直连订单只登记退款不扣回。
 /// 两种口径的统一另行立项，本服务只保证两种情况都在账本留痕。
 /// </summary>
-public sealed class GamePlayerOrderRefundService
+public sealed class GamePlayerOrderRefundService : ITransientDependency
 {
     /// <summary>直连订单已发放后退款只登记、不扣回时写入账本行的原因。</summary>
     public const string RecordedWithoutClawback = "refund-recorded-no-clawback";

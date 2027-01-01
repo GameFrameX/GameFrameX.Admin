@@ -13,7 +13,7 @@ using SqlSugar;
 namespace GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 
 /// <summary>目录直购和网页商城共用的订单归属校验、快照及写入。</summary>
-public sealed class GamePlayerOrderCreationService
+public sealed class GamePlayerOrderCreationService : ITransientDependency
 {
     private readonly ISqlSugarClient database;
     private readonly TimeProvider clock;

@@ -1,7 +1,7 @@
 namespace GameFrameX.Core.Filter;
 
 /// <summary>专属异常过滤器优先处理，其余 MVC 异常统一返回本地化错误。</summary>
-public sealed class ResponseExceptionFilter : IAsyncExceptionFilter
+public sealed class ResponseExceptionFilter : IAsyncExceptionFilter, ITransientDependency
 {
     public Task OnExceptionAsync(ExceptionContext context)
     {

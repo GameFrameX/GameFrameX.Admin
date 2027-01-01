@@ -10,7 +10,7 @@ namespace GameFrameX.Core.Service.User;
 /// <summary>
 /// 用户服务
 /// </summary>
-public class UserService : BaseSystemService
+public class UserService : BaseSystemService, ITransientDependency
 {
     private readonly SqlSugarRepository<UserEntity> _userRepository;
     private readonly UserRoleService _userRoleService;

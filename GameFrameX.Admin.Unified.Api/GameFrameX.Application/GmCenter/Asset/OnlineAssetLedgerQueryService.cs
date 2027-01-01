@@ -10,7 +10,7 @@ namespace GameFrameX.Application.GmCenter.Asset;
 /// <para>查询实时透传 Online（Admin 不落资产镜像）；作用域经 <see cref="OnlineScopeContextFactory"/> 强制校验，
 /// 游标分页往返透传（Cursor + HasMore，vault:C2 S1.2），不套页码偏移。</para>
 /// </summary>
-public class OnlineAssetLedgerQueryService
+public class OnlineAssetLedgerQueryService : ITransientDependency
 {
     /// <summary>
     /// 资产流水查询 action 名（mock 先行，联调以 vault 详表为准）。

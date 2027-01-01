@@ -9,7 +9,7 @@ namespace GameFrameX.Application.NoticeCenter.GameRewardTemplateGroup;
 public class GameRewardTemplateGroupService
     : GenericCrudSelectService<GameRewardTemplateGroupEntity,
         AddGameRewardTemplateGroupEntityRequest, UpdateGameRewardTemplateGroupEntityRequest,
-        GameRewardTemplateGroupResponse, PageGameRewardTemplateGroupEntityRequest>
+        GameRewardTemplateGroupResponse, PageGameRewardTemplateGroupEntityRequest>, ITransientDependency
 {
     public GameRewardTemplateGroupService(
         SqlSugarRepository<GameRewardTemplateGroupEntity> repository)

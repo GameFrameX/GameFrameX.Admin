@@ -13,7 +13,7 @@ namespace GameFrameX.Application.ClientDelivery.GameAppRemoteConfig;
 /// <summary>
 /// 远程配置管理服务
 /// </summary>
-public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Game.RemoteConfig.GameAppRemoteConfigEntity, AddGameAppRemoteConfigRequest, UpdateGameAppRemoteConfigRequest, GameAppRemoteConfigResponse, PageGameAppRemoteConfigRequest>
+public class GameAppRemoteConfigService : GenericCrudService<Entity.Business.Game.RemoteConfig.GameAppRemoteConfigEntity, AddGameAppRemoteConfigRequest, UpdateGameAppRemoteConfigRequest, GameAppRemoteConfigResponse, PageGameAppRemoteConfigRequest>, ITransientDependency
 {
     private readonly SqlSugarRepository<GameAppPackageEntity> _packageRepository;
     private readonly IOnlineLiveOpsDispatchService _dispatchService;

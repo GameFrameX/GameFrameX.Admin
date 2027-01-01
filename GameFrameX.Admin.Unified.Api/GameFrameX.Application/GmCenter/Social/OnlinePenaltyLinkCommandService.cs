@@ -19,7 +19,7 @@ namespace GameFrameX.Application.GmCenter.Social;
 /// （事实源先行）；联动失败不回滚事实源，可按 IdempotencyKey 重试（见 <see cref="BuildLinkCommandIdempotencyKey"/>）。
 /// </para>
 /// </summary>
-public class OnlinePenaltyLinkCommandService
+public class OnlinePenaltyLinkCommandService : ITransientDependency
 {
     /// <summary>
     /// 踢下线命令的 Online 管理 action 名（vault:C2 S1.4 契约；mock 先行，联调以 vault 详表为准）。

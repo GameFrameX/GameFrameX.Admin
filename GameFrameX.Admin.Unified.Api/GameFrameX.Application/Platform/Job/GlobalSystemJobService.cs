@@ -5,7 +5,7 @@ using GameFrameX.Application.Platform.Job.Dto;
 namespace GameFrameX.Application.Platform.Job;
 
 /// <summary>平台调度诊断与应用任务独立，只有显式 Platform 作业及同范围触发器可见。</summary>
-public sealed class GlobalSystemJobService
+public sealed class GlobalSystemJobService : ITransientDependency
 {
     private readonly ISqlSugarClient _database;
 

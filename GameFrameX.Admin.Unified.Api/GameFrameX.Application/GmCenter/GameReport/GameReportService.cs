@@ -13,7 +13,7 @@ namespace GameFrameX.Application.GmCenter.GameReport;
 public class GameReportService
     : GenericCrudService<GameReportEntity,
         AddGameReportEntityRequest, UpdateGameReportEntityRequest,
-        GameReportResponse, PageGameReportEntityRequest>
+        GameReportResponse, PageGameReportEntityRequest>, ITransientDependency
 {
     private readonly CurrentUserContext _currentUserContext;
     private readonly SqlSugarRepository<GamePenaltyEntity> _penaltyRepository;

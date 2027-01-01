@@ -8,7 +8,7 @@ namespace GameFrameX.Core.SqlSugar;
 /// <remarks>
 /// action filter 与内部服务方法共用本执行器；同一异步调用链中已存在事务时直接复用，避免内部方法提前提交外层业务事务。
 /// </remarks>
-public sealed class SqlSugarTransactionRunner
+public sealed class SqlSugarTransactionRunner : ITransientDependency
 {
     private static readonly AsyncLocal<int> CurrentDepth = new();
     private readonly ISqlSugarClient _sqlSugarClient;

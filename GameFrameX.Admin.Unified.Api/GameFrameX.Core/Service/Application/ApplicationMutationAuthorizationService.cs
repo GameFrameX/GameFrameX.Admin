@@ -5,7 +5,7 @@ namespace GameFrameX.Core.Service.Application;
 /// <para>委托 <see cref="ApplicationMutationGuard.RequireAsync"/> 执行成员、动作与主体有效性实时查库，
 /// 并验证区服归属；由 DI 容器按命名规则自动注册为 <see cref="IApplicationMutationAuthorizer"/>。</para>
 /// </summary>
-public sealed class ApplicationMutationAuthorizationService : IApplicationMutationAuthorizer
+public sealed class ApplicationMutationAuthorizationService : IApplicationMutationAuthorizer, ITransientDependency
 {
     private readonly ISqlSugarClient _database;
 

@@ -11,7 +11,7 @@ namespace GameFrameX.Application.ClientDelivery.GameAppAssetPackageVersion;
 /// <summary>
 /// 资源包版本服务
 /// </summary>
-public class GameAppAssetPackageVersionService : GenericCrudService<Entity.Business.Game.Release.GameAppAssetPackageVersionEntity, AddGameAppAssetPackageVersionRequest, UpdateGameAppAssetPackageVersionRequest, GameAppAssetPackageVersionResponse, PageGameAppAssetPackageVersionRequest>
+public class GameAppAssetPackageVersionService : GenericCrudService<Entity.Business.Game.Release.GameAppAssetPackageVersionEntity, AddGameAppAssetPackageVersionRequest, UpdateGameAppAssetPackageVersionRequest, GameAppAssetPackageVersionResponse, PageGameAppAssetPackageVersionRequest>, ITransientDependency
 {
     protected readonly SqlSugarRepository<Entity.Business.Game.Release.GameAppAssetPackageVersionHistoryEntity> RepositoryAssetPackageVersionHistory;
     private readonly SqlSugarRepository<GameAppPackageEntity> _packageRepository;

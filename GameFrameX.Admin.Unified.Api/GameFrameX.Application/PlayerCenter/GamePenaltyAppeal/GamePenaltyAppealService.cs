@@ -13,7 +13,7 @@ namespace GameFrameX.Application.PlayerCenter.GamePenaltyAppeal;
 public class GamePenaltyAppealService
     : GenericCrudService<GamePenaltyAppealEntity,
         AddGamePenaltyAppealEntityRequest, UpdateGamePenaltyAppealEntityRequest,
-        GamePenaltyAppealResponse, PageGamePenaltyAppealEntityRequest>
+        GamePenaltyAppealResponse, PageGamePenaltyAppealEntityRequest>, ITransientDependency
 {
     private readonly CurrentUserContext _currentUserContext;
     private readonly SqlSugarRepository<GamePenaltyEntity> _penaltyRepository;

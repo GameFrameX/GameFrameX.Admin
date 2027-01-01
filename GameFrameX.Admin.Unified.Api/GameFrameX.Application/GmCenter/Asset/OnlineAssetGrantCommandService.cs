@@ -14,7 +14,7 @@ namespace GameFrameX.Application.GmCenter.Asset;
 /// <c>Reason</c> 必填进审计；幂等键由服务端按业务单号规则生成（见 <see cref="ResolveBusinessOrderNumber"/>）。
 /// </para>
 /// </summary>
-public class OnlineAssetGrantCommandService
+public class OnlineAssetGrantCommandService : ITransientDependency
 {
     /// <summary>
     /// 资产发放命令的 Online 管理 action 名（vault: 统一发放入口；mock 先行，联调以 vault 详表为准）。

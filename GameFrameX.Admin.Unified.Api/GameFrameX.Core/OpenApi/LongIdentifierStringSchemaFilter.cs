@@ -15,7 +15,7 @@ namespace GameFrameX.Core.OpenApi;
 /// schema 属性名 casing（camelCase/PascalCase）不影响判定：忽略大小写。
 /// 非 Id 结尾的 int64（如秒级时间戳，2^53 内安全）与非 int64 属性不动。
 /// </remarks>
-public sealed class LongIdentifierStringSchemaFilter : ISchemaFilter
+public sealed class LongIdentifierStringSchemaFilter : ISchemaFilter, ITransientDependency
 {
     private const string Int64Format = "int64";
 

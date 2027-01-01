@@ -14,7 +14,7 @@ namespace GameFrameX.Application.Platform.OpenAccess.GameAppOpenAccess;
 /// <para>对称平台级 <see cref="Entity.System.SystemOpenAccessEntity"/>：System = 平台开放接口身份，GameApp = 应用机器凭证。</para>
 /// <para>签发和更新均校验绑定用户存在，AccessSecret 仅签发 / 轮换时一次性返回。</para>
 /// </summary>
-public class GameAppOpenAccessService
+public class GameAppOpenAccessService : ITransientDependency
 {
     private readonly SqlSugarRepository<GameAppOpenAccessEntity> _repository;
     private readonly SqlSugarRepository<UserEntity> _userRepository;

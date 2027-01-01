@@ -6,7 +6,7 @@ namespace GameFrameX.Application.ClientDelivery.GameAppRemoteConfigKey;
 /// <summary>
 /// 远程配置内容键定义管理服务
 /// </summary>
-public class GameAppRemoteConfigKeyService : GenericCrudService<Entity.Business.Game.RemoteConfig.GameAppRemoteConfigKeyEntity, AddGameAppRemoteConfigKeyRequest, UpdateGameAppRemoteConfigKeyRequest, GameAppRemoteConfigKeyResponse, PageGameAppRemoteConfigKeyRequest>
+public class GameAppRemoteConfigKeyService : GenericCrudService<Entity.Business.Game.RemoteConfig.GameAppRemoteConfigKeyEntity, AddGameAppRemoteConfigKeyRequest, UpdateGameAppRemoteConfigKeyRequest, GameAppRemoteConfigKeyResponse, PageGameAppRemoteConfigKeyRequest>, ITransientDependency
 {
     private static readonly string[] AllowedValueTypes = { "string", "bool", "long" };
 

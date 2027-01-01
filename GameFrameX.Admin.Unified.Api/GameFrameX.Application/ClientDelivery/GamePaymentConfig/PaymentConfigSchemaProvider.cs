@@ -8,7 +8,7 @@ namespace GameFrameX.Application.ClientDelivery.GamePaymentConfig;
 /// 渠道绑定（channelName → Option Type → Label）由 <see cref="PaymentChannelRegistry"/> 统一提供，
 /// 本类不再持有任何渠道到类型的硬编码映射。
 /// </summary>
-public class PaymentConfigSchemaProvider : IPaymentConfigSchemaProvider
+public class PaymentConfigSchemaProvider : IPaymentConfigSchemaProvider, ITransientDependency
 {
     /// <summary>
     /// 获取指定渠道的字段 schema

@@ -10,7 +10,7 @@ namespace GameFrameX.Application.Platform.OpenAccess;
 /// <summary>
 /// 开放接口身份服务
 /// </summary>
-public class SystemOpenAccessService
+public class SystemOpenAccessService : ITransientDependency
 {
     private readonly SqlSugarRepository<SystemOpenAccessEntity> _systemOpenAccessRepository;
     private readonly SystemCacheService _systemCacheService;

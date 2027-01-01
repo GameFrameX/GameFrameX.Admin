@@ -8,7 +8,7 @@ namespace GameFrameX.Application.PlayerCenter.GameUser;
 /// <summary>
 /// 游戏账号服务
 /// </summary>
-public class GameUserService : GenericCrudSelectService<GameUserEntity, AddGameUserEntityByMailRequest, UpdateGameUserEntityRequest, GameUserResponse, PageGameUserEntityRequest>
+public class GameUserService : GenericCrudSelectService<GameUserEntity, AddGameUserEntityByMailRequest, UpdateGameUserEntityRequest, GameUserResponse, PageGameUserEntityRequest>, ITransientDependency
 {
     public GameUserService(SqlSugarRepository<GameUserEntity> repository) : base(repository)
     {

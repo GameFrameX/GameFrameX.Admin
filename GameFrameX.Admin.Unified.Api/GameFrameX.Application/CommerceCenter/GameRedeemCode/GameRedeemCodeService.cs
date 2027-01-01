@@ -8,7 +8,7 @@ namespace GameFrameX.Application.CommerceCenter.GameRedeemCode;
 /// <summary>
 /// 兑换码服务
 /// </summary>
-public class GameRedeemCodeService : GenericCrudService<GameRedeemCodeEntity, AddGameRedeemCodeEntityRequest, UpdateGameRedeemCodeEntityRequest, GameRedeemCodeResponse, PageGameRedeemCodeEntityRequest>
+public class GameRedeemCodeService : GenericCrudService<GameRedeemCodeEntity, AddGameRedeemCodeEntityRequest, UpdateGameRedeemCodeEntityRequest, GameRedeemCodeResponse, PageGameRedeemCodeEntityRequest>, ITransientDependency
 {
     public GameRedeemCodeService(SqlSugarRepository<GameRedeemCodeEntity> repository) : base(repository)
     {

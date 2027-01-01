@@ -13,7 +13,7 @@ namespace GameFrameX.Application.Dashboard.GameHome;
 /// <summary>
 /// 游戏账号服务
 /// </summary>
-public class GameHomeService
+public class GameHomeService : ITransientDependency
 {
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ISqlSugarClient _dbConnectionProvider;

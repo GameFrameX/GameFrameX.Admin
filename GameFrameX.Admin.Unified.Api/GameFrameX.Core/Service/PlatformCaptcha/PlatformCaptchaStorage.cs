@@ -6,7 +6,7 @@ namespace GameFrameX.Core.Service.PlatformCaptcha;
 /// <summary>
 /// 基于系统内存缓存的 Lazy.Captcha 存储适配器。
 /// </summary>
-public sealed class PlatformCaptchaStorage : IStorage
+public sealed class PlatformCaptchaStorage : IStorage, ISingletonDependency
 {
     private readonly SystemCacheService _systemCacheService;
 

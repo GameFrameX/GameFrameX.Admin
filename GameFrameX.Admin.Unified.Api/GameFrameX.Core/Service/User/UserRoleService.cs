@@ -8,7 +8,7 @@ namespace GameFrameX.Core.Service.User;
 /// <summary>
 /// 系统用户角色服务
 /// </summary>
-public class UserRoleService
+public class UserRoleService : ITransientDependency
 {
     private readonly SqlSugarRepository<UserRoleEntity> _systemUserRoleRepository;
     private readonly SqlSugarRepository<RoleEntity> _roleRepository;

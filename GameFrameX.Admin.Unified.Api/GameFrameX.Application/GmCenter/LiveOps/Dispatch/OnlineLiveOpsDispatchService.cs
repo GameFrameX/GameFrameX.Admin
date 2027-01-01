@@ -44,7 +44,7 @@ namespace GameFrameX.Application.GmCenter.LiveOps.Dispatch;
 /// 四种直接派发分别以 ConfigId、DeviceGroupId、JobId、AnnouncementId 传递主键，附带 Reason
 /// 与经作用域校验的 ServerId。邮件仅核对已发布记录与目标区服，返回已有的 PublishVersion。</para>
 /// </summary>
-public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService
+public class OnlineLiveOpsDispatchService : IOnlineLiveOpsDispatchService, ITransientDependency
 {
     /// <summary>Online 命令：远程配置发布（来源路由表见类注释；命令名冻结于）。</summary>
     public const string ActionPublishRemoteConfig = "publishRemoteConfig";

@@ -13,7 +13,7 @@ namespace GameFrameX.Core.Filter;
 /// <para>共享原因：Client / Hub 原各自持有一份近似实现，复制分叉漏修有真实前科（ES Writer captive dependency），
 /// 收敛到 Core 单一实现（以 Client 超集版为准，Hub 原死依赖 LauncherOptions 已丢弃）。</para>
 /// </summary>
-public class GlobalRequestHandlerFilter : IActionFilter
+public class GlobalRequestHandlerFilter : IActionFilter, ITransientDependency
 {
     /// <summary>
     ///

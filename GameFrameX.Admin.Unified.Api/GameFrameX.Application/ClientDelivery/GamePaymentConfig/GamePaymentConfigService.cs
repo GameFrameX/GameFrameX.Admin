@@ -14,7 +14,7 @@ namespace GameFrameX.Application.ClientDelivery.GamePaymentConfig;
 public class GamePaymentConfigService
     : GenericCrudService<GamePaymentConfigEntity,
         AddGamePaymentConfigRequest, UpdateGamePaymentConfigRequest,
-        GamePaymentConfigResponse, PageGamePaymentConfigRequest>
+        GamePaymentConfigResponse, PageGamePaymentConfigRequest>, ITransientDependency
 {
     private readonly SqlSugarRepository<GameAppPackageEntity> _packageRepository;
     private readonly IPaymentConfigSchemaProvider _schemaProvider;

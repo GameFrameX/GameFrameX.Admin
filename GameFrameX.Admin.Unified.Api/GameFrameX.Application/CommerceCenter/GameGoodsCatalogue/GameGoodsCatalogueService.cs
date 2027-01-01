@@ -9,7 +9,7 @@ namespace GameFrameX.Application.CommerceCenter.GameGoodsCatalogue;
 public class GameGoodsCatalogueService
     : GenericCrudSelectService<GameGoodsCatalogueEntity,
         AddGameGoodsCatalogueEntityRequest, UpdateGameGoodsCatalogueEntityRequest,
-        GameGoodsCatalogueResponse, PageGameGoodsCatalogueEntityRequest>
+        GameGoodsCatalogueResponse, PageGameGoodsCatalogueEntityRequest>, ITransientDependency
 {
     public GameGoodsCatalogueService(SqlSugarRepository<GameGoodsCatalogueEntity> repository)
         : base(repository)

@@ -6,7 +6,7 @@ namespace GameFrameX.Core.Middleware;
 /// <summary>
 /// 从主库最新启用的 Client API 运行策略读取签名与设备证明风险模式。
 /// </summary>
-public class GameAppRiskEnforcementModeResolver : IGameAppRiskEnforcementModeResolver
+public class GameAppRiskEnforcementModeResolver : IGameAppRiskEnforcementModeResolver, IScopedDependency
 {
     private readonly ISqlSugarClient _database;
 

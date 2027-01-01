@@ -5,7 +5,7 @@ using GameFrameX.Entity.Log;
 namespace GameFrameX.Application.Audit.Logging;
 
 /// <summary>全局异常审计不包含未知归属或应用异常。</summary>
-public sealed class GlobalLogExceptionService : LogExceptionService
+public sealed class GlobalLogExceptionService : LogExceptionService, ITransientDependency
 {
     public GlobalLogExceptionService(SqlSugarRepository<SystemLogExceptionEntity> platform, SqlSugarRepository<LogExceptionEntity> application, CurrentUserContext user)
         : base(platform, application, user)

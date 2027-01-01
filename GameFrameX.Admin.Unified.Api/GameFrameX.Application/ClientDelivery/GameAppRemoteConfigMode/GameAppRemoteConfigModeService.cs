@@ -6,7 +6,7 @@ namespace GameFrameX.Application.ClientDelivery.GameAppRemoteConfigMode;
 /// <summary>
 /// 远程配置模式定义管理服务
 /// </summary>
-public class GameAppRemoteConfigModeService : GenericCrudService<Entity.Business.Game.RemoteConfig.GameAppRemoteConfigModeEntity, AddGameAppRemoteConfigModeRequest, UpdateGameAppRemoteConfigModeRequest, GameAppRemoteConfigModeResponse, PageGameAppRemoteConfigModeRequest>
+public class GameAppRemoteConfigModeService : GenericCrudService<Entity.Business.Game.RemoteConfig.GameAppRemoteConfigModeEntity, AddGameAppRemoteConfigModeRequest, UpdateGameAppRemoteConfigModeRequest, GameAppRemoteConfigModeResponse, PageGameAppRemoteConfigModeRequest>, ITransientDependency
 {
     public GameAppRemoteConfigModeService(SqlSugarRepository<Entity.Business.Game.RemoteConfig.GameAppRemoteConfigModeEntity> repository) : base(repository)
     {

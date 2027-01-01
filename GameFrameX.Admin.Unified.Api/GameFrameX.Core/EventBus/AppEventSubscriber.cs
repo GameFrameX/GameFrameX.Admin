@@ -7,7 +7,7 @@ namespace GameFrameX.Core.EventBus;
 /// <summary>
 /// 事件订阅
 /// </summary>
-public class AppEventSubscriber : IEventSubscriber, IDisposable
+public class AppEventSubscriber : IEventSubscriber, IDisposable, ISingletonDependency
 {
     private readonly IServiceScope _serviceScope;
 

@@ -18,7 +18,7 @@ namespace GameFrameX.Application.ClientDelivery.ObjectStorageConfig;
 public class ObjectStorageConfigService
     : GenericCrudService<ObjectStorageConfigEntity,
         AddObjectStorageConfigRequest, UpdateObjectStorageConfigRequest,
-        ObjectStorageConfigResponse, PageObjectStorageConfigRequest>
+        ObjectStorageConfigResponse, PageObjectStorageConfigRequest>, ITransientDependency
 {
     /// <summary>
     /// 启用切换进程级串行锁。“停用其它 + 写当前启用”必须串行，避免并发 AddAsync/UpdateAsync 产生多条启用配置。

@@ -10,7 +10,7 @@ namespace GameFrameX.Application.GmCenter.Match;
 /// <para>纯只读观测：失败原因明细与异常 Ticket（长时间未分配/重复取消/孤儿）检索实时透传 Online，
 /// 游标翻页往返；Admin 侧零持久化、零缓存。治理动作（如取消 Ticket）属 vault: 受控操作，不在本服务。</para>
 /// </summary>
-public class OnlineMatchTicketQueryService
+public class OnlineMatchTicketQueryService : ITransientDependency
 {
     /// <summary>
     /// 失败原因明细查询 action 名（mock 先行，联调以 vault 详表为准）。

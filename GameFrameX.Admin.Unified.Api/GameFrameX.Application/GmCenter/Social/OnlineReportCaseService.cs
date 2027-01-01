@@ -15,7 +15,7 @@ namespace GameFrameX.Application.GmCenter.Social;
 /// → 联动命令（经 <see cref="OnlinePenaltyLinkCommandService"/>，失败不回滚事实源、可重试）→ 当事人通知 + 案件状态回写
 /// （失败不阻断处置，原因分别落响应字段）。三步状态经 MonitorLogging 自动落管理员操作审计。</para>
 /// </summary>
-public class OnlineReportCaseService
+public class OnlineReportCaseService : ITransientDependency
 {
     /// <summary>
     /// 案件查询 action 名（mock 先行，联调以 vault 详表为准）。

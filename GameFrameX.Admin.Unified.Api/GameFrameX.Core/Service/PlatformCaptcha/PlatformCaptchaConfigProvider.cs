@@ -8,7 +8,7 @@ namespace GameFrameX.Core.Service.PlatformCaptcha;
 /// <summary>
 /// 平台图形验证码运行时配置提供器。
 /// </summary>
-public sealed class PlatformCaptchaConfigProvider : IPlatformCaptchaConfigProvider
+public sealed class PlatformCaptchaConfigProvider : IPlatformCaptchaConfigProvider, ITransientDependency
 {
     private const string CacheKey = PlatformCaptchaConfigConstants.ConfigCode + ":runtime";
     private readonly SqlSugarRepository<SystemConfigEntity> _systemConfigRepository;

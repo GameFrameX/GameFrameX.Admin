@@ -15,7 +15,7 @@ namespace GameFrameX.Application.ClientDelivery.FeatureSwitch;
 /// <para>判定权原则：本解析器只负责「下发什么」，不承载授权语义。玩法/经济 gate 由消费方业务端点
 /// 依据开关值与时间窗实时判定。</para>
 /// </summary>
-public sealed class FeatureSwitchDeliveryResolver
+public sealed class FeatureSwitchDeliveryResolver : ITransientDependency
 {
     /// <summary>
     /// 平台作用域命中加分

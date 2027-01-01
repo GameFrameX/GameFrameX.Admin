@@ -7,7 +7,7 @@ namespace GameFrameX.Core.Service.OnlineUser;
 /// <summary>
 /// 系统在线用户服务
 /// </summary>
-public class OnlineUserService
+public class OnlineUserService : ITransientDependency
 {
     private readonly SqlSugarRepository<OnlineUserEntity> _systemOnlineUerRepository;
     private readonly SystemConfigService _systemConfigService;

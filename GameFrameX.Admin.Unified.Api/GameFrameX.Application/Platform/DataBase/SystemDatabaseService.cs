@@ -11,7 +11,7 @@ namespace GameFrameX.Application.Platform.DataBase;
 /// <summary>
 /// 系统数据库管理服务
 /// </summary>
-public class SystemDatabaseService
+public class SystemDatabaseService : ITransientDependency
 {
     private readonly ISqlSugarClient _db;
     private readonly IConfiguration _configuration;

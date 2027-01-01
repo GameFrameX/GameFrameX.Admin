@@ -9,7 +9,7 @@ namespace GameFrameX.Application.CommerceCenter.GameRedeemCodeChannel;
 public class GameRedeemCodeChannelService
     : GenericCrudSelectService<GameRedeemCodeChannelEntity,
         AddGameRedeemCodeChannelEntityRequest, UpdateGameRedeemCodeChannelEntityRequest,
-        GameRedeemCodeChannelResponse, PageGameRedeemCodeChannelEntityRequest>
+        GameRedeemCodeChannelResponse, PageGameRedeemCodeChannelEntityRequest>, ITransientDependency
 {
     public GameRedeemCodeChannelService(SqlSugarRepository<GameRedeemCodeChannelEntity> repository)
         : base(repository)

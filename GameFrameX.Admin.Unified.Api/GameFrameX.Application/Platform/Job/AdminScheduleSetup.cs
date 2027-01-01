@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
 namespace GameFrameX.Application.Platform.Job;
 
 /// <summary>
@@ -5,6 +7,11 @@ namespace GameFrameX.Application.Platform.Job;
 /// </summary>
 public static class AdminScheduleSetup
 {
+    public static void AddAdminJobCluster(this IServiceCollection services)
+    {
+        services.TryAddSingleton<IJobClusterServer, JobClusterServer>();
+    }
+
     /// <summary>
     /// 注册 Admin 作业调度；启用时接入数据库持久化，禁用时仅保留调度服务依赖占位，避免其它服务解析失败。
     /// </summary>

@@ -9,7 +9,7 @@ namespace GameFrameX.Application.ClientDelivery.ChannelDefinition;
 /// 全局渠道定义服务，仅管理系统渠道
 /// </summary>
 public class GlobalChannelDefinitionService
-    : ChannelDefinitionManagementServiceBase<GlobalChannelDefinitionEntity>
+    : ChannelDefinitionManagementServiceBase<GlobalChannelDefinitionEntity>, ITransientDependency
 {
     /// <summary>
     /// 全局渠道定义服务

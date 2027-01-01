@@ -25,7 +25,7 @@ namespace GameFrameX.Application.GmCenter.Console;
 /// 审计经 MonitorLogging 全 action 自动落库 + Online 侧审计事件双通道留痕。
 /// </para>
 /// </summary>
-public class OnlineControlledCommandService
+public class OnlineControlledCommandService : ITransientDependency
 {
     /// <summary>
     /// 命令路由解析结果（action 名 + 目标标识 + 开关方向；单向命令方向为 null）。

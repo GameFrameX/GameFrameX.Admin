@@ -1,6 +1,6 @@
 namespace GameFrameX.Core.Job;
 
-public sealed class ProjectSchedulerFactory : ISchedulerFactory
+public sealed class ProjectSchedulerFactory : ISchedulerFactory, ISingletonDependency
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly IEnumerable<IJobPersistence> _persistences;

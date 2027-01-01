@@ -21,7 +21,7 @@ namespace GameFrameX.Application.ClientDelivery.ClientApiPolicy;
 public class ClientApiPolicyService
     : GenericCrudService<Entity.Business.ClientApiConfig.ClientApiPolicyEntity,
         AddClientApiPolicyRequest, UpdateClientApiPolicyRequest,
-        ClientApiPolicyResponse, PageClientApiPolicyRequest>
+        ClientApiPolicyResponse, PageClientApiPolicyRequest>, ITransientDependency
 {
     /// <summary>
     /// 票据固定到期时间上限（秒）：30 天（决策口径）。

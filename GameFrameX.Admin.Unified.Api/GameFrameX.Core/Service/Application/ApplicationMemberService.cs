@@ -19,7 +19,7 @@ namespace GameFrameX.Core.Service.Application;
 /// 提交前按版本条件确认各快照未被并发修改；冲突方回滚重试并按最新状态复查。同一应用的授予与撤销因此串行生效，
 /// “至少保留一名管理员”的检查与删除在同一事务内完成，多节点部署下同样成立，全程不使用数据库锁。</para>
 /// </remarks>
-public class ApplicationMemberService : BaseSystemService
+public class ApplicationMemberService : BaseSystemService, ITransientDependency
 {
     private readonly SqlSugarRepository<ApplicationEntity> _applications;
     private readonly SqlSugarRepository<ApplicationMemberEntity> _members;

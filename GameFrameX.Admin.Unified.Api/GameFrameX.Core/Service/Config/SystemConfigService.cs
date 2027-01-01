@@ -13,7 +13,7 @@ namespace GameFrameX.Core.Service.Config;
 /// <summary>
 /// 系统参数配置服务
 /// </summary>
-public class SystemConfigService
+public class SystemConfigService : ITransientDependency
 {
     private static readonly HashSet<string> ProtectedConfigCodes = new(StringComparer.OrdinalIgnoreCase)
     {

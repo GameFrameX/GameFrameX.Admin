@@ -20,7 +20,7 @@ namespace GameFrameX.Core.Service.Auth;
 /// <summary>
 /// 系统登录授权服务。
 /// </summary>
-public class SystemAuthService
+public class SystemAuthService : ITransientDependency
 {
     private readonly CurrentUserContext _currentUserContext;
     private readonly SqlSugarRepository<SystemUserEntity> _systemUserRepository;

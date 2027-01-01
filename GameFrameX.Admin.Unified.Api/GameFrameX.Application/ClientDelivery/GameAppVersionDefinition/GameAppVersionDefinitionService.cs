@@ -10,7 +10,7 @@ namespace GameFrameX.Application.ClientDelivery.GameAppVersionDefinition;
 public class GameAppVersionDefinitionService
     : GenericCrudSelectService<Entity.Business.Game.Release.GameAppVersionDefinitionEntity,
         AddGameAppVersionDefinitionRequest, UpdateGameAppVersionDefinitionRequest,
-        GameAppVersionDefinitionPageResponse, PageGameAppVersionDefinitionRequest>
+        GameAppVersionDefinitionPageResponse, PageGameAppVersionDefinitionRequest>, ITransientDependency
 {
     public GameAppVersionDefinitionService(
         SqlSugarRepository<Entity.Business.Game.Release.GameAppVersionDefinitionEntity> repository)

@@ -9,7 +9,7 @@ namespace GameFrameX.Core.Service.PlatformJwt;
 /// <summary>
 /// 平台 JWT 运行时配置提供器。
 /// </summary>
-public sealed class PlatformJwtRuntimeProvider
+public sealed class PlatformJwtRuntimeProvider : ITransientDependency
 {
     private readonly SqlSugarRepository<SystemConfigEntity> _systemConfigRepository;
 

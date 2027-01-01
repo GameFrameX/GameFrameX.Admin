@@ -8,7 +8,7 @@ namespace GameFrameX.Core.Service.Cache;
 /// <summary>
 /// 系统缓存服务
 /// </summary>
-public class SystemCacheService
+public class SystemCacheService : ISingletonDependency
 {
     private readonly ICache _cache;
     private readonly CacheOptions _cacheOptions;

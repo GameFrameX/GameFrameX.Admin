@@ -10,7 +10,7 @@ namespace GameFrameX.Application.GmCenter.Social;
 /// <para>查询条件实时透传 Online（Admin 不落消息镜像）；消息原文经 <see cref="OnlineMessageAuditDisplayMapper"/>
 /// 集中脱敏后输出（vault:C2 S1.6：Online 侧已脱敏 + Admin 侧兜底脱敏双保险）。</para>
 /// </summary>
-public class OnlineMessageAuditQueryService
+public class OnlineMessageAuditQueryService : ITransientDependency
 {
     /// <summary>
     /// 消息审计查询 action 名（mock 先行，联调以 vault 详表为准）。

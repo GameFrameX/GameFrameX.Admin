@@ -13,7 +13,7 @@ namespace GameFrameX.Application.GmCenter.GameAntiCheatEvent;
 /// <para>非通用 CRUD：上报（SubmitAsync）幂等且一律落 Pending；变更（ReviewAsync）走人工复核状态机，不暴露通用 UpdateAsync。</para>
 /// </summary>
 public sealed class GameAntiCheatEventService
-    : BaseService<GameAntiCheatEventEntity>
+    : BaseService<GameAntiCheatEventEntity>, ITransientDependency
 {
     /// <summary>
     /// 合法的人工复核目标状态（Pending → Approved/Rejected/Escalated 单向迁移）。

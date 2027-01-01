@@ -16,7 +16,7 @@ namespace GameFrameX.Application.NoticeCenter.GameMail;
 public class GameMailService
     : GenericCrudService<GameMailEntity,
         AddGameMailEntityRequest, UpdateGameMailEntityRequest,
-        GameMailResponse, PageGameMailEntityRequest>
+        GameMailResponse, PageGameMailEntityRequest>, ITransientDependency
 {
     private readonly SqlSugarRepository<GameAreaEntity> _gameAreaEntityRepository;
     private readonly HttpClient _httpClientFactory;

@@ -4,7 +4,7 @@ using GameFrameX.Entity.System;
 
 namespace GameFrameX.Core.Service.Platform;
 
-public sealed class PlatformReadOnlyProvider : IPlatformReadOnlyProvider
+public sealed class PlatformReadOnlyProvider : IPlatformReadOnlyProvider, ITransientDependency
 {
     private readonly SqlSugarRepository<GlobalMenuEntity> _menuRepository;
     private readonly SqlSugarRepository<GlobalPlatformEntity> _globalPlatformRepository;

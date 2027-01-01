@@ -6,7 +6,7 @@ namespace GameFrameX.Application.ClientDelivery.GameAppAssetPackage;
 /// <summary>
 /// 资源包服务
 /// </summary>
-public class GameAppAssetPackageService : GenericCrudSelectService<Entity.Business.Game.Resource.GameAppAssetPackageEntity, AddGameAppAssetPackageRequest, UpdateGameAppAssetPackageRequest, GameAppAssetPackageResponse, PageGameAppAssetPackageRequest>
+public class GameAppAssetPackageService : GenericCrudSelectService<Entity.Business.Game.Resource.GameAppAssetPackageEntity, AddGameAppAssetPackageRequest, UpdateGameAppAssetPackageRequest, GameAppAssetPackageResponse, PageGameAppAssetPackageRequest>, ITransientDependency
 {
     public GameAppAssetPackageService(SqlSugarRepository<Entity.Business.Game.Resource.GameAppAssetPackageEntity> repository) : base(repository)
     {

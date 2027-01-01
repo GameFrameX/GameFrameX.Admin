@@ -8,7 +8,7 @@ namespace GameFrameX.Application.ClientDelivery.Device.GameAppDevice;
 /// 设备码服务。
 /// <para>机器码 DeviceUniqueIdentifier 在应用内唯一；停用记录仍占有本应用的机器码。</para>
 /// </summary>
-public class GameAppDeviceService : GenericCrudSelectService<GameAppDeviceEntity, AddGameAppDeviceRequest, UpdateGameAppDeviceRequest, GameAppDeviceResponse, GameAppDeviceRequest>
+public class GameAppDeviceService : GenericCrudSelectService<GameAppDeviceEntity, AddGameAppDeviceRequest, UpdateGameAppDeviceRequest, GameAppDeviceResponse, GameAppDeviceRequest>, ITransientDependency
 {
     /// <summary>
     /// 设备码服务

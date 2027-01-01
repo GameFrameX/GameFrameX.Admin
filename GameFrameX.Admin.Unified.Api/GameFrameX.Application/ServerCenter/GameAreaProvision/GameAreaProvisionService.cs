@@ -10,7 +10,7 @@ using GameFrameX.Entity.Enum;
 namespace GameFrameX.Application.ServerCenter.GameAreaProvision;
 
 /// <summary>开服向导：禁用行落库、创建容器、登记 Online 开服锚点，最后启用。</summary>
-public sealed class GameAreaProvisionService
+public sealed class GameAreaProvisionService : ITransientDependency
 {
     // 单宿主内串行编排；跨宿主以主键唯一、稳定容器名称、ServerId 注册幂等和行版本兜底。
     private static readonly SemaphoreSlim ExecutionGate = new(1, 1);

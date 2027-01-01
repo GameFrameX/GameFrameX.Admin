@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Http;
 namespace GameFrameX.Core.Service.Business;
 
 /// <summary>在机器凭证已验证的应用内写入分包版本。版本冲突交由调用端处理。</summary>
-public sealed class PackageBuildReportService
+public sealed class PackageBuildReportService : ITransientDependency
 {
     private readonly SqlSugarRepository<GameAppPackageEntity> _packages;
     private readonly SqlSugarRepository<GameAppAssetPackageVersionEntity> _assetVersions;

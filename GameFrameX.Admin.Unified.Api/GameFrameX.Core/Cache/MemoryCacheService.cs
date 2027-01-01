@@ -6,7 +6,7 @@ namespace GameFrameX.Core.Cache;
 /// <summary>
 /// 基于 MemoryCache 的缓存实现
 /// </summary>
-public class MemoryCacheService : ICache
+public class MemoryCacheService : ICache, ITransientDependency
 {
     private readonly MemoryCache _cache = new(new MemoryCacheOptions());
     private readonly ConcurrentDictionary<string, byte> _keys = new();

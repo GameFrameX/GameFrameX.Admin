@@ -11,7 +11,7 @@ namespace GameFrameX.Application.Platform.Job;
 /// <summary>
 /// 系统作业任务服务
 /// </summary>
-public class SystemJobService
+public class SystemJobService : ITransientDependency
 {
     private readonly SqlSugarRepository<SystemJobDetailEntity> _systemJobDetailRepository;
     private readonly SqlSugarRepository<SystemJobTriggerEntity> _systemJobTriggerRepository;

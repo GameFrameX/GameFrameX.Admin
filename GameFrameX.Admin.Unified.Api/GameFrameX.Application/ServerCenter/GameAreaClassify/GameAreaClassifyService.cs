@@ -9,7 +9,7 @@ namespace GameFrameX.Application.ServerCenter.GameAreaClassify;
 public class GameAreaClassifyService
     : GenericCrudSelectService<GameAreaClassifyEntity,
         AddGameAreaClassifyEntityRequest, UpdateGameAreaClassifyEntityRequest,
-        GameAreaClassifyResponse, PageGameAreaClassifyEntityRequest>
+        GameAreaClassifyResponse, PageGameAreaClassifyEntityRequest>, ITransientDependency
 {
     public GameAreaClassifyService(
         SqlSugarRepository<GameAreaClassifyEntity> repository)

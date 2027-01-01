@@ -10,7 +10,7 @@ namespace GameFrameX.Core.Job;
 /// 本类补齐触发循环，使内置作业与经扫描派发的业务定时任务统一由本引擎按触发器到期执行。</para>
 /// <para>未启用持久化的进程（<c>GFX_DISABLE_SCHEDULE=1</c>）保持既有语义：仅注册占位，不触发。</para>
 /// </summary>
-public sealed class ProjectSchedulerHostedService : BackgroundService
+public sealed class ProjectSchedulerHostedService : BackgroundService, ITransientDependency
 {
     private const int TriggerLoopTickMilliseconds = 1000;
 

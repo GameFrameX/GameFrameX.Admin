@@ -16,7 +16,7 @@ namespace GameFrameX.Application.CommerceCenter.GamePlayerOrderFulfillment;
 /// <para>渠道配置来源：主库 GamePaymentConfigEntity 中对应支付渠道的基础分包配置，
 /// IsSandbox 与订单匹配者优先；ConfigJson 经 <see cref="PaymentChannelRegistry"/> 反序列化为渠道 Option 类型。</para>
 /// </summary>
-public class GamePlayerOrderChannelRefundService
+public class GamePlayerOrderChannelRefundService : ITransientDependency
 {
     private readonly IReadOnlyDictionary<string, IRefundManager> _refundManagers;
     private readonly ISqlSugarClient _db;

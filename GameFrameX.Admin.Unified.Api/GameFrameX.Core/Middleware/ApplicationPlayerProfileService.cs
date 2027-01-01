@@ -7,7 +7,7 @@ namespace GameFrameX.Core.Middleware;
 
 /// <summary>仅为已认证玩家建立可信应用档案，永久保留停用和处罚证据。</summary>
 /// <remarks>Creates an application association only after identity and application attribution are verified; historical disabled rows are never restored.</remarks>
-public sealed class ApplicationPlayerProfileService
+public sealed class ApplicationPlayerProfileService : ITransientDependency
 {
     private readonly ISqlSugarClient database;
 

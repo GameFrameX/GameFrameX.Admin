@@ -11,7 +11,7 @@ namespace GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 /// 回调内联调用与后台循环调用走同一条路径；同一账本行同一时刻只有一个租约持有者。
 /// 只有字段全等的终局回执才允许在同一事务内落定账本、订单与角色累充。
 /// </summary>
-public sealed class GamePlayerOrderFulfillmentDispatcher
+public sealed class GamePlayerOrderFulfillmentDispatcher : IScopedDependency
 {
     /// <summary>回调内联投递使用的持有者标识。</summary>
     public const string InlineWorker = "inline";

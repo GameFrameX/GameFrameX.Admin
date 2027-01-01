@@ -16,7 +16,7 @@ namespace GameFrameX.Core.OpenApi;
 /// 生成命名枚举成员的约定扩展）与 <c>[Description]</c> 说明（<c>x-enum-descriptions</c>，生成成员注释）。
 /// 仅影响 OpenAPI 文档元数据，不改运行时序列化；非枚举与空枚举 schema 不动。
 /// </remarks>
-public sealed class EnumMemberNamesSchemaFilter : ISchemaFilter
+public sealed class EnumMemberNamesSchemaFilter : ISchemaFilter, ITransientDependency
 {
     private const string EnumVarNamesExtension = "x-enum-varnames";
     private const string EnumDescriptionsExtension = "x-enum-descriptions";

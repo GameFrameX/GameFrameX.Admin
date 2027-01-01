@@ -5,7 +5,7 @@ namespace GameFrameX.Application.Platform.GlobalLanguage;
 /// <summary>
 /// 语言定义选择器服务（仅保留下拉数据源端点，供保留页的语言选择器调用）
 /// </summary>
-public class GlobalLanguageService
+public class GlobalLanguageService : ITransientDependency
 {
     private readonly SqlSugarRepository<Entity.Global.GlobalLanguageEntity> _repository;
 

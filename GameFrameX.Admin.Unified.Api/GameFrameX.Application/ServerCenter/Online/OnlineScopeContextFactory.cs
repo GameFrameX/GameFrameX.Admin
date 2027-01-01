@@ -6,7 +6,7 @@ namespace GameFrameX.Application.ServerCenter.Online;
 /// <summary>
 /// 验证目标区服存在并构造 Online 调用上下文。
 /// </summary>
-public sealed class OnlineScopeContextFactory
+public sealed class OnlineScopeContextFactory : ITransientDependency
 {
     // S3/C401 断链修复点
     private readonly SqlSugarRepository<GameAreaEntity> _gameAreaRepository;

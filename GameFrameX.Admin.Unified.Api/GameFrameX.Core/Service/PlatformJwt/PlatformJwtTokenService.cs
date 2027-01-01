@@ -12,7 +12,7 @@ namespace GameFrameX.Core.Service.PlatformJwt;
 /// <summary>
 /// 平台 JWT 令牌签发与刷新服务。
 /// </summary>
-public sealed class PlatformJwtTokenService : IPlatformJwtTokenService
+public sealed class PlatformJwtTokenService : IPlatformJwtTokenService, ITransientDependency
 {
     private static readonly string[] DateTypeClaimTypes = { JwtRegisteredClaimNames.Iat, JwtRegisteredClaimNames.Nbf, JwtRegisteredClaimNames.Exp };
     private static readonly string[] RefreshTokenClaims = { "f", "e", "s", "l", "k", PlatformJwtConfigConstants.TokenVersionClaim };

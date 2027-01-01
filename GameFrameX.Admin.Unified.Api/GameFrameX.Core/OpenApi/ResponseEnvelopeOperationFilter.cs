@@ -16,7 +16,7 @@ namespace GameFrameX.Core.OpenApi;
 /// 并为缺少 operationId 的接口补全（path 段 + HttpMethod），与 ResponseEnvelopePolicy
 /// 保持一致的跳过规则（[NonUnify]/[NonAction]）。
 /// </remarks>
-public sealed class ResponseEnvelopeOperationFilter : IOperationFilter
+public sealed class ResponseEnvelopeOperationFilter : IOperationFilter, ITransientDependency
 {
     private const string CodeField = "code";
     private const string MessageField = "message";

@@ -9,7 +9,7 @@ namespace GameFrameX.Application.Platform.Const;
 /// <summary>
 /// 系统常量服务
 /// </summary>
-public class SystemConstService
+public class SystemConstService : ITransientDependency
 {
     private readonly SystemCacheService _systemCacheService;
 

@@ -25,7 +25,7 @@ namespace GameFrameX.Application.GmCenter.Console;
 /// 审计检索宁可失败不可静默缺源。
 /// </para>
 /// </summary>
-public class OnlineAuditSearchService
+public class OnlineAuditSearchService : ITransientDependency
 {
     /// <summary>
     /// Online 审计事件查询 action 名（mock 先行，联调以 vault C9 详表为准）。

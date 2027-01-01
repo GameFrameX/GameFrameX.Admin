@@ -16,7 +16,7 @@ namespace GameFrameX.Application.ClientDelivery.GameAppPackage;
 public class GameAppPackageService
     : GenericCrudSelectService<GameAppPackageEntity,
         AddGameAppPackageRequest, UpdateGameAppPackageRequest,
-        GameAppPackageResponse, PageGameAppPackageRequest>
+        GameAppPackageResponse, PageGameAppPackageRequest>, ITransientDependency
 {
     private readonly SqlSugarRepository<GlobalPlatformEntity> _globalPlatformRepository;
     private readonly SqlSugarRepository<GlobalChannelDefinitionEntity> _globalChannelDefinitionRepository;

@@ -11,7 +11,7 @@ namespace GameFrameX.Application.Platform.TimeJob.GameTimeJob;
 public class GameTimeJobService
     : GenericCrudSelectService<GameTimeJobEntity,
         AddGameTimeJobEntityRequest, UpdateGameTimeJobEntityRequest,
-        GameTimeJobResponse, PageGameTimeJobEntityRequest>
+        GameTimeJobResponse, PageGameTimeJobEntityRequest>, ITransientDependency
 {
     public GameTimeJobService(SqlSugarRepository<GameTimeJobEntity> repository)
         : base(repository)

@@ -10,7 +10,7 @@ namespace GameFrameX.Application.NoticeCenter.GameAnnouncement;
 /// <summary>
 /// 游戏公告服务
 /// </summary>
-public class GameAnnouncementService : GenericCrudService<Entity.Business.Game.Announcement.GameAnnouncementEntity, AddGameAnnouncementEntityRequest, UpdateGameAnnouncementEntityRequest, GameAnnouncementResponse, PageGameAnnouncementEntityRequest>
+public class GameAnnouncementService : GenericCrudService<Entity.Business.Game.Announcement.GameAnnouncementEntity, AddGameAnnouncementEntityRequest, UpdateGameAnnouncementEntityRequest, GameAnnouncementResponse, PageGameAnnouncementEntityRequest>, ITransientDependency
 {
     private const string DefaultLanguage = "default";
     private readonly IOnlineLiveOpsDispatchService _dispatchService;

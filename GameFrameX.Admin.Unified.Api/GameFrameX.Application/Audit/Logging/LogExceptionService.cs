@@ -7,7 +7,7 @@ namespace GameFrameX.Application.Audit.Logging;
 /// <summary>
 /// 应用异常日志服务，查询、导出和清空采用相同的事件范围。
 /// </summary>
-public class LogExceptionService : BaseLogService<SystemLogExceptionEntity, LogExceptionEntity, LogOperationFields>
+public class LogExceptionService : BaseLogService<SystemLogExceptionEntity, LogExceptionEntity, LogOperationFields>, ITransientDependency
 {
     /// <summary>
     /// 构造函数

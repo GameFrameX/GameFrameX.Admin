@@ -8,7 +8,7 @@ namespace GameFrameX.Core.Service.Role;
 /// <summary>
 /// 系统角色菜单服务
 /// </summary>
-public class RoleMenuService
+public class RoleMenuService : ITransientDependency
 {
     private readonly SqlSugarRepository<RoleMenuEntity> _systemRoleMenuRepository;
     private readonly SqlSugarRepository<GlobalMenuEntity> _systemMenuRepository;

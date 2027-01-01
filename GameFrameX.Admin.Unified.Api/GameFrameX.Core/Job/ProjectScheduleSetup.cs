@@ -14,7 +14,10 @@ public static class ProjectScheduleSetup
         options.Register(services);
         // TryAdd 防双注册：AdminScheduleSetup 与 GameScheduleSetup 都会走到这里，
         // 重复注册会得到两个调度器工厂与两个触发循环（双倍触发）。
-        services.TryAddSingleton<ISchedulerFactory, ProjectSchedulerFactory>();
+        if (!services.Any(descriptor => !descriptor.IsKeyedService && descriptor.ServiceType == typeof(ISchedulerFactory)))
+        {
+            services.AddMarkedService(typeof(ProjectSchedulerFactory));
+        }
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, ProjectSchedulerHostedService>());
         return services;
     }

@@ -4,7 +4,7 @@ using GameFrameX.Foundation.Http.Normalization;
 namespace GameFrameX.Core.Filter;
 
 /// <summary>将普通 MVC 成功结果包装为统一响应，保留已包装的结果。</summary>
-public sealed class ResponseEnvelopeFilter : IAsyncActionFilter
+public sealed class ResponseEnvelopeFilter : IAsyncActionFilter, ITransientDependency
 {
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {

@@ -15,7 +15,7 @@ namespace GameFrameX.Application.GmCenter.Console;
 /// 及其依赖闭包对相关四个类型的零引用（类型名清单见守护测试内）。
 /// </para>
 /// </summary>
-public class OnlineOverviewQueryService
+public class OnlineOverviewQueryService : ITransientDependency
 {
     /// <summary>
     /// 在线总览快照查询 action 名（mock 先行，联调以 vault 详表为准）。

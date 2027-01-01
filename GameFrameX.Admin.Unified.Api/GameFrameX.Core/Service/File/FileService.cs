@@ -25,7 +25,7 @@ namespace GameFrameX.Core.Service.File;
 /// <item>上传 Provider 失败 → 不写文件记录；删除 Provider 失败 → 保留记录并记录日志。</item>
 /// </list>
 /// </summary>
-public class FileService
+public class FileService : ITransientDependency
 {
     private readonly CurrentUserContext _currentUserContext;
     private readonly SqlSugarRepository<FileEntity> _systemFileRepository;

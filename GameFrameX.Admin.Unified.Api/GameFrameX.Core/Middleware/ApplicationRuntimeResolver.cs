@@ -7,7 +7,7 @@ using SqlSugar;
 namespace GameFrameX.Core.Middleware;
 
 /// <summary>根据服务端已验签凭证解析应用；请求头和共享玩家身份不能提供应用归属。</summary>
-public sealed class ApplicationRuntimeResolver
+public sealed class ApplicationRuntimeResolver : ITransientDependency
 {
     private readonly ISqlSugarClient database;
 

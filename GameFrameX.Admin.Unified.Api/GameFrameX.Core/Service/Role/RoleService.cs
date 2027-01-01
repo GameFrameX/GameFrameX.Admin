@@ -11,7 +11,7 @@ namespace GameFrameX.Core.Service.Role;
 /// <summary>
 /// 系统角色服务
 /// </summary>
-public class RoleService : BaseSystemService
+public class RoleService : BaseSystemService, ITransientDependency
 {
     private readonly SqlSugarRepository<RoleEntity> _systemRoleRepository;
     private readonly RoleMenuService _systemRoleMenuService;

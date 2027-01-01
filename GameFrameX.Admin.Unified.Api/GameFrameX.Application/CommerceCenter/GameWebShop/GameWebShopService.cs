@@ -6,7 +6,7 @@ namespace GameFrameX.Application.CommerceCenter.GameWebShop;
 /// <summary>
 /// 游戏角色服务
 /// </summary>
-public class GameWebShopService : GenericCrudSelectService<GameWebShopEntity, AddGameWebShopEntityRequest, UpdateGameWebShopEntityRequest, GameWebShopResponse, PageGameWebShopEntityRequest>
+public class GameWebShopService : GenericCrudSelectService<GameWebShopEntity, AddGameWebShopEntityRequest, UpdateGameWebShopEntityRequest, GameWebShopResponse, PageGameWebShopEntityRequest>, ITransientDependency
 {
     private readonly HttpClient _httpClient;
 

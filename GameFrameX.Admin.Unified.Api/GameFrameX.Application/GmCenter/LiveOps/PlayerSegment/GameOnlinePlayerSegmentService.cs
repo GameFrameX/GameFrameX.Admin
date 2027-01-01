@@ -24,7 +24,7 @@ namespace GameFrameX.Application.GmCenter.LiveOps.PlayerSegment;
 public class GameOnlinePlayerSegmentService
     : GenericCrudService<GameOnlinePlayerSegmentEntity,
         AddGameOnlinePlayerSegmentRequest, UpdateGameOnlinePlayerSegmentRequest,
-        GameOnlinePlayerSegmentResponse, PageGameOnlinePlayerSegmentRequest>
+        GameOnlinePlayerSegmentResponse, PageGameOnlinePlayerSegmentRequest>, ITransientDependency
 {
     private readonly SqlSugarRepository<GameOnlineConfigRolloutEntity> _rolloutRepository;
     private readonly IOnlineLiveOpsDispatchService _dispatchService;

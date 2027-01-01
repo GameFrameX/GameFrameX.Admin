@@ -5,7 +5,7 @@ using SqlSugar;
 
 namespace GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 
-public sealed class GamePlayerOrderCatalogService
+public sealed class GamePlayerOrderCatalogService : ITransientDependency
 {
     private readonly ISqlSugarClient database;
 

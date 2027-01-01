@@ -14,7 +14,7 @@ namespace GameFrameX.Application.ClientDelivery.AdvertisementReward;
 /// </summary>
 public class GameAdvertisementRewardService
     : GenericReadOnlyService<GameAdvertisementRewardEntity,
-        GameAdvertisementRewardResponse, PageGameAdvertisementRewardEntityRequest>
+        GameAdvertisementRewardResponse, PageGameAdvertisementRewardEntityRequest>, ITransientDependency
 {
     public GameAdvertisementRewardService(
         SqlSugarRepository<GameAdvertisementRewardEntity> repository)

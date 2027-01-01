@@ -10,7 +10,7 @@ namespace GameFrameX.Application.NoticeCenter.GameRewardTemplate;
 public class GameRewardTemplateService
     : GenericCrudSelectService<GameRewardTemplateEntity,
         AddGameRewardTemplateEntityRequest, UpdateGameRewardTemplateEntityRequest,
-        GameRewardTemplateResponse, PageGameRewardTemplateEntityRequest>
+        GameRewardTemplateResponse, PageGameRewardTemplateEntityRequest>, ITransientDependency
 {
     private readonly SqlSugarRepository<GameRewardTemplateGroupEntity> _groupRepository;
 

@@ -10,7 +10,7 @@ namespace GameFrameX.Application.PlayerCenter.GamePenalty;
 /// <para>AND (AreaId IS NULL OR AreaId = @areaId)</para>
 /// <para>ORDER BY Id，取第一条。</para>
 /// </summary>
-public class GamePenaltyEnforcementService : IGamePenaltyEnforcementService
+public class GamePenaltyEnforcementService : IGamePenaltyEnforcementService, IScopedDependency
 {
     private readonly SqlSugarRepository<GamePenaltyEntity> _penaltyRepository;
 

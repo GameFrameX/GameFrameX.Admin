@@ -12,7 +12,7 @@ namespace GameFrameX.Application.ClientDelivery.Security.SessionKey;
 /// 列表/详情一律脱敏 ******；实体禁删（历史 key 是在途加密信封的解密依据），退场走 DisableAsync 或租约到期。</para>
 /// <para>作用域：主库。路由前缀 /api/sessionKey。</para>
 /// </summary>
-public class SessionKeyService : KeyRingService<SessionKeyEntity, SessionKeyResponse, SessionKeyRevealResponse>
+public class SessionKeyService : KeyRingService<SessionKeyEntity, SessionKeyResponse, SessionKeyRevealResponse>, ITransientDependency
 {
     public SessionKeyService(SqlSugarRepository<SessionKeyEntity> repository)
         : base(repository, "api/sessionKey", "session", "会话密钥")

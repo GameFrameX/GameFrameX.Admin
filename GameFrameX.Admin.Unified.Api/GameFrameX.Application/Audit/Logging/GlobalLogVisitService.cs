@@ -5,7 +5,7 @@ using GameFrameX.Entity.Log;
 namespace GameFrameX.Application.Audit.Logging;
 
 /// <summary>全局访问审计的事件范围由入口固定。</summary>
-public sealed class GlobalLogVisitService : LogVisitService
+public sealed class GlobalLogVisitService : LogVisitService, ITransientDependency
 {
     public GlobalLogVisitService(SqlSugarRepository<SystemLogVisitEntity> platform, SqlSugarRepository<LogVisitEntity> application, CurrentUserContext user)
         : base(platform, application, user)

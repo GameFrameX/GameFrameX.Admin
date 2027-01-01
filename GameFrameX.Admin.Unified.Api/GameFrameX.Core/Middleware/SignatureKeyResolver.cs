@@ -6,7 +6,7 @@ namespace GameFrameX.Core.Middleware;
 /// <summary>
 /// 主库驱动的签名密钥环。每次读取当前启用状态与租约，密文解密使用有界进程缓存。
 /// </summary>
-public sealed class SignatureKeyResolver : ISignatureKeyResolver
+public sealed class SignatureKeyResolver : ISignatureKeyResolver, ITransientDependency
 {
     private readonly ISqlSugarClient _database;
 

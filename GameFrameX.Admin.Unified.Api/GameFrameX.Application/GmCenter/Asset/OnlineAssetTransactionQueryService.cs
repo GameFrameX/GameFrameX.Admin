@@ -10,7 +10,7 @@ namespace GameFrameX.Application.GmCenter.Asset;
 /// <para>按 TransactionId 反查交易全字段（IdempotencyKey、来源、原因、业务单号、操作者、Grant 明细、时间）；
 /// Admin 端点为 GET + <c>[FromQuery]</c> 复杂查询对象，Online 侧查询经 POST 通道携带 body。</para>
 /// </summary>
-public class OnlineAssetTransactionQueryService
+public class OnlineAssetTransactionQueryService : ITransientDependency
 {
     /// <summary>
     /// 交易详情查询 action 名（mock 先行，联调以 vault 详表为准）。

@@ -6,7 +6,7 @@ using SqlSugar;
 namespace GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 
 /// <summary>玩家订单查询和在途分页统一使用经校验的玩家范围。</summary>
-public sealed class GamePlayerOrderQueryService
+public sealed class GamePlayerOrderQueryService : ITransientDependency
 {
     private readonly TimeProvider _clock;
     private readonly ISqlSugarClient database;

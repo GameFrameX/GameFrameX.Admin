@@ -10,7 +10,7 @@ namespace GameFrameX.Core.Service.PlatformLogging;
 /// 从主库 <see cref="SystemConfigEntity"/> 加载；SuperAdmin 保存配置后由配置服务调用 <see cref="RefreshAsync"/>
 /// 刷新快照，使后续 <c>DatabaseLoggingWriter</c> / <c>ElasticSearchLoggingWriter</c> 写路径读到新开关。
 /// </summary>
-public sealed class PlatformLoggingConfigProvider
+public sealed class PlatformLoggingConfigProvider : ITransientDependency
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private PlatformLoggingSettings _snapshot = CreateDefaultSettings();

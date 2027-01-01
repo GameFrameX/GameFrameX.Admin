@@ -8,7 +8,7 @@ namespace GameFrameX.Application.Platform.Enum;
 /// 系统枚举服务。公开的枚举集合由 <see cref="AdminEnumAttribute"/> 显式标记控制，
 /// 取代历史的 <c>Configuration/Enum.json</c> 程序集白名单。
 /// </summary>
-public class SystemEnumService
+public class SystemEnumService : ITransientDependency
 {
     /// <summary>
     /// 获取所有枚举类型（仅返回带 <see cref="AdminEnumAttribute"/> 标记的枚举）。

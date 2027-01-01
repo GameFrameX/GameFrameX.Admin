@@ -8,7 +8,7 @@ namespace GameFrameX.Application.CommerceCenter.GameRedeemCodeUseRecord;
 public class GameRedeemCodeUseRecordService
     : GenericCrudService<GameRedeemCodeUseRecordEntity,
         AddGameRedeemCodeUseRecordEntityRequest, UpdateGameRedeemCodeUseRecordEntityRequest,
-        GameRedeemCodeUseRecordResponse, PageGameRedeemCodeUseRecordEntityRequest>
+        GameRedeemCodeUseRecordResponse, PageGameRedeemCodeUseRecordEntityRequest>, ITransientDependency
 {
     private readonly SqlSugarRepository<GameAreaEntity> _areaRepository;
 

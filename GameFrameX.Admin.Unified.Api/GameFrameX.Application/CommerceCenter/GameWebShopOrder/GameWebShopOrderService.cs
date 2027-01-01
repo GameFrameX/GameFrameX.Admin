@@ -14,7 +14,7 @@ namespace GameFrameX.Application.CommerceCenter.GameWebShopOrder;
 /// 页面商城订单（网页商城失败单）。失败单的补发不再直接请求游戏服：按关联订单调用与玩家订单履约页「重发」同一服务方法，
 /// 发货、重试、核对与累充全部由统一发货账本承担。
 /// </summary>
-public class GameWebShopOrderService : GenericCrudSelectService<GameWebShopOrderEntity, AddGameWebShopOrderEntityRequest, UpdateGameWebShopOrderEntityRequest, GameWebShopOrderResponse, PageGameWebShopOrderEntityRequest>
+public class GameWebShopOrderService : GenericCrudSelectService<GameWebShopOrderEntity, AddGameWebShopOrderEntityRequest, UpdateGameWebShopOrderEntityRequest, GameWebShopOrderResponse, PageGameWebShopOrderEntityRequest>, ITransientDependency
 {
     private readonly GamePlayerOrderFulfillmentIntentService _intents;
     private readonly GamePlayerOrderFulfillmentService _fulfillment;

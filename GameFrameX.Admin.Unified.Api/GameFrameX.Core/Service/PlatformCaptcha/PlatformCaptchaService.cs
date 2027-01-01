@@ -8,7 +8,7 @@ namespace GameFrameX.Core.Service.PlatformCaptcha;
 /// <summary>
 /// 使用数据库运行时配置驱动的图形验证码服务。
 /// </summary>
-public sealed class PlatformCaptchaService : ICaptcha
+public sealed class PlatformCaptchaService : ICaptcha, ITransientDependency
 {
     private readonly PlatformCaptchaConfigProvider _configProvider;
     private readonly PlatformCaptchaStorage _storage;

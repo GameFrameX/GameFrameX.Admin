@@ -5,7 +5,7 @@ using GameFrameX.Entity.Log;
 namespace GameFrameX.Application.Audit.Logging;
 
 /// <summary>全局差异审计只显示平台对象变更。</summary>
-public sealed class GlobalLogDiffService : LogDiffService
+public sealed class GlobalLogDiffService : LogDiffService, ITransientDependency
 {
     public GlobalLogDiffService(SqlSugarRepository<SystemLogDiffEntity> platform, SqlSugarRepository<LogDiffEntity> application, CurrentUserContext user)
         : base(platform, application, user)

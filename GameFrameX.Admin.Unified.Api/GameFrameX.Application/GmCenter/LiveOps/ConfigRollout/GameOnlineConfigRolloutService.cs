@@ -24,7 +24,7 @@ namespace GameFrameX.Application.GmCenter.LiveOps.ConfigRollout;
 /// <para>下发经 <see cref="IOnlineLiveOpsDispatchService"/> 单一入口（publishConfigRollout / rollbackConfigRollout 通道）；
 /// Admin 只编排不解释（分群命中与百分比桶展开在 Online 侧）。</para>
 /// </summary>
-public class GameOnlineConfigRolloutService
+public class GameOnlineConfigRolloutService : ITransientDependency
 {
     private readonly SqlSugarRepository<GameOnlineConfigRolloutEntity> _repository;
     private readonly SqlSugarRepository<GameOnlinePlayerSegmentEntity> _segmentRepository;

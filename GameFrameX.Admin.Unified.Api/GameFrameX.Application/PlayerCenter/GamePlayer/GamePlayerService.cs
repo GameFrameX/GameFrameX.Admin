@@ -10,7 +10,7 @@ namespace GameFrameX.Application.PlayerCenter.GamePlayer;
 /// <summary>
 /// 游戏角色服务
 /// </summary>
-public class GamePlayerService : GenericCrudSelectService<GamePlayerEntity, GamePlayerCreateRequest, GamePlayerUpdateRequest, GamePlayerPageResponse, GamePlayerPageRequest>
+public class GamePlayerService : GenericCrudSelectService<GamePlayerEntity, GamePlayerCreateRequest, GamePlayerUpdateRequest, GamePlayerPageResponse, GamePlayerPageRequest>, ITransientDependency
 {
     private readonly HttpClient _httpClient;
 

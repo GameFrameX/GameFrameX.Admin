@@ -17,7 +17,7 @@ namespace GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 /// 无法证明未发送的传输失败或信封不可读视为结果未知，由投递器按原意图核对，绝不换键或新发。
 /// 签名密钥未配置时不发送任何请求（fail closed），返回 <see cref="SignNotConfigured"/>。
 /// </summary>
-public sealed class FulfillmentClient
+public sealed class FulfillmentClient : IScopedDependency
 {
     /// <summary>发放路由。</summary>
     public const string GrantRoute = "req_player_send_item";

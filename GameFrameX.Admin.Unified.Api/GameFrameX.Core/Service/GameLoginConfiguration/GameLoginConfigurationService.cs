@@ -8,7 +8,7 @@ using System.Text.Json;
 namespace GameFrameX.Core.Service.GameLoginConfiguration;
 
 /// <summary>应用登录策略与分包渠道授权。修改分包时仅更新登录字段。</summary>
-public sealed class GameLoginConfigurationService
+public sealed class GameLoginConfigurationService : ITransientDependency
 {
     private readonly SqlSugarRepository<ApplicationEntity> _applications;
 

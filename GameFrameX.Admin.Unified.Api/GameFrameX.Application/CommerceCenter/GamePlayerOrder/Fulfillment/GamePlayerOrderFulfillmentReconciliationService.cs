@@ -5,7 +5,7 @@ using SqlSugar;
 namespace GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 
 /// <summary>发货对账：已付订单缺少账本行时按原键补建意图，并统计超龄未落定的账本行供值班告警。</summary>
-public sealed class GamePlayerOrderFulfillmentReconciliationService
+public sealed class GamePlayerOrderFulfillmentReconciliationService : ITransientDependency
 {
     private readonly ISqlSugarClient _db;
     private readonly GamePlayerOrderFulfillmentIntentService _intents;

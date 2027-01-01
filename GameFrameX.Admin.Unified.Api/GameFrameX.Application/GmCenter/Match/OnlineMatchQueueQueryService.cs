@@ -9,7 +9,7 @@ namespace GameFrameX.Application.GmCenter.Match;
 /// Online 匹配队列总览查询服务。路由前缀 /api/onlineMatchQueueQuery（change C341 / vault:C5 S4.9）。
 /// <para>纯只读观测：实时透传 Online 查询，Admin 侧零持久化、零缓存（不复制队列状态为权威数据）。</para>
 /// </summary>
-public class OnlineMatchQueueQueryService
+public class OnlineMatchQueueQueryService : ITransientDependency
 {
     /// <summary>
     /// 队列总览查询 action 名（mock 先行，联调以 vault C5 详表为准）。

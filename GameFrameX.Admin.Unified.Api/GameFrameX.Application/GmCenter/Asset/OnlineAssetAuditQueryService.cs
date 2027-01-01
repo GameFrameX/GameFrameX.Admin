@@ -10,7 +10,7 @@ namespace GameFrameX.Application.GmCenter.Asset;
 /// <para>命令审计行（操作者/命令类型/目标玩家/时间窗）实时透传 Online；Admin 侧审计另有
 /// MonitorLogging 全 action 自动落库（LogOperationEntity），本服务覆盖「按 Online 命令语义反查」的展示半边。</para>
 /// </summary>
-public class OnlineAssetAuditQueryService
+public class OnlineAssetAuditQueryService : ITransientDependency
 {
     /// <summary>
     /// 资产审计查询 action 名（mock 先行，联调以 vault 详表为准）。

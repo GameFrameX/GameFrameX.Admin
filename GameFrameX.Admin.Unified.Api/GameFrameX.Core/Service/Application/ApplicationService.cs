@@ -13,7 +13,7 @@ namespace GameFrameX.Core.Service.Application;
 /// <remarks>
 /// Application service: creates applications and lists the applications the current account is authorized for.
 /// </remarks>
-public class ApplicationService : BaseSystemService
+public class ApplicationService : BaseSystemService, ITransientDependency
 {
     private readonly SqlSugarRepository<ApplicationEntity> _applications;
     private readonly SqlSugarRepository<ApplicationMemberEntity> _members;

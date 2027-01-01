@@ -11,7 +11,7 @@ using GameFrameX.Entity.Enum;
 namespace GameFrameX.Application.ServerCenter.GameAreaMerge;
 
 /// <summary>合服计划、预演、双人复核及同步执行编排。</summary>
-public class GameAreaMergeService
+public class GameAreaMergeService : ITransientDependency
 {
     // 本宿主串行预留区服，执行仍通过持久化状态比较防重复触发。
     private static readonly SemaphoreSlim PlanGate = new(1, 1);

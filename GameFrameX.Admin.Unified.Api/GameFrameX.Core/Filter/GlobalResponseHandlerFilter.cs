@@ -11,7 +11,7 @@ namespace GameFrameX.Core.Filter;
 /// console 开发态输出含 Controller/Action 的长格式，非 console（生产）输出仅状态码与载荷的紧凑格式。</para>
 /// <para>共享原因：Client / Hub 原各自持有一份近似实现，收敛到 Core 单一实现（以 Client 超集版为准）。</para>
 /// </summary>
-public class GlobalResponseHandlerFilter : IActionFilter
+public class GlobalResponseHandlerFilter : IActionFilter, ITransientDependency
 {
     /// <summary>
     ///

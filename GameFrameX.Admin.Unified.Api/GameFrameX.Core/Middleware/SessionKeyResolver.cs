@@ -6,7 +6,7 @@ namespace GameFrameX.Core.Middleware;
 /// <summary>
 /// 主库驱动的会话密钥环。每次读取当前启用状态与租约，密文解密使用有界进程缓存。
 /// </summary>
-public sealed class SessionKeyResolver : ISessionKeyResolver
+public sealed class SessionKeyResolver : ISessionKeyResolver, ITransientDependency
 {
     private readonly ISqlSugarClient _database;
 

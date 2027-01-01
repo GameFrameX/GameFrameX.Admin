@@ -10,7 +10,7 @@ namespace GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 /// <summary>
 /// 游戏支付订单服务
 /// </summary>
-public class GamePlayerOrderService : GenericUpdateDeleteService<GamePlayerOrderEntity, GamePlayerOrderUpdateRequest, GamePlayerOrderDetailResponse, GamePlayerOrderPageRequest>
+public class GamePlayerOrderService : GenericUpdateDeleteService<GamePlayerOrderEntity, GamePlayerOrderUpdateRequest, GamePlayerOrderDetailResponse, GamePlayerOrderPageRequest>, ITransientDependency
 {
     private readonly GamePlayerOrderFulfillmentIntentService _intents;
     private readonly GamePlayerOrderFulfillmentDispatcher _dispatcher;

@@ -11,7 +11,7 @@ namespace GameFrameX.Application.ClientDelivery.ChannelDefinition;
 /// 业务渠道定义服务，仅管理业务渠道
 /// </summary>
 public class ChannelDefinitionService
-    : ChannelDefinitionManagementServiceBase<ChannelDefinitionEntity>
+    : ChannelDefinitionManagementServiceBase<ChannelDefinitionEntity>, ITransientDependency
 {
     private readonly SqlSugarRepository<GameAppPackageEntity> _packageRepository;
 
