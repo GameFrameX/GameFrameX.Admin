@@ -16,8 +16,8 @@ public sealed record GamePlayerOrderCaller
     /// </remarks>
     public long ApplicationId { get; init; }
 
-    /// <summary>仅来自微信玩家登录身份。原应用签名入口不设置此字段。</summary>
-    public string? ExpectedEnvironment { get; init; }
+    /// <summary>会话入口按角色选择的支付环境，事务内复核，防止预检后切换环境。</summary>
+    public string? PlayerEnvironmentSnapshot { get; init; }
 
     /// <summary>由服务端验证的平台身份摘要。</summary>
     public string? WeChatPayerDigest { get; init; }

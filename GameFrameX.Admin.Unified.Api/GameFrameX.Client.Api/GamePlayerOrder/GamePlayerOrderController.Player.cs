@@ -50,8 +50,7 @@ public partial class GamePlayerOrderController
             var caller = new GamePlayerOrderCaller
             {
                 ApplicationId = application, SourcePackageId = package, UserId = identity.UserId,
-                PlayerId = playerId, AreaId = area, PlayerRegisterTime = player.CreatedTime, WeChatPayerDigest = identity.PayerDigest,
-                ExpectedEnvironment = request.ExpectedEnvironment
+                PlayerId = playerId, AreaId = area, PlayerRegisterTime = player.CreatedTime, WeChatPayerDigest = identity.PayerDigest
             };
             var scope = caller.WithEnvironment(player.IsSandbox == true ? GamePlayerOrderEnvironment.Sandbox : GamePlayerOrderEnvironment.Release);
             var contract = services.GetRequiredService<IOptions<GamePlayerOrderOptions>>().Value;
@@ -65,7 +64,7 @@ public partial class GamePlayerOrderController
                 }
 
                 var intent = GamePlayerOrderIntentParser.Parse(request.Order);
-                if (request.ExpectedEnvironment != scope.Environment || intent.ApplicationId != application || request.Order.PackageId != package || intent.AccountId != identity.UserId ||
+                if (intent.ApplicationId != application || request.Order.PackageId != package || intent.AccountId != identity.UserId ||
                     intent.PlayerId != playerId || intent.AreaId != area || intent.Channel != WeChatMiniGameLoginProvider.ProviderName)
                 {
                     return ClientApiEnvelope.Forbidden();
@@ -95,12 +94,13 @@ public partial class GamePlayerOrderController
                     return ClientApiEnvelope.Forbidden();
                 }
 
+                caller = caller with { PlayerEnvironmentSnapshot = scope.Environment };
                 var result = await CreateVerifiedAsync(new GamePlayerOrderCreationService(database, clock), caller, intent, clock, options,
                     services.GetServices<IPurchasePaymentPayloadProvider>(), services.GetRequiredService<IHttpClientFactory>(), request.Order.Price);
                 return ClientApiEnvelope.Json(result);
             }
 
-            if (request.Order != null || request.ExpectedEnvironment != null)
+            if (request.Order != null)
             {
                 return ClientApiEnvelope.BadRequest();
             }

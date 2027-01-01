@@ -83,7 +83,7 @@ public sealed class GamePlayerOrderCreationService : ITransientDependency
             }
 
             var scope = caller.WithEnvironment(player.IsSandbox == true ? GamePlayerOrderEnvironment.Sandbox : GamePlayerOrderEnvironment.Release);
-            if (caller.WeChatPayerDigest != null && (player.IsEnabled != true || caller.ExpectedEnvironment != scope.Environment))
+            if (caller.WeChatPayerDigest != null && (player.IsEnabled != true || caller.PlayerEnvironmentSnapshot != scope.Environment))
             {
                 throw new GamePlayerOrderException(GamePlayerOrderErrorCode.ScopeMismatch);
             }

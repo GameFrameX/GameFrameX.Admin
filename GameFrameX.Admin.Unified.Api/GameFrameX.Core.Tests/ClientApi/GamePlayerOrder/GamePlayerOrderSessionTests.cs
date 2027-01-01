@@ -34,7 +34,7 @@ namespace GameFrameX.Core.Tests.ClientApi;
 /// <summary>
 /// 玩家订单会话入口的鉴权矩阵：`/api/GamePlayerOrder/{Create,QueryOrder,ListPendingOrders}WithSession` 只认
 /// `/api/GameAccount/Login` 签发的玩家 Bearer——无令牌 401，应用签名或玩家会话 v2 签名都不能替代会话；
-/// 角色 / 应用 / 区服 / 分包 / 账号 / 环境不符 403；跨玩家查单 404；令牌过期或吊销 401。
+/// 角色 / 应用 / 区服 / 分包 / 账号不符 403；跨玩家查单 404；令牌过期或吊销 401。
 /// 宿主管线与 `GameFrameX.Client.Api/Program.cs` 同形：路由后只对「非 LoginEndpoint」或「带 Signature 头」的请求运行
 /// `SignatureValidationMiddleware`，端点来自 两个 Session 命名空间中的控制器。
 /// </summary>
@@ -130,6 +130,41 @@ public sealed class GamePlayerOrderSessionTests
             }
 
             Assert.Equal(0, await fixture.CountOrdersAsync());
+        }
+    }
+
+    [Fact]
+    public async Task CreateRejectsRetiredEnvironmentFieldBeforeWritingOrder()
+    {
+        await using (var fixture = await Fixture.StartAsync())
+        {
+            var owner = await fixture.LoginAsync("owner");
+            var body = JsonSerializer.SerializeToNode(Fixture.Body("Create", account: owner.AccountId))!.AsObject();
+            body["ExpectedEnvironment"] = "release";
+            var reply = await fixture.SendAsync("Create", body, owner.AccessToken);
+            Assert.Equal(400, reply.Status);
+            Assert.Equal(0, await fixture.CountOrdersAsync());
+        }
+    }
+
+    [Theory]
+    [InlineData(false, "release", 0)]
+    [InlineData(true, "sandbox", 1)]
+    public async Task CreateUsesPlayerEnvironmentForOrderAndPayment(bool isSandbox, string environment, int paymentEnvironment)
+    {
+        await using (var fixture = await Fixture.StartAsync(isSandbox))
+        {
+            var owner = await fixture.LoginAsync("owner");
+            var reply = await fixture.SendAsync("Create", Fixture.Body("Create", account: owner.AccountId), owner.AccessToken);
+            Assert.Equal(200, reply.Status);
+            Assert.Equal(0, reply.Code);
+            var order = Assert.Single(await fixture.Database.MainDb.Queryable<GamePlayerOrderEntity>().ToListAsync());
+            Assert.Equal(environment, order.Environment);
+            Assert.Equal(isSandbox, order.IsSandbox);
+            using (var payload = JsonDocument.Parse(reply.Data.GetProperty("PayPayload").GetProperty("signData").GetString()!))
+            {
+                Assert.Equal(paymentEnvironment, payload.RootElement.GetProperty("env").GetInt32());
+            }
         }
     }
 
@@ -314,13 +349,13 @@ public sealed class GamePlayerOrderSessionTests
         public WebApplication Host { get; private set; } = null!;
         public HttpClient Client { get; private set; } = null!;
 
-        public static async Task<Fixture> StartAsync()
+        public static async Task<Fixture> StartAsync(bool isSandbox = false)
         {
             var fixture = new Fixture();
             try
             {
-                await fixture.SeedAsync();
-                fixture.Host = fixture.BuildHost();
+                await fixture.SeedAsync(isSandbox);
+                fixture.Host = fixture.BuildHost(isSandbox);
                 await fixture.Host.StartAsync();
                 fixture.Client = fixture.Host.GetTestClient();
                 return fixture;
@@ -344,7 +379,7 @@ public sealed class GamePlayerOrderSessionTests
             Database.Dispose();
         }
 
-        private async Task SeedAsync()
+        private async Task SeedAsync(bool isSandbox)
         {
             var database = Database;
             database.InitBusinessTables(typeof(GameUserEntity), typeof(GameLoginIdentityEntity), typeof(SessionKeyEntity), typeof(GameAppPlayerProfileEntity),
@@ -371,7 +406,7 @@ public sealed class GamePlayerOrderSessionTests
                 ApplicationId = Application, Kid = ApplicationKid, Secret = ApplicationSecret, IsEnabled = true, IsDeleted = false
             }).ExecuteCommand();
             var ownerId = database.SeedUser(891, "owner").Id;
-            database.SeedPlayer(long.Parse(OwnerPlayer), ownerId, Area);
+            database.SeedPlayer(long.Parse(OwnerPlayer), ownerId, Area, isSandbox: isSandbox);
             database.MainDb.Insertable(new GameWeChatMiniGameBindingEntity
             {
                 UserId = ownerId, ApplicationId = Application, PayerDigest = WeChatMiniGameSignature.PayerDigest(MiniProgram, "owner-openid"),
@@ -379,7 +414,7 @@ public sealed class GamePlayerOrderSessionTests
             }).ExecuteCommand();
         }
 
-        private WebApplication BuildHost()
+        private WebApplication BuildHost(bool isSandbox)
         {
             var database = Database;
             var builder = WebApplication.CreateBuilder();
@@ -400,7 +435,7 @@ public sealed class GamePlayerOrderSessionTests
             builder.Services.AddSingleton<IWeChatMiniGameOptionsProvider>(new WeChatMiniGameDeliveryTests.StubOptionsProvider(new WeChatMiniGameOptions
             {
                 ApplicationId = Application, PackageId = Package, AppId = MiniProgram, AppSecret = "session-matrix-secret",
-                Enabled = true, Environment = "release", EffectivePackageId = Package, VersionId = 802,
+                Enabled = true, Environment = isSandbox ? "sandbox" : "release", EffectivePackageId = Package, VersionId = 802,
                 AppKey = "fixture", ZoneId = "1", OfferId = "100", Platform = "android"
             }));
             builder.Services.AddMainDatabase(database.MainDb);
@@ -440,12 +475,12 @@ public sealed class GamePlayerOrderSessionTests
 
         /// <summary>会话入口请求体；越权用例按字段替换。</summary>
         public static object Body(string operation, string player = OwnerPlayer, string area = AreaText, long package = Package,
-            string? orderId = null, long application = Application, string account = "", string environment = "release")
+            string? orderId = null, long application = Application, string account = "")
         {
             var order = new { AppId = application, PackageId = package, AccountId = account, PlayerId = player, AreaId = area, ProductId = ProductId, Price = Price, Channel = "wechatminigame" };
             return operation switch
             {
-                "Create" => new { PackageId = package, Channel = "wechatminigame", PlayerId = player, AreaId = area, ExpectedEnvironment = environment, Order = order },
+                "Create" => new { PackageId = package, Channel = "wechatminigame", PlayerId = player, AreaId = area, Order = order },
                 "QueryOrder" => new { PackageId = package, Channel = "wechatminigame", PlayerId = player, AreaId = area, OrderId = orderId },
                 _ => new { PackageId = package, Channel = "wechatminigame", PlayerId = player, AreaId = area }
             };
@@ -453,7 +488,7 @@ public sealed class GamePlayerOrderSessionTests
 
         /// <summary>
         /// 每个越权维度一条请求及其预期：别人的角色 403；别的区服 403；未配置微信渠道的分包无法判定归属 403；
-        /// 已配置的另一分包与令牌的分包声明不符，属凭证不匹配 401；建单另有应用、账号、环境不符 403。
+        /// 已配置的另一分包与令牌的分包声明不符，属凭证不匹配 401；建单另有应用、账号不符 403。
         /// </summary>
         public static IEnumerable<Foreign> ForeignBodies(string operation, string account)
         {
@@ -467,7 +502,6 @@ public sealed class GamePlayerOrderSessionTests
             {
                 yield return new Foreign("application", Body(operation, application: OtherApplication, account: account), 403, forbidden);
                 yield return new Foreign("account", Body(operation, account: "1"), 403, forbidden);
-                yield return new Foreign("environment", Body(operation, environment: "sandbox", account: account), 403, forbidden);
             }
         }
 

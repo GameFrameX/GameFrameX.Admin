@@ -598,7 +598,7 @@ public sealed class GameSessionLoginTests
 
                     async Task<JsonElement> Order(string operation, GameAccountLoginResponse? account,
                         string? orderId = null, HttpStatusCode expected = HttpStatusCode.OK, string player = "501",
-                        long app = 12001, string? ownerId = null, long price = 600, string area = "901", long package = 701, string environment = "release")
+                        long app = 12001, string? ownerId = null, long price = 600, string area = "901", long package = 701)
                     {
                         using (var request = new HttpRequestMessage(HttpMethod.Post, "/api/GamePlayerOrder/" + operation + "WithSession"))
                         {
@@ -611,7 +611,6 @@ public sealed class GameSessionLoginTests
                             {
                                 PackageId = package, Channel = account == device ? "device" : "wechatminigame",
                                 PlayerId = player, AreaId = area, OrderId = orderId,
-                                ExpectedEnvironment = operation == "Create" ? environment : null,
                                 Order = operation != "Create"
                                     ? null
                                     : new
@@ -642,7 +641,6 @@ public sealed class GameSessionLoginTests
                     await Order("Create", old, expected: HttpStatusCode.Forbidden, area: "902");
                     await Order("Create", old, expected: HttpStatusCode.Forbidden, package: 702);
                     await Order("Create", old, expected: HttpStatusCode.Forbidden, ownerId: fresh.AccountId);
-                    await Order("Create", old, expected: HttpStatusCode.Forbidden, environment: "sandbox");
                     paymentSessions.WrongPayer = true;
                     await Order("Create", old, expected: HttpStatusCode.Forbidden);
                     paymentSessions.WrongPayer = false;

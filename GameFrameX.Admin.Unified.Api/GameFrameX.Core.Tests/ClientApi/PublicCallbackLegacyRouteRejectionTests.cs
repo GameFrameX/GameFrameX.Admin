@@ -232,7 +232,7 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
                 var pending = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { PlayerId = "3001", PackageId = CommerceTestContext.PackageId, AreaId = "2001" }));
                 var sessionShaped = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
                 {
-                    PackageId = CommerceTestContext.PackageId, Channel = "wechatminigame", PlayerId = "3001", AreaId = "2001", ExpectedEnvironment = "release",
+                    PackageId = CommerceTestContext.PackageId, Channel = "wechatminigame", PlayerId = "3001", AreaId = "2001",
                     Order = new
                     {
                         AppId = applicationId, PackageId = CommerceTestContext.PackageId, AccountId = GamePlayerOrderTestContext.UserId, PlayerId = "3001", AreaId = "2001",
@@ -260,7 +260,7 @@ public sealed class PublicCallbackLegacyRouteRejectionTests
                 var sessionCreate = await PostAsync(client, "/api/GamePlayerOrder/Create", sessionShaped,
                     Signed(key, sessionShaped, "/api/GamePlayerOrder/Create"), bearer);
                 Assert.Equal(400, sessionCreate.Status);
-                Assert.Contains("ExpectedEnvironment", sessionCreate.Text);
+                Assert.Contains("Order", sessionCreate.Text);
                 Assert.Empty(await database.MainDb.Queryable<GamePlayerOrderEntity>().ToListAsync());
             }
         }
