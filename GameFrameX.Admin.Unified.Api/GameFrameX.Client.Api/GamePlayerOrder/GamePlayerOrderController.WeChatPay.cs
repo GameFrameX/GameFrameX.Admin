@@ -1,3 +1,4 @@
+using GameFrameX.Core.Logging;
 using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 // GameFrameX 组织下的以及组织衍生的项目的版权、商标、专利和其他相关权利均受相应法律法规的保护。使用本项目应遵守相关法律法规和许可证的要求。
 //
@@ -35,10 +36,12 @@ public partial class GamePlayerOrderController
         string callbackJson;
         using (var reader = new StreamReader(Request.Body))
         {
+            ClientRequestTrace.Current?.Step("读取微信支付通知");
             callbackJson = await reader.ReadToEndAsync();
         }
 
 
+        ClientRequestTrace.Current?.Step("检查微信验签头");
         var timestamp = Request.Headers["Wechatpay-Timestamp"].FirstOrDefault();
         var nonce = Request.Headers["Wechatpay-Nonce"].FirstOrDefault();
         var signature = Request.Headers["Wechatpay-Signature"].FirstOrDefault();
@@ -56,17 +59,20 @@ public partial class GamePlayerOrderController
         WechatTenpayEvent? callbackEvent = null;
         var verified = new List<WechatPayOptionSetting>();
         // 候选按版本倒序。每个商户仅用最新凭据验签一次，禁止旧版签名恢复信任。
+        ClientRequestTrace.Current?.Step("匹配微信商户配置");
         var groups = _paymentChannelFactory.GetOptionSettings("wechat").OfType<WechatPayOptionSetting>()
             .GroupBy(s => new { s.WechatPayAppId, s.WechatPayMerchantId }).ToList();
         foreach (var setting in groups.Select(group => group.First()))
         {
             try
             {
+                ClientRequestTrace.Current?.Step("获取微信支付客户端");
                 var client = await WechatTenpayClientFactory.GetClientAsync(setting);
+                ClientRequestTrace.Current?.Step("校验微信通知签名");
                 var verifyResult = client.VerifyEventSignature(timestamp, nonce, callbackJson, signature, serialNumber);
                 if (!verifyResult.Result)
                 {
-                    LogHelper.Warning($"微信支付回调验签失败（候选配置） - merchant:{setting.WechatPayMerchantId}, error:{verifyResult.Error?.Message}");
+                    LogHelper.Warning($"微信支付回调验签失败（候选配置） - merchant:{setting.WechatPayMerchantId}");
                     continue;
                 }
 
@@ -77,7 +83,7 @@ public partial class GamePlayerOrderController
             }
             catch (Exception ex)
             {
-                LogHelper.Warning($"微信支付回调验签异常（候选配置） - merchant:{setting.WechatPayMerchantId}, error:{ex.Message}");
+                LogHelper.Warning($"微信支付回调验签异常（候选配置） - merchant:{setting.WechatPayMerchantId}, error:{ex.GetType().Name}");
             }
         }
 
@@ -100,6 +106,7 @@ public partial class GamePlayerOrderController
         {
             try
             {
+                ClientRequestTrace.Current?.Step("解密微信交易资源");
                 var decryptor = clients.TryGetValue(setting, out var existing) ? existing : await WechatTenpayClientFactory.GetClientAsync(setting);
                 resource = decryptor.DecryptEventResource<TransactionResource>(callbackEvent);
                 if (resource == null)
@@ -143,7 +150,9 @@ public partial class GamePlayerOrderController
 
         using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5)))
         {
+            ClientRequestTrace.Current?.Step("查询渠道订单");
             var gamePlayerOrder = await PRepository.GetSingleAsync(m => m.Id == orderId, cts.Token);
+            ClientRequestTrace.Current?.Step("核对回调订单归属");
             if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gamePlayerOrder))
             {
                 LogHelper.InfoConsole($"订单信息找不到 - {orderId}");
@@ -151,6 +160,7 @@ public partial class GamePlayerOrderController
             }
 
             // 金额、币种与归属交给统一支付确认核心精确核对（微信回调 total 为分，币种在 amount.currency）。
+            ClientRequestTrace.Current?.Step("查询支付角色");
             var gamePlayerEntity = await _gamePlayerService.GetAsync(m => m.Id == long.Parse(gamePlayerOrder.PlayerId));
             if (gamePlayerEntity == null)
             {
@@ -158,6 +168,7 @@ public partial class GamePlayerOrderController
                 return WechatPayFail("角色不存在");
             }
 
+            ClientRequestTrace.Current?.Step("解析回调分包");
             var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
             if (package == null)
             {
@@ -179,6 +190,7 @@ public partial class GamePlayerOrderController
             GamePlayerOrderPaymentOutcome outcome;
             try
             {
+                ClientRequestTrace.Current?.Step("确认渠道支付");
                 outcome = await _paymentService.ConfirmPaidAsync(package.ApplicationId, gamePlayerOrder.Environment ?? string.Empty, fact);
             }
             catch (ArgumentException)
@@ -206,6 +218,7 @@ public partial class GamePlayerOrderController
     /// </summary>
     private static ContentResult WechatPaySuccess()
     {
+        ClientRequestTrace.Current?.Write("微信支付应答=成功");
         return new ContentResult
         {
             StatusCode = StatusCodes.Status200OK,
@@ -219,6 +232,7 @@ public partial class GamePlayerOrderController
     /// </summary>
     private static ContentResult WechatPayFail(string message)
     {
+        ClientRequestTrace.Current?.Write($"微信支付应答=失败 原因={message}");
         return new ContentResult
         {
             StatusCode = StatusCodes.Status500InternalServerError,

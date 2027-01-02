@@ -15,6 +15,7 @@ public static class MiddlewareResponseWriter
     /// <param name="result">已构造的信封。</param>
     public static async Task WriteEnvelopeAsync<T>(HttpContext context, int statusCode, HttpJsonResultData<T> result)
     {
+        ClientRequestTrace.Current?.Step("写入中间件响应", $"HTTP={statusCode} code={result.Code}");
         context.Response.StatusCode = statusCode;
         context.Response.ContentType = "application/json";
         await context.Response.WriteAsync(JsonHelper.Serialize(result, Serialization.HostJsonContract.Envelope));

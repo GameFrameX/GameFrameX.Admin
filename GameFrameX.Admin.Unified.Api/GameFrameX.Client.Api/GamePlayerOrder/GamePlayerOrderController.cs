@@ -1,3 +1,4 @@
+using GameFrameX.Core.Logging;
 using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
@@ -79,17 +80,20 @@ public partial class GamePlayerOrderController : BaseController<GamePlayerOrderE
     /// <returns>投递结果 / Delivery result</returns>
     private async Task<HttpJsonResultData<BaseOperationAckResponse>> SendOutGoods(GamePlayerOrderEntity gamePlayerOrder)
     {
+        ClientRequestTrace.Current?.Step("投递订单发货", $"OrderId={gamePlayerOrder.OrderId}");
         return ToAck(await _fulfillmentDispatcher.DeliverAsync(gamePlayerOrder.Id));
     }
 
     /// <summary>渠道退款通知的本地入账：登记退款意图并按订单来源作废或扣回。</summary>
     private async Task<HttpJsonResultData<BaseOperationAckResponse>> RefundOrderAsync(long orderId, string reason)
     {
+        ClientRequestTrace.Current?.Step("登记渠道退款", $"订单主键={orderId}");
         return ToAck(await _refundService.RecordChannelRefundAsync(orderId, reason));
     }
 
     private static HttpJsonResultData<BaseOperationAckResponse> ToAck(FulfillmentResult result)
     {
+        ClientRequestTrace.Current?.Write($"履约已落定={result.IsSettled}");
         return result.IsSettled
             ? HttpJsonResultData<BaseOperationAckResponse>.Success()
             : HttpJsonResultData<BaseOperationAckResponse>.Error(GamePlayerOrderOperationErrorCode.OperationFailed, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.OperationFailed));

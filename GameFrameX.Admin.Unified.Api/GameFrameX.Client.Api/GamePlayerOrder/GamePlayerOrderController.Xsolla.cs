@@ -1,3 +1,4 @@
+using GameFrameX.Core.Logging;
 using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Core.Service.Application;
@@ -31,6 +32,7 @@ public partial class GamePlayerOrderController
     {
         using (var reader = new StreamReader(Request.Body, Encoding.UTF8))
         {
+            ClientRequestTrace.Current?.Step("读取 Xsolla 通知");
             var body = await reader.ReadToEndAsync();
             var authorization = Request.Headers.Authorization;
             if (authorization.Count <= 0)
@@ -43,6 +45,7 @@ public partial class GamePlayerOrderController
 
             var signature = authorization[0]?.Replace("Signature ", string.Empty).Trim();
 
+            ClientRequestTrace.Current?.Step("匹配 Xsolla 配置并验签");
             var xsollaPayOptionSetting = CallbackVersions.Accept(HttpContext, _paymentChannelFactory.GetOptionSettings("xsolla")
                 .OfType<XsollaPayOptionSetting>()
                 .Where(setting =>
@@ -68,7 +71,9 @@ public partial class GamePlayerOrderController
                         if (userValidationInput != null && long.TryParse(userValidationInput.User.Id, out var userId))
                         {
                             // 用户验证
+                            ClientRequestTrace.Current?.Step("查询支付角色");
                             var gamePlayerEntity = await _gamePlayerService.GetAsync(m => m.Id == userId);
+                            ClientRequestTrace.Current?.Step("解析回调分包");
                             var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
                             if (gamePlayerEntity == null || package == null
                                                          || !await ApplicationResourceQuery.ContainsAreaAsync(PRepository.AsSugarClient(), package.ApplicationId, gamePlayerEntity.AreaId))
@@ -95,6 +100,7 @@ public partial class GamePlayerOrderController
                         if (xsollaWebHookOrderPaidInput != null && long.TryParse(xsollaWebHookOrderPaidInput.User.ExternalId, out var userId))
                         {
                             // 用户验证
+                            ClientRequestTrace.Current?.Step("查询支付角色");
                             var gamePlayerEntity = await _gamePlayerService.GetAsync(m => m.Id == userId);
                             if (gamePlayerEntity == null)
                             {
@@ -109,7 +115,9 @@ public partial class GamePlayerOrderController
                                 return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                             }
 
+                            ClientRequestTrace.Current?.Step("查询渠道订单");
                             var gamePlayerOrder = await PRepository.GetSingleAsync(m => m.Id == localOrderId);
+                            ClientRequestTrace.Current?.Step("核对回调订单归属");
                             if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gamePlayerOrder)
                                 || gamePlayerOrder.PayChannel != "xsolla"
                                 || gamePlayerOrder.IsSandbox == true != (xsollaWebHookOrderPaidInput.Order.Mode != "default")
@@ -129,6 +137,7 @@ public partial class GamePlayerOrderController
                                 return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                             }
 
+                            ClientRequestTrace.Current?.Step("解析回调分包");
                             var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
                             if (package == null)
                             {
@@ -152,6 +161,7 @@ public partial class GamePlayerOrderController
                             GamePlayerOrderPaymentOutcome outcome;
                             try
                             {
+                                ClientRequestTrace.Current?.Step("确认渠道支付");
                                 outcome = await _paymentService.ConfirmPaidAsync(package.ApplicationId, gamePlayerOrder.Environment ?? string.Empty, fact);
                             }
                             catch (ArgumentException)
@@ -197,6 +207,7 @@ public partial class GamePlayerOrderController
                     case "order_canceled":
                     case "order_cancelled":
                     {
+                        ClientRequestTrace.Current?.Step("处理 Xsolla 取消通知");
                         return await HandleXsollaCancellationAsync(body, xsollaWebHook.NotificationType);
                     }
                     // 订阅 付款
@@ -224,6 +235,7 @@ public partial class GamePlayerOrderController
                                 return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                             }
 
+                            ClientRequestTrace.Current?.Step("查询渠道订单");
                             var gamePlayerOrder = await PRepository.GetSingleAsync(m => m.Id == id && m.ProviderTransactionId == refundOrderId && m.PayChannel == "xsolla");
                             if (gamePlayerOrder != null && !await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gamePlayerOrder))
                             {
@@ -259,6 +271,7 @@ public partial class GamePlayerOrderController
             return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
         }
 
+        ClientRequestTrace.Current?.Step("查询渠道订单");
         var gamePlayerOrder = await PRepository.GetSingleAsync(m => m.Id == id && m.ProviderTransactionId == orderId && m.PayChannel == "xsolla");
         if (gamePlayerOrder != null && !await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gamePlayerOrder))
         {

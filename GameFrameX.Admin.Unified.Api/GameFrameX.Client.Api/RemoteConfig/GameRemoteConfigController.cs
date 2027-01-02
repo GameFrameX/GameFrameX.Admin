@@ -1,3 +1,4 @@
+using GameFrameX.Core.Logging;
 using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Client.Api.Services.RemoteConfig;
 using GameFrameX.Entity.Business.Game.RemoteConfig;
@@ -34,6 +35,7 @@ public class GameRemoteConfigController : BaseController<GameAppRemoteConfigEnti
     [HttpPost]
     public async Task<HttpJsonResultData<RemoteConfigResponse>> GetInfo([FromBody] RemoteConfigRequest remoteConfigRequest)
     {
+        ClientRequestTrace.Current?.Step("匹配远程配置");
         var gameRemoteConfig = await _deliveryService.MatchAsync(new RemoteConfigDeliveryRequest
         {
             Platform = remoteConfigRequest.Platform,
@@ -58,6 +60,7 @@ public class GameRemoteConfigController : BaseController<GameAppRemoteConfigEnti
                         ?? "0.0.0.0";
         if (Ip2LocationManager.IsEnabled)
         {
+            ClientRequestTrace.Current?.Step("查询地域信息");
             var oIpResult = await Ip2LocationManager.Ip2Location.IPQueryAsync(ipaddress);
             switch (oIpResult.Status)
             {

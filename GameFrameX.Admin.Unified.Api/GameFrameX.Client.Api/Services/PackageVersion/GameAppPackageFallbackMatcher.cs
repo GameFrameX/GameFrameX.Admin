@@ -1,3 +1,4 @@
+using GameFrameX.Core.Logging;
 using System.Linq.Expressions;
 using GameFrameX.Entity.Base;
 
@@ -55,6 +56,7 @@ public abstract class GameAppPackageFallbackMatcher<TRequest, TEntity> : IFallba
     /// <returns>匹配的实体，如果未找到则返回 null</returns>
     public async Task<TEntity?> MatchAsync(TRequest request)
     {
+        ClientRequestTrace.Current?.Step("解析版本所属应用");
         var applicationId = Resolver.ResolveApplicationId(request.PackageName);
         if (!applicationId.HasValue)
         {
@@ -62,16 +64,19 @@ public abstract class GameAppPackageFallbackMatcher<TRequest, TEntity> : IFallba
         }
 
         // 第1轮：原始包名匹配
+        ClientRequestTrace.Current?.Step("匹配分包版本");
         var result = await TryMatchWithFallbackAsync(request, applicationId.Value);
 
         // 第2轮：母包包名匹配
         if (result == null)
         {
+            ClientRequestTrace.Current?.Step("解析母包");
             var masterName = Resolver.Resolve(request.PackageName, applicationId.Value);
             if (!string.IsNullOrEmpty(masterName) && masterName != request.PackageName)
             {
                 // 创建新的请求对象，使用母包包名
                 var masterRequest = CloneRequestWithPackage(request, masterName);
+                ClientRequestTrace.Current?.Step("回退主包匹配");
                 result = await TryMatchWithFallbackAsync(masterRequest, applicationId.Value);
             }
         }
@@ -85,34 +90,40 @@ public abstract class GameAppPackageFallbackMatcher<TRequest, TEntity> : IFallba
     protected virtual async Task<TEntity?> TryMatchWithFallbackAsync(TRequest request, long applicationId)
     {
         // 第1级: 完全匹配所有参数
+        ClientRequestTrace.Current?.Step("精确匹配版本");
         var result = await FindAsync(BuildExactPredicates(request), applicationId);
         // 第2级: 默认语言
         if (result == null)
         {
+            ClientRequestTrace.Current?.Step("回退默认语言");
             result = await FindAsync(BuildPredicatesWithDefaultLanguage(request), applicationId);
         }
 
         // 第3级: 默认语言 + 默认渠道（或请求渠道）
         if (result == null)
         {
+            ClientRequestTrace.Current?.Step("回退默认渠道");
             result = await FindAsync(BuildPredicatesWithDefaultChannel(request), applicationId);
         }
 
         // 第4级: 默认版本
         if (result == null)
         {
+            ClientRequestTrace.Current?.Step("回退默认版本");
             result = await FindAsync(BuildPredicatesWithDefaultVersion(request), applicationId);
         }
 
         // 第5级: 默认包名
         if (result == null)
         {
+            ClientRequestTrace.Current?.Step("回退默认包");
             result = await FindAsync(BuildPredicatesWithDefaultPackage(request), applicationId);
         }
 
         // 第6级: 默认平台
         if (result == null)
         {
+            ClientRequestTrace.Current?.Step("回退默认平台");
             result = await FindAsync(BuildPredicatesWithDefaultPlatform(request), applicationId);
         }
 

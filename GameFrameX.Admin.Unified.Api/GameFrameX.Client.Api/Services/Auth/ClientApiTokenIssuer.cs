@@ -1,3 +1,4 @@
+using GameFrameX.Core.Logging;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
@@ -92,6 +93,7 @@ public sealed class ClientApiTokenIssuer
         string? signingKey;
         if (_database == null)
         {
+            ClientRequestTrace.Current?.Step("读取会话令牌策略");
             signingKey = (await _optionsProvider.GetTokenPolicyAsync()).SigningKey;
         }
         else
@@ -113,10 +115,12 @@ public sealed class ClientApiTokenIssuer
             Entity.Business.ClientApiConfig.ClientApiPolicyEntity? row;
             if (candidateApplication > 0)
             {
+                ClientRequestTrace.Current?.Step("查询指定应用的会话配置");
                 row = await query.Where(x => x.ApplicationId == candidateApplication).OrderByDescending(x => x.Id).FirstAsync();
             }
             else
             {
+                ClientRequestTrace.Current?.Step("查找唯一会话配置");
                 var rows = await query.Take(2).ToListAsync();
                 row = rows.Count == 1 ? rows[0] : null;
             }
@@ -141,6 +145,7 @@ public sealed class ClientApiTokenIssuer
             IssuerSigningKey = CreateSecurityKey(signingKey),
             ClockSkew = TimeSpan.FromSeconds(10)
         };
+        ClientRequestTrace.Current?.Step("验证令牌签名与有效期");
         var result = await _handler.ValidateTokenAsync(token, parameters);
         var expired = distinguishExpiration && !result.IsValid && result.Exception is SecurityTokenExpiredException;
         if (expired)
@@ -149,6 +154,7 @@ public sealed class ClientApiTokenIssuer
             parameters.LifetimeValidator = (start, end, _, policy) =>
                 end.HasValue && end.Value < DateTime.UtcNow - policy.ClockSkew &&
                 (!start.HasValue || start.Value <= end.Value);
+            ClientRequestTrace.Current?.Step("复核过期令牌身份");
             result = await _handler.ValidateTokenAsync(token, parameters);
         }
 

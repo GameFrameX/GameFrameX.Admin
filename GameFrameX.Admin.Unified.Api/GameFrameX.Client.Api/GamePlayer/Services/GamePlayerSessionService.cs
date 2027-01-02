@@ -1,3 +1,4 @@
+using GameFrameX.Core.Logging;
 using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Client.Api.GamePlayer.Dto;
 using System.Security.Claims;
@@ -155,6 +156,7 @@ public sealed class GamePlayerSessionService
     private async Task<IResult> ExecuteAsync(GameLoginIdentityEntity identity, string scope, Operation operation, long? requested,
         string? name, HttpContext context)
     {
+        ClientRequestTrace.Current?.Step("校验角色操作参数");
         if (!ValidSelection(operation, requested))
         {
             return ClientApiEnvelope.BadRequest();
@@ -174,6 +176,7 @@ public sealed class GamePlayerSessionService
         // 同角色改名在进程内串行：在读角色快照之前取槽，使行版本前置条件建立在同一串行序列之内。
         // 只缩小窗口；多实例或绕过本进程的写入仍由 SaveNameAsync 的行版本前置条件兜底。
         var gate = RenameGates[(int)(requested!.Value & (RenameGateCount - 1))];
+        ClientRequestTrace.Current?.Step("等待角色改名锁");
         await gate.WaitAsync(context.RequestAborted);
         try
         {
@@ -190,13 +193,16 @@ public sealed class GamePlayerSessionService
     {
         var account = identity.UserId;
         var application = identity.ApplicationId;
+        ClientRequestTrace.Current?.Step("解析登录区服");
         var areaId = await GameFrameX.Core.Service.Application.ApplicationResourceQuery.LoginAreaAsync(database, application, identity.PackageId);
         if (areaId <= 0)
         {
             return ClientApiEnvelope.Unavailable();
         }
 
+        ClientRequestTrace.Current?.Step("校验区服应用归属");
         await new ApplicationRuntimeResolver(database).RequireAsync(context, identity.PackageId, areaId);
+        ClientRequestTrace.Current?.Step("查询区服状态");
         var area = await database.Queryable<GameAreaEntity>().SingleAsync(row => row.Id == areaId && row.ApplicationId == application);
         if (area == null || area.ServerStatus != GameServerStatus.Online)
         {
@@ -204,11 +210,13 @@ public sealed class GamePlayerSessionService
         }
 
         // 单分包固定区服。停用、删除或仅有其他区角色时禁止把不可用误判为首次注册。
+        ClientRequestTrace.Current?.Step("查询账号角色");
         var players = await database.Queryable<GamePlayerEntity>().ClearFilter()
             .Where(row => row.UserId == account && SqlFunc.Subqueryable<GameAreaEntity>()
                 .Where(server => server.Id == row.AreaId && server.ApplicationId == application).Any())
             .OrderBy(row => row.Id).ToListAsync();
         var available = players.Where(row => row.AreaId == areaId && row.IsEnabled == true && row.IsDeleted == false && row.Id > 0).ToArray();
+        ClientRequestTrace.Current?.Write($"角色数={players.Count} 可用数={available.Length}");
         if (players.Count != 0 && available.Length == 0)
         {
             return ClientApiEnvelope.Rejected(StatusCodes.Status409Conflict, GamePlayerErrorCode.PlayerBanned);
@@ -250,6 +258,7 @@ public sealed class GamePlayerSessionService
             return ClientApiEnvelope.Forbidden();
         }
 
+        ClientRequestTrace.Current?.Step("检查角色处罚");
         if (await IsBannedAsync(application, areaId, selected.Id, DateTimeOffset.UtcNow.ToUnixTimeSeconds()))
         {
             return ClientApiEnvelope.Rejected(StatusCodes.Status403Forbidden, GamePlayerErrorCode.PlayerBanned);
@@ -257,7 +266,9 @@ public sealed class GamePlayerSessionService
 
         if (operation == Operation.ChangeName)
         {
+            ClientRequestTrace.Current?.Step("准备改名请求");
             var outcome = await RenameAsync(area, selected, newName!, context.RequestAborted);
+            ClientRequestTrace.Current?.Write($"改名结果={outcome}");
             if (outcome == RenameOutcome.VersionConflict)
             {
                 return ClientApiEnvelope.Rejected(StatusCodes.Status409Conflict, CommonErrorCode.ConcurrencyConflict);
@@ -266,6 +277,7 @@ public sealed class GamePlayerSessionService
             return outcome == RenameOutcome.Renamed ? DetailResult(account, areaId, selected) : ClientApiEnvelope.Unavailable();
         }
 
+        ClientRequestTrace.Current?.Step("签发角色登录票据");
         var token = await SignAsync(identity, scope, areaId, selected.Id, Guid.NewGuid().ToString("N"));
         return ClientApiEnvelope.Success(new GamePlayerLoginResponse(account.ToString(), areaId.ToString(), selected.Id.ToString(), token));
     }
@@ -337,6 +349,7 @@ public sealed class GamePlayerSessionService
     {
         var endpoint = BuildPlayerEndpoint(area, ChangeNameAction);
 
+        ClientRequestTrace.Current?.Step("请求游戏服改名");
         using (var client = clients.CreateClient(nameof(GamePlayerSessionService)))
         using (var content = new StringContent(JsonHelper.Serialize(new PlayerChangeNameRequest(player.Id, name), JsonSerializerOptions.Default),
                    System.Text.Encoding.UTF8, "application/json"))
@@ -349,7 +362,9 @@ public sealed class GamePlayerSessionService
             }
 
             // 不靠反序列化异常冒泡：零字节、非 JSON、code 缺失或类型不符、data 形态不符、名称不符都显式判为未接受。
+            ClientRequestTrace.Current?.Step("读取改名回执");
             var verdict = JudgeRenameReceipt(await response.Content.ReadAsStringAsync(cancellation), name);
+            ClientRequestTrace.Current?.Write($"改名回执={verdict}");
             if (verdict != RenameReceiptVerdict.Accepted)
             {
                 LogHelper.Warning($"GamePlayer ChangeName 游戏服回执非成功 verdict={verdict} playerId={player.Id} areaId={player.AreaId}");
@@ -357,6 +372,7 @@ public sealed class GamePlayerSessionService
             }
         }
 
+        ClientRequestTrace.Current?.Step("保存角色名称");
         return await SaveNameAsync(player, name);
     }
 
@@ -457,6 +473,7 @@ public sealed class GamePlayerSessionService
         catch (Exception failure) when (failure is HttpRequestException ||
                                         (failure is OperationCanceledException && !cancellation.IsCancellationRequested))
         {
+            ClientRequestTrace.Current?.Failure(failure);
             return null;
         }
     }
@@ -496,12 +513,15 @@ public sealed class GamePlayerSessionService
         var endpoint = BuildPlayerEndpoint(area, RegistrationAction);
 
         var requestId = Guid.NewGuid().ToString("N");
+        ClientRequestTrace.Current?.Step("签发注册票据");
         var ticket = await SignAsync(identity, scope, area.Id, null, requestId);
+        ClientRequestTrace.Current?.Step("请求游戏服注册角色");
         using (var client = clients.CreateClient(nameof(GamePlayerSessionService)))
         using (var content = new StringContent(JsonHelper.Serialize(new { Ticket = ticket }, JsonSerializerOptions.Default), System.Text.Encoding.UTF8, "application/json"))
         using (var response = await client.PostAsync(endpoint, content, cancellation))
         {
             response.EnsureSuccessStatusCode();
+            ClientRequestTrace.Current?.Step("读取注册回执");
             var json = await response.Content.ReadAsStringAsync(cancellation);
             var result = JsonHelper.Deserialize<RegistrationResponse>(json, JsonSerializerOptions.Default);
             if (result == null || result.AccountId != identity.UserId.ToString() || result.AreaId != area.Id.ToString() ||
@@ -518,6 +538,7 @@ public sealed class GamePlayerSessionService
             };
             try
             {
+                ClientRequestTrace.Current?.Step("保存注册角色");
                 await database.Insertable(registration).ExecuteCommandAsync();
             }
             catch (Exception failure) when (GamePlayerOrderStorage.IsUniqueViolation(failure))
@@ -525,6 +546,7 @@ public sealed class GamePlayerSessionService
                 // 并发或提交后丢包时，必须从主库重新核对同一个角色的归属。
             }
 
+            ClientRequestTrace.Current?.Step("重读注册角色");
             return await database.Queryable<GamePlayerEntity>().SingleAsync(row => row.Id == player &&
                                                                                    row.UserId == identity.UserId && row.AreaId == area.Id && row.IsEnabled == true && row.IsDeleted == false);
         }

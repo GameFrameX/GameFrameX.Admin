@@ -63,8 +63,9 @@ public sealed class GameSessionLogin
 
     internal async Task<IResult> LoginAsync(HttpContext context, GameAccountLoginRequest request)
     {
-        using (var trace = new GameLoginTrace(context.TraceIdentifier, request.PackageId))
+        using (var localTrace = ClientRequestTrace.Current == null ? new ClientRequestTrace(context.TraceIdentifier, "GameAccount.Login") : null)
         {
+            var trace = ClientRequestTrace.Current!;
             var credential = request.Credential;
             var codeLength = credential.ValueKind == JsonValueKind.Object &&
                              credential.TryGetProperty(nameof(WeChatMiniGameLoginProvider.Parameters.Code), out var code) &&
@@ -72,7 +73,7 @@ public sealed class GameSessionLogin
             var channel = ApplicationLoginSettings.ValidName(request.Channel) ? request.Channel : "无效";
             var provider = ApplicationLoginSettings.ValidName(request.Provider) ? request.Provider : "无效";
             var purpose = request.Purpose switch { null => "游戏会话", "player-order" => "player-order", _ => "无效" };
-            trace.Write($"请求 POST /api/GameAccount/Login Channel={channel} Provider={provider} Purpose={purpose} Credential={credential.ValueKind} Code长度={codeLength} 请求字节={context.Request.ContentLength} 已验签={context.Items.ContainsKey(ApplicationRuntimeResolver.VerifiedSignatureKeyItem)}");
+            trace.Write($"请求 POST /api/GameAccount/Login PackageId={request.PackageId} Channel={channel} Provider={provider} Purpose={purpose} Credential={credential.ValueKind} Code长度={codeLength} 请求字节={context.Request.ContentLength} 已验签={context.Items.ContainsKey(ApplicationRuntimeResolver.VerifiedSignatureKeyItem)}");
             try
             {
                 var result = await ProcessLoginAsync(context, request);
@@ -80,12 +81,12 @@ public sealed class GameSessionLogin
                 var response = (result as IValueHttpResult)?.Value;
                 var summary = response switch
                 {
-                    HttpJsonResultData<BaseOperationAckResponse> error => $"code={error.Code} message={error.Message} data=null",
+                    HttpJsonResultData<BaseOperationAckResponse> error => $"code={error.Code} data=null",
                     HttpJsonResultData<GameAccountLoginResponse> login => $"code={login.Code} ApplicationId={login.Data?.ApplicationId} AccountId={login.Data?.AccountId} ExpireTime={login.Data?.ExpireTime} AccessToken长度={login.Data?.AccessToken?.Length} 已签发会话密钥={login.Data?.SessionKeySecret != null}",
                     HttpJsonResultData<GamePlayerOrderAuthorizeResponse> order => $"code={order.Code} 已返回订单授权={order.Data != null}",
                     _ => "无响应摘要"
                 };
-                trace.Write($"响应 HTTP={status} {summary}");
+                trace.Write($"登录结果 HTTP={status} {summary}");
                 return result;
             }
             catch (Exception exception)
@@ -132,7 +133,7 @@ public sealed class GameSessionLogin
             return ClientApiEnvelope.BadRequest();
         }
 
-        GameLoginTrace.Current?.Step("订单身份授权");
+        ClientRequestTrace.Current?.Step("订单身份授权");
         var authorization = context.RequestServices.GetRequiredService<GamePlayerOrderAuthorizationService>();
         return ClientApiEnvelope.Json(await authorization.AuthorizeAsync(context, request.PackageId, credential));
     }
@@ -140,6 +141,7 @@ public sealed class GameSessionLogin
     internal Task<IResult> AuthorizePlayerAsync(HttpContext context, long packageId, string channel,
         Func<GameLoginIdentityEntity, string, Task<IResult>> action)
     {
+        ClientRequestTrace.Current?.Step("检查玩家 Bearer", $"PackageId={packageId}");
         var header = context.Request.Headers.Authorization.ToString();
         if (!header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
         {
@@ -160,7 +162,7 @@ public sealed class GameSessionLogin
         Func<GameLoginIdentityEntity, string, Task<IResult>>? action)
     {
         context.Response.Headers.CacheControl = "no-store";
-        var trace = GameLoginTrace.Current;
+        var trace = ClientRequestTrace.Current;
         trace?.Step("校验登录参数");
         try
         {
@@ -181,11 +183,11 @@ public sealed class GameSessionLogin
             }
 
             var application = distribution.ApplicationId;
-            trace?.Step("查询启用应用", $"ApplicationId={application} LoginGrants={distribution.LoginGrants} WeChatLoginSourceId={distribution.WeChatLoginSourceId}");
+            trace?.Step("查询启用应用", $"ApplicationId={application} WeChatLoginSourceId={distribution.WeChatLoginSourceId}");
             var ownerSettings = await database.Queryable<ApplicationEntity>()
                 .FirstAsync(item => item.Id == application && item.IsEnabled == true && item.IsDeleted == false);
             var enabled = ApplicationLoginSettings.Read(ownerSettings?.LoginProviders);
-            trace?.Step("解析分包登录配置", $"应用存在={ownerSettings != null} LoginProviders={ownerSettings?.LoginProviders} WeChatLoginSources={ownerSettings?.WeChatLoginSources} 配置长度={distribution.LoginConfiguration?.Length}");
+            trace?.Step("解析分包登录配置", $"应用存在={ownerSettings != null} 登录方式数={enabled.Length} 配置长度={distribution.LoginConfiguration?.Length}");
             var snapshot = LoginConfigurationSnapshot.Read(distribution.LoginConfiguration);
             var credentials = snapshot.Entries.GetValueOrDefault($"{channel}:{WeChatMiniGameLoginProvider.ProviderName}");
             var sourceId = credentials == null ? distribution.WeChatLoginSourceId.GetValueOrDefault() : credentials.SourcePackageId.GetValueOrDefault();
@@ -248,6 +250,7 @@ public sealed class GameSessionLogin
             var platform = proof.PlatformId;
             if (principal != null)
             {
+                trace?.Step("校验会话来源授权");
                 var parts = principal.SessionKeyId!.Split('.');
                 source = parts.Length == 3 ? parts[2] : string.Empty;
                 if (!ApplicationLoginSettings.ValidName(source) || source == SessionLoginProvider.ProviderName || !Allowed(source) ||
@@ -256,6 +259,7 @@ public sealed class GameSessionLogin
                     return ClientApiEnvelope.Unauthorized();
                 }
 
+                trace?.Step("解析会话来源平台");
                 platform = Resolve(original).GetPlatformId(application, package);
             }
 
@@ -278,6 +282,7 @@ public sealed class GameSessionLogin
                     return ClientApiEnvelope.Unauthorized();
                 }
 
+                trace?.Step("查询会话账号绑定");
                 binding = await FindAsync(subject);
                 if (binding == null || binding.UserId != principal.UserId)
                 {
@@ -449,10 +454,10 @@ public sealed class GameSessionLogin
                 try
                 {
                     var result = await write();
-                    GameLoginTrace.Current?.Step("校验账号事务快照");
+                    ClientRequestTrace.Current?.Step("校验账号事务快照");
                     await ParentSnapshots.ConfirmPendingAsync(database);
                     committing = true;
-                    GameLoginTrace.Current?.Step("提交账号事务");
+                    ClientRequestTrace.Current?.Step("提交账号事务");
                     await database.Ado.CommitTranAsync();
                     return result;
                 }
@@ -474,7 +479,7 @@ public sealed class GameSessionLogin
 
     private Task<GameLoginIdentityEntity> FindAsync(string digest)
     {
-        GameLoginTrace.Current?.Step("查询登录绑定");
+        ClientRequestTrace.Current?.Step("查询登录绑定");
         return database.Queryable<GameLoginIdentityEntity>().ClearFilter().SingleAsync(row => row.SubjectDigest == digest);
     }
 
@@ -502,15 +507,15 @@ public sealed class GameSessionLogin
 
     private async Task<GameLoginIdentityEntity> CreateAsync(long application, long package, string digest, string payer, string? applicationName, long? existingUserId)
     {
-        GameLoginTrace.Current?.Step("开启绑定事务");
+        ClientRequestTrace.Current?.Step("开启绑定事务");
         await database.Ado.BeginTranAsync();
         try
         {
-            GameLoginTrace.Current?.Step("匹配已有支付账号");
+            ClientRequestTrace.Current?.Step("匹配已有支付账号");
             var owner = existingUserId ?? await PaymentOwnerAsync(application, payer, applicationName);
             if (owner == null)
             {
-                GameLoginTrace.Current?.Step("注册游戏账号");
+                ClientRequestTrace.Current?.Step("注册游戏账号");
                 var account = await GameAccountController.RegisterIdentityAsync(users, new GameAccountGuestRegisterRequest
                 {
                     UserName = Guid.NewGuid().ToString("N"), Password = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)), PackageId = package
@@ -518,7 +523,7 @@ public sealed class GameSessionLogin
                 owner = account.Id;
             }
 
-            GameLoginTrace.Current?.Step("写入登录绑定", $"UserId={owner}");
+            ClientRequestTrace.Current?.Step("写入登录绑定", $"UserId={owner}");
             var identity = new GameLoginIdentityEntity
             {
                 ApplicationId = application, PackageId = package, SubjectDigest = digest, UserId = owner.Value,
@@ -529,14 +534,14 @@ public sealed class GameSessionLogin
                 throw new InvalidOperationException();
             }
 
-            GameLoginTrace.Current?.Step("提交绑定事务");
+            ClientRequestTrace.Current?.Step("提交绑定事务");
             await database.Ado.CommitTranAsync();
             return identity;
         }
         catch (Exception failure)
         {
-            GameLoginTrace.Current?.Failure(failure);
-            GameLoginTrace.Current?.Step("回滚绑定事务");
+            ClientRequestTrace.Current?.Failure(failure);
+            ClientRequestTrace.Current?.Step("回滚绑定事务");
             await database.Ado.RollbackTranAsync();
             if (!GamePlayerOrderStorage.IsUniqueViolation(failure))
             {

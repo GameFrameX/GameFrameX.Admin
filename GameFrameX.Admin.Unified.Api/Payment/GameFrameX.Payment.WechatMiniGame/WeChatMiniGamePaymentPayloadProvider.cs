@@ -1,3 +1,4 @@
+using GameFrameX.Core.Logging;
 using GameFrameX.Foundation.Json;
 using System.Globalization;
 using System.Text.Json;
@@ -61,12 +62,14 @@ public sealed class WeChatMiniGamePaymentPayloadProvider : IPurchasePaymentPaylo
     /// <returns>包含 version、channel、mode、productId、outTradeNo、signData、paySig、signature 的 JSON 对象；渠道不可用时为 null / A JSON object holding version, channel, mode, productId, outTradeNo, signData, paySig and signature, or null when the channel is unavailable</returns>
     public async Task<JsonElement?> CreatePayloadAsync(PurchasePaymentOrder order, HttpClient httpClient, CancellationToken cancellationToken)
     {
+        ClientRequestTrace.Current?.Step("读取订单绑定的支付版本");
         var options = _optionsProvider.FindBound(order.ApplicationId, order.SourcePackageId, order.EffectivePackageId, order.Environment, order.PaymentConfigVersionId);
         if (options == null || !options.IsUsable())
         {
             return null;
         }
 
+        ClientRequestTrace.Current?.Step("解析付款账号");
         long userId;
         // 订单账号必须是纯数字的玩家主键，才能据此定位会话。
         if (!long.TryParse(order.AccountId, NumberStyles.None, CultureInfo.InvariantCulture, out userId))
@@ -74,8 +77,10 @@ public sealed class WeChatMiniGamePaymentPayloadProvider : IPurchasePaymentPaylo
             return null;
         }
 
+        ClientRequestTrace.Current?.Step("复查载荷签发会话");
         var session = await _sessionStore.FindLatestAsync(order.ApplicationId, order.SourcePackageId, options.AppId, userId, cancellationToken);
         // 仅支持人民币；没有有效会话或 openid 时无法计算用户登录态签名。
+        ClientRequestTrace.Current?.Step("校验载荷会话和币种", $"会话存在={session != null} 人民币={order.Currency == "CNY"}");
         if (session == null || string.IsNullOrEmpty(session.OpenId) || string.IsNullOrEmpty(session.SessionKey) || order.Currency != "CNY")
             // 没有有效 session_key 时无法计算用户登录态签名：宁可让渠道不可用，也不让客户端带无效签名去支付。
         {
@@ -84,11 +89,13 @@ public sealed class WeChatMiniGamePaymentPayloadProvider : IPurchasePaymentPaylo
 
         var digest = WeChatMiniGameSignature.PayerDigest(options.AppId, session.OpenId);
         // 签发载荷前先把付款人摘要与商户作用域绑定到订单，绑定失败即视为渠道不可用。
+        ClientRequestTrace.Current?.Step("绑定订单付款人与商户");
         if (!await _binding.TryBindAsync(order, digest, options.MerchantScope, cancellationToken))
         {
             return null;
         }
 
+        ClientRequestTrace.Current?.Step("签发微信支付载荷");
         var signData = BuildSignData(options, order);
         var paySig = WeChatMiniGameSignature.ComputeClientPaySig(options.AppKey, signData);
         var signature = WeChatMiniGameSignature.ComputeClientSignature(session.SessionKey, signData);

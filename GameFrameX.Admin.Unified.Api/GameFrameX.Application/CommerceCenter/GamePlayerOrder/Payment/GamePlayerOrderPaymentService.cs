@@ -53,15 +53,18 @@ public sealed class GamePlayerOrderPaymentService : ITransientDependency
     /// <param name="environment">服务端交易环境 / Server trade environment</param>
     /// <param name="fact">渠道支付事实 / Channel payment fact</param>
     /// <returns>确认结果 / Confirmation result</returns>
-    public Task<GamePlayerOrderPaymentOutcome> ConfirmPaidAsync(long applicationId, string environment, GamePlayerOrderPaymentFact fact)
+    public async Task<GamePlayerOrderPaymentOutcome> ConfirmPaidAsync(long applicationId, string environment, GamePlayerOrderPaymentFact fact)
     {
         // 同一渠道交易的并发通知由 ux_game_player_order_channel_transaction 唯一索引仲裁：流水落库冲突时回滚重试，重试后按已登记的流水走幂等分支。
-        return OptimisticRetry.ExecuteAsync(() => ConfirmPaidCoreAsync(applicationId, environment, fact), GamePlayerOrderStorage.IsUniqueViolation);
+        var outcome = await OptimisticRetry.ExecuteAsync(() => ConfirmPaidCoreAsync(applicationId, environment, fact), GamePlayerOrderStorage.IsUniqueViolation);
+        ClientRequestTrace.Current?.Write($"支付确认={outcome.Result} 原因={outcome.Reason} OrderId={outcome.Order?.OrderId} 状态={outcome.Order?.Status}");
+        return outcome;
     }
 
     private async Task<GamePlayerOrderPaymentOutcome> ConfirmPaidCoreAsync(long applicationId, string environment, GamePlayerOrderPaymentFact fact)
     {
         var now = _clock.GetUtcNow().ToUnixTimeSeconds();
+        ClientRequestTrace.Current?.Step("开启支付确认事务");
         await _database.Ado.BeginTranAsync();
         try
         {
@@ -69,6 +72,7 @@ public sealed class GamePlayerOrderPaymentService : ITransientDependency
                 string.IsNullOrWhiteSpace(fact.OutTradeNo) || fact.Currency?.Length != 3 ||
                 (fact.AmountYuan == null && fact.AmountMinor <= 0) || fact.AmountYuan is <= 0 or > long.MaxValue / 100m)
             {
+                ClientRequestTrace.Current?.Step("回滚支付事务");
                 await _database.Ado.RollbackTranAsync();
                 return Reject(GamePlayerOrderPaymentRejectionReasons.FactInvalid, null, fact);
             }
@@ -78,6 +82,7 @@ public sealed class GamePlayerOrderPaymentService : ITransientDependency
                 var minor = yuan * 100m;
                 if (minor != decimal.Truncate(minor))
                 {
+                    ClientRequestTrace.Current?.Step("回滚支付事务");
                     await _database.Ado.RollbackTranAsync();
                     return Reject(GamePlayerOrderPaymentRejectionReasons.AmountFractional, null, fact);
                 }
@@ -85,11 +90,13 @@ public sealed class GamePlayerOrderPaymentService : ITransientDependency
                 fact = fact with { AmountMinor = (long)minor };
             }
 
+            ClientRequestTrace.Current?.Step("核对渠道流水幂等性");
             var repeated = await _database.Queryable<GamePlayerOrderChannelTransactionEntity>()
                 .Where(row => row.ApplicationId == applicationId && row.Environment == environment && row.Channel == fact.Channel && row.MerchantScope == fact.MerchantScope && row.ProviderTransactionId == fact.ProviderTransactionId)
                 .FirstAsync();
             if ((fact.Report != null || fact.ReceiptReplay) && repeated?.Result != ChannelTransactionResult.Confirmed)
             {
+                ClientRequestTrace.Current?.Step("回滚支付事务");
                 await _database.Ado.RollbackTranAsync();
                 return Reject(GamePlayerOrderPaymentRejectionReasons.FactInvalid, null, fact);
             }
@@ -97,6 +104,7 @@ public sealed class GamePlayerOrderPaymentService : ITransientDependency
             if (repeated != null && (repeated.Environment != environment || repeated.OutTradeNo != fact.OutTradeNo
                                                                          || repeated.AmountMinor != fact.AmountMinor || repeated.Currency != fact.Currency))
             {
+                ClientRequestTrace.Current?.Step("提交支付事务");
                 await _database.Ado.CommitTranAsync();
                 return new GamePlayerOrderPaymentOutcome { Result = ChannelTransactionResult.Conflict };
             }
@@ -126,6 +134,7 @@ public sealed class GamePlayerOrderPaymentService : ITransientDependency
                                   .ExecuteCommandAsync() == 1;
                 }
 
+                ClientRequestTrace.Current?.Step("提交支付事务");
                 await _database.Ado.CommitTranAsync();
                 if (!matches)
                     // 同一渠道交易已绑定的订单不再与本次事实一致（例如属于另一张订单）：不能按重复通知处理。
@@ -140,9 +149,11 @@ public sealed class GamePlayerOrderPaymentService : ITransientDependency
                 };
             }
 
+            ClientRequestTrace.Current?.Step("查找支付原单");
             var order = await FindOrderAsync(applicationId, environment, fact);
             if (order == null)
             {
+                ClientRequestTrace.Current?.Step("提交支付事务");
                 await _database.Ado.CommitTranAsync();
                 return new GamePlayerOrderPaymentOutcome { Result = ChannelTransactionResult.Unbound };
             }
@@ -157,6 +168,7 @@ public sealed class GamePlayerOrderPaymentService : ITransientDependency
                     await _intents.InsertPurchaseReviewAsync(order, FulfillmentReasons.CurrencyMissing, fact.RawPayloadJson, now);
                 }
 
+                ClientRequestTrace.Current?.Step("提交支付事务");
                 await _database.Ado.CommitTranAsync();
                 return Reject(rejection, order, fact);
             }
@@ -167,12 +179,16 @@ public sealed class GamePlayerOrderPaymentService : ITransientDependency
                 // 已付订单只接受同一交易的重复通知；另一笔交易命中同一单属于串单，隔离待查。
                 if (string.Equals(order.ProviderTransactionId, fact.ProviderTransactionId, StringComparison.Ordinal))
                 {
+                    ClientRequestTrace.Current?.Step("登记渠道流水");
                     await RecordTransactionAsync(applicationId, environment, fact, ChannelTransactionResult.Duplicate, order.Id);
+                    ClientRequestTrace.Current?.Step("提交支付事务");
                     await _database.Ado.CommitTranAsync();
                     return new GamePlayerOrderPaymentOutcome { Result = ChannelTransactionResult.Duplicate, Order = order };
                 }
 
+                ClientRequestTrace.Current?.Step("登记渠道流水");
                 await RecordTransactionAsync(applicationId, environment, fact, ChannelTransactionResult.Conflict, order.Id);
+                ClientRequestTrace.Current?.Step("提交支付事务");
                 await _database.Ado.CommitTranAsync();
                 return new GamePlayerOrderPaymentOutcome { Result = ChannelTransactionResult.Conflict, Order = order };
             }
@@ -193,6 +209,7 @@ public sealed class GamePlayerOrderPaymentService : ITransientDependency
                 claim = claim.Where(row => row.PaymentConfigVersionId == fact.RequiredConfigVersion && row.Status == GamePlayerOrderStatusEnum.Unpaid);
             }
 
+            ClientRequestTrace.Current?.Step("认领订单支付", $"OrderId={order.OrderId}");
             var affected = await claim
                 .SetColumns(row => new GamePlayerOrderEntity
                 {
@@ -217,6 +234,7 @@ public sealed class GamePlayerOrderPaymentService : ITransientDependency
                 var current = await _database.Queryable<GamePlayerOrderEntity>().Where(row => row.Id == order.Id && row.ApplicationId == applicationId).FirstAsync();
                 var sameTransaction = current != null && current.Status.IsPaid() && Matches(current, environment, fact)
                                       && string.Equals(current.ProviderTransactionId, fact.ProviderTransactionId, StringComparison.Ordinal);
+                ClientRequestTrace.Current?.Step("提交支付事务");
                 await _database.Ado.CommitTranAsync();
                 return new GamePlayerOrderPaymentOutcome
                 {
@@ -230,9 +248,13 @@ public sealed class GamePlayerOrderPaymentService : ITransientDependency
             order.Status = GamePlayerOrderStatusEnum.NotShipped;
             order.ProviderTransactionId = fact.ProviderTransactionId;
             order.PaidAt = fact.PaidAt > 0 ? fact.PaidAt : null;
+            ClientRequestTrace.Current?.Step("登记发货意图");
             await _intents.InsertPurchaseIntentAsync(order, 0, now);
+            ClientRequestTrace.Current?.Step("登记渠道流水");
             await RecordTransactionAsync(applicationId, environment, fact, ChannelTransactionResult.Confirmed, order.Id);
+            ClientRequestTrace.Current?.Step("提交支付事务");
             await _database.Ado.CommitTranAsync();
+            ClientRequestTrace.Current?.Step("重读已支付订单");
             var confirmed = await _database.Queryable<GamePlayerOrderEntity>().Where(row => row.Id == order.Id).FirstAsync() ?? order;
             return new GamePlayerOrderPaymentOutcome
             {
@@ -241,10 +263,12 @@ public sealed class GamePlayerOrderPaymentService : ITransientDependency
                 NewlyPaid = true
             };
         }
-        catch
+        catch (Exception exception)
         {
+            ClientRequestTrace.Current?.Failure(exception);
             if (_database.Ado.Transaction != null)
             {
+                ClientRequestTrace.Current?.Step("回滚支付事务");
                 await _database.Ado.RollbackTranAsync();
             }
 

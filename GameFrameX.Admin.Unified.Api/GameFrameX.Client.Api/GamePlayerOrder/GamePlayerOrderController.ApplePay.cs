@@ -1,3 +1,4 @@
+using GameFrameX.Core.Logging;
 using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Client.Api.Services.PublicCallback;
@@ -57,6 +58,7 @@ public partial class GamePlayerOrderController
     {
         using (var reader = new StreamReader(Request.Body, Encoding.UTF8))
         {
+            ClientRequestTrace.Current?.Step("读取苹果通知");
             var body = await reader.ReadToEndAsync();
             try
             {
@@ -77,6 +79,7 @@ public partial class GamePlayerOrderController
                 ResponseBodyV2DecodedPayload? applePayNotificationPayload = null;
                 string? transactionPayloadJson = null;
                 var verified = new List<ApplePaymentOptionSetting>();
+                ClientRequestTrace.Current?.Step("校验苹果通知与交易签名");
                 foreach (var candidate in _paymentChannelFactory.GetOptionSettings("apple").OfType<ApplePaymentOptionSetting>())
                 {
                     if (string.IsNullOrWhiteSpace(candidate.ApplePaymentRootCertificate))
@@ -108,7 +111,7 @@ public partial class GamePlayerOrderController
                     }
                     catch (Exception ex)
                     {
-                        LogHelper.Warning($"Apple JWS 签名验证失败，继续尝试候选配置: {ex.Message}");
+                        LogHelper.Warning($"Apple JWS 签名验证失败，继续尝试候选配置: {ex.GetType().Name}");
                     }
                 }
 
@@ -145,13 +148,15 @@ public partial class GamePlayerOrderController
                         if (!Guid.TryParse(transactionInfo.AppAccountToken, out var uuid))
                         {
                             Response.StatusCode = 400;
-                            LogHelper.Warning($"Apple AppAccountToken 无效 - {transactionInfo.AppAccountToken}");
+                            LogHelper.Warning("Apple AppAccountToken 无效");
                             return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         }
 
                         var orderId = GuidToLong(uuid);
 
+                        ClientRequestTrace.Current?.Step("查询渠道订单");
                         var gamePlayerOrder = await PRepository.GetSingleAsync(m => m.Id == orderId, cts.Token);
+                        ClientRequestTrace.Current?.Step("核对回调订单归属");
                         if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gamePlayerOrder))
                         {
                             // 订单信息找不到
@@ -182,6 +187,7 @@ public partial class GamePlayerOrderController
                             return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         }
 
+                        ClientRequestTrace.Current?.Step("检查交易号重复绑定");
                         var existingOrder = await PRepository.GetSingleAsync(m => m.AppleTransactionId == transactionInfo.TransactionId, cts.Token);
                         if (existingOrder != null && existingOrder.Id != gamePlayerOrder.Id)
                         {
@@ -190,6 +196,7 @@ public partial class GamePlayerOrderController
                             return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                         }
 
+                        ClientRequestTrace.Current?.Step("查询支付角色");
                         var gamePlayerEntity = await _gamePlayerService.GetAsync(m => m.Id == long.Parse(gamePlayerOrder.PlayerId));
                         if (gamePlayerEntity == null)
                         {
@@ -208,6 +215,7 @@ public partial class GamePlayerOrderController
 
                         // 认领、金额、归属、状态推进与意图创建都走统一支付确认核心；适配层只保留验签、回执解析与应答契约。
                         // Apple 的 price 是毫单位（milliunits），换算成分后必须整分；币种取交易币种。
+                        ClientRequestTrace.Current?.Step("解析回调分包");
                         var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
                         if (package == null)
                         {
@@ -234,6 +242,7 @@ public partial class GamePlayerOrderController
                         GamePlayerOrderPaymentOutcome outcome;
                         try
                         {
+                            ClientRequestTrace.Current?.Step("确认渠道支付");
                             outcome = await _paymentService.ConfirmPaidAsync(package.ApplicationId, gamePlayerOrder.Environment ?? string.Empty, fact);
                         }
                         catch (ArgumentException)
@@ -264,6 +273,7 @@ public partial class GamePlayerOrderController
                         if (isSandboxReceipt)
                         {
                             httpJsonResult = await SendOutGoods(confirmedOrder);
+                            ClientRequestTrace.Current?.Step("上报苹果消费信息");
                             await AppleConsumptionHandler(transactionInfo, applePaymentOptionSetting);
                             return httpJsonResult;
                         }
@@ -271,6 +281,7 @@ public partial class GamePlayerOrderController
 
                         // 发货
                         httpJsonResult = await SendOutGoods(confirmedOrder);
+                        ClientRequestTrace.Current?.Step("上报苹果消费信息");
                         await AppleConsumptionHandler(transactionInfo, applePaymentOptionSetting);
                         return httpJsonResult;
                     }
@@ -278,6 +289,7 @@ public partial class GamePlayerOrderController
 
                 if (applePayNotificationPayload.NotificationType == NotificationTypeV2.REFUND)
                 {
+                    ClientRequestTrace.Current?.Step("查询退款原单");
                     var gamePlayerOrder = await FindAppleOrderAsync(transactionInfo);
                     if (gamePlayerOrder != null && !await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gamePlayerOrder))
                     {
@@ -308,7 +320,8 @@ public partial class GamePlayerOrderController
             }
             catch (Exception e)
             {
-                LogHelper.Error(e);
+                ClientRequestTrace.Current?.Failure(e);
+                LogHelper.Error($"支付通知处理失败，异常类型={e.GetType().Name}");
                 // P1-12 未预期异常返回 5xx，触发重试
                 Response.StatusCode = 500;
                 return HttpJsonResultData<BaseOperationAckResponse>.Success();

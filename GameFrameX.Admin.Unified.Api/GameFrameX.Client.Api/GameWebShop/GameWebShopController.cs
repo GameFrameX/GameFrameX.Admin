@@ -1,3 +1,4 @@
+using GameFrameX.Core.Logging;
 using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Client.Api.GamePlayer.Services;
@@ -272,6 +273,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     [HttpGet(PaymentCallbackRoute.Template)]
     public async Task<HttpJsonResultData<BaseOperationAckResponse>> NotifyWebShop([FromQuery] GameWebShopBuyNotifyRequest data)
     {
+        ClientRequestTrace.Current?.Step("查询商城回调分包");
         var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
         if (package == null)
         {
@@ -292,6 +294,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
 
         // ① 验签（强制）：以回传业务参数重建字典重算 MD5（key 复用 web_shop_params.Sign）。
         // 签名不匹配一律拒绝；日志不保存签名，避免公开回调凭证进入运行日志。
+        ClientRequestTrace.Current?.Step("校验商城通知签名");
         var expectedSign = CreateMd5Sign(BuildNotifySignParameters(data), systemConfigParams.Sign);
         if (!FixedTimeEqualsIgnoreCase(expectedSign, data.Sign))
         {
@@ -300,6 +303,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         }
 
         // ② 幂等查单：out_trade_no 是 Buy 预创建订单的全局幂等键（雪花 ID），查无此单视为伪造/异常回调
+        ClientRequestTrace.Current?.Step("查询商城订单");
         var order = await _gamePlayerOrder.GetAsync(g => g.OrderId == data.OutTradeNo);
         if (order == null)
         {
@@ -308,6 +312,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         }
 
         // 归属校验先于认领与终态回放，错误分包不能认领、回放或发货。
+        ClientRequestTrace.Current?.Step("核对商城订单归属");
         if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, order))
         {
             return HttpJsonResultData<BaseOperationAckResponse>.Error(GamePlayerOrderOperationErrorCode.NotifyOrderNotFound, ErrorLocalizer.Localize(GamePlayerOrderOperationErrorCode.NotifyOrderNotFound));
@@ -337,6 +342,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         GamePlayerOrderPaymentOutcome outcome;
         try
         {
+            ClientRequestTrace.Current?.Step("确认商城支付");
             outcome = await _paymentService.ConfirmPaidAsync(package.ApplicationId, order.Environment ?? string.Empty, fact);
         }
         catch (ArgumentException)
@@ -373,12 +379,15 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
         var confirmed = outcome.Order ?? order;
 
         // ④ 账本占位：确认事务内已插入采购意图；重复通知或并入前认领的订单在此补齐。意图持久化之后才应答网关。
+        ClientRequestTrace.Current?.Step("登记商城发货意图");
         var ledger = await _fulfillmentIntents.EnsurePurchaseIntentAsync(confirmed);
 
         // ⑤ 内联投递一次：任何结果都不影响应答。未落定（退避重投、待核对、转人工、被其他持有者占用）由后台循环与账本页接续。
         try
         {
+            ClientRequestTrace.Current?.Step("投递商城发货");
             var result = await _fulfillmentDispatcher.DispatchAsync(ledger.Id, GamePlayerOrderFulfillmentDispatcher.InlineWorker);
+            ClientRequestTrace.Current?.Write($"商城履约已落定={result.IsSettled}");
             if (!result.IsSettled)
             {
                 LogHelper.Warning($"网页商城订单内联投递未落定：order={confirmed.Id}, ledger={ledger.Id}, outcome={result.Outcome}, reason={result.Message}");
@@ -503,6 +512,7 @@ public class GameWebShopController : BaseController<GameWebShopEntity>
     private async Task<GameWebConfig?> GetWebShopConfigAsync()
     {
         var database = PRepository.AsSugarClient();
+        ClientRequestTrace.Current?.Step("查询商城回调分包");
         var package = await CommerceOwnership.CallbackPackageAsync(database, HttpContext);
         if (package == null)
         {

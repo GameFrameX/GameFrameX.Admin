@@ -50,7 +50,7 @@ public sealed class WeChatMiniGameHttpIdentityClient : IWeChatMiniGameIdentityCl
         {
             // 请求 URL 携带 AppSecret，只能在服务端发起。
             var url = $"{_baseAddress}/sns/jscode2session?appid={Uri.EscapeDataString(options.AppId)}&secret={Uri.EscapeDataString(options.AppSecret)}&js_code={Uri.EscapeDataString(code)}&grant_type=authorization_code";
-            var trace = GameLoginTrace.Current;
+            var trace = ClientRequestTrace.Current;
             trace?.Step("等待微信 HTTP 响应", $"目标主机={new Uri(_baseAddress).Host}");
             using (var response = await client.GetAsync(url, cancellationToken))
             {

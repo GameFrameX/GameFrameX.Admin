@@ -59,6 +59,7 @@ public sealed class CryptoEnvelopeMiddleware
 
     public async Task InvokeAsync(HttpContext context, IOptions<CryptoEnvelopeOptions> optionsAccessor, ISessionKeyResolver keyResolver, ILogger<CryptoEnvelopeMiddleware> logger)
     {
+        ClientRequestTrace.Current?.Step("检查加密信封");
         var options = optionsAccessor.Value;
         if (!options.IsEnabled)
         {
@@ -87,6 +88,7 @@ public sealed class CryptoEnvelopeMiddleware
             return;
         }
 
+        ClientRequestTrace.Current?.Step("解析加密会话");
         var lookup = await keyResolver.ResolveAsync(fields.Kid);
         if (lookup.Result == SessionKeyLookupResult.NotFound)
         {
@@ -151,6 +153,7 @@ public sealed class CryptoEnvelopeMiddleware
             responseBuffer.Position = 0;
             if (context.Items[EnvelopeRequestStateItemKey] is EnvelopeRequestState state && responseBuffer.Length > 0)
             {
+                ClientRequestTrace.Current?.Step("加密响应信封");
                 var envelope = await EncryptResponseAsync(state, responseBuffer);
                 if (!context.Response.HasStarted)
                 {

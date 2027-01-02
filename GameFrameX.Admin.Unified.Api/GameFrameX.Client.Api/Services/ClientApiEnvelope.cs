@@ -1,3 +1,4 @@
+using GameFrameX.Core.Logging;
 using GameFrameX.Core.Serialization;
 using GameFrameX.Core.Localization.Errors;
 
@@ -15,6 +16,8 @@ internal static class ClientApiEnvelope
     /// </summary>
     public static IResult Json<T>(HttpJsonResultData<T> result)
     {
+        // MVC 会将 IResult 包装成 IActionResult，结果过滤器无法再读取内部信封。
+        ClientRequestTrace.Current?.Write($"业务响应 code={result.Code}");
         return Results.Json(result, HostJsonContract.Envelope);
     }
 
@@ -31,8 +34,9 @@ internal static class ClientApiEnvelope
     /// </summary>
     public static IResult Rejected<TErrorCode>(int statusCode, TErrorCode code) where TErrorCode : struct, Enum
     {
-        return Results.Json(HttpJsonResultData<BaseOperationAckResponse>.Error(code, ErrorLocalizer.Localize(code)),
-            HostJsonContract.Envelope, statusCode: statusCode);
+        var result = HttpJsonResultData<BaseOperationAckResponse>.Error(code, ErrorLocalizer.Localize(code));
+        ClientRequestTrace.Current?.Write($"业务拒绝 HTTP={statusCode} code={result.Code} 原因={code}");
+        return Results.Json(result, HostJsonContract.Envelope, statusCode: statusCode);
     }
 
     /// <summary>

@@ -3,24 +3,24 @@ using GameFrameX.Foundation.Logger;
 
 namespace GameFrameX.Core.Logging;
 
-/// <summary>仅在登录请求内串联各层诊断。只传入允许公开的字段，不记录凭据、异常原文或完整请求地址。</summary>
-public sealed class GameLoginTrace : IDisposable
+/// <summary>在 Client.Api 请求内串联各层诊断。只传入允许公开的字段，不记录凭据、异常原文或完整请求地址。</summary>
+public sealed class ClientRequestTrace : IDisposable
 {
-    private static readonly AsyncLocal<GameLoginTrace?> Active = new();
-    private readonly GameLoginTrace? previous = Active.Value;
+    private static readonly AsyncLocal<ClientRequestTrace?> Active = new();
+    private readonly ClientRequestTrace? previous = Active.Value;
     private readonly Stopwatch elapsed = Stopwatch.StartNew();
     private readonly string prefix;
     private long started;
     private int sequence;
-    private string stage = "登录入口";
+    private string stage = "请求入口";
 
-    public GameLoginTrace(string traceIdentifier, long packageId)
+    public ClientRequestTrace(string traceIdentifier, string operation)
     {
-        prefix = $"[GameAccount.Login] TraceIdentifier={traceIdentifier} PackageId={packageId}";
+        prefix = $"[{operation}] TraceIdentifier={traceIdentifier}";
         Active.Value = this;
     }
 
-    public static GameLoginTrace? Current => Active.Value;
+    public static ClientRequestTrace? Current => Active.Value;
     public string Stage => stage;
 
     public void Step(string next, string details = "")
@@ -33,7 +33,7 @@ public sealed class GameLoginTrace : IDisposable
     public void Write(string details)
     {
         var milliseconds = elapsed.ElapsedMilliseconds;
-        var line = $"{prefix} #{++sequence} 总耗时={milliseconds}ms 阶段={stage} 阶段耗时={milliseconds - started}ms {details}";
+        var line = $"{prefix} #{Interlocked.Increment(ref sequence)} 总耗时={milliseconds}ms 阶段={stage} 阶段耗时={milliseconds - started}ms {details}";
         LogHelper.InfoConsole(line.ReplaceLineEndings(" "));
     }
 

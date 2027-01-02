@@ -1,3 +1,4 @@
+using GameFrameX.Core.Logging;
 using GameFrameX.Client.Api.Filter;
 using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Client.Api.GameAccount.Dto;
@@ -52,6 +53,7 @@ public partial class GameAccountController
         }
 
         var database = PRepository.Context;
+        ClientRequestTrace.Current?.Step("查询邮件验证码");
         var verification = await database.Queryable<GameUserEmailEntity>()
             .Where(row => row.ApplicationId == applicationId && row.Email == email && row.UserName == email &&
                           row.Code == code && row.IsDeleted == false && row.IsEnabled == true)
@@ -72,6 +74,7 @@ public partial class GameAccountController
         }
 
         verification.ExpirationTime = 0;
+        ClientRequestTrace.Current?.Step("消费邮件验证码");
         return await database.UpdateWithOptimisticLockAsync(verification) == 1;
     }
 
@@ -169,6 +172,7 @@ public partial class GameAccountController
     [HttpPost]
     public async Task<HttpJsonResultData<BaseOperationAckResponse>> VerifyCode([FromBody] GameAccountVerifyEmailRequest input)
     {
+        ClientRequestTrace.Current?.Step("解析邮件所属应用");
         var applicationId = await new ApplicationRuntimeResolver(PRepository.Context).RequireAsync(HttpContext);
         if (!await ConsumeEmailCodeAsync(applicationId, input.Email, input.Code, null))
         {
@@ -193,6 +197,7 @@ public partial class GameAccountController
 
     private async Task<HttpJsonResultData<BaseOperationAckResponse>> SendCodeAsync(GameAccountEmailCodeRequest input, IEmailSender sender, EmailPurpose purpose)
     {
+        ClientRequestTrace.Current?.Step("解析邮件所属应用");
         var applicationId = await new ApplicationRuntimeResolver(PRepository.Context).RequireAsync(HttpContext, input.PackageId);
         var rateKey = $"{applicationId}:{input.Email}";
         var rateLimitError = CheckEmailRateLimit(rateKey);
@@ -228,10 +233,12 @@ public partial class GameAccountController
         };
         var subject = reset ? chinese ? "找回密码" : "Password Recovery"
             : chinese ? "欢迎注册" : "Welcome to Register";
+        ClientRequestTrace.Current?.Step("发送验证邮件");
         var result = await sender.SendTemplateAsync(purpose, input.Email, Convert.ToUInt64(entity.TemplateId), subject, templateData);
 
         if (result)
         {
+            ClientRequestTrace.Current?.Step("保存验证码记录");
             await _gameUserEmailService.InsertAsync(entity);
             RecordEmailSent(rateKey);
             return HttpJsonResultData<BaseOperationAckResponse>.Success(new BaseOperationAckResponse());

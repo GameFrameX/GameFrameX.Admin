@@ -92,7 +92,11 @@ internal static class Program
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         // 共享 MVC 装配（请求/响应日志两件套 + PascalCase JSON， 收敛至 Core）；
         // Client 特有：登录阻断异常（处罚事实源命中）→ HttpJsonResultData<BaseOperationAckResponse>.Error（不进共享层）
-        builder.Services.AddHostControllers(option => { option.Filters.Add<PenaltyLoginBlockedExceptionFilter>(); });
+        builder.Services.AddHostControllers(option =>
+        {
+            option.Filters.Add<ClientRequestTraceFilter>(int.MinValue);
+            option.Filters.Add<PenaltyLoginBlockedExceptionFilter>();
+        });
 
         // 主库连接统一走 DbConnection 节 / 共享 Database.json + DBTYPE/CONNECTIONSTRING 环境变量单一入口
         var mainDbConfig = HostMainDbConnectionResolver.ResolveForStartup(builder.Configuration);
@@ -175,6 +179,7 @@ internal static class Program
         app.UseMiddleware<UnhandledExceptionMiddleware>();
 
         app.UseRouting();
+        app.UseMiddleware<ClientRequestTraceMiddleware>();
 
         // 公开 provider 回调路由解析中间件
         app.UseMiddleware<PublicCallbackResolutionMiddleware>();

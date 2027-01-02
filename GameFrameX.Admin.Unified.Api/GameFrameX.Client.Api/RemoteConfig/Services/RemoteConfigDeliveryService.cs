@@ -1,3 +1,4 @@
+using GameFrameX.Core.Logging;
 using GameFrameX.Client.Api.Services.PackageVersion;
 using GameFrameX.Core.Const;
 using GameFrameX.Entity.Business.Game.RemoteConfig;
@@ -39,6 +40,7 @@ public sealed class RemoteConfigDeliveryService
         }
 
         var packageNames = BuildPackageCandidates(request.PackageName, applicationId.Value);
+        ClientRequestTrace.Current?.Step("查询远程配置候选项");
         var candidates = await _repository.AsQueryable()
             .Where(x => x.ApplicationId == applicationId.Value)
             .Where(x => (x.Platform == request.Platform || x.Platform == GameDimensionConst.DefaultName)
@@ -49,6 +51,7 @@ public sealed class RemoteConfigDeliveryService
             .ToListAsync();
 
         var scored = candidates.Select(item => new RemoteConfigScoredCandidate(item, CalculateScore(item, request, packageNames)));
+        ClientRequestTrace.Current?.Step("匹配远程配置灰度规则");
         return RemoteConfigRolloutMatcher.SelectWinner(scored, request.DeviceId);
     }
 

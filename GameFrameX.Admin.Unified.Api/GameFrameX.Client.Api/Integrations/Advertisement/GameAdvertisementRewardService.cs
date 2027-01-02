@@ -1,3 +1,4 @@
+using GameFrameX.Core.Logging;
 using GameFrameX.Client.Api.Integrations.Payment;
 using GameFrameX.Advertisement.Abstract;
 using GameFrameX.Application.ServerCenter;
@@ -98,6 +99,7 @@ public sealed class GameAdvertisementRewardService
         Func<object, IQueryCollection, Task<PlayerResolution?>> resolvePlayer)
     {
         // 1. 取配置
+        ClientRequestTrace.Current?.Step("查询广告奖励配置");
         var advertisementOptions = await _optionsProvider.GetAdvertisementCallbackOptionsAsync();
         if (advertisementOptions == null || string.IsNullOrWhiteSpace(advertisementOptions.ConfigJson))
         {
@@ -114,11 +116,13 @@ public sealed class GameAdvertisementRewardService
         OptionVerification verification;
         try
         {
+            ClientRequestTrace.Current?.Step("校验广告奖励签名");
             verification = verify(advertisementOptions, query);
         }
         catch (Exception ex)
         {
-            LogHelper.Error($"广告回调验签异常 provider={providerCanonical}: {ex.Message}", ex);
+            ClientRequestTrace.Current?.Failure(ex);
+            LogHelper.Error($"广告回调验签异常 provider={providerCanonical} 异常类型={ex.GetType().Name}");
             return Fail(CodeSignatureFailed, "签名验证失败", null);
         }
 
@@ -138,6 +142,7 @@ public sealed class GameAdvertisementRewardService
         PlayerResolution? resolution;
         try
         {
+            ClientRequestTrace.Current?.Step("解析广告奖励角色");
             resolution = await resolvePlayer(verification.Option, query);
         }
         catch
@@ -147,6 +152,7 @@ public sealed class GameAdvertisementRewardService
 
         var database = _rewardRepository.AsSugarClient();
         var context = _httpContextAccessor.HttpContext!;
+        ClientRequestTrace.Current?.Step("解析广告奖励分包");
         var package = await CommerceOwnership.CallbackPackageAsync(database, context);
         if (package == null || package.Id != advertisementOptions.PackageId || resolution?.Player == null
             || resolution.Player.UserId != resolution.UserId)
@@ -154,6 +160,7 @@ public sealed class GameAdvertisementRewardService
             return Fail(CodeGeneral, "角色或区服不存在", null);
         }
 
+        ClientRequestTrace.Current?.Step("查询奖励区服");
         var area = await _areaRepository.AsQueryable().Filter(null, true).FirstAsync(x => x.Id == resolution.Player.AreaId && x.IsDeleted == false && x.ApplicationId == package.ApplicationId);
         if (area == null)
         {
@@ -162,6 +169,7 @@ public sealed class GameAdvertisementRewardService
 
         var normalizedProvider = ClientApiOptionsProvider.NormalizeAdvertisementProvider(providerCanonical);
         var idempotencyKey = $"adreward:{package.Id}:{normalizedProvider}:{payload.TransactionId}";
+        ClientRequestTrace.Current?.Step("查询历史奖励");
         var previous = await _rewardRepository.GetFirstAsync(x => x.PackageId == package.Id && x.IdempotencyKey == idempotencyKey);
         if (previous != null && (previous.PackageId != package.Id || previous.AreaId != area.Id || previous.PlayerId != resolution.Player.Id.ToString() || previous.UserId != resolution.UserId))
         {
@@ -172,7 +180,9 @@ public sealed class GameAdvertisementRewardService
         var store = new AdvertisementRewardLedgerIdempotencyStore(_rewardRepository, ledgerTemplate);
         var coordinator = new IdempotencyCoordinator(store, SystemClock.Instance, AdvertisementRewardLedgerIdempotencyStore.CreateCoordinatorOptions());
         var identifier = new IdempotencyRecordIdentifier(AdvertisementRewardLedgerIdempotencyStore.IdempotencyScope, idempotencyKey);
+        ClientRequestTrace.Current?.Step("领取广告奖励流水");
         var decision = await coordinator.BeginAsync(new IdempotencyBeginRequest(AdvertisementRewardLedgerIdempotencyStore.IdempotencyScope, idempotencyKey, AdvertisementRewardLedgerIdempotencyStore.RequestDigest));
+        ClientRequestTrace.Current?.Write($"奖励幂等判定={decision.DecisionKind}");
         if (decision.DecisionKind == IdempotencyDecisionKind.Replay)
             // 已核验本次归属与首次账本一致，只回放结果，不重复发奖。
         {
@@ -207,6 +217,7 @@ public sealed class GameAdvertisementRewardService
                     request.AdPackageId = payload.AdvertisementPackageId.Value;
                 }
 
+                ClientRequestTrace.Current?.Step("请求游戏服发放广告奖励");
                 var httpResponse = await _httpClient.PostJsonToStringAsync(GameServerEndpointUrlBuilder.Build(area, GameServerEndpointKindEnum.Fulfillment, "req_player_send_advertisement_item"), request);
                 var resultData = httpResponse.ToHttpJsonResult<GameAdWebHookController.PlayerSendAdvertisementItemResponse>();
                 if (resultData.IsSuccess)
@@ -222,17 +233,20 @@ public sealed class GameAdvertisementRewardService
         catch (Exception ex)
         {
             failureReason = ex.Message;
-            LogHelper.Error($"广告奖励发放异常 key={idempotencyKey}: {ex.Message}", ex);
+            ClientRequestTrace.Current?.Failure(ex);
+            LogHelper.Error($"广告奖励发放异常 key={idempotencyKey} 异常类型={ex.GetType().Name}");
         }
 
         // 8. 幂等落定 + 9. 返回（状态列由 Store 收口；失败原因业务事实先行写入）
         if (dispatchSuccess)
         {
+            ClientRequestTrace.Current?.Step("确认广告奖励发放");
             await coordinator.CompleteAsync(new IdempotencyCompletionRequest(identifier, ReadOnlyMemory<byte>.Empty, 0));
             return new AdvertisementRewardReceiveResult(true, CodeGeneral, "发放成功", idempotencyKey, AdvertisementRewardStatusEnum.Success);
         }
 
         var resolvedFailureReason = Truncate(failureReason ?? "发放失败", 1024);
+        ClientRequestTrace.Current?.Step("记录广告奖励失败");
         await WriteFailureReasonAsync(package.Id, idempotencyKey, resolvedFailureReason);
         await coordinator.FailAsync(new IdempotencyFailureRequest(identifier, 0));
         return new AdvertisementRewardReceiveResult(false, CodeGeneral, resolvedFailureReason, idempotencyKey, AdvertisementRewardStatusEnum.Failed);

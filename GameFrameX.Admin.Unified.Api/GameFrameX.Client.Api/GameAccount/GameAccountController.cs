@@ -68,6 +68,7 @@ public partial class GameAccountController : BaseController<GameUserEntity>
             return HttpJsonResultData<GameAccountDetailResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
         }
 
+        ClientRequestTrace.Current?.Step("校验注册分包");
         var application = await PaymentPackageScope.RequireApplicationAsync(PRepository.Context, HttpContext, input.PackageId);
         if (application is not long applicationId)
         {
@@ -75,8 +76,10 @@ public partial class GameAccountController : BaseController<GameUserEntity>
         }
 
         var database = PRepository.Context;
+        ClientRequestTrace.Current?.Step("开始账号注册事务");
         return await GameSessionLogin.CommitAccountAsync(database, async () =>
         {
+            ClientRequestTrace.Current?.Step("检查账号占用");
             if (await PRepository.IsAnyAsync(user => user.UserName == identifier || user.Email == identifier ||
                                                      user.UserName == input.UserName || user.Email == input.UserName))
             {
@@ -89,11 +92,15 @@ public partial class GameAccountController : BaseController<GameUserEntity>
                 return HttpJsonResultData<GameAccountDetailResponse>.Error(AccountErrorCode.EmailCodeNotFoundOrExpired, ErrorLocalizer.Localize(AccountErrorCode.EmailCodeNotFoundOrExpired));
             }
 
+            ClientRequestTrace.Current?.Step("创建账号");
             var entity = await RegisterIdentityAsync(PRepository, input, _gameUserPasswordService, emailRegistration);
+            ClientRequestTrace.Current?.Step("建立玩家档案");
             await new ApplicationPlayerProfileService(database).EnsureAsync(applicationId, entity.Id);
             var sessionKeyId = Guid.NewGuid().ToString("N");
             var provider = emailRegistration == null ? "Guest" : "Email";
+            ClientRequestTrace.Current?.Step("签发注册令牌");
             var token = await _clientApiTokenIssuer.IssueAsync(entity, provider, applicationId, sessionKeyId, input.PackageId);
+            ClientRequestTrace.Current?.Step("签发注册会话密钥");
             var sessionKey = await _clientApiSessionKeyIssuer.IssueAsync(token.ExpireTime, applicationId, sessionKeyId, input.PackageId);
             var output = CreateAccountOutput(entity);
             output.AccessToken = token.Token;

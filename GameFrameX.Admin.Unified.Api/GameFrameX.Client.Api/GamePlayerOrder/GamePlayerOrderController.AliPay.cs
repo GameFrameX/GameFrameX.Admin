@@ -1,3 +1,4 @@
+using GameFrameX.Core.Logging;
 using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Core.Localization.Errors;
 using GameFrameX.Client.Api.Services.PublicCallback;
@@ -27,6 +28,7 @@ public partial class GamePlayerOrderController
     {
         var data = GetAliPayNotifyParameters();
 
+        ClientRequestTrace.Current?.Step("匹配支付宝配置并验签");
         var aliPayOptionSetting = CallbackVersions.Accept(HttpContext, _paymentChannelFactory.GetOptionSettings("alipay")
             .OfType<AliPayOptionSetting>()
             .Where(setting => VerifyAliPayCallbackSign(data, setting)));
@@ -52,7 +54,9 @@ public partial class GamePlayerOrderController
             using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5)))
             {
                 var httpJsonResult = HttpJsonResultData<BaseOperationAckResponse>.Success();
+                ClientRequestTrace.Current?.Step("查询渠道订单");
                 var gamePlayerOrder = await PRepository.GetSingleAsync(m => m.Id == orderId, cts.Token);
+                ClientRequestTrace.Current?.Step("核对回调订单归属");
                 if (!await CommerceOwnership.OrderMatchesAsync(PRepository.AsSugarClient(), HttpContext, gamePlayerOrder))
                 {
                     LogHelper.InfoConsole($"订单信息找不到 - {orderId}");
@@ -68,6 +72,7 @@ public partial class GamePlayerOrderController
                     return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                 }
 
+                ClientRequestTrace.Current?.Step("查询支付角色");
                 var gamePlayerEntity = await _gamePlayerService.GetAsync(m => m.Id == long.Parse(gamePlayerOrder.PlayerId));
                 if (gamePlayerEntity == null)
                 {
@@ -75,6 +80,7 @@ public partial class GamePlayerOrderController
                     return HttpJsonResultData<BaseOperationAckResponse>.Error(CommonErrorCode.ParameterValidationFailed, ErrorLocalizer.Localize(CommonErrorCode.ParameterValidationFailed));
                 }
 
+                ClientRequestTrace.Current?.Step("解析回调分包");
                 var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
                 if (package == null)
                 {
@@ -98,6 +104,7 @@ public partial class GamePlayerOrderController
                 GamePlayerOrderPaymentOutcome outcome;
                 try
                 {
+                    ClientRequestTrace.Current?.Step("确认渠道支付");
                     outcome = await _paymentService.ConfirmPaidAsync(package.ApplicationId, gamePlayerOrder.Environment ?? string.Empty, fact);
                 }
                 catch (ArgumentException)

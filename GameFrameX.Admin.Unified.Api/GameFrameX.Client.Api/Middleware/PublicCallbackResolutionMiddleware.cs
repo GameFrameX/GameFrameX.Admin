@@ -1,4 +1,5 @@
 using GameFrameX.Core.Localization.Errors;
+using GameFrameX.Core.Logging;
 using GameFrameX.Client.Api.Services.PublicCallback;
 using GameFrameX.Client.Api.Integrations.Payment;
 
@@ -41,6 +42,7 @@ public sealed class PublicCallbackResolutionMiddleware
             return;
         }
 
+        ClientRequestTrace.Current?.Write($"回调分包 PackageId={routeContext.PackageId}");
         context.Items[PublicCallbackRouteContext.ItemKey] = routeContext;
         if (routeContext.PackageId.HasValue)
         {

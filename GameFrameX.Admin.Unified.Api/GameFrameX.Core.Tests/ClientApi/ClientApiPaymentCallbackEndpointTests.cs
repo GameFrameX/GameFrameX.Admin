@@ -155,11 +155,12 @@ public sealed class ClientApiPaymentCallbackEndpointTests
                                services.AddSingleton<global::SqlSugar.ISqlSugarClient>(db.MainDb);
                                services.AddSingleton<PublicCallbackRouteResolver>();
                                services.AddSingleton(controller);
-                               services.AddControllers().AddApplicationPart(typeof(GamePlayerOrderController).Assembly).AddControllersAsServices();
+                               services.AddControllers(options => options.Filters.Add<GameFrameX.Client.Api.Filter.ClientRequestTraceFilter>(int.MinValue)).AddApplicationPart(typeof(GamePlayerOrderController).Assembly).AddControllersAsServices();
                            });
                            web.Configure(app =>
                            {
                                app.UseRouting();
+                               app.UseMiddleware<ClientRequestTraceMiddleware>();
                                app.UseMiddleware<PublicCallbackResolutionMiddleware>();
                                app.UseEndpoints(endpoints => endpoints.MapControllers());
                            });

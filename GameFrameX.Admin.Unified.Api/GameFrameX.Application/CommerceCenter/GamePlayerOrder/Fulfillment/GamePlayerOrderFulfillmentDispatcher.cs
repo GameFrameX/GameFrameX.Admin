@@ -58,16 +58,23 @@ public sealed class GamePlayerOrderFulfillmentDispatcher : IScopedDependency
                 continue;
             }
 
-            try
+            using (var trace = new ClientRequestTrace(Guid.NewGuid().ToString("N"), "GamePlayerOrder.Fulfillment"))
             {
-                await ProcessAsync(ledgerId, workerId, cancellationToken);
-                handled++;
-                await ReleaseLeaseAsync(ledgerId, workerId);
-            }
-            catch
-            {
-                // 处理中抛出的异常原样上抛，租约不释放：到期后由后台循环接管，避免同一账本行被立即重复投递。
-                throw;
+                try
+                {
+                    trace.Step("后台处理履约任务", $"账本主键={ledgerId}");
+                    var result = await ProcessAsync(ledgerId, workerId, cancellationToken);
+                    handled++;
+                    trace.Step("释放履约租约", $"履约结果={result.Outcome}");
+                    await ReleaseLeaseAsync(ledgerId, workerId);
+                    trace.Write("履约任务结束");
+                }
+                catch (Exception exception)
+                {
+                    // 不释放失败任务的租约，到期后由后台循环接管。
+                    trace.Failure(exception);
+                    throw;
+                }
             }
         }
 
@@ -89,6 +96,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcher : IScopedDependency
                 return new FulfillmentResult(FulfillmentOutcome.Review, "订单未支付");
             }
 
+            ClientRequestTrace.Current?.Step("确保发货意图");
             ledger = await _intents.EnsurePurchaseIntentAsync(order, operatorId);
         }
         catch (FulfillmentException exception)
@@ -107,6 +115,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcher : IScopedDependency
     public async Task<FulfillmentResult> DispatchAsync(long ledgerId, string workerId, CancellationToken cancellationToken = default)
     {
         var started = System.Diagnostics.Stopwatch.StartNew();
+        ClientRequestTrace.Current?.Step("尝试领取履约任务", $"账本主键={ledgerId}");
         while (true)
         {
             var result = await DispatchOnceAsync(ledgerId, workerId, cancellationToken);
@@ -312,6 +321,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcher : IScopedDependency
         }
 
         var order = await LoadOrderAsync(ledger.OrderId);
+        ClientRequestTrace.Current?.Write($"履约订单 OrderId={order?.OrderId} 状态={order?.Status}");
         if (order == null)
         {
             return await ReviewAsync(ledger, workerId, FulfillmentReasons.OrderMissing, null);
@@ -323,6 +333,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcher : IScopedDependency
             return await ReviewAsync(ledger, workerId, FulfillmentReasons.OutcomeUnknown, ledger.ReceiverReceipt);
         }
 
+        ClientRequestTrace.Current?.Step("检查履约订单和区服");
         var preparation = await PrepareAsync(ledger, order, workerId, FulfillmentReasons.Classify(ledger) == FulfillmentReasons.Disposition.ReconcileOnly);
         if (preparation.Blocked != null)
         {
@@ -364,6 +375,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcher : IScopedDependency
         ledger.LastAttemptLease = attemptLease;
         ledger.FirstAttemptAt = ledger.FirstAttemptAt == 0 ? now : ledger.FirstAttemptAt;
         var isRefund = ledger.Type == GamePlayerOrderFulfillmentTypeEnum.Refund;
+        ClientRequestTrace.Current?.Step(isRefund ? "请求游戏服扣回" : "请求游戏服发货", $"OrderId={order.OrderId}");
         var response = isRefund
             ? await _client.RevokeAsync(preparation.Area!, BuildRevokeRequest(ledger, order, preparation.PlayerId, preparation.ProductId, preparation.Items), cancellationToken)
             : await _client.GrantAsync(preparation.Area!, await BuildGrantRequestAsync(ledger, order, preparation.PlayerId, preparation.ProductId, preparation.Items), cancellationToken);
@@ -382,6 +394,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcher : IScopedDependency
         }
 
         ledger.LastAttemptCompletedAt = completedAt;
+        ClientRequestTrace.Current?.Step("处理游戏服履约回执");
         return await ApplyVerdictAsync(ledger, order, response, workerId, completedAt, isRefund ? FulfillmentOperation.Revoke : FulfillmentOperation.Grant);
     }
 
@@ -432,6 +445,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcher : IScopedDependency
         }
 
         var order = await LoadOrderAsync(ledger.OrderId);
+        ClientRequestTrace.Current?.Write($"履约订单 OrderId={order?.OrderId} 状态={order?.Status}");
         if (order == null)
         {
             return await ReviewAsync(ledger, workerId, FulfillmentReasons.OrderMissing, null);
@@ -439,6 +453,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcher : IScopedDependency
 
         // 待人工行已被转为待核对并取得租约，是否「结果不明」以查询前的分类为准。
         var unknownBefore = restore == null || FulfillmentReasons.Classify(before) == FulfillmentReasons.Disposition.ReconcileOnly;
+        ClientRequestTrace.Current?.Step("检查履约订单和区服");
         var preparation = await PrepareAsync(ledger, order, workerId, unknownBefore);
         if (preparation.Blocked != null)
         {
@@ -456,6 +471,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcher : IScopedDependency
         LedgerState? restore, CancellationToken cancellationToken)
     {
         var query = new GamePlayerOrderQueryDeliveryRequest { IdempotencyKey = ledger.IdempotencyKey, OrderId = order.OrderId ?? string.Empty, PlayerId = playerId, GrantDigest = IntentDigest(ledger) };
+        ClientRequestTrace.Current?.Step("查询游戏服履约结果");
         var response = await _client.QueryAsync(area, query, cancellationToken);
         var verdict = FulfillmentVerdictRules.Classify(response, ledger, order, FulfillmentOperation.Query, IntentDigest(ledger));
         if (verdict == FulfillmentVerdict.Negative)
@@ -465,6 +481,7 @@ public sealed class GamePlayerOrderFulfillmentDispatcher : IScopedDependency
 
         if (restore == null)
         {
+            ClientRequestTrace.Current?.Step("处理游戏服履约回执");
             return await ApplyVerdictAsync(ledger, order, response, workerId, now, FulfillmentOperation.Query);
         }
 

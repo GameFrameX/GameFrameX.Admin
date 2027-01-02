@@ -1,3 +1,4 @@
+using GameFrameX.Core.Logging;
 using GameFrameX.Core.Service.Business;
 using SqlSugar;
 using GameFrameX.Core.Service.Message;
@@ -26,7 +27,7 @@ public sealed class EmailSender : IEmailSender
         var snapshot = await GetSnapshotAsync(purpose);
         if (snapshot == null)
         {
-            LogHelper.Warning($"业务邮件未配置或凭据不完整，purpose={purpose}, receiver={receiverEmail}；禁止 fallback 到系统邮件。");
+            LogHelper.Warning($"业务邮件未配置或凭据不完整，purpose={purpose}；禁止 fallback 到系统邮件。");
             return false;
         }
 
@@ -49,7 +50,9 @@ public sealed class EmailSender : IEmailSender
             SecretKey = snapshot.FromEmailSecretKey
         };
 
+        ClientRequestTrace.Current?.Step("等待邮件服务响应");
         var result = await sender.SendAsync(options);
+        ClientRequestTrace.Current?.Write($"邮件发送成功={result.IsSuccess}");
         return result.IsSuccess;
     }
 
@@ -64,7 +67,9 @@ public sealed class EmailSender : IEmailSender
     public async Task<EmailOptionsSnapshot?> GetSnapshotAsync(EmailPurpose purpose)
     {
         var context = _httpContextAccessor?.HttpContext ?? throw new BadHttpRequestException("缺少可信应用上下文", 403);
+        ClientRequestTrace.Current?.Step("解析邮件应用");
         var applicationId = await new ApplicationRuntimeResolver(_database).RequireAsync(context);
+        ClientRequestTrace.Current?.Step("读取邮件服务配置");
         var entity = await EmailConfigSelector.SelectAsync(_database, (int)purpose, applicationId);
         if (entity == null)
         {

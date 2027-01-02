@@ -5,6 +5,7 @@ using GameFrameX.Client.Api.GamePlayerOrder;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using GameFrameX.Client.Api.Services.Auth;
 using GameFrameX.Core.Cache;
+using GameFrameX.Core.Logging;
 using GameFrameX.Core.Extension.Cache;
 using GameFrameX.Core.Middleware;
 using GameFrameX.Core.SignatureAuth;
@@ -158,6 +159,8 @@ public sealed class GamePlayerOrderSessionTests
             var reply = await fixture.SendAsync("Create", Fixture.Body("Create", account: owner.AccountId), owner.AccessToken);
             Assert.Equal(200, reply.Status);
             Assert.Equal(0, reply.Code);
+            Assert.Equal(new[] { "读取微信支付会话", "复查载荷签发会话" }, fixture.Sessions.ReadStages);
+            Assert.Null(ClientRequestTrace.Current);
             var order = Assert.Single(await fixture.Database.MainDb.Queryable<GamePlayerOrderEntity>().ToListAsync());
             Assert.Equal(environment, order.Environment);
             Assert.Equal(isSandbox, order.IsSandbox);
@@ -323,6 +326,8 @@ public sealed class GamePlayerOrderSessionTests
         /// <summary>会话的定位键：应用、分包、小程序与玩家；记录类型保证按值相等。</summary>
         private sealed record StoredSession(long Application, long Package, string MiniProgram, long User);
 
+        public List<string?> ReadStages { get; } = new();
+
         private readonly Dictionary<StoredSession, WeChatMiniGameSession> sessions = new();
 
         public Task SaveAsync(long applicationId, long packageId, string wechatApplicationId, long userId, string openId, string sessionKey,
@@ -335,6 +340,7 @@ public sealed class GamePlayerOrderSessionTests
         public Task<WeChatMiniGameSession?> FindLatestAsync(long applicationId, long packageId, string wechatApplicationId, long userId,
             CancellationToken cancellationToken)
         {
+            ReadStages.Add(ClientRequestTrace.Current?.Stage);
             return Task.FromResult(sessions.TryGetValue(new StoredSession(applicationId, packageId, wechatApplicationId, userId), out var session) ? session : null);
         }
     }
@@ -446,12 +452,13 @@ public sealed class GamePlayerOrderSessionTests
             builder.Services.AddSingleton<IGameAppRiskEnforcementModeResolver, FailClosedEnforcement>();
             builder.Services.AddSingleton(Options.Create(Signature));
             builder.Services.AddGameLoginProviders();
-            builder.Services.AddControllers().AddApplicationPart(typeof(GameSessionLogin).Assembly);
+            builder.Services.AddControllers(options => options.Filters.Add<GameFrameX.Client.Api.Filter.ClientRequestTraceFilter>(int.MinValue)).AddApplicationPart(typeof(GameSessionLogin).Assembly);
             builder.Services.AddScoped<GameSessionLogin>();
             builder.Services.AddScoped(_ => new ClientApiSessionKeyIssuer(database.Repository<SessionKeyEntity>()));
             var host = builder.Build();
 
             // 与 Client.Api Program.cs 同形：LoginEndpoint 端点不带 Signature 头时跳过验签，带了就验。
+            host.UseMiddleware<GameFrameX.Client.Api.Middleware.ClientRequestTraceMiddleware>();
             host.UseWhen(GameSessionLogin.LoginEndpoint.RequiresSignatureValidation,
                 branch => branch.UseMiddleware<SignatureValidationMiddleware>());
             host.MapControllers();

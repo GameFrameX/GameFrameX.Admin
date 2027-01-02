@@ -38,6 +38,7 @@ public sealed class SignatureValidationMiddleware
 
     public async Task InvokeAsync(HttpContext context, IOptions<SignatureValidationOptions> optionsAccessor, ICache cache, ISignatureKeyResolver keyResolver, ILogger<SignatureValidationMiddleware> logger)
     {
+        ClientRequestTrace.Current?.Step("传输签名检查");
         var options = optionsAccessor.Value;
         // 第三方 provider 回调（PublicCallbackResolutionMiddleware 已打标）没有我们的签名，豁免
         if (context.Items.ContainsKey(PublicCallbackRouteContext.ItemKey))
@@ -136,6 +137,7 @@ public sealed class SignatureValidationMiddleware
         var path = context.Request.Path.Value?.TrimEnd('/') ?? string.Empty;
         var canonicalQuery = CanonicalRequestBuilder.CanonicalQuery(context.Request.Query);
 
+        ClientRequestTrace.Current?.Step("解析签名凭据");
         var lookup = await keyResolver.ResolveAsync(keyId);
         if (lookup.Result == SignatureKeyLookupResult.NotFound)
         {
@@ -154,6 +156,7 @@ public sealed class SignatureValidationMiddleware
         }
 
         var replayKey = "sig:mid:v2:" + keyId + ":" + mid.ToString();
+        ClientRequestTrace.Current?.Step("检查请求重放");
         var claim = keyResolver is IPurchaseRequestReplayGuard purchaseGuard
             ? await purchaseGuard.ClaimAsync(replayKey, Math.Max(now + options.ReplayTtlSeconds, ts + options.TimestampToleranceSeconds + 1L))
             : null;

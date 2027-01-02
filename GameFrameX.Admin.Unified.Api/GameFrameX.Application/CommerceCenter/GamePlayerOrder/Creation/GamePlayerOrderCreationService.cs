@@ -49,19 +49,23 @@ public sealed class GamePlayerOrderCreationService : ITransientDependency
             throw new GamePlayerOrderException(GamePlayerOrderErrorCode.ScopeMismatch);
         }
 
+        ClientRequestTrace.Current?.Step("查询订单策略");
         var policy = await new GamePlayerOrderPolicyService(database).FindEffectivePolicyAsync(caller.ApplicationId, caller.AreaId);
         if (policy == null || !policy.IsContractEnabled)
         {
             throw new GamePlayerOrderException(GamePlayerOrderErrorCode.NotConfigured);
         }
 
+        ClientRequestTrace.Current?.Step("查询商品目录与购买资格");
         var item = await new GamePlayerOrderCatalogService(database).ResolveItemAsync(policy, intent);
+        ClientRequestTrace.Current?.Step("校验订单价格", $"确认金额={expectedPrice} 目录金额={item.AmountMinor}");
         if (caller.WeChatPayerDigest != null && expectedPrice != item.AmountMinor)
         {
             throw new GamePlayerOrderException(GamePlayerOrderErrorCode.InvalidRequest);
         }
 
         string? qualificationKey = null;
+        ClientRequestTrace.Current?.Step("开启建单事务");
         await database.Ado.BeginTranAsync();
         try
         {
@@ -69,6 +73,7 @@ public sealed class GamePlayerOrderCreationService : ITransientDependency
             try
             {
                 // 建单不建立登录关联。角色归属已核对，仍须拒绝已封禁账号、应用处罚和停用档案。
+                ClientRequestTrace.Current?.Step("检查账号与应用档案");
                 await new ApplicationPlayerProfileService(database).FindEligibleProfileAsync(caller.ApplicationId, caller.UserId);
             }
             catch (BadHttpRequestException)
@@ -76,6 +81,7 @@ public sealed class GamePlayerOrderCreationService : ITransientDependency
                 throw new GamePlayerOrderException(GamePlayerOrderErrorCode.ScopeMismatch);
             }
 
+            ClientRequestTrace.Current?.Step("解析支付继承分包");
             var effective = GamePlayerOrderPaymentPackage.ResolveEffectivePackage(database, source, out var reason);
             if (effective == null)
             {
@@ -88,6 +94,7 @@ public sealed class GamePlayerOrderCreationService : ITransientDependency
                 throw new GamePlayerOrderException(GamePlayerOrderErrorCode.ScopeMismatch);
             }
 
+            ClientRequestTrace.Current?.Step("校验赛季资格");
             var seasonId = item.SeasonRequired ? policy.BattlePassSeason : null;
             var now = clock.GetUtcNow().ToUnixTimeSeconds();
             if (item.SeasonRequired && (string.IsNullOrWhiteSpace(seasonId) || seasonId.Any(char.IsControl) || seasonId.Length > 128 ||
@@ -107,7 +114,9 @@ public sealed class GamePlayerOrderCreationService : ITransientDependency
                 : null;
             if (item.OncePerSeason)
             {
+                ClientRequestTrace.Current?.Step("检查赛季互斥订单");
                 await RequireNoInFlightExclusiveAsync(scope, item, seasonId);
+                ClientRequestTrace.Current?.Step("释放终态订单占位");
                 await database.Updateable<GamePlayerOrderEntity>().SetColumns(row => row.QualificationKey == null)
                     .Where(row => row.QualificationKey == qualificationKey && row.Status == GamePlayerOrderStatusEnum.Voided).ExecuteCommandAsync();
             }
@@ -116,6 +125,7 @@ public sealed class GamePlayerOrderCreationService : ITransientDependency
             {
                 // 玩家直购同一商品只允许一笔在途单。复用现有唯一占位，终态后才释放。
                 qualificationKey = GamePlayerOrderCanonicalJson.Sha256Hex($"wechat-player:{scope.ApplicationId}:{scope.SourcePackageId}:{scope.AccountId}:{scope.PlayerId}:{scope.AreaId}:{scope.Environment}:{intent.ProductId}");
+                ClientRequestTrace.Current?.Step("释放终态订单占位");
                 await database.Updateable<GamePlayerOrderEntity>().SetColumns(row => row.QualificationKey == null)
                     .Where(row => row.QualificationKey == qualificationKey && row.Status != GamePlayerOrderStatusEnum.Unpaid &&
                                   row.Status != GamePlayerOrderStatusEnum.NotShipped && row.Status != GamePlayerOrderStatusEnum.InitiateRefund)
@@ -128,6 +138,7 @@ public sealed class GamePlayerOrderCreationService : ITransientDependency
                 expiresAt = Math.Min(expiresAt, seasonEnd);
             }
 
+            ClientRequestTrace.Current?.Step("复核支付配置版本");
             var payment = intent.Channel == "wechatminigame"
                 ? miniGame.FindPayment(scope.ApplicationId, scope.SourcePackageId, scope.Environment)
                 : null;
@@ -139,6 +150,7 @@ public sealed class GamePlayerOrderCreationService : ITransientDependency
             }
 
             var publicOrderId = NewPublicOrderId(now);
+            ClientRequestTrace.Current?.Step("插入订单与权益占位", $"OrderId={publicOrderId}");
             var order = await InsertOrderRowAsync(new GamePlayerOrderEntity
             {
                 ApplicationId = scope.ApplicationId,
@@ -180,12 +192,16 @@ public sealed class GamePlayerOrderCreationService : ITransientDependency
                 UpdateTime = now
             });
 
+            ClientRequestTrace.Current?.Step("提交建单事务");
             await database.Ado.CommitTranAsync();
             return order;
         }
         catch (Exception exception) when (GamePlayerOrderStorage.IsUniqueViolation(exception))
         {
+            ClientRequestTrace.Current?.Write("订单唯一约束冲突");
+            ClientRequestTrace.Current?.Step("回滚建单事务");
             await database.Ado.RollbackTranAsync();
+            ClientRequestTrace.Current?.Step("核对并发订单占位");
             if (qualificationKey != null && await database.Queryable<GamePlayerOrderEntity>().AnyAsync(row => row.QualificationKey == qualificationKey))
             {
                 throw new GamePlayerOrderException(GamePlayerOrderErrorCode.OfferUnavailable);
@@ -193,8 +209,10 @@ public sealed class GamePlayerOrderCreationService : ITransientDependency
 
             throw;
         }
-        catch
+        catch (Exception exception)
         {
+            ClientRequestTrace.Current?.Failure(exception);
+            ClientRequestTrace.Current?.Step("回滚建单事务");
             await database.Ado.RollbackTranAsync();
             throw;
         }
@@ -236,6 +254,7 @@ public sealed class GamePlayerOrderCreationService : ITransientDependency
     private async Task<(GameAppPackageEntity Source, GamePlayerEntity Player)> RequireOrderScopeAsync(
         long applicationId, long sourcePackageId, long playerId, long userId, long areaId)
     {
+        ClientRequestTrace.Current?.Step("核对来源分包");
         var source = await database.Queryable<GameAppPackageEntity>().FirstAsync(p => p.Id == sourcePackageId && p.ApplicationId == applicationId);
         if (!GamePlayerOrderPaymentPackage.PackageMatchesScope(source))
         {
@@ -250,6 +269,7 @@ public sealed class GamePlayerOrderCreationService : ITransientDependency
         GamePlayerEntity? player;
         try
         {
+            ClientRequestTrace.Current?.Step("复核角色与支付环境");
             player = await database.Queryable<GamePlayerEntity>().FirstAsync(x => x.Id == playerId &&
                                                                                   x.UserId == userId && x.IsDeleted == false);
         }

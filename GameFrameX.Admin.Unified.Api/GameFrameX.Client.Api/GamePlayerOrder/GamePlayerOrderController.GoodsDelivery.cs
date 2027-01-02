@@ -1,3 +1,4 @@
+using GameFrameX.Core.Logging;
 using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Application.CommerceCenter.GamePlayerOrder.Fulfillment;
 using GameFrameX.Foundation.Json;
@@ -31,12 +32,14 @@ public partial class GamePlayerOrderController
     [HttpPost(PaymentCallbackRoute.Template)]
     public async Task<IActionResult> NotifyGoodsDelivery()
     {
+        ClientRequestTrace.Current?.Step("解析微信推送分包");
         var package = await ResolvePushPackageAsync();
         if (package == null)
         {
             return NotFound();
         }
 
+        ClientRequestTrace.Current?.Step("加载消息推送凭据");
         var credentials = _miniGame.PushCredentials(package.ApplicationId, package.Id)
             .Where(c => !string.IsNullOrWhiteSpace(c.MessagePushToken))
             .DistinctBy(c => new { c.AppId, c.MessagePushToken, c.MessagePushEncodingAesKey }).ToList();
@@ -48,9 +51,11 @@ public partial class GamePlayerOrderController
         string body;
         using (var reader = new StreamReader(Request.Body, Encoding.UTF8))
         {
+            ClientRequestTrace.Current?.Step("读取发货通知");
             body = await reader.ReadToEndAsync(HttpContext.RequestAborted);
         }
 
+        ClientRequestTrace.Current?.Step("验证推送签名与解密消息");
         var attempts = credentials.Select(c => new
         {
             Options = c,
@@ -75,6 +80,7 @@ public partial class GamePlayerOrderController
         string? orderId;
         try
         {
+            ClientRequestTrace.Current?.Step("解析发货事件");
             using (var message = JsonDocument.Parse(push.Message!))
             {
                 var root = message.RootElement;
@@ -106,6 +112,7 @@ public partial class GamePlayerOrderController
 
         var sourcePackage = options.PackageId.Value;
         var app = options.ApplicationId;
+        ClientRequestTrace.Current?.Step("查询发货原单");
         var order = await PRepository.AsSugarClient().Queryable<GamePlayerOrderEntity>().FirstAsync(x =>
             x.ApplicationId == app && x.SourcePackageId == sourcePackage && x.OrderId == orderId && x.PayChannel == "wechatminigame");
         if (order == null)
@@ -114,11 +121,13 @@ public partial class GamePlayerOrderController
             return DeliveryFailure("订单不匹配");
         }
 
+        ClientRequestTrace.Current?.Step("核对支付配置修订", $"OrderId={order.OrderId} 状态={order.Status}");
         if (order.ChannelConfigRevision is not > 0 || order.ChannelConfigRevision != order.PaymentConfigVersionId)
         {
             return DeliveryFailure("原单支付配置修订不匹配");
         }
 
+        ClientRequestTrace.Current?.Step("校验原单商户配置");
         var payment = _miniGame.FindBound(app, sourcePackage, order.EffectivePackageId, order.Environment, order.ChannelConfigRevision);
         if (payment == null || payment.AppId != options.AppId || payment.MessagePushToken != options.MessagePushToken ||
             payment.MessagePushEncodingAesKey != options.MessagePushEncodingAesKey || payment.MerchantScope != order.MerchantScope)
@@ -126,6 +135,7 @@ public partial class GamePlayerOrderController
             return DeliveryFailure("订单商户不匹配");
         }
 
+        ClientRequestTrace.Current?.Step("核验发货支付事实");
         var delivery = WeChatMiniGameDeliveryPushVerifier.VerifyDelivery(payment, push.Message!);
         if (!delivery.Success || delivery.Fact == null)
         {
@@ -147,6 +157,7 @@ public partial class GamePlayerOrderController
             // The signed goods-delivery event has no payment completion timestamp.
             PaidAt = 0
         };
+        ClientRequestTrace.Current?.Step("确认小游戏支付");
         var outcome = await _paymentService.ConfirmPaidAsync(applicationId, delivery.Fact.Environment, fact);
         if (outcome.Result == ChannelTransactionResult.Confirmed || outcome.Result == ChannelTransactionResult.Duplicate)
         {
@@ -162,8 +173,10 @@ public partial class GamePlayerOrderController
     [HttpGet(PaymentCallbackRoute.Template)]
     public async Task<IActionResult> NotifyGoodsDelivery([FromRoute(Name = PublicCallbackRouteContext.PackageRouteKey)] long packageId)
     {
+        ClientRequestTrace.Current?.Step("解析微信推送分包");
         var package = await ResolvePushPackageAsync(packageId);
         var options = package == null ? null : _miniGame.FindForPackage(package.ApplicationId, packageId);
+        ClientRequestTrace.Current?.Step("校验微信推送地址");
         var timestamp = Request.Query[WeChatCallbackQueryFields.Timestamp].ToString();
         var nonce = Request.Query[WeChatCallbackQueryFields.Nonce].ToString();
         var echo = Request.Query[WeChatCallbackQueryFields.EchoString].ToString();
@@ -196,11 +209,13 @@ public partial class GamePlayerOrderController
 
     private static IActionResult DeliverySuccess()
     {
+        ClientRequestTrace.Current?.Write("发货通知应答 ErrCode=0");
         return new ContentResult { Content = "{\"ErrCode\":0,\"ErrMsg\":\"Success\"}", ContentType = "application/json", StatusCode = 200 };
     }
 
     private static IActionResult DeliveryFailure(string reason)
     {
+        ClientRequestTrace.Current?.Write($"发货通知应答 ErrCode=99999 原因={reason}");
         var payload = JsonHelper.Serialize(new { ErrCode = 99999, ErrMsg = reason }, JsonSerializerOptions.Default);
         return new ContentResult { Content = payload, ContentType = "application/json", StatusCode = 200 };
     }

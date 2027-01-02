@@ -1,3 +1,4 @@
+using GameFrameX.Core.Logging;
 using GameFrameX.Core.Service.Application;
 using GameFrameX.Client.Api.Services.PublicCallback;
 using GameFrameX.Advertisement.Abstract;
@@ -48,6 +49,7 @@ public class GameAdWebHookController : BaseController<GamePlayerAdvertisementEnt
     {
         var result = await _advertisementRewardService.ReceiveTopOnAsync();
         ApplyResultStatus(result);
+        ClientRequestTrace.Current?.Write($"广告回调有效={result.IsValid} code={result.Code}");
         return new JsonResult(result.ToAnonymous());
     }
 
@@ -59,32 +61,41 @@ public class GameAdWebHookController : BaseController<GamePlayerAdvertisementEnt
     [HttpGet("{packageId:long}")]
     public async Task<JsonResult> PangleGlobalNotify([FromQuery] AdvertisementPangleGlobalGameRequest input)
     {
+        ClientRequestTrace.Current?.Step("查询广告配置");
         var advertisementOptions = await _optionsProvider.GetAdvertisementCallbackOptionsAsync();
         if (advertisementOptions == null || string.IsNullOrWhiteSpace(advertisementOptions.PangleSecurityKey))
         {
             LogHelper.Warning($"Pangle 回调未配置验签 key，TransId={input.TransId}，安全拒绝");
+            ClientRequestTrace.Current?.Write("广告回调有效=false code=0");
             return new JsonResult(new { code = 0, isValid = false, msg = "未配置广告回调验签" });
         }
 
         var handler = _advertisementCallbackFactory.GetHandler("Pangle");
+        ClientRequestTrace.Current?.Step("校验广告签名");
         var verification = handler == null ? null : handler.Verify(advertisementOptions, HttpContext.Request.Query);
         if (verification == null || !verification.Payload.IsValid)
         {
+            ClientRequestTrace.Current?.Write("广告回调有效=false code=0");
             return new JsonResult(new { code = 0, isValid = false, msg = "签名验证失败" });
         }
 
+        ClientRequestTrace.Current?.Step("核对广告回调分包");
         var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
         if (package == null || package.Id != advertisementOptions.PackageId)
         {
+            ClientRequestTrace.Current?.Write("广告回调有效=false code=0");
             return new JsonResult(new { code = 0, isValid = false, msg = "分包不存在" });
         }
 
+        ClientRequestTrace.Current?.Step("检查广告流水重复");
         var entity = await PRepository.GetSingleAsync(m => m.TransId == input.TransId && m.PackageId == package.Id);
         if (entity != null)
         {
+            ClientRequestTrace.Current?.Write("广告回调有效=false code=0");
             return new JsonResult(new { code = 0, isValid = false, msg = "流水ID已存在" });
         }
 
+        ClientRequestTrace.Current?.Write("广告回调有效=true code=0");
         return new JsonResult(new { code = 0, isValid = true });
     }
 
@@ -101,12 +112,14 @@ public class GameAdWebHookController : BaseController<GamePlayerAdvertisementEnt
         if (!result.IsValid)
         {
             ApplyResultStatus(result);
+            ClientRequestTrace.Current?.Write($"广告回调有效={result.IsValid} code={result.Code}");
             return new JsonResult(result.ToAnonymous());
         }
 
         // 发放成功后，依据已验签并完成奖励发放的角色补写广告事实。
         await WriteAdMobPlayerAdvertisementFactAsync(input);
 
+        ClientRequestTrace.Current?.Write($"广告回调有效={result.IsValid} code={result.Code}");
         return new JsonResult(result.ToAnonymous());
     }
 
@@ -120,6 +133,7 @@ public class GameAdWebHookController : BaseController<GamePlayerAdvertisementEnt
     {
         var result = await _advertisementRewardService.ReceiveUnityAdsAsync();
         ApplyResultStatus(result);
+        ClientRequestTrace.Current?.Write($"广告回调有效={result.IsValid} code={result.Code}");
         return new JsonResult(result.ToAnonymous());
     }
 
@@ -139,6 +153,7 @@ public class GameAdWebHookController : BaseController<GamePlayerAdvertisementEnt
             }
 
             var gamePlayerEntity = await _playerRepository.GetByIdAsync(playerId);
+            ClientRequestTrace.Current?.Step("核对广告回调分包");
             var package = await CommerceOwnership.CallbackPackageAsync(PRepository.AsSugarClient(), HttpContext);
             if (gamePlayerEntity == null || package == null || gamePlayerEntity.UserId != userId
                 || !await ApplicationResourceQuery.ContainsAreaAsync(PRepository.AsSugarClient(), package.ApplicationId, gamePlayerEntity.AreaId))
@@ -147,6 +162,7 @@ public class GameAdWebHookController : BaseController<GamePlayerAdvertisementEnt
             }
 
             // 幂等：同 TransId 已写过事实则跳过（与 service 账本幂等协同，避免双写）
+            ClientRequestTrace.Current?.Step("检查广告事实记录");
             var existingRecord = await PRepository.GetSingleAsync(m => m.TransId == input.TransactionId && m.PackageId == package.Id);
             if (existingRecord != null)
             {
@@ -172,11 +188,13 @@ public class GameAdWebHookController : BaseController<GamePlayerAdvertisementEnt
                 IsSendSuccess = true,
                 CreatedTime = TimerHelper.UnixTimeSeconds()
             };
+            ClientRequestTrace.Current?.Step("写入广告事实");
             await PRepository.InsertAsync(gamePlayerAdvertisementEntity);
         }
         catch (Exception ex)
         {
-            LogHelper.Error($"AdMob GamePlayerAdvertisementEntity 写入异常: {ex.Message}", ex);
+            ClientRequestTrace.Current?.Failure(ex);
+            LogHelper.Error($"AdMob GamePlayerAdvertisementEntity 写入异常 异常类型={ex.GetType().Name}");
         }
     }
 

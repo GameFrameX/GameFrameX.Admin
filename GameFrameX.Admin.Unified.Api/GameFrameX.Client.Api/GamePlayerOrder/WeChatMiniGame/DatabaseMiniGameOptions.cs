@@ -1,3 +1,4 @@
+using GameFrameX.Core.Logging;
 using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Client.Api.GamePlayerOrder.Services;
 using System.Text.Json;
@@ -100,6 +101,7 @@ public sealed class DatabaseMiniGameOptions : IWeChatMiniGameOptionsProvider
         }
 
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        ClientRequestTrace.Current?.Step("回查在途订单支付版本");
         var versions = _db.Queryable<GamePaymentConfigVersionEntity>()
             .Where(v => v.ApplicationId == applicationId && v.PayChannel == "wechatminigame" && v.RevokedTime == null && v.IsDeleted == false)
             .Where(v => SqlFunc.Subqueryable<GamePlayerOrderEntity>().Where(o =>
@@ -125,18 +127,21 @@ public sealed class DatabaseMiniGameOptions : IWeChatMiniGameOptionsProvider
     private GamePlayerOrderOptions Current(long applicationId, long packageId)
     {
         var available = new GamePlayerOrderOptions();
+        ClientRequestTrace.Current?.Step("查询小游戏来源分包");
         var source = _db.Queryable<GameAppPackageEntity>().First(x => x.Id == packageId && x.ApplicationId == applicationId);
         if (source == null)
         {
             return available;
         }
 
+        ClientRequestTrace.Current?.Step("查找小游戏支付分包");
         var effective = GamePlayerOrderPaymentPackage.ResolveEffectivePackage(_db, source);
         if (effective == null)
         {
             return available;
         }
 
+        ClientRequestTrace.Current?.Step("查询启用的小游戏支付配置");
         var slots = _db.Queryable<GamePaymentConfigEntity>().Where(x => x.ApplicationId == applicationId &&
                                                                         x.PackageId == effective.Id && x.PayChannel == "wechatminigame" && x.IsEnabled == true && x.IsDeleted == false).ToList();
         foreach (var slot in slots)
@@ -162,6 +167,7 @@ public sealed class DatabaseMiniGameOptions : IWeChatMiniGameOptionsProvider
         }
 
         var sandbox = environment == "sandbox";
+        ClientRequestTrace.Current?.Step("查询支付版本", $"版本={versionId} 环境={environment}");
         var row = _db.Queryable<GamePaymentConfigVersionEntity>().First(v => v.Id == versionId && v.ApplicationId == applicationId &&
                                                                              v.PackageId == effective && v.PayChannel == "wechatminigame" && v.IsSandbox == sandbox && v.RevokedTime == null && v.IsDeleted == false);
         if (row == null)
@@ -169,7 +175,9 @@ public sealed class DatabaseMiniGameOptions : IWeChatMiniGameOptionsProvider
             return null;
         }
 
+        ClientRequestTrace.Current?.Step("解密支付配置");
         var plain = PaymentConfigCrypto.DecryptConfigJson(row.PayChannel, row.ConfigJson);
+        ClientRequestTrace.Current?.Step("核对支付配置与商户指纹");
         var value = JsonHelper.Deserialize<WeChatMiniGameOptions>(plain, JsonSerializerOptions.Web);
         if (value == null || PaymentVersions.Fingerprint(row.PayChannel, plain) != row.MerchantFingerprint)
         {

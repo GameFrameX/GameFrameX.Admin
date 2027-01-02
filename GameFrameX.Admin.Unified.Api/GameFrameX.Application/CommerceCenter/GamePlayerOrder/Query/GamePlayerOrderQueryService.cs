@@ -61,6 +61,7 @@ public sealed class GamePlayerOrderQueryService : ITransientDependency
         long? idAfter = null;
         if (!string.IsNullOrEmpty(cursor))
         {
+            ClientRequestTrace.Current?.Step("验证待处理订单游标");
             if (!_cursorCodec.TryDecode(cursor, out var cursorCreatedTime, out var cursorOrderId))
             {
                 throw new GamePlayerOrderException(GamePlayerOrderErrorCode.InvalidCursor);
@@ -80,6 +81,7 @@ public sealed class GamePlayerOrderQueryService : ITransientDependency
         }
 
         // 多取一条判断是否还有下一页；排序键与游标一致，保证翻页不重不漏。
+        ClientRequestTrace.Current?.Step("读取待处理订单列表");
         var (rows, nextCursor) = await query.OrderBy(order => order.CreatedTime, OrderByType.Desc).OrderBy(order => order.Id, OrderByType.Desc)
             .ToCursorPageAsync(limit, (last, _) => _cursorCodec.Encode(last.CreatedTime, last.Id));
         return new GamePlayerOrderPage

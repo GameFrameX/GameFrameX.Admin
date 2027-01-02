@@ -1,3 +1,4 @@
+using GameFrameX.Core.Logging;
 using GameFrameX.Application.CommerceCenter.GamePlayerOrder;
 using GameFrameX.Payment.WechatMiniGame;
 using GameFrameX.Foundation.Json;
@@ -56,6 +57,7 @@ public partial class GamePlayerOrderController
 
     private static HttpJsonResultData<GamePlayerOrderCreateResponse> CreateOrderError(GamePlayerOrderException exception)
     {
+        ClientRequestTrace.Current?.Write($"建单拒绝 业务错误={exception.Code} 支付错误={exception.PaymentCode}");
         return exception.PaymentCode is { } paymentCode
             ? HttpJsonResultData<GamePlayerOrderCreateResponse>.Error(paymentCode, ErrorLocalizer.Localize(paymentCode))
             : HttpJsonResultData<GamePlayerOrderCreateResponse>.Error(exception.Code, ErrorLocalizer.Localize(exception.Code));
@@ -69,6 +71,7 @@ public partial class GamePlayerOrderController
         GamePlayerOrderEntity order;
         try
         {
+            ClientRequestTrace.Current?.Step("创建订单");
             order = await service.CreateAsync(intent, caller, miniGame, expectedPrice);
         }
         catch (GamePlayerOrderException exception)
@@ -76,6 +79,7 @@ public partial class GamePlayerOrderController
             return CreateOrderError(exception);
         }
 
+        ClientRequestTrace.Current?.Step("生成订单快照", $"已提交 OrderId={order.OrderId} 状态={order.Status}");
         var snapshot = ToSnapshot<GamePlayerOrderCreateResponse>(order);
         var payable = order.Status == GamePlayerOrderStatusEnum.Unpaid && clock.GetUtcNow().ToUnixTimeSeconds() < order.ExpiresAt;
         if (!payable)
@@ -83,11 +87,14 @@ public partial class GamePlayerOrderController
             return HttpJsonResultData<GamePlayerOrderCreateResponse>.Success(snapshot);
         }
 
+        ClientRequestTrace.Current?.Step("匹配支付渠道");
         var provider = providers.SingleOrDefault(candidate =>
             string.Equals(candidate.Channel, order.PayChannel, StringComparison.OrdinalIgnoreCase));
+        ClientRequestTrace.Current?.Step("生成支付载荷", $"找到渠道={provider != null}");
         var payload = provider == null
             ? null
             : await provider.CreatePayloadAsync(GamePlayerOrderPaymentMapper.ToContract(order), clients.CreateClient(nameof(GamePlayerOrderCursorCodec)), CancellationToken.None);
+        ClientRequestTrace.Current?.Write($"已生成支付载荷={payload != null}");
         if (payload == null)
         {
             // 已经持久化，返回单号供调用方核对，不能假定再次提交仍是同一单。
