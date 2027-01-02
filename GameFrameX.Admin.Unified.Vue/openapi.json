@@ -85546,29 +85546,11 @@
             "type": "string",
             "nullable": true
           },
-          "LastChannelQueryAt": {
-            "type": "integer",
-            "format": "int64",
-            "nullable": true
-          },
-          "ChannelQueryObservation": {
-            "type": "string",
-            "nullable": true
-          },
           "ObservedChannelTransactionId": {
             "type": "string",
             "nullable": true
           },
           "ObservedChannelPaidAt": {
-            "type": "integer",
-            "format": "int64",
-            "nullable": true
-          },
-          "PaymentReviewOwner": {
-            "type": "string",
-            "nullable": true
-          },
-          "PaymentReviewDueAt": {
             "type": "integer",
             "format": "int64",
             "nullable": true

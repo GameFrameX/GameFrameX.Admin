@@ -56,7 +56,7 @@ internal static class JsonHelperMigrationWirePins
     {
         var values = new SortedDictionary<string, string>(StringComparer.Ordinal);
         CaptureCursorCodec(values);
-        await CaptureWeChatMiniGameAsync(values);
+        CaptureWeChatMiniGame(values);
         await CaptureAppleAsync(values);
         await CaptureXsollaAsync(values);
         CaptureTencentSes(values);
@@ -106,7 +106,7 @@ internal static class JsonHelperMigrationWirePins
         return Convert.FromBase64String(padded.PadRight(padded.Length + (4 - padded.Length % 4) % 4, '='));
     }
 
-    private static async Task CaptureWeChatMiniGameAsync(IDictionary<string, string> values)
+    private static void CaptureWeChatMiniGame(IDictionary<string, string> values)
     {
         var options = new WeChatMiniGameOptions
         {
@@ -128,26 +128,8 @@ internal static class JsonHelperMigrationWirePins
         var buildSignData = typeof(WeChatMiniGamePaymentPayloadProvider).GetMethod("BuildSignData", PrivateStatic)!;
         values["minigame.signData"] = (string)buildSignData.Invoke(null, new object[] { options, order })!;
 
-        var handler = new ClientApiRecordingHttpHandler();
-        handler.SetJson("/cgi-bin/token", "{\"access_token\":\"offline\"}");
-        handler.SetJson("/wxa/game/queryorderinfo", "{\"errcode\":0}");
-        var client = new WeChatMiniGameHttpOrderQueryClient(new ClientApiTestHttpClientFactory(handler), "https://offline.invalid");
-        var session = new WeChatMiniGameSession { OpenId = "openid-中文\"<", SessionKey = "session-key" };
-        await client.QueryAsync(options, session, "PO-中文\"<b>", default);
-        var body = handler.RequestBodies.Last();
-        values["minigame.queryBody"] = Regex.Replace(body, "\"ts\":\\d+", "\"ts\":<ts>");
-        var query = QueryHelpers.ParseQuery(new Uri(handler.RequestUris.Last()).Query);
-        values["minigame.queryUri"] = Regex.Replace(handler.RequestUris.Last(), "(signature|pay_sig)=[^&]+", "$1=<mac>");
-        values["minigame.querySignatureMatchesBody"] = (query["signature"].ToString() == LowerHex(session.SessionKey, body)).ToString();
-        values["minigame.queryPaySignatureMatchesBody"] = (query["pay_sig"].ToString() == LowerHex(options.AppKey, "/wxa/game/queryorderinfo&" + body)).ToString();
-
         var deliveryFailure = typeof(GameFrameX.Client.Api.GamePlayerOrder.GamePlayerOrderController).GetMethod("DeliveryFailure", PrivateStatic)!;
         values["minigame.deliveryFailure"] = ((ContentResult)deliveryFailure.Invoke(null, new object[] { "订单不存在<中文>\"'" })!).Content ?? string.Empty;
-    }
-
-    private static string LowerHex(string key, string value)
-    {
-        return Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(key), Encoding.UTF8.GetBytes(value))).ToLowerInvariant();
     }
 
     private static async Task CaptureAppleAsync(IDictionary<string, string> values)

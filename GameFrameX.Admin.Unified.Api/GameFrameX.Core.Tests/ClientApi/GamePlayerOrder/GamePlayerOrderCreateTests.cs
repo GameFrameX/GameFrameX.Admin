@@ -331,7 +331,6 @@ public sealed class GamePlayerOrderCreateTests
                 Assert.Null(order.SeasonEndAt);
                 Assert.Null(order.PaymentObservedAt);
                 Assert.Null(order.ObservedChannelPaidAt);
-                Assert.Null(order.PaymentReviewDueAt);
             });
         }
     }

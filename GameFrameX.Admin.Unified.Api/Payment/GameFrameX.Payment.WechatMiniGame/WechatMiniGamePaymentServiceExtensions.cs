@@ -15,11 +15,11 @@ namespace GameFrameX.Payment.WechatMiniGame;
 public static class WechatMiniGamePaymentServiceExtensions
 {
     /// <summary>
-    /// 注册微信小游戏虚拟支付渠道：配置读取（单例）、订单查询与身份客户端（作用域）、支付载荷提供者（作用域），以及两个不跟随重定向的具名 HttpClient。
+    /// 注册微信小游戏虚拟支付渠道：配置读取（单例）、身份客户端（作用域）、支付载荷提供者（作用域），以及一个不跟随重定向的具名 HttpClient。
     /// </summary>
     /// <remarks>
-    /// Registers the WeChat mini-game virtual payment channel: the options provider (singleton), the order query and identity clients (scoped),
-    /// the payment payload provider (scoped) and two named <c>HttpClient</c>s that never follow redirects.
+    /// Registers the WeChat mini-game virtual payment channel: the options provider (singleton), the identity client (scoped),
+    /// the payment payload provider (scoped) and a named <c>HttpClient</c> that never follows redirects.
     /// </remarks>
     /// <param name="services">宿主服务集合 / Host service collection</param>
     /// <returns>便于链式调用的服务集合 / The service collection, for chaining</returns>
@@ -27,9 +27,6 @@ public static class WechatMiniGamePaymentServiceExtensions
     {
         services.AddHttpClient(nameof(WeChatMiniGameHttpIdentityClient)).RemoveAllLoggers()
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
-        services.AddHttpClient(nameof(WeChatMiniGameHttpOrderQueryClient)).RemoveAllLoggers()
-            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
-        services.AddScoped<IWeChatMiniGameOrderQueryClient, WeChatMiniGameHttpOrderQueryClient>();
         services.AddScoped<IWeChatMiniGameIdentityClient, WeChatMiniGameHttpIdentityClient>();
         services.AddScoped<IPurchasePaymentPayloadProvider, WeChatMiniGamePaymentPayloadProvider>();
         return services;

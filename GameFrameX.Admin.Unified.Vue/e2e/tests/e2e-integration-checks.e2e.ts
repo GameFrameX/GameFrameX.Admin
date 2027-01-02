@@ -325,11 +325,11 @@ paymentTest('f 支付配置回调地址为应用和分包固定路径', async ({
     expect(Array.isArray(schemaFields)).toBe(true);
     expect((schemaFields as unknown[]).map(field => readField(field, 'key'))).toEqual([
       'AppId', 'AppSecret', 'OfferId', 'ZoneId', 'AppKey', 'Platform',
-      'MessagePushToken', 'MessagePushEncodingAesKey', 'EnableOrderLookup',
+      'MessagePushToken', 'MessagePushEncodingAesKey',
     ]);
-    await expect(paymentDialog.locator('.payment-field')).toHaveCount(9);
-    await expect(paymentDialog.locator('.payment-field .p-toggleswitch')).toHaveCount(1);
-    await expect(paymentDialog).toContainText('EnableOrderLookup');
+    await expect(paymentDialog.locator('.payment-field')).toHaveCount(8);
+    await expect(paymentDialog.locator('.payment-field .p-toggleswitch')).toHaveCount(0);
+    await expect(paymentDialog).not.toContainText('EnableOrderLookup');
     const secrets = paymentDialog.locator('input[type="password"]:visible');
     await expect(secrets).toHaveCount(4);
     const submit = paymentDialog.getByRole('button', { name: '确定' });
@@ -342,7 +342,7 @@ paymentTest('f 支付配置回调地址为应用和分包固定路径', async ({
       for (const [index, value] of values.entries()) await fields.nth(index).fill(value);
     };
     await fillMini('one');
-    await paymentDialog.getByText('EnableOrderLookup').scrollIntoViewIfNeeded();
+    await secrets.last().scrollIntoViewIfNeeded();
     await shot(page, 'c424-mini-credentials');
     const saved = waitForApiResponse(page, 'GamePaymentConfig/Add', 'POST', response => response.ok());
     await submit.click();
@@ -354,8 +354,8 @@ paymentTest('f 支付配置回调地址为应用和分包固定路径', async ({
     await miniRow.getByText('编辑', { exact: true }).click();
     await expect(paymentDialog).toContainText('V1');
     await expect(secrets.first()).toHaveValue('');
-    await expect(paymentDialog.locator('.payment-field .p-toggleswitch')).toHaveCount(1);
-    await paymentDialog.getByText('EnableOrderLookup').scrollIntoViewIfNeeded();
+    await expect(paymentDialog.locator('.payment-field .p-toggleswitch')).toHaveCount(0);
+    await secrets.last().scrollIntoViewIfNeeded();
     await shot(page, 'c424-mini-edit-theme');
     await fillMini('two');
     const updated = waitForApiResponse(page, 'GamePaymentConfig/Update', 'POST', response => response.ok());

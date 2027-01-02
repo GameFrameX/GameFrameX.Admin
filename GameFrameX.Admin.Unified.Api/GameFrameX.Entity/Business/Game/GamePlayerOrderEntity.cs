@@ -254,21 +254,11 @@ public class GamePlayerOrderEntity : EntityBasic
     [SugarColumn(ColumnDescription = "渠道付款人摘要", Length = EntityStringLength.Length256, IsNullable = true)]
     public string? ChannelPayerDigest { get; set; }
 
-    [SugarColumn(ColumnDescription = "渠道核对时间", IsNullable = true)]
-    public long? LastChannelQueryAt { get; set; }
-
-    [SugarColumn(ColumnDescription = "渠道核对分类", Length = EntityStringLength.Length256, IsNullable = true)]
-    public string? ChannelQueryObservation { get; set; }
-
+    /// <summary>历史查单已记录的交易号，避免将待确认的已付款订单作废。</summary>
     [SugarColumn(IsNullable = true, Length = EntityStringLength.Length256)]
     public string? ObservedChannelTransactionId { get; set; }
 
     [SugarColumn(IsNullable = true)] public long? ObservedChannelPaidAt { get; set; }
-
-    [SugarColumn(IsNullable = true, Length = EntityStringLength.Length256)]
-    public string? PaymentReviewOwner { get; set; }
-
-    [SugarColumn(IsNullable = true)] public long? PaymentReviewDueAt { get; set; }
 
     [SugarColumn(ColumnDescription = "支付确认时间", IsNullable = true)]
     public long? PaidAt { get; set; }

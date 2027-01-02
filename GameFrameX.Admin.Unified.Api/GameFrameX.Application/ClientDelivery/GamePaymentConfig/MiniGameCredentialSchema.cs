@@ -9,9 +9,9 @@ internal static class MiniGameCredentialSchema
     internal const string Channel = "wechatminigame";
     internal const string Label = "微信小游戏";
 
-    private static PaymentConfigField Field(string key, string type = "text", object? initial = null)
+    private static PaymentConfigField Field(string key, string type = "text", string? initial = null)
     {
-        return new PaymentConfigField { Key = key, Label = key, Required = type != "bool", Type = type, Default = initial ?? "", Help = "", Options = new List<PaymentConfigOption>() };
+        return new PaymentConfigField { Key = key, Label = key, Required = true, Type = type, Default = initial ?? "", Help = "", Options = new List<PaymentConfigOption>() };
     }
 
     internal static PaymentConfigSchema Build()
@@ -23,8 +23,7 @@ internal static class MiniGameCredentialSchema
             {
                 Field("AppId"), Field("AppSecret", "secret"), Field("OfferId"), Field("ZoneId"), // c406-keep（C424 D10 微信小游戏原生 AppId 凭据字段名）
                 Field("AppKey", "secret"), Field("Platform", "text", "android"),
-                Field("MessagePushToken", "secret"), Field("MessagePushEncodingAesKey", "secret"),
-                Field("EnableOrderLookup", "bool", true)
+                Field("MessagePushToken", "secret"), Field("MessagePushEncodingAesKey", "secret")
             }
         };
     }
@@ -36,14 +35,14 @@ internal static class MiniGameCredentialSchema
             var fields = Build().Fields.ToDictionary(f => f.Key, StringComparer.OrdinalIgnoreCase);
             foreach (var property in doc.RootElement.EnumerateObject())
             {
-                if (!fields.Remove(property.Name, out var field) ||
-                    (field.Type == "bool" ? property.Value.ValueKind is not (JsonValueKind.True or JsonValueKind.False) : property.Value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(property.Value.GetString())))
+                if (!fields.Remove(property.Name, out _) ||
+                    property.Value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(property.Value.GetString()))
                 {
                     throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
                 }
             }
 
-            if (fields.Values.Any(f => f.Required))
+            if (fields.Count != 0)
             {
                 throw BusinessError.Oh(CommonErrorCode.ParameterValidationFailed);
             }

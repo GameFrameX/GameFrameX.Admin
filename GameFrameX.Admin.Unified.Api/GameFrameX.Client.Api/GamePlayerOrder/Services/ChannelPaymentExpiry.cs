@@ -10,7 +10,7 @@ using SqlSugar;
 
 namespace GameFrameX.Client.Api.GamePlayerOrder.Services;
 
-/// <summary>按渠道核对非直连未付订单，微信小游戏由专用查询器处理。</summary>
+/// <summary>处理到期未付订单，微信小游戏仅依赖支付通知确认交易。</summary>
 internal sealed class ChannelPaymentExpiry
 {
     private readonly ISqlSugarClient db;
@@ -28,7 +28,8 @@ internal sealed class ChannelPaymentExpiry
     {
         var expired = await db.Queryable<GamePlayerOrderEntity>()
             .Where(o => o.Status == GamePlayerOrderStatusEnum.Unpaid && o.IsDeleted == false && o.ExpiresAt > 0 && o.ExpiresAt <= now &&
-                        !o.IsDirectPurchase && o.PayChannel != "wechatminigame")
+                        ((!o.IsDirectPurchase && o.PayChannel != "wechatminigame") ||
+                         (o.PayChannel == "wechatminigame" && o.ObservedChannelTransactionId == null)))
             .OrderBy(o => o.ExpiresAt).Take(50).ToListAsync(token);
         foreach (var order in expired)
         {
@@ -46,17 +47,17 @@ internal sealed class ChannelPaymentExpiry
 
     private async Task ReconcileAsync(GamePlayerOrderEntity order, long now)
     {
-        var version = await db.Queryable<GamePaymentConfigVersionEntity>().FirstAsync(v =>
-            v.Id == order.PaymentConfigVersionId && v.ApplicationId == order.ApplicationId && v.PackageId == order.EffectivePackageId &&
-            v.PayChannel == order.PayChannel && v.IsSandbox == order.IsSandbox && v.RevokedTime == null);
-        if (version == null && order.PayChannel == "xsolla")
+        if (order.PayChannel == "xsolla")
         {
-            LogHelper.Warning($"到期未付订单无可用原配置 order={order.Id}");
-            return;
-        }
+            var version = await db.Queryable<GamePaymentConfigVersionEntity>().FirstAsync(v =>
+                v.Id == order.PaymentConfigVersionId && v.ApplicationId == order.ApplicationId && v.PackageId == order.EffectivePackageId &&
+                v.PayChannel == order.PayChannel && v.IsSandbox == order.IsSandbox && v.RevokedTime == null);
+            if (version == null)
+            {
+                LogHelper.Warning($"到期未付订单无可用原配置 order={order.Id}");
+                return;
+            }
 
-        if (version != null && order.PayChannel == "xsolla")
-        {
             var plain = PaymentConfigCrypto.DecryptConfigJson(version.PayChannel, version.ConfigJson);
             if (PaymentVersions.Fingerprint(version.PayChannel, plain) != version.MerchantFingerprint)
             {

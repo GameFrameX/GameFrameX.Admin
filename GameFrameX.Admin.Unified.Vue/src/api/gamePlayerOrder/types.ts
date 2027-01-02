@@ -142,15 +142,9 @@ export interface GamePlayerOrderDetailResponse {
   exclusivityGroup?: string | null;
   merchantScope?: string | null;
   channelPayerDigest?: string | null;
-  /** @format int64 */
-  lastChannelQueryAt?: number | null;
-  channelQueryObservation?: string | null;
   observedChannelTransactionId?: string | null;
   /** @format int64 */
   observedChannelPaidAt?: number | null;
-  paymentReviewOwner?: string | null;
-  /** @format int64 */
-  paymentReviewDueAt?: number | null;
   /** @format int64 */
   paidAt?: number | null;
 }

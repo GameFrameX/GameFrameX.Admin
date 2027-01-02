@@ -33,7 +33,6 @@ public sealed class HmacSignatureGuardTests
 
     // 小游戏签名源码自 C420 起位于 Payment/；按路径点名，文件改名或迁移时断言失败，提示同步更新
     private const string WeChatMiniGameSignaturePath = "Payment/GameFrameX.Payment.WechatMiniGame/WeChatMiniGameSignature.cs";
-    private const string WeChatMiniGameOrderQueryClientPath = "Payment/GameFrameX.Payment.WechatMiniGame/WeChatMiniGameHttpOrderQueryClient.cs";
 
     // 期外目录：slnx 里不在扫描域内的顶层工程目录。新增顶层工程目录时，目录名要么以 GameFrameX. 开头自动进入扫描域，
     // 要么在这里显式登记并写明理由，否则 SolutionProjects_AreEitherScannedOrDeclaredOutOfScope 失败。
@@ -111,7 +110,6 @@ public sealed class HmacSignatureGuardTests
         var missing = onDisk.Where(path => !enumerated.Contains(path)).ToList();
         Assert.True(missing.Count == 0, "Payment/ 下的源文件不在守护扫描域内（G1–G4 会漏扫）：" + string.Join(", ", missing));
         Assert.Contains(WeChatMiniGameSignaturePath, enumerated);
-        Assert.Contains(WeChatMiniGameOrderQueryClientPath, enumerated);
     }
 
     [Fact]

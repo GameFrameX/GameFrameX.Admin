@@ -72,10 +72,10 @@ public sealed class WeChatMiniGameOptions
     public string OfferId { get; set; } = string.Empty;
 
     /// <summary>
-    /// 商户作用域：由应用标识与 OfferId 派生（JSON 数组的 SHA-256 大写十六进制）；建单事务内绑定到待支付订单，回调与查单据此核对订单归属。
+    /// 商户作用域：由应用标识与 OfferId 派生（JSON 数组的 SHA-256 大写十六进制）；建单事务内绑定到待支付订单，回调据此核对订单归属。
     /// </summary>
     /// <remarks>
-    /// Gets the merchant scope derived from the application identifier and the OfferId pair (upper-case SHA-256 hex of the JSON array). It is bound to the pending order when the order is created and is what callbacks and order look-ups compare against.
+    /// Gets the merchant scope derived from the application identifier and the OfferId pair (upper-case SHA-256 hex of the JSON array). It is bound to the pending order when the order is created and is what callbacks compare against.
     /// </remarks>
     /// <value>商户作用域 / Merchant scope</value>
     public string MerchantScope => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
@@ -125,15 +125,6 @@ public sealed class WeChatMiniGameOptions
     /// </remarks>
     /// <value>消息推送 EncodingAESKey / Message push EncodingAESKey</value>
     public string MessagePushEncodingAesKey { get; set; } = string.Empty;
-
-    /// <summary>
-    /// 是否允许后台对到期且缺少付款通知的订单向微信核对，启用前须配置对应渠道凭据。
-    /// </summary>
-    /// <remarks>
-    /// Gets or sets a value indicating whether the backend may verify orders that expired without a payment notification against WeChat; the channel credentials must be configured before enabling it.
-    /// </remarks>
-    /// <value>允许核对时为 <c>true</c>；否则为 <c>false</c> / <c>true</c> when the look-up is allowed; otherwise <c>false</c></value>
-    public bool EnableOrderLookup { get; set; }
 
     /// <summary>
     /// 是否启用该配置，默认为 true；未启用时该配置不可用。

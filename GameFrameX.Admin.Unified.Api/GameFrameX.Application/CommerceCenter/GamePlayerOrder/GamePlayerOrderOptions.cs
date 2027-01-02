@@ -51,12 +51,6 @@ public sealed class GamePlayerOrderOptions : IWeChatMiniGameOptionsSource
     /// </remarks>
     public int MaxPageLimit { get; set; } = 100;
 
-    /// <summary>首次到期未收到渠道金额证据的订单所分配的运营队列。</summary>
-    public string PaymentReviewQueue { get; set; } = "payments-reconciliation";
-
-    /// <summary>从订单到期至首次人工支付核对的秒数。</summary>
-    public int PaymentReviewAfterSeconds { get; set; } = 86400;
-
     /// <summary>
     /// 微信小游戏虚拟支付配置（按应用与环境）。凭据只来自服务端配置；缺项时该渠道按不可用处理。
     /// </summary>

@@ -435,10 +435,10 @@ public sealed class GamePlayerOrderContractTests
                     }
                 }
 
-                CheckColumns<GamePlayerOrderEntity>(0, "SeasonStartAt", "SeasonEndAt", "PaymentObservedAt", "ObservedChannelPaidAt", "PaymentReviewDueAt");
+                CheckColumns<GamePlayerOrderEntity>(0, "SeasonStartAt", "SeasonEndAt", "PaymentObservedAt", "ObservedChannelPaidAt");
                 CheckColumns<GamePlayerOrderPolicyEntity>(0, "SeasonStartAt", "SeasonEndAt");
                 CheckColumns<GameWeChatMiniGameBindingEntity>(-1, "ApplicationId", "UserId");
-                CheckColumns<GamePlayerOrderEntity>(256, "QualificationKey", "MerchantScope", "ChannelPayerDigest", "ChannelQueryObservation", "PaymentReviewOwner");
+                CheckColumns<GamePlayerOrderEntity>(256, "QualificationKey", "MerchantScope", "ChannelPayerDigest");
                 CheckColumns<GamePlayerOrderEntity>(256, "ObservedChannelTransactionId");
                 CheckColumns<GamePlayerOrderPolicyEntity>(256, "BattlePassSeason");
                 CheckColumns<GameWeChatMiniGameBindingEntity>(256, "WeChatApplicationId");

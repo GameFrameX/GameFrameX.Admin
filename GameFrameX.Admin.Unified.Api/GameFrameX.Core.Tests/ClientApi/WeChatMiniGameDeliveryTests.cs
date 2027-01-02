@@ -89,8 +89,10 @@ public sealed class WeChatMiniGameDeliveryTests
         }
     }
 
-    [Fact]
-    public async Task DeliveryPush_VerifiedSignature_RecordsPaymentFact_AndWaitsForDurableGrant()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeliveryPush_VerifiedSignature_RecordsPaymentFact_AndWaitsForDurableGrant(bool expired)
     {
         using (var db = new ClientApiTestDb())
         {
@@ -98,9 +100,21 @@ public sealed class WeChatMiniGameDeliveryTests
             var order = await CreateOrderAsync(db);
             var (body, timestamp, nonce, signature) = BuildDeliveryPush(order, false, false);
 
+            if (expired)
+            {
+                await db.MainDb.Updateable<GamePlayerOrderEntity>().SetColumns(row => row.ExpiresAt == 1)
+                    .Where(row => row.Id == order.Id).ExecuteCommandAsync();
+                var handler = new ClientApiRecordingHttpHandler();
+                var expiry = new ChannelPaymentExpiry(db.MainDb, new ClientApiTestHttpClientFactory(handler), null!);
+                await expiry.RunAsync(2, default);
+                Assert.Empty(handler.RequestUris);
+                Assert.Equal(Entity.Enum.GamePlayerOrderStatusEnum.Voided, (await db.MainDb.Queryable<GamePlayerOrderEntity>().SingleAsync(row => row.Id == order.Id)).Status);
+            }
+
             var (status, payload) = await NotifyAsync(db, body, timestamp, nonce, signature);
 
             Assert.Equal(200, status);
+            Assert.Equal(200, (await NotifyAsync(db, body, timestamp, nonce, signature)).Status);
             Assert.Equal(99999, payload.GetProperty("ErrCode").GetInt32());
             var refreshed = await db.MainDb.Queryable<GamePlayerOrderEntity>().SingleAsync(row => row.OrderId == order.OrderId);
             Assert.Equal(Entity.Enum.GamePlayerOrderStatusEnum.NotShipped, refreshed.Status);
