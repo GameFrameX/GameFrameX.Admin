@@ -102,7 +102,7 @@ public partial class GamePlayerOrderController
                 ClientRequestTrace.Current?.Step("校验支付配置", $"配置存在={payment != null} 可用={usable} 应用匹配={payment?.AppId == settings.AppId}");
                 if (payment == null || !usable || payment.AppId != settings.AppId)
                 {
-                    return ClientApiEnvelope.Unavailable();
+                    return ClientApiEnvelope.Rejected(StatusCodes.Status503ServiceUnavailable, PaymentErrorCode.PaymentConfigMissing);
                 }
 
                 ClientRequestTrace.Current?.Step("读取微信支付会话");

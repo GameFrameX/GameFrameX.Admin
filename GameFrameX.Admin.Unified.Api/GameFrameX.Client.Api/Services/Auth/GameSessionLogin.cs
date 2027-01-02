@@ -213,11 +213,13 @@ public sealed class GameSessionLogin
                        (name != WeChatMiniGameLoginProvider.ProviderName || sourceId == 0 || sharedSources.Contains(sourceId.ToString()));
             }
 
-            var allowed = Allowed(request.Provider);
-            trace?.Step("检查渠道授权", $"配置条目数={snapshot.Entries.Count} 微信条目启用={credentials?.Enabled} 来源分包={sourceId} 独立凭据={credentials != null && credentials.SourcePackageId == null} 已注册={providers.ContainsKey(request.Provider)} 已授权={allowed}");
+            // 玩家操作先验会话，再按令牌中的原始登录方式核验授权。
+            var directGrant = action == null ? Allowed(request.Provider) : (bool?)null;
+            var grantStatus = directGrant.HasValue ? $"直接登录授权={directGrant.Value}" : "会话来源授权=待验证";
+            trace?.Step("检查渠道授权", $"配置条目数={snapshot.Entries.Count} 微信条目启用={credentials?.Enabled} 来源分包={sourceId} 独立凭据={credentials != null && credentials.SourcePackageId == null} 已注册={providers.ContainsKey(request.Provider)} {grantStatus}");
             if (ownerSettings == null || application <= 0 || !grants.Any(grant => grant.StartsWith(channel + ":", StringComparison.Ordinal)) ||
                 !providers.TryGetValue(request.Provider, out var adapter) ||
-                (action == null && !allowed))
+                directGrant == false)
             {
                 return ClientApiEnvelope.Forbidden();
             }
@@ -256,10 +258,11 @@ public sealed class GameSessionLogin
                 if (!ApplicationLoginSettings.ValidName(source) || source == SessionLoginProvider.ProviderName || !Allowed(source) ||
                     !providers.TryGetValue(source, out var original))
                 {
+                    trace?.Write("会话来源授权=拒绝");
                     return ClientApiEnvelope.Unauthorized();
                 }
 
-                trace?.Step("解析会话来源平台");
+                trace?.Step("解析会话来源平台", $"会话来源授权=通过 登录方式={source}");
                 platform = Resolve(original).GetPlatformId(application, package);
             }
 

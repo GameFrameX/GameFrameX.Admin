@@ -135,6 +135,31 @@ public sealed class GamePlayerOrderSessionTests
     }
 
     [Fact]
+    public async Task CreateWithMissingPaymentConfiguration_ReportsPaymentCodeBeforeOrderWrite()
+    {
+        await using (var fixture = await Fixture.StartAsync())
+        {
+            var owner = await fixture.LoginAsync("owner");
+            // 会话操作只要求原始登录渠道授权。角色在正式环境，支付仅配置沙箱。
+            LoginSettingsFixture.Configure(fixture.Database.MainDb, Application, Package, "wechatminigame:wechatminigame", Area);
+            var options = fixture.Host.Services.GetRequiredService<IWeChatMiniGameOptionsProvider>().FindForPackage(Application, Package);
+            Assert.NotNull(options);
+            options.Environment = "sandbox";
+            var body = Fixture.Body("Create", account: owner.AccountId);
+            var reply = await fixture.SendAsync("Create", body, owner.AccessToken);
+            Assert.Equal(503, reply.Status);
+            Assert.Equal((int)PaymentErrorCode.PaymentConfigMissing, reply.Code);
+            Assert.Empty(fixture.Sessions.ReadStages);
+            Assert.Equal(0, await fixture.CountOrdersAsync());
+
+            LoginSettingsFixture.Configure(fixture.Database.MainDb, Application, Package, "wechatminigame:session", Area);
+            var denied = await fixture.SendAsync("Create", body, owner.AccessToken);
+            Assert.Equal(401, denied.Status);
+            Assert.Equal((int)AuthErrorCode.Unauthorized, denied.Code);
+        }
+    }
+
+    [Fact]
     public async Task CreateRejectsRetiredEnvironmentFieldBeforeWritingOrder()
     {
         await using (var fixture = await Fixture.StartAsync())
