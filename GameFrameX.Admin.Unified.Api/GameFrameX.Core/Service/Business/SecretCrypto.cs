@@ -62,7 +62,12 @@ public static class SecretCrypto
             return storedSecret;
         }
 
-        var key = Environment.GetEnvironmentVariable(KeyEnvironmentVariable);
+        return DecryptEncryptedValue(storedSecret, Environment.GetEnvironmentVariable(KeyEnvironmentVariable));
+    }
+
+    /// <summary>用生成缓存标识时读取的同一份密钥解密，避免轮换期间缓存标识与实际密钥错位。</summary>
+    internal static string DecryptEncryptedValue(string storedSecret, string? key)
+    {
         if (string.IsNullOrWhiteSpace(key))
         {
             throw new InvalidOperationException($"业务凭证已加密（{EncryptedPrefix} 前缀），但环境变量 {KeyEnvironmentVariable} 未配置，无法解密。");

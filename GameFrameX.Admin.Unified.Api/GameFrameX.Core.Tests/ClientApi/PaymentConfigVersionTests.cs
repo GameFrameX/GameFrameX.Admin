@@ -10,6 +10,57 @@ namespace GameFrameX.Core.Tests.ClientApi;
 [Collection("MenuSeedCatalog")]
 public sealed class PaymentConfigVersionTests
 {
+    private readonly Xunit.Abstractions.ITestOutputHelper output;
+
+    public PaymentConfigVersionTests(Xunit.Abstractions.ITestOutputHelper output)
+    {
+        this.output = output;
+    }
+
+    [Fact]
+    public async Task MiniGameDecryption_SharesConcurrentReadsAndRejectsChangedKeys()
+    {
+        const string channel = "wechatminigame";
+        var originalKey = Environment.GetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable);
+        try
+        {
+            var key = Guid.NewGuid().ToString("N");
+            Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, key);
+            var plain = JsonSerializer.Serialize(WeChatMiniGameDeliveryTests.Options("release"));
+            var cipher = PaymentConfigCrypto.EncryptConfigJson(channel, plain);
+            var start = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var reads = Enumerable.Range(0, 8).Select(async _ =>
+            {
+                await start.Task;
+                return PaymentConfigCrypto.DecryptConfigJson(channel, cipher);
+            }).ToArray();
+            var timer = global::System.Diagnostics.Stopwatch.StartNew();
+            start.SetResult(true);
+            var results = await Task.WhenAll(reads);
+            var coldDuration = timer.Elapsed;
+            Assert.Equal(plain, results[0]);
+            Assert.All(results, result => Assert.Same(results[0], result));
+            timer.Restart();
+            var cached = PaymentConfigCrypto.DecryptConfigJson(channel, cipher);
+            timer.Stop();
+            Assert.Same(results[0], cached);
+            output.WriteLine($"支付配置首次并发读取 {reads.Length} 次共 {coldDuration.TotalMilliseconds:F3} ms，单次缓存读取 {timer.Elapsed.TotalMilliseconds:F3} ms");
+
+            Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, null);
+            Assert.Throws<InvalidOperationException>(() => PaymentConfigCrypto.DecryptConfigJson(channel, cipher));
+            Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, Guid.NewGuid().ToString("N"));
+            var failure = Assert.Throws<InvalidOperationException>(() => PaymentConfigCrypto.DecryptConfigJson(channel, cipher));
+            var retry = Assert.Throws<InvalidOperationException>(() => PaymentConfigCrypto.DecryptConfigJson(channel, cipher));
+            Assert.NotSame(failure, retry);
+            Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, key);
+            Assert.Equal(plain, PaymentConfigCrypto.DecryptConfigJson(channel, cipher));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable, originalKey);
+        }
+    }
+
     [Fact]
     public async Task MerchantChange_PreservesEncryptedVersionAndOriginalPaymentKey()
     {

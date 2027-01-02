@@ -1,3 +1,4 @@
+using GameFrameX.Core.Middleware;
 using GameFrameX.Foundation.Json;
 using System.Collections.Concurrent;
 using System.Reflection;
@@ -18,8 +19,7 @@ namespace GameFrameX.Core.Service.Business;
 /// 解密侧对非密文同样直通，读写两侧语义闭合。</para>
 /// <para>性能约束：底层 PBKDF2 派生单次数百毫秒级——<see cref="DecryptConfigJson"/> 按「密文原文 → 明文 JSON」做进程级缓存，
 /// 同一密文只解密一次；任何配置写入都会产生新密文（每次加密随机 Salt + Nonce），缓存 key 随之失效。</para>
-/// <para>ponytail: 缓存字典无淘汰上限（key 为整段密文 JSON）；支付配置行数极少（每应用每渠道个位数），增长天花板可忽略。
-/// 升级路径：按配置行 Id 失效或换 LRU。</para>
+/// <para>微信小游戏整段加密的配置复用有界凭据缓存，按密钥与密文隔离。其他渠道按渠道名和字段级密文 JSON 缓存。</para>
 /// </summary>
 public static class PaymentConfigCrypto
 {
@@ -72,12 +72,15 @@ public static class PaymentConfigCrypto
     {
         if (payChannel == "wechatminigame")
         {
-            if (!SecretCrypto.IsEncrypted(configJson) || string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(SecretCrypto.KeyEnvironmentVariable)))
+            if (!SecretCrypto.IsEncrypted(configJson))
             {
-                throw new InvalidOperationException("小游戏凭据未加密或密钥不可用");
+                throw new InvalidOperationException("小游戏凭据未加密");
             }
 
-            return SecretCrypto.Decrypt(configJson) ?? throw new InvalidOperationException("小游戏凭据解密失败");
+            // 只缓存整段密文的解密结果。每次仍按当前分包、环境、版本和撤销状态读取并核验配置。
+            var plain = RuntimeKeyMaterialCache.Decrypt(configJson, out var cacheHit);
+            ClientRequestTrace.Current?.Write($"支付配置解密缓存命中={cacheHit}");
+            return plain;
         }
 
         if (string.IsNullOrWhiteSpace(configJson) || !configJson.Contains(SecretCrypto.EncryptedPrefix, StringComparison.Ordinal))
