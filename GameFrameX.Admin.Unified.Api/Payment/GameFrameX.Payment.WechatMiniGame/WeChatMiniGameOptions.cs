@@ -45,16 +45,6 @@ public sealed class WeChatMiniGameOptions
     public long? PackageId { get; set; }
 
     /// <summary>
-    /// 是否要求客户端购买链全程使用应用层加密信封的分包。
-    /// </summary>
-    /// <remarks>
-    /// Gets or sets a value indicating whether the client purchase flow must use the package with the application-layer encrypted envelope throughout.
-    /// </remarks>
-    /// <value>要求时为 <c>true</c>；否则为 <c>false</c> / <c>true</c> when required; otherwise <c>false</c></value>
-    public bool RequirePurchaseEnvelope { get; set; }
-
-
-    /// <summary>
     /// 小游戏 微信应用标识；为空时该配置不可用。
     /// </summary>
     /// <remarks>

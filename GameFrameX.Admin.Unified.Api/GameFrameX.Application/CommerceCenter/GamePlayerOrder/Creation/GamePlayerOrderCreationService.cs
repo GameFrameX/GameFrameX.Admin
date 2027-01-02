@@ -142,8 +142,7 @@ public sealed class GamePlayerOrderCreationService : ITransientDependency
             var payment = intent.Channel == "wechatminigame"
                 ? miniGame.FindPayment(scope.ApplicationId, scope.SourcePackageId, scope.Environment)
                 : null;
-            if (intent.Channel == "wechatminigame" && (payment == null || payment.RequirePurchaseEnvelope ||
-                                                       payment.VersionId <= 0 || payment.EffectivePackageId != effective.Id))
+            if (intent.Channel == "wechatminigame" && (payment == null || payment.VersionId <= 0 || payment.EffectivePackageId != effective.Id))
             {
                 throw new GamePlayerOrderException(PaymentErrorCode.PaymentConfigMissing,
                     GamePlayerOrderPaymentPackage.MissingReason(database, source, intent.Channel, player.IsSandbox == true));

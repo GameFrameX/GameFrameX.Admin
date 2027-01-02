@@ -99,8 +99,8 @@ public partial class GamePlayerOrderController
                 ClientRequestTrace.Current?.Step("查询支付配置", $"环境={scope.Environment}");
                 var payment = options.FindPayment(application, package, scope.Environment);
                 var usable = payment?.IsUsable() == true;
-                ClientRequestTrace.Current?.Step("校验支付配置", $"配置存在={payment != null} 可用={usable} 应用匹配={payment?.AppId == settings.AppId} 需要购买信封={payment?.RequirePurchaseEnvelope}");
-                if (payment == null || !usable || payment.AppId != settings.AppId || payment.RequirePurchaseEnvelope)
+                ClientRequestTrace.Current?.Step("校验支付配置", $"配置存在={payment != null} 可用={usable} 应用匹配={payment?.AppId == settings.AppId}");
+                if (payment == null || !usable || payment.AppId != settings.AppId)
                 {
                     return ClientApiEnvelope.Unavailable();
                 }

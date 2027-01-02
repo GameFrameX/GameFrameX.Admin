@@ -321,7 +321,15 @@ paymentTest('f 支付配置回调地址为应用和分包固定路径', async ({
     await paymentDialog.getByRole('combobox').nth(1).click();
     const schema = waitForApiResponse(page, 'GamePaymentConfig/Schema', 'GET', response => response.ok());
     await page.getByRole('option', { name: '微信小游戏', exact: true }).click();
-    await schema;
+    const schemaFields = readField((await (await schema).json()).data, 'fields');
+    expect(Array.isArray(schemaFields)).toBe(true);
+    expect((schemaFields as unknown[]).map(field => readField(field, 'key'))).toEqual([
+      'AppId', 'AppSecret', 'OfferId', 'ZoneId', 'AppKey', 'Platform',
+      'MessagePushToken', 'MessagePushEncodingAesKey', 'EnableOrderLookup',
+    ]);
+    await expect(paymentDialog.locator('.payment-field')).toHaveCount(9);
+    await expect(paymentDialog.locator('.payment-field .p-toggleswitch')).toHaveCount(1);
+    await expect(paymentDialog).toContainText('EnableOrderLookup');
     const secrets = paymentDialog.locator('input[type="password"]:visible');
     await expect(secrets).toHaveCount(4);
     const submit = paymentDialog.getByRole('button', { name: '确定' });
@@ -334,20 +342,27 @@ paymentTest('f 支付配置回调地址为应用和分包固定路径', async ({
       for (const [index, value] of values.entries()) await fields.nth(index).fill(value);
     };
     await fillMini('one');
+    await paymentDialog.getByText('EnableOrderLookup').scrollIntoViewIfNeeded();
     await shot(page, 'c424-mini-credentials');
     const saved = waitForApiResponse(page, 'GamePaymentConfig/Add', 'POST', response => response.ok());
     await submit.click();
     expect(JSON.stringify(await (await saved).json())).not.toContain('test-secret');
     await expect(paymentDialog).toBeHidden();
     const miniRow = page.locator('.p-datatable-tbody tr').filter({ hasText: '微信小游戏' });
+    const themeSwitch = page.getByRole('button', { name: '深色模式' });
+    await themeSwitch.click();
     await miniRow.getByText('编辑', { exact: true }).click();
     await expect(paymentDialog).toContainText('V1');
     await expect(secrets.first()).toHaveValue('');
+    await expect(paymentDialog.locator('.payment-field .p-toggleswitch')).toHaveCount(1);
+    await paymentDialog.getByText('EnableOrderLookup').scrollIntoViewIfNeeded();
+    await shot(page, 'c424-mini-edit-theme');
     await fillMini('two');
     const updated = waitForApiResponse(page, 'GamePaymentConfig/Update', 'POST', response => response.ok());
     await submit.click();
     await updated;
     await expect(paymentDialog).toBeHidden();
+    await themeSwitch.click();
     await miniRow.getByText('编辑', { exact: true }).click();
     await expect(paymentDialog).toContainText('V2');
     await expect(paymentDialog).toContainText('已替换');

@@ -94,7 +94,7 @@ public sealed class GamePlayerOrderAuthorizationService
 
         ClientRequestTrace.Current?.Step("查询订单微信配置");
         var options = _optionsProvider.FindForPackage(applicationId, packageId);
-        if (options == null || options.RequirePurchaseEnvelope || string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(Core.Service.Business.SecretCrypto.KeyEnvironmentVariable)))
+        if (options == null || string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(Core.Service.Business.SecretCrypto.KeyEnvironmentVariable)))
         {
             RecordRejection("微信配置缺失或无法唯一确定");
             return HttpJsonResultData<GamePlayerOrderAuthorizeResponse>.Error(GamePlayerOrderErrorCode.NotConfigured, ErrorLocalizer.Localize(GamePlayerOrderErrorCode.NotConfigured));

@@ -72,11 +72,6 @@ public sealed class WeChatPurchaseSessionTests
                 // 登记真实分包 7002，用于验证切换绑定分包后的会话隔离。
                 db.SeedPackage(7002, "purchase-session-other");
                 var request = new GamePlayerOrderAuthorizeRequest { Code = "fixture-code" };
-                packagePolicy.RequirePurchaseEnvelope = true;
-                Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await login.AuthorizeAsync(loginContext, 7001, request))));
-                Assert.Empty(fakeHttp.RequestPaths);
-                Assert.Equal(0, await db.MainDb.Queryable<SessionKeyEntity>().CountAsync());
-                packagePolicy.RequirePurchaseEnvelope = false;
                 Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await login.AuthorizeAsync(loginContext, 7001, request))));
                 await db.MainDb.Updateable<GameUserEntity>().SetColumns(u => u.WeChatId == "verified-player").Where(u => u.Id == 1001).ExecuteCommandAsync();
                 Assert.NotEqual(0, ClientApiResultReader.Code(ClientApiResultReader.Read(await login.AuthorizeAsync(loginContext, 7001, request))));

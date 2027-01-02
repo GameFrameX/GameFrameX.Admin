@@ -70,7 +70,7 @@ public static class PaymentVersions
                 {
                     using (var incoming = JsonDocument.Parse(plain))
                     {
-                        foreach (var field in new[] { "AppId", "AppSecret", "MessagePushToken", "MessagePushEncodingAesKey", "RequirePurchaseEnvelope" }) // c406-keep（C424 D10 微信小游戏原生凭据字段名）
+                        foreach (var field in new[] { "AppId", "AppSecret", "MessagePushToken", "MessagePushEncodingAesKey" }) // c406-keep（C424 D10 微信小游戏原生凭据字段名）
                         {
                             if (!existing.RootElement.TryGetProperty(field, out var previousField) ||
                                 !incoming.RootElement.TryGetProperty(field, out var nextField) ||

@@ -60,7 +60,7 @@ public sealed class WeChatMiniGameLoginProvider : GameLoginProvider<WeChatMiniGa
         var trace = ClientRequestTrace.Current;
         trace?.Step("获取微信配置", $"ApplicationId={applicationId} 来源分包={source} 独立配置={Credentials != null} 共享来源={LoginSourceId != null}");
         var settings = Credentials ?? options.FindForPackage(applicationId, source);
-        trace?.Write($"命中={settings != null} ApplicationId={settings?.ApplicationId} 来源分包={settings?.PackageId} ConfigId={settings?.ConfigId} VersionId={settings?.VersionId} Environment={settings?.Environment} Enabled={settings?.Enabled} AppId={settings?.AppId} AppSecret已配置={!string.IsNullOrWhiteSpace(settings?.AppSecret)} RequirePurchaseEnvelope={settings?.RequirePurchaseEnvelope}");
+        trace?.Write($"命中={settings != null} ApplicationId={settings?.ApplicationId} 来源分包={settings?.PackageId} ConfigId={settings?.ConfigId} VersionId={settings?.VersionId} Environment={settings?.Environment} Enabled={settings?.Enabled} AppId={settings?.AppId} AppSecret已配置={!string.IsNullOrWhiteSpace(settings?.AppSecret)}");
         if (settings == null || settings.ApplicationId != applicationId || settings.PackageId != source ||
             string.IsNullOrWhiteSpace(settings.AppId) || string.IsNullOrWhiteSpace(settings.AppSecret))
         {
@@ -114,8 +114,7 @@ public sealed class WeChatMiniGameLoginProvider : GameLoginProvider<WeChatMiniGa
             {
                 Subject = verified.OpenId, PlatformId = settings.AppId,
                 // 只使用本次 code2Session 的结果，绑定账号后在可信后端加密保存，禁止再次消费 Code。
-                SavePaymentSessionAsync = sessions == null || settings.RequirePurchaseEnvelope ||
-                                          !settings.Enabled
+                SavePaymentSessionAsync = sessions == null || !settings.Enabled
                     ? null
                     : (account, expires, cancellationToken) =>
                         sessions.SaveAsync(applicationId, packageId, settings.AppId, account, verified.OpenId,

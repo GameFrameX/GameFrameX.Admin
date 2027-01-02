@@ -40,8 +40,7 @@ public sealed class WeChatMiniGameOptionsProvider : IWeChatMiniGameOptionsProvid
         var first = rows[0];
         if (string.IsNullOrWhiteSpace(first.AppId) || string.IsNullOrWhiteSpace(first.AppSecret) ||
             rows.Any(x => x.AppId != first.AppId || x.AppSecret != first.AppSecret ||
-                          x.MessagePushToken != first.MessagePushToken || x.MessagePushEncodingAesKey != first.MessagePushEncodingAesKey ||
-                          x.RequirePurchaseEnvelope != first.RequirePurchaseEnvelope))
+                          x.MessagePushToken != first.MessagePushToken || x.MessagePushEncodingAesKey != first.MessagePushEncodingAesKey))
         {
             return null;
         }
@@ -50,8 +49,7 @@ public sealed class WeChatMiniGameOptionsProvider : IWeChatMiniGameOptionsProvid
         return new WeChatMiniGameOptions
         {
             ApplicationId = applicationId, PackageId = packageId, AppId = first.AppId, AppSecret = first.AppSecret,
-            MessagePushToken = first.MessagePushToken, MessagePushEncodingAesKey = first.MessagePushEncodingAesKey,
-            RequirePurchaseEnvelope = first.RequirePurchaseEnvelope
+            MessagePushToken = first.MessagePushToken, MessagePushEncodingAesKey = first.MessagePushEncodingAesKey
         };
     }
 

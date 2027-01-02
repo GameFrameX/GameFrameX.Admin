@@ -90,7 +90,7 @@ public sealed class GamePlayerOrderSignatureResolver : ISignatureKeyResolver, IP
 
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var policy = _options.FindForPackage(principal.ApplicationId, principal.PurchasePackageId);
-        if (policy == null || policy.RequirePurchaseEnvelope)
+        if (policy == null)
         {
             return denied;
         }
